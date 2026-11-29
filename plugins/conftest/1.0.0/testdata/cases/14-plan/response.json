@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "a run needs a file to test",
+    "path": "/body/fixtures"
+  }
+}

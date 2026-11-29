@@ -1,0 +1,29 @@
+[
+	{
+		"filename": "/scratch/fix/planted.json",
+		"namespace": "main",
+		"successes": 0,
+		"warnings": [
+			{
+				"msg": "owner should be set",
+				"metadata": {
+					"query": "data.main.warn_no_owner"
+				}
+			}
+		],
+		"failures": [
+			{
+				"msg": "image must not be latest",
+				"metadata": {
+					"query": "data.main.deny_no_latest"
+				}
+			},
+			{
+				"msg": "plain violation",
+				"metadata": {
+					"query": "data.main.violation"
+				}
+			}
+		]
+	}
+]

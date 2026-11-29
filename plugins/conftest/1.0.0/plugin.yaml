@@ -1,0 +1,28 @@
+# The manifest of the conftest plugin: read before any code loads, shown at approval, strict.
+# Conftest's config is conftest.toml and its entries are the deny, violation and warn rules of the Rego files that
+# config names, so the plugin reads both itself: the config round reads the policy folders, the run places their files.
+# It provides no rank and no preset: a policy rule has no value to compare, and policy packages are out of scope.
+contract: 1
+needs: []
+name: conftest
+version: 1.0.0
+tool: conftest
+tool_versions: ">=0.71.1 <0.72.0"
+targets: [config]
+provides: [plan, entries, findings]
+extends: false
+warning: true
+# Conftest has no release script a argv can hold; a Go build with the version written in is what prints 0.71.1 (a bare
+# go install prints "dev", and the plugin's version range would refuse it).
+wiring:
+  install:
+    - go
+    - install
+    - -ldflags=-X=github.com/open-policy-agent/conftest/internal/version.Version=0.71.1
+    - github.com/open-policy-agent/conftest@v0.71.1
+programs:
+  - id: conftest
+    versions: ">=0.71.1 <0.72.0"
+    version_argv: [--version]
+    path: .tools/bin/conftest
+wasm: sha256:5361e3b67b32760daf149c0a6dbbcfc5d7413d43efdfec36b0a56bc1bd91589a

@@ -1,0 +1,47 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "conftest",
+        "argv": [
+          "test",
+          "--output",
+          "json",
+          "--no-color",
+          "--config-file",
+          "{scratch}/conftest.toml",
+          "--policy",
+          "{scratch}/policy",
+          "--policy",
+          "{scratch}/extra/rules.rego",
+          "--namespace",
+          "main",
+          "{scratch}/fix/planted.json"
+        ],
+        "place": [
+          {
+            "path": "policy/other.rego",
+            "data": {
+              "text": "package other\n\ndeny contains msg if {\n\tmsg := \"other namespace\"\n}\n"
+            }
+          },
+          {
+            "path": "policy/wf.rego",
+            "data": {
+              "text": "package main\n\nimport rego.v1\n\n# a comment: deny_not_a_rule contains msg if {\ndeny_no_latest contains msg if {\n\tinput.image == \"latest\"\n\tmsg := \"image must not be latest\"\n}\n\nwarn_no_owner contains msg if {\n\tnot input.owner\n\tmsg := \"owner should be set\"\n}\n\nviolation contains {\"msg\": \"plain violation\"} if input.bad\n\ndefault deny_defaulted := false\n\ndeny_helper(x) := x\n"
+            }
+          },
+          {
+            "path": "policy/wf_test.rego",
+            "data": {
+              "text": "package main\n\ndeny_in_test contains msg if {\n\tmsg := \"x\"\n}\n"
+            }
+          }
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}
