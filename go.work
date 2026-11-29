@@ -1,6 +1,7 @@
 go 1.27.4
 
 use (
+	./gate/hooks
 	./plugins/ast-grep
 	./plugins/conftest
 	./plugins/eslint

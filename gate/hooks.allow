@@ -1,0 +1,5 @@
+# Every file hooks/ may hold, by its path under hooks/ and its sha256: core.hooksPath runs them, so a
+# change to hooks/ needs the gate lead's ruling, and this list changes in the same pull request.
+# gate/hooks/hooks_test.go holds hooks/ to it at the push and names the line to write.
+pre-commit sha256:3740e2f601f8d372ac43977c5767f7a69ccf7c23a39d7356beb62f8154981eed
+pre-push sha256:26e6f82c5dc5a8adc28e92334c8de301409eba1253b04e728b2759d517552e82
