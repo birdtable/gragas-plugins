@@ -23,6 +23,9 @@
 # and the member must be red on the committed plugin.wasm alone.
 # A plant with a `link` file names a bundle whose plugin.wasm is a symlink, to the clean control's build outside the
 # bundle: the bytes it names are the right ones, so symlinked-wasm is red on the link alone.
+# A plant with a `symlink` file names paths of it, one to a line, that are moved outside the case and linked back:
+# symlinked-yaml links a bundle's plugin.yaml, symlinked-testdata a file under its testdata, and symlinked-bundle
+# the bundle folder itself. Each holds the clean control's source and bundle, so it is red on the link alone.
 set -eu
 raw="$(mktemp -d)"; tmp="$(cd "$raw" && pwd -P)"
 trap 'rm -rf "$tmp"' EXIT
@@ -66,6 +69,17 @@ for p in gate/testdata/plugins/*/; do
       echo "plugins-plants: $case: the clean control's .wasm, which $into links to, does not build:" >&2; echo "$out" >&2; bad=1; continue
     fi
     ln -s "$tmp/$case.linked.wasm" "$tmp/$case/$into/plugin.wasm"
+  fi
+  if [ -f "$p/symlink" ]; then
+    # Each path it names (a file or a folder of a bundle) is moved outside the case and linked back, so the
+    # bytes it names are the right ones and the plant is red on the link alone.
+    rm -f "$tmp/$case/symlink"
+    while IFS= read -r at; do
+      [ -n "$at" ] || continue
+      mkdir -p "$(dirname "$tmp/$case.away/$at")"
+      mv "$tmp/$case/$at" "$tmp/$case.away/$at"
+      ln -s "$tmp/$case.away/$at" "$tmp/$case/$at"
+    done < "$p/symlink"
   fi
   if [ -f "$p/control" ]; then
     # A clean control: a bundle whose manifest holds the digest of the pinned build, which the member

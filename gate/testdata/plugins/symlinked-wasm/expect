@@ -1,1 +1,1 @@
-plugin.wasm is a symlink: a bundle carries its plugin.wasm as a file
+plugin.wasm is a symlink: a bundle carries its files, not links to them
