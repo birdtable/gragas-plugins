@@ -6,7 +6,7 @@
 # member has, and the answer is held: GOFLAGS, GOEXPERIMENT, GOWASM or GOFIPS140 set there is refused,
 # and so is a GOVERSION that is not the pin. A setting is refused, never overridden, so a person who
 # set one on purpose learns that the gate does not build with it.
-# Env: GO_PIN (the Go toolchain, from gate/pins.env). GOFLAGS of the environment is the hooks' own
+# Env: GO_PIN (the Go toolchain, from gate/pins.conf). GOFLAGS of the environment is the hooks' own
 # -mod=mod and is unset here, as the members do, so only a file's GOFLAGS is read.
 set -eu
 : "${GO_PIN:?go-env: GO_PIN is not set (run through the Taskfile)}"

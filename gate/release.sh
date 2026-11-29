@@ -186,7 +186,7 @@ sum_b="$(digest_of b "$tmp/b/$bundle")"
 rc=0
 said="$(cd "$tmp/a" && XDG_STATE_HOME="$tmp/state" GRAGAS_CONFIG="$tmp/cfg/settings.yaml" "$tmp/bin/gragas" plugin test "$bundle" 2>&1)" || rc=$?
 # Exit 4, not ready, passes, as the plugins member reads it: at this GRAGAS_PIN, C5, C7 to C17 and C23
-# cannot run (gate/pins.env). When the pin moves to one that runs them, a release wants exit 0 alone.
+# cannot run (gate/pins.conf). When the pin moves to one that runs them, a release wants exit 0 alone.
 case "$rc" in
   0|4) ;;
   *) echo "$said" >&2; red "gragas plugin test is red on $bundle (exit $rc)" ;;

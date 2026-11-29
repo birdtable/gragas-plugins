@@ -2,7 +2,7 @@
 # sh gate/build-wasm.sh <module folder> <out file>: builds a plugin's main package for wasip1 with the
 # pinned Go and the flags that define the digest in a manifest's `wasm:` line. The `plugins` member and
 # the release both build through it, so the flags are written once. <out file> is an absolute path.
-# Env: GO_PIN (the Go toolchain, from gate/pins.env). A GOCACHE the caller sets is kept: the release's
+# Env: GO_PIN (the Go toolchain, from gate/pins.conf). A GOCACHE the caller sets is kept: the release's
 # second build gives it an empty one.
 #
 # The build is a function of the module's tree and the pin alone, so anyone rebuilds it byte for byte:
