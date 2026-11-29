@@ -82,7 +82,16 @@ if ! git cat-file -e "$main^{commit}" 2>/dev/null; then
   red "not ready: origin's main $main is not in this clone: fetch it"
 elif git cat-file -e "$main:RELEASES" 2>/dev/null; then
   git show "$main:RELEASES" | grep -v -E '^(#|$)' > "$tmp/old" || true
-  lost="$(grep -v -x -F -f "$tmp/entries" "$tmp/old" || true)"
+  # These four lines were recorded for tags that were never published to this origin, on a commit it
+  # does not hold, so no clone could hold them to it. They left RELEASES, and they alone may leave it,
+  # each matched whole; any other line that leaves is red as before (gate/release-plants.sh, ledger-unpublished).
+  cat > "$tmp/unpublished" <<'UNPUBLISHED'
+golangci-lint/v1.0.1 8adf8bd03e4d2d4be7f29ee44af2a8869b693ee8 bf6ce7a3d3e9f21c6ab7dc4af60eaa4e5e76a69e sha256:6a11c13105016f4ae034373c8d379a582d4bec94b3d3044a2484d930a0d1f923
+ast-grep/v1.1.0 1b422d7d6b35ca52a9bd0284bb0e00d472211bc0 bf6ce7a3d3e9f21c6ab7dc4af60eaa4e5e76a69e sha256:c1eef2baae51c0db88d04b17280dbd312b439dd709e31dc268c85c9277079558
+eslint/v1.0.0 ec7cb941db11199d08a87e3bc67dd36a7bba90aa bf6ce7a3d3e9f21c6ab7dc4af60eaa4e5e76a69e sha256:6f8e3468308b64fa7410875d173ef09f491fe09d66e222bed4ae84c419922627
+tsc/v1.0.0 6884b7c916e6779da7bbce71eb6e15873404ec8c bf6ce7a3d3e9f21c6ab7dc4af60eaa4e5e76a69e sha256:86e424e3236bc6e5c27ad0247986bcaf3f25484c490e791994e1fc56eca4300f
+UNPUBLISHED
+  lost="$(grep -v -x -F -f "$tmp/entries" "$tmp/old" | grep -v -x -F -f "$tmp/unpublished" || true)"
   [ -z "$lost" ] || red "a line of the ledger on origin's main is not in this one (merge main, and never edit a line): $(echo "$lost" | head -n 1)"
 fi
 

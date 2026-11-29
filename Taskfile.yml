@@ -1,6 +1,6 @@
-# The gate's tiers, run by go-task (pinned in gate/pins.env). No CI runs on a push or a
-# pull request: the pre-commit and pre-push hooks run these on the machine that pushes,
-# and the lander runs `task landing`. Every member names itself when it is red.
+# The gate's tiers, run by go-task (pinned in gate/pins.env). The pre-commit and pre-push
+# hooks run these on the machine that pushes, and the lander runs `task landing`; the
+# workflows under .github/workflows run the tests on GitHub. Every member names itself when it is red.
 # What waits on other tickets is in README.md (The gate); nothing here is a placeholder.
 version: "3"
 
@@ -39,7 +39,7 @@ tasks:
 
   pre-push:
     desc: What a push must pass
-    deps: [pins, no-python, gragas-state, no-ci, no-replace, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, plugins, plugins-plants, release-plants, ledger, go-env, env-plants]
+    deps: [pins, no-python, gragas-state, no-replace, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, plugins, plugins-plants, release-plants, ledger, go-env, env-plants]
 
   landing:
     desc: The lander's check on the merged tree (the push tier today; the members that wait are in README.md)
@@ -116,14 +116,6 @@ tasks:
       - cmd: |
           bad="$(grep -nE '/gragas" +[a-z]' gate/*.sh | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' | grep -v 'XDG_STATE_HOME=' || true)"
           [ -z "$bad" ] || { printf 'gragas-state: a gragas call without its own XDG_STATE_HOME:\n%s\n' "$bad" >&2; exit 1; }
-        silent: true
-
-  no-ci:
-    desc: No CI on a push or a pull request
-    cmds:
-      - cmd: |
-          found="$(git ls-files -- '.github/workflows' '.circleci' '.gitlab-ci.yml' 'Jenkinsfile' '.travis.yml' 'azure-pipelines.yml')"
-          [ -z "$found" ] || { echo "no-ci: this repository has no CI: $found" >&2; exit 1; }
         silent: true
 
   no-replace:
