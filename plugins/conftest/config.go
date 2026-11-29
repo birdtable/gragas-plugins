@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	toml "github.com/pelletier/go-toml/v2"
@@ -58,9 +60,13 @@ func readSettings(loc located, ok bool) (settings, error) {
 	if !ok {
 		return s, nil
 	}
-	var raw map[string]any
-	if err := toml.Unmarshal([]byte(loc.text), &raw); err != nil {
+	var text map[string]any
+	if err := toml.Unmarshal([]byte(loc.text), &text); err != nil {
 		return s, plugin.Refusedf(loc.pointer, "%s is not TOML, so Conftest would not read it: %v", configFile, firstLine(err.Error()))
+	}
+	raw, err := folded(loc, text)
+	if err != nil {
+		return s, err
 	}
 	for key, v := range raw {
 		switch key {
@@ -104,6 +110,32 @@ func readSettings(loc located, ok bool) (settings, error) {
 		}
 	}
 	return s, nil
+}
+
+// folded is the config's keys in lower case, as Conftest reads them: its config library folds every key, so Data and
+// UPDATE are data and update to the tool. Two keys that fold to one name are refused, since the tool would keep one of
+// them and the plugin cannot say which.
+func folded(loc located, text map[string]any) (map[string]any, error) {
+	out := make(map[string]any, len(text))
+	for _, key := range slices.Sorted(maps.Keys(text)) {
+		low := strings.ToLower(key)
+		if _, twice := out[low]; twice {
+			return nil, plugin.Refusedf(loc.pointer, "%s sets %s twice, in two cases: Conftest reads keys in lower case and would keep only one", configFile, low)
+		}
+		out[low] = text[key]
+	}
+	return out, nil
+}
+
+// searchedExts are the extensions Conftest's config library tries, in its order, for a file named conftest at the root
+// when no config file is named to it.
+var searchedExts = []string{"json", "toml", "yaml", "yml", "properties", "props", "prop", "hcl", "tfvars", "dotenv", "env", "ini"}
+
+// searched is whether Conftest would take the path for its config when no config file is named to it: conftest.<one of
+// the extensions> at the root, in any case, since a file system may not tell cases apart.
+func searched(p string) bool {
+	name, ext, dotted := strings.Cut(strings.ToLower(p), ".")
+	return dotted && name == "conftest" && slices.Contains(searchedExts, ext)
 }
 
 // words reads a TOML string or a list of strings.

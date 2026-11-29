@@ -1,0 +1,31 @@
+{
+  "contract": 1,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "0.71.1",
+    "scratch": "/scratch",
+    "config": [],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "read",
+        "files": [
+          {
+            "path": "policy/wf.rego",
+            "data": {
+              "text": "package main\n\nimport rego.v1\n\n# a comment: deny_not_a_rule contains msg if {\ndeny_no_latest contains msg if {\n\tinput.image == \"latest\"\n\tmsg := \"image must not be latest\"\n}\n\nwarn_no_owner contains msg if {\n\tnot input.owner\n\tmsg := \"owner should be set\"\n}\n\nviolation contains {\"msg\": \"plain violation\"} if input.bad\n\ndefault deny_defaulted := false\n\ndeny_helper(x) := x\n"
+            }
+          }
+        ]
+      }
+    ],
+    "for": "run",
+    "target": "config",
+    "round": 1,
+    "fixtures": [
+      "conftest.json"
+    ]
+  }
+}

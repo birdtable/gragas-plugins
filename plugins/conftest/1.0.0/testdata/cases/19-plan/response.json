@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "conftest.toml sets data: Conftest would fetch or read a file the plan does not place, so it is not served",
+    "path": "/config/0/data/text"
+  }
+}

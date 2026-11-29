@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -82,6 +83,23 @@ func runPlan(req wire.PlanRequest, s settings) (wire.PlanResponse, error) {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a file to test")
 	}
 	argv := []string{"test", "--output", "json", "--no-color"}
+	// Conftest reads conftest.<ext> from the folder it runs in when no config file is named to it. The run names
+	// conftest.toml when the project has one, so the tool reads the file the plan read; with none, a file it would find
+	// by itself is refused, since the plan never read it.
+	if slices.ContainsFunc(req.Config, func(c wire.Config) bool { return c.Path == configFile }) {
+		argv = append(argv, "--config-file", "{scratch}/"+configFile)
+	} else {
+		for i, c := range req.Config {
+			if searched(c.Path) {
+				return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "%q is a file Conftest would read for its config, and the plan reads only %s", c.Path, configFile)
+			}
+		}
+		for i, f := range req.Fixtures {
+			if searched(f) {
+				return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/body/fixtures/%d", i), "the fixture %q is a file Conftest would read for its config, and the plan reads only %s", f, configFile)
+			}
+		}
+	}
 	for _, p := range s.policy {
 		argv = append(argv, "--policy", "{scratch}/"+p)
 	}

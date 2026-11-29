@@ -9,6 +9,8 @@
           "--output",
           "json",
           "--no-color",
+          "--config-file",
+          "{scratch}/conftest.toml",
           "--policy",
           "{scratch}/policy",
           "--policy",

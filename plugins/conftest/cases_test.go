@@ -91,6 +91,14 @@ func cases() []kase {
 		{"11-entries", "entries", wire.EntriesRequest{Gathered: gathered(nil, read(0, 0)), Target: "config"}},
 		{"13-plan", "plan", pl(1, wire.ForRun, gathered(cfg, policies), "../planted.json")},
 		{"14-plan", "plan", pl(1, wire.ForRun, gathered(nil, read(0, 0, file("policy/wf.rego", wf))))},
+		// Conftest folds a key's case, so these are data, update and all-namespaces to it.
+		{"19-plan", "plan", pl(0, wire.ForConfig, gathered([]wire.Config{conf("conftest.toml", "Data = [\"secrets.json\"]\n")}))},
+		{"20-plan", "plan", pl(0, wire.ForConfig, gathered([]wire.Config{conf("conftest.toml", "UPDATE = [\"git::https://example.test/p.git\"]\n")}))},
+		{"21-entries", "entries", wire.EntriesRequest{Gathered: gathered([]wire.Config{conf("conftest.toml", "All-Namespaces = true\n")}, policies), Target: "config"}},
+		{"22-plan", "plan", pl(0, wire.ForConfig, gathered([]wire.Config{conf("conftest.toml", "policy = \"policy\"\nPolicy = \"../outside\"\n")}))},
+		// With no conftest.toml, Conftest would read a conftest.<ext> at the root for its config.
+		{"23-plan", "plan", pl(1, wire.ForRun, gathered(nil, read(0, 0, file("policy/wf.rego", wf))), "conftest.json")},
+		{"24-plan", "plan", pl(1, wire.ForRun, gathered([]wire.Config{conf("Conftest.yaml", "data: [secrets.json]\n")}, read(0, 0, file("policy/wf.rego", wf))), "fix/planted.json")},
 	}
 }
 
