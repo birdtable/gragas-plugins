@@ -16,6 +16,11 @@
 # bundle it names is tested with the bytes it carries (released-control), one it does not name is built from
 # today's source and red at C3 (released-unnamed), and one it names that carries no plugin.wasm is red
 # (released-no-wasm).
+# unreleased-carry is a control: a bundle RELEASES does not name that carries the clean control's build, which is
+# the build of its source, so the committed bytes equal the member's build and it passes.
+# A plant with a `stale` file names a bundle of it that carries the plugin.wasm built from released-unnamed's source,
+# which builds other bytes: stale-wasm holds the clean control's source and manifest, so the fresh build passes C3,
+# and the member must be red on the committed plugin.wasm alone.
 set -eu
 raw="$(mktemp -d)"; tmp="$(cd "$raw" && pwd -P)"
 trap 'rm -rf "$tmp"' EXIT
@@ -30,6 +35,9 @@ bad=0
 mkdir -p "$tmp/.carry"
 cp -R gate/testdata/plugins/clean-control/. "$tmp/.carry/"
 find "$tmp/.carry" -name '*.txt' -exec sh -c 'for f; do mv "$f" "${f%.txt}"; done' sh {} +
+mkdir -p "$tmp/.stale"
+cp -R gate/testdata/plugins/released-unnamed/. "$tmp/.stale/"
+find "$tmp/.stale" -name '*.txt' ! -name expect -exec sh -c 'for f; do mv "$f" "${f%.txt}"; done' sh {} +
 for p in gate/testdata/plugins/*/; do
   case="$(basename "$p")"
   mkdir -p "$tmp/$case"
@@ -40,6 +48,13 @@ for p in gate/testdata/plugins/*/; do
     rm -f "$tmp/$case/carry"
     if ! out="$(sh gate/build-wasm.sh "$tmp/.carry/plugins/fixture" "$tmp/$case/$into/plugin.wasm" 2>&1)"; then
       echo "plugins-plants: $case: the clean control's .wasm, which $into carries, does not build:" >&2; echo "$out" >&2; bad=1; continue
+    fi
+  fi
+  if [ -f "$p/stale" ]; then
+    into="$(cat "$p/stale")"
+    rm -f "$tmp/$case/stale"
+    if ! out="$(sh gate/build-wasm.sh "$tmp/.stale/plugins/fixture" "$tmp/$case/$into/plugin.wasm" 2>&1)"; then
+      echo "plugins-plants: $case: the stale .wasm, which $into carries, does not build:" >&2; echo "$out" >&2; bad=1; continue
     fi
   fi
   if [ -f "$p/control" ]; then
