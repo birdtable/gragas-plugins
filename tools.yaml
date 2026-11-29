@@ -1,46 +1,14 @@
-# The release tools the workflows member runs, pinned by version, by the sha256 of
+# The release tool the workflows member runs, pinned by version, by the sha256 of
 # the publisher's archive, and by the sha256 of the program unpacked from it, on each
-# platform. These are the rows gragas pins in its own tools.yaml: the pinned gragas-dev
-# (gate/pins.env GRAGAS_PIN) reads this file with `fetch <id> -C .` and places each
+# platform. This is the row gragas pins in its own tools.yaml: the pinned gragas-dev
+# (gate/pins.env GRAGAS_PIN) reads this file with `fetch <id> -C .` and places the
 # program in .tools/bin, refusing an archive or a program off its sum. Nothing is
-# installed on the machine. A new version comes from gragas's rows, never on its own.
+# installed on the machine. A new version comes from gragas's row, never on its own.
+# actionlint is a Go program, so it is no row here: tools/actionlint.mod pins it, with
+# its tools/actionlint.sum, and the member runs it by go tool.
 tools:
-  # The workflow linters. Each archive sum is the one the publisher's release holds (actionlint's
-  # actionlint_1.7.12_checksums.txt, zizmor's release digests), and each program sum is of the member unpacked from it.
-  - id: actionlint
-    why: the workflow linter, which reads .github/workflows (supply.workflows.2)
-    version: 1.7.12
-    released: "2026-03-30"
-    from: release
-    run: [--version]
-    says: "1.7.12"
-    platforms:
-      darwin/amd64:
-        url: https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_darwin_amd64.tar.gz
-        archive: 5b44c3bc2255115c9b69e30efc0fecdf498fdb63c5d58e17084fd5f16324c644
-        member: actionlint
-        sha256: d1f7cee75ae2873609bd9567b4600bebc5315a5e733e73202987a44fafdd53b2
-      darwin/arm64:
-        url: https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_darwin_arm64.tar.gz
-        archive: aba9ced2dee8d27fecca3dc7feb1a7f9a52caefa1eb46f3271ea66b6e0e6953f
-        member: actionlint
-        sha256: 8db11704dc296f096216db4db65d86cd7f0ebfdf4c38453a1da276b137b88388
-      linux/amd64:
-        url: https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
-        archive: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
-        member: actionlint
-        sha256: c872d6db8c6bf83a8eaa704fc93999f027d55dffbc63b8a6abdccb47df5f4cd4
-      linux/arm64:
-        url: https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_arm64.tar.gz
-        archive: 325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6
-        member: actionlint
-        sha256: ac0323433c2853ec3fb978c611430c5b3dc5d43c58d1a1ec031b00ab572beb60
-      windows/amd64:
-        url: https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_windows_amd64.zip
-        archive: 6e7241b51e6817ea6a047693d8e6fed13b31819c9a0dd6c5a726e1592d22f6e9
-        member: actionlint.exe
-        sha256: 54ca21be3de4c7cfa26914aa8b61bd76bf573ef3caac5f80d110558cdf241718
-
+  # The workflow security audit. Each archive sum is the one the publisher's release holds (zizmor's
+  # release digests), and each program sum is of the member unpacked from it.
   # zizmor v1.32.0, not v1.33.1: the later tags are under the cooldown.
   - id: zizmor
     why: the workflow security audit, which reads .github/workflows offline (supply.workflows.2)

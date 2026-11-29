@@ -194,17 +194,23 @@ tasks:
         timeout: 10m
 
   # As gragas's workflows member: actionlint with its shellcheck and pyflakes passes off, then zizmor
-  # offline. Each program is fetched first into .tools/bin by the pinned gragas-dev, from tools.yaml's
-  # rows, by the sha256 of the archive and of the program; one already there at its sum is left.
+  # offline. actionlint is a Go tool, pinned in tools/actionlint.mod with its tools/actionlint.sum and
+  # run by go tool, as go-proc runs it. The repository has no root go.mod, only go.work, and go refuses
+  # -modfile in workspace mode; with GOWORK=off it needs a go.mod to find a module root. So the member
+  # writes the same one-line locator, .tools/actionlint/go.mod, every run (.tools is ignored, so no
+  # member sees a module there), and runs from it: the pin is the -modfile, never the locator.
+  # GOFLAGS=-mod=readonly over the hooks' -mod=mod, so the sum is held, never rewritten. actionlint walks
+  # up from there to .github/workflows. zizmor is fetched first into .tools/bin by the pinned gragas-dev,
+  # from tools.yaml's row, by the sha256 of the archive and of the program; one already there at its sum is left.
   workflows:
-    desc: The pinned actionlint, then the pinned zizmor with no network (-o), over .github/workflows; each is fetched into .tools/bin from tools.yaml by its sha256 first
+    desc: The pinned actionlint by go tool (tools/actionlint.mod), then the pinned zizmor with no network (-o), over .github/workflows; zizmor is fetched into .tools/bin from tools.yaml by its sha256 first
     cmds:
-      - cmd: '{{.GO_RUN}} github.com/birdtable/gragas/cmd/gragas-dev@{{.GRAGAS_PIN}} fetch actionlint -C . --platform {{OS}}/{{ARCH}}'
-        timeout: 10m
       - cmd: '{{.GO_RUN}} github.com/birdtable/gragas/cmd/gragas-dev@{{.GRAGAS_PIN}} fetch zizmor -C . --platform {{OS}}/{{ARCH}}'
         timeout: 10m
-      - cmd: ".tools/bin/actionlint{{exeExt}} -shellcheck= -pyflakes="
-        timeout: 2m
+      - cmd: mkdir -p .tools/actionlint
+      - cmd: printf 'module tools\n' > .tools/actionlint/go.mod
+      - cmd: env GOTOOLCHAIN={{.GO_PIN}} GOWORK=off GOFLAGS=-mod=readonly go -C .tools/actionlint tool -modfile=../../tools/actionlint.mod actionlint -shellcheck= -pyflakes=
+        timeout: 10m
       - cmd: ".tools/bin/zizmor{{exeExt}} -o .github/workflows"
         timeout: 2m
 
