@@ -1,1 +1,1 @@
-testdata/cases/1-entries/request.json is a symlink: a bundle carries its files, not links to them
+plugins/fixture/0.0.1/testdata/cases/1-entries/request.json is a symlink: the plugins folder carries its files, not links to them

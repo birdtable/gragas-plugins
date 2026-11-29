@@ -20,6 +20,22 @@ set -eu
 : "${GO_PIN:?plugins: GO_PIN is not set (run through the Taskfile)}"
 : "${GRAGAS_PIN:?plugins: GRAGAS_PIN is not set (run through the Taskfile)}"
 root="$(cd "$1" && pwd -P)"
+# A symlink anywhere under plugins/ is refused before anything reads the tree: the plugins folder itself, a
+# plugin folder, a module's sources, a bundle or a file in one. Through a link the member would build or test
+# bytes the commit does not hold, and a copy keeps a link, which may dangle there and pass for a missing file.
+# find does not follow links, so each is named, and none is followed to find more.
+if [ -L "$root/plugins" ]; then
+  echo "plugins: plugins is a symlink: the plugins folder carries its files, not links to them" >&2; exit 1
+fi
+if [ -d "$root/plugins" ]; then
+  links="$(cd "$root/plugins" && find . -type l | sed 's|^\./|plugins/|' | LC_ALL=C sort)"
+  if [ -n "$links" ]; then
+    printf '%s\n' "$links" | while IFS= read -r l; do
+      echo "plugins: $l is a symlink: the plugins folder carries its files, not links to them" >&2
+    done
+    exit 1
+  fi
+fi
 found=0
 for d in "$root"/plugins/*/; do
   [ -d "$d" ] || continue
@@ -51,24 +67,10 @@ for d in "$root"/plugins/*/; do
   fi
   n=0
   for b in "$d"*/; do
-    # A plugin.yaml that is a dangling link still makes the folder a bundle, so the link is refused below.
-    [ -f "$b/plugin.yaml" ] || [ -L "$b/plugin.yaml" ] || continue
+    [ -f "$b/plugin.yaml" ] || continue
     n=$((n+1))
     v="$(basename "$b")"
     ref="plugins/$name/$v"
-    # A symlink in a bundle, the bundle folder included, is refused before anything reads it: the copy below
-    # keeps a link, which may dangle there and pass for a missing file, or name bytes outside the bundle that
-    # the commit does not hold and a release does not carry. find does not follow links, so each is named.
-    if [ -L "${b%/}" ]; then
-      echo "plugins: $ref: the bundle folder is a symlink: a bundle carries its files, not links to them" >&2; bad=1; continue
-    fi
-    links="$(cd "$b" && find . -type l | sed 's|^\./||' | LC_ALL=C sort)"
-    if [ -n "$links" ]; then
-      printf '%s\n' "$links" | while IFS= read -r l; do
-        echo "plugins: $ref: $l is a symlink: a bundle carries its files, not links to them" >&2
-      done
-      bad=1; continue
-    fi
     mkdir -p "$tmp/$ref"
     cp -R "$b/." "$tmp/$ref/"
     if grep -q -x -F -- "$name/v$v" "$tmp/released"; then

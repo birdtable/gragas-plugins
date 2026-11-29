@@ -1,1 +1,1 @@
-plugin.yaml is a symlink: a bundle carries its files, not links to them
+plugins/fixture/0.0.1/plugin.yaml is a symlink: the plugins folder carries its files, not links to them
