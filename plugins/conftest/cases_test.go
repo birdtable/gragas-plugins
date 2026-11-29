@@ -99,6 +99,10 @@ func cases() []kase {
 		// With no conftest.toml, Conftest would read a conftest.<ext> at the root for its config.
 		{"23-plan", "plan", pl(1, wire.ForRun, gathered(nil, read(0, 0, file("policy/wf.rego", wf))), "conftest.json")},
 		{"24-plan", "plan", pl(1, wire.ForRun, gathered([]wire.Config{conf("Conftest.yaml", "data: [secrets.json]\n")}, read(0, 0, file("policy/wf.rego", wf))), "fix/planted.json")},
+		// A case-insensitive file system folds ſ (U+017F) to s, so 25's fixture is conftest.json to it. With conftest.toml
+		// named by --config-file, another root config file is not read, so 26 runs.
+		{"25-plan", "plan", pl(1, wire.ForRun, gathered(nil, read(0, 0, file("policy/wf.rego", wf))), "fix/planted.json", "confteſt.json")},
+		{"26-plan", "plan", pl(1, wire.ForRun, gathered([]wire.Config{conf("conftest.toml", tomlText), conf("conftest.JSON", "{}")}, policies), "fix/planted.json")},
 	}
 }
 

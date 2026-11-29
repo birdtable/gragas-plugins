@@ -132,10 +132,13 @@ func folded(loc located, text map[string]any) (map[string]any, error) {
 var searchedExts = []string{"json", "toml", "yaml", "yml", "properties", "props", "prop", "hcl", "tfvars", "dotenv", "env", "ini"}
 
 // searched is whether Conftest would take the path for its config when no config file is named to it: conftest.<one of
-// the extensions> at the root, in any case, since a file system may not tell cases apart.
+// the extensions> at the root, in any case, since a file system may not tell cases apart. The case is folded as Unicode
+// folds it, not lowered: a case-insensitive file system answers a lookup of conftest.json with confteſt.json (U+017F),
+// which strings.ToLower leaves as it is.
 func searched(p string) bool {
-	name, ext, dotted := strings.Cut(strings.ToLower(p), ".")
-	return dotted && name == "conftest" && slices.Contains(searchedExts, ext)
+	name, ext, dotted := strings.Cut(p, ".")
+	return dotted && strings.EqualFold(name, "conftest") &&
+		slices.ContainsFunc(searchedExts, func(e string) bool { return strings.EqualFold(ext, e) })
 }
 
 // words reads a TOML string or a list of strings.
