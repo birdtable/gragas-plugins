@@ -298,7 +298,7 @@ git reset -q --hard origin/main
 # unpublished: main's ledger holds the four lines gate/ledger.sh exempts, and the line of 0.0.5. A
 # ledger without the four passes; one without the four and 0.0.5's line, a fifth, is red for that line.
 # A commit each, not pushed.
-sed -n '/^ *cat >"\$tmp\/unpublished" <<.UNPUBLISHED.$/,/^UNPUBLISHED$/p' gate/ledger.sh | sed '1d;$d' > "$tmp/unpublished"
+sed -n '/^ *cat > *"\$tmp\/unpublished" <<.UNPUBLISHED.$/,/^UNPUBLISHED$/p' gate/ledger.sh | sed '1d;$d' > "$tmp/unpublished"
 [ "$(wc -l < "$tmp/unpublished" | tr -d ' ')" = 4 ] || fail "ledger-unpublished could not read the four exempt lines from gate/ledger.sh"
 { cat "$tmp/unpublished"; cat RELEASES; } > "$tmp/with-unpublished" && cp "$tmp/with-unpublished" RELEASES
 git add RELEASES && git commit -q -m "main's ledger with the four unpublished lines" && git push -q origin main
