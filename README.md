@@ -22,6 +22,8 @@ A plugin is a Go module at `plugins/<name>/` whose main package builds for `wasi
 
 `plugins/README.md` says how to rebuild a bundle and write its digest.
 
+One module is no plugin: `gate/hooks` holds only a test, which holds `hooks/` to `gate/hooks.allow` by each file's name and sha256. `task hooks` points git at `hooks/`, so a change there runs on the next checkout, and the push tier's `go-tests` makes it loud.
+
 ## Develop
 
 `task pre-push` runs the checks: vet and tests of every module (in the workspace and again with it off), the build of each bundle's `plugin.wasm` from its folder with the pinned Go (the build is a function of the module's tree, so anyone rebuilds it byte for byte and gets the manifest's digest), and the secret scan. Every tool the checks use is pinned in `gate/pins.conf` and runs with `go run`, so nothing is installed. `task hooks` runs them on commit and push.
