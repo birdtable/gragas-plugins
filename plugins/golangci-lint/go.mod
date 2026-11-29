@@ -1,6 +1,6 @@
 module github.com/birdtable/gragas-plugins/plugins/golangci-lint
 
-go 1.27.1
+go 1.27.4
 
 require (
 	github.com/birdtable/gragas-plugin-sdk v0.4.2
