@@ -5,7 +5,8 @@
 # For each bundle it copies the folder to a temporary one, builds plugin.wasm into the copy with the
 # pinned Go from the module's main package, and runs `gragas plugin test` on the copy with the
 # pinned gragas. A committed plugin.wasm is replaced by that build, so the bytes tested are the ones
-# the pinned tools make from the source. With no plugin folder it passes and says so.
+# the pinned tools make from the source, and it is red when its bytes are not that build's (C3 holds
+# the build to the manifest's digest, so a stale committed one would pass it). With no plugin folder it passes and says so.
 # A bundle <root>/RELEASES records (<name>/v<version> as a line's first word) is released, and is not built
 # here: the module's source is the next version's, and the released folder, its manifest's wasm digest
 # included, never changes (gate/ledger.sh holds it to the commit it was released from, and `task release`
@@ -64,13 +65,22 @@ for d in "$root"/plugins/*/; do
       fi
       echo "plugins: $ref: released as $name/v$v (RELEASES): tested with the plugin.wasm it carries, not built from today's source"
     else
-      rm -f "$tmp/$ref/plugin.wasm"
+      # The committed plugin.wasm is set aside, not tested: C3 holds the fresh build to the manifest's digest,
+      # and the committed bytes are held to that build below, so a stale one under a right manifest is red.
+      committed=""
+      if [ -f "$tmp/$ref/plugin.wasm" ]; then
+        committed="$tmp/$ref.committed.wasm"
+        mv "$tmp/$ref/plugin.wasm" "$committed"
+      fi
       # build-wasm.sh builds with GOWORK=off: the bundle is built against the tags its go.mod requires, as
       # a user builds it, never against the workspace's local modules, which go.work lists and which may
       # hold other bytes. It names GOPRIVATE itself, since gate/clean-env.sh drops the
       # caller's, and it refuses a go env that changes the bytes.
       if ! out="$(sh gate/build-wasm.sh "$d" "$tmp/$ref/plugin.wasm" 2>&1)"; then
         echo "plugins: $ref: the .wasm does not build:" >&2; echo "$out" >&2; bad=1; continue
+      fi
+      if [ -n "$committed" ] && ! cmp -s "$committed" "$tmp/$ref/plugin.wasm"; then
+        echo "plugins: $ref: the committed plugin.wasm is not what the pinned Go builds: rebuild it with gate/build-wasm.sh and commit it with the manifest's digest" >&2; bad=1
       fi
     fi
     rc=0

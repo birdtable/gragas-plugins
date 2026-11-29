@@ -229,7 +229,7 @@ tasks:
         timeout: 20m
 
   plugins-plants:
-    desc: Each plant under gate/testdata/plugins (a bundle that fails a check that runs, a .wasm that does not build, a released bundle that carries no .wasm, a bundle RELEASES does not name whose source has changed) is red in the plugins member, with its own line, and each control (the clean control, a released bundle tested with the .wasm it carries) passes
+    desc: Each plant under gate/testdata/plugins (a bundle that fails a check that runs, a .wasm that does not build, a released bundle that carries no .wasm, a bundle RELEASES does not name whose source has changed, an unreleased bundle whose committed plugin.wasm is not the pinned build) is red in the plugins member, with its own line, and each control (the clean control, a released bundle tested with the .wasm it carries, an unreleased bundle that carries its own build) passes
     cmds:
       - cmd: env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins-plants.sh
         timeout: 20m
