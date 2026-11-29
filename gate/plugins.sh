@@ -51,14 +51,23 @@ for d in "$root"/plugins/*/; do
   fi
   n=0
   for b in "$d"*/; do
-    [ -f "$b/plugin.yaml" ] || continue
+    # A plugin.yaml that is a dangling link still makes the folder a bundle, so the link is refused below.
+    [ -f "$b/plugin.yaml" ] || [ -L "$b/plugin.yaml" ] || continue
     n=$((n+1))
     v="$(basename "$b")"
     ref="plugins/$name/$v"
-    # A symlinked plugin.wasm is refused before anything reads it: the copy below keeps the link, which may
-    # dangle there and pass for no plugin.wasm, or name bytes outside the bundle that a release does not carry.
-    if [ -L "$b/plugin.wasm" ]; then
-      echo "plugins: $ref: plugin.wasm is a symlink: a bundle carries its plugin.wasm as a file" >&2; bad=1; continue
+    # A symlink in a bundle, the bundle folder included, is refused before anything reads it: the copy below
+    # keeps a link, which may dangle there and pass for a missing file, or name bytes outside the bundle that
+    # the commit does not hold and a release does not carry. find does not follow links, so each is named.
+    if [ -L "${b%/}" ]; then
+      echo "plugins: $ref: the bundle folder is a symlink: a bundle carries its files, not links to them" >&2; bad=1; continue
+    fi
+    links="$(cd "$b" && find . -type l | sed 's|^\./||' | LC_ALL=C sort)"
+    if [ -n "$links" ]; then
+      printf '%s\n' "$links" | while IFS= read -r l; do
+        echo "plugins: $ref: $l is a symlink: a bundle carries its files, not links to them" >&2
+      done
+      bad=1; continue
     fi
     mkdir -p "$tmp/$ref"
     cp -R "$b/." "$tmp/$ref/"
