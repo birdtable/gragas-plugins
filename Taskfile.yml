@@ -39,7 +39,7 @@ tasks:
 
   pre-push:
     desc: What a push must pass
-    deps: [pins, no-python, gragas-state, no-replace, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, plugins, plugins-plants, release-plants, ledger, go-env, env-plants]
+    deps: [pins, no-python, gragas-state, no-replace, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, plugins, plugins-plants, release-plants, ledger, go-env, env-plants, workflows]
 
   landing:
     desc: The lander's check on the merged tree (the push tier today; the members that wait are in README.md)
@@ -192,6 +192,21 @@ tasks:
     cmds:
       - cmd: env TASK_CMD='{{.GO_RUN}} github.com/go-task/task/v3/cmd/task@{{.TASK_PIN}}' sh gate/secrets-plants.sh
         timeout: 10m
+
+  # As gragas's workflows member: actionlint with its shellcheck and pyflakes passes off, then zizmor
+  # offline. Each program is fetched first into .tools/bin by the pinned gragas-dev, from tools.yaml's
+  # rows, by the sha256 of the archive and of the program; one already there at its sum is left.
+  workflows:
+    desc: The pinned actionlint, then the pinned zizmor with no network (-o), over .github/workflows; each is fetched into .tools/bin from tools.yaml by its sha256 first
+    cmds:
+      - cmd: '{{.GO_RUN}} github.com/birdtable/gragas/cmd/gragas-dev@{{.GRAGAS_PIN}} fetch actionlint -C . --platform {{OS}}/{{ARCH}}'
+        timeout: 10m
+      - cmd: '{{.GO_RUN}} github.com/birdtable/gragas/cmd/gragas-dev@{{.GRAGAS_PIN}} fetch zizmor -C . --platform {{OS}}/{{ARCH}}'
+        timeout: 10m
+      - cmd: ".tools/bin/actionlint{{exeExt}} -shellcheck= -pyflakes="
+        timeout: 2m
+      - cmd: ".tools/bin/zizmor{{exeExt}} -o .github/workflows"
+        timeout: 2m
 
   # By hand, as gragas's scan-names is: no tier runs it, because the hashed list is private and
   # a machine without GRAGAS_NAMES_HASHES must not fail a push for it. Run it before you ask for review.
