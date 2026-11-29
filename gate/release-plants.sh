@@ -24,7 +24,8 @@
 #   - the ledger: with a release landed in RELEASES, a tag deleted and made again on another
 #     commit is red at tagged, at plan and in gate/ledger.sh; a ledger line edited to match it, and a change
 #     to the released folder, are red in gate/ledger.sh; the ledger of the control passes.
-#     a released folder gone from the tree passes with its tag on origin, and is red with the tag away.
+#     a released folder gone from the tree passes with its tag on origin, and is red with the tag away;
+#     the four unpublished lines gate/ledger.sh exempts may leave main's ledger, and a fifth line that leaves is red.
 # And one that must pass: workspace, a go.work at the root naming a module the tree lacks, which the
 # bundle's build must not read, so plan prints the control's line.
 # A plant that passes, or is red for another reason, is red here.
@@ -292,6 +293,24 @@ git add RELEASES && git commit -q -m "a comments-only ledger"
 if out="$(led 2>&1)"; then echo "$out" >&2; fail "ledger-comments passed, and it must be red"; fi
 printf '%s\n' "$out" | grep -F -q -- "a line of the ledger on origin's main is not in this one" || { echo "$out" >&2; fail "ledger-comments is red, but not for the lost line"; }
 echo "release-plants: ledger-comments is red as planted: $(printf '%s\n' "$out" | head -n 1 | cut -c1-120)"
+git reset -q --hard origin/main
+
+# unpublished: main's ledger holds the four lines gate/ledger.sh exempts, and the line of 0.0.5. A
+# ledger without the four passes; one without the four and 0.0.5's line, a fifth, is red for that line.
+# A commit each, not pushed.
+sed -n '/^ *cat > *"\$tmp\/unpublished" <<.UNPUBLISHED.$/,/^UNPUBLISHED$/p' gate/ledger.sh | sed '1d;$d' > "$tmp/unpublished"
+[ "$(wc -l < "$tmp/unpublished" | tr -d ' ')" = 4 ] || fail "ledger-unpublished could not read the four exempt lines from gate/ledger.sh"
+{ cat "$tmp/unpublished"; cat RELEASES; } > "$tmp/with-unpublished" && cp "$tmp/with-unpublished" RELEASES
+git add RELEASES && git commit -q -m "main's ledger with the four unpublished lines" && git push -q origin main
+grep -v -x -F -f "$tmp/unpublished" RELEASES > "$tmp/without-four" && cp "$tmp/without-four" RELEASES
+git add RELEASES && git commit -q -m "the four unpublished lines dropped"
+ledout="$(led 2>&1)" || { echo "$ledout" >&2; fail "ledger-unpublished with the four dropped is red, and it must pass"; }
+echo "release-plants: ledger-unpublished passes with the four dropped: $ledout"
+: > RELEASES
+git add RELEASES && git commit -q -m "the four and a fifth dropped"
+if out="$(led 2>&1)"; then echo "$out" >&2; fail "ledger-unpublished-fifth passed, and it must be red"; fi
+printf '%s\n' "$out" | grep -F -q -- "a line of the ledger on origin's main is not in this one (merge main, and never edit a line): $want5" || { echo "$out" >&2; fail "ledger-unpublished-fifth is red, but not for 0.0.5's line"; }
+echo "release-plants: ledger-unpublished-fifth is red as planted: $(printf '%s\n' "$out" | head -n 1 | cut -c1-120)"
 git reset -q --hard origin/main
 cmp -s "$tmp/account-state" - <<EOF || fail "a run of release.sh used the caller's state folder (gragas#2361)"
 not a folder
