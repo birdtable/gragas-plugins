@@ -55,6 +55,11 @@ for d in "$root"/plugins/*/; do
     n=$((n+1))
     v="$(basename "$b")"
     ref="plugins/$name/$v"
+    # A symlinked plugin.wasm is refused before anything reads it: the copy below keeps the link, which may
+    # dangle there and pass for no plugin.wasm, or name bytes outside the bundle that a release does not carry.
+    if [ -L "$b/plugin.wasm" ]; then
+      echo "plugins: $ref: plugin.wasm is a symlink: a bundle carries its plugin.wasm as a file" >&2; bad=1; continue
+    fi
     mkdir -p "$tmp/$ref"
     cp -R "$b/." "$tmp/$ref/"
     if grep -q -x -F -- "$name/v$v" "$tmp/released"; then

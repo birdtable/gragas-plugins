@@ -21,6 +21,8 @@
 # A plant with a `stale` file names a bundle of it that carries the plugin.wasm built from released-unnamed's source,
 # which builds other bytes: stale-wasm holds the clean control's source and manifest, so the fresh build passes C3,
 # and the member must be red on the committed plugin.wasm alone.
+# A plant with a `link` file names a bundle whose plugin.wasm is a symlink, to the clean control's build outside the
+# bundle: the bytes it names are the right ones, so symlinked-wasm is red on the link alone.
 set -eu
 raw="$(mktemp -d)"; tmp="$(cd "$raw" && pwd -P)"
 trap 'rm -rf "$tmp"' EXIT
@@ -56,6 +58,14 @@ for p in gate/testdata/plugins/*/; do
     if ! out="$(sh gate/build-wasm.sh "$tmp/.stale/plugins/fixture" "$tmp/$case/$into/plugin.wasm" 2>&1)"; then
       echo "plugins-plants: $case: the stale .wasm, which $into carries, does not build:" >&2; echo "$out" >&2; bad=1; continue
     fi
+  fi
+  if [ -f "$p/link" ]; then
+    into="$(cat "$p/link")"
+    rm -f "$tmp/$case/link"
+    if ! out="$(sh gate/build-wasm.sh "$tmp/.carry/plugins/fixture" "$tmp/$case.linked.wasm" 2>&1)"; then
+      echo "plugins-plants: $case: the clean control's .wasm, which $into links to, does not build:" >&2; echo "$out" >&2; bad=1; continue
+    fi
+    ln -s "$tmp/$case.linked.wasm" "$tmp/$case/$into/plugin.wasm"
   fi
   if [ -f "$p/control" ]; then
     # A clean control: a bundle whose manifest holds the digest of the pinned build, which the member
