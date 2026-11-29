@@ -13,4 +13,4 @@ programs:
     path: bin/fixture
     version_argv: [--version]
     versions: ">=10.13.0 <11.0.0"
-wasm: sha256:deb8fc41d6083833096fbc95fb5f8f8850aee5ef2495e90143892fad81e31f1b
+wasm: sha256:5421a1797f9397beab809ecd05ca72d7ac215d617f3c7966d45ed9435203a843
