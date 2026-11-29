@@ -13,7 +13,7 @@ Rebuild the module, then write its digest into `plugin.yaml` (`TestManifestDiges
     GOWORK=off CGO_ENABLED=0 GOOS=wasip1 GOARCH=wasm go -C plugins/<tool> build -trimpath -buildvcs=false -ldflags=-buildid= -o <version>/plugin.wasm .
     shasum -a 256 plugins/<tool>/<version>/plugin.wasm
 
-The digests in the manifests come from go1.27.4, the pin of `gate/pins.env`; a build under another Go gives another digest.
+The digests in the manifests come from go1.27.4, the pin of `gate/pins.conf`; a build under another Go gives another digest.
 Build with the pin (`GOTOOLCHAIN=go1.27.4`).
 
 The ESLint plugin wraps the SDK's plan: the config round runs `--print-config` on the plugin's own `probe.js` at the

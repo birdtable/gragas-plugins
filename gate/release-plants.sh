@@ -57,7 +57,7 @@ git init -q --bare "$tmp/origin.git"
 git init -q "$tmp/work"
 w="$tmp/work"
 mkdir -p "$w/gate" "$w/plugins/fixture/0.0.1"
-for f in build-wasm.sh export.sh ledger.sh pins.env read-pins.sh release.sh; do cp "$here/gate/$f" "$w/gate/$f"; done
+for f in build-wasm.sh export.sh ledger.sh pins.conf read-pins.sh release.sh; do cp "$here/gate/$f" "$w/gate/$f"; done
 c="$here/gate/testdata/plugins/clean-control/plugins/fixture"
 cp -R "$c/0.0.1/." "$w/plugins/fixture/0.0.1/"
 cp "$c/go.mod.txt" "$w/plugins/fixture/go.mod"

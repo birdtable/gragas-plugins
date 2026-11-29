@@ -24,7 +24,7 @@ A plugin is a Go module at `plugins/<name>/` whose main package builds for `wasi
 
 ## Develop
 
-`task pre-push` runs the checks: vet and tests of every module (in the workspace and again with it off), the build of each bundle's `plugin.wasm` from its folder with the pinned Go (the build is a function of the module's tree, so anyone rebuilds it byte for byte and gets the manifest's digest), and the secret scan. Every tool the checks use is pinned in `gate/pins.env` and runs with `go run`, so nothing is installed. `task hooks` runs them on commit and push.
+`task pre-push` runs the checks: vet and tests of every module (in the workspace and again with it off), the build of each bundle's `plugin.wasm` from its folder with the pinned Go (the build is a function of the module's tree, so anyone rebuilds it byte for byte and gets the manifest's digest), and the secret scan. Every tool the checks use is pinned in `gate/pins.conf` and runs with `go run`, so nothing is installed. `task hooks` runs them on commit and push.
 
 ## Releases
 

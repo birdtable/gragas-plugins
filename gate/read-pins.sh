@@ -1,5 +1,5 @@
 #!/bin/sh
-# The one reader of gate/pins.env: the hooks and the `pins` member both go through it, and
+# The one reader of gate/pins.conf: the hooks and the `pins` member both go through it, and
 # nothing runs that file as shell.
 #   sh gate/read-pins.sh            check the file; silent and 0 when it is exactly right
 #   sh gate/read-pins.sh NAME       check the file, then print the value of NAME
@@ -8,7 +8,7 @@
 # the Taskfile's dotenv hands every line of the file to every member, and the checksum database
 # and the toolchain are what make a version a pin.
 set -eu
-file=gate/pins.env
+file=gate/pins.conf
 [ -f "$file" ] || { echo "pins: $file is missing" >&2; exit 1; }
 awk '
   /^[[:space:]]*$/ || /^#/ { next }

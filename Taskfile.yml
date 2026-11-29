@@ -1,10 +1,10 @@
-# The gate's tiers, run by go-task (pinned in gate/pins.env). The pre-commit and pre-push
+# The gate's tiers, run by go-task (pinned in gate/pins.conf). The pre-commit and pre-push
 # hooks run these on the machine that pushes, and the lander runs `task landing`; the
 # workflows under .github/workflows run the tests on GitHub. Every member names itself when it is red.
 # What waits on other tickets is in README.md (The gate); nothing here is a placeholder.
 version: "3"
 
-dotenv: ['gate/pins.env']
+dotenv: ['gate/pins.conf']
 
 vars:
   # The pinned Go, for every member, a hand run too. A variable of the Taskfile, because the
@@ -97,7 +97,7 @@ tasks:
         silent: true
 
   pins:
-    desc: gate/pins.env is comments, blanks and the four pins (Go, the runner, gitleaks, gragas), each once in its form, and no other line
+    desc: gate/pins.conf is comments, blanks and the four pins (Go, the runner, gitleaks, gragas), each once in its form, and no other line
     cmds:
       - cmd: sh gate/read-pins.sh
         silent: true
