@@ -1,0 +1,225 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/scratch"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+// Conftest provides plan, entries and findings. It has no rank (a policy rule has no value to compare) and no preset
+// (policy packages are out of scope).
+type Conftest struct{ plugin.Unsupported }
+
+const program = "conftest"
+
+// Plan reads the config and the policy files, in rounds, and for a run then runs `conftest test`.
+//
+//	round 0 (only if conftest.toml came with no bytes): read conftest.toml
+//	next round: read each policy folder's .rego files (final for a config read)
+//	next round (run only): conftest test, with the policy files placed
+func (Conftest) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
+	if req.Target != "config" {
+		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin serves the config target, not %s", req.Target)
+	}
+	for i, f := range req.Config {
+		if !plain(f.Path) {
+			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "the config path %q is not a plain relative path inside the project", f.Path)
+		}
+	}
+	loc, ok, need := findConfig(req.Config, req.Have)
+	policyRound := 0
+	if need {
+		if req.Round == 0 {
+			return wire.PlanResponse{Steps: []wire.Step{{Read: &wire.Read{Glob: configFile}}}}, nil
+		}
+		return wire.PlanResponse{}, plugin.Unreadablef("/have", "%s was asked for and not given", configFile)
+	}
+	if bareConfig(req.Config) {
+		policyRound = 1
+	}
+	s, err := readSettings(loc, ok)
+	if err != nil {
+		return wire.PlanResponse{}, err
+	}
+	switch {
+	case req.Round == policyRound:
+		steps := make([]wire.Step, 0, len(s.policy))
+		for _, p := range s.policy {
+			steps = append(steps, wire.Step{Read: &wire.Read{Glob: policyGlob(p)}})
+		}
+		return wire.PlanResponse{Steps: steps, Final: req.For == wire.ForConfig}, nil
+	case req.Round == policyRound+1 && req.For == wire.ForRun:
+		return runPlan(req, s)
+	}
+	return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round %d", req.Round, policyRound)
+}
+
+// bareConfig is true when the engine named conftest.toml with no bytes, so the plan spends round 0 reading it.
+func bareConfig(config []wire.Config) bool {
+	for _, c := range config {
+		if c.Path == configFile && c.Data == nil {
+			return true
+		}
+	}
+	return false
+}
+
+func policyGlob(p string) string {
+	if strings.HasSuffix(p, ".rego") {
+		return p
+	}
+	return p + "/**/*.rego"
+}
+
+// runPlan is the run: the policy files, placed where the policy flags name them, and the fixtures.
+func runPlan(req wire.PlanRequest, s settings) (wire.PlanResponse, error) {
+	if len(req.Fixtures) == 0 {
+		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a file to test")
+	}
+	argv := []string{"test", "--output", "json", "--no-color"}
+	for _, p := range s.policy {
+		argv = append(argv, "--policy", "{scratch}/"+p)
+	}
+	if s.allNamespaces {
+		argv = append(argv, "--all-namespaces")
+	} else {
+		for _, n := range s.namespaces {
+			argv = append(argv, "--namespace", n)
+		}
+	}
+	for i, f := range req.Fixtures {
+		if !plain(f) {
+			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/body/fixtures/%d", i), "the fixture %q is not a plain relative path inside the project", f)
+		}
+		argv = append(argv, "{scratch}/"+f)
+	}
+	var place []wire.File
+	// A file of the config set is in the scratch folder already, and a step places a file only where none is.
+	seen := map[string]bool{}
+	for _, c := range req.Config {
+		seen[c.Path] = true
+	}
+	for _, r := range req.Have {
+		if r.Kind != wire.KindRead {
+			continue
+		}
+		for _, f := range r.Files {
+			if strings.HasSuffix(f.Path, ".rego") && !seen[f.Path] {
+				seen[f.Path] = true
+				place = append(place, f)
+			}
+		}
+	}
+	sort.Slice(place, func(i, j int) bool { return place[i].Path < place[j].Path })
+	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: &wire.Run{
+		Program: program, Argv: argv, Place: place, Level: wire.LevelIsolated,
+	}}}}, nil
+}
+
+// Entries are the rules of the policy files: each deny, violation or warn rule, as Conftest names it in a result.
+func (Conftest) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
+	if req.Target != "config" {
+		return wire.EntriesResponse{}, plugin.Unsupportedf("this plugin serves the config target, not %s", req.Target)
+	}
+	loc, ok, need := findConfig(req.Config, req.Have)
+	if need {
+		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "%s was named and not read", configFile)
+	}
+	s, err := readSettings(loc, ok)
+	if err != nil {
+		return wire.EntriesResponse{}, err
+	}
+	in := map[string]bool{}
+	for _, n := range s.namespaces {
+		in[n] = true
+	}
+	byKey := map[string]wire.Severity{}
+	for _, r := range req.Have {
+		if r.Kind != wire.KindRead {
+			continue
+		}
+		for _, f := range r.Files {
+			if !strings.HasSuffix(f.Path, ".rego") || strings.HasSuffix(f.Path, "_test.rego") {
+				continue
+			}
+			pkg, rules := regoRules(f.Data.Text())
+			if pkg == "" || !(s.allNamespaces || in[pkg]) {
+				continue
+			}
+			for _, rule := range rules {
+				key := pkg + "." + rule.name
+				// A rule written twice, or in two files, is one entry: the stricter word stands.
+				if old, dup := byKey[key]; !dup || rule.severity == wire.SeverityError && old != wire.SeverityError {
+					byKey[key] = rule.severity
+				}
+			}
+		}
+	}
+	out := make([]wire.Entry, 0, len(byKey))
+	for key, sev := range byKey {
+		out = append(out, wire.Entry{Key: key, On: true, Severity: sev})
+	}
+	return wire.EntriesResponse{Entries: out}, nil
+}
+
+// result is one file's result in the JSON `conftest test --output json` prints.
+type result struct {
+	Filename string    `json:"filename"`
+	Ns       string    `json:"namespace"`
+	Warnings []message `json:"warnings"`
+	Failures []message `json:"failures"`
+}
+
+type message struct {
+	Msg      string `json:"msg"`
+	Metadata struct {
+		Query string `json:"query"`
+	} `json:"metadata"`
+}
+
+// Findings reads the JSON of the run: a failure is an error and a warning a warning, each keyed by the rule that
+// raised it (the query of its metadata, data.<package>.<rule>). Conftest exits 1 for findings and for a failure of its
+// own, so a run is told by what is on stdout: a JSON list.
+func (Conftest) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
+	var run *wire.Result
+	for i := range req.Have {
+		if req.Have[i].Kind == wire.KindRun {
+			run = &req.Have[i]
+		}
+	}
+	if run == nil {
+		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
+	}
+	var results []result
+	exit := -1
+	if run.Exit != nil {
+		exit = *run.Exit
+	}
+	if exit != 0 && exit != 1 || json.Unmarshal([]byte(run.Stdout.Text()), &results) != nil {
+		why := fmt.Sprintf("conftest exited %d and printed no results", exit)
+		if line := firstLine(strings.TrimSpace(run.Stderr.Text())); line != "" {
+			why += ": " + scratch.Text(line, req.Scratch)
+		}
+		return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
+	}
+	out := []wire.Finding{}
+	add := func(r result, ms []message, sev wire.Severity, fallback string) {
+		for _, m := range ms {
+			key := strings.TrimPrefix(m.Metadata.Query, "data.")
+			if key == "" {
+				key = r.Ns + "." + fallback
+			}
+			out = append(out, wire.Finding{Key: key, Message: m.Msg, Path: scratch.Path(r.Filename, req.Scratch), Severity: sev})
+		}
+	}
+	for _, r := range results {
+		add(r, r.Failures, wire.SeverityError, "deny")
+		add(r, r.Warnings, wire.SeverityWarning, "warn")
+	}
+	return wire.FindingsResponse{Ran: true, Findings: out}, nil
+}

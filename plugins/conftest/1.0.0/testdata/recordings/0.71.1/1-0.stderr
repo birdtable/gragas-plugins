@@ -1,0 +1,1 @@
+Error: running test: parse configurations: parser unmarshal: unmarshal json: unexpected end of JSON input, path: /scratch/fix/broken.json

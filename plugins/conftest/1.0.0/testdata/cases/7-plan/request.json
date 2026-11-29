@@ -1,0 +1,32 @@
+{
+  "contract": 1,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "0.71.1",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": "conftest.toml"
+      }
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "read",
+        "files": [
+          {
+            "path": "conftest.toml",
+            "data": {
+              "text": "policy = \"rules\"\n"
+            }
+          }
+        ]
+      }
+    ],
+    "for": "config",
+    "target": "config",
+    "round": 1
+  }
+}
