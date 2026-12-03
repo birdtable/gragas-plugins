@@ -22,7 +22,7 @@ A plugin is a Go module at `plugins/<name>/` whose main package builds for `wasi
 
 `plugins/README.md` says how to rebuild a bundle and write its digest.
 
-One module is no plugin: `gate/hooks` holds only a test, which holds `hooks/` to `gate/hooks.allow` by each file's name and sha256. `task hooks` points git at `hooks/`, so a change there runs on the next checkout, and the push tier's `go-tests` makes it loud.
+Two modules are no plugin, and each holds only a test. `gate/taskfile` holds `Taskfile.yml` to Go by go-testkit's `taskfile.Check`: a command that keeps logic in shell has its line and reason in `taskfile-exceptions.txt`. It does not read the scripts under `gate/` that a command runs. `gate/hooks` holds `hooks/` to `gate/hooks.allow` by each file's name and sha256. `task hooks` points git at `hooks/`, so a change there runs on the next checkout, and the push tier's `go-tests` makes it loud.
 
 ## Develop
 
