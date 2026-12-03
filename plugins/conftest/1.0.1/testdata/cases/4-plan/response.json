@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "conftest.toml names the policy path \"../outside\", which is not a path below the project root: slash-separated, no step empty, . or .., not absolute",
+    "path": "/config/0/data/text"
+  }
+}

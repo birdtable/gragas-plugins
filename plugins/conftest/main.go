@@ -7,11 +7,16 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/birdtable/gragas-plugin-sdk/declarative"
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
+// toolVersions is plugin.yaml's tool_versions: a request for a tool version outside it answers unsupported (check
+// C16). A test holds it to the manifest's.
+const toolVersions = ">=0.71.1 <0.72.0"
+
 // New is the plugin: Conftest, behind the guard of the tool version range.
-func New() (plugin.Plugin, error) { return newGuard(Conftest{}) }
+func New() (plugin.Plugin, error) { return declarative.Guard(Conftest{}, "conftest", toolVersions) }
 
 func main() {
 	p, err := New()

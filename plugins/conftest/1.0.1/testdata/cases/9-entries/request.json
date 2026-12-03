@@ -1,0 +1,45 @@
+{
+  "contract": 1,
+  "features": [],
+  "op": "entries",
+  "body": {
+    "tool_version": "0.71.1",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": "conftest.toml",
+        "data": {
+          "text": "policy = [\"policy\", \"extra/rules.rego\"]\nnamespace = [\"main\"]\n"
+        }
+      }
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "read",
+        "files": [
+          {
+            "path": "policy/wf.rego",
+            "data": {
+              "text": "package main\n\nimport rego.v1\n\n# a comment: deny_not_a_rule contains msg if {\ndeny_no_latest contains msg if {\n\tinput.image == \"latest\"\n\tmsg := \"image must not be latest\"\n}\n\nwarn_no_owner contains msg if {\n\tnot input.owner\n\tmsg := \"owner should be set\"\n}\n\nviolation contains {\"msg\": \"plain violation\"} if input.bad\n\ndefault deny_defaulted := false\n\ndeny_helper(x) := x\n"
+            }
+          },
+          {
+            "path": "policy/other.rego",
+            "data": {
+              "text": "package other\n\ndeny contains msg if {\n\tmsg := \"other namespace\"\n}\n"
+            }
+          },
+          {
+            "path": "policy/wf_test.rego",
+            "data": {
+              "text": "package main\n\ndeny_in_test contains msg if {\n\tmsg := \"x\"\n}\n"
+            }
+          }
+        ]
+      }
+    ],
+    "target": "config"
+  }
+}

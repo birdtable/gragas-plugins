@@ -1,0 +1,1 @@
+{"ok":{"findings":[{"key":"main.deny_no_latest","message":"image must not be latest","path":"fix/planted.json","severity":"error"},{"key":"main.violation","message":"plain violation","path":"fix/planted.json","severity":"error"},{"key":"main.warn_no_owner","message":"owner should be set","path":"fix/planted.json","severity":"warning"}],"ran":true}}
