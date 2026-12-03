@@ -30,6 +30,7 @@ targetRules = ["generic-api-key"]
 paths = [
   '''^plugins/golangci-lint/1\.0\.0/testdata/cases/1-entries/response\.json$''',
   '''^plugins/golangci-lint/1\.0\.2/testdata/cases/1-entries/response\.json$''',
+  '''^plugins/golangci-lint/1\.0\.3/testdata/cases/1-entries/response\.json$''',
 ]
 regexTarget = "secret"
 regexes = ['''^exhaustruct_v5$''']

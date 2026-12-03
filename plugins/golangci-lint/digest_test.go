@@ -12,7 +12,7 @@ import (
 
 // TestManifestDigest holds plugin.yaml's wasm to the plugin.wasm beside it. The module is rebuilt, from this folder (the module root), with
 //
-//	GOTOOLCHAIN=go1.27.4 GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags=-buildid= -o 1.0.2/plugin.wasm .
+//	GOTOOLCHAIN=go1.27.4 GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags=-buildid= -o 1.0.3/plugin.wasm .
 //
 // and the digest of the new file is written to plugin.yaml. -buildvcs=false is needed: without it the build stamps the
 // commit and its dirty flag into the module, so the digest changes with the tree it was built in. The folder is the

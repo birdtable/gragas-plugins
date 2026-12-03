@@ -87,7 +87,7 @@ func TestAnIgnoreFileIsRefused(t *testing.T) {
 
 // TestManifestIsTheSchemasShape holds plugin.yaml to the manifest schema's top level.
 func TestManifestIsTheSchemasShape(t *testing.T) {
-	data, err := os.ReadFile("1.1.1/plugin.yaml")
+	data, err := os.ReadFile("1.1.2/plugin.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
