@@ -53,13 +53,17 @@ func (e Eslint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	return resp, nil
 }
 
+// toolVersions is plugin.yaml's tool_versions: a request for a tool version outside it answers unsupported (check
+// C16). A test holds it to the adapter's and the manifest's.
+const toolVersions = ">=10.13.0 <11.0.0"
+
 // New reads the adapter embedded here.
 func New() (plugin.Plugin, error) {
 	p, err := declarative.New(adapter)
 	if err != nil {
 		return nil, err
 	}
-	return newGuard(Eslint{p})
+	return declarative.Guard(Eslint{p}, "eslint", toolVersions)
 }
 
 func main() {

@@ -15,7 +15,7 @@ import (
 // bundle is the version of the bundle this source builds, plugins/golangci-lint/<bundle>/: the newest folder. A
 // released folder never changes (gate/ledger.sh), so a change to the plugin is the next version's folder, and the
 // tests of the module read that one.
-const bundle = "1.0.2"
+const bundle = "1.0.3"
 
 // TestTheAdapterAndTheManifestAreTheBundlesVersion: the adapter the plugin embeds and the manifest beside the .wasm both
 // say the version of the folder. Risk: a folder whose plugin calls itself another version.

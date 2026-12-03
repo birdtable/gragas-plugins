@@ -10,10 +10,24 @@ import (
 
 	"github.com/birdtable/gragas-plugin-sdk/declarative"
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
 //go:embed adapter.yaml
 var adapter []byte
+
+// toolVersions is plugin.yaml's tool_versions: a request for a tool version outside it answers unsupported (check
+// C16). A test holds it to the adapter's and the manifest's.
+const toolVersions = ">=0.51.0 <0.52.0"
+
+// ranksNothing answers rank before the version guard does: a rule file's value is a rule, a mapping no order ranks, and
+// the adapter holds no scale, so the only answers would be same and unknown. An operation the manifest does not provide
+// answers unsupported, whatever tool version the request names.
+type ranksNothing struct{ plugin.Plugin }
+
+func (ranksNothing) Rank(wire.RankRequest) (wire.RankResponse, error) {
+	return wire.RankResponse{}, plugin.Unsupportedf("this plugin ranks no values: a rule file's value is a rule, which no order ranks")
+}
 
 func main() {
 	p, err := declarative.New(adapter)
@@ -21,10 +35,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "ast-grep plugin: the adapter is refused:", err)
 		os.Exit(2)
 	}
-	g, err := newGuard(p)
+	g, err := declarative.Guard(p, "ast-grep", toolVersions)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "ast-grep plugin: the tool version range is refused:", err)
 		os.Exit(2)
 	}
-	plugin.Serve(g)
+	plugin.Serve(ranksNothing{g})
 }
