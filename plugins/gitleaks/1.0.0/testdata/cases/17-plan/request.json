@@ -18,7 +18,7 @@
     "target": "source",
     "round": 0,
     "fixtures": [
-      "src/.gitleaksignore"
+      "../outside.txt"
     ]
   }
 }

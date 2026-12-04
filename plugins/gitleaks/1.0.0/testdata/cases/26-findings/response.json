@@ -1,15 +1,6 @@
 {
   "ok": {
     "ran": true,
-    "findings": [
-      {
-        "key": "planted",
-        "message": "A planted token",
-        "path": "src/planted.txt",
-        "line": 3,
-        "column": 10,
-        "severity": "error"
-      }
-    ]
+    "findings": []
   }
 }

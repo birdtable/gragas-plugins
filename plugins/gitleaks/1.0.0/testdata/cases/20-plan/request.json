@@ -14,8 +14,8 @@
       }
     ],
     "have": [],
-    "for": "run",
-    "target": "source",
+    "for": "config",
+    "target": "config",
     "round": 0
   }
 }

@@ -1,7 +1,7 @@
 {
   "error": {
     "code": "unreadable",
-    "message": "gitleaks did not load the config: gitleaks exited 1 and printed no report: 2:10AM FTL Failed to load config error=\"unable to load config due to extend.path and extend.useDefault being set\"",
+    "message": "no run of gitleaks with the config in what was gathered",
     "path": "/have"
   }
 }

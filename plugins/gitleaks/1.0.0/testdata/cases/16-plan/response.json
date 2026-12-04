@@ -1,7 +1,7 @@
 {
   "error": {
     "code": "refused",
-    "message": "the config path \"../.gitleaks.toml\" is not a plain relative path inside the project",
-    "path": "/config/0/path"
+    "message": "the fixture \"src/.gitleaksignore\" is gitleaks's ignore file, which the run would read and the plugin serves none of",
+    "path": "/body/fixtures/0"
   }
 }

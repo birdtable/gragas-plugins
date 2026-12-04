@@ -18,13 +18,14 @@
         "round": 0,
         "step": 0,
         "kind": "run",
-        "exit": 2,
+        "exit": 0,
         "stdout": {
-          "text": ""
+          "text": "[\n {\"RuleID\": \"planted\", \"Description\": \"A planted token\", \"StartLine\": 3, \"EndLine\": 3, \"StartColumn\": 10, \"EndColumn\": 23,\n  \"Match\": \"REDACTED\", \"Secret\": \"REDACTED\", \"File\": \"/scratch/src/planted."
         },
         "stderr": {
-          "text": "panic: regexp: Compile(`a((`): error parsing regexp: missing closing ): `a((`\n\ngoroutine 1 [running]:\n"
+          "text": ""
         },
+        "cut": true,
         "files": []
       }
     ],

@@ -1,7 +1,7 @@
 {
   "error": {
     "code": "refused",
-    "message": "the fixture \"src/.gitleaksignore\" is gitleaks's ignore file, which the run would read and the plugin serves none of",
+    "message": "the fixture \"../outside.txt\" is not a plain relative path inside the project",
     "path": "/body/fixtures/0"
   }
 }

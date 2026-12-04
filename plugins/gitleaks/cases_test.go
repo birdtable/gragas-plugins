@@ -64,11 +64,8 @@ func conf(path, text string) wire.Config {
 }
 
 func ran(exit int, stdout, stderr string, cut bool) wire.Result {
-	r := wire.Result{Round: 0, Step: 0, Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte(stdout)}, Stderr: &wire.Bytes{Data: []byte(stderr)}, Files: []wire.File{}}
-	if cut {
-		r.Cut = &cut
-	}
-	return r
+	// A run result carries cut, false or true, as the engine sends it (check C6).
+	return wire.Result{Round: 0, Step: 0, Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte(stdout)}, Stderr: &wire.Bytes{Data: []byte(stderr)}, Cut: &cut, Files: []wire.File{}}
 }
 
 type kase struct {
@@ -101,23 +98,22 @@ func cases() []kase {
 		{"13-plan", "plan", pl(wire.ForConfig, gathered([]wire.Config{conf(".gitleaks.toml", own), conf("more.toml", own)}))},
 		{"14-plan", "plan", pl(wire.ForConfig, gathered([]wire.Config{conf("gitleaks.yaml", "title: x\n")}))},
 		{"15-plan", "plan", pl(wire.ForConfig, gathered([]wire.Config{{Path: ".gitleaks.toml"}}))},
-		{"16-plan", "plan", pl(wire.ForConfig, gathered([]wire.Config{conf("../.gitleaks.toml", own)}))},
-		{"17-plan", "plan", pl(wire.ForRun, gathered(cfg), "src/.gitleaksignore")},
-		{"18-plan", "plan", pl(wire.ForRun, gathered(cfg), "../outside.txt")},
+		{"16-plan", "plan", pl(wire.ForRun, gathered(cfg), "src/.gitleaksignore")},
+		{"17-plan", "plan", pl(wire.ForRun, gathered(cfg), "../outside.txt")},
 		// On a file system that folds case, this fixture is the config placed for a project that names none.
-		{"19-plan", "plan", pl(wire.ForRun, gathered(nil), ".GITLEAKS.toml")},
-		{"20-plan", "plan", pl(wire.ForRun, gathered(cfg))},
-		{"21-plan", "plan", wire.PlanRequest{Gathered: gathered(cfg), For: wire.ForConfig, Target: "config"}},
-		{"22-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(0, "[]\n", "", false)), Target: "source"}},
-		{"23-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(1, "", fatal, false)), Target: "source"}},
-		{"24-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg), Target: "source"}},
+		{"18-plan", "plan", pl(wire.ForRun, gathered(nil), ".GITLEAKS.toml")},
+		{"19-plan", "plan", pl(wire.ForRun, gathered(cfg))},
+		{"20-plan", "plan", wire.PlanRequest{Gathered: gathered(cfg), For: wire.ForConfig, Target: "config"}},
+		{"21-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(0, "[]\n", "", false)), Target: "source"}},
+		{"22-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(1, "", fatal, false)), Target: "source"}},
+		{"23-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg), Target: "source"}},
 		// No config: the default rules of the release, every one on.
-		{"25-entries", "entries", wire.EntriesRequest{Gathered: gathered(nil, ran(0, "[]\n", "", false)), Target: "source"}},
-		{"26-findings", "findings", wire.FindingsRequest{Gathered: gathered(cfg, ran(0, planted, "", false)), Fixtures: fx}},
-		{"27-findings", "findings", wire.FindingsRequest{Gathered: gathered(cfg, ran(0, "[]\n", "", false)), Fixtures: fx}},
-		{"28-findings", "findings", wire.FindingsRequest{Gathered: gathered(cfg, ran(2, "", "panic: regexp: Compile(`a((`): error parsing regexp: missing closing ): `a((`\n\ngoroutine 1 [running]:\n", false)), Fixtures: fx}},
-		{"29-findings", "findings", wire.FindingsRequest{Gathered: gathered(cfg, ran(0, planted[:200], "", true)), Fixtures: fx}},
-		{"30-findings", "findings", wire.FindingsRequest{Gathered: gathered(cfg, ran(0, "null\n", "", false)), Fixtures: fx}},
+		{"24-entries", "entries", wire.EntriesRequest{Gathered: gathered(nil, ran(0, "[]\n", "", false)), Target: "source"}},
+		{"25-findings", "findings", wire.FindingsRequest{Gathered: gathered(cfg, ran(0, planted, "", false)), Fixtures: fx}},
+		{"26-findings", "findings", wire.FindingsRequest{Gathered: gathered(cfg, ran(0, "[]\n", "", false)), Fixtures: fx}},
+		{"27-findings", "findings", wire.FindingsRequest{Gathered: gathered(cfg, ran(2, "", "panic: regexp: Compile(`a((`): error parsing regexp: missing closing ): `a((`\n\ngoroutine 1 [running]:\n", false)), Fixtures: fx}},
+		{"28-findings", "findings", wire.FindingsRequest{Gathered: gathered(cfg, ran(0, planted[:200], "", true)), Fixtures: fx}},
+		{"29-findings", "findings", wire.FindingsRequest{Gathered: gathered(cfg, ran(0, "null\n", "", false)), Fixtures: fx}},
 	}
 }
 

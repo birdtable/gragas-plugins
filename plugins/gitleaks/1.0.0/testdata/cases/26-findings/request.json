@@ -20,11 +20,12 @@
         "kind": "run",
         "exit": 0,
         "stdout": {
-          "text": "[\n {\"RuleID\": \"planted\", \"Description\": \"A planted token\", \"StartLine\": 3, \"EndLine\": 3, \"StartColumn\": 10, \"EndColumn\": 23,\n  \"Match\": \"REDACTED\", \"Secret\": \"REDACTED\", \"File\": \"/scratch/src/planted.txt\", \"SymlinkFile\": \"\", \"Commit\": \"\",\n  \"Entropy\": 3.8, \"Author\": \"\", \"Email\": \"\", \"Date\": \"\", \"Message\": \"\", \"Tags\": [], \"Fingerprint\": \"src/planted.txt:planted:3\"},\n {\"RuleID\": \"planted\", \"Description\": \"A planted token\", \"StartLine\": 6, \"EndLine\": 6, \"StartColumn\": 1, \"EndColumn\": 9,\n  \"Match\": \"REDACTED\", \"Secret\": \"REDACTED\", \"File\": \"/scratch/.gitleaks.toml\", \"SymlinkFile\": \"\", \"Commit\": \"\",\n  \"Entropy\": 3.1, \"Author\": \"\", \"Email\": \"\", \"Date\": \"\", \"Message\": \"\", \"Tags\": [], \"Fingerprint\": \".gitleaks.toml:planted:6\"}\n]\n"
+          "text": "[]\n"
         },
         "stderr": {
           "text": ""
         },
+        "cut": false,
         "files": []
       }
     ],

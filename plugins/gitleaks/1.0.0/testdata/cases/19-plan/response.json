@@ -1,7 +1,7 @@
 {
   "error": {
     "code": "refused",
-    "message": "the fixture \".GITLEAKS.toml\" is the config the run names",
-    "path": "/body/fixtures/0"
+    "message": "a run needs a file to scan",
+    "path": "/body/fixtures"
   }
 }

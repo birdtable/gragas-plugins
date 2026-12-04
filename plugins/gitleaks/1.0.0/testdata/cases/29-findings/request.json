@@ -20,12 +20,12 @@
         "kind": "run",
         "exit": 0,
         "stdout": {
-          "text": "[\n {\"RuleID\": \"planted\", \"Description\": \"A planted token\", \"StartLine\": 3, \"EndLine\": 3, \"StartColumn\": 10, \"EndColumn\": 23,\n  \"Match\": \"REDACTED\", \"Secret\": \"REDACTED\", \"File\": \"/scratch/src/planted."
+          "text": "null\n"
         },
         "stderr": {
           "text": ""
         },
-        "cut": true,
+        "cut": false,
         "files": []
       }
     ],

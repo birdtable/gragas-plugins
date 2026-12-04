@@ -1,7 +1,7 @@
 {
   "ok": {
     "ran": false,
-    "why": "gitleaks's report was cut short, so it is not the whole scan",
+    "why": "gitleaks exited 0 and printed no report",
     "findings": []
   }
 }

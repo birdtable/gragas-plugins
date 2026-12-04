@@ -1,7 +1,7 @@
 {
   "ok": {
     "ran": false,
-    "why": "gitleaks exited 2 and printed no report: panic: regexp: Compile(`a((`): error parsing regexp: missing closing ): `a((`",
+    "why": "gitleaks's report was cut short, so it is not the whole scan",
     "findings": []
   }
 }
