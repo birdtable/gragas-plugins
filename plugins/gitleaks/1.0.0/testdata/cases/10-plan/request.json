@@ -1,0 +1,21 @@
+{
+  "contract": 1,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "8.30.1",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".gitleaks.toml",
+        "data": {
+          "text": "[extend]\nuseDefault = true\nUseDefault = false\n"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}

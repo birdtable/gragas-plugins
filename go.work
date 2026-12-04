@@ -6,6 +6,7 @@ use (
 	./plugins/ast-grep
 	./plugins/conftest
 	./plugins/eslint
+	./plugins/gitleaks
 	./plugins/golangci-lint
 	./plugins/tsc
 )

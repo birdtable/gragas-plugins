@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config path \"../.gitleaks.toml\" is not a plain relative path inside the project",
+    "path": "/config/0/path"
+  }
+}

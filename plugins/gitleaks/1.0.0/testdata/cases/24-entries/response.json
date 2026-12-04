@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "no run of gitleaks with the config in what was gathered",
+    "path": "/have"
+  }
+}

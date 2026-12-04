@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "rule 1 has no id, and gitleaks refuses a rule without one",
+    "path": "/config/0/data"
+  }
+}
