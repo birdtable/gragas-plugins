@@ -2,4 +2,4 @@
 # change to hooks/ needs the gate lead's ruling, and this list changes in the same pull request.
 # gate/hooks/hooks_test.go holds hooks/ to it at the push and names the line to write.
 pre-commit sha256:3740e2f601f8d372ac43977c5767f7a69ccf7c23a39d7356beb62f8154981eed
-pre-push sha256:26e6f82c5dc5a8adc28e92334c8de301409eba1253b04e728b2759d517552e82
+pre-push sha256:55786e34516c73062df1dc96c20271789fbf3d1c15e6fbddace8f89f542db15c

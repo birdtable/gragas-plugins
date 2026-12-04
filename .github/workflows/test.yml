@@ -1,5 +1,6 @@
 # Runs go vet and go test on GitHub's hosted runners: on Linux and Windows for every pull request,
-# and on Linux, macOS and Windows for every push to main and every tag. It holds no secret, and its
+# on Linux, macOS and Windows for every push to main and every tag, and on Linux alone for a push to a
+# branch under red/, which carries a planted break to show it red. It holds no secret, and its
 # token reads the repository's contents alone. Every module is fetched through the public Go module
 # proxy, and nothing is kept in the Actions cache.
 name: test
@@ -7,7 +8,8 @@ name: test
 on:
   pull_request:
   push:
-    branches: [main]
+    # A red/ branch is pushed past the hook's two Go members (task pre-push-red) to be proved red here.
+    branches: [main, 'red/**']
     # A release's proof is all three jobs at the tagged commit.
     tags: ['v*']
 
@@ -27,8 +29,9 @@ jobs:
       matrix:
         # The organisation's hosted macOS runners are a small pool shared by all its repositories, and
         # a macOS job has waited out its whole timeout for one. So a pull request runs Linux and
-        # Windows only, and macOS runs where it is the proof: on main and on a tag.
-        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest", "windows-latest"]') || fromJSON('["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+        # Windows only, and macOS runs where it is the proof: on main and on a tag. A red/ push shows a
+        # planted break red, which one leg does, so it runs Linux alone.
+        os: ${{ startsWith(github.ref, 'refs/heads/red/') && fromJSON('["ubuntu-latest"]') || github.event_name == 'pull_request' && fromJSON('["ubuntu-latest", "windows-latest"]') || fromJSON('["ubuntu-latest", "windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     # No GOFLAGS or GOPROXY: go's defaults, -mod=readonly and the public proxy, so a go.mod or go.sum
