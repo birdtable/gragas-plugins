@@ -91,6 +91,7 @@ jobs:
           ref=${heads#*$'\t'}
           [ "$ref" = "refs/heads/$BRANCH" ] || refuse "ls-remote gave $ref, not refs/heads/$BRANCH"
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || refuse "the head is not a commit's name"
+          echo "$BRANCH is at $sha: the answers are written at this commit"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -122,9 +123,12 @@ jobs:
       # no link.
       - name: the changed answers
         if: ${{ !cancelled() }}
+        env:
+          HEAD_SHA: ${{ steps.head.outputs.sha }}
         run: |
           out="$RUNNER_TEMP/goldens"
           mkdir -p "$out/files"
+          echo "$HEAD_SHA" > "$out/written-at-commit.txt"
           git add --all --intent-to-add .
           git diff --binary > "$out/goldens.diff"
           top=$(pwd -P)

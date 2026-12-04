@@ -2,21 +2,12 @@
 # and on Linux, macOS and Windows for every push to main and every tag. It holds no secret, and its
 # token reads the repository's contents alone. Every module is fetched through the public Go module
 # proxy, and nothing is kept in the Actions cache.
-#
-# The members job runs `task ci` on Linux: every check of the push tier that is not the leak scan
-# (the bundles' rebuild to their digests, the ledger, the workflows' lint, the plants, the tests with
-# the workspace off and the 32-bit vet). The pre-push hook runs the leak scan alone, and this run is
-# the proof of the rest.
-#
-# A push to a red/** branch runs it too, as a push: a red branch holds the planted breaks that prove
-# a pull request's guards, and its run is their red line. It gets this same read-only token and no
-# secret, and saves no cache; red/** is not main. gate/workflows/golden_update_test.go holds that.
 name: test
 
 on:
   pull_request:
   push:
-    branches: [main, 'red/**']
+    branches: [main]
     # A release's proof is all three jobs at the tagged commit.
     tags: ['v*']
 
@@ -96,27 +87,3 @@ jobs:
           if [ "$TEST_OUTCOME" != success ] || [ "$failed" -ne 0 ] || [ "$skipped" -ne 0 ] || [ "$passed" -eq 0 ]; then
             exit 1
           fi
-
-  members:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.work
-          cache: false
-      # The pinned task, in the allowlisted environment the hooks give it (gate/clean-env.sh), as
-      # task landing runs it.
-      - name: task ci
-        run: |
-          task_pin="$(sh gate/read-pins.sh TASK_PIN)"
-          go_pin="$(sh gate/read-pins.sh GOTOOLCHAIN)"
-          sh gate/clean-env.sh env GOTOOLCHAIN="$go_pin" GOFLAGS=-mod=mod GOWORK=off \
-            go run "github.com/go-task/task/v3/cmd/task@${task_pin}" ci

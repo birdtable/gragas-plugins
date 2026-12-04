@@ -1,6 +1,6 @@
 # The gate's tiers, run by go-task (pinned in gate/pins.conf). The pre-commit and pre-push
-# hooks run the leak tier on the machine that pushes; test.yml's members job runs `task ci`, the
-# rest, on GitHub, beside its go vet and go test; the lander runs `task landing`, both. Every member names itself when it is red.
+# hooks run these on the machine that pushes, and the lander runs `task landing`; the
+# workflows under .github/workflows run the tests on GitHub. Every member names itself when it is red.
 # What waits on other tickets is in README.md (The gate); nothing here is a placeholder.
 version: "3"
 
@@ -38,20 +38,16 @@ tasks:
     deps: [pins, no-python, secrets-staged]
 
   pre-push:
-    desc: What a push must pass on the machine that pushes, the leak tier alone - the pins read and the secret scans of the range and the staged change; CI's members job runs task ci for the rest
-    deps: [pins, no-python, secrets, secrets-staged]
-
-  ci:
-    desc: The rest of the gate, which CI's members job runs on Linux - the tests with the workspace on and off, the 32-bit vet, the bundles rebuilt to their digests, the ledger, the workflows' lint and every plant
-    deps: [pins, no-python, gragas-state, no-replace, go-work-exact, go-tests, go-tests-alone, secrets-plants, plugins, plugins-plants, release-plants, ledger, go-env, env-plants, workflows]
+    desc: What a push must pass
+    deps: [pins, no-python, gragas-state, no-replace, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, plugins, plugins-plants, release-plants, ledger, go-env, env-plants, workflows]
 
   landing:
-    desc: The lander's check on the merged tree (the push tier and task ci; the members that wait are in README.md)
+    desc: The lander's check on the merged tree (the push tier today; the members that wait are in README.md)
     cmds:
       # The lander runs `task landing` from its own shell, so this member re-runs the tier in an
       # allowlisted environment (gate/clean-env.sh): a task or Go switch the caller set
       # does not reach a member. The outer task reads the caller's environment for this one command only.
-      - cmd: sh gate/clean-env.sh env GOTOOLCHAIN={{.GO_PIN}} GOFLAGS=-mod=mod GOWORK=off go run github.com/go-task/task/v3/cmd/task@{{.TASK_PIN}} pre-push ci
+      - cmd: sh gate/clean-env.sh env GOTOOLCHAIN={{.GO_PIN}} GOFLAGS=-mod=mod GOWORK=off go run github.com/go-task/task/v3/cmd/task@{{.TASK_PIN}} pre-push
         silent: true
 
   go-env:
