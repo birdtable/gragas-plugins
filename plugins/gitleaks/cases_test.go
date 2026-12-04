@@ -271,6 +271,18 @@ func TestLeakOutsideTheFixtures(t *testing.T) {
 	}
 }
 
+// TestAFailedRunWithAListIsNotClean: a run that did not exit 0 did not finish its scan, even when stdout holds a JSON
+// list, so its answer is ran:false: an empty list is never read as a clean scan, nor a list as the scan's findings.
+func TestAFailedRunWithAListIsNotClean(t *testing.T) {
+	for _, report := range []string{"[]\n", planted} {
+		req := envelope(t, kase{"failed-list", "findings", wire.FindingsRequest{Gathered: gathered([]wire.Config{conf(".gitleaks.toml", own)}, ran(1, report, "", false)), Fixtures: []string{"src/planted.txt"}}})
+		got := string(answer(t, req))
+		if !strings.Contains(got, `"ran":false`) || !strings.Contains(got, "exited 1") || strings.Contains(got, `"key":"planted"`) {
+			t.Fatalf("want ran:false for a run that exited 1 with a list on stdout: %s", got)
+		}
+	}
+}
+
 // TestEntriesOfTheDefaults: with useDefault, every default rule is an entry, on but those disabledRules names; a rule
 // of the config merges into a default one of its id and stays on though disabledRules names it, and skipReport is off.
 // No config at all is the defaults.
