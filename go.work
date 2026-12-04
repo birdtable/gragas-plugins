@@ -3,6 +3,7 @@ go 1.27.4
 use (
 	./gate/hooks
 	./gate/taskfile
+	./gate/workflows
 	./plugins/ast-grep
 	./plugins/conftest
 	./plugins/eslint

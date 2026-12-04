@@ -1,0 +1,151 @@
+# Writes the case answers of one plugin's tests on Linux, by hand alone: never on a push, a tag or
+# a pull request. It runs `go test ./plugins/<plugin> -run <pattern> -update` at a branch's head
+# and uploads what that changed: each changed or new file, and one `git diff` of them all. It
+# pushes nothing: its token reads the repository's contents alone and the checkout keeps no
+# credential, so a `git push` in it fails. The person who dispatched it reads the diff and commits
+# the answers themselves, with the cause, as every rewrite made with -update is. No gate passes
+# -update, and this is not a gate: gate/workflows/golden_update_test.go holds both.
+#
+# The inputs reach the steps through their environment, never pasted into a script, and the first
+# step refuses a branch git would not take, a plugin that is not a folder name, and an empty
+# pattern, before any checkout; the test step refuses a plugin with no module of its own.
+name: golden-update
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: the branch whose head the answers are written at
+        required: true
+        type: string
+      plugin:
+        description: the plugin, as its folder under plugins/ (ast-grep, conftest, ...)
+        required: true
+        type: string
+      pattern:
+        description: the tests to run, as go test's -run pattern
+        required: true
+        type: string
+
+# A second dispatch for the same branch cancels the first, so the run to read is the last one.
+concurrency:
+  group: golden-update-${{ inputs.branch }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: inputs are a branch, a plugin and a pattern
+        env:
+          BRANCH: ${{ inputs.branch }}
+          PLUGIN: ${{ inputs.plugin }}
+          PATTERN: ${{ inputs.pattern }}
+          LC_ALL: C
+        run: |
+          refuse() { echo "$1, so nothing runs"; exit 1; }
+          case "$BRANCH" in
+            -*) refuse "branch begins with -" ;;
+          esac
+          git check-ref-format --branch "$BRANCH" >/dev/null || refuse "branch is not a name git takes"
+          case "$PLUGIN" in
+            '' | [!a-z0-9]* | *[!a-z0-9-]*) refuse "plugin is not a folder name under plugins/ (lower-case letters, digits and -)" ;;
+          esac
+          if [ -z "$PATTERN" ]; then refuse "pattern is empty"; fi
+          case "$PATTERN" in
+            *$'\n'*) refuse "pattern holds a line break" ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.branch }}
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          # The repository is a workspace of one module per plugin, with no root go.mod.
+          go-version-file: go.work
+          cache: false
+      # Each plugin's cases_test.go declares its own -update flag, so the run names one plugin's
+      # package alone: a package with no such flag would refuse it.
+      - name: go test -update
+        env:
+          PLUGIN: ${{ inputs.plugin }}
+          PATTERN: ${{ inputs.pattern }}
+        run: |
+          if [ ! -f "plugins/$PLUGIN/go.mod" ] || [ -L "plugins/$PLUGIN" ]; then
+            echo "plugins/$PLUGIN is not a plugin module of this branch, so nothing runs"
+            exit 1
+          fi
+          go test -count=1 -run "$PATTERN" "./plugins/$PLUGIN" -update
+      # Run even when a test failed, since a test can fail after it wrote its answer. A changed file
+      # outside a testdata/ folder is named, and so is one inside a bundle RELEASES records, which
+      # is never edited: -update writes answers alone, so it is a test's own doing, and the person
+      # reads it before committing anything. The artifact is readable by anyone signed in, so a
+      # changed path that is a symlink, or that resolves outside the checkout, is refused by name
+      # and never copied (a link would copy what it points to on the runner), and the copy follows
+      # no link.
+      - name: the changed answers
+        if: ${{ !cancelled() }}
+        run: |
+          out="$RUNNER_TEMP/goldens"
+          mkdir -p "$out/files"
+          git add --all --intent-to-add .
+          git diff --binary > "$out/goldens.diff"
+          top=$(pwd -P)
+          n=0
+          refused=0
+          while IFS= read -r -d '' f; do
+            n=$((n + 1))
+            if [ -L "$f" ]; then
+              echo "::error file=$f::$f is a symlink: it is not copied into the artifact"
+              refused=1
+              continue
+            fi
+            if [ "$(realpath -m -- "$f")" != "$top/$f" ]; then
+              echo "::error file=$f::$f resolves to $(realpath -m -- "$f"), outside the checkout or through a link: it is not copied into the artifact"
+              refused=1
+              continue
+            fi
+            case "/$f" in
+              */testdata/*) ;;
+              *) echo "::warning file=$f::changed outside a testdata/ folder" ;;
+            esac
+            case "$f" in
+              plugins/*/*/*)
+                rest=${f#plugins/}
+                bundle="${rest%%/*}/v$(cut -d/ -f2 <<< "$rest")"
+                if grep -q -F -x -- "$bundle" <(cut -d' ' -f1 RELEASES 2>/dev/null); then
+                  echo "::warning file=$f::changed inside $bundle, a released bundle, which is never edited"
+                fi
+                ;;
+            esac
+            if [ -f "$f" ]; then
+              mkdir -p "$out/files/$(dirname "$f")"
+              cp --no-dereference --preserve=mode,timestamps -- "$f" "$out/files/$f"
+            fi
+          done < <(git diff --name-only -z)
+          if [ "$n" -eq 0 ]; then
+            echo "::notice::no answer changed"
+          else
+            echo "$n file(s) changed:"
+            git diff --stat
+          fi
+          if [ "$refused" -ne 0 ]; then
+            echo "a changed path was refused (named above), so this step fails"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: goldens-${{ github.run_id }}
+          path: ${{ runner.temp }}/goldens
+          if-no-files-found: error
+          retention-days: 7
