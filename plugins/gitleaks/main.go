@@ -12,9 +12,9 @@ import (
 )
 
 // toolVersions is plugin.yaml's tool_versions: a request for a tool version outside it answers unsupported (check
-// C16). It is one minor release, since the default rules the entries list (defaults.go) change between them. A test
-// holds it to the manifest's.
-const toolVersions = ">=8.30.1 <8.31.0"
+// C16). It is one release, 8.30.1: the default rules the entries list (default-rules.txt) are held by digest to that
+// release's config/gitleaks.toml, and a patch release may add one. A test holds it to the manifest's.
+const toolVersions = ">=8.30.1 <8.30.2"
 
 // New is the plugin: gitleaks, behind the guard of the tool version range.
 func New() (plugin.Plugin, error) { return declarative.Guard(Gitleaks{}, "gitleaks", toolVersions) }

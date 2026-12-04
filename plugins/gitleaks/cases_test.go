@@ -59,6 +59,12 @@ func gathered(config []wire.Config, have ...wire.Result) wire.Gathered {
 	return wire.Gathered{ToolVersion: "8.30.1", Scratch: "/scratch", Config: config, Have: append([]wire.Result{}, have...)}
 }
 
+// windows is a request's gathered state as gragas sends it on Windows, the scratch folder in the system's own form.
+func windows(g wire.Gathered) wire.Gathered {
+	g.Scratch = `C:\scratch`
+	return g
+}
+
 func conf(path, text string) wire.Config {
 	return wire.Config{Path: path, Data: &wire.Bytes{Data: []byte(text)}}
 }
@@ -244,6 +250,27 @@ func TestNoMatchedText(t *testing.T) {
 	}
 }
 
+// TestWindowsScratch: on Windows gragas names the scratch folder with backslashes and gitleaks reports each path with
+// slashes, so the two are compared in one form: the planted leak is one finding at its fixture, not dropped.
+func TestWindowsScratch(t *testing.T) {
+	report := strings.ReplaceAll(planted, `"/scratch/`, `"C:/scratch/`)
+	req := envelope(t, kase{"windows", "findings", wire.FindingsRequest{Gathered: windows(gathered([]wire.Config{conf(".gitleaks.toml", own)}, ran(0, report, "", false))), Fixtures: []string{"src/planted.txt", "src/clean.txt"}}})
+	got := string(answer(t, req))
+	if !strings.Contains(got, `"ran":true`) || strings.Count(got, `"key":"planted"`) != 1 || !strings.Contains(got, `"path":"src/planted.txt"`) {
+		t.Fatalf("want one finding at src/planted.txt: %s", got)
+	}
+}
+
+// TestLeakOutsideTheFixtures: a leak in a file that is neither a fixture nor the config is never dropped. The run did
+// not scan what the plan placed, so it did not run, and the answer names the path.
+func TestLeakOutsideTheFixtures(t *testing.T) {
+	req := envelope(t, kase{"outside", "findings", wire.FindingsRequest{Gathered: gathered([]wire.Config{conf(".gitleaks.toml", own)}, ran(0, planted, "", false)), Fixtures: []string{"src/clean.txt"}}})
+	got := string(answer(t, req))
+	if !strings.Contains(got, `"ran":false`) || !strings.Contains(got, "src/planted.txt") || strings.Contains(got, `"key":"planted"`) {
+		t.Fatalf("want ran:false naming src/planted.txt: %s", got)
+	}
+}
+
 // TestEntriesOfTheDefaults: with useDefault, every default rule is an entry, on but those disabledRules names; a rule
 // of the config merges into a default one of its id and stays on though disabledRules names it, and skipReport is off.
 // No config at all is the defaults.
@@ -321,7 +348,7 @@ func TestRangeIsTheManifests(t *testing.T) {
 
 // TestOutsideTheRange: a request for another tool version answers unsupported, for every operation.
 func TestOutsideTheRange(t *testing.T) {
-	for _, v := range []string{"8.30.0", "8.31.0", "9.0.0"} {
+	for _, v := range []string{"8.30.0", "8.30.2", "8.31.0", "9.0.0"} {
 		for _, op := range []string{"plan", "entries", "findings"} {
 			body := `{"tool_version":"` + v + `","config":[],"have":[],"for":"config","target":"source","round":0,"fixtures":[]}`
 			got := string(answer(t, []byte(`{"contract":1,"features":[],"op":"`+op+`","body":`+body+`}`)))

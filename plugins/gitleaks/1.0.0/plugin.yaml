@@ -1,6 +1,7 @@
 # The manifest of the gitleaks plugin: read before any code loads, shown at approval, strict.
 # gitleaks's config is one TOML file whose rules may extend the default rules compiled into the tool, so the plugin reads
-# the config itself and lists the default rules of the release from gitleaks's own config/gitleaks.toml, by digest.
+# the config itself and lists the default rules of the release from gitleaks's own config/gitleaks.toml, by digest. It
+# takes 8.30.1 alone, since a patch release may add a default rule the entries would not list.
 # Every finding is redacted, and the text a rule matched is never read. It provides no rank and no preset: a rule's
 # value is a regex, which no order ranks.
 contract: 1
@@ -8,7 +9,7 @@ needs: []
 name: gitleaks
 version: 1.0.0
 tool: gitleaks
-tool_versions: ">=8.30.1 <8.31.0"
+tool_versions: ">=8.30.1 <8.30.2"
 targets: [source]
 provides: [plan, entries, findings]
 extends: false
@@ -24,7 +25,7 @@ wiring:
     - github.com/zricethezav/gitleaks/v8@v8.30.1
 programs:
   - id: gitleaks
-    versions: ">=8.30.1 <8.31.0"
+    versions: ">=8.30.1 <8.30.2"
     version_argv: [version]
     path: .tools/bin/gitleaks
-wasm: sha256:04a1b8025d8b1c6cff1c44918549b25f81e9b0320804ce01ca2204930650aa5a
+wasm: sha256:fbcfcb1f98b7ae87889136f5edb146df9531df0fa07326cb8698537e47cf6807

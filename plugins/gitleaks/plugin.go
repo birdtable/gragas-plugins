@@ -120,9 +120,14 @@ type leak struct {
 }
 
 // Findings reads the run's report: each leak in a fixture is an error keyed by its rule's id, at its line and column,
-// with the rule's description for its message. A leak in a file that is not a fixture (the config, which sits in the
-// folder scanned) is not one. A run that did not exit 0 with a JSON list on stdout did not run.
+// with the rule's description for its message. A leak in the config, which sits in the folder scanned, is not one. A
+// leak anywhere else is not dropped: the run did not scan what the plan placed, so it did not run, and a leak is
+// never read as clean. A run that did not exit 0 with a JSON list on stdout did not run.
 func (Gitleaks) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
+	s, err := readConfig(req.Config)
+	if err != nil {
+		return wire.FindingsResponse{}, err
+	}
 	run := lastRun(req.Have)
 	if run == nil {
 		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
@@ -133,9 +138,12 @@ func (Gitleaks) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 	}
 	out := []wire.Finding{}
 	for _, l := range leaks {
-		p := scratch.Path(l.File, req.Scratch)
-		if !slices.ContainsFunc(req.Fixtures, func(f string) bool { return p == f || strings.HasPrefix(p, f+"/") }) {
+		p, in := inScratch(l.File, req.Scratch)
+		switch {
+		case in && p == s.name:
 			continue
+		case !in || !slices.ContainsFunc(req.Fixtures, func(f string) bool { return p == f || strings.HasPrefix(p, f+"/") }):
+			return wire.FindingsResponse{Ran: false, Why: fmt.Sprintf("gitleaks reported a leak at %s, which is neither a fixture nor the config, so the scan is not of what was placed", scratch.Text(l.File, req.Scratch)), Findings: []wire.Finding{}}, nil
 		}
 		msg := l.Description
 		if msg == "" {
@@ -144,6 +152,25 @@ func (Gitleaks) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 		out = append(out, wire.Finding{Key: l.RuleID, Message: msg, Path: p, Line: max(l.StartLine, 0), Column: max(l.StartColumn, 0), Severity: wire.SeverityError})
 	}
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
+}
+
+// inScratch is a reported path relative to the scratch folder, slash-separated, and whether it is inside it. Both are
+// compared with every backslash read as a slash: gragas names the scratch folder in the system's own form, and
+// gitleaks reports a path with filepath.ToSlash, so on Windows the two differ only in their separators.
+func inScratch(file, dir string) (string, bool) {
+	f := strings.ReplaceAll(file, `\`, "/")
+	d := strings.TrimRight(strings.ReplaceAll(dir, `\`, "/"), "/")
+	if d == "" {
+		return f, false
+	}
+	rest, ok := strings.CutPrefix(f, d+"/")
+	if !ok || rest == "" {
+		return f, false
+	}
+	if rest = path.Clean(rest); rest == ".." || strings.HasPrefix(rest, "../") {
+		return f, false
+	}
+	return rest, true
 }
 
 // lastRun is the last run among the results, nil when there is none.
