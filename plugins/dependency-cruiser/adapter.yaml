@@ -1,0 +1,90 @@
+# The adapter of the dependency-cruiser plugin. Tested at 18.9.0; the range holds the line of v18, whose JSON
+# reporter and rule set it was recorded against.
+#
+# dependency-cruiser checks a project's import graph against the rules of its config: a forbidden rule names the
+# modules it applies to (from) and the dependencies it forbids (to). An entry is one forbidden rule, its name the key
+# (the rulebook's key form for the tool), its to the value, its from the options and its severity the level.
+#
+# The effective config is read from the tool's own report: a run of the JSON reporter over one empty probe file
+# prints the rule set it used under /summary/ruleSetUsed, the config's own rules and those of every config it
+# extends, merged. A rule of severity ignore is left out of that print, so an entry switched off reads as absent.
+#
+# The run prints the JSON reporter's document alone on stdout. Each violation names its rule by /rule/name, with the
+# severity the rule gave it. The reporter exits 0 with or without violations (recorded at 18.9.0); a config it
+# refuses exits 1 and prints nothing on stdout, which is not a run.
+format: 3
+tool: dependency-cruiser
+version: 1.0.0
+tool_versions: ">=18.7.2 <19.0.0"
+targets: [source]
+extends: true
+config_loads_code: false
+config:
+  - target: source
+    argv: [--output-type, json, -c, "{config}", "{fixtures}"]
+    format: json
+    entries:
+      each: /summary/ruleSetUsed/forbidden
+      key: /name
+      value: /to
+      options: /from
+      severity: /severity
+run:
+  argv:
+    - --output-type
+    - json
+    - -c
+    - "{config}"
+    - "{fixtures}"
+  output:
+    format: json
+    each: /summary/violations
+    ran_codes: [0]
+    fields:
+      key: /rule/name
+      severity: /rule/severity
+version_argv: [--version]
+# A forbidden rule's severity is one of error, warn, info and ignore
+# (github.com/sverweij/dependency-cruiser/blob/main/doc/rules-reference.md#severity); a rule that names none is a warn.
+severities:
+  form: level
+  levels:
+    - name: error
+      is: error
+    - name: warn
+      is: warning
+    - name: info
+      is: info
+  warning: warn
+  default: warn
+  off_words: [ignore]
+# The preset. dependency-cruiser reads .dependency-cruiser.json as JSON and takes comments in it (recorded at
+# 18.9.0). Its rules are the list forbidden, each a mapping with name, severity, from and to
+# (doc/rules-reference.md). A config extends another by extends, a path or a list of them
+# (doc/rules-reference.md#extends). Install is from the project's README. The SDK's list placement writes the
+# names alone, so main.go writes each rule whole in place of its name; the pointers below say where its parts go.
+preset:
+  path: .dependency-cruiser.json
+  format: jsonc
+  comment: slash
+  placement:
+    shape: list
+    each: /forbidden
+    key: /name
+    value: /to
+    options: /from
+    severity: /severity
+  wiring:
+    import:
+      at: /extends
+      form: list
+    install:
+      - npm
+      - install
+      - --save-dev
+      - dependency-cruiser
+resolve_from: node_modules
+paths:
+  - ecosystem: node
+    package: dependency-cruiser
+    bin: depcruise
