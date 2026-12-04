@@ -1,0 +1,37 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "gitleaks",
+        "argv": [
+          "dir",
+          "--no-banner",
+          "--no-color",
+          "--redact",
+          "--report-format",
+          "json",
+          "--report-path",
+          "-",
+          "--exit-code",
+          "0",
+          "--log-level",
+          "error",
+          "--config",
+          "{scratch}/.gitleaks.toml",
+          "{scratch}"
+        ],
+        "place": [
+          {
+            "path": ".gitleaks.toml",
+            "data": {
+              "text": "# Placed by the plugin: the project names no gitleaks config, so the run reads gitleaks's default rules.\n[extend]\nuseDefault = true\n"
+            }
+          }
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

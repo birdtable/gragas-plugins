@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "gitleaks's report was cut short, so it is not the whole scan",
+    "findings": []
+  }
+}

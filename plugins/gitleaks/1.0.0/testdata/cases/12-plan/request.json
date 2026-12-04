@@ -1,0 +1,21 @@
+{
+  "contract": 1,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "8.30.1",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".gitleaksignore",
+        "data": {
+          "text": "src/a.txt:planted:1\n"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}

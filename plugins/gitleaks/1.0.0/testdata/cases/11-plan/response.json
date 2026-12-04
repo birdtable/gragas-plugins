@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "[extend] useDefault is text, and it is true or false",
+    "path": "/config/0/data"
+  }
+}

@@ -6,7 +6,9 @@ use (
 	./gate/workflows
 	./plugins/ast-grep
 	./plugins/conftest
+	./plugins/dependency-cruiser
 	./plugins/eslint
+	./plugins/gitleaks
 	./plugins/golangci-lint
 	./plugins/tsc
 )

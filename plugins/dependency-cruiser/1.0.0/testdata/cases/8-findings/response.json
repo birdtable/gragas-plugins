@@ -1,0 +1,1 @@
+{"ok":{"ran":true,"findings":[{"key":"no-circular","message":"no-circular","severity":"error"},{"key":"not-to-unresolvable","message":"not-to-unresolvable","severity":"warning"}]}}
