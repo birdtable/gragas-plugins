@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "[extend] names a path (base.toml): the rules of another file are not read by the plugin, so they would not be entries",
+    "path": "/config/0/data"
+  }
+}

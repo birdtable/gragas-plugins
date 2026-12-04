@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config is not TOML, so gitleaks would not load it: toml: unexpected character U+000A at start of value",
+    "path": "/config/0/data"
+  }
+}

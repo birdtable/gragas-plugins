@@ -19,7 +19,7 @@ Build with the pin (`GOTOOLCHAIN=go1.27.4`).
 The ESLint plugin wraps the SDK's plan: the config round runs `--print-config` on the plugin's own `probe.js` at the
 sandboxed level, since an ESLint config is code.
 
-The Conftest plugin is the one that does not use `declarative`: its config is `conftest.toml` and its entries are the
+The Conftest plugin does not use `declarative`: its config is `conftest.toml` and its entries are the
 `deny`, `violation` and `warn` rules of the Rego files that config names, which an adapter's data cannot say. It is
 written on the SDK's `plugin` package (`plugins/conftest`): the config round reads the policy folders, the run places
 their files, and the findings come from `conftest test --output json`. Its keys are read in lower case, as
@@ -37,3 +37,18 @@ placement writes bare names, and `forbidden` is a list of mappings, so the plugi
 a rule with no `from` or no `to`, which dependency-cruiser does not load. Its cases are made against dependency-cruiser
 18.9.0, with the scratch folder written `/s`; case 1-entries is the tool's run over the file case 11-preset writes, the
 read-back of check C23.
+
+The gitleaks plugin is written on the SDK's `plugin` package too (`plugins/gitleaks`), for the `source` target. Its
+config is the project's one TOML file, read in lower case as gitleaks reads it. The plugin refuses an `[extend]` that
+names a path or a url, a rule with no id, and an ignore file, as config or as fixture. With no config, the plan places
+one that extends the defaults, so the run always names its config. Its entries are keyed by gitleaks's rule id: the
+config's own `[[rules]]` and, with `useDefault`, the default rules of the release, less those in `disabledRules`. The
+list of default ids, `default-rules.txt`, is written by `TestDefaultRules -update` from the `config/gitleaks.toml` that
+gitleaks 8.30.1 compiles in, and the test reds when the file's digest or its rules change; so the bundle takes 8.30.1
+alone, since a patch release may add a default rule. The run is `gitleaks dir --redact` with a JSON report on stdout.
+A finding takes its rule's description as its message, and the plugin never reads the text a rule matched. A
+reported path is compared with the scratch folder with both read in slashes, as gitleaks reports with slashes on
+Windows too. A leak in the config is not a finding; a leak anywhere else that is not a fixture makes the run one that
+did not run, never a clean one. The planted cases use rules the cases' own config defines, so no tracked file holds a
+secret's shape, and no path holds the name the secret scan exempts. Its recording is the config round of gitleaks 8.30.1, run with the plan's argv over
+the null device, in the layout `gragas plugin record` writes.

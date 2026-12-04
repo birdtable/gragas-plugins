@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the fixture \"../outside.txt\" is not a plain relative path inside the project",
+    "path": "/body/fixtures/0"
+  }
+}
