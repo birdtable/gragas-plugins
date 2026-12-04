@@ -41,6 +41,14 @@ tasks:
     desc: What a push must pass
     deps: [pins, no-python, gragas-state, no-replace, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, plugins, plugins-plants, release-plants, ledger, go-env, env-plants, workflows]
 
+  # The pre-push hook runs this tier when every ref of a push is a branch under red/: a red branch carries
+  # a planted break to show it red on CI (test.yml runs on a push to red/**), and the two Go members would
+  # stop it at the push. It is pre-push less go-tests and go-tests-alone and nothing else, so every leak
+  # and form member holds. gate/hooks/red_test.go holds the two lists to that.
+  pre-push-red:
+    desc: What a push to red/ branches alone must pass - pre-push less go-tests and go-tests-alone, which CI runs
+    deps: [pins, no-python, gragas-state, no-replace, go-work-exact, secrets, secrets-staged, secrets-plants, plugins, plugins-plants, release-plants, ledger, go-env, env-plants, workflows]
+
   landing:
     desc: The lander's check on the merged tree (the push tier today; the members that wait are in README.md)
     cmds:
