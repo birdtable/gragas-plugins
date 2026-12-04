@@ -126,3 +126,39 @@ func TestPresetGolden(t *testing.T) {
 		t.Fatalf("the preset differs from the golden\n got: %q\nwant: %q", got.String(), want)
 	}
 }
+
+// declaresConfigLoadsCode is whether a manifest's text carries the top-level key config_loads_code with the value true,
+// the declaration the engine reads to run every config of the tool at the sandboxed level.
+func declaresConfigLoadsCode(manifest string) bool {
+	for _, line := range strings.Split(manifest, "\n") {
+		if line == "config_loads_code: true" {
+			return true
+		}
+	}
+	return false
+}
+
+// TestManifestDeclaresConfigLoadsCode: an ESLint config is code (a flat config is a JS module, and a plugin it names
+// runs), so the manifest says so and the engine reads every config of the tool sandboxed. Two plants run the same check
+// over a manifest without the line and over one that says false, and both must fail it.
+func TestManifestDeclaresConfigLoadsCode(t *testing.T) {
+	man, err := os.ReadFile(filepath.Join(bundle, "plugin.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !declaresConfigLoadsCode(string(man)) {
+		t.Fatalf("plugin.yaml does not declare config_loads_code: true")
+	}
+	var without []string
+	for _, line := range strings.Split(string(man), "\n") {
+		if !strings.HasPrefix(line, "config_loads_code") {
+			without = append(without, line)
+		}
+	}
+	if declaresConfigLoadsCode(strings.Join(without, "\n")) {
+		t.Fatalf("the check passes a manifest that does not declare config_loads_code")
+	}
+	if declaresConfigLoadsCode(strings.Replace(string(man), "config_loads_code: true", "config_loads_code: false", 1)) {
+		t.Fatalf("the check passes a manifest that declares config_loads_code: false")
+	}
+}
