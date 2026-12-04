@@ -1,0 +1,1 @@
+{"error":{"code":"refused","message":"the config file \".dependency-cruiser.json\" reaches beyond its one file: it extends \"../shared/.dependency-cruiser.json\", and the plan places only the config","path":"/config/0/data/text"}}

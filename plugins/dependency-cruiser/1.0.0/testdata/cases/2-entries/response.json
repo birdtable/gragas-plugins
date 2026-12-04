@@ -1,0 +1,1 @@
+{"ok":{"entries":[{"key":"no-circular","on":true,"severity":"error","value":{"circular":true},"options":{"path":"."}},{"key":"no-deprecated-core","on":true,"severity":"info","value":{"dependencyTypes":["core"],"path":"^punycode$"},"options":{"path":"."}},{"key":"not-to-unresolvable","on":true,"severity":"warning","value":{"couldNotResolve":true},"options":{"path":"."}}]}}

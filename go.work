@@ -5,6 +5,7 @@ use (
 	./gate/taskfile
 	./plugins/ast-grep
 	./plugins/conftest
+	./plugins/dependency-cruiser
 	./plugins/eslint
 	./plugins/golangci-lint
 	./plugins/tsc
