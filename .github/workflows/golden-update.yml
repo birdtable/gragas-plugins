@@ -8,7 +8,12 @@
 #
 # The inputs reach the steps through their environment, never pasted into a script, and the first
 # step refuses a branch git would not take, a plugin that is not a folder name, and an empty
-# pattern, before any checkout; the test step refuses a plugin with no module of its own.
+# pattern, before any checkout; the test step refuses a plugin with no module of its own. The branch
+# is a plain branch name alone: one that starts with refs/ (a pull request's head, a tag), one that
+# is 7 to 40 hex characters (a commit), and one with a character a plain name does not hold are
+# refused. The next step resolves refs/heads/<branch> on this repository alone and refuses unless
+# exactly one commit comes back, and the checkout takes that commit, never the input's text: so no
+# dispatch runs a fork's commit or a tag's.
 name: golden-update
 
 on:
@@ -56,6 +61,13 @@ jobs:
           case "$BRANCH" in
             -*) refuse "branch begins with -" ;;
           esac
+          case "$BRANCH" in
+            refs/*) refuse "branch starts with refs/: give a branch's own name" ;;
+          esac
+          if [[ "$BRANCH" =~ ^[0-9a-fA-F]{7,40}$ ]]; then refuse "branch is 7 to 40 hex characters, a commit's name"; fi
+          case "$BRANCH" in
+            *[!A-Za-z0-9._/-]* | /* | */) refuse "branch holds a character a plain branch name does not" ;;
+          esac
           git check-ref-format --branch "$BRANCH" >/dev/null || refuse "branch is not a name git takes"
           case "$PLUGIN" in
             '' | [!a-z0-9]* | *[!a-z0-9-]*) refuse "plugin is not a folder name under plugins/ (lower-case letters, digits and -)" ;;
@@ -64,9 +76,25 @@ jobs:
           case "$PATTERN" in
             *$'\n'*) refuse "pattern holds a line break" ;;
           esac
+      # The branch's head on this repository, read anonymously: exactly one commit, or nothing runs.
+      - name: the branch's head on this repository
+        id: head
+        env:
+          BRANCH: ${{ inputs.branch }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          refuse() { echo "$1, so nothing runs"; exit 1; }
+          heads=$(git ls-remote "$REPO_URL" "refs/heads/$BRANCH") || refuse "git ls-remote failed"
+          lines=$(printf '%s\n' "$heads" | grep -c . || true)
+          [ "$lines" -eq 1 ] || refuse "refs/heads/$BRANCH is $lines refs on this repository, not one"
+          sha=${heads%%$'\t'*}
+          ref=${heads#*$'\t'}
+          [ "$ref" = "refs/heads/$BRANCH" ] || refuse "ls-remote gave $ref, not refs/heads/$BRANCH"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || refuse "the head is not a commit's name"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.branch }}
+          ref: ${{ steps.head.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
