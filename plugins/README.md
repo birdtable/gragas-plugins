@@ -27,6 +27,17 @@ Conftest reads them. The run names `conftest.toml` with `--config-file` when the
 refuses a `conftest.<ext>` at the root that Conftest would find for itself. Its recordings are made against Conftest 0.71.1
 (`gragas plugin record`, with the policy file brought in as a config file, so a recording's policy sits at the root).
 
+The dependency-cruiser plugin wraps the SDK's plan as the ESLint plugin does: its config may be a JS module, so the
+config round cruises the plugin's own empty `probe.js` at the isolated level, and the entries are the forbidden rules of
+the rule set the JSON report says it used (`/summary/ruleSetUsed/forbidden`), keyed by name, with a rule's `to` as the
+value and its `from` as the options. The plan refuses a config that extends, imports or requires a file by a relative
+or absolute path, since it places only the config; an extends of a package is the tool's to resolve. The SDK's list
+placement writes bare names, and `forbidden` is a list of mappings, so the plugin writes each rule whole (`name`, `severity`,
+`from`, `to`) in place of its name, keeping the declarative preset's choice of entries and its notes. The preset refuses
+a rule with no `from` or no `to`, which dependency-cruiser does not load. Its cases are made against dependency-cruiser
+18.9.0, with the scratch folder written `/s`; case 1-entries is the tool's run over the file case 11-preset writes, the
+read-back of check C23.
+
 The gitleaks plugin is written on the SDK's `plugin` package too (`plugins/gitleaks`), for the `source` target. Its
 config is the project's one TOML file, read in lower case as gitleaks reads it. The plugin refuses an `[extend]` that
 names a path or a url, a rule with no id, and an ignore file, as config or as fixture. With no config, the plan places
