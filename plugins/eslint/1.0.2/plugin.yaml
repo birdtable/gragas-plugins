@@ -8,6 +8,7 @@ targets: [source]
 provides: [plan, entries, findings, rank, preset]
 extends: true
 warning: true
+config_loads_code: true
 preset:
   path: eslint.config.js
   inputs: []
