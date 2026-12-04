@@ -1,0 +1,37 @@
+{
+  "contract": 1,
+  "features": [],
+  "op": "findings",
+  "body": {
+    "tool_version": "8.30.1",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".gitleaks.toml",
+        "data": {
+          "text": "title = \"own rules\"\n\n[[rules]]\nid = \"planted\"\ndescription = \"A planted token\"\nregex = '''PLANTED_[0-9]{6}'''\nkeywords = [\"planted_\"]\n\n[[rules]]\nid = \"helper\"\ndescription = \"Required by another rule, never reported\"\nregex = '''HELPER_[0-9]{6}'''\nskipReport = true\n"
+        }
+      }
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 0,
+        "stdout": {
+          "text": "null\n"
+        },
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": []
+      }
+    ],
+    "fixtures": [
+      "src/planted.txt",
+      "src/clean.txt"
+    ]
+  }
+}

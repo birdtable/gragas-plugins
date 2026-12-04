@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-The plugins that connect [gragas](https://github.com/birdtable/gragas) to each tool: `ast-grep`, `conftest`, `eslint`, `golangci-lint` and `tsc`.
+The plugins that connect [gragas](https://github.com/birdtable/gragas) to each tool: `ast-grep`, `conftest`, `eslint`, `gitleaks`, `golangci-lint` and `tsc`.
 
 gragas names no tool. A plugin is a WebAssembly module with a `plugin.yaml` manifest. It answers gragas's five operations (`plan`, `entries`, `findings`, `rank` and `preset`) for one tool, and gragas runs it with [wazero](https://wazero.io). The plugins are written with [gragas-plugin-sdk](https://github.com/birdtable/gragas-plugin-sdk); its `declarative` package covers a tool whose rules are a flat list, with no code of your own.
 

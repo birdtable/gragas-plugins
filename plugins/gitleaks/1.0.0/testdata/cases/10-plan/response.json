@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "[extend] sets usedefault twice, in two cases: gitleaks reads keys in lower case and would keep only one",
+    "path": "/config/0/data"
+  }
+}

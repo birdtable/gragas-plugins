@@ -1,0 +1,29 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "gitleaks",
+        "argv": [
+          "dir",
+          "--no-banner",
+          "--no-color",
+          "--redact",
+          "--report-format",
+          "json",
+          "--report-path",
+          "-",
+          "--exit-code",
+          "0",
+          "--log-level",
+          "error",
+          "--config",
+          "{scratch}/.gitleaks.toml",
+          "{null}"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

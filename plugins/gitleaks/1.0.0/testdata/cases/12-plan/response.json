@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": ".gitleaksignore is an ignore file, which lifts findings by fingerprint: the plugin serves none, so a run reports what the project's own scan would not",
+    "path": "/config/0/path"
+  }
+}
