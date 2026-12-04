@@ -22,11 +22,13 @@ A plugin is a Go module at `plugins/<name>/` whose main package builds for `wasi
 
 `plugins/README.md` says how to rebuild a bundle and write its digest.
 
-Two modules are no plugin, and each holds only a test. `gate/taskfile` holds `Taskfile.yml` to Go by go-testkit's `taskfile.Check`: a command that keeps logic in shell has its line and reason in `taskfile-exceptions.txt`. It does not read the scripts under `gate/` that a command runs. `gate/hooks` holds `hooks/` to `gate/hooks.allow` by each file's name and sha256. `task hooks` points git at `hooks/`, so a change there runs on the next checkout, and the push tier's `go-tests` makes it loud.
+Three modules are no plugin, and each holds only a test. `gate/taskfile` holds `Taskfile.yml` to Go by go-testkit's `taskfile.Check`: a command that keeps logic in shell has its line and reason in `taskfile-exceptions.txt`. It does not read the scripts under `gate/` that a command runs. `gate/hooks` holds `hooks/` to `gate/hooks.allow` by each file's name and sha256. `task hooks` points git at `hooks/`, so a change there runs on the next checkout, and the push tier's `go-tests` makes it loud. `gate/workflows` holds `.github/workflows/golden-update.yml` to what it may do: run by dispatch alone, read the repository and push nothing.
 
 ## Develop
 
 `task pre-push` runs the checks: vet and tests of every module (in the workspace and again with it off), the build of each bundle's `plugin.wasm` from its folder with the pinned Go (the build is a function of the module's tree, so anyone rebuilds it byte for byte and gets the manifest's digest), and the secret scan. Every tool the checks use is pinned in `gate/pins.conf` and runs with `go run`, so nothing is installed. `task hooks` runs them on commit and push.
+
+A case's answer is written by its test's `-update` flag, which no gate passes. To write a plugin's answers on Linux, dispatch `.github/workflows/golden-update.yml` with a branch of this repository (its plain name; a `refs/` name, a commit's hex name and a fork's ref are refused, and the run checks out the commit the name resolves to, which it prints), the plugin's folder name and a `-run` pattern: it runs that plugin's tests with `-update` at the branch's head and uploads each changed file and one diff of them as the run's artifact. It pushes nothing, and it names a change outside a `testdata/` folder and a change inside a bundle `RELEASES` records. Read the diff, then commit the answers yourself with the cause.
 
 ## Releases
 
