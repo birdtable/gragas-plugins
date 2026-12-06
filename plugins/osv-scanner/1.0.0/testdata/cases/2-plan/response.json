@@ -1,0 +1,36 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "osv-scanner",
+        "argv": [
+          "scan",
+          "source",
+          "--offline",
+          "--no-ignore",
+          "--format",
+          "json",
+          "--verbosity",
+          "error",
+          "--config",
+          "{scratch}/osv-scanner.toml",
+          "--local-db-path",
+          "{scratch}/osv-db",
+          "--allow-no-lockfiles",
+          "{scratch}"
+        ],
+        "place": [
+          {
+            "path": "osv-scanner.toml",
+            "data": {
+              "text": "# Placed by the plugin: the project names no osv-scanner config.\n"
+            }
+          }
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}
