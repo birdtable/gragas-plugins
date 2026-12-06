@@ -118,6 +118,31 @@ for p in gate/testdata/plugins/*/; do
   fi
 done
 
+# red_skips: the function of gate/plugins.sh that accepts a failed check on a red/ push, run over each document of
+# gate/testdata/red-skips/<case>/doc.json (a `plugin test --json` output) for a bundle that holds no case and no
+# recording, or one case when the folder has a `hascase` file. `want` is "accepted: C18" (the checks it prints) or
+# "refused". The pinned gragas names every check as it does, so only a document made here can hold a renamed or a
+# renumbered one, a check outside the table, a failed check the read cannot parse (the count of "failed" statuses
+# then differs from the checks read), a bundle that holds a case, or a document that is no document.
+sed -n '/^red_skips() {$/,/^}$/p' gate/plugins.sh > "$tmp/red_skips.sh"
+if [ ! -s "$tmp/red_skips.sh" ]; then
+  echo "plugins-plants: red_skips is not in gate/plugins.sh" >&2; bad=1
+fi
+for p in gate/testdata/red-skips/*/; do
+  case="$(basename "$p")"
+  b="$tmp/red-skips-$case"
+  mkdir -p "$b/testdata"
+  if [ -f "$p/hascase" ]; then mkdir -p "$b/testdata/cases/1"; fi
+  rc=0
+  got="$(sh -c '. "$1"; red_skips "$2" "$(cat "$3")"' sh "$tmp/red_skips.sh" "$b" "$p/doc.json" 2>/dev/null)" || rc=$?
+  if [ "$rc" = 0 ]; then got="accepted:$got"; else got="refused"; fi
+  if [ "$got" = "$(cat "$p/want")" ]; then
+    echo "plugins-plants: red_skips $case: $got"
+  else
+    echo "plugins-plants: red_skips $case is \"$got\", and must be \"$(cat "$p/want")\"" >&2; bad=1
+  fi
+done
+
 # workspace: the clean control under a go.work that a build which reads it cannot load.
 w="$tmp/workspace"
 mkdir -p "$w"
