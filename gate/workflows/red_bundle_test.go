@@ -70,8 +70,10 @@ func TestTheRedBundleWorkflowWritesOnlyANewBundlesAnswers(t *testing.T) {
 		{"the commit job runs a script of the branch", "          [ \"$n\" -gt 0 ] || { echo \"no answer to write\"; exit 0; }\n", "          [ \"$n\" -gt 0 ] || { echo \"no answer to write\"; exit 0; }\n          sh gate/export.sh\n"},
 		{"the commit job pastes an expression", "          set -eu\n          refuse()", "          set -eu\n          echo ${{ github.event.head_commit.message }}\n          refuse()"},
 		{"the commit job takes another ref", "            refs/heads/red/?*) ;;\n", "            refs/heads/?*) ;;\n"},
-		{"the commit job pushes to another ref", `push "$REPO_URL" "HEAD:refs/heads/$BRANCH"`, `push "$REPO_URL" "HEAD:refs/heads/main"`},
-		{"the commit job forces the push", `push "$REPO_URL" "HEAD:refs/heads/$BRANCH"`, `push --force "$REPO_URL" "HEAD:refs/heads/$BRANCH"`},
+		{"the commit job pushes to another ref", `"$REPO_URL" "HEAD:refs/heads/$BRANCH"`, `"$REPO_URL" "HEAD:refs/heads/main"`},
+		{"the commit job forces the push", `push --force-with-lease="refs/heads/$BRANCH:$SHA" "$REPO_URL"`, `push --force "$REPO_URL"`},
+		{"the commit job pushes with no lease", `push --force-with-lease="refs/heads/$BRANCH:$SHA" "$REPO_URL"`, `push "$REPO_URL"`},
+		{"the commit job leases another commit", `--force-with-lease="refs/heads/$BRANCH:$SHA"`, `--force-with-lease="refs/heads/$BRANCH"`},
 		{"the commit job does not hold the commit the answers were written at", `[ "$(cat "$in/written-at-commit.txt")" = "$SHA" ] || refuse`, `true || refuse`},
 		{"the commit job does not refuse a released bundle", `refuse "$rel is inside $name/v$v, a released bundle, which is never edited"`, `true`},
 		{"the commit job copies through a link", "cp --no-dereference --preserve=mode,timestamps -- \"$f\" \"$rel\"", "cp -p \"$f\" \"$rel\""},
@@ -168,14 +170,14 @@ func redBundleProblems(text string) []string {
 		`refuse "$rel is not under a bundle's testdata/cases or testdata/recordings"`,
 		`[ -f "$f" ] && [ ! -L "$f" ] || refuse`,
 		"cp --no-dereference ",
-		`push "$REPO_URL" "HEAD:refs/heads/$BRANCH"`,
+		`push --force-with-lease="refs/heads/$BRANCH:$SHA" "$REPO_URL" "HEAD:refs/heads/$BRANCH"`,
 		bundlePath,
 	} {
 		if !strings.Contains(commit, want) {
 			out = append(out, fmt.Sprintf("job commit's step does not hold %q", want))
 		}
 	}
-	if strings.Contains(commit, "--force") || strings.Contains(commit, "push -f") {
+	if strings.Contains(commit, "--force ") || strings.Contains(commit, "push -f") || strings.Contains(commit, "--force=") {
 		out = append(out, "job commit forces its push")
 	}
 	if n := strings.Count(commit, "git -c") + strings.Count(commit, " push "); n != 2 {

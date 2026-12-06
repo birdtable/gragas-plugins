@@ -97,3 +97,33 @@ jobs:
           if [ "$TEST_OUTCOME" != success ] || [ "$failed" -ne 0 ] || [ "$skipped" -ne 0 ] || [ "$passed" -eq 0 ]; then
             exit 1
           fi
+
+  # The plugins member, hard, on every pull request: each bundle is built with the pinned Go and held to
+  # gragas plugin test (C1 to C23: its cases, its recordings and the rest) by the pinned gragas, a bundle
+  # RELEASES names with the plugin.wasm it carries. It is the one run of the member that no branch name
+  # relaxes: PLUGINS_RED is unset for it, so a bundle with no case or no recording is red here, as it is at
+  # a push to any branch but red/ and at the landing. A push to red/ skips the member (task plugins-red
+  # relaxes it at the hook alone), so what a red/ branch carries without its answers is read here, in its
+  # pull request, once the answers are on it. gate/workflows/test_plugins_test.go holds this job to that.
+  plugins:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - name: the plugins member
+        run: |
+          set -eu
+          go_pin=$(sh gate/read-pins.sh GOTOOLCHAIN)
+          gragas_pin=$(sh gate/read-pins.sh GRAGAS_PIN)
+          env -u PLUGINS_RED GO_PIN="$go_pin" GRAGAS_PIN="$gragas_pin" sh gate/plugins.sh .
