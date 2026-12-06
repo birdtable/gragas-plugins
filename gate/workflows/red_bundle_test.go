@@ -3,6 +3,9 @@ package workflows
 import (
 	"fmt"
 	"maps"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -228,4 +231,71 @@ func redBundleSecretProblems(job string, s redBundleStep) []string {
 		out = append(out, "job "+job+" step "+s.Name+" names a secret in its script")
 	}
 	return out
+}
+
+// redBundleFinds are the two lines of the write step that look for a bundle's cases and recordings.
+var redBundleFinds = regexp.MustCompile(`(?m)^\s*(?:cases|recs)=\$\(find .*\)$`)
+
+// TestTheRedBundleStepSurvivesABundleWithNoCasesOrRecordings: the write step runs under bash -e -o pipefail,
+// and a new bundle has no testdata/cases and no testdata/recordings folder, so a find that names one exits 1.
+// With no `|| true` in the substitution the step ended there with no message, before the recipe ran, on every
+// new bundle. The test runs the two lines the step has, in that shell, on a bundle with neither folder, with
+// only cases, and with only recordings; each must come out with the empty or the found name and no failure.
+// Planted failure: the two lines as they were, with no `|| true`, fail on a bundle with neither folder.
+func TestTheRedBundleStepSurvivesABundleWithNoCasesOrRecordings(t *testing.T) {
+	t.Parallel()
+	lines := redBundleFinds.FindAllString(read(t, redBundleFile), -1)
+	if len(lines) != 2 {
+		t.Fatalf("%s holds %d lines that look for cases or recordings, not 2", redBundleFile, len(lines))
+	}
+	run := func(t *testing.T, finds []string, have ...string) (string, error) {
+		t.Helper()
+		top := t.TempDir()
+		d := filepath.Join(top, "plugins", "fixture", "0.0.1") + "/"
+		for _, f := range have {
+			if err := os.MkdirAll(filepath.Join(d, filepath.Dir(f)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(d, f), []byte("x"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		script := "d=" + d + "\n" + strings.Join(finds, "\n") + "\nprintf 'cases=[%s] recs=[%s]' \"${cases:-}\" \"${recs:-}\"\n"
+		out, err := exec.Command("bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", script).CombinedOutput()
+		return string(out), err
+	}
+	for _, c := range []struct {
+		name string
+		have []string
+		want string
+	}{
+		{"neither folder", nil, "cases=[] recs=[]"},
+		{"only cases", []string{"testdata/cases/1-plan/request.json"}, "recs=[]"},
+		{"only recordings", []string{"testdata/recordings/1.0.0/run.json"}, "cases=[] recs=["},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			out, err := run(t, lines, c.have...)
+			if err != nil {
+				t.Fatalf("the step's lines failed on a bundle with %s: %v: %s", c.name, err, out)
+			}
+			if !strings.Contains(out, c.want) {
+				t.Fatalf("on a bundle with %s the lines gave %q, which holds no %q", c.name, out, c.want)
+			}
+		})
+	}
+	t.Run("planted: the lines with no || true", func(t *testing.T) {
+		var bare []string
+		for _, l := range lines {
+			bare = append(bare, strings.Replace(l, " || true)", ")", 1))
+		}
+		if slices.Equal(bare, lines) {
+			t.Fatal("the lines hold no `|| true` to take out")
+		}
+		if out, err := run(t, bare); err == nil {
+			t.Fatalf("the lines with no || true came through on a bundle with neither folder: %s", out)
+		}
+	})
 }
