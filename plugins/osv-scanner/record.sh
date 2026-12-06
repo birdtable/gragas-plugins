@@ -5,7 +5,7 @@
 #
 # The scan is offline alone, over a snapshot the project carries at osv-db/osv-scalibr/Go/all.zip, so the snapshot is
 # made here: one invented advisory (GO-2099-0002, for example.test/lib below 1.3.0), never a download.
-set -eu
+set -eux
 
 : "${BUNDLE:?BUNDLE is the bundle folder}"
 : "${GRAGAS_BIN:?GRAGAS_BIN is the gragas binary}"
