@@ -77,8 +77,11 @@ export GRAGAS_CONFIG="$work/settings.yaml"
 export GIT_AUTHOR_NAME=gragas-plugins-record GIT_AUTHOR_EMAIL=gragas-plugins-record@users.noreply.github.com
 export GIT_COMMITTER_NAME=gragas-plugins-record GIT_COMMITTER_EMAIL=gragas-plugins-record@users.noreply.github.com
 # gragas keeps its lock and run log under $XDG_STATE_HOME/gragas: a state folder of its own, never the caller's.
-mkdir -m 700 "$work/state"
-export XDG_STATE_HOME="$work/state"
+# It lies outside $work, the project root the run works in, which gragas refuses a state folder inside.
+state=$(mktemp -d)
+trap 'rm -rf "$work" "$state"' EXIT
+chmod 700 "$state"
+export XDG_STATE_HOME="$state"
 # record runs the plugin the project's lock names and the approvals record holds, so $work is made a throwaway
 # project root, where the bundle is added (its lock lands in $work, not in the repository) and approved.
 git init -q "$work"
