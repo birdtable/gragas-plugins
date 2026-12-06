@@ -60,6 +60,21 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
     z.writestr("GO-2099-0002.json", json.dumps(rec))
 EOF
 
+# gragas needs git named in its settings (docs/settings.md: programs.git, an absolute, clean path) and a settings file
+# that only this account can write, so the file is made here, in $work, and named by GRAGAS_CONFIG for these two runs
+# alone. The git identity is set by environment for these runs alone, never in a global git config.
+git_path=$(command -v git)
+umask 077
+cat > "$work/settings.yaml" <<EOF
+version: 1
+programs:
+  git: $git_path
+EOF
+chmod 600 "$work/settings.yaml"
+
 cd "$work"
+export GRAGAS_CONFIG="$work/settings.yaml"
+export GIT_AUTHOR_NAME=gragas-plugins-record GIT_AUTHOR_EMAIL=gragas-plugins-record@users.noreply.github.com
+export GIT_COMMITTER_NAME=gragas-plugins-record GIT_COMMITTER_EMAIL=gragas-plugins-record@users.noreply.github.com
 "$GRAGAS_BIN" plugin record "$bundle" --op entries --config osv-scanner.toml --apply
 "$GRAGAS_BIN" plugin record "$bundle" --op findings --fixture src/go.mod --fixture osv-db/osv-scalibr/Go/all.zip --apply
