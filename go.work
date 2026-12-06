@@ -11,4 +11,5 @@ use (
 	./plugins/gitleaks
 	./plugins/golangci-lint
 	./plugins/tsc
+	./plugins/zz-planted-stub
 )

@@ -1,0 +1,16 @@
+contract: 1
+needs: []
+name: zz-planted-stub
+version: 0.0.1
+tool: fixture
+tool_versions: ">=10.13.0 <11.0.0"
+targets: [source]
+provides: [entries]
+extends: false
+warning: false
+programs:
+  - id: fixture
+    path: bin/fixture
+    version_argv: [--version]
+    versions: ">=10.13.0 <11.0.0"
+wasm: sha256:5421a1797f9397beab809ecd05ca72d7ac215d617f3c7966d45ed9435203a843
