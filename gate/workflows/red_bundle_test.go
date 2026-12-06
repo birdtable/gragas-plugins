@@ -191,7 +191,7 @@ func redBundleProblems(text string) []string {
 		`if [ -L "$f" ]; then`,
 		`if [ "$(realpath -m -- "$f")" != "$top/$f" ]; then`,
 		"cp --no-dereference ",
-		"is not under a bundle's testdata/cases or testdata/recordings: it is not copied\"\n              refused=1",
+		"is not under a bundle's testdata/cases or testdata/recordings: it is not copied\"\n          refused=1",
 		"refused=1",
 		`grep -q -x -F -- "$name/v$v"`,
 		`if [ -n "$cases" ] && [ -n "$recs" ]; then`,
