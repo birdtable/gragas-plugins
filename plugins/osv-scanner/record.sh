@@ -12,12 +12,16 @@ set -eux
 
 top=$(pwd -P)
 bundle="$top/$BUNDLE"
-mkdir -p "$top/.tools/bin"
-env GOBIN="$top/.tools/bin" GOFLAGS=-mod=mod GOWORK=off go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1
-"$top/.tools/bin/osv-scanner" --version
-
+# gragas refuses a tool found below the project root (a project may not supply its own tool), so the tool is installed
+# in a folder of its own, outside $work, the project root this run works in, and the settings' tool-paths name it.
+tools=$(mktemp -d)
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+state=$(mktemp -d)
+trap 'rm -rf "$tools" "$work" "$state"' EXIT
+mkdir -p "$tools/bin"
+env GOBIN="$tools/bin" GOFLAGS=-mod=mod GOWORK=off go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1
+"$tools/bin/osv-scanner" --version
+tool_path=$(cd "$tools/bin" && pwd -P)/osv-scanner
 mkdir -p "$work/src" "$work/osv-db/osv-scalibr/Go"
 
 cat > "$work/src/go.mod" <<'EOF'
@@ -64,12 +68,16 @@ EOF
 # that only this account can write, so the file is made here, in $work, and named by GRAGAS_CONFIG for these two runs
 # alone. The git identity is set by environment for these runs alone, never in a global git config.
 git_path=$(command -v git)
+root=$(cd "$work" && pwd -P)
 umask 077
 cat > "$work/settings.yaml" <<EOF
 version: 1
 programs:
   git: $git_path
 sandbox: netblock
+tool-paths:
+  $root:
+    osv-scanner@2.7.1: $tool_path
 EOF
 chmod 600 "$work/settings.yaml"
 
@@ -79,8 +87,6 @@ export GIT_AUTHOR_NAME=gragas-plugins-record GIT_AUTHOR_EMAIL=gragas-plugins-rec
 export GIT_COMMITTER_NAME=gragas-plugins-record GIT_COMMITTER_EMAIL=gragas-plugins-record@users.noreply.github.com
 # gragas keeps its lock and run log under $XDG_STATE_HOME/gragas: a state folder of its own, never the caller's.
 # It lies outside $work, the project root the run works in, which gragas refuses a state folder inside.
-state=$(mktemp -d)
-trap 'rm -rf "$work" "$state"' EXIT
 chmod 700 "$state"
 export XDG_STATE_HOME="$state"
 # record runs the plugin the project's lock names and the approvals record holds, so $work is made a throwaway
