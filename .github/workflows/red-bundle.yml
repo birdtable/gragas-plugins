@@ -9,12 +9,19 @@
 # Two jobs, so that the code of the branch never runs with a token that can write:
 # - write runs the branch's own code (the plugin's record.sh recipe, go test -update) with a token that reads
 #   the repository's contents alone and a checkout that keeps no credential, and uploads the files under
-#   plugins/*/*/testdata/cases and plugins/*/*/testdata/recordings that it changed or made. Nothing else is
-#   uploaded: any other changed path fails the job by name.
+#   plugins/*/*/testdata/cases and plugins/*/*/testdata/recordings that it changed or made. Any other changed
+#   path fails the job by name. The artifact is not trusted all the same, since the branch's code can add a
+#   file to it: the commit job takes nothing from it that it has not checked itself.
 # - commit has the token that writes and runs no code of the branch: it checks out the branch's commit, takes
 #   the uploaded files as its only input, refuses by name any path that is not under such a testdata folder
 #   of a bundle no RELEASES line names, a symlink, and a file that is not regular, and pushes one commit to
-#   the branch's own red/ ref, never to another ref, and never if the branch has moved since the run began.
+#   the branch's own red/ ref, never to another ref, and only while the ref still holds the commit the run
+#   began at (--force-with-lease names that commit, so a branch moved or rewound since is not overwritten).
+#
+# The commit is pushed with the job's own token, and a push made with GITHUB_TOKEN starts no workflow run:
+# the commit that holds the answers gets no run of its own. The builder pushes once more after this job has
+# finished (any change, or an empty commit, to the branch), and that push starts the branch's runs and its
+# pull request's checks, which run the hard plugins member (test.yml) over the answers written here.
 #
 # A plugin's recipe is plugins/<name>/record.sh, outside the bundle. It gets BUNDLE (plugins/<name>/<version>),
 # GRAGAS_BIN (the pinned gragas, built by the pinned Go) and the repository's top as its folder, installs the
@@ -198,4 +205,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -q -m "plugins: the recording and the cases of a new bundle, written on CI" -m "$n file(s) under testdata/cases and testdata/recordings, written by the plugin's recipe and golden-update at $SHA."
           header=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
-          git -c "http.extraheader=AUTHORIZATION: basic $header" push "$REPO_URL" "HEAD:refs/heads/$BRANCH"
+          git -c "http.extraheader=AUTHORIZATION: basic $header" push --force-with-lease="refs/heads/$BRANCH:$SHA" "$REPO_URL" "HEAD:refs/heads/$BRANCH"

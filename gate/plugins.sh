@@ -69,23 +69,45 @@ env GOTOOLCHAIN="$GO_PIN" GOFLAGS=-mod=mod GOWORK=off GOPRIVATE=github.com/birdt
 mkdir -m 700 "$tmp/state"
 bad=0
 # red_skips <bundle folder> <plugin test --json output>: succeeds, and prints what it accepts, only when
-# every failed check is one PLUGINS_RED allows for this bundle. The numbers are read from the document's
-# checks ({"n":18,"name":...,"status":"failed"}); a document it cannot read names no check, and is red.
+# every failed check is one PLUGINS_RED allows for this bundle. A check is read as {"n":18,"name":...,"status":
+# "failed"} and is accepted only by its number AND the name the pinned gragas gives that number, so a later pin
+# that renumbers or renames a check is red until this table is read again. The count of "failed" statuses in the
+# document must equal the count of checks read: a failed check that did not parse (a field between name and
+# status, an escaped quote in a name) leaves the two unequal, and the bundle is red. A document it cannot read
+# names no check, and is red.
 red_skips() {
-  nums="$(printf '%s' "$2" | tr -d '\n' | grep -o '"n":[[:space:]]*[0-9]*,[[:space:]]*"name":[[:space:]]*"[^"]*",[[:space:]]*"status":[[:space:]]*"failed"' | grep -o '"n":[[:space:]]*[0-9]*' | grep -o '[0-9]*$' || true)"
-  [ -n "$nums" ] || return 1
+  doc="$(printf '%s' "$2" | tr -d '\n')"
+  hits="$(printf '%s' "$doc" | grep -o '"n":[[:space:]]*[0-9]*,[[:space:]]*"name":[[:space:]]*"[^"]*",[[:space:]]*"status":[[:space:]]*"failed"' || true)"
+  [ -n "$hits" ] || return 1
+  failed="$(printf '%s' "$doc" | grep -o '"status":[[:space:]]*"failed"' | wc -l | tr -d ' ')"
+  read_n="$(printf '%s\n' "$hits" | wc -l | tr -d ' ')"
+  [ "$failed" = "$read_n" ] || return 1
   nocase=0; norec=0
   [ -z "$(find "$1/testdata/cases" -mindepth 1 -maxdepth 1 2>/dev/null | head -n 1)" ] && nocase=1
   [ -z "$(find "$1/testdata/recordings" -type f 2>/dev/null | head -n 1)" ] && norec=1
   said=""
-  for k in $nums; do
+  while IFS= read -r h; do
+    k="$(printf '%s' "$h" | sed 's/^"n":[[:space:]]*\([0-9]*\),.*/\1/')"
+    nm="$(printf '%s' "$h" | sed 's/.*"name":[[:space:]]*"\([^"]*\)".*/\1/')"
     case "$k" in
-      6|19|20|21|22|23) [ "$nocase" = 1 ] || return 1 ;;
-      18) [ "$nocase" = 1 ] || [ "$norec" = 1 ] || return 1 ;;
+      6) want="each request passes its schema" ;;
+      18) want="entries has a recording for each tool version tested" ;;
+      19) want="findings has a planted output, a clean control and a tool failure" ;;
+      20) want="plan has a one-round case and a refused case with a path" ;;
+      21) want="preset has a golden, the mark on its first line and a refused option" ;;
+      22) want="rank has a pair each for tighter, weaker and same, and a swap swaps the answer" ;;
+      23) want="a preset, recorded, reads back as the same entries" ;;
       *) return 1 ;;
     esac
+    [ "$nm" = "$want" ] || return 1
+    case "$k" in
+      18) [ "$nocase" = 1 ] || [ "$norec" = 1 ] || return 1 ;;
+      *) [ "$nocase" = 1 ] || return 1 ;;
+    esac
     said="$said C$k"
-  done
+  done <<EOF
+$hits
+EOF
   printf '%s' "$said"
 }
 for d in "$root"/plugins/*/; do
