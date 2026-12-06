@@ -43,3 +43,39 @@ tools:
         archive: d284a16e09d9df4ce2c000357e7b59bd531be093bea5718a1ce225b449b59d49
         member: zizmor.exe
         sha256: 7e15e89277a8d051589476a6c3333067541dc469ddc59535545bd458d0fc6d82
+  # The pattern tool the ast-grep plugin runs, placed in .tools/bin (the plugin's program path) for the test that runs the
+  # real tool over a rule file of two documents. This is gragas's own row for ast-grep, copied; each archive's sum is
+  # GitHub's digest of the release asset.
+  - id: ast-grep
+    why: the pattern tool the ast-grep plugin drives, run by the test that scans a multi-document rule file
+    version: 0.51.0
+    released: "2026-10-15"
+    from: release
+    run: [--version]
+    says: "ast-grep 0.51.0"
+    platforms:
+      darwin/amd64:
+        url: https://github.com/ast-grep/ast-grep/releases/download/0.51.0/app-x86_64-apple-darwin.zip
+        archive: 8438fe549da59da28518c45bdaab5b851aabafe8fb4f8dc05c261a7649b4eca6
+        member: ast-grep
+        sha256: 7c7bd4ccd32fa7881dd52b6eb6b55dc8c930e20db41cdf8ee733a9c47085a981
+      darwin/arm64:
+        url: https://github.com/ast-grep/ast-grep/releases/download/0.51.0/app-aarch64-apple-darwin.zip
+        archive: e18e13c27ed6c4b3ec4de00745b0755dee9dc26c035e226f4dd5d147dca99cc8
+        member: ast-grep
+        sha256: 6e4e64393e1cbc67b68f56606982c2834e9ffe771cf10d4811de0f4d15ee3a6d
+      linux/amd64:
+        url: https://github.com/ast-grep/ast-grep/releases/download/0.51.0/app-x86_64-unknown-linux-gnu.zip
+        archive: a7eead5552d3a8daad70f5d50d935da44bd0c138e946b5b0a96b1d38169fa639
+        member: ast-grep
+        sha256: 99b5aeab1f47536789482b4517595b759de910f7f1f1d1f80c752824e894e38e
+      linux/arm64:
+        url: https://github.com/ast-grep/ast-grep/releases/download/0.51.0/app-aarch64-unknown-linux-gnu.zip
+        archive: 73af0ebe5958acee012754a5b2826a186580ef83333092408a7a01096fc30b8b
+        member: ast-grep
+        sha256: 50f96dbaf16c20b6e3f2275b3e670bd2a8e527e85c67ca906447116b2ff37cee
+      windows/amd64:
+        url: https://github.com/ast-grep/ast-grep/releases/download/0.51.0/app-x86_64-pc-windows-msvc.zip
+        archive: 1a5b7824c5925ac34257f806488e54860817cefd855fd308d13df7550d068908
+        member: ast-grep.exe
+        sha256: 8ac5d5e90484e727c6ca53114c77c93b26e63a42bf9db07efda5008a5a4165a3
