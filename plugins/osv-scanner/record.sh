@@ -86,6 +86,10 @@ export XDG_STATE_HOME="$state"
 # project root, where the bundle is added (its lock lands in $work, not in the repository) and approved.
 git init -q "$work"
 "$GRAGAS_BIN" plugin add "$bundle" --apply
-"$GRAGAS_BIN" plugin approve osv-scanner@1.0.0 --apply
+# approve records only the digest it is given, the installed bundle's: read from the lock that add just wrote.
+[ -f "$work/plugins/lock.yaml" ] || { echo "plugin add wrote no lock" >&2; exit 1; }
+digest=$(sed -n -E 's/^[[:space:]]*digest: "(sha256:[0-9a-f]{64})"$/\1/p' "$work/plugins/lock.yaml")
+[ -n "$digest" ] && [ "$(printf '%s\n' "$digest" | wc -l | tr -d ' ')" = 1 ] || { echo "the lock does not hold one digest" >&2; exit 1; }
+"$GRAGAS_BIN" plugin approve osv-scanner@1.0.0 --digest "$digest" --apply
 "$GRAGAS_BIN" plugin record "$bundle" --op entries --config osv-scanner.toml --apply
 "$GRAGAS_BIN" plugin record "$bundle" --op findings --fixture src/go.mod --fixture osv-db/osv-scalibr/Go/all.zip --apply
