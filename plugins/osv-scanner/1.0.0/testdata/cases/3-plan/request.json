@@ -1,0 +1,4 @@
+{
+"contract": 1, "features": [], "op": "plan",
+"body": {"tool_version": "2.7.1", "scratch": "/scratch", "config": [{"path": "sub/osv-scanner.toml", "data": {"text": "x = 1\n"}}], "have": [], "for": "config", "target": "source", "round": 0}
+}

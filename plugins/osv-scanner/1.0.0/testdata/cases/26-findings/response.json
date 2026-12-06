@@ -1,0 +1,1 @@
+{"ok": {"ran": true, "findings": [{"key": "vulnerability", "message": "example.test/lib 1.2.0 (Go) matches GO-2099-0002, CVE-2099-0002, GHSA-xxxx-xxxx-xxxx: An invented flaw in lib", "path": "src/go.mod", "severity": "error", "url": "https://osv.dev/GO-2099-0002"}]}}

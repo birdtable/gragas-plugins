@@ -1,0 +1,4 @@
+{
+"contract": 1, "features": [], "op": "findings",
+"body": {"tool_version": "2.7.1", "scratch": "/scratch", "config": [{"path": "osv-scanner.toml", "data": {"text": "[[IgnoredVulns]]\nid = \"GO-2099-0001\"\neffectiveUntil = 2099-01-01T00:00:00Z\nreason = \"an invented advisory, waiting on a fix\"\n\n[[PackageOverrides]]\nname = \"example.test/lib\"\necosystem = \"Go\"\nignore = true\neffectiveUntil = 2099-06-30\nreason = \"a test-only dependency\"\n"}}], "have": [{"round": 0, "step": 0, "kind": "run", "exit": 127, "stdout": {"text": ""}, "stderr": {"text": "Failed to read the database\n"}, "cut": false, "files": []}], "fixtures": ["src/go.mod", "osv-db/osv-scalibr/Go/all.zip"]}
+}

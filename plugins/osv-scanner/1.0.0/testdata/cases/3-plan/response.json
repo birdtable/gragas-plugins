@@ -1,0 +1,1 @@
+{"error": {"code": "refused", "message": "osv-scanner reads osv-scanner.toml at the root, and sub/osv-scanner.toml is not it", "path": "/config/0/path"}}
