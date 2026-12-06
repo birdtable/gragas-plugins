@@ -69,6 +69,7 @@ cat > "$work/settings.yaml" <<EOF
 version: 1
 programs:
   git: $git_path
+sandbox: netblock
 EOF
 chmod 600 "$work/settings.yaml"
 
