@@ -29,26 +29,22 @@ func gathered(have ...wire.Result) wire.Gathered {
 }
 
 func cases() []kase {
-	sg := read(0, 0, file("sgconfig.yml", "ruleDirs:\n  - rules\n"))
-	rules := read(1, 0,
-		file("rules/a.yml", "id: no-eval\nlanguage: js\nseverity: error\nrule:\n  pattern: eval($A)\n"),
-		file("rules/b.yml", "id: quiet\nlanguage: js\nseverity: \"off\"\nrule:\n  pattern: x\n"),
-		file("rules/c.yml", "id: no-var\nlanguage: js\nrule:\n  pattern: var $A\n"))
+	rules := read(0, 0, file("rules.yml", ruleDocs))
 	pl := func(round int, g wire.Gathered) wire.PlanRequest {
 		return wire.PlanRequest{Gathered: g, For: wire.ForConfig, Target: "source", Round: round}
 	}
 	return []kase{
 		{"5-plan", "plan", pl(0, gathered())},
-		{"6-plan", "plan", pl(1, gathered(sg))},
-		{"9-entries", "entries", wire.EntriesRequest{Gathered: gathered(sg, rules), Target: "source"}},
-		{"7-plan", "plan", wire.PlanRequest{Gathered: gathered(sg, rules), For: wire.ForRun, Target: "source", Round: 0, Fixtures: []string{"src/app.js"}}},
-		{"8-plan", "plan", pl(0, wire.Gathered{ToolVersion: "0.51.0", Config: []wire.Config{{Path: "sgconfig.yml", Data: &wire.Bytes{Data: []byte("ruleDirs:\n  - ../outside\n")}}}, Have: []wire.Result{}})},
+		{"6-plan", "plan", pl(1, gathered(rules))},
+		{"9-entries", "entries", wire.EntriesRequest{Gathered: gathered(rules), Target: "source"}},
+		{"7-plan", "plan", wire.PlanRequest{Gathered: wire.Gathered{ToolVersion: "0.51.0", Config: []wire.Config{{Path: "rules.yml", Data: &wire.Bytes{Data: []byte(ruleDocs)}}}, Have: []wire.Result{}}, For: wire.ForRun, Target: "source", Round: 0, Fixtures: []string{"src/app.js"}}},
+		{"13-plan", "plan", wire.PlanRequest{Gathered: gathered(), For: wire.ForRun, Target: "source", Round: 0, Fixtures: []string{"src/app.js"}}},
+		{"8-plan", "plan", pl(0, wire.Gathered{ToolVersion: "0.51.0", Config: []wire.Config{{Path: "rules.yml", Data: &wire.Bytes{Data: []byte("---\nid: a\nrule:\n  pattern: x\n---\n- not\n- a mapping\n")}}}, Have: []wire.Result{}})},
 		{"11-preset", "preset", wire.PresetRequest{ToolVersion: "0.51.0", Mark: copyOnce, Inputs: []wire.File{}, Entries: []wire.PresetEntry{
 			{Key: "no-console", Target: "source", Severity: wire.SeverityError, Value: json.RawMessage(`{"pattern":"console.log($A)"}`), Rules: []string{"arch.pat.1"}},
 			{Key: "no-eval", Target: "source", Severity: wire.SeverityWarning, Value: json.RawMessage(`{"pattern":"eval($A)"}`), Trial: true, Rules: []string{"arch.pat.2"}}}}},
 		{"12-preset", "preset", wire.PresetRequest{ToolVersion: "0.51.0", Mark: "gragas:generated", Inputs: []wire.File{}, Entries: []wire.PresetEntry{
 			{Key: "no-eval", Target: "source", Severity: wire.SeverityError, Value: json.RawMessage(`{"pattern":"eval($A)"}`), Options: json.RawMessage(`[1]`), Rules: []string{"js.eval.1"}}}}},
-		{"10-entries", "entries", wire.EntriesRequest{Gathered: gathered(sg, read(1, 2, file("rules/.gitignore", "x\n"))), Target: "source"}},
 	}
 }
 
@@ -79,7 +75,7 @@ func TestCases(t *testing.T) {
 				t.Fatal(err)
 			}
 			pretty.WriteByte('\n')
-			dir := filepath.Join("1.1.2", "testdata", "cases", k.name)
+			dir := filepath.Join("1.2.0", "testdata", "cases", k.name)
 			if *update {
 				if err := os.MkdirAll(dir, 0o755); err != nil {
 					t.Fatal(err)
