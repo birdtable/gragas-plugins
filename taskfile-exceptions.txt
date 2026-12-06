@@ -5,7 +5,9 @@ armed	1	it reads the clone's git config and the hooks' modes before anything is 
 gragas-state	1	a line search over gate/*.sh, in shell until a Go member replaces those scripts
 no-replace	1	a line search over the go.mod and go.work files git lists, until a Go member reads them
 go-work-exact	1	go.work held to the folders with a go.mod, until a Go member reads them
-go-tests	1	a loop over the modules, until a Go member runs them
-go-tests-alone	1	a loop over the modules, until a Go member runs them
+go-tests	1	the platform argument is go-task's {{OS}}/{{ARCH}}, a value and not a path
+go-tests	2	a loop over the modules, until a Go member runs them
+go-tests-alone	1	the platform argument is go-task's {{OS}}/{{ARCH}}, a value and not a path
+go-tests-alone	2	a loop over the modules, until a Go member runs them
 workflows	1	the platform argument is go-task's {{OS}}/{{ARCH}}, a value and not a path
 workflows	3	it writes the one-line locator module the actionlint run starts from
