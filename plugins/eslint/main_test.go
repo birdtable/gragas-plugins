@@ -162,3 +162,27 @@ func TestManifestDeclaresConfigLoadsCode(t *testing.T) {
 		t.Fatalf("the check passes a manifest that declares config_loads_code: false")
 	}
 }
+
+// TestManifestNeedsOffEntries: ESLint's off word is 0 and its preset writes a rule switched off as an entry with
+// no severity (the SDK's off-entries feature, v0.6.0), so the manifest needs the feature and an engine without it
+// refuses the plugin at open. A plant with the line removed must fail the check.
+func TestManifestNeedsOffEntries(t *testing.T) {
+	man, err := os.ReadFile(filepath.Join(bundle, "plugin.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	has := func(text string) bool {
+		for _, line := range strings.Split(text, "\n") {
+			if line == "needs: [off-entries]" {
+				return true
+			}
+		}
+		return false
+	}
+	if !has(string(man)) {
+		t.Fatalf("plugin.yaml does not need off-entries")
+	}
+	if has(strings.Replace(string(man), "needs: [off-entries]", "needs: []", 1)) {
+		t.Fatalf("the check passes a manifest that needs nothing")
+	}
+}
