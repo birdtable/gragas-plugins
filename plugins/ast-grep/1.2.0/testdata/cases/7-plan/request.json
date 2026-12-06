@@ -1,0 +1,23 @@
+{
+  "contract": 1,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "0.51.0",
+    "config": [
+      {
+        "path": "rules.yml",
+        "data": {
+          "text": "---\nid: no-eval\nlanguage: js\nseverity: error\nrule:\n  pattern: eval($A)\n---\nid: quiet\nlanguage: js\nseverity: \"off\"\nrule:\n  pattern: x\n---\nid: no-var\nlanguage: js\nrule:\n  pattern: var $A\n"
+        }
+      }
+    ],
+    "have": [],
+    "for": "run",
+    "target": "source",
+    "round": 0,
+    "fixtures": [
+      "src/app.js"
+    ]
+  }
+}

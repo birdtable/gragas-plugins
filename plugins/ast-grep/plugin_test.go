@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
@@ -38,56 +39,75 @@ func plan(t *testing.T, p *declarative.Plugin, round int, have ...wire.Result) s
 	return string(b)
 }
 
-// TestTheConfigIsReadInTwoRounds: round 0 asks for sgconfig.yml, not final; round 1, with the config read, asks for the
-// rule files of each folder it names, final.
+// ruleDocs is a rule file of three rules, one document each, as the preset writes one.
+const ruleDocs = "---\nid: no-eval\nlanguage: js\nseverity: error\nrule:\n  pattern: eval($A)\n" +
+	"---\nid: quiet\nlanguage: js\nseverity: \"off\"\nrule:\n  pattern: x\n" +
+	"---\nid: no-var\nlanguage: js\nrule:\n  pattern: var $A\n"
+
+// TestTheConfigIsReadInTwoRounds: round 0 asks for rules.yml, not final; round 1, with it read, asks for nothing, final.
 func TestTheConfigIsReadInTwoRounds(t *testing.T) {
 	p := newTest(t)
-	if got, want := plan(t, p, 0), `{"steps":[{"kind":"read","glob":"sgconfig.yml"}],"final":false}`; got != want {
+	if got, want := plan(t, p, 0), `{"steps":[{"kind":"read","glob":"rules.yml"}],"final":false}`; got != want {
 		t.Errorf("round 0: %s, want %s", got, want)
 	}
-	cfg := read(0, 0, file("sgconfig.yml", "ruleDirs:\n  - rules\n"))
-	want := `{"steps":[{"kind":"read","glob":"rules/**/*.yml"},{"kind":"read","glob":"rules/**/*.yaml"},{"kind":"read","glob":"rules/**/.*ignore"}],"final":true}`
-	if got := plan(t, p, 1, cfg); got != want {
+	cfg := read(0, 0, file("rules.yml", ruleDocs))
+	if got, want := plan(t, p, 1, cfg), `{"steps":[],"final":true}`; got != want {
 		t.Errorf("round 1: %s, want %s", got, want)
 	}
 }
 
-// TestEachRuleFileIsOneEntry: the id is the key, a rule file with no severity is a hint (info), and off is off.
-func TestEachRuleFileIsOneEntry(t *testing.T) {
+// TestEachDocumentIsOneEntry: the id is the key, a rule with no severity is a hint (info), and off is off. Every document
+// of the one file is an entry, in the order of the file.
+func TestEachDocumentIsOneEntry(t *testing.T) {
 	p := newTest(t)
 	got, err := p.Entries(wire.EntriesRequest{Gathered: wire.Gathered{ToolVersion: "0.51.0", Config: []wire.Config{}, Have: []wire.Result{
-		read(0, 0, file("sgconfig.yml", "ruleDirs:\n  - rules\n")),
-		read(1, 0, file("rules/a.yml", "id: no-eval\nlanguage: js\nseverity: error\nrule:\n  pattern: eval($A)\n"),
-			file("rules/b.yml", "id: quiet\nlanguage: js\nseverity: \"off\"\nrule:\n  pattern: x\n"),
-			file("rules/c.yml", "id: no-var\nlanguage: js\nrule:\n  pattern: var $A\n")),
+		read(0, 0, file("rules.yml", ruleDocs)),
 	}}, Target: "source"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	b, _ := json.Marshal(got)
-	// The language at the top of a rule file is the entry's option (options_top).
+	// The language at the top of a rule is the entry's option (options_top).
 	const want = `{"entries":[{"key":"no-eval","on":true,"severity":"error","value":{"pattern":"eval($A)"},"options":{"language":"js"}},{"key":"quiet","on":false,"value":{"pattern":"x"},"options":{"language":"js"}},{"key":"no-var","on":true,"severity":"info","value":{"pattern":"var $A"},"options":{"language":"js"}}]}`
 	if string(b) != want {
 		t.Errorf("entries\n%s\nwant\n%s", b, want)
 	}
 }
 
-// TestAnIgnoreFileIsRefused: a folder that holds an .ignore file is read as the tool would skip files by it, which this
-// plugin does not follow, so the read is not made.
-func TestAnIgnoreFileIsRefused(t *testing.T) {
+// TestADocumentThatIsNotOneMappingIsRefused: a document that is a list holds no entry the read can name, so the read is
+// refused and never taken for no entry.
+func TestADocumentThatIsNotOneMappingIsRefused(t *testing.T) {
 	p := newTest(t)
 	_, err := p.Entries(wire.EntriesRequest{Gathered: wire.Gathered{ToolVersion: "0.51.0", Config: []wire.Config{}, Have: []wire.Result{
-		read(0, 0, file("sgconfig.yml", "ruleDirs:\n  - rules\n")),
-		read(1, 2, file("rules/.gitignore", "x\n")),
+		read(0, 0, file("rules.yml", "---\nid: a\nrule:\n  pattern: x\n---\n- not\n- a mapping\n")),
 	}}, Target: "source"})
 	if err == nil {
-		t.Fatal("an .ignore file was read")
+		t.Fatal("a document that is a list was read as an entry")
+	}
+}
+
+// TestTheRunNamesTheRuleFile: the run is `scan --rule rules.yml`, with no sgconfig.yml in it.
+func TestTheRunNamesTheRuleFile(t *testing.T) {
+	p := newTest(t)
+	g, err := p.Plan(wire.PlanRequest{Gathered: wire.Gathered{ToolVersion: "0.51.0", Config: []wire.Config{{Path: "rules.yml", Data: &wire.Bytes{Data: []byte(ruleDocs)}}}, Have: []wire.Result{}},
+		For: wire.ForRun, Target: "source", Round: 0, Fixtures: []string{"src/app.js"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(g)
+	for _, want := range []string{`"--rule"`, `"rules.yml"`, `"src/app.js"`} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("the run plan %s lacks %s", b, want)
+		}
+	}
+	if strings.Contains(string(b), "sgconfig") {
+		t.Errorf("the run plan %s names sgconfig.yml", b)
 	}
 }
 
 // TestManifestIsTheSchemasShape holds plugin.yaml to the manifest schema's top level.
 func TestManifestIsTheSchemasShape(t *testing.T) {
-	data, err := os.ReadFile("1.1.2/plugin.yaml")
+	data, err := os.ReadFile("1.2.0/plugin.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
