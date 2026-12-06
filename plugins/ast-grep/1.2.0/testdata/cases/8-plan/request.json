@@ -1,7 +1,7 @@
 {
   "contract": 1,
   "features": [],
-  "op": "entries",
+  "op": "plan",
   "body": {
     "tool_version": "0.51.0",
     "config": [],
@@ -20,6 +20,8 @@
         ]
       }
     ],
-    "target": "source"
+    "for": "config",
+    "target": "source",
+    "round": 1
   }
 }

@@ -39,7 +39,7 @@ func cases() []kase {
 		{"9-entries", "entries", wire.EntriesRequest{Gathered: gathered(rules), Target: "source"}},
 		{"7-plan", "plan", wire.PlanRequest{Gathered: wire.Gathered{ToolVersion: "0.51.0", Config: []wire.Config{{Path: "rules.yml", Data: &wire.Bytes{Data: []byte(ruleDocs)}}}, Have: []wire.Result{}}, For: wire.ForRun, Target: "source", Round: 0, Fixtures: []string{"src/app.js"}}},
 		{"13-plan", "plan", wire.PlanRequest{Gathered: gathered(), For: wire.ForRun, Target: "source", Round: 0, Fixtures: []string{"src/app.js"}}},
-		{"8-entries", "entries", wire.EntriesRequest{Gathered: gathered(read(0, 0, file("rules.yml", "---\nid: a\nrule:\n  pattern: x\n---\n- not\n- a mapping\n"))), Target: "source"}},
+		{"8-plan", "plan", pl(1, gathered(read(0, 0, file("rules.yml", "---\nid: a\nrule:\n  pattern: x\n---\n- not\n- a mapping\n"))))},
 		{"11-preset", "preset", wire.PresetRequest{ToolVersion: "0.51.0", Mark: copyOnce, Inputs: []wire.File{}, Entries: []wire.PresetEntry{
 			{Key: "no-console", Target: "source", Severity: wire.SeverityError, Value: json.RawMessage(`{"pattern":"console.log($A)"}`), Rules: []string{"arch.pat.1"}},
 			{Key: "no-eval", Target: "source", Severity: wire.SeverityWarning, Value: json.RawMessage(`{"pattern":"eval($A)"}`), Trial: true, Rules: []string{"arch.pat.2"}}}}},

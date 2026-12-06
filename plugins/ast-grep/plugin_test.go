@@ -95,7 +95,7 @@ func TestTheRunNamesTheRuleFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := json.Marshal(g)
-	for _, want := range []string{`"--rule"`, `"rules.yml"`, `"src/app.js"`} {
+	for _, want := range []string{`"--rule"`, `/rules.yml"`, `/src/app.js"`} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("the run plan %s lacks %s", b, want)
 		}
