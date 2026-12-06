@@ -52,3 +52,9 @@ Windows too. A leak in the config is not a finding; a leak anywhere else that is
 did not run, never a clean one. The planted cases use rules the cases' own config defines, so no tracked file holds a
 secret's shape, and no path holds the name the secret scan exempts. Its recording is the config round of gitleaks 8.30.1, run with the plan's argv over
 the null device, in the layout `gragas plugin record` writes.
+
+The ast-grep plugin (`plugins/ast-grep`) is the SDK's declarative one over one file of YAML documents. Its rules are
+`rules.yml`, a rule to a document opened by `---`, written by the preset in the order of the keys and read back the same
+way, and its run is `ast-grep scan --rule rules.yml`, so the project needs no `sgconfig.yml` and no rules folder. The
+pinned ast-grep reads every document of such a file (`multidoc_test.go` runs the real tool over one). Its recording is a
+run of ast-grep 0.51.0 over the rules of case 2-findings, in the layout `gragas plugin record` writes.
