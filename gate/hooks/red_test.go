@@ -25,6 +25,15 @@ const (
 // goMembers are the members of pre-push that pre-push-red leaves out, and the only ones: CI runs them.
 var goMembers = []string{"go-tests", "go-tests-alone"}
 
+// The one member the red tier swaps rather than leaves out: pre-push runs plugins, and pre-push-red runs
+// plugins-red in its place, the same member with PLUGINS_RED=1, which accepts a new bundle that has no
+// case or recording yet (gate/plugins.sh). plugins itself never runs on a red/ push, so the hard member
+// is the one the PR's checks, the drain and the landing run.
+const (
+	hardPlugins = "plugins"
+	redPlugins  = "plugins-red"
+)
+
 // The hook's routing lines, each written once and in this order: the tier starts red, each ref the
 // push names reads its remote name, and one that is not a branch under red/ makes the tier pre-push,
 // before a deleted ref is skipped, so a deleted ref counts too. The task line runs the tier the loop
@@ -118,7 +127,7 @@ func items(lines []string, key string) ([]string, error) {
 }
 
 // tierProblems holds a Taskfile's text to the red tier: pre-push runs both Go members, and pre-push-red
-// runs every member of pre-push but those two, each once, and nothing else.
+// runs every member of pre-push but those two, each once, and nothing else, with plugins-red for plugins.
 func tierProblems(taskfile string) []string {
 	var bad []string
 	deps := func(name string) []string {
@@ -143,6 +152,12 @@ func tierProblems(taskfile string) []string {
 	}
 	seen := map[string]bool{}
 	for _, m := range red {
+		if m == redPlugins {
+			m = hardPlugins
+		} else if m == hardPlugins {
+			bad = append(bad, fmt.Sprintf("%s: pre-push-red runs %s, which a red/ push runs as %s", taskfileFile, hardPlugins, redPlugins))
+			continue
+		}
 		switch {
 		case seen[m]:
 			bad = append(bad, fmt.Sprintf("%s: pre-push-red names %s twice", taskfileFile, m))
@@ -282,13 +297,15 @@ func holdsWithPlants(t *testing.T, rel string, check func(string) []string, plan
 func TestTheRedTierIsThePushTierLessTheGoMembers(t *testing.T) {
 	t.Parallel()
 	holdsWithPlants(t, taskfileFile, tierProblems, map[string]redPlant{
-		"secrets dropped":                 {"go-work-exact, secrets, secrets-staged", "go-work-exact, secrets-staged", "pre-push-red drops secrets"},
-		"pins dropped":                    {"[pins, no-python, gragas-state, no-replace, go-work-exact, secrets", "[no-python, gragas-state, no-replace, go-work-exact, secrets", "pre-push-red drops pins"},
-		"go-tests added":                  {"go-work-exact, secrets,", "go-work-exact, go-tests, secrets,", "pre-push-red runs go-tests, which a red/ push leaves to CI"},
-		"a member pre-push lacks":         {"go-work-exact, secrets,", "go-work-exact, names, secrets,", "pre-push-red runs names, which pre-push does not"},
-		"a member twice":                  {"go-work-exact, secrets,", "go-work-exact, secrets, secrets,", "pre-push-red names secrets twice"},
-		"pre-push without go-tests-alone": {"go-tests, go-tests-alone, secrets", "go-tests, secrets", "pre-push does not run go-tests-alone"},
-		"no red tier":                     {"  pre-push-red:", "  pre-push-light:", `task pre-push-red: no line "  pre-push-red:"`},
+		"secrets dropped":                   {"go-work-exact, secrets, secrets-staged", "go-work-exact, secrets-staged", "pre-push-red drops secrets"},
+		"pins dropped":                      {"[pins, no-python, gragas-state, no-replace, go-work-exact, secrets", "[no-python, gragas-state, no-replace, go-work-exact, secrets", "pre-push-red drops pins"},
+		"go-tests added":                    {"go-work-exact, secrets,", "go-work-exact, go-tests, secrets,", "pre-push-red runs go-tests, which a red/ push leaves to CI"},
+		"a member pre-push lacks":           {"go-work-exact, secrets,", "go-work-exact, names, secrets,", "pre-push-red runs names, which pre-push does not"},
+		"a member twice":                    {"go-work-exact, secrets,", "go-work-exact, secrets, secrets,", "pre-push-red names secrets twice"},
+		"pre-push without go-tests-alone":   {"go-tests, go-tests-alone, secrets", "go-tests, secrets", "pre-push does not run go-tests-alone"},
+		"plugins-red put back to plugins":   {"secrets-plants, plugins-red, plugins-plants", "secrets-plants, plugins, plugins-plants", "pre-push-red runs plugins, which a red/ push runs as plugins-red"},
+		"plugins dropped from the red tier": {"secrets-plants, plugins-red, plugins-plants", "secrets-plants, plugins-plants", "pre-push-red drops plugins"},
+		"no red tier":                       {"  pre-push-red:", "  pre-push-light:", `task pre-push-red: no line "  pre-push-red:"`},
 	})
 }
 

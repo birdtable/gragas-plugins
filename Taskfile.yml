@@ -46,8 +46,8 @@ tasks:
   # stop it at the push. It is pre-push less go-tests and go-tests-alone and nothing else, so every leak
   # and form member holds. gate/hooks/red_test.go holds the two lists to that.
   pre-push-red:
-    desc: What a push to red/ branches alone must pass - pre-push less go-tests and go-tests-alone, which CI runs
-    deps: [pins, no-python, gragas-state, no-replace, go-work-exact, secrets, secrets-staged, secrets-plants, plugins, plugins-plants, release-plants, ledger, go-env, env-plants, workflows]
+    desc: What a push to red/ branches alone must pass - pre-push less go-tests and go-tests-alone, which CI runs, with plugins-red for plugins
+    deps: [pins, no-python, gragas-state, no-replace, go-work-exact, secrets, secrets-staged, secrets-plants, plugins-red, plugins-plants, release-plants, ledger, go-env, env-plants, workflows]
 
   landing:
     desc: The lander's check on the merged tree (the push tier today; the members that wait are in README.md)
@@ -234,6 +234,15 @@ tasks:
     desc: For each plugin folder (plugins/<name>/<version>/), build its .wasm with the pinned Go and run gragas plugin test on it from the pinned gragas, or, for a bundle RELEASES records, run it on the plugin.wasm the folder carries; with no plugin folder yet it passes and says so
     cmds:
       - cmd: env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
+  # The plugins member as a push to a red/ branch runs it (pre-push-red alone): a bundle with no RELEASES line that has
+  # no case or no recording yet is accepted, so it can reach origin, where .github/workflows/red-bundle.yml writes them.
+  # The branch's name is read once, in hooks/pre-push, which picks this tier; the member reads no branch name.
+  plugins-red:
+    desc: The plugins member for a push to red/ branches - plugins, except that a bundle no RELEASES line names that holds no case or no recording passes without the checks that want them (C6, C18 to C23)
+    cmds:
+      - cmd: env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} PLUGINS_RED=1 sh gate/plugins.sh .
         timeout: 20m
 
   plugins-plants:

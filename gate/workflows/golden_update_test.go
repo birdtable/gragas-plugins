@@ -131,8 +131,8 @@ func TestTheGoldenUpdateWorkflowPushesNothing(t *testing.T) {
 	}
 	for _, e := range entries {
 		name := ".github/workflows/" + e.Name()
-		if name != goldenUpdateFile && strings.Contains(read(t, name), "-update") {
-			t.Errorf("%s names -update: only %s, which no gate runs, may", name, goldenUpdateFile)
+		if name != goldenUpdateFile && name != redBundleFile && strings.Contains(read(t, name), "-update") {
+			t.Errorf("%s names -update: only %s and %s, which no gate runs, may", name, goldenUpdateFile, redBundleFile)
 		}
 	}
 }

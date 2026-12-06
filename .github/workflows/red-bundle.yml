@@ -1,0 +1,201 @@
+# Writes the recording and the cases of a new plugin bundle onto its red/ branch. A first push of a bundle
+# cannot carry them: `gragas plugin record` needs the tool installed and the plugin approved, and the cases
+# are the answers of golden-update, and no gate runs either locally. So the hook of a push to a red/ branch
+# (task pre-push-red, whose plugins-red member is gate/plugins.sh with PLUGINS_RED=1) lets a bundle with no
+# RELEASES line and no case or no recording reach origin, and this workflow fills them in. C6 and C18 to C23
+# stay hard in the PR's checks, in the drain and at the landing (task plugins), so the answers this writes are
+# read in the pull request and proved there; no gate ever writes an answer.
+#
+# Two jobs, so that the code of the branch never runs with a token that can write:
+# - write runs the branch's own code (the plugin's record.sh recipe, go test -update) with a token that reads
+#   the repository's contents alone and a checkout that keeps no credential, and uploads the files under
+#   plugins/*/*/testdata/cases and plugins/*/*/testdata/recordings that it changed or made. Nothing else is
+#   uploaded: any other changed path fails the job by name.
+# - commit has the token that writes and runs no code of the branch: it checks out the branch's commit, takes
+#   the uploaded files as its only input, refuses by name any path that is not under such a testdata folder
+#   of a bundle no RELEASES line names, a symlink, and a file that is not regular, and pushes one commit to
+#   the branch's own red/ ref, never to another ref, and never if the branch has moved since the run began.
+#
+# A plugin's recipe is plugins/<name>/record.sh, outside the bundle. It gets BUNDLE (plugins/<name>/<version>),
+# GRAGAS_BIN (the pinned gragas, built by the pinned Go) and the repository's top as its folder, installs the
+# tool and runs `"$GRAGAS_BIN" plugin record "$BUNDLE" ... --apply` as it needs. A bundle with no recipe is
+# recorded by no step, and a notice says so. gate/workflows/red_bundle_test.go holds all of this.
+name: red-bundle
+
+on:
+  push:
+    branches: ['red/**']
+    paths: ['plugins/**']
+
+# A newer push to the same branch cancels the run it supersedes.
+concurrency:
+  group: red-bundle-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  write:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          # The repository is a workspace of one module per plugin, with no root go.mod.
+          go-version-file: go.work
+          cache: false
+      # The new bundles: each plugins/<name>/<version>/ with a plugin.yaml that no RELEASES line names and that
+      # holds no case or no recording file, the bundles gate/plugins.sh accepts on a red/ push. The pinned
+      # gragas is built by the pinned Go from gate/pins.conf, as the plugins member builds it.
+      - name: record and write the answers of each new bundle
+        run: |
+          set -eu
+          go_pin=$(sh gate/read-pins.sh GOTOOLCHAIN)
+          gragas_pin=$(sh gate/read-pins.sh GRAGAS_PIN)
+          bin="$RUNNER_TEMP/bin"
+          mkdir -p "$bin"
+          env GOTOOLCHAIN="$go_pin" GOFLAGS=-mod=mod GOWORK=off GOPRIVATE=github.com/birdtable GOBIN="$bin" go install "github.com/birdtable/gragas/cmd/gragas@$gragas_pin"
+          new=0
+          for d in plugins/*/*/; do
+            [ -f "$d/plugin.yaml" ] || continue
+            name=$(basename "$(dirname "$d")")
+            v=$(basename "$d")
+            if [ -f RELEASES ] && grep -v -E '^(#|$)' RELEASES | cut -d' ' -f1 | grep -q -x -F -- "$name/v$v"; then
+              continue
+            fi
+            cases=$(find "$d/testdata/cases" -mindepth 1 -maxdepth 1 2>/dev/null | head -n 1)
+            recs=$(find "$d/testdata/recordings" -type f 2>/dev/null | head -n 1)
+            if [ -n "$cases" ] && [ -n "$recs" ]; then
+              continue
+            fi
+            new=$((new + 1))
+            echo "plugins/$name/$v is a new bundle: no case or no recording"
+            if [ -f "plugins/$name/record.sh" ] && [ ! -L "plugins/$name/record.sh" ]; then
+              env BUNDLE="plugins/$name/$v" GRAGAS_BIN="$bin/gragas" sh "plugins/$name/record.sh"
+            else
+              echo "::notice::plugins/$name has no record.sh, so nothing is recorded for plugins/$name/$v"
+            fi
+            go test -count=1 -run . "./plugins/$name" -update
+          done
+          [ "$new" -gt 0 ] || echo "::notice::no new bundle on this branch: nothing to write"
+      # Run even when a step failed: what was written is read in the diff. A changed path outside a bundle's
+      # testdata cases and recordings folders fails the step by name, and so does a symlink and a path that
+      # resolves outside the checkout, and none of them is copied; the copy follows no link.
+      - name: the changed answers
+        if: ${{ !cancelled() }}
+        run: |
+          out="$RUNNER_TEMP/answers"
+          mkdir -p "$out/files"
+          git rev-parse HEAD > "$out/written-at-commit.txt"
+          git add --all --intent-to-add .
+          top=$(pwd -P)
+          n=0
+          refused=0
+          while IFS= read -r -d '' f; do
+            if [[ ! "$f" =~ ^plugins/[a-z0-9][a-z0-9-]*/[0-9][0-9A-Za-z.+-]*/testdata/(cases|recordings)/[A-Za-z0-9._/+-]+$ ]] || [[ "/$f/" == */../* ]]; then
+              echo "::error file=$f::$f is not under a bundle's testdata/cases or testdata/recordings: it is not copied"
+              refused=1
+              continue
+            fi
+            if [ -L "$f" ]; then
+              echo "::error file=$f::$f is a symlink: it is not copied"
+              refused=1
+              continue
+            fi
+            if [ "$(realpath -m -- "$f")" != "$top/$f" ]; then
+              echo "::error file=$f::$f resolves outside the checkout or through a link: it is not copied"
+              refused=1
+              continue
+            fi
+            if [ -f "$f" ]; then
+              n=$((n + 1))
+              mkdir -p "$out/files/$(dirname "$f")"
+              cp --no-dereference --preserve=mode,timestamps -- "$f" "$out/files/$f"
+            fi
+          done < <(git diff --name-only -z)
+          echo "$n file(s) to write"
+          git diff --stat
+          if [ "$refused" -ne 0 ]; then
+            echo "a changed path was refused (named above), so this step fails"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: answers-${{ github.run_id }}
+          path: ${{ runner.temp }}/answers
+          if-no-files-found: error
+          retention-days: 1
+
+  commit:
+    needs: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: answers-${{ github.run_id }}
+          path: ${{ runner.temp }}/answers
+      # No step here runs a file of the branch: only git, cp, grep and find, on paths this step checks.
+      - name: commit the answers to the branch
+        env:
+          BRANCH: ${{ github.ref_name }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+          TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          refuse() { echo "$1, so nothing is written"; exit 1; }
+          case "$REF" in
+            refs/heads/red/?*) ;;
+            *) refuse "$REF is not a branch under red/" ;;
+          esac
+          [ "$REF" = "refs/heads/$BRANCH" ] || refuse "the ref $REF is not the branch $BRANCH"
+          in="$RUNNER_TEMP/answers"
+          [ "$(cat "$in/written-at-commit.txt")" = "$SHA" ] || refuse "the answers were written at another commit than $SHA"
+          n=0
+          while IFS= read -r -d '' f; do
+            rel=${f#"$in/files/"}
+            if [[ ! "$rel" =~ ^plugins/[a-z0-9][a-z0-9-]*/[0-9][0-9A-Za-z.+-]*/testdata/(cases|recordings)/[A-Za-z0-9._/+-]+$ ]] || [[ "/$rel/" == */../* ]]; then
+              refuse "$rel is not under a bundle's testdata/cases or testdata/recordings"
+            fi
+            [ -f "$f" ] && [ ! -L "$f" ] || refuse "$rel is not a regular file"
+            bundle=${rel#plugins/}
+            name=${bundle%%/*}
+            rest=${bundle#*/}
+            v=${rest%%/*}
+            if [ -f RELEASES ] && grep -v -E '^(#|$)' RELEASES | cut -d' ' -f1 | grep -q -x -F -- "$name/v$v"; then
+              refuse "$rel is inside $name/v$v, a released bundle, which is never edited"
+            fi
+            [ ! -L "$(dirname "$rel")" ] || refuse "the folder of $rel is a symlink"
+            mkdir -p "$(dirname "$rel")"
+            cp --no-dereference --preserve=mode,timestamps -- "$f" "$rel"
+            git add -- "$rel"
+            n=$((n + 1))
+          done < <(find "$in/files" -type f -print0)
+          [ "$n" -gt 0 ] || { echo "no answer to write"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "plugins: the recording and the cases of a new bundle, written on CI" -m "$n file(s) under testdata/cases and testdata/recordings, written by the plugin's recipe and golden-update at $SHA."
+          header=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+          git -c "http.extraheader=AUTHORIZATION: basic $header" push "$REPO_URL" "HEAD:refs/heads/$BRANCH"

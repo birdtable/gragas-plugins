@@ -15,6 +15,14 @@
 # C3 holds to that digest, and red when it carries none. A line that names no tag on origin is red in the
 # ledger member, so a line cannot spare a bundle that was never released its build.
 # Env, from the Taskfile: GO_PIN (the Go toolchain) and GRAGAS_PIN (the gragas commit).
+# PLUGINS_RED=1, set by the Taskfile's plugins-red member alone (the tier of a push to red/ branches, which
+# hooks/pre-push picks by the ref's name, the one place that name is read): a bundle with no RELEASES line
+# whose plugin test fails only checks that want what a first push cannot carry is accepted, and says so. A
+# new bundle's cases and recordings are written on CI after it is on origin (.github/workflows/red-bundle.yml).
+# The checks are C6 (the cases) and C19 to C23 (the evidence of each operation), only when testdata/cases holds
+# no case, and C18 (the recordings) when it holds no case or testdata/recordings holds no file. Any other failed
+# check, or one of these where a case or a recording is there, stays red. A bundle RELEASES records is never
+# accepted so, and neither is any run without PLUGINS_RED=1: the PR's checks, the drain and the landing.
 set -eu
 [ $# -eq 1 ] || { echo "plugins: usage: sh gate/plugins.sh <root>" >&2; exit 2; }
 : "${GO_PIN:?plugins: GO_PIN is not set (run through the Taskfile)}"
@@ -60,6 +68,26 @@ env GOTOOLCHAIN="$GO_PIN" GOFLAGS=-mod=mod GOWORK=off GOPRIVATE=github.com/birdt
 # state folder would red another agent's gragas, and write the account's run log (gragas#2361).
 mkdir -m 700 "$tmp/state"
 bad=0
+# red_skips <bundle folder> <plugin test --json output>: succeeds, and prints what it accepts, only when
+# every failed check is one PLUGINS_RED allows for this bundle. The numbers are read from the document's
+# checks ({"n":18,"name":...,"status":"failed"}); a document it cannot read names no check, and is red.
+red_skips() {
+  nums="$(printf '%s' "$2" | tr -d '\n' | grep -o '"n":[[:space:]]*[0-9]*,[[:space:]]*"name":[[:space:]]*"[^"]*",[[:space:]]*"status":[[:space:]]*"failed"' | grep -o '"n":[[:space:]]*[0-9]*' | grep -o '[0-9]*$' || true)"
+  [ -n "$nums" ] || return 1
+  nocase=0; norec=0
+  [ -z "$(find "$1/testdata/cases" -mindepth 1 -maxdepth 1 2>/dev/null | head -n 1)" ] && nocase=1
+  [ -z "$(find "$1/testdata/recordings" -type f 2>/dev/null | head -n 1)" ] && norec=1
+  said=""
+  for k in $nums; do
+    case "$k" in
+      6|19|20|21|22|23) [ "$nocase" = 1 ] || return 1 ;;
+      18) [ "$nocase" = 1 ] || [ "$norec" = 1 ] || return 1 ;;
+      *) return 1 ;;
+    esac
+    said="$said C$k"
+  done
+  printf '%s' "$said"
+}
 for d in "$root"/plugins/*/; do
   name="$(basename "$d")"
   if [ ! -f "$d/go.mod" ]; then
@@ -73,7 +101,9 @@ for d in "$root"/plugins/*/; do
     ref="plugins/$name/$v"
     mkdir -p "$tmp/$ref"
     cp -R "$b/." "$tmp/$ref/"
+    released=0
     if grep -q -x -F -- "$name/v$v" "$tmp/released"; then
+      released=1
       # Released: tested as released, with the plugin.wasm the folder carries, which C3 holds to the
       # manifest's digest; every other check runs at today's GRAGAS_PIN.
       if [ ! -f "$tmp/$ref/plugin.wasm" ]; then
@@ -100,11 +130,19 @@ for d in "$root"/plugins/*/; do
       fi
     fi
     rc=0
-    out="$(cd "$tmp" && XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin test "$ref" 2>&1)" || rc=$?
+    asked=""
+    # Only a bundle with no RELEASES line, and only under PLUGINS_RED=1, reads the document.
+    if [ "$released" = 0 ] && [ "${PLUGINS_RED:-}" = 1 ]; then asked="--json"; fi
+    out="$(cd "$tmp" && XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin test "$ref" $asked 2>&1)" || rc=$?
     case "$rc" in
       0) echo "plugins: $ref: plugin test passed" ;;
       4) echo "plugins: $ref: plugin test: no check failed, and one of C1 to C17 was not run or not asked (not ready, as the pinned gragas ends it)" ;;
-      *) echo "plugins: $ref: plugin test is red (exit $rc):" >&2; echo "$out" >&2; bad=1 ;;
+      *)
+        if [ -n "$asked" ] && skipped="$(red_skips "$tmp/$ref" "$out")"; then
+          echo "plugins: $ref: skipped on a red/ branch:$skipped fail for want of a case or a recording, and no RELEASES line names $name/v$v: CI writes them on the branch"
+        else
+          echo "plugins: $ref: plugin test is red (exit $rc):" >&2; echo "$out" >&2; bad=1
+        fi ;;
     esac
   done
   [ "$n" -gt 0 ] || { echo "plugins: plugins/$name holds no bundle (plugins/$name/<version>/plugin.yaml)" >&2; bad=1; }
