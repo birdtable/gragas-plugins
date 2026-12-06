@@ -248,6 +248,10 @@ func TestTheRedBundleStepSurvivesABundleWithNoCasesOrRecordings(t *testing.T) {
 	if len(lines) != 2 {
 		t.Fatalf("%s holds %d lines that look for cases or recordings, not 2", redBundleFile, len(lines))
 	}
+	// The guard is on those two lines and nowhere else: a third `|| true` would hide a failure the test does not run.
+	if n := strings.Count(read(t, redBundleFile), "|| true"); n != 2 {
+		t.Fatalf("%s holds %d `|| true`, not the 2 on the lines that look for cases and recordings", redBundleFile, n)
+	}
 	run := func(t *testing.T, finds []string, have ...string) (string, error) {
 		t.Helper()
 		top := t.TempDir()
@@ -263,7 +267,8 @@ func TestTheRedBundleStepSurvivesABundleWithNoCasesOrRecordings(t *testing.T) {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		script := "d=" + d + "\n" + strings.Join(finds, "\n") + "\nprintf 'cases=[%s] recs=[%s]' \"${cases:-}\" \"${recs:-}\"\n"
+		// Quoted, and in the slash form, so a path with a space or a Windows path's backslashes reaches bash whole.
+		script := "d='" + filepath.ToSlash(d) + "'\n" + strings.Join(finds, "\n") + "\nprintf 'cases=[%s] recs=[%s]' \"${cases:-}\" \"${recs:-}\"\n"
 		out, err := exec.Command("bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", script).CombinedOutput()
 		return string(out), err
 	}
