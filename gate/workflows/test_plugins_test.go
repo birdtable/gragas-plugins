@@ -43,7 +43,10 @@ func TestThePullRequestRunsThePluginsMemberHard(t *testing.T) {
 		{"the job passes whatever the member says", "    if: ${{ github.event_name == 'pull_request' }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    defaults:\n      run:\n        shell: bash\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0\n        with:\n          go-version-file: go.work\n          cache: false\n      - name: the plugins member", "    if: ${{ github.event_name == 'pull_request' }}\n    continue-on-error: true\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    defaults:\n      run:\n        shell: bash\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0\n        with:\n          go-version-file: go.work\n          cache: false\n      - name: the plugins member"},
 		{"the member is followed by || true", `sh gate/plugins.sh .` + "\n", `sh gate/plugins.sh . || true` + "\n"},
 		{"the member runs the red member", `sh gate/plugins.sh .` + "\n", `sh gate/plugins.sh . ; task plugins-red` + "\n"},
-		{"the member runs on the unpinned go", `GO_PIN="$go_pin" GRAGAS_PIN="$gragas_pin" sh gate/plugins.sh .`, `GO_PIN=go1.20 GRAGAS_PIN="$gragas_pin" sh gate/plugins.sh .`},
+		{"the plants are not run", `env GO_PIN="$go_pin" GRAGAS_PIN="$gragas_pin" sh gate/plugins-plants.sh`, `true`},
+		{"the plants are run and ignored", `sh gate/plugins-plants.sh` + "\n", `sh gate/plugins-plants.sh || true` + "\n"},
+		{"the plants run with the red switch", `env GO_PIN="$go_pin" GRAGAS_PIN="$gragas_pin" sh gate/plugins-plants.sh`, `env PLUGINS_RED=1 GO_PIN="$go_pin" GRAGAS_PIN="$gragas_pin" sh gate/plugins-plants.sh`},
+		{"the member runs on the unpinned go",`GO_PIN="$go_pin" GRAGAS_PIN="$gragas_pin" sh gate/plugins.sh .`, `GO_PIN=go1.20 GRAGAS_PIN="$gragas_pin" sh gate/plugins.sh .`},
 	} {
 		planted := strings.Replace(text, plant.old, plant.new, 1)
 		if planted == text {
@@ -90,6 +93,7 @@ func testPluginsProblems(text string) []string {
 		`go_pin=$(sh gate/read-pins.sh GOTOOLCHAIN)`,
 		`gragas_pin=$(sh gate/read-pins.sh GRAGAS_PIN)`,
 		"\nenv -u PLUGINS_RED GO_PIN=\"$go_pin\" GRAGAS_PIN=\"$gragas_pin\" sh gate/plugins.sh .\n",
+		"\nenv GO_PIN=\"$go_pin\" GRAGAS_PIN=\"$gragas_pin\" sh gate/plugins-plants.sh\n",
 	} {
 		if !strings.Contains("\n"+run, want) {
 			out = append(out, fmt.Sprintf("the plugins job does not run %q", strings.TrimSpace(want)))
