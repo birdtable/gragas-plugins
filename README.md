@@ -34,6 +34,8 @@ A case's answer is written by its test's `-update` flag, which no gate passes. T
 
 A bundle's tag is `<name>/v<version>`, annotated, on a commit of `main`, and its message carries the bundle's digest. `RELEASES` lists each release with its tag object, commit and digest, so a tag moved or made again is caught. `gate/release.sh` makes and checks them.
 
+To release on CI, dispatch `.github/workflows/release.yml` on `main` with one or more tags, separated by spaces. It runs `gate/release.sh plan` for every tag first, and makes no tag if one plan is red. It then tags each one, annotated, with the digest line, pushes them all in one atomic push, and rebuilds each from its tag with `gate/release.sh tagged`. The run's summary lists the `RELEASES` lines, which land in a one-line pull request as before.
+
 ## Contributing and security
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Report a vulnerability as [SECURITY.md](SECURITY.md) says.
