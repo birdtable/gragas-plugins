@@ -1,7 +1,7 @@
 {
   "error": {
-    "code": "unreadable",
+    "code": "refused",
     "message": "rules.yml, document 2 is not one mapping, so it holds no entry the read can name",
-    "path": "/have/0/files/0/data"
+    "path": "/config/0/data"
   }
 }

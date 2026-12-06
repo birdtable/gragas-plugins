@@ -4,24 +4,17 @@
   "op": "plan",
   "body": {
     "tool_version": "0.51.0",
-    "config": [],
-    "have": [
+    "config": [
       {
-        "round": 0,
-        "step": 0,
-        "kind": "read",
-        "files": [
-          {
-            "path": "rules.yml",
-            "data": {
-              "text": "---\nid: a\nrule:\n  pattern: x\n---\n- not\n- a mapping\n"
-            }
-          }
-        ]
+        "path": "rules.yml",
+        "data": {
+          "text": "---\nid: a\nrule:\n  pattern: x\n---\n- not\n- a mapping\n"
+        }
       }
     ],
+    "have": [],
     "for": "config",
     "target": "source",
-    "round": 1
+    "round": 0
   }
 }
