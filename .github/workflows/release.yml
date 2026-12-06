@@ -1,0 +1,109 @@
+# Releases plugin bundles on CI, so a release needs no machine of the releaser's. A person with write
+# access dispatches it on main with one or more tags, <name>/v<version>, separated by spaces.
+#
+# 1. gate/release.sh plan runs for every tag first: it builds the bundle twice from origin's main, the
+#    second time with an empty build cache, runs gragas plugin test on it, and prints the digest line.
+#    One red plan stops the run before any tag is made.
+# 2. Each tag is made, annotated, on that commit, with the message release.sh wants ("<name> v<version>",
+#    then the digest line), by github-actions[bot]. All of them are pushed in one atomic push.
+# 3. gate/release.sh tagged rebuilds each bundle from the tag origin now holds and holds it to the line.
+#    The job summary lists the RELEASES lines, which land in a pull request as before.
+#
+# Its one write is the new tags. It writes no branch and no file of the tree, and the tag ruleset keeps a
+# pushed tag from moving or being deleted. gate/workflows/release_test.go holds all of this.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: 'The tags to release, <name>/v<version>, separated by spaces'
+        required: true
+        type: string
+
+# One release at a time, and a second waits rather than cancelling one that may be pushing.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    # A release is of main alone; release.sh's plan refuses any other HEAD too.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The whole history: release.sh reads origin's main and RELEASES, and tagged checks the tag is on main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          # The repository is a workspace of one module per plugin, with no root go.mod.
+          go-version-file: go.work
+          cache: false
+      # The input is read into an array, never word-split by the shell, so no glob of it expands; each tag's
+      # form is release.sh's to refuse. A tag given twice is refused here, before any build.
+      - name: plan every tag
+        env:
+          TAGS: ${{ inputs.tags }}
+        run: |
+          set -eu
+          read -r -a tags <<< "$TAGS"
+          [ "${#tags[@]}" -gt 0 ] || { echo "::error::no tag given"; exit 1; }
+          twice=$(printf '%s\n' "${tags[@]}" | sort | uniq -d)
+          [ -z "$twice" ] || { echo "::error::a tag is given twice: $twice"; exit 1; }
+          plans="$RUNNER_TEMP/plans"
+          : > "$plans"
+          for tag in "${tags[@]}"; do
+            said=$(sh gate/release.sh plan "$tag")
+            echo "$said"
+            line=$(printf '%s\n' "$said" | sed -n -E 's/^release: plan: [^ ]+ at [0-9a-f]+: (bundle: sha256:[0-9a-f]{64})$/\1/p')
+            [ -n "$line" ] || { echo "::error::the plan of $tag printed no bundle line"; exit 1; }
+            printf '%s %s\n' "$tag" "$line" >> "$plans"
+          done
+      # Every tag on the planned commit, HEAD, which plan held to origin's main, pushed in one atomic push:
+      # all of them reach origin or none does.
+      - name: tag and push
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+          TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          refs=()
+          while read -r tag line; do
+            git tag -a "$tag" -m "${tag%%/*} v${tag#*/v}" -m "$line"
+            refs+=("refs/tags/$tag")
+          done < "$RUNNER_TEMP/plans"
+          header=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+          git -c "http.extraheader=AUTHORIZATION: basic $header" push --atomic "$REPO_URL" "${refs[@]}"
+      # Each bundle rebuilt from the tag origin holds, and the ledger line each new tag still needs.
+      - name: rebuild every tag
+        run: |
+          set -eu
+          git fetch -q origin '+refs/heads/main:refs/remotes/origin/main'
+          lines="$RUNNER_TEMP/ledger"
+          : > "$lines"
+          while read -r tag _; do
+            said=$(sh gate/release.sh tagged "$tag")
+            echo "$said"
+            printf '%s\n' "$said" | sed -n 's/^release: the ledger has no line for [^ ]*: land this one in RELEASES on main: //p' >> "$lines"
+          done < "$RUNNER_TEMP/plans"
+          {
+            echo "Released, each rebuilt twice from its tag. Land these lines in RELEASES:"
+            echo
+            echo '```'
+            cat "$lines"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
