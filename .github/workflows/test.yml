@@ -51,6 +51,13 @@ jobs:
           # The repository is a workspace of one module per plugin, with no root go.mod.
           go-version-file: go.work
           cache: false
+      # The ast-grep plugin's test runs the real tool, so the pinned release is placed in .tools/bin first, by the
+      # gragas-dev of gate/pins.conf from tools.yaml's row: by the sha256 of the archive and of the program, as the
+      # workflows member places zizmor. A missing program is a red test, never a skip.
+      - name: fetch the pinned ast-grep
+        run: |
+          pin=$(sh gate/read-pins.sh GRAGAS_PIN)
+          env GOWORK=off GOFLAGS=-mod=mod go run "github.com/birdtable/gragas/cmd/gragas-dev@$pin" fetch ast-grep -C . --platform "$(go env GOOS)/$(go env GOARCH)"
       # REPO-SPECIFIC STEP 1 of 2 (the only lines a sibling repo changes in this job, with step 2).
       - name: go vet
         # In a workspace with no root module, ./... matches nothing: each module of go.work is named
