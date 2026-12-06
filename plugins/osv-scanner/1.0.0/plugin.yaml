@@ -1,0 +1,29 @@
+# The manifest of the osv-scanner plugin: read before any code loads, shown at approval, strict.
+# osv-scanner has no rules: a finding is an advisory a package matches, and the advisory set changes daily. So the
+# plugin has one entry, `vulnerability`, always on at severity error, and every finding is keyed by it. The entry's
+# value lists what osv-scanner.toml exempts (each ignored advisory id and each package override that ignores
+# advisories, with its reason and date as written); the plugin refuses an exemption with no reason, an ignore with no
+# id, and an id ignored twice. A run is offline alone, over a snapshot the pair carries at
+# osv-db/osv-scalibr/<Ecosystem>/all.zip, and the plugin never downloads one. Licences are not read. It provides no rank
+# and no preset.
+contract: 1
+needs: []
+name: osv-scanner
+version: 1.0.0
+tool: osv-scanner
+tool_versions: ">=2.7.1 <2.8.0"
+targets: [source]
+provides: [plan, entries, findings]
+extends: false
+warning: true
+wiring:
+  install:
+    - go
+    - install
+    - github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1
+programs:
+  - id: osv-scanner
+    versions: ">=2.7.1 <2.8.0"
+    version_argv: [--version]
+    path: .tools/bin/osv-scanner
+wasm: sha256:631f0a4c0d18e34c4b59cbe8ccc563824d1a220153e2ba4834c28981a17278b8

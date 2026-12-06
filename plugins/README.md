@@ -52,3 +52,21 @@ Windows too. A leak in the config is not a finding; a leak anywhere else that is
 did not run, never a clean one. The planted cases use rules the cases' own config defines, so no tracked file holds a
 secret's shape, and no path holds the name the secret scan exempts. Its recording is the config round of gitleaks 8.30.1, run with the plan's argv over
 the null device, in the layout `gragas plugin record` writes.
+
+The osv-scanner plugin is written on the SDK's `plugin` package (`plugins/osv-scanner`), for the `source` target and
+osv-scanner 2.7.1 alone (`>=2.7.1 <2.8.0`). osv-scanner has no rules: a finding is an advisory a package matches, and
+the advisory set changes daily. So the plugin has one entry, `vulnerability`, always on at severity `error`, and every
+finding is keyed by it; a binding is to that key, never to an advisory id. A finding is one group of advisories one
+package matches, at the manifest or lockfile the package was read from; its message names the package, its version, its
+ecosystem and the group's ids and aliases, and its url is the osv.dev page of the group's first id. The run is offline
+only (`scan source --offline --format json`, with `--config` naming the one `osv-scanner.toml` the plan places, since a
+config found beside a manifest is otherwise dropped with a logged error), over a snapshot the fixtures carry at
+`osv-db/osv-scalibr/<Ecosystem>/all.zip`. The plugin never downloads a snapshot: a run with none is refused, naming
+`osv-scanner scan source --offline-vulnerabilities --download-offline-databases --local-db-path osv-db <project>`. The
+entry's value is `{"exemptions": [...]}`: each `IgnoredVulns` id and each `PackageOverrides` package that ignores
+advisories, with `reason` and the date as written (`effectiveUntil`, or the deprecated `ignoreUntil`). The plugin refuses
+an ignore with no id, an exemption with no reason, an id ignored twice, a licence setting (licences are not read), and a
+key osv-scanner would not decode. Only exit 0 (clean) and 1 (advisories found) are a finished scan; 127, 128 and 130 did
+not run. Its cases are the plugin's answers to requests its own tests write (`TestCases -update`): none is a recording
+of the tool yet, and the config round over a folder holding no manifest (`--allow-no-lockfiles`) is the plugin's reading
+of osv-scanner's source, to be held by a recording.

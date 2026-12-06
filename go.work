@@ -10,5 +10,6 @@ use (
 	./plugins/eslint
 	./plugins/gitleaks
 	./plugins/golangci-lint
+	./plugins/osv-scanner
 	./plugins/tsc
 )
