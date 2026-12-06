@@ -28,6 +28,13 @@
 # the bundle folder itself, symlinked-source a module's main.go, symlinked-plugin the plugin folder, and
 # symlinked-plugins the plugins folder. Each holds the clean control's source and bundle, so it is red on the
 # link alone, in the one walk the member makes over plugins/ before it reads anything.
+# A plant with a `red` file is run as a push to a red/ branch runs the member (PLUGINS_RED=1, the Taskfile's
+# plugins-red); every other plant is run as the PR's checks, the drain and the landing run it. The new-bundle plants
+# hold one bundle no RELEASES line names, with no case and no recording: new-bundle-hard is red at C18 without the
+# switch and new-bundle-red passes with it; recordless-bundle-red holds a case and no recording, and passes the same
+# way; findings-bundle-red provides findings too, so C19 is accepted with C18; bad-case-red holds a case that is not
+# JSON, and is red at C6 even on red/; released-bundle-red is named by RELEASES, with no case, and is red at C18
+# even on red/: a released bundle is never accepted so.
 set -eu
 raw="$(mktemp -d)"; tmp="$(cd "$raw" && pwd -P)"
 trap 'rm -rf "$tmp"' EXIT
@@ -83,12 +90,17 @@ for p in gate/testdata/plugins/*/; do
       ln -s "$tmp/$case.away/$at" "$tmp/$case/$at"
     done < "$p/symlink"
   fi
+  redswitch=""
+  if [ -f "$p/red" ]; then
+    rm -f "$tmp/$case/red"
+    redswitch=1
+  fi
   if [ -f "$p/control" ]; then
     # A clean control: a bundle whose manifest holds the digest of the pinned build, which the member
     # must pass with the line in `control`. It holds the build flags and the pinned Go to the digest.
     want="$(cat "$p/control")"
     rm -f "$tmp/$case/control"
-    if out="$(env -u GOWORK sh gate/plugins.sh "$tmp/$case" 2>&1)" && printf '%s\n' "$out" | grep -F -q -- "$want"; then
+    if out="$(env -u GOWORK PLUGINS_RED="$redswitch" sh gate/plugins.sh "$tmp/$case" 2>&1)" && printf '%s\n' "$out" | grep -F -q -- "$want"; then
       echo "plugins-plants: $case passes as the clean control: $(printf '%s\n' "$out" | grep -F -- "$want" | head -n 1)"
     else
       echo "plugins-plants: $case is the clean control and must pass with \"$want\":" >&2; echo "$out" >&2; bad=1
@@ -97,7 +109,7 @@ for p in gate/testdata/plugins/*/; do
   fi
   want="$(cat "$p/expect")"
   rm -f "$tmp/$case/expect"
-  if out="$(env -u GOWORK sh gate/plugins.sh "$tmp/$case" 2>&1)"; then
+  if out="$(env -u GOWORK PLUGINS_RED="$redswitch" sh gate/plugins.sh "$tmp/$case" 2>&1)"; then
     echo "plugins-plants: $case passed, and it must be red" >&2; bad=1
   elif printf '%s\n' "$out" | grep -F -q -- "$want"; then
     echo "plugins-plants: $case is red as planted: $(printf '%s\n' "$out" | grep -F -- "$want" | head -n 1)"
