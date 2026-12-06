@@ -1,5 +1,5 @@
 contract: 1
-needs: []
+needs: [off-entries]
 name: eslint
 version: 1.0.2
 tool: eslint
@@ -26,4 +26,4 @@ programs:
     manifest: node_modules/eslint/package.json
     script_at: /bin/eslint
     interpreter: node
-wasm: sha256:d8046784f5a1517b92ce6f03c3abe43743912914e6ff3d18d8fe5d5ac665c337
+wasm: sha256:2954f85ceee7904f67dfb1e4cab4477387c1863c7b579d601d2ee903db39ebdd
