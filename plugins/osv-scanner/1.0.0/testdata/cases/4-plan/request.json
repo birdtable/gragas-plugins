@@ -1,0 +1,4 @@
+{
+"contract": 1, "features": [], "op": "plan",
+"body": {"tool_version": "2.7.1", "scratch": "/scratch", "config": [{"path": "osv-scanner.toml", "data": {"text": "[[IgnoredVulns]]\nid = \"GO-2099-0001\"\n"}}], "have": [], "for": "config", "target": "source", "round": 0}
+}
