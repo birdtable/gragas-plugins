@@ -127,3 +127,11 @@ jobs:
           go_pin=$(sh gate/read-pins.sh GOTOOLCHAIN)
           gragas_pin=$(sh gate/read-pins.sh GRAGAS_PIN)
           env -u PLUGINS_RED GO_PIN="$go_pin" GRAGAS_PIN="$gragas_pin" sh gate/plugins.sh .
+      # The plants of that member and of red_skips: each plant must be red as planted and each control green,
+      # so the member's own checks are proved in the pull request, not only by the push hook and the landing.
+      - name: the plugins plants
+        run: |
+          set -eu
+          go_pin=$(sh gate/read-pins.sh GOTOOLCHAIN)
+          gragas_pin=$(sh gate/read-pins.sh GRAGAS_PIN)
+          env GO_PIN="$go_pin" GRAGAS_PIN="$gragas_pin" sh gate/plugins-plants.sh
