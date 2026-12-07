@@ -241,10 +241,11 @@ tasks:
         timeout: 20m
 
   # The plugins member as a push to a red/ branch runs it (pre-push-red alone): a bundle with no RELEASES line that has
-  # no case or no recording yet is accepted, so it can reach origin, where .github/workflows/red-bundle.yml writes them.
+  # no case or no recording yet is accepted, so it can reach origin, where .github/workflows/red-bundle.yml writes them,
+  # and the bundle's plugin.wasm when it carries none (built by the default branch's build script and pinned Go).
   # The branch's name is read once, in hooks/pre-push, which picks this tier; the member reads no branch name.
   plugins-red:
-    desc: The plugins member for a push to red/ branches - plugins, except that a bundle no RELEASES line names that holds no case or no recording passes without the checks that want them (C6, C18 to C23)
+    desc: The plugins member for a push to red/ branches - plugins, except that a bundle no RELEASES line names that holds no case or no recording passes without the checks that want them (C6, C18 to C23); on origin, red-bundle.yml writes its cases, its recordings and, when it carries none, its plugin.wasm
     cmds:
       - cmd: env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} PLUGINS_RED=1 sh gate/plugins.sh .
         timeout: 20m
