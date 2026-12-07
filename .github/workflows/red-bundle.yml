@@ -1,22 +1,31 @@
-# Writes the recording and the cases of a new plugin bundle onto its red/ branch. A first push of a bundle
-# cannot carry them: `gragas plugin record` needs the tool installed and the plugin approved, and the cases
-# are the answers of golden-update, and no gate runs either locally. So the hook of a push to a red/ branch
-# (task pre-push-red, whose plugins-red member is gate/plugins.sh with PLUGINS_RED=1) lets a bundle with no
-# RELEASES line and no case or no recording reach origin, and this workflow fills them in. C6 and C18 to C23
-# stay hard in the PR's checks, in the drain and at the landing (task plugins), so the answers this writes are
-# read in the pull request and proved there; no gate ever writes an answer.
+# Writes the plugin.wasm, the recording and the cases of a new plugin bundle onto its red/ branch. A first push
+# of a bundle cannot carry them: the wasm is built by the pinned Go, `gragas plugin record` needs the tool
+# installed and the plugin approved, and the cases are the answers of golden-update, and no gate runs any of
+# them locally. So the hook of a push to a red/ branch (task pre-push-red, whose plugins-red member is
+# gate/plugins.sh with PLUGINS_RED=1) lets a bundle with no RELEASES line and no case or no recording reach
+# origin, and this workflow fills them in. C6 and C18 to C23, and the byte check of a committed plugin.wasm
+# against the pinned build, stay hard in the PR's checks, in the drain and at the landing (task plugins), so
+# what this writes is read in the pull request and proved there; no gate ever writes an answer.
 #
 # Two jobs, so that the code of the branch never runs with a token that can write:
 # - write runs the branch's own code (the plugin's record.sh recipe, go test -update) with a token that reads
-#   the repository's contents alone and a checkout that keeps no credential, and uploads the files under
+#   the repository's contents alone and a checkout that keeps no credential. Before the recipe it builds the
+#   plugin.wasm of each bundle no RELEASES line names (on the branch or on the default branch) that carries
+#   none, with the default branch's gate/build-wasm.sh and pinned Go, read from the default branch into a
+#   folder outside the checkout, so a red/ branch cannot change how its own wasm is built; each digest is
+#   printed as a notice, for the bundle's manifest. It uploads each bundle's plugin.wasm and the files under
 #   plugins/*/*/testdata/cases and plugins/*/*/testdata/recordings that it changed or made. Any other changed
 #   path fails the job by name. The artifact is not trusted all the same, since the branch's code can add a
 #   file to it: the commit job takes nothing from it that it has not checked itself.
 # - commit has the token that writes and runs no code of the branch: it checks out the branch's commit, takes
-#   the uploaded files as its only input, refuses by name any path that is not under such a testdata folder
-#   of a bundle no RELEASES line names, a symlink, and a file that is not regular, and pushes one commit to
-#   the branch's own red/ ref, never to another ref, and only while the ref still holds the commit the run
-#   began at (--force-with-lease names that commit, so a branch moved or rewound since is not overwritten).
+#   the uploaded files as its only input, refuses by name any path that is not a bundle's plugin.wasm or under
+#   its testdata folders, a path in a bundle that the RELEASES of the branch or of the default branch names, a
+#   path with a symlink on the way to it or at it, and a file that is not regular. A plugin.wasm is written only
+#   where the commit holds none, beside a plugin.yaml with one `wasm: sha256:<64 hex>` line, and only when its
+#   sha256 is that line's: the manifest's digest is the author's claim, which the build has to reproduce, and
+#   this job never writes plugin.yaml. It pushes one commit to the branch's own red/ ref, never to another
+#   ref, and only while the ref still holds the commit the run began at (--force-with-lease names that
+#   commit, so a branch moved or rewound since is not overwritten).
 #
 # The commit is pushed with the job's own token, and a push made with GITHUB_TOKEN starts no workflow run:
 # the commit that holds the answers gets no run of its own. The builder pushes once more after this job has
@@ -61,6 +70,54 @@ jobs:
           # The repository is a workspace of one module per plugin, with no root go.mod.
           go-version-file: go.work
           cache: false
+      # The plugin.wasm of each bundle that carries none and that no RELEASES line names, on the branch or on the
+      # default branch. gate/build-wasm.sh, gate/read-pins.sh, gate/pins.conf and RELEASES are read from the
+      # default branch into a folder outside the checkout, and the wasm is built by that script with that pinned
+      # Go, so a red/ branch cannot change how its own wasm is built. A branch whose gate/pins.conf names another
+      # Go is refused: the pull request's byte check builds with the branch's pin, and would refuse this build.
+      # The digest is printed as a notice, for the bundle's manifest; the commit job writes the wasm only when
+      # its sha256 is the manifest's `wasm:` line. The recipe below needs the wasm, so this step runs first.
+      - name: build the plugin.wasm of each new bundle that carries none
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -eu
+          main="refs/remotes/origin/$DEFAULT_BRANCH"
+          git rev-parse --verify --quiet "$main^{commit}" > /dev/null || { echo "::error::$main is not in the checkout, so no plugin.wasm is built"; exit 1; }
+          trusted="$RUNNER_TEMP/trusted"
+          mkdir -p "$trusted/gate" "$trusted/branch/gate"
+          git show "$main:gate/build-wasm.sh" > "$trusted/gate/build-wasm.sh"
+          git show "$main:gate/read-pins.sh" > "$trusted/gate/read-pins.sh"
+          git show "$main:gate/pins.conf" > "$trusted/gate/pins.conf"
+          git show "$main:RELEASES" > "$trusted/RELEASES"
+          cp -- gate/pins.conf "$trusted/branch/gate/pins.conf"
+          go_pin=$(cd "$trusted" && sh "$trusted/gate/read-pins.sh" GOTOOLCHAIN)
+          branch_pin=$(cd "$trusted/branch" && sh "$trusted/gate/read-pins.sh" GOTOOLCHAIN)
+          released() { [ -f "$1" ] && awk -v t="$2" '!/^#/ && $1 == t { f = 1 } END { exit !f }' "$1"; }
+          top=$(pwd -P)
+          built=0
+          for d in plugins/*/*/; do
+            d=${d%/}
+            [ -f "$d/plugin.yaml" ] || continue
+            if [ -e "$d/plugin.wasm" ] || [ -L "$d/plugin.wasm" ]; then
+              continue
+            fi
+            name=$(basename "$(dirname "$d")")
+            v=$(basename "$d")
+            if released RELEASES "$name/v$v" || released "$trusted/RELEASES" "$name/v$v"; then
+              echo "::notice::$d is released as $name/v$v and carries no plugin.wasm: a released bundle is never built here"
+              continue
+            fi
+            if [ "$branch_pin" != "$go_pin" ]; then
+              echo "::error::gate/pins.conf names $branch_pin and the default branch names $go_pin: no plugin.wasm is built, since the pull request's byte check builds with the branch's pin"
+              exit 1
+            fi
+            env GO_PIN="$go_pin" sh "$trusted/gate/build-wasm.sh" "$top/plugins/$name" "$top/$d/plugin.wasm"
+            sum=$(sha256sum -- "$d/plugin.wasm" | cut -d' ' -f1)
+            echo "::notice::$d: plugin.wasm built by $go_pin is sha256:$sum"
+            built=$((built + 1))
+          done
+          [ "$built" -gt 0 ] || echo "::notice::no new bundle without a plugin.wasm on this branch: nothing is built"
       # The new bundles: each plugins/<name>/<version>/ with a plugin.yaml that no RELEASES line names and that
       # holds no case or no recording file, the bundles gate/plugins.sh accepts on a red/ push. The pinned
       # gragas is built by the pinned Go from gate/pins.conf, as the plugins member builds it.
@@ -95,9 +152,9 @@ jobs:
             go test -count=1 -run . "./plugins/$name" -update
           done
           [ "$new" -gt 0 ] || echo "::notice::no new bundle on this branch: nothing to write"
-      # Run even when a step failed: what was written is read in the diff. A changed path outside a bundle's
-      # testdata cases and recordings folders fails the step by name, and so does a symlink and a path that
-      # resolves outside the checkout, and none of them is copied; the copy follows no link.
+      # Run even when a step failed: what was written is read in the diff. A changed path that is not a bundle's
+      # plugin.wasm or under its testdata cases and recordings folders fails the step by name, and so does a
+      # symlink and a path that resolves outside the checkout, and none of them is copied; the copy follows no link.
       - name: the changed answers
         if: ${{ !cancelled() }}
         run: |
@@ -109,8 +166,8 @@ jobs:
           n=0
           refused=0
           while IFS= read -r -d '' f; do
-            if [[ ! "$f" =~ ^plugins/[a-z0-9][a-z0-9-]*/[0-9][0-9A-Za-z.+-]*/testdata/(cases|recordings)/[A-Za-z0-9._/+-]+$ ]] || [[ "/$f/" == */../* ]]; then
-              echo "::error file=$f::$f is not under a bundle's testdata/cases or testdata/recordings: it is not copied"
+            if [[ ! "$f" =~ ^plugins/[a-z0-9][a-z0-9-]*/[0-9][0-9A-Za-z.+-]*/(plugin\.wasm|testdata/(cases|recordings)/[A-Za-z0-9._/+-]+)$ ]] || [[ "/$f/" == */../* ]]; then
+              echo "::error file=$f::$f is not a bundle's plugin.wasm or under its testdata/cases or testdata/recordings: it is not copied"
               refused=1
               continue
             fi
@@ -157,12 +214,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
+          # The default branch's RELEASES is read too, so its ref is fetched with the rest.
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: answers-${{ github.run_id }}
           path: ${{ runner.temp }}/answers
-      # No step here runs a file of the branch: only git, cp, grep and find, on paths this step checks.
+      # No step here runs a file of the branch: only git, cp, awk, openssl and find, on paths this step checks.
+      # gate/workflows/red_bundle_test.go runs this step under bash on a fixture repository.
       - name: commit the answers to the branch
         env:
           BRANCH: ${{ github.ref_name }}
@@ -170,6 +230,7 @@ jobs:
           SHA: ${{ github.sha }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
           TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -eu
           refuse() { echo "$1, so nothing is written"; exit 1; }
@@ -180,29 +241,59 @@ jobs:
           [ "$REF" = "refs/heads/$BRANCH" ] || refuse "the ref $REF is not the branch $BRANCH"
           in="$RUNNER_TEMP/answers"
           [ "$(cat "$in/written-at-commit.txt")" = "$SHA" ] || refuse "the answers were written at another commit than $SHA"
+          # A RELEASES line is read as gate/plugins.sh reads it (its first word, past comments), by awk alone: a
+          # grep pipe ending in grep -q can end on SIGPIPE under pipefail, which would read as no line.
+          released() { [ -f "$1" ] && awk -v t="$2" '!/^#/ && $1 == t { f = 1 } END { exit !f }' "$1"; }
+          # The default branch's ledger as well as the branch's: a bundle released since the branch began is never edited.
+          main_releases="$RUNNER_TEMP/default-branch-RELEASES"
+          git show "refs/remotes/origin/$DEFAULT_BRANCH:RELEASES" > "$main_releases" || refuse "the RELEASES of $DEFAULT_BRANCH could not be read"
+          wasm_line='^wasm: sha256:([0-9a-f]{64})$'
           n=0
           while IFS= read -r -d '' f; do
             rel=${f#"$in/files/"}
-            if [[ ! "$rel" =~ ^plugins/[a-z0-9][a-z0-9-]*/[0-9][0-9A-Za-z.+-]*/testdata/(cases|recordings)/[A-Za-z0-9._/+-]+$ ]] || [[ "/$rel/" == */../* ]]; then
-              refuse "$rel is not under a bundle's testdata/cases or testdata/recordings"
+            if [[ ! "$rel" =~ ^plugins/[a-z0-9][a-z0-9-]*/[0-9][0-9A-Za-z.+-]*/(plugin\.wasm|testdata/(cases|recordings)/[A-Za-z0-9._/+-]+)$ ]] || [[ "/$rel/" == */../* ]]; then
+              refuse "$rel is not a bundle's plugin.wasm or under its testdata/cases or testdata/recordings"
             fi
             [ -f "$f" ] && [ ! -L "$f" ] || refuse "$rel is not a regular file"
             bundle=${rel#plugins/}
             name=${bundle%%/*}
             rest=${bundle#*/}
             v=${rest%%/*}
-            if [ -f RELEASES ] && grep -v -E '^(#|$)' RELEASES | cut -d' ' -f1 | grep -q -x -F -- "$name/v$v"; then
+            dir="plugins/$name/$v"
+            if released RELEASES "$name/v$v"; then
               refuse "$rel is inside $name/v$v, a released bundle, which is never edited"
             fi
-            [ ! -L "$(dirname "$rel")" ] || refuse "the folder of $rel is a symlink"
+            if released "$main_releases" "$name/v$v"; then
+              refuse "$rel is inside $name/v$v, which the RELEASES of $DEFAULT_BRANCH names: a released bundle is never edited"
+            fi
+            # No symlink at the path or on the way to it: a copy onto a link writes where the link points.
+            p=$rel
+            while [ "$p" != . ]; do
+              [ ! -L "$p" ] || refuse "$p is a symlink at $SHA, so $rel is not written"
+              p=$(dirname "$p")
+            done
+            if [ "$rel" = "$dir/plugin.wasm" ]; then
+              [ -f "$dir/plugin.yaml" ] && [ ! -L "$dir/plugin.yaml" ] || refuse "$rel has no plugin.yaml beside it at $SHA"
+              [ ! -e "$rel" ] || refuse "$rel is already at $SHA: a committed plugin.wasm is never replaced here"
+              [ "$(awk '/^wasm:/ { k++ } END { print k + 0 }' "$dir/plugin.yaml")" = 1 ] || refuse "$dir/plugin.yaml does not hold exactly one wasm: line"
+              line=$(awk '/^wasm:/' "$dir/plugin.yaml")
+              [[ "$line" =~ $wasm_line ]] || refuse "the wasm: line of $dir/plugin.yaml is not sha256: and 64 lowercase hex"
+              want=${BASH_REMATCH[1]}
+              got=$(openssl dgst -sha256 -r "$f" | awk '{ print $1 }') || refuse "the sha256 of $rel could not be read"
+              [ "$got" = "$want" ] || refuse "$rel is sha256:$got, and the wasm: line of $dir/plugin.yaml is sha256:$want"
+            fi
             mkdir -p "$(dirname "$rel")"
-            cp --no-dereference --preserve=mode,timestamps -- "$f" "$rel"
+            cp -p -- "$f" "$rel"
             git add -- "$rel"
+            # A bundle's plugin.wasm is committed 100755, as every other is; the artifact keeps no mode.
+            if [ "$rel" = "$dir/plugin.wasm" ]; then
+              git update-index --chmod=+x -- "$rel"
+            fi
             n=$((n + 1))
           done < <(find "$in/files" -type f -print0)
           [ "$n" -gt 0 ] || { echo "no answer to write"; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -q -m "plugins: the recording and the cases of a new bundle, written on CI" -m "$n file(s) under testdata/cases and testdata/recordings, written by the plugin's recipe and golden-update at $SHA."
+          git commit -q -m "plugins: the plugin.wasm, the recording and the cases of a new bundle, written on CI" -m "$n file(s): a plugin.wasm built by the default branch's build script and pinned Go and held to its manifest's digest, and the files under testdata/cases and testdata/recordings written by the plugin's recipe and golden-update, at $SHA."
           header=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
           git -c "http.extraheader=AUTHORIZATION: basic $header" push --force-with-lease="refs/heads/$BRANCH:$SHA" "$REPO_URL" "HEAD:refs/heads/$BRANCH"
