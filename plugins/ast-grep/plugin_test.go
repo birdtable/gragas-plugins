@@ -22,7 +22,9 @@ func newTest(t *testing.T) *declarative.Plugin {
 	return p
 }
 
-func file(path, text string) wire.File { return wire.File{Path: path, Data: wire.Bytes{Data: []byte(text)}} }
+func file(path, text string) wire.File {
+	return wire.File{Path: path, Data: wire.Bytes{Data: []byte(text)}}
+}
 
 func read(round, step int, files ...wire.File) wire.Result {
 	return wire.Result{Round: round, Step: step, Kind: wire.KindRead, Files: append([]wire.File{}, files...)}
