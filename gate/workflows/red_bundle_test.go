@@ -131,7 +131,7 @@ func TestTheRedBundleWorkflowWritesOnlyANewBundlesAnswers(t *testing.T) {
 		{"the write job copies through a link", "cp --no-dereference --preserve=mode,timestamps -- \"$f\" \"$out/files/$f\"", "cp -p \"$f\" \"$out/files/$f\""},
 		{"the write job does not refuse a symlink", `if [ -L "$f" ]; then`, `if false; then`},
 		{"the write job does not run the recipe of a new bundle alone", "            if [ -n \"$cases\" ] && [ -n \"$recs\" ]; then\n              continue\n            fi\n", ""},
-		{"the write job does not leave a released bundle alone", "            if [ -f RELEASES ] && grep -v -E '^(#|$)' RELEASES | cut -d' ' -f1 | grep -q -x -F -- \"$name/v$v\"; then\n              continue\n            fi\n", ""},
+		{"the write job does not leave a released bundle alone", "            if [ -f RELEASES ] && grep -v -E '^(#|$)' RELEASES | cut -d' ' -f1 | grep -x -F -- \"$name/v$v\" >/dev/null; then\n              continue\n            fi\n", ""},
 		{"the commit job checks out a ref of its input", "          ref: ${{ github.sha }}\n          # The default", "          ref: ${{ github.head_ref }}\n          # The default"},
 		{"the branch's pin is read from the default branch", `cp -- gate/pins.conf "$trusted/branch/gate/pins.conf"`, `cp -- "$trusted/gate/pins.conf" "$trusted/branch/gate/pins.conf"`},
 		{"the branch's pin is read by the branch's reader", `branch_pin=$(cd "$trusted/branch" && sh "$trusted/gate/read-pins.sh" GOTOOLCHAIN)`, `branch_pin=$(sh gate/read-pins.sh GOTOOLCHAIN)`},
@@ -311,7 +311,7 @@ func redBundleProblems(text string) []string {
 		"cp --no-dereference ",
 		"is not a bundle's plugin.wasm or under its testdata/cases or testdata/recordings: it is not copied\"\n    refused=1",
 		"refused=1",
-		`grep -q -x -F -- "$name/v$v"`,
+		`grep -x -F -- "$name/v$v" >/dev/null`,
 		`if [ -n "$cases" ] && [ -n "$recs" ]; then`,
 		"go test -count=1 -run . \"./plugins/$name\" -update",
 	} {
