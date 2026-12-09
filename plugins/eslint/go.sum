@@ -1,5 +1,3 @@
-github.com/birdtable/gragas-plugin-sdk v0.5.0 h1:foq66rRbonHnYlEZKLsrMwcMejsqPhnTTxjWOznNWAI=
-github.com/birdtable/gragas-plugin-sdk v0.5.0/go.mod h1:Rg5jN+2lWk4cnM9USYoU2Lf7YnvCVaYXVaZX8wviLUs=
 github.com/birdtable/gragas-plugin-sdk v0.6.0 h1:gNwUG623VcibEpOm0wM2L+UVRfZCBM6PR0YAC/81lXk=
 github.com/birdtable/gragas-plugin-sdk v0.6.0/go.mod h1:Wnv2D5YnRXhKZ43j3qwpgA9hYYpvxspW1l6vylai/UU=
 go.yaml.in/yaml/v3 v3.0.6 h1:zcDfvjXEqTQmpjniUBLc91xYJMB2c4QOFxEF/LCEckM=

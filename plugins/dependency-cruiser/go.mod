@@ -2,9 +2,9 @@ module github.com/birdtable/gragas-plugins/plugins/dependency-cruiser
 
 go 1.27.4
 
-require github.com/birdtable/gragas-plugin-sdk v0.5.0
-
 require (
-	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/mod v0.42.0 // indirect
+	github.com/birdtable/gragas-plugin-sdk v0.5.0
+	go.yaml.in/yaml/v3 v3.0.6
 )
+
+require golang.org/x/mod v0.42.0 // indirect
