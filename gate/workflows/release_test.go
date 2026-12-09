@@ -248,7 +248,7 @@ func releaseJobProblems(j *callerJob) []string {
 		out = append(out, "no step pushes the tags")
 	case tagged < 0:
 		out = append(out, "no step runs release.sh tagged")
-	case !(held < plan && plan < push && push < tagged):
+	case held >= plan || plan >= push || push >= tagged:
 		out = append(out, "the steps are not the tree held, then plan, then push, then tagged")
 	}
 	return out

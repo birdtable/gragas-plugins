@@ -250,7 +250,7 @@ func hookProblems(hook string) []string {
 	if len(bad) != 0 {
 		return bad
 	}
-	if !(at[hookTierLine] < at[hookReadLine] && at[hookReadLine]+1 == at[hookRouteLine] && at[hookRouteLine] < at[hookSkipLine] && at[hookSkipLine] < at[hookTaskLine]) {
+	if at[hookTierLine] >= at[hookReadLine] || at[hookReadLine]+1 != at[hookRouteLine] || at[hookRouteLine] >= at[hookSkipLine] || at[hookSkipLine] >= at[hookTaskLine] {
 		bad = append(bad, fmt.Sprintf("%s: the routing lines are out of order (tier %d, read %d, route %d, skip %d, task %d): the tier starts red, the route is the loop's first line, before a deleted ref is skipped, and task runs after the loop", prePushHook, at[hookTierLine], at[hookReadLine], at[hookRouteLine], at[hookSkipLine], at[hookTaskLine]))
 	}
 	runs := 0

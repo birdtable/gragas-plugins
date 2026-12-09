@@ -166,7 +166,7 @@ func (Conftest) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 				continue
 			}
 			pkg, rules := regoRules(f.Data.Text())
-			if pkg == "" || !(s.allNamespaces || in[pkg]) {
+			if pkg == "" || (!s.allNamespaces && !in[pkg]) {
 				continue
 			}
 			for _, rule := range rules {
