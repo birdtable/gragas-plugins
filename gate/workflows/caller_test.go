@@ -1,0 +1,410 @@
+package workflows
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// The shared workflows of birdtable/ci that this repository calls: go-lib.yml from test.yml, on every pull
+// request and every push, and go-release-proof.yml from release.yml, before it tags anything. A caller here
+// holds only its with: and reads only the call's outputs. What the jobs inside the call do is birdtable/ci's,
+// held by its own tests.
+const (
+	goLibCall        = "birdtable/ci/.github/workflows/go-lib.yml@"
+	releaseProofCall = "birdtable/ci/.github/workflows/go-release-proof.yml@"
+	verdictAction    = "birdtable/ci/actions/verdict@"
+	// prepareScript is the set-up go-lib.yml runs before each job that runs the tests: it places the pinned
+	// ast-grep, which the ast-grep plugin's test runs.
+	prepareScript = "gate/ci-prepare.sh"
+	// mayPluginsSkip lets the plugins job, which runs on a pull request alone, be skipped in a push run, and in
+	// no pull request.
+	mayPluginsSkip = `${{ github.event_name == 'pull_request' && '[]' || '["plugins"]' }}`
+	// verdictNeeds hands the verdict every job's result.
+	verdictNeeds = "${{ toJSON(needs) }}"
+)
+
+// pinnedUse is a uses: pinned by a full commit: <owner>/<repo>, an optional path, and @ with 40 hex digits.
+// A branch, a tag, a short sha, a local path and a docker image are refused.
+var pinnedUse = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*@[0-9a-f]{40}$`)
+
+// fullPin is a commit pin as a workflow's text writes it.
+var fullPin = regexp.MustCompile(`@[0-9a-f]{40}`)
+
+type callerStep struct {
+	Name string         `yaml:"name"`
+	Uses string         `yaml:"uses"`
+	With map[string]any `yaml:"with"`
+	Env  map[string]any `yaml:"env"`
+	Run  string         `yaml:"run"`
+}
+
+type callerJob struct {
+	If          string            `yaml:"if"`
+	Needs       any               `yaml:"needs"`
+	Uses        string            `yaml:"uses"`
+	With        map[string]any    `yaml:"with"`
+	Permissions map[string]string `yaml:"permissions"`
+	COE         any               `yaml:"continue-on-error"`
+	Env         map[string]any    `yaml:"env"`
+	Steps       []callerStep      `yaml:"steps"`
+}
+
+type callerWorkflow struct {
+	On          map[string]any        `yaml:"on"`
+	Permissions map[string]string     `yaml:"permissions"`
+	Jobs        map[string]*callerJob `yaml:"jobs"`
+}
+
+// parseCaller is the workflow text as a caller's fields. A field of another shape (a permissions string, a
+// job that is not a mapping) is an error.
+func parseCaller(text string) (callerWorkflow, error) {
+	var w callerWorkflow
+	if err := yaml.Unmarshal([]byte(text), &w); err != nil {
+		return w, err
+	}
+	for name, j := range w.Jobs {
+		if j == nil {
+			return w, fmt.Errorf("job %s is empty", name)
+		}
+	}
+	return w, nil
+}
+
+// callerPlant is one change to a parsed workflow that its check must judge unsound.
+type callerPlant struct {
+	name  string
+	plant func(t *testing.T, w *callerWorkflow)
+}
+
+// holdsCaller checks the tree's file, which must be sound, then each plant on a fresh parse of it, which
+// must not be. The plants change the parsed fields, not the text, so they hold whatever the file's layout.
+func holdsCaller(t *testing.T, rel string, check func(callerWorkflow) []string, plants []callerPlant) {
+	t.Helper()
+	text := read(t, rel)
+	w, err := parseCaller(text)
+	if err != nil {
+		t.Fatalf("%s does not parse: %v", rel, err)
+	}
+	if p := check(w); len(p) != 0 {
+		t.Fatalf("%s: %s", rel, strings.Join(p, "; "))
+	}
+	for _, p := range plants {
+		w, _ := parseCaller(text)
+		p.plant(t, &w)
+		if len(check(w)) == 0 {
+			t.Errorf("plant %q: %s judged sound", p.name, rel)
+		}
+	}
+}
+
+// job is the parsed workflow's job by its id; a plant on a job the file lacks fails the test.
+func job(t *testing.T, w *callerWorkflow, id string) *callerJob {
+	t.Helper()
+	j, ok := w.Jobs[id]
+	if !ok {
+		t.Fatalf("the workflow has no job %s to plant in", id)
+	}
+	return j
+}
+
+// step is the index of the first step of j whose fields hold sub; a plant on a step the job lacks fails.
+func step(t *testing.T, j *callerJob, sub string) int {
+	t.Helper()
+	for i, s := range j.Steps {
+		if strings.Contains(s.Uses, sub) || strings.Contains(s.Run, sub) || strings.Contains(fmt.Sprint(s.Env), sub) {
+			return i
+		}
+	}
+	t.Fatalf("no step holds %q to plant in", sub)
+	return -1
+}
+
+// replaceRun replaces old with repl in the first step of j whose script holds old.
+func replaceRun(t *testing.T, j *callerJob, old, repl string) {
+	t.Helper()
+	for i := range j.Steps {
+		if strings.Contains(j.Steps[i].Run, old) {
+			j.Steps[i].Run = strings.Replace(j.Steps[i].Run, old, repl, 1)
+			return
+		}
+	}
+	t.Fatalf("no step's script holds %q to plant in", old)
+}
+
+// conditions is an if: as its && terms, spaces and the ${{ }} wrapper dropped.
+func conditions(cond string) []string {
+	s := strings.TrimSpace(cond)
+	if strings.HasPrefix(s, "${{") && strings.HasSuffix(s, "}}") {
+		s = s[3 : len(s)-2]
+	}
+	s = strings.ReplaceAll(s, " ", "")
+	if s == "" {
+		return nil
+	}
+	terms := strings.Split(s, "&&")
+	slices.Sort(terms)
+	return terms
+}
+
+// needsOf is a needs: value as a sorted list of job ids.
+func needsOf(v any) []string {
+	var out []string
+	switch n := v.(type) {
+	case string:
+		out = []string{n}
+	case []any:
+		for _, e := range n {
+			out = append(out, fmt.Sprint(e))
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// jsonList is a with: value that must be a JSON list of strings.
+func jsonList(v any) ([]string, error) {
+	s, ok := v.(string)
+	if !ok {
+		return nil, fmt.Errorf("%v is not a string holding a JSON list", v)
+	}
+	var out []string
+	if err := json.Unmarshal([]byte(s), &out); err != nil {
+		return nil, fmt.Errorf("%q is not a JSON list of strings: %v", s, err)
+	}
+	return out, nil
+}
+
+// goWorkModules is the folder of each module go.work uses, as go-lib.yml's modules setting writes it.
+func goWorkModules(t *testing.T) []string {
+	t.Helper()
+	var out []string
+	in := false
+	for _, l := range strings.Split(strings.ReplaceAll(read(t, "go.work"), "\r\n", "\n"), "\n") {
+		s := strings.TrimSpace(l)
+		switch {
+		case s == "use (":
+			in = true
+		case in && s == ")":
+			in = false
+		case in && s != "" && !strings.HasPrefix(s, "//"):
+			out = append(out, path.Clean(s))
+		}
+	}
+	if len(out) == 0 {
+		t.Fatal("go.work uses no module")
+	}
+	slices.Sort(out)
+	return out
+}
+
+// usesProblems is each uses: of the workflow, a job's call or a step's action, that is not pinned by commit.
+func usesProblems(w callerWorkflow) []string {
+	var out []string
+	for _, name := range slices.Sorted(maps.Keys(w.Jobs)) {
+		j := w.Jobs[name]
+		if j.Uses != "" && !pinnedUse.MatchString(j.Uses) {
+			out = append(out, fmt.Sprintf("job %s calls %s, not pinned by a full commit", name, j.Uses))
+		}
+		for _, s := range j.Steps {
+			if s.Uses != "" && !pinnedUse.MatchString(s.Uses) {
+				out = append(out, fmt.Sprintf("job %s uses %s, not pinned by a full commit", name, s.Uses))
+			}
+		}
+	}
+	return out
+}
+
+// TestEveryUseIsPinnedByCommit holds every workflow's uses:, each job that calls a shared workflow and each
+// step's action, to a full commit, so what runs is what a pull request reviewed. Risk: a shared workflow or
+// action moved under the repository by a branch or a tag. Plants, in each file that pins: the first pin
+// made a branch, a tag and a short sha.
+func TestEveryUseIsPinnedByCommit(t *testing.T) {
+	t.Parallel()
+	entries, err := os.ReadDir(filepath.Join(root, ".github", "workflows"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		name := ".github/workflows/" + e.Name()
+		text := read(t, name)
+		w, err := parseCaller(text)
+		if err != nil {
+			t.Errorf("%s does not parse: %v", name, err)
+			continue
+		}
+		if p := usesProblems(w); len(p) != 0 {
+			t.Errorf("%s: %s", name, strings.Join(p, "; "))
+		}
+		pin := fullPin.FindString(text)
+		if pin == "" {
+			continue
+		}
+		for _, repl := range []string{"@main", "@v7", pin[:13]} {
+			planted, err := parseCaller(strings.Replace(text, pin, repl, 1))
+			if err != nil {
+				t.Errorf("%s with %s: %v", name, repl, err)
+				continue
+			}
+			if len(usesProblems(planted)) == 0 {
+				t.Errorf("plant %s in %s: judged sound", repl, name)
+			}
+		}
+	}
+}
+
+// testCallerProblems is what is wrong with test.yml's call of go-lib.yml and with its verdict job.
+func testCallerProblems(w callerWorkflow, modules []string) []string {
+	var out []string
+	ci, ok := w.Jobs["ci"]
+	if !ok {
+		return []string{"test.yml has no ci job calling go-lib.yml"}
+	}
+	if !strings.HasPrefix(ci.Uses, goLibCall) || !pinnedUse.MatchString(ci.Uses) {
+		out = append(out, fmt.Sprintf("the ci job calls %q, not %s pinned by a full commit", ci.Uses, goLibCall))
+	}
+	if ci.If != "" {
+		out = append(out, "the ci job has an if: ("+ci.If+"): a run that skips the call tests nothing")
+	}
+	if got, err := jsonList(ci.With["modules"]); err != nil {
+		out = append(out, "the ci job's modules: "+err.Error())
+	} else {
+		for i := range got {
+			got[i] = path.Clean(got[i])
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, modules) {
+			out = append(out, fmt.Sprintf("the ci job tests the modules %v, not go.work's %v", got, modules))
+		}
+	}
+	if ci.With["prepare"] != prepareScript {
+		out = append(out, fmt.Sprintf("the ci job's prepare is %v, not %s, which places the pinned ast-grep", ci.With["prepare"], prepareScript))
+	}
+	for _, k := range []string{"target-repository", "target-ref", "proof-from-label"} {
+		if _, ok := ci.With[k]; ok {
+			out = append(out, "the ci job sets "+k+", which only birdtable/ci's own canary may")
+		}
+	}
+	var verdicts []string
+	for _, name := range slices.Sorted(maps.Keys(w.Jobs)) {
+		for _, s := range w.Jobs[name].Steps {
+			if strings.HasPrefix(s.Uses, verdictAction) {
+				verdicts = append(verdicts, name)
+			}
+		}
+	}
+	if len(verdicts) != 1 {
+		return append(out, fmt.Sprintf("test.yml runs the verdict action in the jobs %v, not in one", verdicts))
+	}
+	name := verdicts[0]
+	v := w.Jobs[name]
+	if !slices.Equal(conditions(v.If), []string{"always()"}) {
+		out = append(out, "the verdict job's if is "+v.If+", not always(): a red job would skip the verdict")
+	}
+	if v.COE != nil {
+		out = append(out, fmt.Sprint("the verdict job sets continue-on-error: ", v.COE))
+	}
+	var others []string
+	for id := range w.Jobs {
+		if id != name {
+			others = append(others, id)
+		}
+	}
+	slices.Sort(others)
+	if got := needsOf(v.Needs); !slices.Equal(got, others) {
+		out = append(out, fmt.Sprintf("the verdict job needs %v, not every other job, %v", got, others))
+	}
+	if len(v.Steps) != 1 {
+		return append(out, fmt.Sprintf("the verdict job has %d steps, not the verdict action alone", len(v.Steps)))
+	}
+	with := v.Steps[0].With
+	if with["needs"] != verdictNeeds {
+		out = append(out, fmt.Sprintf("the verdict is given needs %v, not %s", with["needs"], verdictNeeds))
+	}
+	if with["proof"] != true && with["proof"] != "true" {
+		out = append(out, fmt.Sprintf("the verdict's proof is %v, not true: no run would name its tree for a release", with["proof"]))
+	}
+	if with["may-skip"] != mayPluginsSkip {
+		out = append(out, fmt.Sprintf("the verdict's may-skip is %v, not %s: plugins may skip in a push run alone", with["may-skip"], mayPluginsSkip))
+	}
+	for _, k := range slices.Sorted(maps.Keys(with)) {
+		if k != "needs" && k != "proof" && k != "may-skip" {
+			out = append(out, "the verdict is given "+k+", which can only pass more")
+		}
+	}
+	return out
+}
+
+// TestTheTestsCallTheSharedGoWorkflow holds test.yml's call of go-lib.yml to its with: (every module of
+// go.work, the prepare script that places ast-grep, no canary setting) and its verdict to every job: always
+// run, given every result, proving the tree, and letting plugins skip in a push run alone. Risk: a module
+// left untested, a red job read as green, or a run with no proof. Planted failures: each is judged unsound.
+func TestTheTestsCallTheSharedGoWorkflow(t *testing.T) {
+	t.Parallel()
+	modules := goWorkModules(t)
+	check := func(w callerWorkflow) []string { return testCallerProblems(w, modules) }
+	verdictJob := func(t *testing.T, w *callerWorkflow) *callerJob {
+		for _, j := range w.Jobs {
+			for _, s := range j.Steps {
+				if strings.HasPrefix(s.Uses, verdictAction) {
+					return j
+				}
+			}
+		}
+		t.Fatal("no verdict job to plant in")
+		return nil
+	}
+	setWith := func(k string, v any) func(*testing.T, *callerWorkflow) {
+		return func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).Steps[0].With[k] = v }
+	}
+	holdsCaller(t, testFile, check, []callerPlant{
+		{"go-lib by its branch", func(t *testing.T, w *callerWorkflow) {
+			j := job(t, w, "ci")
+			j.Uses = goLibCall + "main"
+		}},
+		{"another shared workflow", func(t *testing.T, w *callerWorkflow) {
+			j := job(t, w, "ci")
+			j.Uses = strings.Replace(j.Uses, "go-lib.yml", "go-nightly.yml", 1)
+		}},
+		{"the call skipped by an if", func(t *testing.T, w *callerWorkflow) { job(t, w, "ci").If = "github.event_name == 'pull_request'" }},
+		{"a module left out", func(t *testing.T, w *callerWorkflow) {
+			j := job(t, w, "ci")
+			j.With["modules"] = `["` + strings.Join(modules[1:], `", "`) + `"]`
+		}},
+		{"modules not a list", func(t *testing.T, w *callerWorkflow) { job(t, w, "ci").With["modules"] = "plugins/eslint" }},
+		{"no prepare", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "prepare") }},
+		{"a canary's target", func(t *testing.T, w *callerWorkflow) {
+			job(t, w, "ci").With["target-repository"] = "birdtable/other"
+		}},
+		{"a label run names a proof", func(t *testing.T, w *callerWorkflow) { job(t, w, "ci").With["proof-from-label"] = true }},
+		{"the verdict skipped by a red job", func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).If = "" }},
+		{"the verdict passes whatever", func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).COE = true }},
+		{"the verdict does not need plugins", func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).Needs = []any{"ci"} }},
+		{"the verdict needs nothing", func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).Needs = nil }},
+		{"the verdict is given no results", setWith("needs", "{}")},
+		{"no proof", setWith("proof", false)},
+		{"plugins may skip in a pull request", setWith("may-skip", `["plugins"]`)},
+		{"ci may skip", setWith("may-skip", `${{ github.event_name == 'pull_request' && '[]' || '["plugins", "ci"]' }}`)},
+		{"a failure allowed", setWith("allowed-failures", `["plugins"]`)},
+		{"a second verdict", func(t *testing.T, w *callerWorkflow) {
+			v := *verdictJob(t, w)
+			w.Jobs["verdict-2"] = &v
+		}},
+		{"no verdict", func(t *testing.T, w *callerWorkflow) {
+			for id, j := range w.Jobs {
+				if len(j.Steps) == 1 && strings.HasPrefix(j.Steps[0].Uses, verdictAction) {
+					delete(w.Jobs, id)
+				}
+			}
+		}},
+	})
+}
