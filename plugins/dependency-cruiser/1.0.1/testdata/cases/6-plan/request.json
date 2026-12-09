@@ -1,0 +1,1 @@
+{"body":{"config":[{"data":{"text":"const shared = require(\"./rules.cjs\");\nmodule.exports = { forbidden: shared };\n"},"path":".dependency-cruiser.cjs"}],"for":"config","have":[],"round":0,"target":"source","tool_version":"18.9.0"},"contract":1,"features":[],"op":"plan"}

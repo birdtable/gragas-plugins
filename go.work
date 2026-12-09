@@ -2,6 +2,7 @@ go 1.27.4
 
 use (
 	./gate/hooks
+	./gate/installs
 	./gate/taskfile
 	./gate/workflows
 	./plugins/ast-grep

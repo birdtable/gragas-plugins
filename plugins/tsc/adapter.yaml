@@ -85,8 +85,9 @@ preset:
     install:
       - npm
       - install
-      - typescript
       - --save-dev
+      - --save-exact
+      - typescript@6.0.3
 resolve_from: node_modules
 paths:
   - ecosystem: node

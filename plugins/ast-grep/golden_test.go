@@ -15,7 +15,7 @@ import (
 // from gragas on release-1 (internal/core/api/testdata/presets/ast-grep.golden), less the line gragas adds for the install
 // hint, which is not the plugin's.
 func TestPresetGolden(t *testing.T) {
-	bundle := filepath.Join("1.2.0", "testdata")
+	bundle := filepath.Join("1.2.1", "testdata")
 	req, err := os.ReadFile(filepath.Join(bundle, "cases", "11-preset", "request.json"))
 	if err != nil {
 		t.Fatal(err)

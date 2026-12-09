@@ -5,11 +5,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -187,112 +185,4 @@ func TestManifestNeedsOffEntries(t *testing.T) {
 	if has(strings.Replace(string(man), "needs: [off-entries]", "needs: []", 1)) {
 		t.Fatalf("the check passes a manifest that needs nothing")
 	}
-}
-
-// exact is a package an npm install names at one release: a name, optionally scoped, then @ and a version of three
-// numbers. A bare name, a dist-tag such as latest, a range and a prerelease are not.
-var exact = regexp.MustCompile(`^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*@(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
-
-// installWords reads the install words of a manifest (one flow line, `  install: [...]`) or of the adapter (a block
-// list under `    install:`), and nil when there is none.
-func installWords(text string) []string {
-	lines := strings.Split(text, "\n")
-	for i, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if rest, ok := strings.CutPrefix(trimmed, "install: ["); ok {
-			rest = strings.TrimSuffix(rest, "]")
-			var words []string
-			for _, w := range strings.Split(rest, ",") {
-				words = append(words, strings.Trim(strings.TrimSpace(w), `"`))
-			}
-			return words
-		}
-		if trimmed == "install:" {
-			var words []string
-			for _, item := range lines[i+1:] {
-				w, ok := strings.CutPrefix(strings.TrimSpace(item), "- ")
-				if !ok {
-					break
-				}
-				words = append(words, strings.Trim(w, `"`))
-			}
-			return words
-		}
-	}
-	return nil
-}
-
-// pinned says why an install's words do not name each package at one release, or "" when they do: npm install with
-// --save-exact, so the package.json it writes holds no range either, and every package word exact.
-func pinned(words []string) string {
-	if len(words) < 3 || words[0] != "npm" || words[1] != "install" {
-		return fmt.Sprintf("the install is not an npm install: %q", words)
-	}
-	saveExact, packages := false, 0
-	for _, w := range words[2:] {
-		switch {
-		case w == "--save-exact":
-			saveExact = true
-		case strings.HasPrefix(w, "-"):
-		case exact.MatchString(w):
-			packages++
-		default:
-			return fmt.Sprintf("the install names %q, which is not one exact release", w)
-		}
-	}
-	if !saveExact {
-		return "the install has no --save-exact, so package.json would hold a range"
-	}
-	if packages == 0 {
-		return "the install names no package"
-	}
-	return ""
-}
-
-// TestInstallIsPinned: the install init prints for a project to run names each package at one exact release, in the
-// manifest and in the embedded adapter alike, so no project takes whatever is newest on the day (supply.age.1). Each
-// plant (a dist-tag, a range, a bare name, no --save-exact) must fail the check.
-func TestInstallIsPinned(t *testing.T) {
-	man, err := os.ReadFile(filepath.Join(bundle, "plugin.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	fromManifest, fromAdapter := installWords(string(man)), installWords(string(adapter))
-	if why := pinned(fromManifest); why != "" {
-		t.Fatalf("plugin.yaml: %s", why)
-	}
-	if !reflect.DeepEqual(fromManifest, fromAdapter) {
-		t.Fatalf("plugin.yaml installs %q and the embedded adapter %q", fromManifest, fromAdapter)
-	}
-	plants := map[string]func([]string) []string{
-		"a dist-tag":  func(w []string) []string { return swap(w, "eslint@10.16.0", "eslint@latest") },
-		"a range":     func(w []string) []string { return swap(w, "@eslint/js@10.0.1", "@eslint/js@^10.0.1") },
-		"a bare name": func(w []string) []string { return swap(w, "eslint@10.16.0", "eslint") },
-		"no --save-exact": func(w []string) []string {
-			var out []string
-			for _, x := range w {
-				if x != "--save-exact" {
-					out = append(out, x)
-				}
-			}
-			return out
-		},
-	}
-	for name, plant := range plants {
-		if pinned(plant(fromManifest)) == "" {
-			t.Errorf("the check passes an install with %s", name)
-		}
-	}
-}
-
-// swap is words with the one word from replaced by to; the test fails at the plant's check if from is not there.
-func swap(words []string, from, to string) []string {
-	out := make([]string, len(words))
-	for i, w := range words {
-		if w == from {
-			w = to
-		}
-		out[i] = w
-	}
-	return out
 }

@@ -82,7 +82,8 @@ preset:
       - npm
       - install
       - --save-dev
-      - dependency-cruiser
+      - --save-exact
+      - dependency-cruiser@18.9.0
 resolve_from: node_modules
 paths:
   - ecosystem: node

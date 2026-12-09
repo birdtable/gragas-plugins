@@ -66,12 +66,9 @@ severities:
 # member of rules, its value an array: the severity first, the options after.
 # A config extends another by extends in defineConfig from eslint/config
 # (eslint.org/docs/latest/use/configure/configuration-files#extending-configurations).
-# Install is from eslint.org/docs/latest/use/getting-started, with each package at an
-# exact version and --save-exact, so the install and the package.json it writes name one
-# release each, older than the release-age window of 7 days (supply.age.1):
-#   eslint 10.16.0, published 2026-11-27, past the window on 2026-12-04, inside tool_versions
-#   @eslint/js 10.0.1, published 2026-02-06, its latest release, peer eslint ^10.0.0
-# A new pin is a new bundle version, with these lines and tools.yaml's rows moved with it.
+# Install is from eslint.org/docs/latest/use/getting-started, with each package at the one
+# release plugins/installs.yaml holds and --save-exact, so the package.json it writes holds
+# no range either (supply.age.1). A new pin is a new bundle.
 preset:
   path: eslint.config.js
   format: js
