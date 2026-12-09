@@ -26,4 +26,4 @@ programs:
     manifest: node_modules/eslint/package.json
     script_at: /bin/eslint
     interpreter: node
-wasm: sha256:2954f85ceee7904f67dfb1e4cab4477387c1863c7b579d601d2ee903db39ebdd
+wasm: sha256:6ef6c490bbda67309a46324b40ac652bca774cf4eb3d5a2a2c9e36852e185de3
