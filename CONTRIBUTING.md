@@ -4,7 +4,7 @@ Thanks for helping. Open an issue first for anything larger than a small fix, so
 
 - Pull requests go to `main`. Keep one change to a pull request.
 - Run `task pre-push` before you push. It runs vet, the tests, the check that each bundle's `plugin.wasm` rebuilds to its manifest's digest, and the secret scan. `task hooks` arms it as a git hook once per clone. A push whose every ref is a branch under `red/` runs `task pre-push-red` instead, which leaves out the two Go test members only: such a branch carries a planted break, and CI shows it red on Linux. Go and every tool the checks use are pinned in `gate/pins.conf`; nothing is installed.
-- A change to `hooks/` needs the gate lead's ruling, and `gate/hooks.allow`, the allowlist of its files by name and sha256, changes in the same pull request: `go-tests` is red on a hook the list does not hold as it is.
+- A change to `hooks/` needs a maintainer's review, and `gate/hooks.allow`, the allowlist of its files by name and sha256, changes in the same pull request: `go-tests` is red on a hook the list does not hold as it is.
 - A released bundle (`plugins/<name>/<version>/`) is never edited. A change to a plugin is a new version, with its own folder, manifest and digest; [plugins/README.md](plugins/README.md) says how to rebuild one.
 - The contract itself lives in [gragas-plugin-sdk](https://github.com/birdtable/gragas-plugin-sdk) and [gragas](https://github.com/birdtable/gragas); a change to it is made there first.
 - Add a test with the change, and a case under `testdata/cases` where it changes what a plugin answers.
