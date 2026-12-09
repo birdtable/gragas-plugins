@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="t d">
+  <title id="t">gragas-plugins</title>
+  <desc id="d">A puzzle piece, its top tab in teal.</desc>
+  <rect width="256" height="256" rx="56" fill="#ffffff"/><g transform="translate(128 128) scale(1.15) translate(-135 -133)"><path d="M142 102 H166 V126 A14 14 0 0 1 166 154 V178 H90 V102 H114" fill="none" stroke="#161a1f" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><path d="M114 102 A14 14 0 0 1 142 102" fill="none" stroke="#0e7490" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

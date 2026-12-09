@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/mark/gragas-plugins-banner-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/mark/gragas-plugins-banner-light.svg">
-    <img src="docs/mark/gragas-plugins-banner-light.svg" width="422" alt="gragas-plugins: the gragas feather with a plug, then a coral bird in flight and the name">
+    <img src="docs/mark/gragas-plugins-banner-light.svg" width="407" alt="The gragas-plugins mark, a puzzle piece, its top tab in teal, then gragas's feather in teal to indigo and the name.">
   </picture>
 </p>
 
