@@ -165,7 +165,9 @@ func words(where, name string, install []string, table []row, used map[int]bool)
 				global = true
 			case w == "--save-exact" || w == "-E":
 				exact = true
+			case w == "--save-dev" || w == "-D":
 			case strings.HasPrefix(w, "-"):
+				bad = append(bad, fmt.Sprintf("%s: the install passes %q, a flag this check does not allow (only -g, --save-dev and --save-exact)", where, w))
 			default:
 				packages++
 				m := npmPackage.FindStringSubmatch(w)
@@ -194,6 +196,9 @@ func words(where, name string, install []string, table []row, used map[int]bool)
 		modules := 0
 		for _, w := range install[2:] {
 			if strings.HasPrefix(w, "-") {
+				if !strings.HasPrefix(w, "-ldflags=") && !strings.HasPrefix(w, "-tags=") {
+					bad = append(bad, fmt.Sprintf("%s: the install passes %q, a flag this check does not allow (only -ldflags= and -tags=)", where, w))
+				}
 				continue
 			}
 			modules++
@@ -358,6 +363,7 @@ func TestTheCleanTreePasses(t *testing.T) {
 // TestEachPlantIsRefused: each plant breaks one thing the check holds, and the check names it.
 func TestEachPlantIsRefused(t *testing.T) {
 	bundle, adapter, table := "plugins/eslint/1.0.3/plugin.yaml", "plugins/eslint/adapter.yaml", "plugins/installs.yaml"
+	golang := "plugins/golangci-lint/1.0.3/plugin.yaml"
 	plants := []struct {
 		name string
 		tree func(t *testing.T) fstest.MapFS
@@ -383,6 +389,60 @@ func TestEachPlantIsRefused(t *testing.T) {
 			return edit(t, table, "packages:\n", "packages:\n  - {plugin: eslint, package: globals, version: 17.0.0, released: \"2026-01-01\", clear: \"2026-01-08\", licence: MIT, source: \"https://www.npmjs.com/package/globals\"}\n")
 		}, "is installed by no bundle and no adapter"},
 		{"a row with a range", func(t *testing.T) fstest.MapFS { return edit(t, table, "version: 10.16.0", "version: ^10.16.0") }, `"eslint@^10.16.0" is not one exact release of a package`},
+		{"an npm flag that can move the registry", func(t *testing.T) fstest.MapFS {
+			return edit(t, bundle, "--save-dev, ", "--save-dev, --registry=https://registry.example, ")
+		}, `passes "--registry=https://registry.example", a flag this check does not allow`},
+		{"a go flag beyond -ldflags and -tags", func(t *testing.T) fstest.MapFS {
+			return edit(t, golang, "[go, install, ", "[go, install, -modfile=other.mod, ")
+		}, `passes "-modfile=other.mod", a flag this check does not allow`},
+		{"an npm install of no package", func(t *testing.T) fstest.MapFS { return edit(t, bundle, `, eslint@10.16.0, "@eslint/js@10.0.1"]`, "]") }, "names no package"},
+		{"a go install of no module", func(t *testing.T) fstest.MapFS {
+			return edit(t, golang, ", github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0]", ", -tags=netgo]")
+		}, "names no module"},
+		{"a bundle folder that is not a version", func(t *testing.T) fstest.MapFS {
+			tree := clean()
+			tree["plugins/eslint/latest/plugin.yaml"] = &fstest.MapFile{Data: tree[bundle].Data}
+			return tree
+		}, "plugins/eslint/latest: the bundle's folder is not a version of three numbers"},
+		{"a manifest that does not parse", func(t *testing.T) fstest.MapFS { return edit(t, bundle, "wiring:\n", "wiring: [\n") }, "plugins/eslint/1.0.3/plugin.yaml: yaml:"},
+		{"an adapter that does not parse", func(t *testing.T) fstest.MapFS { return edit(t, adapter, "preset:\n", "preset: [\n") }, "plugins/eslint/adapter.yaml: yaml:"},
+		{"no bundle at all", func(t *testing.T) fstest.MapFS {
+			tree := clean()
+			for k := range tree {
+				if strings.HasSuffix(k, "/plugin.yaml") {
+					delete(tree, k)
+				}
+			}
+			return tree
+		}, "no plugins/<name>/<version>/plugin.yaml"},
+		{"no RELEASES", func(t *testing.T) fstest.MapFS {
+			tree := clean()
+			delete(tree, "RELEASES")
+			return tree
+		}, "RELEASES: open RELEASES"},
+		{"no register", func(t *testing.T) fstest.MapFS {
+			tree := clean()
+			delete(tree, table)
+			return tree
+		}, "plugins/installs.yaml: open plugins/installs.yaml"},
+		{"a register field the check does not know", func(t *testing.T) fstest.MapFS {
+			return edit(t, table, "version: 10.16.0,", "version: 10.16.0, tag: latest,")
+		}, "field tag not found"},
+		{"a row without its licence", func(t *testing.T) fstest.MapFS {
+			return edit(t, table, `licence: MIT, source: "https://www.npmjs.com/package/eslint/v/10.16.0"`, `source: "https://www.npmjs.com/package/eslint/v/10.16.0"`)
+		}, "plugin, package and licence are each required"},
+		{"a source not over https", func(t *testing.T) fstest.MapFS {
+			return edit(t, table, `"https://www.npmjs.com/package/eslint/v/10.16.0"`, `"http://www.npmjs.com/package/eslint/v/10.16.0"`)
+		}, `the source "http://www.npmjs.com/package/eslint/v/10.16.0" is not an https url`},
+		{"a date that is not a day", func(t *testing.T) fstest.MapFS {
+			return edit(t, table, `released: "2026-11-27"`, `released: "27 Nov 2026"`)
+		}, "are each a date"},
+		{"a package in two rows", func(t *testing.T) fstest.MapFS {
+			return edit(t, table, "packages:\n", "packages:\n  - {plugin: eslint, package: eslint, version: 10.15.0, released: \"2026-11-13\", clear: \"2026-11-20\", licence: MIT, source: \"https://www.npmjs.com/package/eslint/v/10.15.0\"}\n")
+		}, "names this package in another row"},
+		{"an install of one word", func(t *testing.T) fstest.MapFS {
+			return edit(t, bundle, `[npm, install, --save-dev, --save-exact, eslint@10.16.0, "@eslint/js@10.0.1"]`, "[npm]")
+		}, `the install ["npm"] names no package`},
 		{"a floating bundle RELEASES does not name", func(t *testing.T) fstest.MapFS { return edit(t, "RELEASES", "eslint/v1.0.2 a b c\n", "") }, "floating names eslint/1.0.2, which RELEASES does not"},
 	}
 	for _, p := range plants {
@@ -396,6 +456,13 @@ func TestEachPlantIsRefused(t *testing.T) {
 }
 
 // TestANewFloatingBundleIsRefused: a new bundle that floats is refused, since the floating list names it not.
+func TestAFloatingEntryWithNoBundleIsRefused(t *testing.T) {
+	bad := check(clean(), append([]string{"eslint/0.9.9"}, cleanFloating...), cleanToday)
+	if !slices.Contains(bad, "floating names eslint/0.9.9, which has no plugin.yaml: drop it from the list") {
+		t.Fatalf("a floating entry with no bundle passes:\n%s", strings.Join(bad, "\n"))
+	}
+}
+
 func TestANewFloatingBundleIsRefused(t *testing.T) {
 	tree := clean()
 	tree["plugins/eslint/1.0.4/plugin.yaml"] = &fstest.MapFile{Data: []byte("wiring:\n  install: [npm, install, --save-dev, eslint@latest]\n")}
