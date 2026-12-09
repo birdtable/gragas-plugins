@@ -134,7 +134,7 @@ jobs:
             [ -f "$d/plugin.yaml" ] || continue
             name=$(basename "$(dirname "$d")")
             v=$(basename "$d")
-            if [ -f RELEASES ] && grep -v -E '^(#|$)' RELEASES | cut -d' ' -f1 | grep -q -x -F -- "$name/v$v"; then
+            if [ -f RELEASES ] && grep -v -E '^(#|$)' RELEASES | cut -d' ' -f1 | grep -x -F -- "$name/v$v" >/dev/null; then
               continue
             fi
             cases=$(find "$d/testdata/cases" -mindepth 1 -maxdepth 1 2>/dev/null | head -n 1 || true)
