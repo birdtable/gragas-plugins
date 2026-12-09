@@ -39,7 +39,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: birdtable/ci/.github/workflows/go-release-proof.yml@ece62d74409bf5229b34c377600341f054038c39
+    uses: birdtable/ci/.github/workflows/go-release-proof.yml@975fbe2712fff6d3ba4083d4072447b17fa13faa # main
     with:
       workflow-paths: '[".github/workflows/test.yml"]'
       os-proof: report

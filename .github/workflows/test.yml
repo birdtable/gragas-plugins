@@ -21,10 +21,12 @@ permissions:
 
 jobs:
   ci:
-    uses: birdtable/ci/.github/workflows/go-lib.yml@ece62d74409bf5229b34c377600341f054038c39
+    uses: birdtable/ci/.github/workflows/go-lib.yml@975fbe2712fff6d3ba4083d4072447b17fa13faa # main
     with:
       modules: '["gate/hooks", "gate/installs", "gate/taskfile", "gate/workflows", "plugins/ast-grep", "plugins/conftest", "plugins/dependency-cruiser", "plugins/eslint", "plugins/gitleaks", "plugins/golangci-lint", "plugins/tsc"]'
       prepare: gate/ci-prepare.sh
+      # The gate's tests read the history: the secrets range and the ledger.
+      fetch-depth: 0
       os-pr: ${{ github.event_name == 'push' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest"]' }}
       macos: ${{ github.event_name == 'push' && 'never' || 'label' }}
       api: false
@@ -67,7 +69,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: birdtable/ci/actions/verdict@935f15eeb32035efce3e53e69378d024f0109e9a
+      - uses: birdtable/ci/actions/verdict@975fbe2712fff6d3ba4083d4072447b17fa13faa # main
         with:
           needs: ${{ toJSON(needs) }}
           proof: true
