@@ -1,0 +1,54 @@
+# The nightly: birdtable/ci's go-nightly.yml over the whole tree, every night main has moved. It is
+# where Windows and macOS run under -race: test.yml's push runs the Linux leg alone, and its race
+# job is Linux's. What each job of the call does and every setting: birdtable/ci docs/go-nightly.md.
+# race: legs runs the Linux unit job and each other system's leg under -race, one job a system.
+name: nightly
+
+on:
+  schedule:
+    - cron: '41 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  nightly:
+    uses: birdtable/ci/.github/workflows/go-nightly.yml@875bdd4340217d6d71e421377624b7dd96955f20 # main
+    with:
+      modules: '["gate/hooks", "gate/installs", "gate/taskfile", "gate/workflows", "plugins/ast-grep", "plugins/conftest", "plugins/dependency-cruiser", "plugins/eslint", "plugins/gitleaks", "plugins/golangci-lint", "plugins/tsc"]'
+      prepare: gate/ci-prepare.sh
+      # The gate's tests read the history: the secrets range and the ledger.
+      fetch-depth: 0
+      # Windows comes with the default os-pr; macOS is the night's added system.
+      os-extra: '["macos-latest"]'
+      race: legs
+
+  verdict:
+    if: always()
+    needs: [nightly]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: birdtable/ci/actions/verdict@875bdd4340217d6d71e421377624b7dd96955f20 # main
+        with:
+          needs: ${{ toJSON(needs) }}
+          proof: true
+
+  # The one job that writes: a red night on the repository's standing issue, and the schedule kept on.
+  report:
+    if: always()
+    needs: [nightly]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+      actions: write
+    steps:
+      - uses: birdtable/ci/actions/nightly-report@875bdd4340217d6d71e421377624b7dd96955f20 # main
+        with:
+          ref: 875bdd4340217d6d71e421377624b7dd96955f20
+          result: ${{ needs.nightly.result }}
+          moved: ${{ needs.nightly.outputs.moved }}
+          vuln: ${{ needs.nightly.outputs.vuln }}
