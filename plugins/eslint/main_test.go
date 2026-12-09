@@ -14,7 +14,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
-const bundle = "1.0.2"
+const bundle = "1.0.3"
 
 // answer is what the plugin says to one request: the same ServeIO the wasm module runs on its stdin and stdout.
 func answer(t *testing.T, request []byte) []byte {

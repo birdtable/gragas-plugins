@@ -1,0 +1,1 @@
+{"ok":{"steps":[{"kind":"run","program":"dependency-cruiser","argv":["--output-type","json","-c","{scratch}/.dependency-cruiser.json","{scratch}/probe.js"],"place":[{"path":"probe.js","data":{"text":""}}],"level":"isolated"}],"final":true}}

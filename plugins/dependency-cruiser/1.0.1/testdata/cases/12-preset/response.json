@@ -1,0 +1,1 @@
+{"error":{"code":"refused","message":"the rule \"no-circular\" has no options: a dependency-cruiser rule's options are its from, the modules it applies to, and the tool refuses a forbidden rule with none","path":"/entries/0/options"}}

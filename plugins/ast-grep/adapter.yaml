@@ -84,7 +84,7 @@ preset:
     install:
       - npm
       - i
-      - "@ast-grep/cli"
+      - "@ast-grep/cli@0.51.0"
       - -g
 # The pinned release binary, which tools.yaml pins and `task tools` places in
 # .tools/bin under the system's own file name, as it does golangci-lint's; a

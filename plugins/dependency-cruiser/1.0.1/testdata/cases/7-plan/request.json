@@ -1,0 +1,1 @@
+{"body":{"config":[{"data":{"text":"module.exports = {\n  extends: \"dependency-cruiser/configs/recommended-strict\",\n  forbidden: [],\n};\n"},"path":".dependency-cruiser.js"}],"for":"config","have":[],"round":0,"target":"source","tool_version":"18.9.0"},"contract":1,"features":[],"op":"plan"}

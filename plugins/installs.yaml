@@ -1,0 +1,46 @@
+# Every npm package a bundle's install names, at the one release the bundle names (supply.age.1). init prints a
+# bundle's install for a project to run, so the install names an exact release, past the release-age window of 7
+# days, and never a dist-tag, a range or a bare name. gate/installs holds every plugin.yaml and every embedded
+# adapter.yaml to these rows: an install names only a package its plugin has a row for, at that row's version, and
+# a row no install names is refused. A go install names its module at an exact tag, which go's checksum database
+# holds, and has no row here.
+#
+# released is the date the registry gives for the version (npm view <package> time), and clear is that date and
+# the 7 days. A row is added only when its clear date has passed. A new release is a new row in the same PR as the
+# new bundle that installs it, since a released bundle never changes.
+packages:
+  - plugin: ast-grep
+    package: "@ast-grep/cli"
+    version: 0.51.0
+    released: "2026-10-15"
+    clear: "2026-10-22"
+    licence: MIT
+    source: https://www.npmjs.com/package/@ast-grep/cli/v/0.51.0
+  - plugin: dependency-cruiser
+    package: dependency-cruiser
+    version: 18.9.0
+    released: "2026-11-22"
+    clear: "2026-11-29"
+    licence: MIT
+    source: https://www.npmjs.com/package/dependency-cruiser/v/18.9.0
+  - plugin: eslint
+    package: eslint
+    version: 10.16.0
+    released: "2026-11-27"
+    clear: "2026-12-04"
+    licence: MIT
+    source: https://www.npmjs.com/package/eslint/v/10.16.0
+  - plugin: eslint
+    package: "@eslint/js"
+    version: 10.0.1
+    released: "2026-02-06"
+    clear: "2026-02-13"
+    licence: MIT
+    source: https://www.npmjs.com/package/@eslint/js/v/10.0.1
+  - plugin: tsc
+    package: typescript
+    version: 6.0.3
+    released: "2026-04-16"
+    clear: "2026-04-23"
+    licence: Apache-2.0
+    source: https://www.npmjs.com/package/typescript/v/6.0.3
