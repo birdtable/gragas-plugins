@@ -101,8 +101,9 @@ func released(fsys fs.FS) (map[string]bool, error) {
 	return out, sc.Err()
 }
 
-// rows reads plugins/installs.yaml, and says what is wrong with each row on its own.
-func rows(fsys fs.FS) ([]row, []string) {
+// rows reads plugins/installs.yaml, and says what is wrong with each row on its own, a clear date after today
+// among it: a release inside the window has no row yet.
+func rows(fsys fs.FS, today time.Time) ([]row, []string) {
 	b, err := fs.ReadFile(fsys, "plugins/installs.yaml")
 	if err != nil {
 		return nil, []string{fmt.Sprintf("plugins/installs.yaml: %v", err)}
@@ -135,6 +136,8 @@ func rows(fsys fs.FS) ([]row, []string) {
 			bad = append(bad, fmt.Sprintf("%s: released %q and clear %q are each a date, %s", at, r.Released, r.Clear, day))
 		case clearOn.Sub(on) != window:
 			bad = append(bad, fmt.Sprintf("%s: clear is %s, and released %s and the 7-day window make %s", at, r.Clear, r.Released, on.Add(window).Format(day)))
+		case clearOn.After(today):
+			bad = append(bad, fmt.Sprintf("%s: clear is %s, after today %s: the release is inside the window", at, r.Clear, today.Format(day)))
 		}
 		key := r.Plugin + " " + r.Package
 		if seen[key] {
@@ -222,12 +225,12 @@ func newer(a, b string) bool {
 
 // check says what is wrong with the install words of the tree fsys: each bundle's, each adapter's, and the rows and
 // the floating list they are held to. Nothing is wrong when it says nothing.
-func check(fsys fs.FS, floating []string) []string {
+func check(fsys fs.FS, floating []string, today time.Time) []string {
 	rel, err := released(fsys)
 	if err != nil {
 		return []string{fmt.Sprintf("RELEASES: %v", err)}
 	}
-	table, bad := rows(fsys)
+	table, bad := rows(fsys, today)
 	used := map[int]bool{}
 	manifests, err := fs.Glob(fsys, "plugins/*/*/plugin.yaml")
 	if err != nil || len(manifests) == 0 {
@@ -306,13 +309,16 @@ func check(fsys fs.FS, floating []string) []string {
 // TestInstallsArePinned: every bundle that is not a released floating one, and every plugin's embedded adapter,
 // installs each package at one exact release, as plugins/installs.yaml holds it, past the release-age window.
 func TestInstallsArePinned(t *testing.T) {
-	if bad := check(os.DirFS(root), floating); len(bad) > 0 {
+	if bad := check(os.DirFS(root), floating, time.Now().UTC()); len(bad) > 0 {
 		t.Fatalf("the install words are not pinned:\n%s", strings.Join(bad, "\n"))
 	}
 }
 
 // cleanFloating is the floating list of the clean tree.
 var cleanFloating = []string{"eslint/1.0.2"}
+
+// cleanToday is the day the clean tree is checked on: each of its rows is clear by then.
+var cleanToday = time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
 
 // clean is a tree that check passes: a released floating bundle, a pinned npm bundle with its adapter, and a go one.
 func clean() fstest.MapFS {
@@ -344,7 +350,7 @@ func edit(t *testing.T, f, from, to string) fstest.MapFS {
 }
 
 func TestTheCleanTreePasses(t *testing.T) {
-	if bad := check(clean(), cleanFloating); len(bad) > 0 {
+	if bad := check(clean(), cleanFloating, cleanToday); len(bad) > 0 {
 		t.Fatalf("the clean tree is refused:\n%s", strings.Join(bad, "\n"))
 	}
 }
@@ -370,6 +376,9 @@ func TestEachPlantIsRefused(t *testing.T) {
 		}, "which is not a module at an exact tag"},
 		{"an installer the check does not read", func(t *testing.T) fstest.MapFS { return edit(t, bundle, "[npm, install,", "[pnpm, add,") }, "is not an npm install or a go install"},
 		{"a clear date inside the window", func(t *testing.T) fstest.MapFS { return edit(t, table, `clear: "2026-12-04"`, `clear: "2026-12-01"`) }, "clear is 2026-12-01, and released 2026-11-27 and the 7-day window make 2026-12-04"},
+		{"a release still inside the window", func(t *testing.T) fstest.MapFS {
+			return edit(t, table, `released: "2026-11-27", clear: "2026-12-04"`, `released: "2026-12-08", clear: "2026-12-15"`)
+		}, "clear is 2026-12-15, after today 2026-12-09: the release is inside the window"},
 		{"a row no install names", func(t *testing.T) fstest.MapFS {
 			return edit(t, table, "packages:\n", "packages:\n  - {plugin: eslint, package: globals, version: 17.0.0, released: \"2026-01-01\", clear: \"2026-01-08\", licence: MIT, source: \"https://www.npmjs.com/package/globals\"}\n")
 		}, "is installed by no bundle and no adapter"},
@@ -378,7 +387,7 @@ func TestEachPlantIsRefused(t *testing.T) {
 	}
 	for _, p := range plants {
 		t.Run(p.name, func(t *testing.T) {
-			bad := check(p.tree(t), cleanFloating)
+			bad := check(p.tree(t), cleanFloating, cleanToday)
 			if !slices.ContainsFunc(bad, func(s string) bool { return strings.Contains(s, p.want) }) {
 				t.Fatalf("want a refusal holding %q, got:\n%s", p.want, strings.Join(bad, "\n"))
 			}
@@ -390,7 +399,7 @@ func TestEachPlantIsRefused(t *testing.T) {
 func TestANewFloatingBundleIsRefused(t *testing.T) {
 	tree := clean()
 	tree["plugins/eslint/1.0.4/plugin.yaml"] = &fstest.MapFile{Data: []byte("wiring:\n  install: [npm, install, --save-dev, eslint@latest]\n")}
-	bad := check(tree, cleanFloating)
+	bad := check(tree, cleanFloating, cleanToday)
 	if !slices.ContainsFunc(bad, func(s string) bool {
 		return strings.HasPrefix(s, "plugins/eslint/1.0.4/plugin.yaml: ") && strings.Contains(s, `"eslint@latest"`)
 	}) {
