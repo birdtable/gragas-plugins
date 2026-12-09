@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-The plugins that connect [gragas](https://github.com/birdtable/gragas) to each tool: `ast-grep`, `conftest`, `eslint`, `gitleaks`, `golangci-lint` and `tsc`.
+The plugins that connect [gragas](https://github.com/birdtable/gragas) to each tool: `ast-grep`, `conftest`, `dependency-cruiser`, `eslint`, `gitleaks`, `golangci-lint` and `tsc`.
 
 gragas names no tool. A plugin is a WebAssembly module with a `plugin.yaml` manifest. It answers gragas's five operations (`plan`, `entries`, `findings`, `rank` and `preset`) for one tool, and gragas runs it with [wazero](https://wazero.io). The plugins are written with [gragas-plugin-sdk](https://github.com/birdtable/gragas-plugin-sdk); its `declarative` package covers a tool whose rules are a flat list, with no code of your own.
 
@@ -22,7 +22,7 @@ A plugin is a Go module at `plugins/<name>/` whose main package builds for `wasi
 
 `plugins/README.md` says how to rebuild a bundle and write its digest.
 
-Three modules are no plugin, and each holds only a test. `gate/taskfile` holds `Taskfile.yml` to Go by go-testkit's `taskfile.Check`: a command that keeps logic in shell has its line and reason in `taskfile-exceptions.txt`. It does not read the scripts under `gate/` that a command runs. `gate/hooks` holds `hooks/` to `gate/hooks.allow` by each file's name and sha256. `task hooks` points git at `hooks/`, so a change there runs on the next checkout, and the push tier's `go-tests` makes it loud. `gate/workflows` holds `.github/workflows/golden-update.yml` to what it may do: run by dispatch alone, read the repository and push nothing.
+Four modules are no plugin, and each holds only a test. `gate/installs` holds the install of every bundle, and of every plugin's embedded adapter, to one exact release of each package it names: an npm package by its row in `plugins/installs.yaml`, past the release-age window, and a Go module by its exact tag. `gate/taskfile` holds `Taskfile.yml` to Go by go-testkit's `taskfile.Check`: a command that keeps logic in shell has its line and reason in `taskfile-exceptions.txt`. It does not read the scripts under `gate/` that a command runs. `gate/hooks` holds `hooks/` to `gate/hooks.allow` by each file's name and sha256. `task hooks` points git at `hooks/`, so a change there runs on the next checkout, and the push tier's `go-tests` makes it loud. `gate/workflows` holds `.github/workflows/golden-update.yml` to what it may do: run by dispatch alone, read the repository and push nothing.
 
 ## Develop
 
