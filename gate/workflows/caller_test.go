@@ -26,9 +26,6 @@ const (
 	// prepareScript is the set-up go-lib.yml runs before each job that runs the tests: it places the pinned
 	// ast-grep, which the ast-grep plugin's test runs.
 	prepareScript = "gate/ci-prepare.sh"
-	// mayPluginsSkip lets the plugins job, which runs on a pull request alone, be skipped in a push run, and in
-	// no pull request.
-	mayPluginsSkip = `${{ github.event_name == 'pull_request' && '[]' || '["plugins"]' }}`
 	// verdictNeeds hands the verdict every job's result.
 	verdictNeeds = "${{ toJSON(needs) }}"
 )
@@ -333,11 +330,8 @@ func testCallerProblems(w callerWorkflow, modules []string) []string {
 	if with["proof"] != true && with["proof"] != "true" {
 		out = append(out, fmt.Sprintf("the verdict's proof is %v, not true: no run would name its tree for a release", with["proof"]))
 	}
-	if with["may-skip"] != mayPluginsSkip {
-		out = append(out, fmt.Sprintf("the verdict's may-skip is %v, not %s: plugins may skip in a push run alone", with["may-skip"], mayPluginsSkip))
-	}
 	for _, k := range slices.Sorted(maps.Keys(with)) {
-		if k != "needs" && k != "proof" && k != "may-skip" {
+		if k != "needs" && k != "proof" {
 			out = append(out, "the verdict is given "+k+", which can only pass more")
 		}
 	}
@@ -346,7 +340,7 @@ func testCallerProblems(w callerWorkflow, modules []string) []string {
 
 // TestTheTestsCallTheSharedGoWorkflow holds test.yml's call of go-lib.yml to its with: (every module of
 // go.work, the prepare script that places ast-grep, no canary setting) and its verdict to every job: always
-// run, given every result, proving the tree, and letting plugins skip in a push run alone. Risk: a module
+// run, given every result, proving the tree, and letting no job skip. Risk: a module
 // left untested, a red job read as green, or a run with no proof. Planted failures: each is judged unsound.
 func TestTheTestsCallTheSharedGoWorkflow(t *testing.T) {
 	t.Parallel()
@@ -388,13 +382,12 @@ func TestTheTestsCallTheSharedGoWorkflow(t *testing.T) {
 		{"a label run names a proof", func(t *testing.T, w *callerWorkflow) { job(t, w, "ci").With["proof-from-label"] = true }},
 		{"the verdict skipped by a red job", func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).If = "" }},
 		{"the verdict passes whatever", func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).COE = true }},
-		{"the verdict does not need plugins", func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).Needs = []any{"ci"} }},
+		{"a job the verdict does not need", func(t *testing.T, w *callerWorkflow) { w.Jobs["extra"] = &callerJob{} }},
 		{"the verdict needs nothing", func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).Needs = nil }},
 		{"the verdict is given no results", setWith("needs", "{}")},
 		{"no proof", setWith("proof", false)},
-		{"plugins may skip in a pull request", setWith("may-skip", `["plugins"]`)},
-		{"ci may skip", setWith("may-skip", `${{ github.event_name == 'pull_request' && '[]' || '["plugins", "ci"]' }}`)},
-		{"a failure allowed", setWith("allowed-failures", `["plugins"]`)},
+		{"ci may skip", setWith("may-skip", `["ci"]`)},
+		{"a failure allowed", setWith("allowed-failures", `["ci"]`)},
 		{"a second verdict", func(t *testing.T, w *callerWorkflow) {
 			v := *verdictJob(t, w)
 			w.Jobs["verdict-2"] = &v

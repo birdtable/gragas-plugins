@@ -1,5 +1,6 @@
-# The tests: birdtable/ci's go-lib.yml on every pull request and every push, and the plugins member, a job
-# of this repository's own, on every pull request. What each job of the call does: birdtable/ci docs/go-lib.md.
+# The tests: birdtable/ci's go-lib.yml on every pull request and every push. The plugins member and its
+# plants are three of its extra checks (tasks plugins-first and plugins-second, the member in two halves, and plugins-plants, each a job of its own). What each job of the call does: birdtable/ci
+# docs/go-lib.md.
 # A push, to main or to a branch under red/, runs the Linux leg alone (Windows and macOS are the
 # nightly's and a pull request's, never a condition of a release); a pull request runs Linux and Windows,
 # and macOS when labelled ci:os.
@@ -21,7 +22,7 @@ permissions:
 
 jobs:
   ci:
-    uses: birdtable/ci/.github/workflows/go-lib.yml@975fbe2712fff6d3ba4083d4072447b17fa13faa # main
+    uses: birdtable/ci/.github/workflows/go-lib.yml@7edaf14b085603bf34c7c2fd045fd44cfe067d5a # main
     with:
       modules: '["gate/hooks", "gate/installs", "gate/taskfile", "gate/workflows", "plugins/ast-grep", "plugins/conftest", "plugins/dependency-cruiser", "plugins/eslint", "plugins/gitleaks", "plugins/golangci-lint", "plugins/tsc"]'
       prepare: gate/ci-prepare.sh
@@ -31,46 +32,16 @@ jobs:
       macos: ${{ github.event_name == 'push' && 'never' || 'label' }}
       api: false
       build-targets: '[]'
-
-  plugins:
-    if: ${{ github.event_name == 'pull_request' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.work
-          cache: false
-      - name: the plugins member
-        run: |
-          set -eu
-          go_pin=$(sh gate/read-pins.sh GOTOOLCHAIN)
-          gragas_pin=$(sh gate/read-pins.sh GRAGAS_PIN)
-          env -u PLUGINS_RED GO_PIN="$go_pin" GRAGAS_PIN="$gragas_pin" sh gate/plugins.sh .
-      # The plants of that member and of red_skips: each plant must be red as planted and each control green,
-      # so the member's own checks are proved in the pull request, not only by the push hook and the landing.
-      - name: the plugins plants
-        run: |
-          set -eu
-          go_pin=$(sh gate/read-pins.sh GOTOOLCHAIN)
-          gragas_pin=$(sh gate/read-pins.sh GRAGAS_PIN)
-          env GO_PIN="$go_pin" GRAGAS_PIN="$gragas_pin" sh gate/plugins-plants.sh
+      # The plugins member and its plants, which hold every bundle: on every run, so no path leaves them out.
+      extra-checks: '[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}]'
 
   verdict:
     if: always()
-    needs: [ci, plugins]
+    needs: [ci]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: birdtable/ci/actions/verdict@975fbe2712fff6d3ba4083d4072447b17fa13faa # main
+      - uses: birdtable/ci/actions/verdict@7edaf14b085603bf34c7c2fd045fd44cfe067d5a # main
         with:
           needs: ${{ toJSON(needs) }}
           proof: true
-          may-skip: ${{ github.event_name == 'pull_request' && '[]' || '["plugins"]' }}
