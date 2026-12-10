@@ -15,6 +15,9 @@
 # C3 holds to that digest, and red when it carries none. A line that names no tag on origin is red in the
 # ledger member, so a line cannot spare a bundle that was never released its build.
 # Env, from the Taskfile: GO_PIN (the Go toolchain) and GRAGAS_PIN (the gragas commit).
+# PLUGINS_SHARD=1 or 2 (set by the Taskfile's plugins-first and plugins-second alone, the two jobs of CI): only every second bundle,
+# in the order the folders list them, is built and tested, the odd ones for 1 and the even ones for 2, so the two cover
+# every bundle once and each fits the ten minutes of a job. Empty: every bundle.
 # PLUGINS_RED=1, set by the Taskfile's plugins-red member alone (the tier of a push to red/ branches, which
 # hooks/pre-push picks by the ref's name, the one place that name is read): a bundle with no RELEASES line
 # whose plugin test fails only checks that want what a first push cannot carry is accepted, and says so. A
@@ -68,6 +71,11 @@ env GOTOOLCHAIN="$GO_PIN" GOFLAGS=-mod=mod GOWORK=off GOPRIVATE=github.com/birdt
 # state folder would red another agent's gragas, and write the account's run log (gragas#2361).
 mkdir -m 700 "$tmp/state"
 bad=0
+i=0
+case "${PLUGINS_SHARD:-}" in
+  '' | 1 | 2) ;;
+  *) echo "plugins: PLUGINS_SHARD is ${PLUGINS_SHARD}, not 1, 2 or empty" >&2; exit 2 ;;
+esac
 # red_skips <bundle folder> <plugin test --json output>: succeeds, and prints what it accepts, only when
 # every failed check is one PLUGINS_RED allows for this bundle. A check is read as {"n":18,"name":...,"status":
 # "failed"} and is accepted only by its number AND the name the pinned gragas gives that number, so a later pin
@@ -119,6 +127,8 @@ for d in "$root"/plugins/*/; do
   for b in "$d"*/; do
     [ -f "$b/plugin.yaml" ] || continue
     n=$((n+1))
+    i=$((i+1))
+    if [ -n "${PLUGINS_SHARD:-}" ] && [ $(( (i - 1) % 2 + 1 )) -ne "$PLUGINS_SHARD" ]; then continue; fi
     v="$(basename "$b")"
     ref="plugins/$name/$v"
     mkdir -p "$tmp/$ref"

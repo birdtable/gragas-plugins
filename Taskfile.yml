@@ -240,6 +240,20 @@ tasks:
       - cmd: env -u PLUGINS_RED GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
         timeout: 20m
 
+  # The plugins member in two halves, one job of CI each (every second bundle, see gate/plugins.sh): the whole member
+  # does not fit the ten minutes of one job.
+  plugins-first:
+    desc: Every odd bundle of the plugins member, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
+  plugins-second:
+    desc: Every even bundle of the plugins member, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
   # The plugins member as a push to a red/ branch runs it (pre-push-red alone): a bundle with no RELEASES line that has
   # no case or no recording yet is accepted, so it can reach origin, where .github/workflows/red-bundle.yml writes them,
   # and the bundle's plugin.wasm when it carries none (built by the default branch's build script and pinned Go).

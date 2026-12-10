@@ -11,22 +11,23 @@ import (
 )
 
 // testFile is the workflow every pull request and every push runs: it calls go-lib.yml, whose extra check
-// plugins and plugins-plants are its extra checks, a job each.
+// plugins-first, plugins-second (the plugins member in two halves) and plugins-plants are its extra checks, a job each.
 const testFile = ".github/workflows/test.yml"
 
 // pluginsChecks are the extra checks' tasks in Taskfile.yml, in the order test.yml lists them.
-var pluginsChecks = []string{"plugins", "plugins-plants"}
+var pluginsChecks = []string{"plugins-first", "plugins-second", "plugins-plants"}
 
-// pluginsTaskLines is the one command of each member's task: the member without the red/ switch, with the
+// pluginsTaskLines is the one command of each member's task: each half of the member without the red/ switch, with the
 // pinned Go and gragas, and its plants.
 var pluginsTaskLines = map[string]string{
-	"plugins":        "env -u PLUGINS_RED GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .",
+	"plugins-first":      "env -u PLUGINS_RED PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .",
+	"plugins-second":      "env -u PLUGINS_RED PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .",
 	"plugins-plants": "env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins-plants.sh",
 }
 
-// TestTheSharedWorkflowRunsThePluginsMemberHard: test.yml's call names plugins and plugins-plants as extra checks,
+// TestTheSharedWorkflowRunsThePluginsMemberHard: test.yml's call names plugins-first, plugins-second and plugins-plants as extra checks,
 // each a job of its own under the ten minutes an extra check may take, that every change runs, with the history
-// its checkout needs; the first runs the plugins member without PLUGINS_RED; and tools.lock puts the pinned task runner on the job's PATH. So C6, C18
+// its checkout needs; the first two run the halves of the plugins member, every bundle once, without PLUGINS_RED; and tools.lock puts the pinned task runner on the job's PATH. So C6, C18
 // and the rest are held to every bundle in the pull request's own checks. Risk: a bundle with no case or no
 // recording, red at the landing, green in the pull request. Planted failures: each is judged unsound.
 func TestTheSharedWorkflowRunsThePluginsMemberHard(t *testing.T) {
@@ -37,10 +38,11 @@ func TestTheSharedWorkflowRunsThePluginsMemberHard(t *testing.T) {
 	holdsCaller(t, testFile, extraCheckProblems, []callerPlant{
 		{"no extra check", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "extra-checks") }},
 		{"an empty list", checks(`[]`)},
-		{"another task", checks(`[{"task": "plugins-red", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}]`)},
-		{"the plants left out", checks(`[{"task": "plugins", "timeout": 10, "paths": ["**"]}]`)},
-		{"some paths alone", checks(`[{"task": "plugins", "timeout": 10, "paths": ["plugins/**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}]`)},
-		{"a system that is not Linux", checks(`[{"task": "plugins", "timeout": 10, "paths": ["**"], "systems": ["windows-latest"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}]`)},
+		{"another task", checks(`[{"task": "plugins-red", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}]`)},
+		{"a half left out", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}]`)},
+		{"the plants left out", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}]`)},
+		{"some paths alone", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["plugins/**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}]`)},
+		{"a system that is not Linux", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"], "systems": ["windows-latest"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}]`)},
 		{"a shallow checkout", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "fetch-depth") }},
 	})
 
@@ -49,8 +51,10 @@ func TestTheSharedWorkflowRunsThePluginsMemberHard(t *testing.T) {
 		t.Fatalf("Taskfile.yml: %s", strings.Join(p, "; "))
 	}
 	for name, p := range map[string][2]string{
-		"the member with the red switch": {"env -u PLUGINS_RED GO_PIN={{.GO_PIN}}", "env PLUGINS_RED=1 GO_PIN={{.GO_PIN}}"},
-		"the member run and ignored":     {"sh gate/plugins.sh .\n        timeout: 20m\n\n  # The plugins member", "sh gate/plugins.sh . || true\n        timeout: 20m\n\n  # The plugins member"},
+		"the member with the red switch": {"env -u PLUGINS_RED PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}}", "env PLUGINS_RED=1 PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}}"},
+		"a half run on the other half":   {"PLUGINS_SHARD=2 GO_PIN", "PLUGINS_SHARD=1 GO_PIN"},
+		"the member run and ignored":     {"PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .", "PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh . || true"},
+		"a failure ignored":              {"PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .\n        timeout: 20m", "PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .\n        ignore_error: true\n        timeout: 20m"},
 	} {
 		if n := strings.Count(taskfile, p[0]); n != 1 {
 			t.Fatalf("plant %q: its text is in Taskfile.yml %d times, not once", name, n)
