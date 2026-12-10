@@ -1,6 +1,9 @@
 # Releases plugin bundles on CI, so a release needs no machine of the releaser's. A person with write
 # access dispatches it on main with one or more tags, <name>/v<version>, separated by spaces.
 #
+# 0. The proof job calls birdtable/ci's go-release-proof.yml: it finds a green whole-tree run of the
+#    commit's tree among test.yml's runs of main, and reports Windows and macOS without making them a
+#    condition. The release job runs only when it says proved, and holds HEAD's tree to the proved tree.
 # 1. gate/release.sh plan runs for every tag first: it builds the bundle twice from origin's main, the
 #    second time with an empty build cache, runs gragas plugin test on it, and prints the digest line.
 #    One red plan stops the run before any tag is made.
@@ -30,9 +33,23 @@ permissions:
   contents: read
 
 jobs:
+  # The proof: birdtable/ci's go-release-proof.yml finds a green whole-tree run of this commit's tree among
+  # test.yml's runs of main, and reads the nightly's systems as a report only.
+  proof:
+    permissions:
+      contents: read
+      actions: read
+    uses: birdtable/ci/.github/workflows/go-release-proof.yml@975fbe2712fff6d3ba4083d4072447b17fa13faa # main
+    with:
+      workflow-paths: '[".github/workflows/test.yml"]'
+      os-proof: report
+      api: false
+      build-targets: '[]'
+
   release:
-    # A release is of main alone; release.sh's plan refuses any other HEAD too.
-    if: github.ref == 'refs/heads/main'
+    # A release is of main alone, once the proof is green; release.sh's plan refuses any other HEAD too.
+    needs: proof
+    if: github.ref == 'refs/heads/main' && needs.proof.outputs.proved == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -51,6 +68,12 @@ jobs:
           # The repository is a workspace of one module per plugin, with no root go.mod.
           go-version-file: go.work
           cache: false
+      # The commit checked out is the one the proof proved: HEAD's tree is the proved tree.
+      - name: the proved tree
+        env:
+          PROVED_TREE: ${{ needs.proof.outputs.proved-tree }}
+        run: |
+          [ "$(git rev-parse 'HEAD^{tree}')" = "$PROVED_TREE" ] || { echo "::error::HEAD's tree is not the proved tree $PROVED_TREE"; exit 1; }
       # The input is read into an array, never word-split by the shell, so no glob of it expands; each tag's
       # form is release.sh's to refuse. A tag given twice is refused here, before any build.
       - name: plan every tag

@@ -1,20 +1,17 @@
-# Runs go vet and go test on GitHub's hosted runners: on Linux and Windows for every pull request,
-# on Linux, macOS and Windows for every push to main and every tag, and on Linux alone for a push to a
-# branch under red/, which carries a planted break to show it red. It holds no secret, and its
-# token reads the repository's contents alone. Every module is fetched through the public Go module
-# proxy, and nothing is kept in the Actions cache.
+# The tests: birdtable/ci's go-lib.yml on every pull request and every push, and the plugins member, a job
+# of this repository's own, on every pull request. What each job of the call does: birdtable/ci docs/go-lib.md.
+# A push, to main or to a branch under red/, runs the Linux leg alone (Windows and macOS are the
+# nightly's and a pull request's, never a condition of a release); a pull request runs Linux and Windows,
+# and macOS when labelled ci:os.
 name: test
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
   push:
     # A red/ branch is pushed past the hook's two Go members (task pre-push-red) to be proved red here.
     branches: [main, 'red/**']
-    # A release's proof is all three jobs at the tagged commit.
-    tags: ['v*']
 
-# A newer push to the same branch, pull request or tag cancels the run it supersedes, so that run's
-# runners go back to the pool.
 concurrency:
   group: test-${{ github.ref }}
   cancel-in-progress: true
@@ -23,88 +20,18 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        # The organisation's hosted macOS runners are a small pool shared by all its repositories, and
-        # a macOS job has waited out its whole timeout for one. So a pull request runs Linux and
-        # Windows only, and macOS runs where it is the proof: on main and on a tag. A red/ push shows a
-        # planted break red, which one leg does, so it runs Linux alone.
-        os: ${{ startsWith(github.ref, 'refs/heads/red/') && fromJSON('["ubuntu-latest"]') || github.event_name == 'pull_request' && fromJSON('["ubuntu-latest", "windows-latest"]') || fromJSON('["ubuntu-latest", "windows-latest", "macos-latest"]') }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    # No GOFLAGS or GOPROXY: go's defaults, -mod=readonly and the public proxy, so a go.mod or go.sum
-    # that needs tidying is refused here rather than quietly changed on the runner.
-    defaults:
-      run:
-        shell: bash
-    steps:
-      # The whole history and its tags, not one commit: tests that compare the tree with its last tag
-      # refuse a shallow clone.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          # The repository is a workspace of one module per plugin, with no root go.mod.
-          go-version-file: go.work
-          cache: false
-      # The ast-grep plugin's test runs the real tool, so the pinned release is placed in .tools/bin first, by the
-      # gragas-dev of gate/pins.conf from tools.yaml's row: by the sha256 of the archive and of the program, as the
-      # workflows member places zizmor. A missing program is a red test, never a skip.
-      - name: fetch the pinned ast-grep
-        run: |
-          pin=$(sh gate/read-pins.sh GRAGAS_PIN)
-          env GOWORK=off GOFLAGS=-mod=mod go run "github.com/birdtable/gragas/cmd/gragas-dev@$pin" fetch ast-grep -C . --platform "$(go env GOOS)/$(go env GOARCH)"
-      # REPO-SPECIFIC STEP 1 of 2 (the only lines a sibling repo changes in this job, with step 2).
-      - name: go vet
-        # In a workspace with no root module, ./... matches nothing: each module of go.work is named
-        # by its path instead.
-        run: go vet $(go list -m | sed 's|$|/...|')
-      # REPO-SPECIFIC STEP 2 of 2. go test runs with the race detector, in shuffled order and never
-      # from the test cache, and writes its events as JSON for the step after it to count.
-      - name: go test
-        id: test
-        run: |
-          race=-race
-          if [ "$(go env CGO_ENABLED)" != 1 ]; then
-            race=
-          fi
-          echo "GO_TEST_RACE=${race:-off}" >> "$GITHUB_ENV"
-          go test -json $race -shuffle=on -count=1 $(go list -m | sed 's|$|/...|') > "$RUNNER_TEMP/go-test.json"
-      # Counts the passed, failed and skipped tests into the log and the job summary, prints each
-      # failed or skipped test's own output, and is red on any failure and on any skip: a test that
-      # skips on a runner proves nothing there. No test is left out by -skip.
-      - name: test counts
-        if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
-        env:
-          TEST_OUTCOME: ${{ steps.test.outcome }}
-        run: |
-          events="$RUNNER_TEMP/go-test.json"
-          count() { jq -R -n --arg a "$1" '[inputs | fromjson? | select(.Test != null and .Action == $a)] | length' "$events" | tr -d '\r'; }
-          passed=$(count pass)
-          failed=$(count fail)
-          skipped=$(count skip)
-          jq -R -n -r '[inputs | fromjson? | select(.Test != null)] as $e
-            | ($e | map(select(.Action == "fail" or .Action == "skip") | .Package + " " + .Test)) as $bad
-            | $e[] | select(.Action == "output") | select((.Package + " " + .Test) as $k | any($bad[]; . == $k)) | .Output' "$events" | tr -d '\r'
-          jq -R -n -r '[inputs | fromjson? | select(.Test == null and .Action == "fail")] | .[] | "FAIL " + .Package' "$events" | tr -d '\r'
-          line="tests: $passed passed, $failed failed, $skipped skipped (race $GO_TEST_RACE)"
-          echo "$line"
-          echo "$line" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$TEST_OUTCOME" != success ] || [ "$failed" -ne 0 ] || [ "$skipped" -ne 0 ] || [ "$passed" -eq 0 ]; then
-            exit 1
-          fi
+  ci:
+    uses: birdtable/ci/.github/workflows/go-lib.yml@975fbe2712fff6d3ba4083d4072447b17fa13faa # main
+    with:
+      modules: '["gate/hooks", "gate/installs", "gate/taskfile", "gate/workflows", "plugins/ast-grep", "plugins/conftest", "plugins/dependency-cruiser", "plugins/eslint", "plugins/gitleaks", "plugins/golangci-lint", "plugins/tsc"]'
+      prepare: gate/ci-prepare.sh
+      # The gate's tests read the history: the secrets range and the ledger.
+      fetch-depth: 0
+      os-pr: ${{ github.event_name == 'push' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest"]' }}
+      macos: ${{ github.event_name == 'push' && 'never' || 'label' }}
+      api: false
+      build-targets: '[]'
 
-  # The plugins member, hard, on every pull request: each bundle is built with the pinned Go and held to
-  # gragas plugin test (C1 to C23: its cases, its recordings and the rest) by the pinned gragas, a bundle
-  # RELEASES names with the plugin.wasm it carries. It is the one run of the member that no branch name
-  # relaxes: PLUGINS_RED is unset for it, so a bundle with no case or no recording is red here, as it is at
-  # a push to any branch but red/ and at the landing. A push to red/ skips the member (task plugins-red
-  # relaxes it at the hook alone), so what a red/ branch carries without its answers is read here, in its
-  # pull request, once the answers are on it. gate/workflows/test_plugins_test.go holds this job to that.
   plugins:
     if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
@@ -135,3 +62,15 @@ jobs:
           go_pin=$(sh gate/read-pins.sh GOTOOLCHAIN)
           gragas_pin=$(sh gate/read-pins.sh GRAGAS_PIN)
           env GO_PIN="$go_pin" GRAGAS_PIN="$gragas_pin" sh gate/plugins-plants.sh
+
+  verdict:
+    if: always()
+    needs: [ci, plugins]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: birdtable/ci/actions/verdict@975fbe2712fff6d3ba4083d4072447b17fa13faa # main
+        with:
+          needs: ${{ toJSON(needs) }}
+          proof: true
+          may-skip: ${{ github.event_name == 'pull_request' && '[]' || '["plugins"]' }}

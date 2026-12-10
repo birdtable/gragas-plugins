@@ -11,7 +11,7 @@ import (
 
 // The red/ pair. A push whose every ref is a branch under red/ runs task pre-push-red, which is pre-push
 // less its two Go members, so a branch that carries a planted break gets past the hook to CI; test.yml
-// runs on a push to red/** on Linux alone. gate/hooks.allow holds the hook's bytes; these tests say what
+// runs on a push to red/** and its call of go-lib.yml tests a push on Linux alone. gate/hooks.allow holds the hook's bytes; these tests say what
 // its routing lines must be, and hold the Taskfile's two tiers and the workflow's trigger, each with
 // plants.
 
@@ -46,9 +46,14 @@ const (
 	hookTaskLine  = `      go run "github.com/go-task/task/v3/cmd/task@${task_pin}" "$tier" </dev/null`
 )
 
-// redLeg is how test.yml's os line must open: a push to a branch under red/ runs the Linux leg alone,
-// before the pull request's and the push's legs are chosen.
-const redLeg = `os: ${{ startsWith(github.ref, 'refs/heads/red/') && fromJSON('["ubuntu-latest"]') || `
+// test.yml's call of the shared go-lib.yml chooses the systems by two settings, and each must open with a
+// push's choice: a push, to a branch under red/ or to main, runs the Linux leg alone and spends no macOS
+// runner, before the pull request's legs are chosen. A pull request's legs are the call's to choose. Each
+// setting is written once, as a plain value (no quotes), on its own line.
+const (
+	redOSPR  = `os-pr: ${{ github.event_name == 'push' && '["ubuntu-latest"]' || `
+	redMacOS = `macos: ${{ github.event_name == 'push' && 'never' || `
+)
 
 // readText is the file at the slash path rel from the root, each line ended by \n alone.
 func readText(t *testing.T, rel string) string {
@@ -194,17 +199,20 @@ func workflowProblems(workflow string) []string {
 	if err != nil {
 		bad = append(bad, fmt.Sprintf("%s: the push trigger: %v", testWorkflow, err))
 	}
-	var osLines []string
-	for _, l := range strings.Split(workflow, "\n") {
-		if s := strings.TrimSpace(l); strings.HasPrefix(s, "os:") {
-			osLines = append(osLines, s)
+	for _, want := range []string{redOSPR, redMacOS} {
+		key, _, _ := strings.Cut(want, ":")
+		var lines []string
+		for _, l := range strings.Split(workflow, "\n") {
+			if s := strings.TrimSpace(l); strings.HasPrefix(s, key+":") {
+				lines = append(lines, s)
+			}
 		}
-	}
-	switch {
-	case len(osLines) != 1:
-		bad = append(bad, fmt.Sprintf("%s holds %d os lines, not the matrix's one", testWorkflow, len(osLines)))
-	case !strings.HasPrefix(osLines[0], redLeg):
-		bad = append(bad, fmt.Sprintf("%s: the os line does not open with the red leg, %q: a red/ push runs the Linux leg alone, and spends no macOS runner", testWorkflow, redLeg))
+		switch {
+		case len(lines) != 1:
+			bad = append(bad, fmt.Sprintf("%s holds %d %s lines, not the call's one", testWorkflow, len(lines), key))
+		case !strings.HasPrefix(lines[0], want):
+			bad = append(bad, fmt.Sprintf("%s: the %s line does not open with the red leg, %q: a red/ push runs the Linux leg alone, and spends no macOS runner", testWorkflow, key, want))
+		}
 	}
 	return bad
 }
@@ -242,7 +250,7 @@ func hookProblems(hook string) []string {
 	if len(bad) != 0 {
 		return bad
 	}
-	if !(at[hookTierLine] < at[hookReadLine] && at[hookReadLine]+1 == at[hookRouteLine] && at[hookRouteLine] < at[hookSkipLine] && at[hookSkipLine] < at[hookTaskLine]) {
+	if at[hookTierLine] >= at[hookReadLine] || at[hookReadLine]+1 != at[hookRouteLine] || at[hookRouteLine] >= at[hookSkipLine] || at[hookSkipLine] >= at[hookTaskLine] {
 		bad = append(bad, fmt.Sprintf("%s: the routing lines are out of order (tier %d, read %d, route %d, skip %d, task %d): the tier starts red, the route is the loop's first line, before a deleted ref is skipped, and task runs after the loop", prePushHook, at[hookTierLine], at[hookReadLine], at[hookRouteLine], at[hookSkipLine], at[hookTaskLine]))
 	}
 	runs := 0
@@ -310,14 +318,16 @@ func TestTheRedTierIsThePushTierLessTheGoMembers(t *testing.T) {
 }
 
 // TestARedPushRunsTheTestsOnLinuxAlone holds test.yml to the red trigger: a push to red/** runs it, and
-// on the Linux leg alone. Each plant is red: the trigger on main alone, no red leg, and a red leg that
-// spends a macOS runner.
+// its call of go-lib.yml runs the Linux leg alone on a push. Each plant is red: the trigger on main alone,
+// no red leg, a red leg that adds a system, and macOS on a push or left to go-lib's default.
 func TestARedPushRunsTheTestsOnLinuxAlone(t *testing.T) {
 	t.Parallel()
 	holdsWithPlants(t, testWorkflow, workflowProblems, map[string]redPlant{
-		"main alone":      {"branches: [main, 'red/**']", "branches: [main]", "a push to red/** does not run the tests"},
-		"no red leg":      {`startsWith(github.ref, 'refs/heads/red/') && fromJSON('["ubuntu-latest"]') || `, "", "the os line does not open with the red leg"},
-		"a wider red leg": {`fromJSON('["ubuntu-latest"]')`, `fromJSON('["ubuntu-latest", "macos-latest"]')`, "the os line does not open with the red leg"},
+		"main alone":            {"branches: [main, 'red/**']", "branches: [main]", "a push to red/** does not run the tests"},
+		"no red leg":            {`github.event_name == 'push' && '["ubuntu-latest"]' || `, "", "the os-pr line does not open with the red leg"},
+		"a wider red leg":       {`'push' && '["ubuntu-latest"]'`, `'push' && '["ubuntu-latest", "windows-latest"]'`, "the os-pr line does not open with the red leg"},
+		"macOS on a push":       {`'push' && 'never'`, `'push' && 'always'`, "the macos line does not open with the red leg"},
+		"macOS left to default": {`github.event_name == 'push' && 'never' || `, "", "the macos line does not open with the red leg"},
 	})
 }
 
