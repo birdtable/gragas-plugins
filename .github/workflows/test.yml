@@ -1,5 +1,5 @@
 # The tests: birdtable/ci's go-lib.yml on every pull request and every push. The plugins member and its
-# plants are one of its extra checks (task ci-plugins). What each job of the call does: birdtable/ci
+# plants are two of its extra checks (task plugins and task plugins-plants, each a job of its own). What each job of the call does: birdtable/ci
 # docs/go-lib.md.
 # A push, to main or to a branch under red/, runs the Linux leg alone (Windows and macOS are the
 # nightly's and a pull request's, never a condition of a release); a pull request runs Linux and Windows,
@@ -33,7 +33,7 @@ jobs:
       api: false
       build-targets: '[]'
       # The plugins member and its plants, which hold every bundle: on every run, so no path leaves them out.
-      extra-checks: '[{"task": "ci-plugins", "timeout": 10, "paths": ["**"]}]'
+      extra-checks: '[{"task": "plugins", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}]'
 
   verdict:
     if: always()

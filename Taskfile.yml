@@ -256,14 +256,6 @@ tasks:
       - cmd: env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins-plants.sh
         timeout: 20m
 
-  # test.yml's extra check, on every run of the shared go-lib.yml: the member without the red/ switch, then
-  # its plants.
-  ci-plugins:
-    desc: The plugins member and its plants, as test.yml's extra check runs them
-    cmds:
-      - task: plugins
-      - task: plugins-plants
-
   release-plan:
     desc: "The step before a release tag, on the landed commit: task release-plan -- <name>/v<version> builds the bundle twice from the commit's tree with the commit's pins and prints the line the annotated tag's message carries (gate/release.sh)"
     cmds:

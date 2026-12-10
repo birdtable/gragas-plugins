@@ -11,11 +11,11 @@ import (
 )
 
 // testFile is the workflow every pull request and every push runs: it calls go-lib.yml, whose extra check
-// ci-plugins runs the plugins member.
+// plugins and plugins-plants are its extra checks, a job each.
 const testFile = ".github/workflows/test.yml"
 
-// pluginsCheck is the extra check's task in Taskfile.yml.
-const pluginsCheck = "ci-plugins"
+// pluginsChecks are the extra checks' tasks in Taskfile.yml, in the order test.yml lists them.
+var pluginsChecks = []string{"plugins", "plugins-plants"}
 
 // pluginsTaskLines is the one command of each member's task: the member without the red/ switch, with the
 // pinned Go and gragas, and its plants.
@@ -24,9 +24,9 @@ var pluginsTaskLines = map[string]string{
 	"plugins-plants": "env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins-plants.sh",
 }
 
-// TestTheSharedWorkflowRunsThePluginsMemberHard: test.yml's call names ci-plugins as an extra check that
-// every change runs, with the history its checkout needs; that task runs the plugins member without
-// PLUGINS_RED and then its plants; and tools.lock puts the pinned task runner on the job's PATH. So C6, C18
+// TestTheSharedWorkflowRunsThePluginsMemberHard: test.yml's call names plugins and plugins-plants as extra checks,
+// each a job of its own under the ten minutes an extra check may take, that every change runs, with the history
+// its checkout needs; the first runs the plugins member without PLUGINS_RED; and tools.lock puts the pinned task runner on the job's PATH. So C6, C18
 // and the rest are held to every bundle in the pull request's own checks. Risk: a bundle with no case or no
 // recording, red at the landing, green in the pull request. Planted failures: each is judged unsound.
 func TestTheSharedWorkflowRunsThePluginsMemberHard(t *testing.T) {
@@ -37,9 +37,10 @@ func TestTheSharedWorkflowRunsThePluginsMemberHard(t *testing.T) {
 	holdsCaller(t, testFile, extraCheckProblems, []callerPlant{
 		{"no extra check", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "extra-checks") }},
 		{"an empty list", checks(`[]`)},
-		{"another task", checks(`[{"task": "plugins-red", "timeout": 10, "paths": ["**"]}]`)},
-		{"some paths alone", checks(`[{"task": "ci-plugins", "timeout": 10, "paths": ["plugins/**"]}]`)},
-		{"a system that is not Linux", checks(`[{"task": "ci-plugins", "timeout": 10, "paths": ["**"], "systems": ["windows-latest"]}]`)},
+		{"another task", checks(`[{"task": "plugins-red", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}]`)},
+		{"the plants left out", checks(`[{"task": "plugins", "timeout": 10, "paths": ["**"]}]`)},
+		{"some paths alone", checks(`[{"task": "plugins", "timeout": 10, "paths": ["plugins/**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}]`)},
+		{"a system that is not Linux", checks(`[{"task": "plugins", "timeout": 10, "paths": ["**"], "systems": ["windows-latest"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}]`)},
 		{"a shallow checkout", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "fetch-depth") }},
 	})
 
@@ -49,10 +50,7 @@ func TestTheSharedWorkflowRunsThePluginsMemberHard(t *testing.T) {
 	}
 	for name, p := range map[string][2]string{
 		"the member with the red switch": {"env -u PLUGINS_RED GO_PIN={{.GO_PIN}}", "env PLUGINS_RED=1 GO_PIN={{.GO_PIN}}"},
-		"the member left out":            {"      - task: plugins\n      - task: plugins-plants\n", "      - task: plugins-plants\n"},
-		"the plants left out":            {"      - task: plugins\n      - task: plugins-plants\n", "      - task: plugins\n"},
 		"the member run and ignored":     {"sh gate/plugins.sh .\n        timeout: 20m\n\n  # The plugins member", "sh gate/plugins.sh . || true\n        timeout: 20m\n\n  # The plugins member"},
-		"a failure ignored":              {"      - task: plugins-plants\n", "      - task: plugins-plants\n        ignore_error: true\n"},
 	} {
 		if n := strings.Count(taskfile, p[0]); n != 1 {
 			t.Fatalf("plant %q: its text is in Taskfile.yml %d times, not once", name, n)
@@ -79,18 +77,22 @@ func extraCheckProblems(w callerWorkflow) []string {
 	}
 	s, _ := ci.With["extra-checks"].(string)
 	var entries []map[string]any
-	if err := json.Unmarshal([]byte(s), &entries); err != nil || len(entries) != 1 {
-		return append(out, fmt.Sprintf("extra-checks is %q, not the one entry of %s", s, pluginsCheck))
+	if err := json.Unmarshal([]byte(s), &entries); err != nil || len(entries) != len(pluginsChecks) {
+		return append(out, fmt.Sprintf("extra-checks is %q, not the entries of %v", s, pluginsChecks))
 	}
-	e := entries[0]
-	if e["task"] != pluginsCheck {
-		out = append(out, fmt.Sprintf("the extra check runs %v, not %s", e["task"], pluginsCheck))
-	}
-	if fmt.Sprint(e["paths"]) != "[**]" {
-		out = append(out, fmt.Sprintf("the extra check's paths are %v, not every path", e["paths"]))
-	}
-	if _, ok := e["systems"]; ok {
-		out = append(out, fmt.Sprint("the extra check names systems, not the Linux default: ", e["systems"]))
+	for i, e := range entries {
+		if e["task"] != pluginsChecks[i] {
+			out = append(out, fmt.Sprintf("extra check %d runs %v, not %s", i+1, e["task"], pluginsChecks[i]))
+		}
+		if fmt.Sprint(e["paths"]) != "[**]" {
+			out = append(out, fmt.Sprintf("the paths of %v are %v, not every path", e["task"], e["paths"]))
+		}
+		if fmt.Sprint(e["timeout"]) != "10" {
+			out = append(out, fmt.Sprintf("the timeout of %v is %v, not the ten minutes of its job", e["task"], e["timeout"]))
+		}
+		if _, ok := e["systems"]; ok {
+			out = append(out, fmt.Sprint("an extra check names systems, not the Linux default: ", e["systems"]))
+		}
 	}
 	return out
 }
@@ -117,15 +119,12 @@ func pluginsTaskProblems(text string) []string {
 		}
 		return got
 	}
-	if got := cmds(pluginsCheck, "task"); !slices.Equal(got, []string{"plugins", "plugins-plants"}) {
-		out = append(out, fmt.Sprintf("task %s runs %v, not plugins and then plugins-plants", pluginsCheck, got))
-	}
 	for name, want := range pluginsTaskLines {
 		if got := cmds(name, "cmd"); !slices.Equal(got, []string{want}) {
 			out = append(out, fmt.Sprintf("task %s runs %v, not %q", name, got, want))
 		}
 	}
-	for _, name := range []string{pluginsCheck, "plugins", "plugins-plants"} {
+	for _, name := range pluginsChecks {
 		for k := range f.Tasks[name] {
 			if k != "desc" && k != "cmds" {
 				out = append(out, fmt.Sprintf("task %s sets %s", name, k))
