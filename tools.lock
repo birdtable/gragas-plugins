@@ -1,0 +1,3 @@
+# The tools birdtable/ci's shared jobs put on PATH (its docs/setup-go-lib.md). The task runner is the one
+# an extra check of test.yml runs its task with, at gate/pins.conf's TASK_PIN.
+task build github.com/go-task/task/v3/cmd/task@v3.54.0

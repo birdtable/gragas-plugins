@@ -1,105 +1,148 @@
 package workflows
 
 import (
+	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 )
 
-// testFile is the workflow every pull request and every push runs: it calls go-lib.yml for the tests, and
-// runs the plugins member as a job of its own.
+// testFile is the workflow every pull request and every push runs: it calls go-lib.yml, whose extra check
+// ci-plugins runs the plugins member.
 const testFile = ".github/workflows/test.yml"
 
-// The plugins member's two lines in the plugins job's script.
-const (
-	pluginsMemberLine = `env -u PLUGINS_RED GO_PIN="$go_pin" GRAGAS_PIN="$gragas_pin" sh gate/plugins.sh .`
-	pluginsPlantsLine = `env GO_PIN="$go_pin" GRAGAS_PIN="$gragas_pin" sh gate/plugins-plants.sh`
-)
+// pluginsCheck is the extra check's task in Taskfile.yml.
+const pluginsCheck = "ci-plugins"
 
-// TestThePullRequestRunsThePluginsMemberHard: test.yml has a plugins job that runs on a pull request and
-// runs gate/plugins.sh with the pinned Go and gragas and without PLUGINS_RED, so C6, C18 and the rest are
-// held to every bundle in the pull request's own checks, whatever branch it comes from and whether or not
-// its head went through a hard pre-push. The job may not be made to pass whatever the member says
-// (continue-on-error), may not be skipped on a pull request, and may not set the switch that relaxes the
-// member on a red/ push, in its own env or its steps'. Risk: a bundle with no case or no recording, red at
-// the landing, green in the pull request. Planted failures: each is judged unsound. The plants change the
-// parsed job, so they hold whatever the file's layout.
-func TestThePullRequestRunsThePluginsMemberHard(t *testing.T) {
-	t.Parallel()
-	run := func(old, repl string) func(*testing.T, *callerWorkflow) {
-		return func(t *testing.T, w *callerWorkflow) { replaceRun(t, job(t, w, "plugins"), old, repl) }
-	}
-	holdsCaller(t, testFile, testPluginsProblems, []callerPlant{
-		{"the job runs on a push alone", func(t *testing.T, w *callerWorkflow) {
-			job(t, w, "plugins").If = "${{ github.event_name == 'push' }}"
-		}},
-		{"the job is left out", func(t *testing.T, w *callerWorkflow) {
-			w.Jobs["plugins-moved"] = job(t, w, "plugins")
-			delete(w.Jobs, "plugins")
-		}},
-		{"the member runs with the red switch", run(`env -u PLUGINS_RED GO_PIN="$go_pin"`, `env PLUGINS_RED=1 GO_PIN="$go_pin"`)},
-		{"the member is run with the switch left to the caller", run(`env -u PLUGINS_RED GO_PIN="$go_pin"`, `env GO_PIN="$go_pin"`)},
-		{"the job sets the switch", func(t *testing.T, w *callerWorkflow) {
-			job(t, w, "plugins").Env = map[string]any{"PLUGINS_RED": 1}
-		}},
-		{"a step sets the switch", func(t *testing.T, w *callerWorkflow) {
-			j := job(t, w, "plugins")
-			j.Steps[step(t, j, "gate/plugins.sh")].Env = map[string]any{"PLUGINS_RED": 1}
-		}},
-		{"the job passes whatever the member says", func(t *testing.T, w *callerWorkflow) { job(t, w, "plugins").COE = true }},
-		{"the checkout keeps its credential", func(t *testing.T, w *callerWorkflow) {
-			j := job(t, w, "plugins")
-			j.Steps[step(t, j, "actions/checkout@")].With["persist-credentials"] = true
-		}},
-		{"the member is followed by || true", run(`sh gate/plugins.sh .`+"\n", `sh gate/plugins.sh . || true`+"\n")},
-		{"the member runs the red member", run(`sh gate/plugins.sh .`+"\n", `sh gate/plugins.sh . ; task plugins-red`+"\n")},
-		{"the plants are not run", run(pluginsPlantsLine, `true`)},
-		{"the plants are run and ignored", run(`sh gate/plugins-plants.sh`+"\n", `sh gate/plugins-plants.sh || true`+"\n")},
-		{"the plants run with the red switch", run(pluginsPlantsLine, `env PLUGINS_RED=1 GO_PIN="$go_pin" GRAGAS_PIN="$gragas_pin" sh gate/plugins-plants.sh`)},
-		{"the member runs on the unpinned go", run(`GO_PIN="$go_pin" GRAGAS_PIN="$gragas_pin" sh gate/plugins.sh .`, `GO_PIN=go1.20 GRAGAS_PIN="$gragas_pin" sh gate/plugins.sh .`)},
-	})
+// pluginsTaskLines is the one command of each member's task: the member without the red/ switch, with the
+// pinned Go and gragas, and its plants.
+var pluginsTaskLines = map[string]string{
+	"plugins":        "env -u PLUGINS_RED GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .",
+	"plugins-plants": "env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins-plants.sh",
 }
 
-// testPluginsProblems is what is wrong with the plugins job of test.yml.
-func testPluginsProblems(w callerWorkflow) []string {
-	j, ok := w.Jobs["plugins"]
+// TestTheSharedWorkflowRunsThePluginsMemberHard: test.yml's call names ci-plugins as an extra check that
+// every change runs, with the history its checkout needs; that task runs the plugins member without
+// PLUGINS_RED and then its plants; and tools.lock puts the pinned task runner on the job's PATH. So C6, C18
+// and the rest are held to every bundle in the pull request's own checks. Risk: a bundle with no case or no
+// recording, red at the landing, green in the pull request. Planted failures: each is judged unsound.
+func TestTheSharedWorkflowRunsThePluginsMemberHard(t *testing.T) {
+	t.Parallel()
+	checks := func(v string) func(*testing.T, *callerWorkflow) {
+		return func(t *testing.T, w *callerWorkflow) { job(t, w, "ci").With["extra-checks"] = v }
+	}
+	holdsCaller(t, testFile, extraCheckProblems, []callerPlant{
+		{"no extra check", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "extra-checks") }},
+		{"an empty list", checks(`[]`)},
+		{"another task", checks(`[{"task": "plugins-red", "timeout": 10, "paths": ["**"]}]`)},
+		{"some paths alone", checks(`[{"task": "ci-plugins", "timeout": 10, "paths": ["plugins/**"]}]`)},
+		{"a system that is not Linux", checks(`[{"task": "ci-plugins", "timeout": 10, "paths": ["**"], "systems": ["windows-latest"]}]`)},
+		{"a shallow checkout", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "fetch-depth") }},
+	})
+
+	taskfile, lock, pin := read(t, "Taskfile.yml"), read(t, "tools.lock"), pinOf(t, "TASK_PIN")
+	if p := pluginsTaskProblems(taskfile); len(p) != 0 {
+		t.Fatalf("Taskfile.yml: %s", strings.Join(p, "; "))
+	}
+	for name, p := range map[string][2]string{
+		"the member with the red switch": {"env -u PLUGINS_RED GO_PIN={{.GO_PIN}}", "env PLUGINS_RED=1 GO_PIN={{.GO_PIN}}"},
+		"the member left out":            {"      - task: plugins\n      - task: plugins-plants\n", "      - task: plugins-plants\n"},
+		"the plants left out":            {"      - task: plugins\n      - task: plugins-plants\n", "      - task: plugins\n"},
+		"the member run and ignored":     {"sh gate/plugins.sh .\n        timeout: 20m\n\n  # The plugins member", "sh gate/plugins.sh . || true\n        timeout: 20m\n\n  # The plugins member"},
+		"a failure ignored":              {"      - task: plugins-plants\n", "      - task: plugins-plants\n        ignore_error: true\n"},
+	} {
+		if n := strings.Count(taskfile, p[0]); n != 1 {
+			t.Fatalf("plant %q: its text is in Taskfile.yml %d times, not once", name, n)
+		}
+		if len(pluginsTaskProblems(strings.Replace(taskfile, p[0], p[1], 1))) == 0 {
+			t.Errorf("plant %q: Taskfile.yml judged sound", name)
+		}
+	}
+	line := "task build github.com/go-task/task/v3/cmd/task@" + pin
+	if !slices.Contains(strings.Split(strings.ReplaceAll(lock, "\r\n", "\n"), "\n"), line) {
+		t.Errorf("tools.lock has no line %q: the extra check has no task runner, or not the pinned one", line)
+	}
+}
+
+// extraCheckProblems is what is wrong with the extra check test.yml's call names.
+func extraCheckProblems(w callerWorkflow) []string {
+	ci, ok := w.Jobs["ci"]
 	if !ok {
-		return []string{"test.yml has no plugins job"}
+		return []string{"test.yml has no ci job"}
 	}
 	var out []string
-	if strings.ReplaceAll(j.If, " ", "") != "${{github.event_name=='pull_request'}}" {
-		out = append(out, "the plugins job's if is "+j.If+", not a pull request alone")
+	if fmt.Sprint(ci.With["fetch-depth"]) != "0" {
+		out = append(out, "the ci job's fetch-depth is not 0: the plugins member reads the history")
 	}
-	if j.COE != nil {
-		out = append(out, fmt.Sprint("the plugins job sets continue-on-error: ", j.COE))
+	s, _ := ci.With["extra-checks"].(string)
+	var entries []map[string]any
+	if err := json.Unmarshal([]byte(s), &entries); err != nil || len(entries) != 1 {
+		return append(out, fmt.Sprintf("extra-checks is %q, not the one entry of %s", s, pluginsCheck))
 	}
-	if len(j.Env) != 0 {
-		out = append(out, fmt.Sprint("the plugins job sets an env of its own: ", j.Env))
+	e := entries[0]
+	if e["task"] != pluginsCheck {
+		out = append(out, fmt.Sprintf("the extra check runs %v, not %s", e["task"], pluginsCheck))
 	}
-	run := ""
-	for _, s := range j.Steps {
-		if len(s.Env) != 0 {
-			out = append(out, fmt.Sprint("job plugins step ", s.Name, " sets an env: ", s.Env))
+	if fmt.Sprint(e["paths"]) != "[**]" {
+		out = append(out, fmt.Sprintf("the extra check's paths are %v, not every path", e["paths"]))
+	}
+	if _, ok := e["systems"]; ok {
+		out = append(out, fmt.Sprint("the extra check names systems, not the Linux default: ", e["systems"]))
+	}
+	return out
+}
+
+// pluginsTaskProblems is what is wrong with the Taskfile's tasks the extra check runs.
+func pluginsTaskProblems(text string) []string {
+	var f struct {
+		Tasks map[string]map[string]any `yaml:"tasks"`
+	}
+	if err := yaml.Unmarshal([]byte(text), &f); err != nil {
+		return []string{err.Error()}
+	}
+	var out []string
+	cmds := func(name, key string) []string {
+		var got []string
+		list, _ := f.Tasks[name]["cmds"].([]any)
+		for _, c := range list {
+			m, ok := c.(map[string]any)
+			if !ok || m["ignore_error"] != nil {
+				out = append(out, fmt.Sprintf("task %s has a command in another shape: %v", name, c))
+				continue
+			}
+			got = append(got, fmt.Sprint(m[key]))
 		}
-		if strings.HasPrefix(s.Uses, "actions/checkout@") && s.With["persist-credentials"] != false {
-			out = append(out, "job plugins' checkout keeps its credential")
-		}
-		run += s.Run
+		return got
 	}
-	for _, want := range []string{
-		`go_pin=$(sh gate/read-pins.sh GOTOOLCHAIN)`,
-		`gragas_pin=$(sh gate/read-pins.sh GRAGAS_PIN)`,
-		"\n" + pluginsMemberLine + "\n",
-		"\n" + pluginsPlantsLine + "\n",
-	} {
-		if !strings.Contains("\n"+run, want) {
-			out = append(out, fmt.Sprintf("the plugins job does not run %q", strings.TrimSpace(want)))
+	if got := cmds(pluginsCheck, "task"); !slices.Equal(got, []string{"plugins", "plugins-plants"}) {
+		out = append(out, fmt.Sprintf("task %s runs %v, not plugins and then plugins-plants", pluginsCheck, got))
+	}
+	for name, want := range pluginsTaskLines {
+		if got := cmds(name, "cmd"); !slices.Equal(got, []string{want}) {
+			out = append(out, fmt.Sprintf("task %s runs %v, not %q", name, got, want))
 		}
 	}
-	for _, bad := range []string{"PLUGINS_RED=", "||", "plugins-red", "continue-on-error", "set +e"} {
-		if strings.Contains(run, bad) {
-			out = append(out, fmt.Sprintf("the plugins job's script holds %q", bad))
+	for _, name := range []string{pluginsCheck, "plugins", "plugins-plants"} {
+		for k := range f.Tasks[name] {
+			if k != "desc" && k != "cmds" {
+				out = append(out, fmt.Sprintf("task %s sets %s", name, k))
+			}
 		}
 	}
 	return out
+}
+
+// pinOf is the value of a pin of gate/pins.conf.
+func pinOf(t *testing.T, name string) string {
+	t.Helper()
+	for _, l := range strings.Split(strings.ReplaceAll(read(t, "gate/pins.conf"), "\r\n", "\n"), "\n") {
+		if v, ok := strings.CutPrefix(l, name+"="); ok {
+			return v
+		}
+	}
+	t.Fatalf("gate/pins.conf has no %s", name)
+	return ""
 }
