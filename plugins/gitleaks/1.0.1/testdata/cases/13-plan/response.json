@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "gitleaks reads one config, and more.toml is a second beside .gitleaks.toml",
+    "path": "/config/1/path"
+  }
+}

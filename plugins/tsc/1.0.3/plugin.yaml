@@ -25,4 +25,4 @@ programs:
     manifest: node_modules/typescript/package.json
     script_at: /bin/tsc
     interpreter: node
-wasm: sha256:65ca1d9d0869489065a3f2ae582e749973b01a7d44a31ba49d8b484bcf4c3e5e
+wasm: sha256:ffdb289e8cdf773516abe70055cecadcea12026a3e94c1e9e2823e986dbb4263

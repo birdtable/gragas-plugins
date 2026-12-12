@@ -1,0 +1,19 @@
+{
+  "contract": 1,
+  "features": [],
+  "op": "entries",
+  "body": {
+    "tool_version": "0.71.1",
+    "scratch": "/scratch",
+    "config": [],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "read",
+        "files": []
+      }
+    ],
+    "target": "config"
+  }
+}
