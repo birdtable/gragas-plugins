@@ -30,4 +30,4 @@ programs:
     versions: ">=2.15.0 <3.0.0"
     version_argv: [--version]
     path: .tools/bin/golangci-lint
-wasm: sha256:4a5c35ed7ade2823b5ac2de9b475fc9e1d8812cf477d8c1e9d5e314ff9c89768
+wasm: sha256:5b69e8b7dd22eeda6a86587e6e76ddec417a4d8c622bffa101d5c303f007750f
