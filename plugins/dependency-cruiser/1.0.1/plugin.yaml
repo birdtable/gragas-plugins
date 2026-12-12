@@ -28,4 +28,4 @@ programs:
     manifest: node_modules/dependency-cruiser/package.json
     script_at: /bin/depcruise
     interpreter: node
-wasm: sha256:86cd4be662cf1ce78a96b8a786e289caf36deb3f053977848167766694f132c2
+wasm: sha256:b0f5f0afb0e8d4af14480e00d6bc886f27ca9418cb520e528b8589d4a980a7d4
