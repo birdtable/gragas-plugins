@@ -26,4 +26,4 @@ programs:
     versions: ">=0.51.0 <0.52.0"
     version_argv: [--version]
     path: .tools/bin/ast-grep
-wasm: sha256:5071a4dca0e3412b7574bb8b9f6681052e571419b6e10f797cc221611b13a687
+wasm: sha256:d6a4397d32bc35b63c7f097aa5d162d2d11951923194e4ef6bc5353363d1c264

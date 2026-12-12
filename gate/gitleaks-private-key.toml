@@ -1,5 +1,5 @@
 # The secret scan's second pass (gate/secrets.sh): gitleaks' private-key rule alone,
-# with no allow-list. The first pass, gate/gitleaks.toml, extends gitleaks' default rules, and gitleaks 8.30.1
+# with no allow-list. The first pass, gate/secrets.toml, extends gitleaks' default rules, and gitleaks 8.30.1
 # appends the default config's global allow-list (go.sum, go.mod, go.work, .svg, .png, .pdf, .bin, fonts, the lock
 # files, vendor/, any path holding gitleaks.toml) to every config that extends them, with no key that drops it
 # (config/config.go:487). This config extends nothing, so no path and no file type is exempt from it. The rule is

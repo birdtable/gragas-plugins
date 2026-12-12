@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "conftest.toml is not TOML, so Conftest would not read it: toml: array is incomplete",
+    "path": "/config/0/data/text"
+  }
+}

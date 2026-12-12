@@ -1,3 +1,3 @@
 module github.com/birdtable/gragas-plugins/gate/hooks
 
-go 1.27.4
+go 1.27.5
