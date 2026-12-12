@@ -1,0 +1,1 @@
+{"ok":{"entries":[{"key":"main.deny_no_latest","on":true,"severity":"error"},{"key":"main.violation","on":true,"severity":"error"},{"key":"main.warn_no_owner","on":true,"severity":"warning"}]}}

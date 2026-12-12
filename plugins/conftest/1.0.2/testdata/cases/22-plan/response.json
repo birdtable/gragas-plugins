@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "conftest.toml sets policy twice, in two cases: Conftest reads keys in lower case and would keep only one",
+    "path": "/config/0/data/text"
+  }
+}
