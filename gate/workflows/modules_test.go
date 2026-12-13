@@ -87,3 +87,36 @@ func TestEveryModuleOfTheTreeIsListedWhereAGlobIsNotTaken(t *testing.T) {
 		t.Errorf("a listed module the tree lacks: got %v, want one problem naming %s", p, tree[0])
 	}
 }
+
+// readmeProblems names each plugin folder of the tree (a plugins/<name> with a go.mod) that holds no README.md.
+func readmeProblems(fsys fs.FS) []string {
+	var out []string
+	for _, m := range treeModules(fsys) {
+		if !strings.HasPrefix(m, "plugins/") {
+			continue
+		}
+		if _, err := fs.Stat(fsys, m+"/README.md"); err != nil {
+			out = append(out, m+" has no README.md")
+		}
+	}
+	return out
+}
+
+// TestEveryPluginHasOneReadme: each plugin folder found by its go.mod holds a README.md, so a plugin added to the tree
+// names itself red until it says what is particular to it. Risk: a plugin whose page is missing, or kept in
+// plugins/README.md. Planted failure: a fixture plugin with a go.mod and no README.md is judged unsound, naming it.
+func TestEveryPluginHasOneReadme(t *testing.T) {
+	t.Parallel()
+	if p := readmeProblems(os.DirFS(root)); len(p) != 0 {
+		t.Errorf("%s", strings.Join(p, "; "))
+	}
+	plant := fstest.MapFS{
+		"plugins/fixture/go.mod":  {Data: []byte("module fixture\n")},
+		"plugins/other/go.mod":    {Data: []byte("module other\n")},
+		"plugins/other/README.md": {Data: []byte("# other\n")},
+	}
+	p := readmeProblems(plant)
+	if len(p) != 1 || !strings.Contains(p[0], "plugins/fixture") {
+		t.Errorf("a fixture plugin with no README.md: got %v, want one problem naming plugins/fixture", p)
+	}
+}
