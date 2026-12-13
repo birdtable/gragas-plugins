@@ -1,4 +1,4 @@
-// Command tsc is the TypeScript compiler plugin of plugin contract 1: tsc's adapter, a flat list of compiler options,
+// Command tsc is the TypeScript compiler plugin of plugin contract 2: tsc's adapter, a flat list of compiler options,
 // served by the SDK's declarative package. Built for wasip1 it is plugins/tsc/<version>/plugin.wasm.
 package main
 
