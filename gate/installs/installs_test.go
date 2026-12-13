@@ -31,6 +31,14 @@ const window = 7 * 24 * time.Hour
 // a released bundle never changes, and the next version of each pins. The list only shrinks: a bundle is never added.
 var floating = []string{}
 
+// peerWaived are the manifests whose npm install carries --legacy-peer-deps, each with its reason. The flag waives npm's
+// peer check for the whole install, so it is held to this list and refused anywhere else: a released bundle stays on it,
+// and a new entry is a change to this gate file, which gate review reads.
+var peerWaived = map[string]string{
+	"plugins/eslint/2.0.1/plugin.yaml": "eslint-plugin-react 7.37.5 declares no eslint 10 (its peer range stops at ^9.7) and has no later release",
+	"plugins/eslint/adapter.yaml":      "the adapter embedded in eslint 2.0.1, which installs what that bundle installs",
+}
+
 var (
 	npmPackage = regexp.MustCompile(`^((?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*)@((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))$`)
 	goModule   = regexp.MustCompile(`^[a-z0-9][a-z0-9.\-_~/]*@v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$`)
@@ -143,7 +151,7 @@ func rows(fsys fs.FS, today time.Time) ([]row, []string) {
 // words says what is wrong with one install, at where, for the plugin name: an npm install names each package at the
 // release its row holds, with --save-exact unless it installs globally, and a go install names each module at an
 // exact tag. used gets each row the install names.
-func words(where, name string, install []string, table []row, used map[int]bool) []string {
+func words(where, name string, install []string, table []row, used map[int]bool, peerWaived map[string]string) []string {
 	if len(install) < 3 {
 		return []string{fmt.Sprintf("%s: the install %q names no package", where, install)}
 	}
@@ -159,8 +167,10 @@ func words(where, name string, install []string, table []row, used map[int]bool)
 				exact = true
 			case w == "--save-dev" || w == "-D":
 			case w == "--legacy-peer-deps":
-				// Waives npm's peer check for the whole install. Only a bundle whose PR states the waiver and why
-				// carries it (eslint 2.0.1: eslint-plugin-react declares no eslint 10).
+				// Waives npm's peer check for the whole install, so only a manifest on peerWaived carries it.
+				if _, ok := peerWaived[where]; !ok {
+					bad = append(bad, fmt.Sprintf("%s: the install passes --legacy-peer-deps, which waives npm's peer check for the whole install and is held to the named manifests of peerWaived", where))
+				}
 			case strings.HasPrefix(w, "-"):
 				bad = append(bad, fmt.Sprintf("%s: the install passes %q, a flag this check does not allow (only -g, --save-dev, --save-exact and --legacy-peer-deps)", where, w))
 			default:
@@ -225,7 +235,7 @@ func newer(a, b string) bool {
 
 // check says what is wrong with the install words of the tree fsys: each bundle's, each adapter's, and the rows and
 // the floating list they are held to. Nothing is wrong when it says nothing.
-func check(fsys fs.FS, floating []string, today time.Time) []string {
+func check(fsys fs.FS, floating []string, peerWaived map[string]string, today time.Time) []string {
 	rel, err := released(fsys)
 	if err != nil {
 		return []string{fmt.Sprintf("RELEASES: %v", err)}
@@ -263,7 +273,7 @@ func check(fsys fs.FS, floating []string, today time.Time) []string {
 		if slices.Contains(floating, key) || len(install) == 0 {
 			continue
 		}
-		bad = append(bad, words(m, name, install, table, used)...)
+		bad = append(bad, words(m, name, install, table, used, peerWaived)...)
 	}
 	for _, key := range floating {
 		name, version, _ := strings.Cut(key, "/")
@@ -294,7 +304,7 @@ func check(fsys fs.FS, floating []string, today time.Time) []string {
 			continue
 		}
 		if len(install) > 0 {
-			bad = append(bad, words(a, name, install, table, used)...)
+			bad = append(bad, words(a, name, install, table, used, peerWaived)...)
 		}
 	}
 	for i, r := range table {
@@ -309,7 +319,7 @@ func check(fsys fs.FS, floating []string, today time.Time) []string {
 // TestInstallsArePinned: every bundle that is not a released floating one, and every plugin's embedded adapter,
 // installs each package at one exact release, as plugins/installs.yaml holds it, past the release-age window.
 func TestInstallsArePinned(t *testing.T) {
-	if bad := check(os.DirFS(root), floating, time.Now().UTC()); len(bad) > 0 {
+	if bad := check(os.DirFS(root), floating, peerWaived, time.Now().UTC()); len(bad) > 0 {
 		t.Fatalf("the install words are not pinned:\n%s", strings.Join(bad, "\n"))
 	}
 }
@@ -350,7 +360,7 @@ func edit(t *testing.T, f, from, to string) fstest.MapFS {
 }
 
 func TestTheCleanTreePasses(t *testing.T) {
-	if bad := check(clean(), cleanFloating, cleanToday); len(bad) > 0 {
+	if bad := check(clean(), cleanFloating, nil, cleanToday); len(bad) > 0 {
 		t.Fatalf("the clean tree is refused:\n%s", strings.Join(bad, "\n"))
 	}
 }
@@ -390,6 +400,9 @@ func TestEachPlantIsRefused(t *testing.T) {
 		{"a go flag beyond -ldflags and -tags", func(t *testing.T) fstest.MapFS {
 			return edit(t, golang, "[go, install, ", "[go, install, -modfile=other.mod, ")
 		}, `passes "-modfile=other.mod", a flag this check does not allow`},
+		{"--legacy-peer-deps on a manifest peerWaived does not name", func(t *testing.T) fstest.MapFS {
+			return edit(t, bundle, "--save-dev, ", "--save-dev, --legacy-peer-deps, ")
+		}, "plugins/eslint/1.0.3/plugin.yaml: the install passes --legacy-peer-deps, which waives npm's peer check for the whole install and is held to the named manifests of peerWaived"},
 		{"an npm install of no package", func(t *testing.T) fstest.MapFS { return edit(t, bundle, `, eslint@10.16.0, "@eslint/js@10.0.1"]`, "]") }, "names no package"},
 		{"a go install of no module", func(t *testing.T) fstest.MapFS {
 			return edit(t, golang, ", github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0]", ", -tags=netgo]")
@@ -442,7 +455,7 @@ func TestEachPlantIsRefused(t *testing.T) {
 	}
 	for _, p := range plants {
 		t.Run(p.name, func(t *testing.T) {
-			bad := check(p.tree(t), cleanFloating, cleanToday)
+			bad := check(p.tree(t), cleanFloating, nil, cleanToday)
 			if !slices.ContainsFunc(bad, func(s string) bool { return strings.Contains(s, p.want) }) {
 				t.Fatalf("want a refusal holding %q, got:\n%s", p.want, strings.Join(bad, "\n"))
 			}
@@ -450,9 +463,24 @@ func TestEachPlantIsRefused(t *testing.T) {
 	}
 }
 
+// TestPeerWaiverHoldsOnItsListedManifests: the flag passes on the manifests peerWaived names, the bundle and its adapter,
+// and is refused on the same bundle once the list does not name it.
+func TestPeerWaiverHoldsOnItsListedManifests(t *testing.T) {
+	tree := edit(t, "plugins/eslint/1.0.3/plugin.yaml", "--save-dev, ", "--save-dev, --legacy-peer-deps, ")
+	adapter := string(tree["plugins/eslint/adapter.yaml"].Data)
+	tree["plugins/eslint/adapter.yaml"] = &fstest.MapFile{Data: []byte(strings.Replace(adapter, "      - --save-dev\n", "      - --save-dev\n      - --legacy-peer-deps\n", 1))}
+	listed := map[string]string{"plugins/eslint/1.0.3/plugin.yaml": "test", "plugins/eslint/adapter.yaml": "test"}
+	if bad := check(tree, cleanFloating, listed, cleanToday); len(bad) > 0 {
+		t.Fatalf("the listed manifests are refused:\n%s", strings.Join(bad, "\n"))
+	}
+	if bad := check(tree, cleanFloating, nil, cleanToday); len(bad) != 2 {
+		t.Fatalf("want the bundle and the adapter each refused with the list empty, got:\n%s", strings.Join(bad, "\n"))
+	}
+}
+
 // TestANewFloatingBundleIsRefused: a new bundle that floats is refused, since the floating list names it not.
 func TestAFloatingEntryWithNoBundleIsRefused(t *testing.T) {
-	bad := check(clean(), append([]string{"eslint/0.9.9"}, cleanFloating...), cleanToday)
+	bad := check(clean(), append([]string{"eslint/0.9.9"}, cleanFloating...), nil, cleanToday)
 	if !slices.Contains(bad, "floating names eslint/0.9.9, which has no plugin.yaml: drop it from the list") {
 		t.Fatalf("a floating entry with no bundle passes:\n%s", strings.Join(bad, "\n"))
 	}
@@ -461,7 +489,7 @@ func TestAFloatingEntryWithNoBundleIsRefused(t *testing.T) {
 func TestANewFloatingBundleIsRefused(t *testing.T) {
 	tree := clean()
 	tree["plugins/eslint/1.0.4/plugin.yaml"] = &fstest.MapFile{Data: []byte("wiring:\n  install: [npm, install, --save-dev, eslint@latest]\n")}
-	bad := check(tree, cleanFloating, cleanToday)
+	bad := check(tree, cleanFloating, nil, cleanToday)
 	if !slices.ContainsFunc(bad, func(s string) bool {
 		return strings.HasPrefix(s, "plugins/eslint/1.0.4/plugin.yaml: ") && strings.Contains(s, `"eslint@latest"`)
 	}) {

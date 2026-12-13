@@ -45,6 +45,13 @@ packages:
     licence: MIT
     source: https://www.npmjs.com/package/typescript-eslint/v/8.74.0
   - plugin: eslint
+    package: typescript
+    version: 6.0.3
+    released: "2026-04-16"
+    clear: "2026-04-23"
+    licence: Apache-2.0
+    source: https://www.npmjs.com/package/typescript/v/6.0.3
+  - plugin: eslint
     package: eslint-plugin-jsx-a11y-x
     version: 0.2.1
     released: "2026-12-02"
