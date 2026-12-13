@@ -146,7 +146,7 @@ done
 # clean-wasm: the clean control's module, built through gate/build-wasm.sh from two folders of different names, gives
 # one digest, and the file holds nothing of the folder it was built in. The folder name is a made-up word (never a
 # word of the names list), so a build that writes its directory into the file holds the word in its bytes.
-word="quillfeatherwren"
+word="mzpkqvtxrhbwdlfs"
 for side in a b; do
   mkdir -p "$tmp/clean-wasm-$side/$word-$side/fixture"
   for n in go.mod go.sum main.go; do cp "gate/testdata/plugins/clean-control/plugins/fixture/$n.txt" "$tmp/clean-wasm-$side/$word-$side/fixture/$n"; done
