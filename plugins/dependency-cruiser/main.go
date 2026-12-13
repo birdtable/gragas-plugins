@@ -1,4 +1,4 @@
-// Command dependency-cruiser is the dependency-cruiser plugin of plugin contract 1: the adapter of its forbidden rules,
+// Command dependency-cruiser is the dependency-cruiser plugin of plugin contract 2: the adapter of its forbidden rules,
 // served by the SDK's declarative package. Built for wasip1 it is plugins/dependency-cruiser/<version>/plugin.wasm.
 package main
 

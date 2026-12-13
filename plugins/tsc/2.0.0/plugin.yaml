@@ -1,0 +1,35 @@
+contract: 2
+needs: []
+name: tsc
+version: 2.0.0
+tool: tsc
+tool_versions: ">=6.0.3 <7.0.0"
+targets: [source]
+provides: [plan, entries, findings, rank, preset]
+extends: true
+warning: false
+preset:
+  path: tsconfig.json
+  inputs: []
+  mark: true
+wiring:
+  import:
+    at: /extends
+    form: string
+    target: "{build}/presets/tsc/tsconfig.json"
+  install: [npm, install, --save-dev, --save-exact, typescript@6.0.3]
+resolve_from: node_modules
+locate:
+  manifest: package.json
+  name: /name
+  version: /version
+programs:
+  - id: tsc
+    versions: ">=6.0.3 <7.0.0"
+    version_argv: [--version]
+    manifest: node_modules/typescript/package.json
+    script_at: /bin/tsc
+    interpreter: node
+waive:
+  comment: "// @ts-expect-error gragas waiver {waiver}"
+wasm: sha256:dd0edfcfecc20e3ec6bdaaf7dab5b85f1fe5dcfba3a29a627a59b961018c2cc5

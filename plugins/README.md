@@ -1,6 +1,6 @@
 # plugins
 
-The plugins of plugin contract 1. Each is a Go module (`plugins/<tool>`); a bundle is `plugins/<tool>/<version>/`:
+The plugins of plugin contract 2. Each is a Go module (`plugins/<tool>`); a bundle is `plugins/<tool>/<version>/`:
 
     plugin.yaml          the manifest, with the digest of plugin.wasm
     plugin.wasm          the module, built for wasip1
@@ -15,6 +15,9 @@ Rebuild the module, then write its digest into `plugin.yaml` (`TestManifestDiges
 
 The digests in the manifests come from go1.27.5, the pin of `gate/pins.conf`; a build under another Go gives another digest.
 Build with the pin (`GOTOOLCHAIN=go1.27.5`).
+
+Every module requires the SDK at v0.8.0, the first with contract 2, and the module version is in the wasm's bytes:
+a bundle is rebuilt, and its digest rewritten, whenever its SDK pin moves. A contract 1 bundle is not kept.
 
 The ESLint plugin wraps the SDK's plan: the config round runs `--print-config` on the plugin's own `probe.js` at the
 sandboxed level, since an ESLint config is code.

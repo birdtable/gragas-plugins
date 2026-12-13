@@ -14,7 +14,7 @@
 # refuses exits 1 and prints nothing on stdout, which is not a run.
 format: 3
 tool: dependency-cruiser
-version: 1.0.0
+version: 2.0.0
 tool_versions: ">=18.7.2 <19.0.0"
 targets: [source]
 extends: true

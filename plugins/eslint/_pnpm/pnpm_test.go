@@ -40,9 +40,9 @@ func pnpm(t *testing.T, dir, home string, args ...string) (int, string) {
 // fails the bad one with the rule of the registered plugin. The control is the same project with the preset's
 // registration taken out: ESLint cannot find the plugin.
 func TestPresetRunsUnderPnpmIsolated(t *testing.T) {
-	// The preset is the text of case 19 of the 1.1.0 bundle: `gragas plugin test` holds that file to the plugin's own
+	// The preset is the text of case 19 of the 2.0.0 bundle: `gragas plugin test` holds that file to the plugin's own
 	// answer to the case's request (C10), so it is what the plugin writes.
-	answer, err := os.ReadFile(filepath.Join("..", "1.1.0", "testdata", "cases", "19-preset", "response.json"))
+	answer, err := os.ReadFile(filepath.Join("..", "2.0.0", "testdata", "cases", "19-preset", "response.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

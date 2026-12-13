@@ -185,18 +185,18 @@ tasks:
   # SECRETS_DIR is the folder the scan reads, "." here; secrets-plants names a throwaway repository.
   #
   # Both members run gate/secrets.sh, the one place the command line is written: it names the config,
-  # gate/gitleaks.toml, by absolute path ({{.ROOT_DIR}}), so a tree never supplies one, and it is red on a tracked
+  # gate/leaks-plugins.toml, by absolute path ({{.ROOT_DIR}}), so a tree never supplies one, and it is red on a tracked
   # .gitleaks.toml or .gitleaksignore (gate/secrets-refuse.sh). There is no .gitleaksignore here.
   secrets-staged:
-    desc: gitleaks over the staged change, under gate/gitleaks.toml
+    desc: gitleaks over the staged change, under gate/leaks-plugins.toml
     cmds:
-      - cmd: env GITLEAKS='{{.GO_RUN}} github.com/zricethezav/gitleaks/v8@{{.GITLEAKS_PIN}}' sh gate/secrets.sh staged '{{.SECRETS_DIR}}' '{{.ROOT_DIR}}/gate/gitleaks.toml' '{{.ROOT_DIR}}/gate/gitleaks-private-key.toml'
+      - cmd: env GITLEAKS='{{.GO_RUN}} github.com/zricethezav/gitleaks/v8@{{.GITLEAKS_PIN}}' sh gate/secrets.sh staged '{{.SECRETS_DIR}}' '{{.ROOT_DIR}}/gate/leaks-plugins.toml' '{{.ROOT_DIR}}/gate/gitleaks-private-key.toml'
         timeout: 5m
 
   secrets:
-    desc: gitleaks over the commits past origin/main, under gate/gitleaks.toml
+    desc: gitleaks over the commits past origin/main, under gate/leaks-plugins.toml
     cmds:
-      - cmd: env GITLEAKS='{{.GO_RUN}} github.com/zricethezav/gitleaks/v8@{{.GITLEAKS_PIN}}' sh gate/secrets.sh range '{{.SECRETS_DIR}}' '{{.ROOT_DIR}}/gate/gitleaks.toml' '{{.ROOT_DIR}}/gate/gitleaks-private-key.toml'
+      - cmd: env GITLEAKS='{{.GO_RUN}} github.com/zricethezav/gitleaks/v8@{{.GITLEAKS_PIN}}' sh gate/secrets.sh range '{{.SECRETS_DIR}}' '{{.ROOT_DIR}}/gate/leaks-plugins.toml' '{{.ROOT_DIR}}/gate/gitleaks-private-key.toml'
         timeout: 5m
 
   secrets-plants:
