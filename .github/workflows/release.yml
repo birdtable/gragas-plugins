@@ -49,7 +49,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: birdtable/ci/.github/workflows/tag-push.yml@56ffb35ef6b2871c75748da03d565af61b0aa6bb # main
+    uses: birdtable/ci/.github/workflows/tag-push.yml@1d552464f858ef39d748c0a9bf533e2b3c9cf896 # main
     with:
       tasks: |
         release-tags
