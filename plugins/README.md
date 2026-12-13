@@ -61,3 +61,23 @@ The ast-grep plugin (`plugins/ast-grep`) is the SDK's declarative one over one f
 way, and its run is `ast-grep scan --rule rules.yml`, so the project needs no `sgconfig.yml` and no rules folder. The
 pinned ast-grep reads every document of such a file (`multidoc_test.go` runs the real tool over one). Its recording is a
 run of ast-grep 0.51.0 over the rules of case 2-findings, in the layout `gragas plugin record` writes.
+
+## What each plugin answers
+
+Each manifest answers how its tool is wired in, and `answers_test.go` of each plugin holds the answer by name.
+
+| plugin | extends | answer |
+| --- | --- | --- |
+| eslint | yes | `extends` the package's `presets/eslint/eslint.config.js`; the installed build is read from `package.json` |
+| tsc | yes | `"extends": "<package>/presets/tsc/tsconfig.json"`; the installed build is read from `package.json` |
+| golangci-lint | no | places `golangci.yml`; the setting is `golangci-lint run --config <the placed file>` |
+| ast-grep | no | the install line and the suppression comment only (see below) |
+| gitleaks | no | the install line and the suppression comment only (see below) |
+
+The npm locator is the manifest's `locate` (`package.json`, `/name`, `/version`), which gragas reads: the one place the
+npm knowledge lives, so a plugin holds no code for it.
+
+Not answered under contract 2, recorded for contract 3: ast-grep's `ruleDirs` line is one choice by the project's files
+(a package manifest, or none), and contract 2 holds one wiring per manifest. gitleaks can extend (`[extend] path` works
+in 8.30.1), but a relative path resolves against the working directory, not the config's folder, so no answer can name
+one; it stays `extends: false`.
