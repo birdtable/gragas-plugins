@@ -7,6 +7,7 @@
 #   no-setting the names setting unset                                red, never green
 #   no-file   the setting names a file that is not there              red
 #   quoted    a dirty plugin.wasm under a folder with a space and a non-ASCII letter   red, read, not skipped
+#   attrs     a committed .gitattributes (working-tree-encoding, or text eol=crlf) over a dirty plugin.wasm   red: the raw blob is read
 #   no-list   a repo whose HEAD does not list (no commit)             red, never green with nothing read
 #   empty     a repo whose HEAD tracks no plugin.wasm                 red, never green with nothing read
 # Run from the gate's root.
@@ -74,4 +75,19 @@ read_ empty "GRAGAS_NAMES_FILE=$tmp/names.txt"
 [ "$rc" != 0 ] || fail "empty: a tree with no plugin.wasm is green"
 grep -q 'tracks no' "$tmp/out" || fail "empty: red without its line: $(cat "$tmp/out")"
 echo "wasm-read-plants: empty: red"
+# A filter on the tree must not change what is read: the wasm is committed raw first, the attributes line after it.
+for kind in encoding eol; do
+  mkrepo "attrs-$kind" "bytes with $word inside"
+  case "$kind" in
+    encoding) printf 'plugin.wasm working-tree-encoding=UTF-16LE\n' > "$tmp/attrs-$kind/.gitattributes" ;;
+    eol) printf '* text eol=crlf\n' > "$tmp/attrs-$kind/.gitattributes" ;;
+  esac
+  git -C "$tmp/attrs-$kind" add .gitattributes
+  git -C "$tmp/attrs-$kind" commit -q -m attrs
+  read_ "attrs-$kind" "GRAGAS_NAMES_FILE=$tmp/names.txt"
+  [ "$rc" != 0 ] || fail "attrs-$kind: a dirty plugin.wasm under a committed .gitattributes is green: $(cat "$tmp/out")"
+  grep -q 'plugins/alpha/2.0.0/plugin.wasm' "$tmp/out" || fail "attrs-$kind: red without the path: $(cat "$tmp/out")"
+  if grep -q "$word" "$tmp/out"; then fail "attrs-$kind: the word is printed"; fi
+  echo "wasm-read-plants: attrs-$kind: red, the raw blob read"
+done
 echo "wasm-read-plants: every plant is red and the control is green"

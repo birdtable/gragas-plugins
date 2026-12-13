@@ -23,11 +23,19 @@ root="$(git rev-parse --show-toplevel)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
-# The listing keeps its own status (a failed ls-tree is red, never an empty green), is NUL-separated so a path that
-# needs quoting is not skipped, and an empty list is red: the tree always holds plugin.wasm files.
-git -C "$root" ls-tree -r -z --name-only HEAD > "$tmp/all" || { echo "wasm-read: git ls-tree of HEAD failed: nothing was read, so this member is red" >&2; exit 1; }
-grep -z -E '^plugins/[^/]+/[^/]+/plugin\.wasm$' "$tmp/all" > "$tmp/list" || true
-n="$(tr -cd '\000' < "$tmp/list" | wc -c | tr -d ' ')"
+# The listing keeps its own status (a failed ls-tree is red, never an empty green) and an empty list is red: the tree
+# always holds plugin.wasm files. Each file is read as its raw blob by its object id from the listing (git cat-file blob):
+# no archive, no checkout and no filter, so no .gitattributes line (working-tree-encoding, eol, ident, export-subst) and
+# no core.autocrlf can change the bytes read from the bytes a release ships. A record is "<mode> <type> <oid>TAB<path>",
+# NUL-ended; a path holding a newline would break the lines, and is red.
+tab="$(printf '\t')"
+git -C "$root" ls-tree -r -z HEAD > "$tmp/all" || { echo "wasm-read: git ls-tree of HEAD failed: nothing was read, so this member is red" >&2; exit 1; }
+nul="$(tr -cd '\000' < "$tmp/all" | wc -c | tr -d ' ')"
+tr '\000' '\n' < "$tmp/all" > "$tmp/all.nl"
+lines="$(wc -l < "$tmp/all.nl" | tr -d ' ')"
+[ "$nul" = "$lines" ] || { echo "wasm-read: a tracked path holds a newline, so the listing cannot be read line by line: this member is red" >&2; exit 1; }
+grep -E "^[0-7]+ blob [0-9a-f]+${tab}plugins/[^/]+/[^/]+/plugin\.wasm\$" "$tmp/all.nl" > "$tmp/list" || true
+n="$(wc -l < "$tmp/list" | tr -d ' ')"
 [ "$n" -gt 0 ] || { echo "wasm-read: the tree of HEAD tracks no plugins/<name>/<version>/plugin.wasm: this member is red, since a plugins tree holds some" >&2; exit 1; }
 # The throwaway repo has its own config: no user config, hook template, signing or HOME of the caller reaches its commits.
 r="$tmp/repo"
@@ -42,13 +50,16 @@ printf 'base\n' > "$r/README.md"
 tgit add README.md tools
 tgit commit -q -m base
 tgit update-ref refs/remotes/origin/main HEAD
-# The committed bytes of HEAD's plugins/, from git archive; the files found must be as many as the listing found.
-git -C "$root" archive --format=tar -o "$tmp/plugins.tar" HEAD plugins || { echo "wasm-read: git archive of HEAD plugins failed" >&2; exit 1; }
-tar -x -C "$r" -f "$tmp/plugins.tar"
-find "$r/plugins" -mindepth 3 -maxdepth 3 -name plugin.wasm -type f -print0 > "$tmp/found"
-m="$(tr -cd '\000' < "$tmp/found" | wc -c | tr -d ' ')"
-[ "$m" = "$n" ] || { echo "wasm-read: the listing found $n plugin.wasm and the archive $m: this member is red" >&2; exit 1; }
-xargs -0 env HOME="$tmp/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$r" add -- < "$tmp/found"
+m=0
+while IFS= read -r line; do
+  path="${line#*"${tab}"}"
+  oid="${line%%"${tab}"*}"; oid="${oid##* }"
+  mkdir -p "$r/$(dirname "$path")"
+  git -C "$root" cat-file blob "$oid" > "$r/$path" || { echo "wasm-read: git cat-file of a tracked plugin.wasm failed: this member is red" >&2; exit 1; }
+  tgit add -- "$path"
+  m=$((m + 1))
+done < "$tmp/list"
+[ "$m" = "$n" ] || { echo "wasm-read: the listing found $n plugin.wasm and $m were read: this member is red" >&2; exit 1; }
 tgit commit -q -m "every tracked plugin.wasm"
 GOMODCACHE="$(go env GOMODCACHE)" GOCACHE="$(go env GOCACHE)"
 export GOMODCACHE GOCACHE
