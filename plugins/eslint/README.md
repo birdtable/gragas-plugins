@@ -1,0 +1,52 @@
+# eslint
+
+The ESLint plugin. From 1.1.0 its preset is a flat config array, and the bare `{ rules }` object of earlier bundles is
+not written any more.
+
+## The preset
+
+`eslint.config.js` (the path the manifest names) is a JS module whose default export is an array of config objects:
+
+- every object has `files`, so no rule applies to a file the project did not mean;
+- the rules of core ESLint stand in one object;
+- the rules of a plugin stand in an object of their own that registers the plugin under its prefix, with the import of
+  its package at the top of the file:
+
+```js
+import tseslint from "typescript-eslint";
+
+export default [
+  { "files": ["**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"], "rules": { "no-var": ["error"] } },
+  {
+    "files": ["**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"],
+    "plugins": { "@typescript-eslint": tseslint.plugin },
+    "rules": { "@typescript-eslint/no-array-constructor": ["error"] }
+  }
+];
+```
+
+The import is resolved from the project that holds the file, so it works under pnpm's isolated linker, with no hoisting:
+the package must be a dependency of the project itself. The manifest's install line names it at an exact version.
+
+## What a project writes
+
+The project's own `eslint.config.js` spreads the preset and adds its own objects after it:
+
+```js
+import preset from "./gragas.eslint.config.js";
+
+export default [...preset /* , the project's own objects */];
+```
+
+## Plugins the preset can register
+
+Only a package with a row in `plugins/installs.yaml` that the manifest's install line names. Today that is
+`typescript-eslint` (the `@typescript-eslint` prefix). A rule of another plugin is refused, naming the rule, rather than
+written without its registration.
+
+## The test that runs ESLint
+
+`TestPresetRunsUnderPnpmIsolated` copies `pnpm-fixture/` (isolated linker, no hoisting, `packageManager` pinned,
+lockfile frozen), writes the preset the plugin answers, and runs ESLint: the good file passes, the bad one fails with the
+plugin's rule, and the same project without the preset's registration fails because the plugin is not found. It needs
+`corepack` and `node` on the PATH and the npm registry.

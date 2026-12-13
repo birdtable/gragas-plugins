@@ -37,6 +37,13 @@ packages:
     clear: "2026-02-13"
     licence: MIT
     source: https://www.npmjs.com/package/@eslint/js/v/10.0.1
+  - plugin: eslint
+    package: typescript-eslint
+    version: 8.74.0
+    released: "2026-11-23"
+    clear: "2026-11-30"
+    licence: MIT
+    source: https://www.npmjs.com/package/typescript-eslint/v/8.74.0
   - plugin: tsc
     package: typescript
     version: 6.0.3

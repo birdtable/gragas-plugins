@@ -1,7 +1,7 @@
 contract: 1
 needs: [off-entries]
 name: eslint
-version: 1.0.3
+version: 1.1.0
 tool: eslint
 tool_versions: ">=10.13.0 <11.0.0"
 targets: [source]
@@ -17,7 +17,7 @@ wiring:
   import:
     at: /extends
     form: list
-  install: [npm, install, --save-dev, --save-exact, eslint@10.16.0, "@eslint/js@10.0.1"]
+  install: [npm, install, --save-dev, --save-exact, eslint@10.16.0, "@eslint/js@10.0.1", typescript-eslint@8.74.0]
 resolve_from: node_modules
 programs:
   - id: eslint
@@ -26,4 +26,4 @@ programs:
     manifest: node_modules/eslint/package.json
     script_at: /bin/eslint
     interpreter: node
-wasm: sha256:6345ca8f718cc2d8d6283ea5c60659fc7dad6ce1de33fb11277e5a8cb1715aed
+wasm: sha256:2ef19ac23972fe72f6e564c626790a04bd3aea108773521254d8c1333a131b38
