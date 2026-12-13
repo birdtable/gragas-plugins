@@ -14,7 +14,7 @@
 #   - what a tree can do to hide a key, each red staged and committed and naming the file: a gitleaks:allow
 #     comment, a .gitattributes marking the file -diff, a key in a path holding gitleaks.toml, and a private key in
 #     a .bin, a .pdf, go.sum and vendor/ (the paths the default allow-list skips; the second pass reads them);
-#   - the allowlist (gate/gitleaks.toml): a lowercase linter name in a testdata/cases JSON file is green (the
+#   - the allowlist (gate/leaks-plugins.toml): a lowercase linter name in a testdata/cases JSON file is green (the
 #     control); a mixed-case token there, the same lowercase value at another path, the private key at that path
 #     (another rule) and a lowercase value with a digit are each red; exhaustruct_v5 is green at its own path and
 #     red anywhere else.
