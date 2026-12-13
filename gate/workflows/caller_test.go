@@ -266,7 +266,7 @@ func testCallerProblems(w callerWorkflow, modules []string) []string {
 		}
 		slices.Sort(got)
 		if !slices.Equal(got, modules) {
-			out = append(out, fmt.Sprintf("the ci job tests the modules %v, not go.work's %v", got, modules))
+			out = append(out, fmt.Sprintf("the ci job tests the modules %v, not the tree's %v", got, modules))
 		}
 	}
 	if ci.With["prepare"] != prepareScript {
@@ -336,7 +336,7 @@ func testCallerProblems(w callerWorkflow, modules []string) []string {
 // left untested, a red job read as green, or a run with no proof. Planted failures: each is judged unsound.
 func TestTheTestsCallTheSharedGoWorkflow(t *testing.T) {
 	t.Parallel()
-	modules := goWorkModules(t)
+	modules := treeModules(os.DirFS(root))
 	check := func(w callerWorkflow) []string { return testCallerProblems(w, modules) }
 	verdictJob := func(t *testing.T, w *callerWorkflow) *callerJob {
 		for _, j := range w.Jobs {

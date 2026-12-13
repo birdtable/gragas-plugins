@@ -1,0 +1,12 @@
+# dependency-cruiser
+
+The dependency-cruiser plugin wraps the SDK's plan (see the ESLint plugin's README): its config may be a JS module, so the
+config round cruises the plugin's own empty `probe.js` at the isolated level, and the entries are the forbidden rules of
+the rule set the JSON report says it used (`/summary/ruleSetUsed/forbidden`), keyed by name, with a rule's `to` as the
+value and its `from` as the options. The plan refuses a config that extends, imports or requires a file by a relative
+or absolute path, since it places only the config; an extends of a package is the tool's to resolve. The SDK's list
+placement writes bare names, and `forbidden` is a list of mappings, so the plugin writes each rule whole (`name`, `severity`,
+`from`, `to`) in place of its name, keeping the declarative preset's choice of entries and its notes. The preset refuses
+a rule with no `from` or no `to`, which dependency-cruiser does not load. Its cases are made against dependency-cruiser
+18.9.0, with the scratch folder written `/s`; case 1-entries is the tool's run over the file case 11-preset writes, the
+read-back of check C23.
