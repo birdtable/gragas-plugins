@@ -207,7 +207,9 @@ func (GoVet) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 			for _, analyzer := range sortedKeys(pkg[name]) {
 				var ds []diag
 				if json.Unmarshal(pkg[name][analyzer], &ds) != nil {
-					continue // an analyzer that failed prints {"error": "..."}: no diagnostic
+					// An analyzer that failed prints {"error": "..."} and go vet still exits 0: that analyzer did not run.
+					// An analyzer that failed prints {"error": "..."} and go vet still exits 0: that analyzer did not run.
+					return no(fmt.Sprintf("the analyzer %s failed on %s: %s", analyzer, name, firstLine(string(pkg[name][analyzer]))))
 				}
 				for _, d := range ds {
 					p, l, c := position(d.Posn, req.Scratch)

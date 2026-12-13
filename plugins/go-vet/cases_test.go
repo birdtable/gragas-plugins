@@ -46,6 +46,8 @@ func cases() []kase {
 		{"11-findings", "findings", wire.FindingsRequest{Gathered: gathered(ran(0, "", report)), Fixtures: fx}},
 		{"12-findings", "findings", wire.FindingsRequest{Gathered: gathered(ran(0, "", "")), Fixtures: fx}},
 		{"13-findings", "findings", wire.FindingsRequest{Gathered: gathered(ran(1, "", "vet: cannot load\n")), Fixtures: fx}},
+		{"15-findings", "findings", wire.FindingsRequest{Gathered: gathered(ran(1, "", "")), Fixtures: fx}},
+		{"16-findings", "findings", wire.FindingsRequest{Gathered: gathered(ran(0, "", "# example.test/p\n{\"example.test/p\": {\"vetlint\": {\"error\": \"boom\"}}}\n")), Fixtures: fx}},
 	}
 }
 

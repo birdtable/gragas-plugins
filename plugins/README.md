@@ -66,7 +66,9 @@ The go vet plugin (`plugins/go-vet`) is written on the SDK's `plugin` package, f
 tool. Its tool is `go` (1.24 or later, for `go get -tool` and `go tool -n`), and it answers:
 
 - **Install:** `go get -tool {source}@v{version}`, the module and release the project pins; `go get` raises the
-  consumer's `go` line to the module's, which the manifest cannot say in words (contract 3).
+  consumer's `go` line to the module's, which the manifest cannot say in words (contract 3). The gate holds the form
+  of this line only: the module and version come from the consuming project's pin, so the installs table's release
+  window does not reach them.
 - **Where the installed build is:** the one `tool` line of the project's `tools/go.mod`, hashed in `tools/go.sum`. The
   plan reads both files, places them, and asks `go tool -modfile=tools/go.mod -n <name>` for the build's path. A go.mod
   with no tool line or with several is refused, since the plugin runs one build.

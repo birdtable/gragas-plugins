@@ -161,6 +161,25 @@ func TestAFailedRunDidNotRun(t *testing.T) {
 	}
 }
 
+// TestAFailedExitIsNeverClean: the exit check alone holds a failed go vet whose stderr parses: an empty stderr (a killed
+// or crashed go vet) and a whole report beside a non-zero exit. Each is a failed run read as clean if the exit is not read.
+func TestAFailedExitIsNeverClean(t *testing.T) {
+	for name, r := range map[string]wire.Result{"empty stderr": ran(1, "", ""), "a report": ran(1, "", report)} {
+		if got := findings(r); got.Ran || len(got.Findings) != 0 || !strings.Contains(got.Why, "did not finish") {
+			t.Errorf("%s: a failed run read as clean: %+v", name, got)
+		}
+	}
+}
+
+// TestAFailedAnalyzerDidNotRun: with -json an analyzer that fails is {"error": ...} in the report and go vet exits 0.
+func TestAFailedAnalyzerDidNotRun(t *testing.T) {
+	failed := "# example.test/p\n{\"example.test/p\": {\"vetlint\": {\"error\": \"boom\"}}}\n"
+	got := findings(ran(0, "", failed))
+	if got.Ran || len(got.Findings) != 0 || !strings.Contains(got.Why, "vetlint") || !strings.Contains(got.Why, "example.test/p") {
+		t.Fatalf("a failed analyzer read as clean: %+v", got)
+	}
+}
+
 // TestACutReportDidNotRun: a report cut short is not the whole run.
 func TestACutReportDidNotRun(t *testing.T) {
 	r := ran(0, "", report)

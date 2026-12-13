@@ -23,4 +23,4 @@ programs:
   - id: go
     versions: ">=1.24.0 <2.0.0"
     version_argv: [version]
-wasm: sha256:9281c682fa83a13d5fb6c65cbfafe4356e53198f5135d9e8072f9b8c8b801aa2
+wasm: sha256:26568f3c6a4631a6b4255ddff2635f76bcd3beb940374327a0909137ff4e7a22
