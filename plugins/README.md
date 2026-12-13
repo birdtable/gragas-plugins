@@ -10,7 +10,7 @@ The plugins of plugin contract 2. Each is a Go module (`plugins/<tool>`); a bund
 
 Rebuild the module, then write its digest into `plugin.yaml` (`TestManifestDigest` refuses a stale one):
 
-    GOWORK=off CGO_ENABLED=0 GOOS=wasip1 GOARCH=wasm go -C plugins/<tool> build -trimpath -buildvcs=false -ldflags=-buildid= -o <version>/plugin.wasm .
+    GOWORK=off CGO_ENABLED=0 GOOS=wasip1 GOARCH=wasm go -C plugins/<tool> build -trimpath -buildvcs=false -ldflags="-buildid= -s -w" -o <version>/plugin.wasm .
     shasum -a 256 plugins/<tool>/<version>/plugin.wasm
 
 The digests in the manifests come from go1.27.5, the pin of `gate/pins.conf`; a build under another Go gives another digest.
