@@ -1,0 +1,189 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+const mod = "module example.test/tools\n\ngo 1.27\n\ntool example.test/analyzers/cmd/vetlint\n"
+
+func read(files ...wire.File) wire.Result {
+	return wire.Result{Round: 0, Step: 0, Kind: wire.KindRead, Files: files}
+}
+
+func file(p, text string) wire.File { return wire.File{Path: p, Data: wire.Bytes{Data: []byte(text)}} }
+
+func ran(exit int, stdout, stderr string) wire.Result {
+	cut := false
+	return wire.Result{Round: 1, Step: 0, Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte(stdout)}, Stderr: &wire.Bytes{Data: []byte(stderr)}, Cut: &cut, Files: []wire.File{}}
+}
+
+func plan(round int, have ...wire.Result) wire.PlanRequest {
+	return wire.PlanRequest{Gathered: wire.Gathered{ToolVersion: "1.27.5", Scratch: "/scratch", Config: []wire.Config{}, Have: append([]wire.Result{}, have...)},
+		For: wire.ForRun, Target: "source", Round: round, Fixtures: []string{"a/a.go"}}
+}
+
+func serve(t *testing.T, op string, body any) string {
+	t.Helper()
+	b, _ := json.Marshal(body)
+	req, _ := json.Marshal(wire.Request{Contract: 2, Features: []string{}, Op: op, Body: b})
+	p, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if code := plugin.ServeIO(bytes.NewReader(req), &out, p); code != 0 {
+		t.Fatalf("ServeIO %d", code)
+	}
+	return out.String()
+}
+
+// TestPlanReadsToolsGoMod: round 0 reads the two files of the project's tools folder and nothing else.
+func TestPlanReadsToolsGoMod(t *testing.T) {
+	got, err := GoVet{}.Plan(plan(0))
+	if err != nil || got.Final || len(got.Steps) != 2 || got.Steps[0].Read.Glob != "tools/go.mod" || got.Steps[1].Read.Glob != "tools/go.sum" {
+		t.Fatalf("round 0 is %+v, %v", got, err)
+	}
+}
+
+// TestPlanAsksGoToolForTheBuild: round 1 runs `go tool -n <name>` with the two files placed, the name the last element
+// of the one tool line.
+func TestPlanAsksGoToolForTheBuild(t *testing.T) {
+	got, err := GoVet{}.Plan(plan(1, read(file("tools/go.mod", mod), file("tools/go.sum", "sum\n"))))
+	if err != nil || got.Final || len(got.Steps) != 1 {
+		t.Fatalf("round 1 is %+v, %v", got, err)
+	}
+	run := got.Steps[0].Run
+	if want := "go tool -modfile=tools/go.mod -n vetlint"; run.Program+" "+strings.Join(run.Argv, " ") != want || len(run.Place) != 2 {
+		t.Fatalf("round 1 runs %s %v, placing %d files; want %s and two", run.Program, run.Argv, len(run.Place), want)
+	}
+}
+
+// TestPlanRunsGoVetWithTheBuild: round 2 is final and runs go vet with the path go tool -n printed.
+func TestPlanRunsGoVetWithTheBuild(t *testing.T) {
+	got, err := GoVet{}.Plan(plan(2, read(file("tools/go.mod", mod)), ran(0, "/cache/vetlint\n", "")))
+	if err != nil || !got.Final {
+		t.Fatalf("round 2 is %+v, %v", got, err)
+	}
+	if want := "go vet -json -vettool=/cache/vetlint ./..."; got.Steps[0].Run.Program+" "+strings.Join(got.Steps[0].Run.Argv, " ") != want {
+		t.Fatalf("round 2 runs %v, want %s", got.Steps[0].Run.Argv, want)
+	}
+}
+
+// TestToolName: the name is the last element of the one tool line, less a major version; none or several is refused.
+func TestToolName(t *testing.T) {
+	for in, want := range map[string]string{
+		mod: "vetlint",
+		"tool (\n\texample.test/a/cmd/one // c\n)\n":    "one",
+		"tool example.test/lint/v2\n":                   "lint",
+	} {
+		if got, err := toolName(in); err != nil || got != want {
+			t.Errorf("toolName(%q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"module x\n", "tool a/x\ntool a/y\n", "tool (\n\ta/x\n\ta/y\n)\n"} {
+		if got, err := toolName(in); err == nil {
+			t.Errorf("toolName(%q) = %q, want a refusal", in, got)
+		}
+	}
+}
+
+// TestPlanRefuses: a go.mod with no tool line is refused, a plan for the config is unsupported, and a run with no
+// fixture is refused.
+func TestPlanRefuses(t *testing.T) {
+	if _, err := (GoVet{}).Plan(plan(1, read(file("tools/go.mod", "module x\n")))); err == nil {
+		t.Error("a go.mod with no tool line was planned")
+	}
+	req := plan(0)
+	req.For = wire.ForConfig
+	got, err := (GoVet{}).Plan(req)
+	if err != nil || !got.Final || len(got.Steps) != 0 {
+		t.Errorf("a plan for no config is one round with no step: %+v, %v", got, err)
+	}
+	req.Config = []wire.Config{{Path: "x.cfg", Data: &wire.Bytes{Data: []byte("a")}}}
+	_, err = (GoVet{}).Plan(req)
+	var re *wire.Error
+	if !errors.As(err, &re) || re.Path != "/config/0/data" {
+		t.Errorf("a config was not refused at its data: %v", err)
+	}
+	req = plan(0)
+	req.Fixtures = nil
+	if _, err := (GoVet{}).Plan(req); err == nil {
+		t.Error("a run with no fixture was planned")
+	}
+}
+
+const report = `# example.test/p
+{
+	"example.test/p": {
+		"vetlint": [{"posn": "/scratch/a/a.go:7:2", "message": "call of bad"}]
+	}
+}
+`
+
+func findings(have wire.Result) wire.FindingsResponse {
+	resp, err := GoVet{}.Findings(wire.FindingsRequest{Gathered: wire.Gathered{Scratch: "/scratch", Config: []wire.Config{}, Have: []wire.Result{have}}, Fixtures: []string{"a/a.go"}})
+	if err != nil {
+		panic(err)
+	}
+	return resp
+}
+
+// TestFindingsReadTheReport: a diagnostic is an error keyed by its analyzer, at its project path, line and column.
+func TestFindingsReadTheReport(t *testing.T) {
+	got := findings(ran(0, "", report))
+	if !got.Ran || len(got.Findings) != 1 {
+		t.Fatalf("got %+v", got)
+	}
+	if f := got.Findings[0]; f.Key != "vetlint" || f.Path != "a/a.go" || f.Line != 7 || f.Column != 2 || f.Severity != wire.SeverityError || f.Message != "call of bad" {
+		t.Fatalf("finding %+v", f)
+	}
+}
+
+// TestACleanRunHasNoFindings: a run that exits 0 with nothing to say ran and found none.
+func TestACleanRunHasNoFindings(t *testing.T) {
+	if got := findings(ran(0, "", "")); !got.Ran || len(got.Findings) != 0 {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+// TestAFailedRunDidNotRun: go vet exits non-zero for a failure (a package that does not build, a tool that cannot
+// start), and then its report is not a clean run.
+func TestAFailedRunDidNotRun(t *testing.T) {
+	if got := findings(ran(1, "", "go: no such tool\n"+report)); got.Ran || !strings.Contains(got.Why, "did not finish") || len(got.Findings) != 0 {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+// TestACutReportDidNotRun: a report cut short is not the whole run.
+func TestACutReportDidNotRun(t *testing.T) {
+	r := ran(0, "", report)
+	cut := true
+	r.Cut = &cut
+	if got := findings(r); got.Ran {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+// TestTheServedAnswersAreStable: the same request is the same bytes, and a config plan is answered unsupported.
+func TestTheServedAnswersAreStable(t *testing.T) {
+	req := plan(0)
+	if a, b := serve(t, "plan", req), serve(t, "plan", req); a != b || !strings.Contains(a, "tools/go.mod") {
+		t.Fatalf("plan answers differ or miss the read: %s | %s", a, b)
+	}
+	for op, body := range map[string]any{
+		"entries": wire.EntriesRequest{Gathered: plan(0).Gathered, Target: "source"},
+		"rank":    wire.RankRequest{ToolVersion: "1.27.5", Pairs: []wire.Pair{{Key: "a", Aspect: wire.AspectValue, Preset: wire.Value("1"), Found: wire.Value("2")}}},
+		"preset":  wire.PresetRequest{ToolVersion: "1.27.5", Inputs: []wire.File{}, Entries: []wire.PresetEntry{}},
+	} {
+		if got := serve(t, op, body); !strings.Contains(got, "unsupported") {
+			t.Errorf("%s answered %s, want unsupported", op, got)
+		}
+	}
+}

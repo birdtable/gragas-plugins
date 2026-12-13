@@ -1,0 +1,220 @@
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"path"
+	"strings"
+
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/scratch"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+// GoVet provides plan and findings. It has no entries, rank or preset: the analyzers are code, not a config, so there
+// is nothing to place, nothing to extend and no entry to bind.
+type GoVet struct{ plugin.Unsupported }
+
+const (
+	program = "go"
+	modfile = "tools/go.mod"
+	sumfile = "tools/go.sum"
+)
+
+// Plan is three rounds, all for a run:
+//
+//	0: read the project's tools/go.mod and tools/go.sum
+//	1: `go tool -modfile=tools/go.mod -n <name>`, the path of the installed build, with the two files placed
+//	2: `go vet -json -vettool=<that path> ./...` over the fixtures
+//
+// The name is the last element of the one `tool` line of tools/go.mod. A go.mod with none, or with several, is
+// refused: the plugin runs one build and will not guess which.
+func (GoVet) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
+	if req.Target != "source" {
+		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin serves the source target, not %s", req.Target)
+	}
+	if req.For == wire.ForConfig {
+		// go vet has no config: the analyzers are code. The plan is one round with nothing to read, and a config
+		// handed to it is refused at its data.
+		for i := range req.Config {
+			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/config/%d/data", i), "%s", "go vet has no config file; the analyzers are code, found by tools/go.mod")
+		}
+		return wire.PlanResponse{Final: true, Steps: []wire.Step{}}, nil
+	}
+	if req.For != wire.ForRun {
+		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin plans for config and run, not %s", req.For)
+	}
+	if len(req.Fixtures) == 0 {
+		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a file to vet")
+	}
+	switch req.Round {
+	case 0:
+		return wire.PlanResponse{Steps: []wire.Step{{Read: &wire.Read{Glob: modfile}}, {Read: &wire.Read{Glob: sumfile}}}}, nil
+	case 1:
+		files, mod := modules(req.Have)
+		if mod == "" {
+			return wire.PlanResponse{}, plugin.Unreadablef("/body/have", "no %s in what was gathered", modfile)
+		}
+		name, err := toolName(mod)
+		if err != nil {
+			return wire.PlanResponse{}, plugin.Refusedf("/body/have", "%s", err)
+		}
+		run := &wire.Run{Program: program, Level: wire.LevelIsolated, Place: files,
+			Argv: []string{"tool", "-modfile=" + modfile, "-n", name}}
+		return wire.PlanResponse{Steps: []wire.Step{{Run: run}}}, nil
+	case 2:
+		files, _ := modules(req.Have)
+		exe, why := installed(req.Have, req.Scratch)
+		if why != "" {
+			return wire.PlanResponse{}, plugin.Unreadablef("/body/have", "%s", why)
+		}
+		run := &wire.Run{Program: program, Level: wire.LevelIsolated, Place: files,
+			Argv: []string{"vet", "-json", "-vettool=" + exe, "./..."}}
+		return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+	}
+	return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round 2", req.Round)
+}
+
+// modules is the files round 0 read, and tools/go.mod's text.
+func modules(have []wire.Result) ([]wire.File, string) {
+	files := []wire.File{}
+	mod := ""
+	for _, r := range have {
+		if r.Kind != wire.KindRead {
+			continue
+		}
+		for _, f := range r.Files {
+			switch f.Path {
+			case modfile:
+				mod = string(f.Data.Data)
+				files = append(files, f)
+			case sumfile:
+				files = append(files, f)
+			}
+		}
+	}
+	return files, mod
+}
+
+// toolName is the name `go tool` knows the one tool line of a go.mod by: the last element of its path, less a major
+// version element (github.com/x/analyzers/v2/cmd/lint is lint; a path ending in /v2 is the element before it).
+func toolName(mod string) (string, error) {
+	var tools []string
+	inBlock := false
+	sc := bufio.NewScanner(strings.NewReader(mod))
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if i := strings.Index(line, "//"); i >= 0 {
+			line = strings.TrimSpace(line[:i])
+		}
+		switch {
+		case inBlock && line == ")":
+			inBlock = false
+		case inBlock && line != "":
+			tools = append(tools, line)
+		case line == "tool (":
+			inBlock = true
+		case strings.HasPrefix(line, "tool ") && !strings.HasSuffix(line, "("):
+			tools = append(tools, strings.TrimSpace(strings.TrimPrefix(line, "tool ")))
+		}
+	}
+	switch len(tools) {
+	case 0:
+		return "", fmt.Errorf("%s has no tool line: `go get -tool` has not installed the analyzers", modfile)
+	case 1:
+		p := strings.Trim(tools[0], `"`)
+		name := path.Base(p)
+		if isMajor(name) {
+			name = path.Base(path.Dir(p))
+		}
+		if name == "" || name == "." || name == "/" {
+			return "", fmt.Errorf("the tool line %q names no tool", tools[0])
+		}
+		return name, nil
+	}
+	return "", fmt.Errorf("%s has %d tool lines (%s): the plugin runs one build", modfile, len(tools), strings.Join(tools, ", "))
+}
+
+func isMajor(s string) bool {
+	if len(s) < 2 || s[0] != 'v' {
+		return false
+	}
+	for _, c := range s[1:] {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// installed is the path `go tool -n` printed, from the one run of round 1.
+func installed(have []wire.Result, dir string) (string, string) {
+	for i := len(have) - 1; i >= 0; i-- {
+		r := have[i]
+		if r.Kind != wire.KindRun {
+			continue
+		}
+		if r.Exit == nil || *r.Exit != 0 || r.Stdout == nil {
+			return "", "go tool -n did not print the installed build: " + scratch.Text(strings.TrimSpace(r.Stderr.Text()), dir)
+		}
+		out := strings.TrimSpace(r.Stdout.Text())
+		if out == "" || strings.ContainsAny(out, "\r\n") {
+			return "", "go tool -n printed no single path for the installed build"
+		}
+		return out, ""
+	}
+	return "", "no run of go tool -n in what was gathered"
+}
+
+// report is one analyzer's diagnostics, as `go vet -json` prints them: a package, then an analyzer, then a list.
+type diag struct {
+	Posn    string `json:"posn"`
+	Message string `json:"message"`
+}
+
+// Findings reads the run's report: each diagnostic, keyed by its analyzer, an error at its line and column. A run that
+// did not exit 0 with its report read did not run: go vet exits 0 with -json whatever it found, and 1 for a failure.
+func (GoVet) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
+	var run *wire.Result
+	for i := len(req.Have) - 1; i >= 0 && run == nil; i-- {
+		if req.Have[i].Kind == wire.KindRun {
+			run = &req.Have[i]
+		}
+	}
+	if run == nil {
+		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
+	}
+	no := func(why string) (wire.FindingsResponse, error) {
+		return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
+	}
+	if run.Cut != nil && *run.Cut {
+		return no("go vet's report was cut short, so it is not the whole run")
+	}
+	if run.Exit == nil || *run.Exit != 0 {
+		return no("go vet did not finish: " + scratch.Text(firstLine(strings.TrimSpace(run.Stderr.Text())), req.Scratch))
+	}
+	// go vet -json prints, on stderr, one `# <package>` line and then one JSON object, per package; a package with
+	// nothing to say prints a bare object or none. The stream is read value by value.
+	dec := json.NewDecoder(strings.NewReader(stripComments(run.Stderr.Text())))
+	out := []wire.Finding{}
+	for dec.More() {
+		var pkg map[string]map[string]json.RawMessage
+		if err := dec.Decode(&pkg); err != nil {
+			return no("go vet's report is not JSON: " + err.Error())
+		}
+		for _, name := range sortedKeys(pkg) {
+			for _, analyzer := range sortedKeys(pkg[name]) {
+				var ds []diag
+				if json.Unmarshal(pkg[name][analyzer], &ds) != nil {
+					continue // an analyzer that failed prints {"error": "..."}: no diagnostic
+				}
+				for _, d := range ds {
+					p, l, c := position(d.Posn, req.Scratch)
+					out = append(out, wire.Finding{Key: analyzer, Message: d.Message, Path: p, Line: l, Column: c, Severity: wire.SeverityError})
+				}
+			}
+		}
+	}
+	return wire.FindingsResponse{Ran: true, Findings: out}, nil
+}

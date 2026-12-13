@@ -1,0 +1,32 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "go",
+        "argv": [
+          "vet",
+          "-json",
+          "-vettool=/cache/vetlint",
+          "./..."
+        ],
+        "place": [
+          {
+            "path": "tools/go.mod",
+            "data": {
+              "text": "module example.test/tools\n\ngo 1.27\n\ntool example.test/analyzers/cmd/vetlint\n"
+            }
+          },
+          {
+            "path": "tools/go.sum",
+            "data": {
+              "text": "sum\n"
+            }
+          }
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

@@ -214,8 +214,14 @@ func words(where, name string, install []string, table []row, used map[int]bool,
 		if modules == 0 {
 			bad = append(bad, fmt.Sprintf("%s: the install %q names no module", where, install))
 		}
+	case install[0] == "go" && install[1] == "get":
+		// A go get -tool names the analyzers' module by the pin of the project that installs it (the placeholders gragas
+		// fills from the pin: its source and its version), so the check holds the form: -tool, then that one word.
+		if len(install) != 4 || install[2] != "-tool" || install[3] != "{source}@v{version}" {
+			bad = append(bad, fmt.Sprintf("%s: the install %q is not `go get -tool {source}@v{version}`, the one go get this check reads", where, install))
+		}
 	default:
-		bad = append(bad, fmt.Sprintf("%s: the install %q is not an npm install or a go install, which is all this check reads", where, install))
+		bad = append(bad, fmt.Sprintf("%s: the install %q is not an npm install, a go install or a go get -tool, which is all this check reads", where, install))
 	}
 	return bad
 }
@@ -343,6 +349,7 @@ func clean() fstest.MapFS {
 		"plugins/eslint/adapter.yaml":             {Data: []byte("preset:\n  wiring:\n    install:\n      - npm\n      - install\n      - --save-dev\n      - --save-exact\n      - eslint@10.16.0\n      - \"@eslint/js@10.0.1\"\n")},
 		"plugins/golangci-lint/1.0.3/plugin.yaml": {Data: []byte("wiring:\n  install: [go, install, github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0]\n")},
 		"plugins/golangci-lint/adapter.yaml":      {Data: []byte("preset:\n  wiring:\n    install: [go, install, github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0]\n")},
+		"plugins/go-vet/2.0.0/plugin.yaml":        {Data: []byte("wiring:\n  install: [go, get, -tool, \"{source}@v{version}\"]\n")},
 	}
 }
 
@@ -385,7 +392,7 @@ func TestEachPlantIsRefused(t *testing.T) {
 		{"a go install at latest", func(t *testing.T) fstest.MapFS {
 			return edit(t, "plugins/golangci-lint/1.0.3/plugin.yaml", "@v2.15.0", "@latest")
 		}, "which is not a module at an exact tag"},
-		{"an installer the check does not read", func(t *testing.T) fstest.MapFS { return edit(t, bundle, "[npm, install,", "[pnpm, add,") }, "is not an npm install or a go install"},
+		{"an installer the check does not read", func(t *testing.T) fstest.MapFS { return edit(t, bundle, "[npm, install,", "[pnpm, add,") }, "is not an npm install, a go install or a go get -tool"},
 		{"a clear date inside the window", func(t *testing.T) fstest.MapFS { return edit(t, table, `clear: "2026-12-04"`, `clear: "2026-12-01"`) }, "clear is 2026-12-01, and released 2026-11-27 and the 7-day window make 2026-12-04"},
 		{"a release still inside the window", func(t *testing.T) fstest.MapFS {
 			return edit(t, table, `released: "2026-11-27", clear: "2026-12-04"`, `released: "2026-12-08", clear: "2026-12-15"`)
@@ -404,6 +411,12 @@ func TestEachPlantIsRefused(t *testing.T) {
 			return edit(t, bundle, "--save-dev, ", "--save-dev, --legacy-peer-deps, ")
 		}, "plugins/eslint/1.0.3/plugin.yaml: the install passes --legacy-peer-deps, which waives npm's peer check for the whole install and is held to the named manifests of peerWaived"},
 		{"an npm install of no package", func(t *testing.T) fstest.MapFS { return edit(t, bundle, `, eslint@10.16.0, "@eslint/js@10.0.1"]`, "]") }, "names no package"},
+		{"a go get without -tool", func(t *testing.T) fstest.MapFS {
+			return edit(t, "plugins/go-vet/2.0.0/plugin.yaml", "[go, get, -tool, ", "[go, get, ")
+		}, "is not `go get -tool {source}@v{version}`"},
+		{"a go get of a module at latest", func(t *testing.T) fstest.MapFS {
+			return edit(t, "plugins/go-vet/2.0.0/plugin.yaml", `"{source}@v{version}"`, "example.com/x/analyzers@latest")
+		}, "is not `go get -tool {source}@v{version}`"},
 		{"a go install of no module", func(t *testing.T) fstest.MapFS {
 			return edit(t, golang, ", github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0]", ", -tags=netgo]")
 		}, "names no module"},

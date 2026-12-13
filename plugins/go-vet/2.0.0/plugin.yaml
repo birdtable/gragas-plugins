@@ -1,0 +1,26 @@
+# The manifest of the go vet plugin: read before any code loads, shown at approval, strict.
+# The Go analyzers run as their own tool, `go vet -vettool=<the installed build>`. Their code is not a config, so there is
+# nothing to place and nothing to extend, and the plugin provides no entries, rank or preset. The project installs the build
+# with `go get -tool` into tools/go.mod; the plan reads that file, asks `go tool -n` for the build's path and runs go vet
+# with it. go vet has no suppression comment, so the manifest has no waive and gragas waive prints none.
+contract: 2
+needs: []
+name: go-vet
+version: 2.0.0
+tool: go
+tool_versions: ">=1.24.0 <2.0.0"
+targets: [source]
+provides: [plan, findings]
+extends: false
+warning: false
+wiring:
+  install:
+    - go
+    - get
+    - -tool
+    - "{source}@v{version}"
+programs:
+  - id: go
+    versions: ">=1.24.0 <2.0.0"
+    version_argv: [version]
+wasm: sha256:9281c682fa83a13d5fb6c65cbfafe4356e53198f5135d9e8072f9b8c8b801aa2
