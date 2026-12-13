@@ -39,7 +39,7 @@ tasks:
 
   pre-push:
     desc: What a push must pass
-    deps: [pins, no-python, gragas-state, no-replace, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, plugins, plugins-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, workflows]
+    deps: [pins, no-python, gragas-state, no-replace, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, plugins, plugins-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, workflows, gitleaks-pair, gitleaks-pair-plants]
 
   # The pre-push hook runs this tier when every ref of a push is a branch under red/: a red branch carries
   # a planted break to show it red on CI (in its pull request's checks), and the two Go members would
@@ -47,7 +47,7 @@ tasks:
   # and form member holds. gate/hooks/red_test.go holds the two lists to that.
   pre-push-red:
     desc: What a push to red/ branches alone must pass - pre-push less go-tests and go-tests-alone, which CI runs, with plugins-red for plugins
-    deps: [pins, no-python, gragas-state, no-replace, go-work-exact, secrets, secrets-staged, secrets-plants, plugins-red, plugins-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, workflows]
+    deps: [pins, no-python, gragas-state, no-replace, go-work-exact, secrets, secrets-staged, secrets-plants, plugins-red, plugins-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, workflows, gitleaks-pair, gitleaks-pair-plants]
 
   landing:
     desc: The lander's check on the merged tree (the push tier today; the members that wait are in README.md)
@@ -62,6 +62,18 @@ tasks:
     desc: "What the pinned go would build with is go's default, in the environment and in the caller's go env file (go env -w): a GOFLAGS, GOEXPERIMENT, GOWASM or GOFIPS140 is refused by name, and so is a GOVERSION off the pin"
     cmds:
       - cmd: env GO_PIN={{.GO_PIN}} sh gate/go-env.sh
+        silent: true
+
+  gitleaks-pair:
+    desc: gate/pins.conf's GITLEAKS_PIN and tools/gitleaks.mod are one gitleaks version, and tools/gitleaks.sum holds it (gate/gitleaks-pair.sh) - hatch leak builds the gitleaks of the base ref's tools/gitleaks.mod
+    cmds:
+      - cmd: sh gate/gitleaks-pair.sh
+        silent: true
+
+  gitleaks-pair-plants:
+    desc: The pair is green; a pin that moved alone, a mod that moved alone, a mod with no gitleaks, a sum without the version and a missing mod are each red with their own line (gate/gitleaks-pair-plants.sh)
+    cmds:
+      - cmd: sh gate/gitleaks-pair-plants.sh
         silent: true
 
   env-plants:
