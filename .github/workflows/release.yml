@@ -23,7 +23,10 @@ on:
 # birdtable/ci docs/own-ci.md
 concurrency:
   group: >-
-    ${{ github.event_name != 'pull_request' && format('release-{0}', github.run_id)
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('release-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('release-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('release-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('release-unread-{0}', github.run_id)
     || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('release-{0}', github.ref)
     || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('release-ci-full-{0}', github.ref)
     || format('release-{0}', github.run_id) }}
@@ -35,7 +38,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: birdtable/ci/.github/workflows/go-release-proof.yml@22a9f0ab7dcaa942c6b5ee3f2dee0b333b99cae3 # main
+    uses: birdtable/ci/.github/workflows/go-release-proof.yml@a46dbc584e4c02468156a8cc0f14cd79fb9aaa85 # main
     with:
       workflow-paths: '[".github/workflows/test.yml"]'
       os-proof: report
@@ -48,7 +51,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: birdtable/ci/.github/workflows/tag-push.yml@22a9f0ab7dcaa942c6b5ee3f2dee0b333b99cae3 # main
+    uses: birdtable/ci/.github/workflows/tag-push.yml@a46dbc584e4c02468156a8cc0f14cd79fb9aaa85 # main
     with:
       tasks: |
         release-tags
