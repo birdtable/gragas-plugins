@@ -40,4 +40,7 @@ for key in $keys; do
     exit 1
   }
 done
-build_env go build -trimpath -buildvcs=false -ldflags=-buildid= -o "$out" .
+# Nothing of the building machine is written into the file: -trimpath makes every source path a module path,
+# -buildvcs=false leaves out the checkout's VCS stamp, -buildid= the build id, and -s -w the symbol table and the
+# DWARF, which is where a build keeps the directory it ran in and the names of its functions' files.
+build_env go build -trimpath -buildvcs=false -ldflags="-buildid= -s -w" -o "$out" .

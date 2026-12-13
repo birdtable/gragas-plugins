@@ -1,0 +1,1 @@
+{"ok":{"entries":[{"key":"no-console","on":true,"severity":"error","value":{"pattern":"console.log($A)"}},{"key":"no-eval","on":true,"severity":"warning","value":{"pattern":"eval($A)"}}]}}

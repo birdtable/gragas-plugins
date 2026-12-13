@@ -53,7 +53,7 @@ which is the install and extends change's, not this preset's.
 
 ## Plugins the preset can register
 
-Only a package with a row in `plugins/installs.yaml` that the manifest's install line names. Today (2.0.1) that is
+Only a package with a row in `plugins/installs.yaml` that the manifest's install line names. Today (2.0.2) that is
 `typescript-eslint` (the `@typescript-eslint` prefix) and the plugins of the prefixes `@eslint-community/eslint-comments`,
 `@tanstack/query`, `import-x`, `jsx-a11y-x`, `react`, `react-hooks`, `react-you-might-not-need-an-effect` and `zod`. A rule
 of another plugin is refused, naming the rule, rather than written without its registration.

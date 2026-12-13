@@ -75,7 +75,7 @@ func TestCases(t *testing.T) {
 				t.Fatal(err)
 			}
 			pretty.WriteByte('\n')
-			dir := filepath.Join("2.0.0", "testdata", "cases", k.name)
+			dir := filepath.Join("2.0.1", "testdata", "cases", k.name)
 			if *update {
 				if err := os.MkdirAll(dir, 0o755); err != nil {
 					t.Fatal(err)

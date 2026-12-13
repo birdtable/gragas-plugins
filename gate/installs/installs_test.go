@@ -36,7 +36,8 @@ var floating = []string{}
 // and a new entry is a change to this gate file, which gate review reads.
 var peerWaived = map[string]string{
 	"plugins/eslint/2.0.1/plugin.yaml": "eslint-plugin-react 7.37.5 declares no eslint 10 (its peer range stops at ^9.7) and has no later release",
-	"plugins/eslint/adapter.yaml":      "the adapter embedded in eslint 2.0.1, which installs what that bundle installs",
+	"plugins/eslint/2.0.2/plugin.yaml": "eslint 2.0.1's install again, in a bundle whose wasm is built without local data",
+	"plugins/eslint/adapter.yaml":      "the adapter embedded in the newest eslint bundle, which installs what that bundle installs",
 }
 
 var (

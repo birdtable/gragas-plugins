@@ -1,0 +1,18 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "ast-grep",
+        "argv": [
+          "scan",
+          "--json=compact",
+          "--rule",
+          "{scratch}/rules.yml",
+          "{scratch}/src/app.js"
+        ]
+      }
+    ],
+    "final": true
+  }
+}

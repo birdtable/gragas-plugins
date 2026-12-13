@@ -1,0 +1,15 @@
+810d00c01ad6981774502b078ce27eca784460c7 plugins/ast-grep/2.0.0/plugin.wasm
+f6ea477ce26a5fbc2d5f61567319470e6e067982 plugins/conftest/2.0.0/plugin.wasm
+6d5c49c86897cf67d90fe0c25a1d391c83213225 plugins/dependency-cruiser/2.0.0/plugin.wasm
+288a7bae086a3e18bf93dc2de121bbe8d2830a12 plugins/eslint/2.0.0/plugin.wasm
+7b35ce47146748c5c1fb71503e154a5eba168b52 plugins/eslint/2.0.1/plugin.wasm
+d40c06644dcf0fe3b8c7aee83cf4a0e5852a616d plugins/gitleaks/2.0.0/plugin.wasm
+799500fbf820899e8d1044dd1809a6e893ebca87 plugins/golangci-lint/2.0.0/plugin.wasm
+cab9392170fdc21b86dad7095c1247927d1903d7 plugins/tsc/2.0.0/plugin.wasm
+50fa86c2e6fb35d0ba0735bae62b845abd4573e8 plugins/ast-grep/2.0.1/plugin.wasm
+98a1d4c39c32beeea79044c1771d269cbd0867ec plugins/conftest/2.0.1/plugin.wasm
+020b3038faa83ab8810c73d37ba44b65783bef42 plugins/dependency-cruiser/2.0.1/plugin.wasm
+7abc81e5a78d0b87c9b97bdfa0c9b443ce8962e0 plugins/gitleaks/2.0.1/plugin.wasm
+654ab15d2e8f94c4ffd02b9b589af8785a56395f plugins/golangci-lint/2.0.1/plugin.wasm
+c9a4376c97a699e9ead464cf3c9a66a07fc2bb9b plugins/tsc/2.0.1/plugin.wasm
+4b30528fbb6cecbeeb6ddce25f159a497761046d plugins/eslint/2.0.2/plugin.wasm

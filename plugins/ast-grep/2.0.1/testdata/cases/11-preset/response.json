@@ -1,0 +1,10 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "rules.yml",
+        "text": "# Written once by gragas from the rulebook. It is yours to edit: gragas does not write it again.\n---\nid: no-console\nrule:\n  pattern: \"console.log($A)\"\nseverity: error\n---\nid: no-eval\nrule:\n  pattern: \"eval($A)\"\nseverity: warning\n"
+      }
+    ]
+  }
+}

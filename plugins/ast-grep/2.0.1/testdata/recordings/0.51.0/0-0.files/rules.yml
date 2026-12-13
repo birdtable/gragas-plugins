@@ -1,0 +1,20 @@
+id: no-eval
+language: javascript
+severity: error
+message: do not call eval
+rule:
+  pattern: eval($A)
+---
+id: no-var
+language: javascript
+severity: warning
+message: use let or const
+rule:
+  pattern: var $A = $B
+---
+id: quiet
+language: javascript
+severity: "off"
+message: switched off
+rule:
+  pattern: debugger
