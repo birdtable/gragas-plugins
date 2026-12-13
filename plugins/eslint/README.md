@@ -38,6 +38,19 @@ import preset from "./gragas.eslint.config.js";
 export default [...preset /* , the project's own objects */];
 ```
 
+The preset names `.ts` files in `files` but sets no parser, so a project that lints TypeScript adds the parser for those
+files after the preset, and `typescript-eslint` is already its dependency:
+
+```js
+import tseslint from "typescript-eslint";
+import preset from "./gragas.eslint.config.js";
+
+export default [...preset, { files: ["**/*.ts"], languageOptions: { parser: tseslint.parser } }];
+```
+
+A rule that needs type information (`no-floating-promises` is one) also needs the project's `projectService` setting,
+which is the install and extends change's, not this preset's.
+
 ## Plugins the preset can register
 
 Only a package with a row in `plugins/installs.yaml` that the manifest's install line names. Today that is

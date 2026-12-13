@@ -124,4 +124,3 @@ func TestEveryRegisteredPluginHasAnInstallRow(t *testing.T) {
 		}
 	}
 }
-
