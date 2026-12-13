@@ -53,9 +53,14 @@ which is the install and extends change's, not this preset's.
 
 ## Plugins the preset can register
 
-Only a package with a row in `plugins/installs.yaml` that the manifest's install line names. Today that is
-`typescript-eslint` (the `@typescript-eslint` prefix). A rule of another plugin is refused, naming the rule, rather than
-written without its registration.
+Only a package with a row in `plugins/installs.yaml` that the manifest's install line names. Today (2.0.1) that is
+`typescript-eslint` (the `@typescript-eslint` prefix) and the plugins of the prefixes `@eslint-community/eslint-comments`,
+`@tanstack/query`, `import-x`, `jsx-a11y-x`, `react`, `react-hooks`, `react-you-might-not-need-an-effect` and `zod`. A rule
+of another plugin is refused, naming the rule, rather than written without its registration.
+
+The install is one `npm install` with `--legacy-peer-deps`: `eslint-plugin-react` 7.37.5 declares no eslint 10 (its peer
+range stops at `^9.7`), and npm takes the flag for the whole install. The waiver comes out when the react rules move to a
+plugin that declares eslint 10.
 
 ## The test that runs ESLint
 

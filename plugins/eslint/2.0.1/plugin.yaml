@@ -1,0 +1,39 @@
+contract: 2
+needs: [off-entries]
+name: eslint
+version: 2.0.1
+tool: eslint
+tool_versions: ">=10.13.0 <11.0.0"
+targets: [source]
+provides: [plan, entries, findings, rank, preset]
+extends: true
+warning: true
+config_loads_code: true
+preset:
+  path: eslint.config.js
+  inputs: []
+  mark: true
+wiring:
+  import:
+    at: /extends
+    form: list
+    target: "{build}/presets/eslint/eslint.config.js"
+  # --legacy-peer-deps waives npm's peer check for the whole install, for one package: eslint-plugin-react 7.37.5
+  # declares no eslint 10 (its peer range stops at ^9.7) and has no later release. Its rules run under eslint 10.16.0.
+  # The flag also stops npm installing peers, so typescript, the required peer of typescript-eslint, is named here.
+  install: [npm, install, --save-dev, --save-exact, --legacy-peer-deps, eslint@10.16.0, "@eslint/js@10.0.1", typescript-eslint@8.74.0, typescript@6.0.3, "@eslint-community/eslint-plugin-eslint-comments@4.8.1", "@tanstack/eslint-plugin-query@5.108.6", eslint-plugin-import-x@4.19.0, eslint-plugin-jsx-a11y-x@0.2.1, eslint-plugin-react@7.37.5, eslint-plugin-react-hooks@7.1.1, eslint-plugin-react-you-might-not-need-an-effect@1.4.0, eslint-plugin-zod@5.4.0]
+resolve_from: node_modules
+locate:
+  manifest: package.json
+  name: /name
+  version: /version
+programs:
+  - id: eslint
+    versions: ">=10.13.0 <11.0.0"
+    version_argv: [--version]
+    manifest: node_modules/eslint/package.json
+    script_at: /bin/eslint
+    interpreter: node
+waive:
+  comment: "// eslint-disable-next-line {entry} -- gragas waiver {waiver}"
+wasm: sha256:09b0c193ab9febcd7e5c609ff7aed700cc31a27b924dc98a7aa34716e3bd929e

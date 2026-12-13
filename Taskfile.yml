@@ -234,6 +234,11 @@ tasks:
       - cmd: '{{.GO_RUN}} github.com/birdtable/gragas/cmd/gragas-dev@{{.GRAGAS_PIN}} scan names -C .'
         timeout: 10m
 
+  wasm:
+    desc: "task wasm -- <module folder> <absolute out file>: builds a plugin's plugin.wasm with the pinned Go, as gate/build-wasm.sh does (the digest a manifest's wasm: line holds)"
+    cmds:
+      - cmd: env GO_PIN={{.GO_PIN}} sh gate/build-wasm.sh {{.CLI_ARGS}}
+
   plugins:
     desc: For each plugin folder (plugins/<name>/<version>/), build its .wasm with the pinned Go and run gragas plugin test on it from the pinned gragas, or, for a bundle RELEASES records, run it on the plugin.wasm the folder carries; with no plugin folder yet it passes and says so
     cmds:

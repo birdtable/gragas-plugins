@@ -8,7 +8,7 @@ import (
 
 // TestWaiveComment holds the suppression comment gragas waive prints for eslint: the tool's own form, citing the waiver.
 func TestWaiveComment(t *testing.T) {
-	data, err := os.ReadFile("2.0.0/plugin.yaml")
+	data, err := os.ReadFile("2.0.1/plugin.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
