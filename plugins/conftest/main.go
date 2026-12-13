@@ -1,4 +1,4 @@
-// Command conftest is the Conftest plugin of plugin contract 1, written on the SDK's plugin package: declarative reads
+// Command conftest is the Conftest plugin of plugin contract 2, written on the SDK's plugin package: declarative reads
 // JSON and YAML config and a printed config, and Conftest's config is TOML whose entries are rule names in Rego policy
 // files (docs in the pull request). Built for wasip1 it is plugins/conftest/<version>/plugin.wasm.
 package main

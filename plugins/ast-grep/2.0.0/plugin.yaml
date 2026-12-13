@@ -1,0 +1,31 @@
+# The manifest of the ast-grep plugin: read before any code loads, shown at approval, strict.
+# The plugin is the declarative one over adapter.yaml. Its config read is of one file, rules.yml, a YAML multi-document
+# whose documents are the entries.
+contract: 2
+needs: []
+name: ast-grep
+version: 2.0.0
+tool: ast-grep
+tool_versions: ">=0.51.0 <0.52.0"
+targets: [source]
+provides: [plan, entries, findings, preset]
+extends: false
+warning: true
+preset:
+  path: rules.yml
+  inputs: []
+  mark: true
+wiring:
+  install:
+    - npm
+    - i
+    - "@ast-grep/cli@0.51.0"
+    - -g
+programs:
+  - id: ast-grep
+    versions: ">=0.51.0 <0.52.0"
+    version_argv: [--version]
+    path: .tools/bin/ast-grep
+waive:
+  comment: "// ast-grep-ignore: {entry}, gragas-waiver-{waiver}"
+wasm: sha256:1d328a70561169909a9b3603d690ac8248f3614cd157a2327007a4902fb5e242

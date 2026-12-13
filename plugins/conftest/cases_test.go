@@ -16,7 +16,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "1.0.2"
+const bundle = "2.0.0"
 
 var update = flag.Bool("update", false, "write the testdata/cases that this file makes from the plugin's answers; a person reads the diff")
 
@@ -112,7 +112,7 @@ func envelope(t *testing.T, k kase) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := json.MarshalIndent(wire.Request{Contract: 1, Features: []string{}, Op: k.op, Body: body}, "", "  ")
+	b, err := json.MarshalIndent(wire.Request{Contract: 2, Features: []string{}, Op: k.op, Body: body}, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +254,7 @@ func TestOutsideTheRange(t *testing.T) {
 	for _, v := range []string{"0.71.0", "0.72.0", "1.0.0"} {
 		for _, op := range []string{"plan", "entries", "findings"} {
 			body := `{"tool_version":"` + v + `","config":[],"have":[],"for":"config","target":"config","round":0,"fixtures":[]}`
-			got := string(answer(t, []byte(`{"contract":1,"features":[],"op":"`+op+`","body":`+body+`}`)))
+			got := string(answer(t, []byte(`{"contract":2,"features":[],"op":"`+op+`","body":`+body+`}`)))
 			if !strings.Contains(got, `"code":"unsupported"`) {
 				t.Errorf("%s at %s: %s, want unsupported", op, v, got)
 			}
