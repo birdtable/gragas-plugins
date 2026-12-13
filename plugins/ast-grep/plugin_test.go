@@ -109,7 +109,7 @@ func TestTheRunNamesTheRuleFile(t *testing.T) {
 
 // TestManifestIsTheSchemasShape holds plugin.yaml to the manifest schema's top level.
 func TestManifestIsTheSchemasShape(t *testing.T) {
-	data, err := os.ReadFile("1.2.0/plugin.yaml")
+	data, err := os.ReadFile("2.0.0/plugin.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
