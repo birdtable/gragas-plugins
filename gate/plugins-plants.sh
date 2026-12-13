@@ -145,7 +145,7 @@ done
 
 # clean-wasm: the clean control's module, built through gate/build-wasm.sh from two folders of different names, gives
 # one digest, and the file holds nothing of the folder it was built in. The folder name is a made-up word (never a
-# word of the names list), so a build that writes its directory into the file finds the word in `strings`.
+# word of the names list), so a build that writes its directory into the file holds the word in its bytes.
 word="quillfeatherwren"
 for side in a b; do
   mkdir -p "$tmp/clean-wasm-$side/$word-$side/fixture"
@@ -163,7 +163,9 @@ if [ -f "$tmp/clean-wasm-a.wasm" ] && [ -f "$tmp/clean-wasm-b.wasm" ]; then
     echo "plugins-plants: clean-wasm: the build holds its folder: $da from one folder, $db from the other" >&2; bad=1
   fi
   for side in a b; do
-    hits="$(strings "$tmp/clean-wasm-$side.wasm" | grep -c -F -- "$word" || true)"
+    # grep reads the bytes itself (-a), so no other program is needed; a grep that cannot read the file prints no count
+    # and the case is red, and a count of 0 is grep's exit 1, which `|| true` keeps from stopping the script.
+    hits="$(grep -a -c -F -- "$word" "$tmp/clean-wasm-$side.wasm" 2>/dev/null || true)"
     if [ "$hits" = 0 ]; then
       echo "plugins-plants: clean-wasm: the file built in folder $side holds the folder's name 0 times"
     else
@@ -172,8 +174,12 @@ if [ -f "$tmp/clean-wasm-a.wasm" ] && [ -f "$tmp/clean-wasm-b.wasm" ]; then
   done
   # The sections a build keeps its machine in: the function names ("name") and the DWARF (".debug_*"), which
   # -ldflags="-s -w" leaves out. The reader is gate/wasmsections, run with the pinned Go.
-  if sections="$(env -u GOFLAGS GOWORK=off GOTOOLCHAIN="$GO_PIN" go run gate/wasmsections/main.go "$tmp/clean-wasm-a.wasm" 2>&1)"; then
+  rc=0
+  sections="$(env -u GOFLAGS GOWORK=off GOTOOLCHAIN="$GO_PIN" go run gate/wasmsections/main.go "$tmp/clean-wasm-a.wasm" 2>&1)" || rc=$?
+  if [ "$rc" = 0 ]; then
     echo "plugins-plants: clean-wasm: the file holds no custom section named name or starting .debug_ (it holds: $(printf '%s' "$sections" | tr '\n' ' '))"
+  elif [ "$rc" != 1 ]; then
+    echo "plugins-plants: clean-wasm: the sections of the file could not be read (exit $rc): $(printf '%s' "$sections" | tr '\n' ' ')" >&2; bad=1
   else
     echo "plugins-plants: clean-wasm: the file holds a custom section named name or starting .debug_, where a build keeps its machine: $(printf '%s' "$sections" | tr '\n' ' ')" >&2; bad=1
   fi
