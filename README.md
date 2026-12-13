@@ -34,7 +34,7 @@ A case's answer is written by its test's `-update` flag, which no gate passes. T
 
 A bundle's tag is `<name>/v<version>`, annotated, on a commit of `main`, and its message carries the bundle's digest. `RELEASES` lists each release with its tag object, commit and digest, so a tag moved or made again is caught. `gate/release.sh` makes and checks them.
 
-To release on CI, dispatch `.github/workflows/release.yml` on `main` with one or more tags, separated by spaces. It runs `gate/release.sh plan` for every tag first, and makes no tag if one plan is red. It then tags each one, annotated, with the digest line, pushes them all in one atomic push, and rebuilds each from its tag with `gate/release.sh tagged`. The run's summary lists the `RELEASES` lines, which land in a one-line pull request as before.
+To release on CI, dispatch `.github/workflows/release.yml` on `main`, with a `plugin` to release that plugin's folders alone (a re-run after some tags were made and not others) or none to release every bundle folder whose tag has no `RELEASES` line and is not on origin. `task release-tags` (`gate/release-tags.sh`) runs `gate/release.sh plan` for each first, and makes no tag if one plan is red; it then tags each one, annotated, with the digest line, and appends its `RELEASES` line. birdtable/ci's tag-push.yml pushes the tags together in one atomic push and opens the pull request that lands the `RELEASES` lines. After the push, `task release-verify` (`gate/release-verify.sh`) rebuilds each pushed tag from the tag origin holds with `gate/release.sh tagged`, and `task ledger` holds the ledger, with a token that only reads; a red one turns the run red and cannot undo the push.
 
 ## Contributing and security
 

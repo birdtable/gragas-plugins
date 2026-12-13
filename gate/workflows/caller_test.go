@@ -120,30 +120,6 @@ func job(t *testing.T, w *callerWorkflow, id string) *callerJob {
 	return j
 }
 
-// step is the index of the first step of j whose fields hold sub; a plant on a step the job lacks fails.
-func step(t *testing.T, j *callerJob, sub string) int {
-	t.Helper()
-	for i, s := range j.Steps {
-		if strings.Contains(s.Uses, sub) || strings.Contains(s.Run, sub) || strings.Contains(fmt.Sprint(s.Env), sub) {
-			return i
-		}
-	}
-	t.Fatalf("no step holds %q to plant in", sub)
-	return -1
-}
-
-// replaceRun replaces old with repl in the first step of j whose script holds old.
-func replaceRun(t *testing.T, j *callerJob, old, repl string) {
-	t.Helper()
-	for i := range j.Steps {
-		if strings.Contains(j.Steps[i].Run, old) {
-			j.Steps[i].Run = strings.Replace(j.Steps[i].Run, old, repl, 1)
-			return
-		}
-	}
-	t.Fatalf("no step's script holds %q to plant in", old)
-}
-
 // conditions is an if: as its && terms, spaces and the ${{ }} wrapper dropped.
 func conditions(cond string) []string {
 	s := strings.TrimSpace(cond)
@@ -336,11 +312,11 @@ func testCallerProblems(w callerWorkflow, modules []string) []string {
 	if with["proof"] != true && with["proof"] != "true" {
 		out = append(out, fmt.Sprintf("the verdict's proof is %v, not true: no run would name its tree for a release", with["proof"]))
 	}
-	if with["own-ci"] == true || with["own-ci"] == "true" {
-		out = append(out, "the verdict claims own-ci: this repository still holds release.yml, which no shared workflow replaces, so the check would be red")
+	if with["own-ci"] != true && with["own-ci"] != "true" {
+		out = append(out, fmt.Sprintf("the verdict's own-ci is %v, not true: nothing would check that the workflows are birdtable/ci's callers", with["own-ci"]))
 	}
 	for _, k := range slices.Sorted(maps.Keys(with)) {
-		if k != "needs" && k != "proof" {
+		if k != "needs" && k != "proof" && k != "own-ci" {
 			out = append(out, "the verdict is given "+k+", which can only pass more")
 		}
 	}
@@ -395,7 +371,7 @@ func TestTheTestsCallTheSharedGoWorkflow(t *testing.T) {
 		{"the verdict needs nothing", func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).Needs = nil }},
 		{"the verdict is given no results", setWith("needs", "{}")},
 		{"no proof", setWith("proof", false)},
-		{"own-ci claimed", setWith("own-ci", true)},
+		{"no own-ci", setWith("own-ci", false)},
 		{"ci may skip", setWith("may-skip", `["ci"]`)},
 		{"a failure allowed", setWith("allowed-failures", `["ci"]`)},
 		{"a second verdict", func(t *testing.T, w *callerWorkflow) {

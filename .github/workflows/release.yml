@@ -1,132 +1,64 @@
-# Releases plugin bundles on CI, so a release needs no machine of the releaser's. A person with write
-# access dispatches it on main with one or more tags, <name>/v<version>, separated by spaces.
+# .github/workflows/release.yml: the plugin bundles' release, the tags pushed by birdtable/ci.
+# What each job does and every setting: birdtable/ci docs/tag-push.md
 #
-# 0. The proof job calls birdtable/ci's go-release-proof.yml: it finds a green whole-tree run of the
-#    commit's tree among test.yml's runs of main, and reports Windows and macOS without making them a
-#    condition. The release job runs only when it says proved, and holds HEAD's tree to the proved tree.
-# 1. gate/release.sh plan runs for every tag first: it builds the bundle twice from origin's main, the
-#    second time with an empty build cache, runs gragas plugin test on it, and prints the digest line.
-#    One red plan stops the run before any tag is made.
-# 2. Each tag is made, annotated, on that commit, with the message release.sh wants ("<name> v<version>",
-#    then the digest line), by github-actions[bot]. All of them are pushed in one atomic push.
-# 3. gate/release.sh tagged rebuilds each bundle from the tag origin now holds and holds it to the line.
-#    The job summary lists the RELEASES lines, which land in a pull request as before.
-#
-# Its one write is the new tags. It writes no branch and no file of the tree, and the tag ruleset keeps a
-# pushed tag from moving or being deleted. gate/workflows/release_test.go holds all of this.
+# A person with write access dispatches it on main. The proof job calls go-release-proof.yml: it finds a
+# green whole-tree run of the commit's tree among test.yml's runs, and reports Windows and macOS without
+# making them a condition. The tags job runs only on main once that says proved: tag-push.yml runs
+# task release-tags (gate/release-tags.sh: gate/release.sh plan for every bundle the ledger has no line
+# for, then the annotated tags and their RELEASES lines) with a token that reads, then pushes the tags
+# together and atomically, and opens a pull request that lands the RELEASES lines; after the push it runs
+# task release-verify (each tag rebuilt from the tag origin holds) and task ledger, with a token that reads.
 name: release
-
 on:
   workflow_dispatch:
     inputs:
-      tags:
-        description: 'The tags to release, <name>/v<version>, separated by spaces'
-        required: true
+      plugin:
+        description: 'The folder name of one plugin to release; empty releases every bundle with no RELEASES line'
+        required: false
+        default: ''
         type: string
-
-# One release at a time, and a second waits rather than cancelling one that may be pushing.
+# birdtable/ci's standard concurrency block, skein's: a newer run of a drain's ready pull request, or of
+# a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
+# group starts with this file's name. A run that pushes is never cancelled by it. What it reads:
+# birdtable/ci docs/own-ci.md
 concurrency:
-  group: release
-  cancel-in-progress: false
-
+  group: >-
+    ${{ github.event_name != 'pull_request' && format('release-{0}', github.run_id)
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('release-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('release-ci-full-{0}', github.ref)
+    || format('release-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
 permissions:
   contents: read
-
 jobs:
-  # The proof: birdtable/ci's go-release-proof.yml finds a green whole-tree run of this commit's tree among
-  # test.yml's runs of main, and reads the nightly's systems as a report only.
   proof:
     permissions:
       contents: read
       actions: read
-    uses: birdtable/ci/.github/workflows/go-release-proof.yml@975fbe2712fff6d3ba4083d4072447b17fa13faa # main
+    uses: birdtable/ci/.github/workflows/go-release-proof.yml@22a9f0ab7dcaa942c6b5ee3f2dee0b333b99cae3 # main
     with:
       workflow-paths: '[".github/workflows/test.yml"]'
       os-proof: report
       api: false
       build-targets: '[]'
-
-  release:
-    # A release is of main alone, once the proof is green; release.sh's plan refuses any other HEAD too.
+  # A release is of main alone, once the proof is green.
+  tags:
     needs: proof
-    if: github.ref == 'refs/heads/main' && needs.proof.outputs.proved == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+    if: ${{ github.ref == 'refs/heads/main' && needs.proof.outputs.proved == 'true' }}
     permissions:
       contents: write
-    defaults:
-      run:
-        shell: bash
-    steps:
-      # The whole history: release.sh reads origin's main and RELEASES, and tagged checks the tag is on main.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          # The repository is a workspace of one module per plugin, with no root go.mod.
-          go-version-file: go.work
-          cache: false
-      # The commit checked out is the one the proof proved: HEAD's tree is the proved tree.
-      - name: the proved tree
-        env:
-          PROVED_TREE: ${{ needs.proof.outputs.proved-tree }}
-        run: |
-          [ "$(git rev-parse 'HEAD^{tree}')" = "$PROVED_TREE" ] || { echo "::error::HEAD's tree is not the proved tree $PROVED_TREE"; exit 1; }
-      # The input is read into an array, never word-split by the shell, so no glob of it expands; each tag's
-      # form is release.sh's to refuse. A tag given twice is refused here, before any build.
-      - name: plan every tag
-        env:
-          TAGS: ${{ inputs.tags }}
-        run: |
-          set -eu
-          read -r -a tags <<< "$TAGS"
-          [ "${#tags[@]}" -gt 0 ] || { echo "::error::no tag given"; exit 1; }
-          twice=$(printf '%s\n' "${tags[@]}" | sort | uniq -d)
-          [ -z "$twice" ] || { echo "::error::a tag is given twice: $twice"; exit 1; }
-          plans="$RUNNER_TEMP/plans"
-          : > "$plans"
-          for tag in "${tags[@]}"; do
-            said=$(sh gate/release.sh plan "$tag")
-            echo "$said"
-            line=$(printf '%s\n' "$said" | sed -n -E 's/^release: plan: [^ ]+ at [0-9a-f]+: (bundle: sha256:[0-9a-f]{64})$/\1/p')
-            [ -n "$line" ] || { echo "::error::the plan of $tag printed no bundle line"; exit 1; }
-            printf '%s %s\n' "$tag" "$line" >> "$plans"
-          done
-      # Every tag on the planned commit, HEAD, which plan held to origin's main, pushed in one atomic push:
-      # all of them reach origin or none does.
-      - name: tag and push
-        env:
-          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
-          TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          refs=()
-          while read -r tag line; do
-            git tag -a "$tag" -m "${tag%%/*} v${tag#*/v}" -m "$line"
-            refs+=("refs/tags/$tag")
-          done < "$RUNNER_TEMP/plans"
-          header=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
-          git -c "http.extraheader=AUTHORIZATION: basic $header" push --atomic "$REPO_URL" "${refs[@]}"
-      # Each bundle rebuilt from the tag origin holds, and the ledger line each new tag still needs.
-      - name: rebuild every tag
-        run: |
-          set -eu
-          git fetch -q origin '+refs/heads/main:refs/remotes/origin/main'
-          lines="$RUNNER_TEMP/ledger"
-          : > "$lines"
-          while read -r tag _; do
-            said=$(sh gate/release.sh tagged "$tag")
-            echo "$said"
-            printf '%s\n' "$said" | sed -n 's/^release: the ledger has no line for [^ ]*: land this one in RELEASES on main: //p' >> "$lines"
-          done < "$RUNNER_TEMP/plans"
-          {
-            echo "Released, each rebuilt twice from its tag. Land these lines in RELEASES:"
-            echo
-            echo '```'
-            cat "$lines"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+      pull-requests: write
+    uses: birdtable/ci/.github/workflows/tag-push.yml@22a9f0ab7dcaa942c6b5ee3f2dee0b333b99cae3 # main
+    with:
+      tasks: |
+        release-tags
+      records: |
+        RELEASES
+      pr-title: Record the release in RELEASES
+      # A re-run names one plugin: task release-tags PLUGIN=<name>. Empty is every unreleased folder.
+      task-vars: PLUGIN=${{ inputs.plugin }}
+      # After the tags are pushed, with contents: read and no token: each tag rebuilt from the tag origin holds,
+      # then the ledger. A red task cannot undo the push.
+      verify-tasks: |
+        release-verify
+        ledger
