@@ -56,7 +56,6 @@ type callerStep struct {
 
 type callerJob struct {
 	If          string            `yaml:"if"`
-	RunsOn      any               `yaml:"runs-on"`
 	Needs       any               `yaml:"needs"`
 	Uses        string            `yaml:"uses"`
 	With        map[string]any    `yaml:"with"`
@@ -247,7 +246,7 @@ func TestEveryUseIsPinnedByCommit(t *testing.T) {
 }
 
 // testCallerProblems is what is wrong with test.yml's call of go-lib.yml and with its verdict job.
-func testCallerProblems(w callerWorkflow) []string {
+func testCallerProblems(w callerWorkflow, modules []string) []string {
 	var out []string
 	ci, ok := w.Jobs["ci"]
 	if !ok {
@@ -259,7 +258,17 @@ func testCallerProblems(w callerWorkflow) []string {
 	if ci.If != ciIf {
 		out = append(out, "the ci job's if: is "+ci.If+", not birdtable/ci's test caller's")
 	}
-	out = append(out, modulesJobProblems(w, "ci")...)
+	if got, err := jsonList(ci.With["modules"]); err != nil {
+		out = append(out, "the ci job's modules: "+err.Error())
+	} else {
+		for i := range got {
+			got[i] = path.Clean(got[i])
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, modules) {
+			out = append(out, fmt.Sprintf("the ci job tests the modules %v, not the tree's %v", got, modules))
+		}
+	}
 	if ci.With["prepare"] != prepareScript {
 		out = append(out, fmt.Sprintf("the ci job's prepare is %v, not %s, which places the pinned ast-grep", ci.With["prepare"], prepareScript))
 	}
@@ -327,7 +336,8 @@ func testCallerProblems(w callerWorkflow) []string {
 // left untested, a red job read as green, or a run with no proof. Planted failures: each is judged unsound.
 func TestTheTestsCallTheSharedGoWorkflow(t *testing.T) {
 	t.Parallel()
-	check := testCallerProblems
+	modules := treeModules(os.DirFS(root))
+	check := func(w callerWorkflow) []string { return testCallerProblems(w, modules) }
 	verdictJob := func(t *testing.T, w *callerWorkflow) *callerJob {
 		for _, j := range w.Jobs {
 			for _, s := range j.Steps {
@@ -352,8 +362,11 @@ func TestTheTestsCallTheSharedGoWorkflow(t *testing.T) {
 			j.Uses = strings.Replace(j.Uses, "go-lib.yml", "go-nightly.yml", 1)
 		}},
 		{"the call skipped by an if", func(t *testing.T, w *callerWorkflow) { job(t, w, "ci").If = "github.event_name == 'pull_request'" }},
-		{"a module list written by hand", func(t *testing.T, w *callerWorkflow) { job(t, w, "ci").With["modules"] = `["plugins/eslint"]` }},
-		{"no modules job", func(t *testing.T, w *callerWorkflow) { delete(w.Jobs, modulesJobID) }},
+		{"a module left out", func(t *testing.T, w *callerWorkflow) {
+			j := job(t, w, "ci")
+			j.With["modules"] = `["` + strings.Join(modules[1:], `", "`) + `"]`
+		}},
+		{"modules not a list", func(t *testing.T, w *callerWorkflow) { job(t, w, "ci").With["modules"] = "plugins/eslint" }},
 		{"no prepare", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "prepare") }},
 		{"a canary's target", func(t *testing.T, w *callerWorkflow) {
 			job(t, w, "ci").With["target-repository"] = "birdtable/other"

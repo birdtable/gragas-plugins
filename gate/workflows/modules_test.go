@@ -11,58 +11,13 @@ import (
 	"testing/fstest"
 )
 
-// treeGlobs find each Go module the repository holds by its place: gate/<name> and plugins/<name>, each with a go.mod.
-var treeGlobs = []string{"gate/*/go.mod", "plugins/*/go.mod"}
-
-const (
-	// modulesJobID is the first job of test.yml and nightly.yml: it prints the tree's modules, so a plugin folder
-	// needs no edit to either workflow, and the calls read the list as their modules.
-	modulesJobID = "modules"
-	modulesExpr  = "${{ needs.modules.outputs.list }}"
-)
-
-// modulesScript is the one step of that job: the module folders, as the JSON list go-lib.yml and go-nightly.yml read.
-var modulesScript = "list=\"\"\nfor f in " + strings.Join(treeGlobs, " ") + "; do\n  list=\"$list${list:+, }\\\"${f%/go.mod}\\\"\"\ndone\necho \"list=[$list]\" >> \"$GITHUB_OUTPUT\"\n"
-
-// modulesJobProblems is what is wrong with a workflow's computed module list: the modules job that must be the
-// exact step above behind a pinned checkout, the job that calls the shared workflow needing it, and that call
-// reading its output as its modules.
-func modulesJobProblems(w callerWorkflow, callID string) []string {
-	var out []string
-	j, ok := w.Jobs[modulesJobID]
-	if !ok {
-		return []string{"there is no " + modulesJobID + " job printing the tree's modules"}
-	}
-	if j.Uses != "" || j.If != "" || j.COE != nil || len(j.Steps) != 2 {
-		return append(out, "the modules job is not two steps, a checkout and the list, run on every run")
-	}
-	if !strings.HasPrefix(j.Steps[0].Uses, "actions/checkout@") || !pinnedUse.MatchString(j.Steps[0].Uses) {
-		out = append(out, fmt.Sprintf("the modules job checks out with %q, not actions/checkout pinned by a full commit", j.Steps[0].Uses))
-	}
-	if j.Steps[0].With["persist-credentials"] != false {
-		out = append(out, "the modules job's checkout leaves the token in the checkout: persist-credentials is not false")
-	}
-	if j.Steps[1].Run != modulesScript {
-		out = append(out, fmt.Sprintf("the modules job runs %q, not the glob of %v", j.Steps[1].Run, treeGlobs))
-	}
-	c, ok := w.Jobs[callID]
-	if !ok {
-		return append(out, "there is no "+callID+" job")
-	}
-	if !slices.Contains(needsOf(c.Needs), modulesJobID) {
-		out = append(out, "the "+callID+" job does not need the modules job")
-	}
-	if c.With["modules"] != modulesExpr {
-		out = append(out, fmt.Sprintf("the %s job's modules is %v, not %s", callID, c.With["modules"], modulesExpr))
-	}
-	return out
-}
-
-// treeModules is the folder of each Go module found by treeGlobs. Only go.work's use block, which takes no glob, is
-// listed by hand; modulesProblems holds it to this tree.
+// treeModules is the folder of each Go module the repository holds where a module is found by its place: gate/<name>
+// and plugins/<name>, each with a go.mod. A plugin is a folder of plugins/ and is listed nowhere else by hand
+// but in the three lists that cannot take a glob (test.yml's and nightly.yml's modules, which birdtable/ci's go-lib.yml
+// reads as a JSON list, and go.work's use block); modulesProblems holds those to this tree.
 func treeModules(fsys fs.FS) []string {
 	var out []string
-	for _, g := range treeGlobs {
+	for _, g := range []string{"gate/*/go.mod", "plugins/*/go.mod"} {
 		m, _ := fs.Glob(fsys, g)
 		for _, f := range m {
 			out = append(out, path.Dir(f))
@@ -89,12 +44,10 @@ func modulesProblems(where string, listed, tree []string) []string {
 	return out
 }
 
-// TestEveryModuleOfTheTreeIsListedWhereAGlobIsNotTaken: test.yml's and nightly.yml's modules are computed by a first job
-// from gate/*/go.mod and plugins/*/go.mod, so a plugin folder needs no edit to either; go.work's use block, which takes
-// no glob, names exactly those modules, so a plugin folder added to the tree is red until it is listed there, and the red
-// names it. Risk: a plugin whose tests no workflow runs, or a list that names a folder that is gone. Planted failures: a
-// hand-written list, a glob that skips plugins, an unpinned checkout, a call that does not wait, no modules job, a fixture
-// plugin in the tree and a listed module that is not in it, are each judged unsound.
+// TestEveryModuleOfTheTreeIsListedWhereAGlobIsNotTaken: test.yml's and nightly.yml's modules and go.work's use block each
+// name exactly the modules found by gate/*/go.mod and plugins/*/go.mod, so a plugin folder added to the tree is red
+// until it is listed, and the red names it. Risk: a plugin whose tests no workflow runs, or a list that names a folder
+// that is gone. Planted failures: a fixture plugin in the tree, and a listed module that is not in it, are each judged unsound.
 func TestEveryModuleOfTheTreeIsListedWhereAGlobIsNotTaken(t *testing.T) {
 	t.Parallel()
 	tree := treeModules(os.DirFS(root))
@@ -106,27 +59,12 @@ func TestEveryModuleOfTheTreeIsListedWhereAGlobIsNotTaken(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s does not parse: %v", f.file, err)
 		}
-		if p := modulesJobProblems(w, f.job); len(p) != 0 {
-			t.Errorf("%s: %s", f.file, strings.Join(p, "; "))
+		listed, err := jsonList(job(t, &w, f.job).With["modules"])
+		if err != nil {
+			t.Fatalf("%s: the %s job's modules: %v", f.file, f.job, err)
 		}
-		for _, pl := range []struct {
-			name  string
-			plant func(*callerWorkflow)
-		}{
-			{"a hand-written list", func(w *callerWorkflow) { w.Jobs[f.job].With["modules"] = `["gate/hooks"]` }},
-			{"a glob that skips plugins", func(w *callerWorkflow) {
-				w.Jobs[modulesJobID].Steps[1].Run = strings.Replace(modulesScript, " plugins/*/go.mod", "", 1)
-			}},
-			{"a checkout that keeps the token", func(w *callerWorkflow) { delete(w.Jobs[modulesJobID].Steps[0].With, "persist-credentials") }},
-			{"a checkout by tag", func(w *callerWorkflow) { w.Jobs[modulesJobID].Steps[0].Uses = "actions/checkout@v4" }},
-			{"a call that does not wait for the list", func(w *callerWorkflow) { w.Jobs[f.job].Needs = nil }},
-			{"no modules job", func(w *callerWorkflow) { delete(w.Jobs, modulesJobID) }},
-		} {
-			pw, _ := parseCaller(read(t, f.file))
-			pl.plant(&pw)
-			if len(modulesJobProblems(pw, f.job)) == 0 {
-				t.Errorf("%s, plant %q: judged sound", f.file, pl.name)
-			}
+		if p := modulesProblems(f.file+" modules", listed, tree); len(p) != 0 {
+			t.Errorf("%s", strings.Join(p, "; "))
 		}
 	}
 	if p := modulesProblems("go.work", goWorkModules(t), tree); len(p) != 0 {

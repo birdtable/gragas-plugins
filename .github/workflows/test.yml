@@ -20,29 +20,11 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  # The modules of the tree, found by their go.mod: a plugin folder needs no edit to this file.
-  modules:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          persist-credentials: false
-      - id: list
-        run: |
-          list=""
-          for f in gate/*/go.mod plugins/*/go.mod; do
-            list="$list${list:+, }\"${f%/go.mod}\""
-          done
-          echo "list=[$list]" >> "$GITHUB_OUTPUT"
-    outputs:
-      list: ${{ steps.list.outputs.list }}
   ci:
-    needs: [modules]
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
     uses: birdtable/ci/.github/workflows/go-lib.yml@22a9f0ab7dcaa942c6b5ee3f2dee0b333b99cae3 # main
     with:
-      modules: ${{ needs.modules.outputs.list }}
+      modules: '["gate/hooks", "gate/installs", "gate/taskfile", "gate/workflows", "plugins/ast-grep", "plugins/conftest", "plugins/dependency-cruiser", "plugins/eslint", "plugins/gitleaks", "plugins/golangci-lint", "plugins/tsc"]'
       prepare: gate/ci-prepare.sh
       # The gate's tests read the history: the secrets range and the ledger.
       fetch-depth: 0
@@ -55,7 +37,7 @@ jobs:
       extra-checks: '[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}, {"task": "ledger", "timeout": 5, "paths": ["**"]}]'
   verdict:
     if: ${{ !github.event.repository.private && always() && github.event_name != 'push' }}
-    needs: [modules, ci]
+    needs: [ci]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
