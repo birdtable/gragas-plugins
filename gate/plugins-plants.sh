@@ -143,6 +143,112 @@ for p in gate/testdata/red-skips/*/; do
   fi
 done
 
+# clean-wasm: the clean control's module, built through gate/build-wasm.sh from two folders of different names, gives
+# one digest, and the file holds nothing of the folder it was built in. The folder name is a made-up word (never a
+# word of the names list), so a build that writes its directory into the file holds the word in its bytes.
+word="mzpkqvtxrhbwdlfs"
+for side in a b; do
+  mkdir -p "$tmp/clean-wasm-$side/$word-$side/fixture"
+  for n in go.mod go.sum main.go; do cp "gate/testdata/plugins/clean-control/plugins/fixture/$n.txt" "$tmp/clean-wasm-$side/$word-$side/fixture/$n"; done
+  if ! out="$(sh gate/build-wasm.sh "$tmp/clean-wasm-$side/$word-$side/fixture" "$tmp/clean-wasm-$side.wasm" 2>&1)"; then
+    echo "plugins-plants: clean-wasm: the build from the folder $side does not build:" >&2; echo "$out" >&2; bad=1
+  fi
+done
+# sha_of prints a file's sha256 as 64 hex digits, and refuses (status 1, nothing printed) when shasum is not found,
+# exits non-zero or prints anything else: two digests that are both missing must never compare as equal.
+sha_of() {
+  out="$(shasum -a 256 "$1" 2>/dev/null)" || return 1
+  d="${out%% *}"
+  case "$d" in "" | *[!0-9a-f]*) return 1 ;; esac
+  [ "${#d}" = 64 ] || return 1
+  printf '%s' "$d"
+}
+# The refusals of sha_of, each run: a PATH with no shasum, and a shasum that prints a digest and exits 1.
+mkdir -p "$tmp/no-shasum" "$tmp/failing-shasum"
+printf '#!/bin/sh\necho 0000000000000000000000000000000000000000000000000000000000000000  "$3"\nexit 1\n' > "$tmp/failing-shasum/shasum"
+chmod +x "$tmp/failing-shasum/shasum"
+printf 'probe' > "$tmp/sha-probe"
+if ! sha_of "$tmp/sha-probe" >/dev/null; then
+  echo "plugins-plants: sha_of gives no digest of a plain file with the real shasum" >&2; bad=1
+fi
+for fake in no-shasum failing-shasum; do
+  if (PATH="$tmp/$fake"; sha_of "$tmp/sha-probe") >/dev/null 2>&1; then
+    echo "plugins-plants: sha_of accepted a digest with $fake: the clean-wasm case would pass with no digest" >&2; bad=1
+  else
+    echo "plugins-plants: sha_of refuses with $fake"
+  fi
+done
+# The reader of a wasm file's custom sections, built once and run as a binary: go run turns its exit 2 (a file it
+# cannot read) into 1, which a file holding a banned section also gives, so the two would read as one red.
+reader="$tmp/wasmsections"
+if ! env -u GOFLAGS GOWORK=off GOTOOLCHAIN="$GO_PIN" go build -o "$reader" gate/wasmsections/main.go; then
+  echo "plugins-plants: wasmsections: the reader of a wasm file's sections did not build" >&2; bad=1
+fi
+if [ -f "$tmp/clean-wasm-a.wasm" ] && [ -f "$tmp/clean-wasm-b.wasm" ]; then
+  if ! da="$(sha_of "$tmp/clean-wasm-a.wasm")" || ! db="$(sha_of "$tmp/clean-wasm-b.wasm")"; then
+    echo "plugins-plants: clean-wasm: shasum is missing or failed, so the digests of the two folders' builds are not known" >&2; bad=1
+  elif [ "$da" = "$db" ]; then
+    echo "plugins-plants: clean-wasm: two folders, one digest ($da)"
+  else
+    echo "plugins-plants: clean-wasm: the build holds its folder: $da from one folder, $db from the other" >&2; bad=1
+  fi
+  for side in a b; do
+    # grep reads the bytes itself (-a), so no other program is needed; a grep that cannot read the file prints no count
+    # and the case is red, and a count of 0 is grep's exit 1, which `|| true` keeps from stopping the script.
+    hits="$(grep -a -c -F -- "$word" "$tmp/clean-wasm-$side.wasm" 2>/dev/null || true)"
+    if [ "$hits" = 0 ]; then
+      echo "plugins-plants: clean-wasm: the file built in folder $side holds the folder's name 0 times"
+    else
+      echo "plugins-plants: clean-wasm: the file built in folder $side holds the folder's name $hits times" >&2; bad=1
+    fi
+  done
+  # The sections a build keeps its machine in: the function names ("name") and the DWARF (".debug_*"), which
+  # -ldflags="-s -w" leaves out. The reader is gate/wasmsections, built with the pinned Go.
+  rc=0
+  sections="$("$reader" "$tmp/clean-wasm-a.wasm" 2>&1)" || rc=$?
+  if [ "$rc" = 0 ]; then
+    echo "plugins-plants: clean-wasm: the file holds no custom section named name or starting .debug_ (it holds: $(printf '%s' "$sections" | tr '\n' ' '))"
+  elif [ "$rc" != 1 ]; then
+    echo "plugins-plants: clean-wasm: the sections of the file could not be read (exit $rc): $(printf '%s' "$sections" | tr '\n' ' ')" >&2; bad=1
+  else
+    echo "plugins-plants: clean-wasm: the file holds a custom section named name or starting .debug_, where a build keeps its machine: $(printf '%s' "$sections" | tr '\n' ' ')" >&2; bad=1
+  fi
+fi
+
+# wasmsections: the reader's bound on a LEB128 length is five bytes, the format's u32. A custom section whose size
+# takes five bytes is read (exit 0, its name printed), and one whose size takes six is refused (exit 2, with the
+# line below), so a bound moved either way is red here. Then a file that is not wasm, a malformed one, and one that
+# holds a section named name, each with the exit that tells it from the others: 2, 2 and 1.
+for width in 5 6; do
+  case "$width" in
+  5) size='\205\200\200\200\000' ;;
+  *) size='\205\200\200\200\200\000' ;;
+  esac
+  printf "\\000asm\\001\\000\\000\\000\\000${size}\\004abcd" > "$tmp/leb-$width.wasm"
+  rc=0
+  out="$("$reader" "$tmp/leb-$width.wasm" 2>&1)" || rc=$?
+  if [ "$width" = 5 ] && [ "$rc" = 0 ] && [ "$out" = abcd ]; then
+    echo "plugins-plants: wasmsections: a section size of five bytes is read"
+  elif [ "$width" = 6 ] && [ "$rc" = 2 ] && printf '%s' "$out" | grep -F -q 'a section runs past the end of the file'; then
+    echo "plugins-plants: wasmsections: a section size of six bytes is refused"
+  else
+    echo "plugins-plants: wasmsections: a section size of $width bytes gave exit $rc and \"$out\"" >&2; bad=1
+  fi
+done
+printf 'not wasm' > "$tmp/not-wasm.wasm"
+printf '\000asm\001\000\000\000\000\005\004ab' > "$tmp/malformed.wasm"
+printf '\000asm\001\000\000\000\000\005\004name' > "$tmp/banned.wasm"
+for pair in not-wasm:2 malformed:2 banned:1; do
+  name="${pair%%:*}"; want="${pair##*:}"
+  rc=0
+  "$reader" "$tmp/$name.wasm" >/dev/null 2>&1 || rc=$?
+  if [ "$rc" = "$want" ]; then
+    echo "plugins-plants: wasmsections: $name gives exit $rc"
+  else
+    echo "plugins-plants: wasmsections: $name gave exit $rc, not $want" >&2; bad=1
+  fi
+done
+
 # workspace: the clean control under a go.work that a build which reads it cannot load.
 w="$tmp/workspace"
 mkdir -p "$w"
