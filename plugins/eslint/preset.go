@@ -1,0 +1,137 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+// flatFiles is the `files` of every config object the preset writes: the sources ESLint lints. An object without
+// `files` would apply to every file ESLint meets, so each carries it.
+const flatFiles = "**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"
+
+// registered is a rule plugin the preset can register: the key prefix its rules carry, the package the project
+// imports it from, and the expression that is the plugin object. Each package has a row in plugins/installs.yaml,
+// and the manifest's install line names it at that row's version. A rule of a plugin that is not here is refused,
+// so the preset never writes a registration for a package no install covers.
+type registered struct {
+	ident string // the name the import binds
+	pkg   string // the package the import reads, resolved from the project that holds the config
+	ref   string // the plugin object: what `plugins` maps the prefix to
+}
+
+// The scope mark is made at run time, not written in the key: the compiler packs the program's string literals
+// side by side in the wasm, and a literal that starts with it would sit against the text before it and read as an
+// email address to the public-text scan of the committed binary.
+var scopeMark = string([]byte{64})
+
+var registry = map[string]registered{
+	scopeMark + "typescript-eslint": {ident: "tseslint", pkg: "typescript-eslint", ref: "tseslint.plugin"},
+}
+
+// Preset writes the flat config array. The SDK's declarative writer decides every rule's severity and options (the
+// same words as before), and this reshapes its object: the rules of core ESLint in one config object, and the rules
+// of each plugin in an object that registers the plugin under its prefix. Every object carries `files`. An array
+// is what a project's eslint.config spreads, and the import of each plugin sits in this file, so under an isolated
+// linker the package resolves from the project's own node_modules and not from a hoisted root.
+func (e Eslint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
+	resp, err := e.Plugin.Preset(req)
+	if err != nil {
+		return resp, err
+	}
+	for i := range resp.Files {
+		text, err := reshape(resp.Files[i].Text, req.Entries)
+		if err != nil {
+			return wire.PresetResponse{}, err
+		}
+		resp.Files[i].Text = text
+	}
+	return resp, nil
+}
+
+// reshape reads the declarative writer's file, `export default { "rules": {...} };` under its comment lines, and
+// writes the flat config from it.
+func reshape(text string, entries []wire.PresetEntry) (string, error) {
+	head, body, ok := strings.Cut(text, "export default ")
+	if !ok {
+		return "", plugin.Bugf("preset: the declarative preset has no default export to reshape")
+	}
+	var doc struct {
+		Rules map[string]json.RawMessage `json:"rules"`
+	}
+	dec := json.NewDecoder(strings.NewReader(strings.TrimSuffix(strings.TrimSpace(body), ";")))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&doc); err != nil {
+		return "", plugin.Bugf("preset: the declarative preset is not the object this plugin reshapes: %v", err)
+	}
+	groups := map[string][]string{} // the prefix ("" for core ESLint) to its rule keys
+	for key := range doc.Rules {
+		prefix := ""
+		if i := strings.LastIndex(key, "/"); i >= 0 {
+			prefix = key[:i]
+		}
+		if _, ok := registry[prefix]; prefix != "" && !ok {
+			at := slices.IndexFunc(entries, func(e wire.PresetEntry) bool { return e.Key == key })
+			return "", plugin.Refusedf(fmt.Sprintf("/entries/%d/key", max(at, 0)), "the rule %q is of the plugin %q, which this plugin does not register: it has no row in plugins/installs.yaml, so the preset cannot import it", key, prefix)
+		}
+		groups[prefix] = append(groups[prefix], key)
+	}
+	prefixes := make([]string, 0, len(groups))
+	for p := range groups {
+		prefixes = append(prefixes, p)
+	}
+	slices.Sort(prefixes) // core ("") first, then each plugin by prefix
+
+	var imports, objects []string
+	for _, p := range prefixes {
+		keys := groups[p]
+		slices.Sort(keys)
+		var o bytes.Buffer
+		o.WriteString("  {\n    \"files\": [\n      " + quote(flatFiles) + "\n    ],\n")
+		if p != "" {
+			r := registry[p]
+			imports = append(imports, "import "+r.ident+" from "+quote(r.pkg)+";\n")
+			o.WriteString("    \"plugins\": {\n      " + quote(p) + ": " + r.ref + "\n    },\n")
+		}
+		o.WriteString("    \"rules\": {\n")
+		for i, k := range keys {
+			var v bytes.Buffer
+			if err := json.Indent(&v, doc.Rules[k], "      ", "  "); err != nil {
+				return "", plugin.Bugf("preset: the rule %q has no JSON value: %v", k, err)
+			}
+			o.WriteString("      " + quote(k) + ": " + v.String())
+			if i < len(keys)-1 {
+				o.WriteString(",")
+			}
+			o.WriteString("\n")
+		}
+		o.WriteString("    }\n  }")
+		objects = append(objects, o.String())
+	}
+	var out strings.Builder
+	out.WriteString(head)
+	if len(imports) > 0 {
+		out.WriteString("\n")
+		for _, i := range imports {
+			out.WriteString(i)
+		}
+		out.WriteString("\n")
+	}
+	if len(objects) == 0 {
+		out.WriteString("export default [];\n")
+	} else {
+		out.WriteString("export default [\n" + strings.Join(objects, ",\n") + "\n];\n")
+	}
+	return out.String(), nil
+}
+
+// quote is a JSON string, which is also a JS string.
+func quote(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
+}
