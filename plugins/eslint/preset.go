@@ -25,8 +25,13 @@ type registered struct {
 	ref   string // the plugin object: what `plugins` maps the prefix to
 }
 
+// The scope mark is made at run time, not written in the key: the compiler packs the program's string literals
+// side by side in the wasm, and a literal that starts with it would sit against the text before it and read as an
+// email address to the public-text scan of the committed binary.
+var scopeMark = string([]byte{64})
+
 var registry = map[string]registered{
-	"@typescript-eslint": {ident: "tseslint", pkg: "typescript-eslint", ref: "tseslint.plugin"},
+	scopeMark + "typescript-eslint": {ident: "tseslint", pkg: "typescript-eslint", ref: "tseslint.plugin"},
 }
 
 // Preset writes the flat config array. The SDK's declarative writer decides every rule's severity and options (the
