@@ -30,4 +30,4 @@ programs:
     path: .tools/bin/gitleaks
 waive:
   comment: "// gitleaks:allow gragas waiver {waiver}"
-wasm: sha256:10e312eca46e8c561036a2b2f6bbe1c64219012fcec9d17b6e962e66d56bdb02
+wasm: sha256:afac7465a2463ea479787fbaf5d7dc1eb697f5a0d1a8e296f817536d9066dc30

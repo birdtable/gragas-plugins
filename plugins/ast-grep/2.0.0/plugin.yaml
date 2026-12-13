@@ -28,4 +28,4 @@ programs:
     path: .tools/bin/ast-grep
 waive:
   comment: "// ast-grep-ignore: {entry}, gragas-waiver-{waiver}"
-wasm: sha256:7dcbf8e695e7eabbb1e0626c271a6112a247a8db2342cafddc2122564d426500
+wasm: sha256:1d328a70561169909a9b3603d690ac8248f3614cd157a2327007a4902fb5e242

@@ -33,4 +33,4 @@ programs:
     manifest: node_modules/dependency-cruiser/package.json
     script_at: /bin/depcruise
     interpreter: node
-wasm: sha256:7f27aee7da7fed78b20ca0c4f73b3ea88dc552c22fc8aaf3eac106b2faf480d5
+wasm: sha256:fd04b5e6fb24abc1616e702c323d9c6b3e38bfcd79f747223fc6d4180108218e

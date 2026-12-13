@@ -33,4 +33,4 @@ programs:
     interpreter: node
 waive:
   comment: "// eslint-disable-next-line {entry} -- gragas waiver {waiver}"
-wasm: sha256:6c327da8a811a4755319809c2a212af8cad48e7560d328da45d2c01a3a5e51a7
+wasm: sha256:f1874bbdeb152f7cf82f119ed4985b7958f782c60389a982bc42e937b9b50c64

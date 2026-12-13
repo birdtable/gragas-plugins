@@ -32,4 +32,4 @@ programs:
     interpreter: node
 waive:
   comment: "// @ts-expect-error gragas waiver {waiver}"
-wasm: sha256:65e1f319c826168dc3e6d3285e38750312912c562a1440edac1b2789f7e86885
+wasm: sha256:dd0edfcfecc20e3ec6bdaaf7dab5b85f1fe5dcfba3a29a627a59b961018c2cc5

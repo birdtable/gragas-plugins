@@ -25,4 +25,4 @@ programs:
     versions: ">=0.71.1 <0.72.0"
     version_argv: [--version]
     path: .tools/bin/conftest
-wasm: sha256:e225c45dee75884252d1e11a60acbc8dd1a7ff229cc800556e5a8f5432d4d32d
+wasm: sha256:02300edc42bddf08f02595091d4bac1f45c32571a2964cff5977e6d20c4e2ef7

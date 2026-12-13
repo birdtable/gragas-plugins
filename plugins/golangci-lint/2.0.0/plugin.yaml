@@ -36,4 +36,4 @@ programs:
     path: .tools/bin/golangci-lint
 waive:
   comment: "//nolint:{entry} // gragas waiver {waiver}"
-wasm: sha256:4b0b9d34e96bc22fa0bac874c0b9e3d8fdcabf5329c0dedd6817552dc1d7109d
+wasm: sha256:ed58eac7e22b476ccefc957d8262ad8d357b5e49c2688f9102042f2c0b3486a2
