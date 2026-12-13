@@ -8,22 +8,26 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 )
 
-// releaseFile is the workflow that tags plugin bundles: a person dispatches it on main with the tags. Its proof
-// job calls go-release-proof.yml, which finds the green whole-tree run of the commit's tree among test.yml's
-// runs; its release job tags only that tree, and only once the proof is green.
+// releaseFile is the workflow that tags plugin bundles: a person dispatches it on main. Its proof job calls
+// go-release-proof.yml, which finds the green whole-tree run of the commit's tree among test.yml's runs; its tags
+// job calls birdtable/ci's tag-push.yml, which runs the release-tags task with a token that reads, and pushes the
+// tags that task made, once the proof is green. What tag-push.yml does (the digest of the bundle of tags, the
+// atomic push, the read back, the records pull request) is birdtable/ci's, held by its own tests.
 const releaseFile = ".github/workflows/release.yml"
 
-// The release job's check that it tags the proved tree: the proof's tree comes in through env, never pasted
-// into the script, and HEAD's tree must be it before any plan.
+// The release's call, task, script and record.
 const (
-	provedTreeEnv  = "PROVED_TREE"
-	provedTreeFrom = "${{ needs.proof.outputs.proved-tree }}"
-	provedTreeTest = `[ "$(git rev-parse 'HEAD^{tree}')" = "$PROVED_TREE" ]`
+	tagPushCall    = "birdtable/ci/.github/workflows/tag-push.yml@"
+	releaseTask    = "release-tags"
+	releaseScript  = "gate/release-tags.sh"
+	releaseRecords = "RELEASES"
 )
 
-// The release job runs on main, once the proof says proved, and on nothing else.
+// The tags job runs on main, once the proof says proved, and on nothing else.
 var releaseConditions = conditions("github.ref == 'refs/heads/main' && needs.proof.outputs.proved == 'true'")
 
 // The settings of go-release-proof.yml that release.yml may pass. tag-sha is not among them: the commit proved
@@ -62,10 +66,11 @@ func wholeTreeCallers(t *testing.T) []string {
 // TestTheReleaseWorkflowTagsOnlyWhatPlanPassed holds the release workflow to its comment: a person
 // dispatches it on main alone; the proof job calls go-release-proof.yml, pinned, reading only actions and
 // contents, over test.yml's whole-tree runs, with Windows and macOS reported and never a condition; the
-// release job runs only on main once the proof says proved, holds HEAD's tree to the proved one before any
-// plan, passes its input only through the environment, keeps no credential in its checkout, and runs every
-// plan before the one atomic push of tags, and each tag is rebuilt after it. Each plant breaks one of those
-// and must be judged unsound. Plants change the parsed workflow, so they hold whatever the file's layout.
+// tags job runs only on main once the proof says proved, calls tag-push.yml pinned by a full commit, with the
+// release-tags task alone, RELEASES as its one record, no source of a person's naming and no step of its own.
+// The Taskfile's release-tags runs gate/release-tags.sh and nothing else, and that script runs release.sh plan
+// for every tag before it makes the first, pushes nothing and holds no token. Each plant breaks one of those and
+// must be judged unsound. Plants change the parsed workflow, so they hold whatever the file's layout.
 func TestTheReleaseWorkflowTagsOnlyWhatPlanPassed(t *testing.T) {
 	t.Parallel()
 	callers := wholeTreeCallers(t)
@@ -73,15 +78,19 @@ func TestTheReleaseWorkflowTagsOnlyWhatPlanPassed(t *testing.T) {
 	proofWith := func(k string, v any) func(*testing.T, *callerWorkflow) {
 		return func(t *testing.T, w *callerWorkflow) { job(t, w, "proof").With[k] = v }
 	}
-	run := func(old, repl string) func(*testing.T, *callerWorkflow) {
-		return func(t *testing.T, w *callerWorkflow) { replaceRun(t, job(t, w, "release"), old, repl) }
+	tagsWith := func(k string, v any) func(*testing.T, *callerWorkflow) {
+		return func(t *testing.T, w *callerWorkflow) { job(t, w, "tags").With[k] = v }
 	}
 	holdsCaller(t, releaseFile, check, []callerPlant{
 		{"a push runs it", func(t *testing.T, w *callerWorkflow) { w.On["push"] = nil }},
+		{"a pull request runs it", func(t *testing.T, w *callerWorkflow) { w.On["pull_request"] = nil }},
 		{"the workflow's token writes contents", func(t *testing.T, w *callerWorkflow) { w.Permissions["contents"] = "write" }},
 		{"the workflow's token reads actions", func(t *testing.T, w *callerWorkflow) { w.Permissions["actions"] = "read" }},
-		{"the release job's token gains another permission", func(t *testing.T, w *callerWorkflow) {
-			job(t, w, "release").Permissions["pull-requests"] = "write"
+		{"the tags job's token gains another permission", func(t *testing.T, w *callerWorkflow) {
+			job(t, w, "tags").Permissions["actions"] = "write"
+		}},
+		{"the tags job's token does not write contents", func(t *testing.T, w *callerWorkflow) {
+			job(t, w, "tags").Permissions["contents"] = "read"
 		}},
 		{"the proof job's token writes", func(t *testing.T, w *callerWorkflow) { job(t, w, "proof").Permissions["contents"] = "write" }},
 		{"the proof job's token gains another permission", func(t *testing.T, w *callerWorkflow) {
@@ -102,40 +111,111 @@ func TestTheReleaseWorkflowTagsOnlyWhatPlanPassed(t *testing.T) {
 		{"the systems made a condition", proofWith("os-proof", "require")},
 		{"the systems not reported", proofWith("os-proof", "off")},
 		{"a setting go-release-proof does not know", proofWith("target-repository", "birdtable/other")},
-		{"the release needs no proof", func(t *testing.T, w *callerWorkflow) { job(t, w, "release").Needs = nil }},
-		{"the release runs whatever the proof says", func(t *testing.T, w *callerWorkflow) {
-			job(t, w, "release").If = "always() && github.ref == 'refs/heads/main'"
+		{"the tags job needs no proof", func(t *testing.T, w *callerWorkflow) { job(t, w, "tags").Needs = nil }},
+		{"the tags run whatever the proof says", func(t *testing.T, w *callerWorkflow) {
+			job(t, w, "tags").If = "always() && github.ref == 'refs/heads/main'"
 		}},
-		{"the release does not read proved", func(t *testing.T, w *callerWorkflow) {
-			job(t, w, "release").If = "github.ref == 'refs/heads/main'"
+		{"the tags do not read proved", func(t *testing.T, w *callerWorkflow) {
+			job(t, w, "tags").If = "github.ref == 'refs/heads/main'"
 		}},
 		{"any branch may release", func(t *testing.T, w *callerWorkflow) {
-			job(t, w, "release").If = "needs.proof.outputs.proved == 'true'"
+			job(t, w, "tags").If = "needs.proof.outputs.proved == 'true'"
 		}},
-		{"the checkout keeps its credential", func(t *testing.T, w *callerWorkflow) {
-			j := job(t, w, "release")
-			j.Steps[step(t, j, "actions/checkout@")].With["persist-credentials"] = true
+		{"the tags by their branch", func(t *testing.T, w *callerWorkflow) { job(t, w, "tags").Uses = tagPushCall + "main" }},
+		{"another shared workflow tags", func(t *testing.T, w *callerWorkflow) {
+			j := job(t, w, "tags")
+			j.Uses = strings.Replace(j.Uses, "tag-push.yml", "go-release.yml", 1)
 		}},
-		{"the tree is not held to the proof", run(provedTreeTest, `true`)},
-		{"the proved tree is pasted into a script", func(t *testing.T, w *callerWorkflow) {
-			j := job(t, w, "release")
-			i := step(t, j, provedTreeEnv)
-			j.Steps[i].Run = strings.Replace(j.Steps[i].Run, `"$PROVED_TREE"`, `"`+provedTreeFrom+`"`, 1)
+		{"a step of its own", func(t *testing.T, w *callerWorkflow) {
+			job(t, w, "tags").Steps = []callerStep{{Run: "git push origin --tags"}}
 		}},
-		{"the proved tree from elsewhere", func(t *testing.T, w *callerWorkflow) {
-			j := job(t, w, "release")
-			j.Steps[step(t, j, provedTreeEnv)].Env[provedTreeEnv] = "${{ inputs.tree }}"
-		}},
-		{"the tree held after the plan", func(t *testing.T, w *callerWorkflow) {
-			j := job(t, w, "release")
-			i, p := step(t, j, provedTreeEnv), step(t, j, `sh gate/release.sh plan "$tag"`)
-			j.Steps[i], j.Steps[p] = j.Steps[p], j.Steps[i]
-		}},
-		{"the input is pasted into a script", run(`read -r -a tags <<< "$TAGS"`, `read -r -a tags <<< "${{ inputs.tags }}"`)},
-		{"no plan runs", run(`said=$(sh gate/release.sh plan "$tag")`, `said="release: plan: $tag at 0: bundle: sha256:`+strings.Repeat("0", 64)+`"`)},
-		{"the push is not atomic", run("push --atomic", "push")},
-		{"no tag is rebuilt", run(`said=$(sh gate/release.sh tagged "$tag")`, `said=""`)},
+		{"a secret passed", func(t *testing.T, w *callerWorkflow) { job(t, w, "tags").Secrets = "inherit" }},
+		{"another task", tagsWith("tasks", "release-tags\nrelease-plants")},
+		{"no task", tagsWith("tasks", "")},
+		{"a source a person names", tagsWith("source", "${{ inputs.sha }}")},
+		{"another record", tagsWith("records", "plugins/x/1.0.0/plugin.wasm")},
+		{"no record", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "tags").With, "records") }},
+		{"no pull request title", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "tags").With, "pr-title") }},
+		{"a setting tag-push does not know", tagsWith("force", true)},
 	})
+
+	taskfile, script := read(t, "Taskfile.yml"), read(t, releaseScript)
+	if p := releaseTaskProblems(taskfile, script); len(p) != 0 {
+		t.Fatalf("%s: %s", releaseScript, strings.Join(p, "; "))
+	}
+	for name, p := range map[string][2]string{
+		"the task runs another script":    {"sh gate/release-tags.sh", "sh gate/release-plants.sh"},
+		"a failure ignored":               {"sh gate/release-tags.sh\n        timeout", "sh gate/release-tags.sh\n        ignore_error: true\n        timeout"},
+		"no plan before the tags":         {`sh gate/release.sh plan "$tag"`, `true "$tag"`},
+		"a tag pushed by the script":      {`done < "$plans"`, "git push origin --tags\ndone < \"$plans\""},
+		"a token read by the script":      {`red() {`, `GH_TOKEN="${GITHUB_TOKEN:-}"; red() {`},
+		"the tag made before every plan":  {"for dir in plugins/*/*/; do", "git tag -a x/v1.0.0 -m x\nfor dir in plugins/*/*/; do"},
+		"the ledger line not recorded":    {`>> RELEASES`, `>> /dev/null`},
+		"the tag not annotated":           {`git tag -a "$tag"`, `git tag "$tag"`},
+		"a bundle with a line released":   {`$1 == t { found = 1 }`, `$1 == t { found = 0 }`},
+		"a tag origin holds released too": {`[ -z "$seen" ] || continue`, `true`},
+	} {
+		tf, sc := taskfile, script
+		if strings.HasPrefix(p[0], "sh gate/release-tags.sh") {
+			if n := strings.Count(tf, p[0]); n != 1 {
+				t.Fatalf("plant %q: its text is in Taskfile.yml %d times, not once", name, n)
+			}
+			tf = strings.Replace(tf, p[0], p[1], 1)
+		} else {
+			if n := strings.Count(sc, p[0]); n != 1 {
+				t.Fatalf("plant %q: its text is in %s %d times, not once", name, releaseScript, n)
+			}
+			sc = strings.Replace(sc, p[0], p[1], 1)
+		}
+		if len(releaseTaskProblems(tf, sc)) == 0 {
+			t.Errorf("plant %q: the release task judged sound", name)
+		}
+	}
+}
+
+// releaseTaskProblems is what is wrong with the Taskfile's release-tags task and the script it runs: one
+// command, which runs the script and ignores no failure, and a script that makes no tag before every plan,
+// pushes nothing, reads no token, tags annotated, records each line in RELEASES, and skips a bundle the ledger
+// or origin already has.
+func releaseTaskProblems(taskfile, script string) []string {
+	var out []string
+	var f struct {
+		Tasks map[string]map[string]any `yaml:"tasks"`
+	}
+	if err := yaml.Unmarshal([]byte(taskfile), &f); err != nil {
+		return []string{err.Error()}
+	}
+	cmds, _ := f.Tasks[releaseTask]["cmds"].([]any)
+	if len(cmds) != 1 {
+		return append(out, "the "+releaseTask+" task is not one command")
+	}
+	if m, ok := cmds[0].(map[string]any); !ok || m["cmd"] != "sh "+releaseScript || m["ignore_error"] != nil {
+		out = append(out, fmt.Sprintf("the command is %v, not sh %s alone with no failure ignored", cmds[0], releaseScript))
+	}
+	for _, bad := range []string{"git push", " push ", "GH_TOKEN", "GITHUB_TOKEN", "x-access-token", "http.extraheader"} {
+		if strings.Contains(script, bad) {
+			out = append(out, fmt.Sprintf("the script holds %q: tag-push.yml pushes, with the token", bad))
+		}
+	}
+	plan, tag := strings.Index(script, `sh gate/release.sh plan "$tag"`), strings.Index(script, "git tag ")
+	switch {
+	case plan < 0:
+		out = append(out, "the script runs no release.sh plan")
+	case tag < 0:
+		out = append(out, "the script makes no tag")
+	case plan > tag:
+		out = append(out, "a tag is made before the plans")
+	}
+	if strings.Count(script, "git tag ") != 1 || !strings.Contains(script, `git tag -a "$tag"`) {
+		out = append(out, "the script's one tag is not annotated, made from the plan's list")
+	}
+	if !strings.Contains(script, ">> RELEASES") {
+		out = append(out, "the script records no ledger line in "+releaseRecords)
+	}
+	if !strings.Contains(script, `$1 == t { found = 1 }`) || !strings.Contains(script, `[ -z "$seen" ] || continue`) {
+		out = append(out, "the script does not skip a bundle the ledger or origin has")
+	}
+	return out
 }
 
 // releaseProblems is what is wrong with release.yml, the parsed form. callers are the workflows whose runs
@@ -148,11 +228,11 @@ func releaseProblems(w callerWorkflow, callers []string) []string {
 	if len(w.Permissions) != 1 || w.Permissions["contents"] != "read" {
 		out = append(out, "the workflow's token is not contents: read alone")
 	}
-	if keys := slices.Sorted(maps.Keys(w.Jobs)); !slices.Equal(keys, []string{"proof", "release"}) {
-		return append(out, fmt.Sprintf("holds the jobs %v, not proof and release", keys))
+	if keys := slices.Sorted(maps.Keys(w.Jobs)); !slices.Equal(keys, []string{"proof", "tags"}) {
+		return append(out, fmt.Sprintf("holds the jobs %v, not proof and tags", keys))
 	}
 	out = append(out, releaseProofProblems(w.Jobs["proof"], callers)...)
-	return append(out, releaseJobProblems(w.Jobs["release"])...)
+	return append(out, releaseTagsProblems(w.Jobs["tags"])...)
 }
 
 // releaseProofProblems is what is wrong with the proof job: its call, its token and its settings.
@@ -197,59 +277,39 @@ func releaseProofProblems(j *callerJob, callers []string) []string {
 	return out
 }
 
-// releaseJobProblems is what is wrong with the release job: when it runs, its token, and its steps' order.
-func releaseJobProblems(j *callerJob) []string {
+// releaseTagsProblems is what is wrong with the tags job: when it runs, its token, and its call of tag-push.yml.
+func releaseTagsProblems(j *callerJob) []string {
 	var out []string
 	if got := conditions(j.If); !slices.Equal(got, releaseConditions) {
-		out = append(out, fmt.Sprintf("the release job's if is %q, not main once the proof says proved", j.If))
+		out = append(out, fmt.Sprintf("the tags job's if is %q, not main once the proof says proved", j.If))
 	}
 	if got := needsOf(j.Needs); !slices.Equal(got, []string{"proof"}) {
-		out = append(out, fmt.Sprintf("the release job needs %v, not the proof alone", got))
+		out = append(out, fmt.Sprintf("the tags job needs %v, not the proof alone", got))
 	}
 	if j.COE != nil {
-		out = append(out, fmt.Sprint("the release job sets continue-on-error: ", j.COE))
+		out = append(out, fmt.Sprint("the tags job sets continue-on-error: ", j.COE))
 	}
-	if len(j.Permissions) != 1 || j.Permissions["contents"] != "write" {
-		out = append(out, "the release job's token is not contents: write alone")
+	if !maps.Equal(j.Permissions, map[string]string{"contents": "write", "pull-requests": "write"}) {
+		out = append(out, fmt.Sprintf("the tags job's token is %v, not contents: write and pull-requests: write alone", j.Permissions))
 	}
-	held, plan, push, tagged := -1, -1, -1, -1
-	for i, s := range j.Steps {
-		if strings.HasPrefix(s.Uses, "actions/checkout@") && s.With["persist-credentials"] != false {
-			out = append(out, "the checkout keeps its credential")
-		}
-		if strings.Contains(s.Run, "${{") {
-			out = append(out, "step "+s.Name+" pastes an expression into its script: pass it through env")
-		}
-		if strings.Contains(s.Run, provedTreeTest) {
-			if s.Env[provedTreeEnv] != provedTreeFrom {
-				out = append(out, fmt.Sprintf("step %s holds HEAD's tree to %s=%v, not %s", s.Name, provedTreeEnv, s.Env[provedTreeEnv], provedTreeFrom))
-			}
-			held = i
-		}
-		if strings.Contains(s.Run, `sh gate/release.sh plan "$tag"`) {
-			plan = i
-		}
-		if strings.Contains(s.Run, " push ") {
-			if !strings.Contains(s.Run, "push --atomic ") {
-				out = append(out, "step "+s.Name+" pushes, and not atomically")
-			}
-			push = i
-		}
-		if strings.Contains(s.Run, `sh gate/release.sh tagged "$tag"`) {
-			tagged = i
+	if !strings.HasPrefix(j.Uses, tagPushCall) || !pinnedUse.MatchString(j.Uses) {
+		out = append(out, fmt.Sprintf("the tags job calls %q, not %s pinned by a full commit", j.Uses, tagPushCall))
+	}
+	if len(j.Steps) != 0 || len(j.Env) != 0 || j.Secrets != nil {
+		out = append(out, "the tags job is a call and nothing else: no step, no env:, no secret")
+	}
+	for _, k := range slices.Sorted(maps.Keys(j.With)) {
+		if k != "tasks" && k != "records" && k != "pr-title" {
+			out = append(out, "the tags job sets "+k+", which release.yml does not: the run's own commit is the source")
 		}
 	}
-	switch {
-	case held < 0:
-		out = append(out, "no step holds HEAD's tree to the proved tree")
-	case plan < 0:
-		out = append(out, "no step runs release.sh plan")
-	case push < 0:
-		out = append(out, "no step pushes the tags")
-	case tagged < 0:
-		out = append(out, "no step runs release.sh tagged")
-	case held >= plan || plan >= push || push >= tagged:
-		out = append(out, "the steps are not the tree held, then plan, then push, then tagged")
+	for k, want := range map[string]string{"tasks": releaseTask, "records": releaseRecords} {
+		if got := strings.TrimSpace(fmt.Sprint(j.With[k])); got != want {
+			out = append(out, fmt.Sprintf("the tags job's %s is %q, not %q", k, got, want))
+		}
+	}
+	if s, _ := j.With["pr-title"].(string); strings.TrimSpace(s) == "" {
+		out = append(out, "the tags job has no pr-title, which tag-push.yml requires with records")
 	}
 	return out
 }

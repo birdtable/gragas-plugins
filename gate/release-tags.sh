@@ -1,0 +1,48 @@
+#!/bin/sh
+# The release's tags, made for birdtable/ci's tag-push.yml (task release-tags), run from the root of a clone
+# at the commit the release is of, with origin readable and no write token:
+#
+#   sh gate/release-tags.sh
+#
+# The bundles to release are those a person has landed on main and the ledger has no line for: every
+# plugins/<name>/<version>/ folder whose tag <name>/v<version> is neither a line of RELEASES nor a tag origin
+# holds (one pushed whose line has not landed yet is not released again). For each, in order, gate/release.sh
+# plan builds the bundle twice and prints its digest line; one red plan stops the run before any tag is made.
+# Then each tag is made, annotated, on HEAD with the message release.sh wants ("<name> v<version>", then the
+# digest line), and its ledger line, <tag> <tag object> <commit> sha256:<digest>, is appended to RELEASES,
+# which tag-push.yml carries to a pull request. It pushes nothing: tag-push.yml takes the tags and pushes them
+# together, never moving one, and `task ledger` holds each line to origin's tag when that pull request runs.
+#
+# Each refusal is one line on stderr that begins "release-tags:" and exits 1.
+set -eu
+GIT_NO_REPLACE_OBJECTS=1
+export GIT_NO_REPLACE_OBJECTS
+red() { echo "release-tags: $*" >&2; exit 1; }
+[ $# -eq 0 ] || red "usage: sh gate/release-tags.sh"
+
+plans="$(mktemp)"
+trap 'rm -f "$plans"' EXIT HUP INT TERM
+for dir in plugins/*/*/; do
+  [ -d "$dir" ] || continue
+  dir="${dir%/}"
+  version="${dir##*/}"; name="${dir#plugins/}"; name="${name%/*}"
+  tag="$name/v$version"
+  if awk -v t="$tag" '$1 == t { found = 1 } END { exit !found }' RELEASES; then continue; fi
+  seen="$(git ls-remote origin "refs/tags/$tag" </dev/null)" || red "origin could not be read"
+  [ -z "$seen" ] || continue
+  said="$(sh gate/release.sh plan "$tag")" || red "the plan of $tag is red"
+  echo "$said"
+  line="$(printf '%s\n' "$said" | sed -n -E 's/^release: plan: [^ ]+ at [0-9a-f]+: bundle: (sha256:[0-9a-f]{64})$/\1/p')"
+  [ -n "$line" ] || red "the plan of $tag printed no bundle line"
+  printf '%s %s\n' "$tag" "$line" >> "$plans"
+done
+[ -s "$plans" ] || red "no bundle to release: every plugins/<name>/<version>/ folder has a RELEASES line or a tag on origin"
+
+commit="$(git rev-parse --verify 'HEAD^{commit}')"
+git config user.name "github-actions[bot]"
+git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+while read -r tag digest; do
+  git tag -a "$tag" -m "${tag%%/*} v${tag#*/v}" -m "bundle: $digest"
+  printf '%s %s %s %s\n' "$tag" "$(git rev-parse "refs/tags/$tag")" "$commit" "$digest" >> RELEASES
+  echo "release-tags: made $tag"
+done < "$plans"

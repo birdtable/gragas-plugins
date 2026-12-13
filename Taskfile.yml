@@ -287,6 +287,12 @@ tasks:
       - cmd: sh gate/ledger.sh
         timeout: 5m
 
+  release-tags:
+    desc: "The tags of a release for birdtable/ci's tag-push.yml: every bundle the ledger has no line for planned, tagged on HEAD, and its RELEASES line appended; it pushes nothing (gate/release-tags.sh)"
+    cmds:
+      - cmd: sh gate/release-tags.sh
+        timeout: 50m
+
   release-plants:
     desc: The release of a bundle, proved in a throwaway repository with an origin of its own (the clean control planned, tagged and rebuilt), and each plant red with its own line (gate/release-plants.sh)
     cmds:

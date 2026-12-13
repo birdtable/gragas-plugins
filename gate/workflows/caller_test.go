@@ -337,7 +337,7 @@ func testCallerProblems(w callerWorkflow, modules []string) []string {
 		out = append(out, fmt.Sprintf("the verdict's proof is %v, not true: no run would name its tree for a release", with["proof"]))
 	}
 	if with["own-ci"] == true || with["own-ci"] == "true" {
-		out = append(out, "the verdict claims own-ci: this repository still holds release.yml, which no shared workflow replaces, so the check would be red")
+		out = append(out, "the verdict claims own-ci: golden-update.yml is pinned to a commit that is not on birdtable/ci's main yet, so the check would be red")
 	}
 	for _, k := range slices.Sorted(maps.Keys(with)) {
 		if k != "needs" && k != "proof" {
