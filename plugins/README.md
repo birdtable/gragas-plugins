@@ -20,8 +20,9 @@ Every module requires the SDK at v0.8.0, the first with contract 2, and the modu
 a bundle is rebuilt, and its digest rewritten, whenever its SDK pin moves. A contract 1 bundle is not kept.
 
 Each plugin folder holds its own `README.md`, which says what is particular to that plugin; this page says what holds
-for all of them. A plugin is found by its folder: the installs test, `gate/workflows` and the lists of modules take
-every `plugins/<tool>` that holds a `go.mod`, and `TestEveryPluginHasOneReadme` refuses a plugin folder with no
+for all of them. A plugin is found by its folder: the workflows compute their modules from every `plugins/<tool>` that holds a
+`go.mod`, `go.work` lists them and a test holds that list to the tree, the installs test takes each version folder with a
+`plugin.yaml`, and `TestEveryPluginHasOneReadme` refuses a plugin folder with no
 `README.md`.
 
 ## What each plugin answers

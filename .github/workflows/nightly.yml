@@ -19,10 +19,26 @@ permissions:
   contents: read
   actions: read
 jobs:
+  # The modules of the tree, found by their go.mod: a plugin folder needs no edit to this file.
+  modules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - id: list
+        run: |
+          list=""
+          for f in gate/*/go.mod plugins/*/go.mod; do
+            list="$list${list:+, }\"${f%/go.mod}\""
+          done
+          echo "list=[$list]" >> "$GITHUB_OUTPUT"
+    outputs:
+      list: ${{ steps.list.outputs.list }}
   nightly:
+    needs: [modules]
     uses: birdtable/ci/.github/workflows/go-nightly.yml@22a9f0ab7dcaa942c6b5ee3f2dee0b333b99cae3 # main
     with:
-      modules: '["gate/hooks", "gate/installs", "gate/taskfile", "gate/workflows", "plugins/ast-grep", "plugins/conftest", "plugins/dependency-cruiser", "plugins/eslint", "plugins/gitleaks", "plugins/golangci-lint", "plugins/tsc"]'
+      modules: ${{ needs.modules.outputs.list }}
       prepare: gate/ci-prepare.sh
       # The gate's tests read the history: the secrets range and the ledger.
       fetch-depth: 0
