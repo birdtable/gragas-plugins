@@ -143,6 +143,35 @@ for p in gate/testdata/red-skips/*/; do
   fi
 done
 
+# clean-wasm: the clean control's module, built through gate/build-wasm.sh from two folders of different names, gives
+# one digest, and the file holds nothing of the folder it was built in. The folder name is a made-up word (never a
+# word of the names list), so a build that writes its directory into the file finds the word in `strings`.
+word="quillfeatherwren"
+for side in a b; do
+  mkdir -p "$tmp/clean-wasm-$side/$word-$side/fixture"
+  for n in go.mod go.sum main.go; do cp "gate/testdata/plugins/clean-control/plugins/fixture/$n.txt" "$tmp/clean-wasm-$side/$word-$side/fixture/$n"; done
+  if ! out="$(sh gate/build-wasm.sh "$tmp/clean-wasm-$side/$word-$side/fixture" "$tmp/clean-wasm-$side.wasm" 2>&1)"; then
+    echo "plugins-plants: clean-wasm: the build from the folder $side does not build:" >&2; echo "$out" >&2; bad=1
+  fi
+done
+if [ -f "$tmp/clean-wasm-a.wasm" ] && [ -f "$tmp/clean-wasm-b.wasm" ]; then
+  da="$(shasum -a 256 "$tmp/clean-wasm-a.wasm" | cut -d' ' -f1)"
+  db="$(shasum -a 256 "$tmp/clean-wasm-b.wasm" | cut -d' ' -f1)"
+  if [ "$da" = "$db" ]; then
+    echo "plugins-plants: clean-wasm: two folders, one digest ($da)"
+  else
+    echo "plugins-plants: clean-wasm: the build holds its folder: $da from one folder, $db from the other" >&2; bad=1
+  fi
+  for side in a b; do
+    hits="$(strings "$tmp/clean-wasm-$side.wasm" | grep -c -F -- "$word" || true)"
+    if [ "$hits" = 0 ]; then
+      echo "plugins-plants: clean-wasm: the file built in folder $side holds the folder's name 0 times"
+    else
+      echo "plugins-plants: clean-wasm: the file built in folder $side holds the folder's name $hits times" >&2; bad=1
+    fi
+  done
+fi
+
 # workspace: the clean control under a go.work that a build which reads it cannot load.
 w="$tmp/workspace"
 mkdir -p "$w"
