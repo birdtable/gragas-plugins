@@ -13,10 +13,9 @@ dir="${1:?usage: sh gate/secrets-refuse.sh <folder> [<range>]}"
 range="${2:-}"
 bad=0
 pattern='gitleaks\.toml|(^|/)\.gitleaksignore$'
-found="$(git -C "$dir" -c core.quotePath=false ls-files --cached -- | grep -i -E "$pattern" | grep -v -x 'gate/gitleaks.toml' || true)"
+found="$(git -C "$dir" -c core.quotePath=false ls-files --cached -- | grep -i -E "$pattern" || true)"
 if [ -n "$range" ]; then
-	# gate/gitleaks.toml was this scan's config until it was renamed: a range that holds its commits is not red for it.
-	past="$(git -C "$dir" -c core.quotePath=false log --format= --name-only --no-renames --diff-merges=first-parent --diff-filter=d $range -- | grep -i -E "$pattern" | grep -v -x 'gate/gitleaks.toml' || true)"
+	past="$(git -C "$dir" -c core.quotePath=false log --format= --name-only --no-renames --diff-merges=first-parent --diff-filter=d $range -- | grep -i -E "$pattern" || true)"
 	found="$(printf '%s\n%s\n' "$found" "$past" | grep -v '^$' | sort -u || true)"
 fi
 if [ -n "$found" ]; then
