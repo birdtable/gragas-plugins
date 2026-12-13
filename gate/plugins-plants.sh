@@ -210,8 +210,8 @@ if [ -f "$tmp/clean-wasm-a.wasm" ] && [ -f "$tmp/clean-wasm-b.wasm" ]; then
 fi
 
 # wasmsections: the reader's bound on a LEB128 length is five bytes, the format's u32. A custom section whose size
-# takes five bytes is read (exit 0, its name printed), and one whose size takes six is refused (exit 2), so a
-# bound moved either way is red here.
+# takes five bytes is read (exit 0, its name printed), and one whose size takes six is refused (go run turns the
+# reader's exit 2 into 1, so the case holds the refusal's line), so a bound moved either way is red here.
 for width in 5 6; do
   case "$width" in
   5) size='\205\200\200\200\000' ;;
@@ -222,7 +222,7 @@ for width in 5 6; do
   out="$(env -u GOFLAGS GOWORK=off GOTOOLCHAIN="$GO_PIN" go run gate/wasmsections/main.go "$tmp/leb-$width.wasm" 2>&1)" || rc=$?
   if [ "$width" = 5 ] && [ "$rc" = 0 ] && [ "$out" = abcd ]; then
     echo "plugins-plants: wasmsections: a section size of five bytes is read"
-  elif [ "$width" = 6 ] && [ "$rc" = 2 ]; then
+  elif [ "$width" = 6 ] && [ "$rc" != 0 ] && printf '%s' "$out" | grep -F -q 'a section runs past the end of the file'; then
     echo "plugins-plants: wasmsections: a section size of six bytes is refused"
   else
     echo "plugins-plants: wasmsections: a section size of $width bytes gave exit $rc and \"$out\"" >&2; bad=1
