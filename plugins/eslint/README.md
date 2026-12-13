@@ -70,3 +70,6 @@ hoisting, `packageManager` pinned, lockfile frozen), takes the preset that case 
 holds that file to the plugin's own answer), and runs ESLint with `--max-warnings 0`: the good JavaScript and TypeScript
 files pass, the bad ones fail with the plugin's rule, and the same project without the preset's registration fails
 because the plugin is not found. It needs `corepack` and `node` on the PATH and the npm registry.
+
+The ESLint plugin wraps the SDK's plan: the config round runs `--print-config` on the plugin's own `probe.js` at the
+sandboxed level, since an ESLint config is code.
