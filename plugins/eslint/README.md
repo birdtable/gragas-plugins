@@ -59,7 +59,9 @@ written without its registration.
 
 ## The test that runs ESLint
 
-`TestPresetRunsUnderPnpmIsolated` copies `pnpm-fixture/` (isolated linker, no hoisting, `packageManager` pinned,
-lockfile frozen), writes the preset the plugin answers, and runs ESLint: the good file passes, the bad one fails with the
-plugin's rule, and the same project without the preset's registration fails because the plugin is not found. It needs
-`corepack` and `node` on the PATH and the npm registry.
+`TestPresetRunsUnderPnpmIsolated` (in `_pnpm/`, a member of the Taskfile of its own, `plugins-pnpm`, that `go-tests` does
+not run: a folder with a leading underscore is left out of `./...`) copies `_pnpm/fixture/` (isolated linker, no
+hoisting, `packageManager` pinned, lockfile frozen), takes the preset that case `19-preset` holds (`gragas plugin test`
+holds that file to the plugin's own answer), and runs ESLint with `--max-warnings 0`: the good JavaScript and TypeScript
+files pass, the bad ones fail with the plugin's rule, and the same project without the preset's registration fails
+because the plugin is not found. It needs `corepack` and `node` on the PATH and the npm registry.
