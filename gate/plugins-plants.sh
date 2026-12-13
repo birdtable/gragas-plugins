@@ -170,6 +170,13 @@ if [ -f "$tmp/clean-wasm-a.wasm" ] && [ -f "$tmp/clean-wasm-b.wasm" ]; then
       echo "plugins-plants: clean-wasm: the file built in folder $side holds the folder's name $hits times" >&2; bad=1
     fi
   done
+  # The sections a build keeps its machine in: the function names ("name") and the DWARF (".debug_*"), which
+  # -ldflags="-s -w" leaves out. The reader is gate/wasmsections, run with the pinned Go.
+  if sections="$(env -u GOFLAGS GOWORK=off GOTOOLCHAIN="$GO_PIN" go run gate/wasmsections/main.go "$tmp/clean-wasm-a.wasm" 2>&1)"; then
+    echo "plugins-plants: clean-wasm: the file holds no custom section named name or starting .debug_ (it holds: $(printf '%s' "$sections" | tr '\n' ' '))"
+  else
+    echo "plugins-plants: clean-wasm: the file holds a custom section named name or starting .debug_, where a build keeps its machine: $(printf '%s' "$sections" | tr '\n' ' ')" >&2; bad=1
+  fi
 fi
 
 # workspace: the clean control under a go.work that a build which reads it cannot load.
