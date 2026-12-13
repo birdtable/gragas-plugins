@@ -21,7 +21,7 @@
 # PLUGINS_RED=1, set by the Taskfile's plugins-red member alone (the tier of a push to red/ branches, which
 # hooks/pre-push picks by the ref's name, the one place that name is read): a bundle with no RELEASES line
 # whose plugin test fails only checks that want what a first push cannot carry is accepted, and says so. A
-# new bundle's cases and recordings are written on CI after it is on origin (.github/workflows/red-bundle.yml).
+# new bundle's cases and recordings are added by a person; no workflow writes them on origin now.
 # The checks are C6 (the cases) and C19 to C23 (the evidence of each operation), only when testdata/cases holds
 # no case, and C18 (the recordings) when it holds no case or testdata/recordings holds no file. Any other failed
 # check, or one of these where a case or a recording is there, stays red. A bundle RELEASES records is never

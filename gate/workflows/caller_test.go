@@ -336,11 +336,11 @@ func testCallerProblems(w callerWorkflow, modules []string) []string {
 	if with["proof"] != true && with["proof"] != "true" {
 		out = append(out, fmt.Sprintf("the verdict's proof is %v, not true: no run would name its tree for a release", with["proof"]))
 	}
-	if with["own-ci"] != true && with["own-ci"] != "true" {
-		out = append(out, fmt.Sprintf("the verdict's own-ci is %v, not true: nothing would check that the workflows are birdtable/ci's callers", with["own-ci"]))
+	if with["own-ci"] == true || with["own-ci"] == "true" {
+		out = append(out, "the verdict claims own-ci: this repository still holds release.yml, which no shared workflow replaces, so the check would be red")
 	}
 	for _, k := range slices.Sorted(maps.Keys(with)) {
-		if k != "needs" && k != "proof" && k != "own-ci" {
+		if k != "needs" && k != "proof" {
 			out = append(out, "the verdict is given "+k+", which can only pass more")
 		}
 	}
@@ -395,7 +395,7 @@ func TestTheTestsCallTheSharedGoWorkflow(t *testing.T) {
 		{"the verdict needs nothing", func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).Needs = nil }},
 		{"the verdict is given no results", setWith("needs", "{}")},
 		{"no proof", setWith("proof", false)},
-		{"no own-ci", setWith("own-ci", false)},
+		{"own-ci claimed", setWith("own-ci", true)},
 		{"ci may skip", setWith("may-skip", `["ci"]`)},
 		{"a failure allowed", setWith("allowed-failures", `["ci"]`)},
 		{"a second verdict", func(t *testing.T, w *callerWorkflow) {

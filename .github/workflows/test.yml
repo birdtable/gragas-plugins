@@ -34,7 +34,7 @@ jobs:
       api: false
       build-targets: '[]'
       # The plugins member and its plants, which hold every bundle: on every run, so no path leaves them out.
-      extra-checks: '[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}]'
+      extra-checks: '[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "ledger", "timeout": 5, "paths": ["**"]}]'
   verdict:
     if: ${{ !github.event.repository.private && always() && github.event_name != 'push' }}
     needs: [ci]
@@ -46,4 +46,3 @@ jobs:
         with:
           needs: ${{ toJSON(needs) }}
           proof: true
-          own-ci: true

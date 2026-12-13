@@ -11,11 +11,11 @@ import (
 )
 
 // testFile is the workflow that tests every pull request birdtable/ci's test caller runs: it calls go-lib.yml, whose extra check
-// plugins-first, plugins-second (the plugins member in two halves) and plugins-plants are its extra checks, a job each.
+// plugins-first, plugins-second (the plugins member in two halves) and plugins-plants and ledger are its extra checks, a job each.
 const testFile = ".github/workflows/test.yml"
 
 // pluginsChecks are the extra checks' tasks in Taskfile.yml, in the order test.yml lists them.
-var pluginsChecks = []string{"plugins-first", "plugins-second", "plugins-plants"}
+var pluginsChecks = []string{"plugins-first", "plugins-second", "plugins-plants", "ledger"}
 
 // pluginsTaskLines is the one command of each member's task: each half of the member without the red/ switch, with the
 // pinned Go and gragas, and its plants.
@@ -91,8 +91,12 @@ func extraCheckProblems(w callerWorkflow) []string {
 		if fmt.Sprint(e["paths"]) != "[**]" {
 			out = append(out, fmt.Sprintf("the paths of %v are %v, not every path", e["task"], e["paths"]))
 		}
-		if fmt.Sprint(e["timeout"]) != "10" {
-			out = append(out, fmt.Sprintf("the timeout of %v is %v, not the ten minutes of its job", e["task"], e["timeout"]))
+		want := "10"
+		if e["task"] == "ledger" {
+			want = "5"
+		}
+		if fmt.Sprint(e["timeout"]) != want {
+			out = append(out, fmt.Sprintf("the timeout of %v is %v, not %s", e["task"], e["timeout"], want))
 		}
 		if _, ok := e["systems"]; ok {
 			out = append(out, fmt.Sprint("an extra check names systems, not the Linux default: ", e["systems"]))

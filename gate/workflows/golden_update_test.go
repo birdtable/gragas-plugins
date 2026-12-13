@@ -14,7 +14,7 @@ import (
 // root is the repository's top folder, two above this module's.
 var root = filepath.Join("..", "..")
 
-// goldenUpdateFile is the one workflow that passes -update besides red-bundle.yml: a person dispatches it, and
+// goldenUpdateFile is the one workflow that passes -update: a person dispatches it, and
 // it calls birdtable/ci's go-golden-update.yml, which writes the case answers of one plugin's tests and uploads
 // them for that person to read and commit.
 const goldenUpdateFile = ".github/workflows/golden-update.yml"
@@ -102,8 +102,8 @@ func TestTheGoldenUpdateWorkflowPushesNothing(t *testing.T) {
 				code = append(code, l)
 			}
 		}
-		if name != goldenUpdateFile && name != redBundleFile && strings.Contains(strings.Join(code, "\n"), "-update") {
-			t.Errorf("%s names -update: only %s and %s, which no gate runs, may", name, goldenUpdateFile, redBundleFile)
+		if name != goldenUpdateFile && strings.Contains(strings.Join(code, "\n"), "-update") {
+			t.Errorf("%s names -update: only %s, which no gate runs, may", name, goldenUpdateFile)
 		}
 	}
 }
