@@ -6,6 +6,9 @@
 #   dirty     a tracked plugin.wasm carrying the word, already on main red (nonzero), the path named, the word not printed
 #   no-setting the names setting unset                                red, never green
 #   no-file   the setting names a file that is not there              red
+#   quoted    a dirty plugin.wasm under a folder with a space and a non-ASCII letter   red, read, not skipped
+#   no-list   a repo whose HEAD does not list (no commit)             red, never green with nothing read
+#   empty     a repo whose HEAD tracks no plugin.wasm                 red, never green with nothing read
 # Run from the gate's root.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -49,4 +52,26 @@ echo "wasm-read-plants: no-setting: red"
 read_ control "GRAGAS_NAMES_FILE=$tmp/not-there.txt"
 [ "$rc" != 0 ] || fail "no-file: a names file that is not there is green"
 echo "wasm-read-plants: no-file: red"
+mkrepo quoted "made-up clean bytes"
+mkdir -p "$tmp/quoted/plugins/b$(printf '\303\251')ta/2.0 0"
+printf '\000asm\001\000\000\000 bytes with %s inside \000\001' "$word" > "$tmp/quoted/plugins/b$(printf '\303\251')ta/2.0 0/plugin.wasm"
+git -C "$tmp/quoted" add plugins
+git -C "$tmp/quoted" commit -q -m quoted
+read_ quoted "GRAGAS_NAMES_FILE=$tmp/names.txt"
+[ "$rc" != 0 ] || fail "quoted: a dirty plugin.wasm under a folder that needs quoting is green (skipped): $(cat "$tmp/out")"
+grep -q 'reading 2 tracked plugin.wasm' "$tmp/out" || fail "quoted: the read did not take both files: $(cat "$tmp/out")"
+if grep -q "$word" "$tmp/out"; then fail "quoted: the word is printed"; fi
+echo "wasm-read-plants: quoted: red, both files read"
+rm -rf "$tmp/nolist"; git init -q -b main "$tmp/nolist"
+read_ nolist "GRAGAS_NAMES_FILE=$tmp/names.txt"
+[ "$rc" != 0 ] || fail "no-list: a HEAD that does not list is green"
+grep -q 'ls-tree' "$tmp/out" || fail "no-list: red without the listing's line: $(cat "$tmp/out")"
+echo "wasm-read-plants: no-list: red"
+rm -rf "$tmp/empty"; git init -q -b main "$tmp/empty"
+git -C "$tmp/empty" config user.name plant; git -C "$tmp/empty" config user.email plant@example.org
+printf 'base\n' > "$tmp/empty/README.md"; git -C "$tmp/empty" add README.md; git -C "$tmp/empty" commit -q -m base
+read_ empty "GRAGAS_NAMES_FILE=$tmp/names.txt"
+[ "$rc" != 0 ] || fail "empty: a tree with no plugin.wasm is green"
+grep -q 'tracks no' "$tmp/out" || fail "empty: red without its line: $(cat "$tmp/out")"
+echo "wasm-read-plants: empty: red"
 echo "wasm-read-plants: every plant is red and the control is green"

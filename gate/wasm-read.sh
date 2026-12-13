@@ -23,27 +23,33 @@ root="$(git rev-parse --show-toplevel)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
-list="$tmp/list"
-git -C "$root" ls-tree -r --name-only HEAD | grep -E '^plugins/[^/]+/[^/]+/plugin\.wasm$' > "$list" || true
-n="$(wc -l < "$list" | tr -d ' ')"
-if [ "$n" = 0 ]; then echo "wasm-read: the tree tracks no plugin.wasm: nothing to read"; exit 0; fi
+# The listing keeps its own status (a failed ls-tree is red, never an empty green), is NUL-separated so a path that
+# needs quoting is not skipped, and an empty list is red: the tree always holds plugin.wasm files.
+git -C "$root" ls-tree -r -z --name-only HEAD > "$tmp/all" || { echo "wasm-read: git ls-tree of HEAD failed: nothing was read, so this member is red" >&2; exit 1; }
+grep -z -E '^plugins/[^/]+/[^/]+/plugin\.wasm$' "$tmp/all" > "$tmp/list" || true
+n="$(tr -cd '\000' < "$tmp/list" | wc -c | tr -d ' ')"
+[ "$n" -gt 0 ] || { echo "wasm-read: the tree of HEAD tracks no plugins/<name>/<version>/plugin.wasm: this member is red, since a plugins tree holds some" >&2; exit 1; }
+# The throwaway repo has its own config: no user config, hook template, signing or HOME of the caller reaches its commits.
 r="$tmp/repo"
-git init -q -b main "$r"
-git -C "$r" config user.name wasm-read; git -C "$r" config user.email wasm-read@example.org
+mkdir "$tmp/home" "$tmp/notemplate"
+tgit() { env HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$r" -c user.name=wasm-read -c user.email=wasm-read@example.org -c commit.gpgsign=false "$@"; }
+env HOME="$tmp/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1 git init -q --template="$tmp/notemplate" -b main "$r"
 # hatch leak's secrets step builds the gitleaks the base ref pins in tools/gitleaks.mod and .sum: the tree's own pair.
 mkdir -p "$r/tools"
 git -C "$root" show HEAD:tools/gitleaks.mod > "$r/tools/gitleaks.mod"
 git -C "$root" show HEAD:tools/gitleaks.sum > "$r/tools/gitleaks.sum"
 printf 'base\n' > "$r/README.md"
-git -C "$r" add README.md tools
-git -C "$r" commit -q -m base
-git -C "$r" update-ref refs/remotes/origin/main HEAD
-while IFS= read -r f; do
-  mkdir -p "$r/$(dirname "$f")"
-  git -C "$root" show "HEAD:$f" > "$r/$f"
-  git -C "$r" add "$f"
-done < "$list"
-git -C "$r" commit -q -m "every tracked plugin.wasm"
+tgit add README.md tools
+tgit commit -q -m base
+tgit update-ref refs/remotes/origin/main HEAD
+# The committed bytes of HEAD's plugins/, from git archive; the files found must be as many as the listing found.
+git -C "$root" archive --format=tar -o "$tmp/plugins.tar" HEAD plugins || { echo "wasm-read: git archive of HEAD plugins failed" >&2; exit 1; }
+tar -x -C "$r" -f "$tmp/plugins.tar"
+find "$r/plugins" -mindepth 3 -maxdepth 3 -name plugin.wasm -type f -print0 > "$tmp/found"
+m="$(tr -cd '\000' < "$tmp/found" | wc -c | tr -d ' ')"
+[ "$m" = "$n" ] || { echo "wasm-read: the listing found $n plugin.wasm and the archive $m: this member is red" >&2; exit 1; }
+xargs -0 env HOME="$tmp/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$r" add -- < "$tmp/found"
+tgit commit -q -m "every tracked plugin.wasm"
 GOMODCACHE="$(go env GOMODCACHE)" GOCACHE="$(go env GOCACHE)"
 export GOMODCACHE GOCACHE
 echo "wasm-read: reading $n tracked plugin.wasm"
