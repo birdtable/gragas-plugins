@@ -115,7 +115,7 @@ func TestEveryRegisteredPluginHasAnInstallRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	for prefix, r := range registry {
-		row := regexp.MustCompile(`(?m)^  - plugin: eslint\n    package: ` + regexp.QuoteMeta(r.pkg) + `\n    version: (\S+)\n`).FindStringSubmatch(string(rows))
+		row := regexp.MustCompile(`(?m)^  - plugin: eslint\n    package: "?` + regexp.QuoteMeta(r.pkg) + `"?\n    version: (\S+)\n`).FindStringSubmatch(string(rows))
 		if row == nil {
 			t.Fatalf("%s: plugins/installs.yaml has no eslint row for %s", prefix, r.pkg)
 		}
