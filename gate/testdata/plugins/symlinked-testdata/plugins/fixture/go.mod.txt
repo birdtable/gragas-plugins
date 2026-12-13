@@ -1,5 +1,5 @@
 module control
 
-go 1.27.1
+go 1.27.5
 
-require github.com/birdtable/gragas-plugin-sdk v0.4.2
+require github.com/birdtable/gragas-plugin-sdk v0.8.0

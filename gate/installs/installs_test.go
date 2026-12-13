@@ -29,15 +29,7 @@ const window = 7 * 24 * time.Hour
 
 // floating are the released bundles whose install names a package at no exact release. They stay as released, since
 // a released bundle never changes, and the next version of each pins. The list only shrinks: a bundle is never added.
-var floating = []string{
-	"ast-grep/1.1.1",
-	"ast-grep/1.2.0",
-	"dependency-cruiser/1.0.0",
-	"eslint/1.0.1",
-	"eslint/1.0.2",
-	"tsc/1.0.1",
-	"tsc/1.0.2",
-}
+var floating = []string{}
 
 var (
 	npmPackage = regexp.MustCompile(`^((?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*)@((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))$`)
