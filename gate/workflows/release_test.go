@@ -97,7 +97,7 @@ func TestTheReleaseWorkflowTagsOnlyWhatPlanPassed(t *testing.T) {
 		{"the proof skipped by an if", func(t *testing.T, w *callerWorkflow) { job(t, w, "proof").If = "false" }},
 		{"a person names the commit", proofWith("tag-sha", "${{ inputs.sha }}")},
 		{"a label run proves", proofWith("proof-sources", "push,label")},
-		{"a red-bundle run proves", proofWith("workflow-paths", `[".github/workflows/test.yml", ".github/workflows/red-bundle.yml"]`)},
+		{"a run that proves no tree proves", proofWith("workflow-paths", `[".github/workflows/test.yml", ".github/workflows/golden-update.yml"]`)},
 		{"no workflow proves", proofWith("workflow-paths", `[]`)},
 		{"the systems made a condition", proofWith("os-proof", "require")},
 		{"the systems not reported", proofWith("os-proof", "off")},

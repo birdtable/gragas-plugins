@@ -42,7 +42,7 @@ tasks:
     deps: [pins, no-python, gragas-state, no-replace, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, plugins, plugins-plants, release-plants, ledger, go-env, env-plants, workflows]
 
   # The pre-push hook runs this tier when every ref of a push is a branch under red/: a red branch carries
-  # a planted break to show it red on CI (test.yml runs on a push to red/**), and the two Go members would
+  # a planted break to show it red on CI (in its pull request's checks), and the two Go members would
   # stop it at the push. It is pre-push less go-tests and go-tests-alone and nothing else, so every leak
   # and form member holds. gate/hooks/red_test.go holds the two lists to that.
   pre-push-red:
@@ -255,11 +255,10 @@ tasks:
         timeout: 20m
 
   # The plugins member as a push to a red/ branch runs it (pre-push-red alone): a bundle with no RELEASES line that has
-  # no case or no recording yet is accepted, so it can reach origin, where .github/workflows/red-bundle.yml writes them,
-  # and the bundle's plugin.wasm when it carries none (built by the default branch's build script and pinned Go).
+  # no case or no recording yet is accepted, so it can reach origin. No workflow writes them there now (red-bundle.yml is gone); a person adds them.
   # The branch's name is read once, in hooks/pre-push, which picks this tier; the member reads no branch name.
   plugins-red:
-    desc: The plugins member for a push to red/ branches - plugins, except that a bundle no RELEASES line names that holds no case or no recording passes without the checks that want them (C6, C18 to C23); on origin, red-bundle.yml writes its cases, its recordings and, when it carries none, its plugin.wasm
+    desc: The plugins member for a push to red/ branches - plugins, except that a bundle no RELEASES line names that holds no case or no recording passes without the checks that want them (C6, C18 to C23)
     cmds:
       - cmd: env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} PLUGINS_RED=1 sh gate/plugins.sh .
         timeout: 20m
