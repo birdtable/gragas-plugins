@@ -12,7 +12,7 @@
 # the statistics are off, so stdout holds one document.
 format: 3
 tool: golangci-lint
-version: 1.0.3
+version: 2.0.0
 tool_versions: ">=2.15.0 <3.0.0"
 targets: [source]
 extends: false
@@ -68,7 +68,7 @@ severities:
 # and severity.rules is a list of items, each a map of linters, a list of
 # names, and severity (the same page, the severity section).
 preset:
-  path: .golangci.yml
+  path: golangci.yml
   format: yaml
   comment: hash
   lines:
