@@ -24,7 +24,10 @@ on:
 # group starts with this file's name. What it reads: birdtable/ci docs/own-ci.md
 concurrency:
   group: >-
-    ${{ github.event_name != 'pull_request' && format('golden-update-{0}', github.run_id)
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('golden-update-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('golden-update-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('golden-update-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('golden-update-unread-{0}', github.run_id)
     || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('golden-update-{0}', github.ref)
     || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('golden-update-ci-full-{0}', github.ref)
     || format('golden-update-{0}', github.run_id) }}
@@ -33,7 +36,7 @@ permissions:
   contents: read
 jobs:
   update:
-    uses: birdtable/ci/.github/workflows/go-golden-update.yml@22a9f0ab7dcaa942c6b5ee3f2dee0b333b99cae3 # main
+    uses: birdtable/ci/.github/workflows/go-golden-update.yml@377ede2829b010987cf331dc7c4fa18b5e8605d9 # main
     with:
       branch: ${{ inputs.branch }}
       package: ${{ format('./plugins/{0}', inputs.plugin) }}
