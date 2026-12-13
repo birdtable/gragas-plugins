@@ -20,7 +20,7 @@ permissions:
   actions: read
 jobs:
   nightly:
-    uses: birdtable/ci/.github/workflows/go-nightly.yml@41e3f4f6849c977f1d4f623a30801591d0f552df # main
+    uses: birdtable/ci/.github/workflows/go-nightly.yml@248150e05b75ab4bbf1c3babb848b2b79d88e48e # main
     with:
       modules: '["gate/hooks", "gate/installs", "gate/taskfile", "gate/workflows", "plugins/ast-grep", "plugins/conftest", "plugins/dependency-cruiser", "plugins/eslint", "plugins/gitleaks", "plugins/golangci-lint", "plugins/tsc"]'
       prepare: gate/ci-prepare.sh
@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: birdtable/ci/actions/verdict@41e3f4f6849c977f1d4f623a30801591d0f552df # main
+      - uses: birdtable/ci/actions/verdict@248150e05b75ab4bbf1c3babb848b2b79d88e48e # main
         with:
           needs: ${{ toJSON(needs) }}
           proof: true
@@ -49,9 +49,9 @@ jobs:
       actions: write
     steps:
       # The report writes, so it runs at a full commit, passed again as ref.
-      - uses: birdtable/ci/actions/nightly-report@41e3f4f6849c977f1d4f623a30801591d0f552df # main
+      - uses: birdtable/ci/actions/nightly-report@248150e05b75ab4bbf1c3babb848b2b79d88e48e # main
         with:
-          ref: 41e3f4f6849c977f1d4f623a30801591d0f552df
+          ref: 248150e05b75ab4bbf1c3babb848b2b79d88e48e
           result: ${{ needs.nightly.result }}
           moved: ${{ needs.nightly.outputs.moved }}
           vuln: ${{ needs.nightly.outputs.vuln }}
