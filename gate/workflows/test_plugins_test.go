@@ -11,11 +11,11 @@ import (
 )
 
 // testFile is the workflow that tests every pull request birdtable/ci's test caller runs: it calls go-lib.yml, whose extra check
-// plugins-first, plugins-second (the plugins member in two halves) and plugins-plants and ledger are its extra checks, a job each.
+// plugins-first, plugins-second (the plugins member in two halves), plugins-plants, plugins-pnpm (the eslint preset run by ESLint in a pnpm project) and ledger are its extra checks, a job each.
 const testFile = ".github/workflows/test.yml"
 
 // pluginsChecks are the extra checks' tasks in Taskfile.yml, in the order test.yml lists them.
-var pluginsChecks = []string{"plugins-first", "plugins-second", "plugins-plants", "ledger"}
+var pluginsChecks = []string{"plugins-first", "plugins-second", "plugins-plants", "plugins-pnpm", "ledger"}
 
 // pluginsTaskLines is the one command of each member's task: each half of the member without the red/ switch, with the
 // pinned Go and gragas, and its plants.
@@ -23,6 +23,7 @@ var pluginsTaskLines = map[string]string{
 	"plugins-first":  "env -u PLUGINS_RED PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .",
 	"plugins-second": "env -u PLUGINS_RED PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .",
 	"plugins-plants": "env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins-plants.sh",
+	"plugins-pnpm":   "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C plugins/eslint test -count=1 ./_pnpm",
 }
 
 // TestTheSharedWorkflowRunsThePluginsMemberHard: test.yml's call names plugins-first, plugins-second and plugins-plants as extra checks,
@@ -38,11 +39,12 @@ func TestTheSharedWorkflowRunsThePluginsMemberHard(t *testing.T) {
 	holdsCaller(t, testFile, extraCheckProblems, []callerPlant{
 		{"no extra check", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "extra-checks") }},
 		{"an empty list", checks(`[]`)},
-		{"another task", checks(`[{"task": "plugins-red", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}]`)},
-		{"a half left out", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}]`)},
+		{"another task", checks(`[{"task": "plugins-red", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}]`)},
+		{"a half left out", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}]`)},
 		{"the plants left out", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}]`)},
-		{"some paths alone", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["plugins/**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}]`)},
-		{"a system that is not Linux", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"], "systems": ["windows-latest"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}]`)},
+		{"some paths alone", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["plugins/**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}]`)},
+		{"a system that is not Linux", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"], "systems": ["windows-latest"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}]`)},
+		{"the pnpm check left out", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "ledger", "timeout": 5, "paths": ["**"]}]`)},
 		{"a shallow checkout", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "fetch-depth") }},
 	})
 

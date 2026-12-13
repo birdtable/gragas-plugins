@@ -39,7 +39,7 @@ tasks:
 
   pre-push:
     desc: What a push must pass
-    deps: [pins, no-python, gragas-state, no-replace, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, plugins, plugins-plants, release-plants, ledger, go-env, env-plants, workflows]
+    deps: [pins, no-python, gragas-state, no-replace, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, plugins, plugins-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, workflows]
 
   # The pre-push hook runs this tier when every ref of a push is a branch under red/: a red branch carries
   # a planted break to show it red on CI (in its pull request's checks), and the two Go members would
@@ -47,7 +47,7 @@ tasks:
   # and form member holds. gate/hooks/red_test.go holds the two lists to that.
   pre-push-red:
     desc: What a push to red/ branches alone must pass - pre-push less go-tests and go-tests-alone, which CI runs, with plugins-red for plugins
-    deps: [pins, no-python, gragas-state, no-replace, go-work-exact, secrets, secrets-staged, secrets-plants, plugins-red, plugins-plants, release-plants, ledger, go-env, env-plants, workflows]
+    deps: [pins, no-python, gragas-state, no-replace, go-work-exact, secrets, secrets-staged, secrets-plants, plugins-red, plugins-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, workflows]
 
   landing:
     desc: The lander's check on the merged tree (the push tier today; the members that wait are in README.md)
@@ -268,6 +268,15 @@ tasks:
     cmds:
       - cmd: env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins-plants.sh
         timeout: 20m
+
+  # The test that runs ESLint in a pnpm project, a member of its own: it needs node with corepack and the npm registry and takes
+  # seconds the Go tests do not, so go-tests does not run it (its folder, plugins/eslint/_pnpm, has a leading underscore, which
+  # `./...` leaves out) and this names it.
+  plugins-pnpm:
+    desc: The eslint plugin's preset run by ESLint in a pnpm project with the isolated linker (plugins/eslint/_pnpm), which go-tests leaves out
+    cmds:
+      - cmd: env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C plugins/eslint test -count=1 ./_pnpm
+        timeout: 10m
 
   release-plan:
     desc: "The step before a release tag, on the landed commit: task release-plan -- <name>/v<version> builds the bundle twice from the commit's tree with the commit's pins and prints the line the annotated tag's message carries (gate/release.sh)"
