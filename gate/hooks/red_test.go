@@ -260,13 +260,13 @@ func TestTheRedTierIsThePushTierLessTheGoMembers(t *testing.T) {
 	t.Parallel()
 	holdsWithPlants(t, taskfileFile, tierProblems, map[string]redPlant{
 		"secrets dropped":                   {"go-work-exact, secrets, secrets-staged", "go-work-exact, secrets-staged", "pre-push-red drops secrets"},
-		"pins dropped":                      {"[pins, no-python, gragas-state, no-replace, go-work-exact, secrets", "[no-python, gragas-state, no-replace, go-work-exact, secrets", "pre-push-red drops pins"},
+		"pins dropped":                      {"[pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets", "[no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets", "pre-push-red drops pins"},
 		"go-tests added":                    {"go-work-exact, secrets,", "go-work-exact, go-tests, secrets,", "pre-push-red runs go-tests, which a red/ push leaves to CI"},
 		"a member pre-push lacks":           {"go-work-exact, secrets,", "go-work-exact, names, secrets,", "pre-push-red runs names, which pre-push does not"},
 		"a member twice":                    {"go-work-exact, secrets,", "go-work-exact, secrets, secrets,", "pre-push-red names secrets twice"},
 		"pre-push without go-tests-alone":   {"go-tests, go-tests-alone, secrets", "go-tests, secrets", "pre-push does not run go-tests-alone"},
-		"plugins-red put back to plugins":   {"secrets-plants, plugins-red, plugins-plants", "secrets-plants, plugins, plugins-plants", "pre-push-red runs plugins, which a red/ push runs as plugins-red"},
-		"plugins dropped from the red tier": {"secrets-plants, plugins-red, plugins-plants", "secrets-plants, plugins-plants", "pre-push-red drops plugins"},
+		"plugins-red put back to plugins":   {"leak-plants, plugins-red, plugins-plants", "leak-plants, plugins, plugins-plants", "pre-push-red runs plugins, which a red/ push runs as plugins-red"},
+		"plugins dropped from the red tier": {"leak-plants, plugins-red, plugins-plants", "leak-plants, plugins-plants", "pre-push-red drops plugins"},
 		"no red tier":                       {"  pre-push-red:", "  pre-push-light:", `task pre-push-red: no line "  pre-push-red:"`},
 	})
 }
