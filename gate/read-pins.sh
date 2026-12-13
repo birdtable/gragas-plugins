@@ -14,14 +14,14 @@ awk '
   /^[[:space:]]*$/ || /^#/ { next }
   /^TASK_PIN=v[0-9]+\.[0-9]+\.[0-9]+$/ { t++; next }
   /^GITLEAKS_PIN=v[0-9]+\.[0-9]+\.[0-9]+$/ { g++; next }
-  /^HATCH_PIN=v[0-9]+\.[0-9]+\.[0-9]+$/ { h++; next }
+  /^HATCH_PIN=[0-9a-f]{40}$/ { h++; next }
   /^GRAGAS_PIN=[0-9a-f]{40}$/ { r++; next }
   /^GOTOOLCHAIN=go[0-9]+\.[0-9]+\.[0-9]+$/ { c++; next }
   { printf "pins: line %d is not a comment, a blank or a pin in its form: %s\n", NR, "(refused)" > "/dev/stderr"; bad++ }
   END {
     if (t != 1) { print "pins: TASK_PIN is not there once, as one version" > "/dev/stderr"; bad++ }
     if (g != 1) { print "pins: GITLEAKS_PIN is not there once, as one version" > "/dev/stderr"; bad++ }
-    if (h != 1) { print "pins: HATCH_PIN is not there once, as one version" > "/dev/stderr"; bad++ }
+    if (h != 1) { print "pins: HATCH_PIN is not there once, as one full commit" > "/dev/stderr"; bad++ }
     if (r != 1) { print "pins: GRAGAS_PIN is not there once, as one full commit" > "/dev/stderr"; bad++ }
     if (c != 1) { print "pins: GOTOOLCHAIN is not there once, as one Go version (go1.27.4)" > "/dev/stderr"; bad++ }
     exit bad > 0

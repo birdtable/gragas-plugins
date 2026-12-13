@@ -165,13 +165,12 @@ digest_of() {
 
 # The first build, with the caller's build cache.
 (cd "$tmp/a" && GO_PIN="$go_pin" sh gate/build-wasm.sh "plugins/$name" "$tmp/wasm-a") || red "the .wasm of $bundle does not build from the tree of $commit"
-if [ -f "$tmp/a/$bundle/plugin.wasm" ]; then
-  cmp -s "$tmp/wasm-a" "$tmp/a/$bundle/plugin.wasm" || red "the plugin.wasm $bundle carries is not what $go_pin builds from the tree of $commit: rebuild it with the pin and commit it"
-fi
+# A bundle is released with the plugin.wasm its tree carries: the push's leak member read those committed bytes for names,
+# so the release reads nothing new and needs no names list. A tree without one is refused, and the one it carries is held
+# byte for byte to the build.
+[ -f "$tmp/a/$bundle/plugin.wasm" ] || red "the tree of $commit carries no $bundle/plugin.wasm: build it with the pin and commit it, so the push's names read has read the bytes released"
+cmp -s "$tmp/wasm-a" "$tmp/a/$bundle/plugin.wasm" || red "the plugin.wasm $bundle carries is not what $go_pin builds from the tree of $commit: rebuild it with the pin and commit it"
 cp "$tmp/wasm-a" "$tmp/a/$bundle/plugin.wasm"
-# The built plugin.wasm gets the read a push gives one it adds: the pinned hatch, against the patterns and the names list.
-# A tag whose bundle reads dirty, or whose names read cannot run, is refused here, in plan and in tagged alike.
-(cd "$tmp/a" && sh gate/release-read.sh "$tmp/wasm-a" "$bundle/plugin.wasm") || red "the built $bundle/plugin.wasm fails the names read (above)"
 sum_a="$(digest_of a "$tmp/a/$bundle")"
 if [ "$mode" = tagged ] && [ "$sum_a" != "$recorded" ]; then
   red "the bundle rebuilt from $tag is $sum_a, and the tag records $recorded"

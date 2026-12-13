@@ -78,23 +78,4 @@ leak control "GRAGAS_NAMES_FILE=$tmp/not-there.txt"
 usage_code; [ "$rc" = 2 ] || fail "no-file: a names file that is not there is not exit 2 (exit $rc): $(cat "$tmp/out")"
 echo "leak-plants: no-file: red (exit 2)"
 
-# The release's read (gate/release-read.sh) of a built bundle: the same hatch, a throwaway repo of its own.
-rr() { # rr <file> [env...]: release-read.sh on <file> as plugins/alpha/1.0.0/plugin.wasm
-  f="$1"; shift
-  env -u GRAGAS_NAMES_FILE HATCH_COMMAND="$hatch" "$@" sh "$here/release-read.sh" "$f" plugins/alpha/1.0.0/plugin.wasm > "$tmp/out" 2>&1 && rc=0 || rc=$?
-}
-printf '\000asm\001\000\000\000 made-up clean bytes \000\001' > "$tmp/built-clean.wasm"
-printf '\000asm\001\000\000\000 bytes with %s inside \000\001' "$word" > "$tmp/built-dirty.wasm"
-rr "$tmp/built-clean.wasm" "GRAGAS_NAMES_FILE=$tmp/names.txt"
-[ "$rc" = 0 ] || fail "release-control: a built bundle without the word is red (exit $rc): $(cat "$tmp/out")"
-echo "leak-plants: release-control: green"
-rr "$tmp/built-dirty.wasm" "GRAGAS_NAMES_FILE=$tmp/names.txt"
-[ "$rc" = 1 ] || fail "release-dirty: a built bundle with the word is not red (exit $rc): $(cat "$tmp/out")"
-grep -q 'plugins/alpha/1.0.0/plugin.wasm' "$tmp/out" || fail "release-dirty: red without the path: $(cat "$tmp/out")"
-if grep -q "$word" "$tmp/out"; then fail "release-dirty: the word is printed"; fi
-echo "leak-plants: release-dirty: red, the path named, the word not printed"
-rr "$tmp/built-clean.wasm" "HOME=$tmp"
-[ "$rc" = 1 ] || fail "release-no-setting: with the setting unset the release read is not red (exit $rc)"
-grep -q 'GRAGAS_NAMES_FILE is unset' "$tmp/out" || fail "release-no-setting: red without its own line: $(cat "$tmp/out")"
-echo "leak-plants: release-no-setting: red"
 echo "leak-plants: every plant is red with its own line and the control is green"

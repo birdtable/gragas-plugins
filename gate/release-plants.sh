@@ -21,6 +21,7 @@
 #   - lightweight: the tag is not annotated;
 #   - renamed: the tag object under the ref names another tag;
 #   - stale-wasm: the tree carries a plugin.wasm that is not the pinned build;
+#   - no-wasm: the tree carries no plugin.wasm at all;
 #   - the ledger: with a release landed in RELEASES, a tag deleted and made again on another
 #     commit is red at tagged, at plan and in gate/ledger.sh; a ledger line edited to match it, and a change
 #     to the released folder, are red in gate/ledger.sh; the ledger of the control passes.
@@ -57,18 +58,15 @@ git init -q --bare "$tmp/origin.git"
 git init -q "$tmp/work"
 w="$tmp/work"
 mkdir -p "$w/gate" "$w/plugins/fixture/0.0.1"
-for f in build-wasm.sh export.sh ledger.sh pins.conf read-pins.sh release.sh release-read.sh; do cp "$here/gate/$f" "$w/gate/$f"; done
-# The release's names read (gate/release-read.sh) runs on every built bundle: the tree's gitleaks pair is what hatch's
-# secrets step builds, and the names list is a test list with a made-up word, never the real one. Its own plants
-# are in gate/leak-plants.sh (release-control, release-dirty, release-no-setting).
-mkdir -p "$w/tools"; cp "$here/tools/gitleaks.mod" "$here/tools/gitleaks.sum" "$w/tools/"
-printf 'quenthorbla\n' > "$tmp/release-names.txt"
+for f in build-wasm.sh export.sh ledger.sh pins.conf read-pins.sh release.sh; do cp "$here/gate/$f" "$w/gate/$f"; done
 c="$here/gate/testdata/plugins/clean-control/plugins/fixture"
 cp -R "$c/0.0.1/." "$w/plugins/fixture/0.0.1/"
 cp "$c/go.mod.txt" "$w/plugins/fixture/go.mod"
 cp "$c/go.sum.txt" "$w/plugins/fixture/go.sum"
 cp "$c/main.go.txt" "$w/plugins/fixture/main.go"
 cd "$w"
+# The control carries the plugin.wasm the pin builds, as a released bundle's tree must: the release refuses a tree without one.
+GO_PIN="$(sh gate/read-pins.sh GOTOOLCHAIN)" sh gate/build-wasm.sh plugins/fixture "$w/plugins/fixture/0.0.1/plugin.wasm" || fail "the control's plugin.wasm did not build"
 git remote add origin "$tmp/origin.git"
 : > RELEASES
 git add -A && git commit -q -m "the control" && git branch -M main && git push -q origin main
@@ -78,7 +76,7 @@ git add -A && git commit -q -m "the control" && git branch -M main && git push -
 # words for one plant's run (a drifted go setting), and is empty otherwise.
 extra=""
 # shellcheck disable=SC2086 # extra is env's words
-rel() { env -u GIT_CONFIG_GLOBAL -u GIT_CONFIG_NOSYSTEM $extra GRAGAS_NAMES_FILE="$tmp/release-names.txt" sh gate/release.sh "$@"; }
+rel() { env -u GIT_CONFIG_GLOBAL -u GIT_CONFIG_NOSYSTEM $extra sh gate/release.sh "$@"; }
 # run <case> <want> <args...>: release.sh must be red, with the line want.
 run() {
   case="$1"; want="$2"; shift 2
@@ -217,6 +215,17 @@ tag fixture/v0.0.4 HEAD "fixture 0.0.4
 
 $line"
 run stale-wasm "plugins/fixture/0.0.4 carries is not what" tagged fixture/v0.0.4
+
+# no-wasm: a folder of 0.0.6 that carries no plugin.wasm: the release has nothing the push's names read has read.
+mkdir plugins/fixture/0.0.6 && cp -R plugins/fixture/0.0.1/. plugins/fixture/0.0.6/
+sed 's/^version: 0\.0\.1$/version: 0.0.6/' plugins/fixture/0.0.1/plugin.yaml > plugins/fixture/0.0.6/plugin.yaml
+git rm -q -f plugins/fixture/0.0.6/plugin.wasm 2>/dev/null || rm plugins/fixture/0.0.6/plugin.wasm
+git add -A && git commit -q -m "a folder of 0.0.6 without a plugin.wasm" && git push -q origin main
+tag fixture/v0.0.6 HEAD "fixture 0.0.6
+
+$line"
+run no-wasm "carries no plugins/fixture/0.0.6/plugin.wasm" tagged fixture/v0.0.6
+untag fixture/v0.0.6
 
 # The ledger. A release of 0.0.5 is planned, tagged, released, and its line landed on main;
 # the ledger member passes. Then a tag of the name made again on another commit is red at tagged, at plan
