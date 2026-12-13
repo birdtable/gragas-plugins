@@ -158,8 +158,11 @@ func words(where, name string, install []string, table []row, used map[int]bool)
 			case w == "--save-exact" || w == "-E":
 				exact = true
 			case w == "--save-dev" || w == "-D":
+			case w == "--legacy-peer-deps":
+				// Waives npm's peer check for the whole install. Only a bundle whose PR states the waiver and why
+				// carries it (eslint 2.0.1: eslint-plugin-react declares no eslint 10).
 			case strings.HasPrefix(w, "-"):
-				bad = append(bad, fmt.Sprintf("%s: the install passes %q, a flag this check does not allow (only -g, --save-dev and --save-exact)", where, w))
+				bad = append(bad, fmt.Sprintf("%s: the install passes %q, a flag this check does not allow (only -g, --save-dev, --save-exact and --legacy-peer-deps)", where, w))
 			default:
 				packages++
 				m := npmPackage.FindStringSubmatch(w)
