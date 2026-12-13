@@ -46,3 +46,4 @@ jobs:
         with:
           needs: ${{ toJSON(needs) }}
           proof: true
+          own-ci: true

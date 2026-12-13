@@ -6,10 +6,17 @@
 # making them a condition. The tags job runs only on main once that says proved: tag-push.yml runs
 # task release-tags (gate/release-tags.sh: gate/release.sh plan for every bundle the ledger has no line
 # for, then the annotated tags and their RELEASES lines) with a token that reads, then pushes the tags
-# together and atomically, and opens a pull request that lands the RELEASES lines.
+# together and atomically, and opens a pull request that lands the RELEASES lines; after the push it runs
+# task release-verify (each tag rebuilt from the tag origin holds) and task ledger, with a token that reads.
 name: release
 on:
   workflow_dispatch:
+    inputs:
+      plugin:
+        description: 'The folder name of one plugin to release; empty releases every bundle with no RELEASES line'
+        required: false
+        default: ''
+        type: string
 # birdtable/ci's standard concurrency block, skein's: a newer run of a drain's ready pull request, or of
 # a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
 # group starts with this file's name. A run that pushes is never cancelled by it. What it reads:
@@ -34,7 +41,7 @@ jobs:
       os-proof: report
       api: false
       build-targets: '[]'
-  # A release is of main alone, once the proof is green. tag-push.yml is pinned at birdtable/ci#91's head and
+  # A release is of main alone, once the proof is green. tag-push.yml is pinned at birdtable/ci#102's head and
   # is repinned to the commit on main when that lands.
   tags:
     needs: proof
@@ -42,10 +49,17 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: birdtable/ci/.github/workflows/tag-push.yml@ae46c36f5d5ab8ec7bc5feb57c7c9f7cafc20460 # main
+    uses: birdtable/ci/.github/workflows/tag-push.yml@56ffb35ef6b2871c75748da03d565af61b0aa6bb # main
     with:
       tasks: |
         release-tags
       records: |
         RELEASES
       pr-title: Record the release in RELEASES
+      # A re-run names one plugin: task release-tags PLUGIN=<name>. Empty is every unreleased folder.
+      task-vars: PLUGIN=${{ inputs.plugin }}
+      # After the tags are pushed, with contents: read and no token: each tag rebuilt from the tag origin holds,
+      # then the ledger. A red task cannot undo the push.
+      verify-tasks: |
+        release-verify
+        ledger

@@ -2,11 +2,13 @@
 # The release's tags, made for birdtable/ci's tag-push.yml (task release-tags), run from the root of a clone
 # at the commit the release is of, with origin readable and no write token:
 #
-#   sh gate/release-tags.sh
+#   sh gate/release-tags.sh [<name>]
 #
 # The bundles to release are those a person has landed on main and the ledger has no line for: every
 # plugins/<name>/<version>/ folder whose tag <name>/v<version> is neither a line of RELEASES nor a tag origin
-# holds (one pushed whose line has not landed yet is not released again). For each, in order, gate/release.sh
+# holds (one pushed whose line has not landed yet is not released again). With a <name> (the
+# PLUGIN of the release, empty for all) only that plugin's folders are looked at, for a re-run after a run made
+# some tags and not others. For each, in order, gate/release.sh
 # plan builds the bundle twice and prints its digest line; one red plan stops the run before any tag is made.
 # Then each tag is made, annotated, on HEAD with the message release.sh wants ("<name> v<version>", then the
 # digest line), and its ledger line, <tag> <tag object> <commit> sha256:<digest>, is appended to RELEASES,
@@ -18,7 +20,13 @@ set -eu
 GIT_NO_REPLACE_OBJECTS=1
 export GIT_NO_REPLACE_OBJECTS
 red() { echo "release-tags: $*" >&2; exit 1; }
-[ $# -eq 0 ] || red "usage: sh gate/release-tags.sh"
+[ $# -le 1 ] || red "usage: sh gate/release-tags.sh [<name>]"
+only="${1:-}"
+case "$only" in
+  "") ;;
+  *[!a-z0-9-]*|-*) red "the plugin '$only' is not a plugin's folder name" ;;
+  *) [ -d "plugins/$only" ] || red "there is no plugins/$only folder" ;;
+esac
 
 plans="$(mktemp)"
 trap 'rm -f "$plans"' EXIT HUP INT TERM
@@ -26,6 +34,7 @@ for dir in plugins/*/*/; do
   [ -d "$dir" ] || continue
   dir="${dir%/}"
   version="${dir##*/}"; name="${dir#plugins/}"; name="${name%/*}"
+  [ -z "$only" ] || [ "$name" = "$only" ] || continue
   tag="$name/v$version"
   if awk -v t="$tag" '$1 == t { found = 1 } END { exit !found }' RELEASES; then continue; fi
   seen="$(git ls-remote origin "refs/tags/$tag" </dev/null)" || red "origin could not be read"

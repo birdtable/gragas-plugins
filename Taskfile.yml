@@ -288,9 +288,15 @@ tasks:
         timeout: 5m
 
   release-tags:
-    desc: "The tags of a release for birdtable/ci's tag-push.yml: every bundle the ledger has no line for planned, tagged on HEAD, and its RELEASES line appended; it pushes nothing (gate/release-tags.sh)"
+    desc: "The tags of a release for birdtable/ci's tag-push.yml: every bundle the ledger has no line for planned, tagged on HEAD, and its RELEASES line appended, for PLUGIN alone when it is set; it pushes nothing (gate/release-tags.sh)"
     cmds:
-      - cmd: sh gate/release-tags.sh
+      - cmd: sh gate/release-tags.sh '{{default "" .PLUGIN}}'
+        timeout: 50m
+
+  release-verify:
+    desc: "Rebuilds each tag a release pushed from the tag origin holds, for birdtable/ci's tag-push.yml after its push, for PLUGIN alone when it is set (gate/release-verify.sh)"
+    cmds:
+      - cmd: sh gate/release-verify.sh '{{default "" .PLUGIN}}'
         timeout: 50m
 
   release-plants:

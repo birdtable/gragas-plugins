@@ -25,6 +25,9 @@ const (
 	releaseTask    = "release-tags"
 	releaseScript  = "gate/release-tags.sh"
 	releaseRecords = "RELEASES"
+	releaseVars    = "PLUGIN=${{ inputs.plugin }}"
+	releaseVerify  = "release-verify\nledger"
+	verifyScript   = "gate/release-verify.sh"
 )
 
 // The tags job runs on main, once the proof says proved, and on nothing else.
@@ -68,7 +71,7 @@ func wholeTreeCallers(t *testing.T) []string {
 // contents, over test.yml's whole-tree runs, with Windows and macOS reported and never a condition; the
 // tags job runs only on main once the proof says proved, calls tag-push.yml pinned by a full commit, with the
 // release-tags task alone, RELEASES as its one record, no source of a person's naming and no step of its own.
-// The Taskfile's release-tags runs gate/release-tags.sh and nothing else, and that script runs release.sh plan
+// The Taskfile's release-tags runs gate/release-tags.sh and nothing else, the PLUGIN input reaches it as task-vars from the dispatch input alone, and that script runs release.sh plan
 // for every tag before it makes the first, pushes nothing and holds no token. Each plant breaks one of those and
 // must be judged unsound. Plants change the parsed workflow, so they hold whatever the file's layout.
 func TestTheReleaseWorkflowTagsOnlyWhatPlanPassed(t *testing.T) {
@@ -137,6 +140,16 @@ func TestTheReleaseWorkflowTagsOnlyWhatPlanPassed(t *testing.T) {
 		{"no record", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "tags").With, "records") }},
 		{"no pull request title", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "tags").With, "pr-title") }},
 		{"a setting tag-push does not know", tagsWith("force", true)},
+		{"the plugin from another input", tagsWith("task-vars", "PLUGIN=${{ inputs.tags }}")},
+		{"the variable fixed", tagsWith("task-vars", "PLUGIN=main")},
+		{"no verify task", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "tags").With, "verify-tasks") }},
+		{"the verify without the ledger", tagsWith("verify-tasks", "release-verify")},
+		{"a verify task that tags", tagsWith("verify-tasks", "release-tags\nledger")},
+		{"the plugin from another input", tagsWith("task-vars", "PLUGIN=${{ inputs.tags }}")},
+		{"a variable pasted whole", tagsWith("task-vars", "PLUGIN=main")},
+		{"no verify task", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "tags").With, "verify-tasks") }},
+		{"the verify without the ledger", tagsWith("verify-tasks", "release-verify")},
+		{"a verify task that releases", tagsWith("verify-tasks", "release-tags\nledger")},
 	})
 
 	taskfile, script := read(t, "Taskfile.yml"), read(t, releaseScript)
@@ -189,7 +202,7 @@ func releaseTaskProblems(taskfile, script string) []string {
 	if len(cmds) != 1 {
 		return append(out, "the "+releaseTask+" task is not one command")
 	}
-	if m, ok := cmds[0].(map[string]any); !ok || m["cmd"] != "sh "+releaseScript || m["ignore_error"] != nil {
+	if m, ok := cmds[0].(map[string]any); !ok || m["cmd"] != "sh "+releaseScript+" '{{default \"\" .PLUGIN}}'" || m["ignore_error"] != nil {
 		out = append(out, fmt.Sprintf("the command is %v, not sh %s alone with no failure ignored", cmds[0], releaseScript))
 	}
 	for _, bad := range []string{"git push", " push ", "GH_TOKEN", "GITHUB_TOKEN", "x-access-token", "http.extraheader"} {
@@ -299,11 +312,11 @@ func releaseTagsProblems(j *callerJob) []string {
 		out = append(out, "the tags job is a call and nothing else: no step, no env:, no secret")
 	}
 	for _, k := range slices.Sorted(maps.Keys(j.With)) {
-		if k != "tasks" && k != "records" && k != "pr-title" {
+		if !slices.Contains([]string{"tasks", "records", "pr-title", "task-vars", "verify-tasks"}, k) {
 			out = append(out, "the tags job sets "+k+", which release.yml does not: the run's own commit is the source")
 		}
 	}
-	for k, want := range map[string]string{"tasks": releaseTask, "records": releaseRecords} {
+	for k, want := range map[string]string{"tasks": releaseTask, "records": releaseRecords, "task-vars": releaseVars, "verify-tasks": releaseVerify} {
 		if got := strings.TrimSpace(fmt.Sprint(j.With[k])); got != want {
 			out = append(out, fmt.Sprintf("the tags job's %s is %q, not %q", k, got, want))
 		}
@@ -312,4 +325,65 @@ func releaseTagsProblems(j *callerJob) []string {
 		out = append(out, "the tags job has no pr-title, which tag-push.yml requires with records")
 	}
 	return out
+}
+
+// releaseVerifyProblems is what is wrong with the Taskfile's release-verify task and the script it runs: one
+// command that runs the script, and a script that rebuilds a tag with release.sh tagged, only for a tag the
+// clone holds that RELEASES has no line for, and that pushes nothing and reads no token.
+func releaseVerifyProblems(taskfile, script string) []string {
+	var out []string
+	var f struct {
+		Tasks map[string]map[string]any `yaml:"tasks"`
+	}
+	if err := yaml.Unmarshal([]byte(taskfile), &f); err != nil {
+		return []string{err.Error()}
+	}
+	cmds, _ := f.Tasks["release-verify"]["cmds"].([]any)
+	if len(cmds) != 1 {
+		return []string{"the release-verify task is not one command"}
+	}
+	if m, ok := cmds[0].(map[string]any); !ok || m["cmd"] != "sh "+verifyScript+" '{{default \"\" .PLUGIN}}'" || m["ignore_error"] != nil {
+		out = append(out, fmt.Sprintf("the command is %v, not sh %s alone with no failure ignored", cmds[0], verifyScript))
+	}
+	for _, bad := range []string{"git push", " push ", "git tag ", "GH_TOKEN", "GITHUB_TOKEN", "x-access-token", ">> RELEASES"} {
+		if strings.Contains(script, bad) {
+			out = append(out, fmt.Sprintf("the script holds %q: it only reads", bad))
+		}
+	}
+	for _, want := range []string{`sh gate/release.sh tagged "$tag" || red`, `$1 == t { found = 1 }`, `refs/tags/$tag" >/dev/null || continue`, `[ "$n" -gt 0 ] || red`} {
+		if !strings.Contains(script, want) {
+			out = append(out, fmt.Sprintf("the script lacks %q", want))
+		}
+	}
+	return out
+}
+
+// TestTheReleaseVerifyRebuildsEachPushedTag holds release-verify to its comment: it rebuilds, with release.sh
+// tagged, each tag the clone holds that RELEASES has no line for, and a run that rebuilt none is red. Each
+// plant breaks one of those and must be judged unsound.
+func TestTheReleaseVerifyRebuildsEachPushedTag(t *testing.T) {
+	t.Parallel()
+	taskfile, script := read(t, "Taskfile.yml"), read(t, verifyScript)
+	if p := releaseVerifyProblems(taskfile, script); len(p) != 0 {
+		t.Fatalf("%s: %s", verifyScript, strings.Join(p, "; "))
+	}
+	for name, p := range map[string][2]string{
+		"no rebuild":                 {`sh gate/release.sh tagged "$tag" || red "the rebuild of $tag is red"`, `true`},
+		"a failed rebuild ignored":   {`sh gate/release.sh tagged "$tag" || red "the rebuild of $tag is red"`, `sh gate/release.sh tagged "$tag" || true`},
+		"a recorded tag rebuilt":     {`$1 == t { found = 1 }`, `$1 == t { found = 0 }`},
+		"a tag the clone lacks":      {`refs/tags/$tag" >/dev/null || continue`, `refs/tags/$tag" >/dev/null || true`},
+		"nothing rebuilt passes":     {`[ "$n" -gt 0 ] || red`, `true`},
+		"a tag pushed by the script": {`n=$((n + 1))`, "git push origin --tags\n  n=$((n + 1))"},
+		"a ledger line written":      {`n=$((n + 1))`, "echo x >> RELEASES\n  n=$((n + 1))"},
+	} {
+		if n := strings.Count(script, p[0]); n != 1 {
+			t.Fatalf("plant %q: its text is in %s %d times, not once", name, verifyScript, n)
+		}
+		if len(releaseVerifyProblems(taskfile, strings.Replace(script, p[0], p[1], 1))) == 0 {
+			t.Errorf("plant %q: the verify script judged sound", name)
+		}
+	}
+	if len(releaseVerifyProblems(strings.Replace(taskfile, "sh "+verifyScript, "sh gate/release-plants.sh", 1), script)) == 0 {
+		t.Errorf("plant %q: the verify task judged sound", "another script")
+	}
 }
