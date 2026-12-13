@@ -16,7 +16,7 @@
 # run, so the findings are the messages of the first result.
 format: 3
 tool: eslint
-version: 1.1.0
+version: 2.0.0
 tool_versions: ">=10.13.0 <11.0.0"
 targets: [source]
 extends: true

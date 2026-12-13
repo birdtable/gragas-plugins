@@ -41,8 +41,8 @@ foot='-----END PRIVATE'' KEY-----'
 key() { mkdir -p "$(dirname "$1")"; { echo "$head"; head -c 1200 /dev/urandom | base64 | tr -d '\n' | fold -w 64; echo; echo "$foot"; } > "$1"; }
 put() { mkdir -p "$(dirname "$1")"; printf '%s\n' "$2" > "$1"; }
 
-cases=plugins/golangci-lint/1.0.2/testdata/cases/1-entries
-other=plugins/golangci-lint/1.0.2/testdata/cases/2-other
+cases=plugins/golangci-lint/2.0.0/testdata/cases/1-entries
+other=plugins/golangci-lint/2.0.0/testdata/cases/2-other
 
 # member <name> <dir>: a member of the Taskfile over a repository, its output in $out and its status in $rc.
 member() {
@@ -105,7 +105,7 @@ w_root_config() { put .gitleaks.toml 'title = "none"'; key k.txt; }
 w_ignore() { put .gitleaksignore 'k.txt:private-key:1'; key k.txt; }
 # The control and the lowercase value at another path are the recorded entries list itself: gitleaks reads its
 # linter names as a generic-api-key only in the list's context, and only the allow-list lets it through at its path.
-real="$here/plugins/golangci-lint/1.0.2/testdata/cases/1-entries/response.json"
+real="$here/plugins/golangci-lint/2.0.0/testdata/cases/1-entries/response.json"
 w_control() { mkdir -p "$cases" && cp "$real" "$cases/response.json"; }
 # The name is spelled in two parts, so this file holds no value of its own that gitleaks would read.
 v5=exhaustruct'_v5'
