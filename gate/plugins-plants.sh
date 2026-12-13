@@ -154,10 +154,34 @@ for side in a b; do
     echo "plugins-plants: clean-wasm: the build from the folder $side does not build:" >&2; echo "$out" >&2; bad=1
   fi
 done
+# sha_of prints a file's sha256 as 64 hex digits, and refuses (status 1, nothing printed) when shasum is not found,
+# exits non-zero or prints anything else: two digests that are both missing must never compare as equal.
+sha_of() {
+  out="$(shasum -a 256 "$1" 2>/dev/null)" || return 1
+  d="${out%% *}"
+  case "$d" in "" | *[!0-9a-f]*) return 1 ;; esac
+  [ "${#d}" = 64 ] || return 1
+  printf '%s' "$d"
+}
+# The refusals of sha_of, each run: a PATH with no shasum, and a shasum that prints a digest and exits 1.
+mkdir -p "$tmp/no-shasum" "$tmp/failing-shasum"
+printf '#!/bin/sh\necho 0000000000000000000000000000000000000000000000000000000000000000  "$3"\nexit 1\n' > "$tmp/failing-shasum/shasum"
+chmod +x "$tmp/failing-shasum/shasum"
+printf 'probe' > "$tmp/sha-probe"
+if ! sha_of "$tmp/sha-probe" >/dev/null; then
+  echo "plugins-plants: sha_of gives no digest of a plain file with the real shasum" >&2; bad=1
+fi
+for fake in no-shasum failing-shasum; do
+  if (PATH="$tmp/$fake"; sha_of "$tmp/sha-probe") >/dev/null 2>&1; then
+    echo "plugins-plants: sha_of accepted a digest with $fake: the clean-wasm case would pass with no digest" >&2; bad=1
+  else
+    echo "plugins-plants: sha_of refuses with $fake"
+  fi
+done
 if [ -f "$tmp/clean-wasm-a.wasm" ] && [ -f "$tmp/clean-wasm-b.wasm" ]; then
-  da="$(shasum -a 256 "$tmp/clean-wasm-a.wasm" | cut -d' ' -f1)"
-  db="$(shasum -a 256 "$tmp/clean-wasm-b.wasm" | cut -d' ' -f1)"
-  if [ "$da" = "$db" ]; then
+  if ! da="$(sha_of "$tmp/clean-wasm-a.wasm")" || ! db="$(sha_of "$tmp/clean-wasm-b.wasm")"; then
+    echo "plugins-plants: clean-wasm: shasum is missing or failed, so the digests of the two folders' builds are not known" >&2; bad=1
+  elif [ "$da" = "$db" ]; then
     echo "plugins-plants: clean-wasm: two folders, one digest ($da)"
   else
     echo "plugins-plants: clean-wasm: the build holds its folder: $da from one folder, $db from the other" >&2; bad=1
@@ -184,6 +208,26 @@ if [ -f "$tmp/clean-wasm-a.wasm" ] && [ -f "$tmp/clean-wasm-b.wasm" ]; then
     echo "plugins-plants: clean-wasm: the file holds a custom section named name or starting .debug_, where a build keeps its machine: $(printf '%s' "$sections" | tr '\n' ' ')" >&2; bad=1
   fi
 fi
+
+# wasmsections: the reader's bound on a LEB128 length is five bytes, the format's u32. A custom section whose size
+# takes five bytes is read (exit 0, its name printed), and one whose size takes six is refused (exit 2), so a
+# bound moved either way is red here.
+for width in 5 6; do
+  case "$width" in
+  5) size='\205\200\200\200\000' ;;
+  *) size='\205\200\200\200\200\000' ;;
+  esac
+  printf "\\000asm\\001\\000\\000\\000\\000${size}\\004abcd" > "$tmp/leb-$width.wasm"
+  rc=0
+  out="$(env -u GOFLAGS GOWORK=off GOTOOLCHAIN="$GO_PIN" go run gate/wasmsections/main.go "$tmp/leb-$width.wasm" 2>&1)" || rc=$?
+  if [ "$width" = 5 ] && [ "$rc" = 0 ] && [ "$out" = abcd ]; then
+    echo "plugins-plants: wasmsections: a section size of five bytes is read"
+  elif [ "$width" = 6 ] && [ "$rc" = 2 ]; then
+    echo "plugins-plants: wasmsections: a section size of six bytes is refused"
+  else
+    echo "plugins-plants: wasmsections: a section size of $width bytes gave exit $rc and \"$out\"" >&2; bad=1
+  fi
+done
 
 # workspace: the clean control under a go.work that a build which reads it cannot load.
 w="$tmp/workspace"
