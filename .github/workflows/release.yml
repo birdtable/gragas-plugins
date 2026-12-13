@@ -41,15 +41,14 @@ jobs:
       os-proof: report
       api: false
       build-targets: '[]'
-  # A release is of main alone, once the proof is green. tag-push.yml is pinned at birdtable/ci#102's head and
-  # is repinned to the commit on main when that lands.
+  # A release is of main alone, once the proof is green.
   tags:
     needs: proof
     if: ${{ github.ref == 'refs/heads/main' && needs.proof.outputs.proved == 'true' }}
     permissions:
       contents: write
       pull-requests: write
-    uses: birdtable/ci/.github/workflows/tag-push.yml@1d552464f858ef39d748c0a9bf533e2b3c9cf896 # main
+    uses: birdtable/ci/.github/workflows/tag-push.yml@248150e05b75ab4bbf1c3babb848b2b79d88e48e # main
     with:
       tasks: |
         release-tags

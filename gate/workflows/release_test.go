@@ -158,7 +158,7 @@ func TestTheReleaseWorkflowTagsOnlyWhatPlanPassed(t *testing.T) {
 	}
 	for name, p := range map[string][2]string{
 		"the task runs another script":    {"sh gate/release-tags.sh", "sh gate/release-plants.sh"},
-		"a failure ignored":               {"sh gate/release-tags.sh\n        timeout", "sh gate/release-tags.sh\n        ignore_error: true\n        timeout"},
+		"a failure ignored":               {"sh gate/release-tags.sh '{{default \"\" .PLUGIN}}'\n        timeout", "sh gate/release-tags.sh '{{default \"\" .PLUGIN}}'\n        ignore_error: true\n        timeout"},
 		"no plan before the tags":         {`sh gate/release.sh plan "$tag"`, `true "$tag"`},
 		"a tag pushed by the script":      {`done < "$plans"`, "git push origin --tags\ndone < \"$plans\""},
 		"a token read by the script":      {`red() {`, `GH_TOKEN="${GITHUB_TOKEN:-}"; red() {`},

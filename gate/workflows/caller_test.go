@@ -120,30 +120,6 @@ func job(t *testing.T, w *callerWorkflow, id string) *callerJob {
 	return j
 }
 
-// step is the index of the first step of j whose fields hold sub; a plant on a step the job lacks fails.
-func step(t *testing.T, j *callerJob, sub string) int {
-	t.Helper()
-	for i, s := range j.Steps {
-		if strings.Contains(s.Uses, sub) || strings.Contains(s.Run, sub) || strings.Contains(fmt.Sprint(s.Env), sub) {
-			return i
-		}
-	}
-	t.Fatalf("no step holds %q to plant in", sub)
-	return -1
-}
-
-// replaceRun replaces old with repl in the first step of j whose script holds old.
-func replaceRun(t *testing.T, j *callerJob, old, repl string) {
-	t.Helper()
-	for i := range j.Steps {
-		if strings.Contains(j.Steps[i].Run, old) {
-			j.Steps[i].Run = strings.Replace(j.Steps[i].Run, old, repl, 1)
-			return
-		}
-	}
-	t.Fatalf("no step's script holds %q to plant in", old)
-}
-
 // conditions is an if: as its && terms, spaces and the ${{ }} wrapper dropped.
 func conditions(cond string) []string {
 	s := strings.TrimSpace(cond)
