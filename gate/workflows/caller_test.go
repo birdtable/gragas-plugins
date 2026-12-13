@@ -33,6 +33,10 @@ const (
 	// on a push; the verdict reads every run but a push's. own-ci is red on a test caller with another.
 	ciIf      = "${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}"
 	verdictIf = "${{ !github.event.repository.private && always() && github.event_name != 'push' }}"
+	// verdictCallSkipped is the verdict's call-skipped: true exactly where the call is meant to skip, a builder's pull request
+	// without ci:full and a draft drain. It is not ciIf negated: a ready drain pushed to without ci:full skips the call too,
+	// and there the skip must be red, so its synchronize event is not in this condition.
+	verdictCallSkipped = "${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}"
 )
 
 // pinnedUse is a uses: pinned by a full commit: <owner>/<repo>, an optional path, and @ with 40 hex digits.
@@ -315,8 +319,11 @@ func testCallerProblems(w callerWorkflow, modules []string) []string {
 	if with["own-ci"] != true && with["own-ci"] != "true" {
 		out = append(out, fmt.Sprintf("the verdict's own-ci is %v, not true: nothing would check that the workflows are birdtable/ci's callers", with["own-ci"]))
 	}
+	if with["call-skipped"] != verdictCallSkipped {
+		out = append(out, fmt.Sprintf("the verdict's call-skipped is %v, not %s: a builder's pull request, whose call is meant to skip, would be red, or a ready drain's skipped call green", with["call-skipped"], verdictCallSkipped))
+	}
 	for _, k := range slices.Sorted(maps.Keys(with)) {
-		if k != "needs" && k != "proof" && k != "own-ci" {
+		if k != "needs" && k != "proof" && k != "own-ci" && k != "call-skipped" {
 			out = append(out, "the verdict is given "+k+", which can only pass more")
 		}
 	}
@@ -372,6 +379,9 @@ func TestTheTestsCallTheSharedGoWorkflow(t *testing.T) {
 		{"the verdict is given no results", setWith("needs", "{}")},
 		{"no proof", setWith("proof", false)},
 		{"no own-ci", setWith("own-ci", false)},
+		{"no call-skipped", func(t *testing.T, w *callerWorkflow) { delete(verdictJob(t, w).Steps[0].With, "call-skipped") }},
+		{"every skipped call green", setWith("call-skipped", true)},
+		{"the call-skipped of ciIf negated, which greens a ready drain's skipped push", setWith("call-skipped", "${{ !("+strings.TrimSuffix(strings.TrimPrefix(ciIf, "${{ "), " }}")+") }}")},
 		{"ci may skip", setWith("may-skip", `["ci"]`)},
 		{"a failure allowed", setWith("allowed-failures", `["ci"]`)},
 		{"a second verdict", func(t *testing.T, w *callerWorkflow) {
