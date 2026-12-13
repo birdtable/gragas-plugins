@@ -32,6 +32,9 @@ want_red "no-gitleaks" "does not name github.com/zricethezav/gitleaks/v8 once"
 fresh; awk '$1 != "github.com/zricethezav/gitleaks/v8" { print }' "$tmp/r/tools/gitleaks.sum" > "$tmp/sum" && cp "$tmp/sum" "$tmp/r/tools/gitleaks.sum"; run
 want_red "sum-without-version" "holds no h1 line"
 
+fresh; printf 'replace github.com/zricethezav/gitleaks/v8 => ../elsewhere\n' >> "$tmp/r/tools/gitleaks.mod"; run
+want_red "replace" "holds a replace"
+
 fresh; rm "$tmp/r/tools/gitleaks.mod"; run
 want_red "no-mod" "there is no tools/gitleaks.mod"
 echo "gitleaks-pair-plants: every plant is red with its own line and the control is green"

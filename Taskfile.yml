@@ -65,13 +65,13 @@ tasks:
         silent: true
 
   gitleaks-pair:
-    desc: gate/pins.conf's GITLEAKS_PIN and tools/gitleaks.mod are one gitleaks version, and tools/gitleaks.sum holds it (gate/gitleaks-pair.sh) - hatch leak builds the gitleaks of the base ref's tools/gitleaks.mod
+    desc: gate/pins.conf's GITLEAKS_PIN and tools/gitleaks.mod are one gitleaks version, tools/gitleaks.sum holds it, and tools/gitleaks.mod holds no replace (gate/gitleaks-pair.sh) - hatch leak builds the gitleaks of the base ref's tools/gitleaks.mod
     cmds:
       - cmd: sh gate/gitleaks-pair.sh
         silent: true
 
   gitleaks-pair-plants:
-    desc: The pair is green; a pin that moved alone, a mod that moved alone, a mod with no gitleaks, a sum without the version and a missing mod are each red with their own line (gate/gitleaks-pair-plants.sh)
+    desc: The pair is green; a pin that moved alone, a mod that moved alone, a mod with no gitleaks, a sum without the version, a replace and a missing mod are each red with their own line (gate/gitleaks-pair-plants.sh)
     cmds:
       - cmd: sh gate/gitleaks-pair-plants.sh
         silent: true
