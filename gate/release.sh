@@ -169,6 +169,9 @@ if [ -f "$tmp/a/$bundle/plugin.wasm" ]; then
   cmp -s "$tmp/wasm-a" "$tmp/a/$bundle/plugin.wasm" || red "the plugin.wasm $bundle carries is not what $go_pin builds from the tree of $commit: rebuild it with the pin and commit it"
 fi
 cp "$tmp/wasm-a" "$tmp/a/$bundle/plugin.wasm"
+# The built plugin.wasm gets the read a push gives one it adds: the pinned hatch, against the patterns and the names list.
+# A tag whose bundle reads dirty, or whose names read cannot run, is refused here, in plan and in tagged alike.
+(cd "$tmp/a" && sh gate/release-read.sh "$tmp/wasm-a" "$bundle/plugin.wasm") || red "the built $bundle/plugin.wasm fails the names read (above)"
 sum_a="$(digest_of a "$tmp/a/$bundle")"
 if [ "$mode" = tagged ] && [ "$sum_a" != "$recorded" ]; then
   red "the bundle rebuilt from $tag is $sum_a, and the tag records $recorded"

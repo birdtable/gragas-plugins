@@ -13,6 +13,8 @@
 #   XDG_*                the folders a tool puts its config and caches in, with HOME
 #   GOMAXPROCS           the CPUs the heavy-test slot gives a run; it changes only how fast
 #   SSH_AUTH_SOCK        a push whose origin is over ssh still reads its agent
+#   GRAGAS_NAMES_FILE    the absolute path of the private names list, which the leak member hands to hatch by the variable's name
+#                        (hatch leak --names-list-env); nothing here reads or prints the file, and the member is red when it is unset
 #   SSL_CERT_FILE SSL_CERT_DIR HTTPS_PROXY HTTP_PROXY NO_PROXY NO_COLOR
 #                        the trust store and the proxy a network has, as gragas keeps them; without them a
 #                        pusher behind a proxy cannot fetch the SDK the go members and the plugins need
@@ -28,7 +30,7 @@ set -eu
 [ $# -ge 1 ] || { echo "clean-env: usage: sh gate/clean-env.sh <command> [args...]" >&2; exit 2; }
 
 # The names kept as they are, and the prefixes kept whole.
-names="PATH HOME USER LOGNAME SHELL TMPDIR TERM LANG GOMAXPROCS SSH_AUTH_SOCK SSL_CERT_FILE SSL_CERT_DIR HTTPS_PROXY HTTP_PROXY NO_PROXY NO_COLOR"
+names="PATH HOME USER LOGNAME SHELL TMPDIR TERM LANG GOMAXPROCS SSH_AUTH_SOCK GRAGAS_NAMES_FILE SSL_CERT_FILE SSL_CERT_DIR HTTPS_PROXY HTTP_PROXY NO_PROXY NO_COLOR"
 prefixes="LC_ XDG_"
 
 # The arguments are the command now; each kept variable is added after them and the command is then

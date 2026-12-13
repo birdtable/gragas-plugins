@@ -57,7 +57,12 @@ git init -q --bare "$tmp/origin.git"
 git init -q "$tmp/work"
 w="$tmp/work"
 mkdir -p "$w/gate" "$w/plugins/fixture/0.0.1"
-for f in build-wasm.sh export.sh ledger.sh pins.conf read-pins.sh release.sh; do cp "$here/gate/$f" "$w/gate/$f"; done
+for f in build-wasm.sh export.sh ledger.sh pins.conf read-pins.sh release.sh release-read.sh; do cp "$here/gate/$f" "$w/gate/$f"; done
+# The release's names read (gate/release-read.sh) runs on every built bundle: the tree's gitleaks pair is what hatch's
+# secrets step builds, and the names list is a test list with a made-up word, never the real one. Its own plants
+# are in gate/leak-plants.sh (release-control, release-dirty, release-no-setting).
+mkdir -p "$w/tools"; cp "$here/tools/gitleaks.mod" "$here/tools/gitleaks.sum" "$w/tools/"
+printf 'quenthorbla\n' > "$tmp/release-names.txt"
 c="$here/gate/testdata/plugins/clean-control/plugins/fixture"
 cp -R "$c/0.0.1/." "$w/plugins/fixture/0.0.1/"
 cp "$c/go.mod.txt" "$w/plugins/fixture/go.mod"
@@ -73,7 +78,7 @@ git add -A && git commit -q -m "the control" && git branch -M main && git push -
 # words for one plant's run (a drifted go setting), and is empty otherwise.
 extra=""
 # shellcheck disable=SC2086 # extra is env's words
-rel() { env -u GIT_CONFIG_GLOBAL -u GIT_CONFIG_NOSYSTEM $extra sh gate/release.sh "$@"; }
+rel() { env -u GIT_CONFIG_GLOBAL -u GIT_CONFIG_NOSYSTEM $extra GRAGAS_NAMES_FILE="$tmp/release-names.txt" sh gate/release.sh "$@"; }
 # run <case> <want> <args...>: release.sh must be red, with the line want.
 run() {
   case="$1"; want="$2"; shift 2
