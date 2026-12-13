@@ -22,7 +22,7 @@ permissions:
 jobs:
   ci:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
-    uses: birdtable/ci/.github/workflows/go-lib.yml@248150e05b75ab4bbf1c3babb848b2b79d88e48e # main
+    uses: birdtable/ci/.github/workflows/go-lib.yml@22a9f0ab7dcaa942c6b5ee3f2dee0b333b99cae3 # main
     with:
       modules: '["gate/hooks", "gate/installs", "gate/taskfile", "gate/workflows", "plugins/ast-grep", "plugins/conftest", "plugins/dependency-cruiser", "plugins/eslint", "plugins/gitleaks", "plugins/golangci-lint", "plugins/tsc"]'
       prepare: gate/ci-prepare.sh
@@ -42,7 +42,7 @@ jobs:
     timeout-minutes: 5
     steps:
       # A commit of birdtable/ci's main, which Dependabot moves on.
-      - uses: birdtable/ci/actions/verdict@248150e05b75ab4bbf1c3babb848b2b79d88e48e # main
+      - uses: birdtable/ci/actions/verdict@22a9f0ab7dcaa942c6b5ee3f2dee0b333b99cae3 # main
         with:
           needs: ${{ toJSON(needs) }}
           proof: true
