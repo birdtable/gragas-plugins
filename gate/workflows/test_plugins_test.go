@@ -10,7 +10,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// testFile is the workflow every pull request and every push runs: it calls go-lib.yml, whose extra check
+// testFile is the workflow that tests every pull request birdtable/ci's test caller runs: it calls go-lib.yml, whose extra check
 // plugins-first, plugins-second (the plugins member in two halves) and plugins-plants are its extra checks, a job each.
 const testFile = ".github/workflows/test.yml"
 

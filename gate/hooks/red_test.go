@@ -10,15 +10,14 @@ import (
 )
 
 // The red/ pair. A push whose every ref is a branch under red/ runs task pre-push-red, which is pre-push
-// less its two Go members, so a branch that carries a planted break gets past the hook to CI; test.yml
-// runs on a push to red/** and its call of go-lib.yml tests a push on Linux alone. gate/hooks.allow holds the hook's bytes; these tests say what
-// its routing lines must be, and hold the Taskfile's two tiers and the workflow's trigger, each with
-// plants.
+// less its two Go members, so a branch that carries a planted break gets past the hook to CI, where its
+// pull request's checks run the Go members. gate/hooks.allow holds the hook's bytes; these tests say what
+// its routing lines must be, and hold the Taskfile's two tiers, each with plants. (test.yml no longer runs on
+// a push to red/**: it is birdtable/ci's test caller, which runs nothing on a push.)
 
 // The files the pair spans, by their slash paths from the root.
 const (
 	taskfileFile = "Taskfile.yml"
-	testWorkflow = ".github/workflows/test.yml"
 	prePushHook  = "hooks/pre-push"
 )
 
@@ -44,15 +43,6 @@ const (
 	hookRouteLine = `  case "$remote_ref" in refs/heads/red/?*) ;; *) tier=pre-push ;; esac`
 	hookSkipLine  = `  [ "$local_sha" = "$zero" ] && continue`
 	hookTaskLine  = `      go run "github.com/go-task/task/v3/cmd/task@${task_pin}" "$tier" </dev/null`
-)
-
-// test.yml's call of the shared go-lib.yml chooses the systems by two settings, and each must open with a
-// push's choice: a push, to a branch under red/ or to main, runs the Linux leg alone and spends no macOS
-// runner, before the pull request's legs are chosen. A pull request's legs are the call's to choose. Each
-// setting is written once, as a plain value (no quotes), on its own line.
-const (
-	redOSPR  = `os-pr: ${{ github.event_name == 'push' && '["ubuntu-latest"]' || `
-	redMacOS = `macos: ${{ github.event_name == 'push' && 'never' || `
 )
 
 // readText is the file at the slash path rel from the root, each line ended by \n alone.
@@ -181,42 +171,6 @@ func tierProblems(taskfile string) []string {
 	return bad
 }
 
-// workflowProblems holds test.yml's text to the red trigger: a push to main or to a branch under red/
-// runs it, and a red/ push runs the Linux leg alone.
-func workflowProblems(workflow string) []string {
-	var bad []string
-	push, err := block(workflow, "  push:")
-	if err == nil {
-		var branches []string
-		if branches, err = items(push, "branches"); err == nil {
-			for _, b := range []string{"main", "red/**"} {
-				if !slices.Contains(branches, b) {
-					bad = append(bad, fmt.Sprintf("%s: a push to %s does not run the tests: the push trigger's branches are %v", testWorkflow, b, branches))
-				}
-			}
-		}
-	}
-	if err != nil {
-		bad = append(bad, fmt.Sprintf("%s: the push trigger: %v", testWorkflow, err))
-	}
-	for _, want := range []string{redOSPR, redMacOS} {
-		key, _, _ := strings.Cut(want, ":")
-		var lines []string
-		for _, l := range strings.Split(workflow, "\n") {
-			if s := strings.TrimSpace(l); strings.HasPrefix(s, key+":") {
-				lines = append(lines, s)
-			}
-		}
-		switch {
-		case len(lines) != 1:
-			bad = append(bad, fmt.Sprintf("%s holds %d %s lines, not the call's one", testWorkflow, len(lines), key))
-		case !strings.HasPrefix(lines[0], want):
-			bad = append(bad, fmt.Sprintf("%s: the %s line does not open with the red leg, %q: a red/ push runs the Linux leg alone, and spends no macOS runner", testWorkflow, key, want))
-		}
-	}
-	return bad
-}
-
 // hookProblems holds the pre-push hook's text to the routing: each routing line once and in its order,
 // the route before the deleted-ref skip, tier set by those two lines alone, and task run once, on the
 // tier.
@@ -314,20 +268,6 @@ func TestTheRedTierIsThePushTierLessTheGoMembers(t *testing.T) {
 		"plugins-red put back to plugins":   {"secrets-plants, plugins-red, plugins-plants", "secrets-plants, plugins, plugins-plants", "pre-push-red runs plugins, which a red/ push runs as plugins-red"},
 		"plugins dropped from the red tier": {"secrets-plants, plugins-red, plugins-plants", "secrets-plants, plugins-plants", "pre-push-red drops plugins"},
 		"no red tier":                       {"  pre-push-red:", "  pre-push-light:", `task pre-push-red: no line "  pre-push-red:"`},
-	})
-}
-
-// TestARedPushRunsTheTestsOnLinuxAlone holds test.yml to the red trigger: a push to red/** runs it, and
-// its call of go-lib.yml runs the Linux leg alone on a push. Each plant is red: the trigger on main alone,
-// no red leg, a red leg that adds a system, and macOS on a push or left to go-lib's default.
-func TestARedPushRunsTheTestsOnLinuxAlone(t *testing.T) {
-	t.Parallel()
-	holdsWithPlants(t, testWorkflow, workflowProblems, map[string]redPlant{
-		"main alone":            {"branches: [main, 'red/**']", "branches: [main]", "a push to red/** does not run the tests"},
-		"no red leg":            {`github.event_name == 'push' && '["ubuntu-latest"]' || `, "", "the os-pr line does not open with the red leg"},
-		"a wider red leg":       {`'push' && '["ubuntu-latest"]'`, `'push' && '["ubuntu-latest", "windows-latest"]'`, "the os-pr line does not open with the red leg"},
-		"macOS on a push":       {`'push' && 'never'`, `'push' && 'always'`, "the macos line does not open with the red leg"},
-		"macOS left to default": {`github.event_name == 'push' && 'never' || `, "", "the macos line does not open with the red leg"},
 	})
 }
 

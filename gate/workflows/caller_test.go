@@ -15,8 +15,8 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// The shared workflows of birdtable/ci that this repository calls: go-lib.yml from test.yml, on every pull
-// request and every push, and go-release-proof.yml from release.yml, before it tags anything. A caller here
+// The shared workflows of birdtable/ci that this repository calls: go-lib.yml from test.yml, on the pull requests
+// and merge queue runs birdtable/ci's test caller names, and go-release-proof.yml from release.yml, before it tags anything. A caller here
 // holds only its with: and reads only the call's outputs. What the jobs inside the call do is birdtable/ci's,
 // held by its own tests.
 const (
@@ -28,6 +28,11 @@ const (
 	prepareScript = "gate/ci-prepare.sh"
 	// verdictNeeds hands the verdict every job's result.
 	verdictNeeds = "${{ toJSON(needs) }}"
+	// ciIf and verdictIf are the two if: lines of birdtable/ci's test caller (actions/verdict/test-caller.yml): the call
+	// runs on the merge queue, on a pull request labelled ci:full and on a drain-* pull request marked ready, and never
+	// on a push; the verdict reads every run but a push's. own-ci is red on a test caller with another.
+	ciIf      = "${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}"
+	verdictIf = "${{ !github.event.repository.private && always() && github.event_name != 'push' }}"
 )
 
 // pinnedUse is a uses: pinned by a full commit: <owner>/<repo>, an optional path, and @ with 40 hex digits.
@@ -53,6 +58,7 @@ type callerJob struct {
 	Permissions map[string]string `yaml:"permissions"`
 	COE         any               `yaml:"continue-on-error"`
 	Env         map[string]any    `yaml:"env"`
+	Secrets     any               `yaml:"secrets"`
 	Steps       []callerStep      `yaml:"steps"`
 }
 
@@ -269,8 +275,8 @@ func testCallerProblems(w callerWorkflow, modules []string) []string {
 	if !strings.HasPrefix(ci.Uses, goLibCall) || !pinnedUse.MatchString(ci.Uses) {
 		out = append(out, fmt.Sprintf("the ci job calls %q, not %s pinned by a full commit", ci.Uses, goLibCall))
 	}
-	if ci.If != "" {
-		out = append(out, "the ci job has an if: ("+ci.If+"): a run that skips the call tests nothing")
+	if ci.If != ciIf {
+		out = append(out, "the ci job's if: is "+ci.If+", not birdtable/ci's test caller's")
 	}
 	if got, err := jsonList(ci.With["modules"]); err != nil {
 		out = append(out, "the ci job's modules: "+err.Error())
@@ -304,8 +310,8 @@ func testCallerProblems(w callerWorkflow, modules []string) []string {
 	}
 	name := verdicts[0]
 	v := w.Jobs[name]
-	if !slices.Equal(conditions(v.If), []string{"always()"}) {
-		out = append(out, "the verdict job's if is "+v.If+", not always(): a red job would skip the verdict")
+	if v.If != verdictIf {
+		out = append(out, "the verdict job's if is "+v.If+", not birdtable/ci's test caller's, which reads every run but a push's: a red job would skip the verdict")
 	}
 	if v.COE != nil {
 		out = append(out, fmt.Sprint("the verdict job sets continue-on-error: ", v.COE))
@@ -330,8 +336,11 @@ func testCallerProblems(w callerWorkflow, modules []string) []string {
 	if with["proof"] != true && with["proof"] != "true" {
 		out = append(out, fmt.Sprintf("the verdict's proof is %v, not true: no run would name its tree for a release", with["proof"]))
 	}
+	if with["own-ci"] != true && with["own-ci"] != "true" {
+		out = append(out, fmt.Sprintf("the verdict's own-ci is %v, not true: nothing would check that the workflows are birdtable/ci's callers", with["own-ci"]))
+	}
 	for _, k := range slices.Sorted(maps.Keys(with)) {
-		if k != "needs" && k != "proof" {
+		if k != "needs" && k != "proof" && k != "own-ci" {
 			out = append(out, "the verdict is given "+k+", which can only pass more")
 		}
 	}
@@ -380,12 +389,13 @@ func TestTheTestsCallTheSharedGoWorkflow(t *testing.T) {
 			job(t, w, "ci").With["target-repository"] = "birdtable/other"
 		}},
 		{"a label run names a proof", func(t *testing.T, w *callerWorkflow) { job(t, w, "ci").With["proof-from-label"] = true }},
-		{"the verdict skipped by a red job", func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).If = "" }},
+		{"the verdict skipped by a red job", func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).If = "always()" }},
 		{"the verdict passes whatever", func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).COE = true }},
 		{"a job the verdict does not need", func(t *testing.T, w *callerWorkflow) { w.Jobs["extra"] = &callerJob{} }},
 		{"the verdict needs nothing", func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).Needs = nil }},
 		{"the verdict is given no results", setWith("needs", "{}")},
 		{"no proof", setWith("proof", false)},
+		{"no own-ci", setWith("own-ci", false)},
 		{"ci may skip", setWith("may-skip", `["ci"]`)},
 		{"a failure allowed", setWith("allowed-failures", `["ci"]`)},
 		{"a second verdict", func(t *testing.T, w *callerWorkflow) {

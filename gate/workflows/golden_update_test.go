@@ -6,53 +6,33 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
-
-	"go.yaml.in/yaml/v3"
 )
-
-// pushes is a command that pushes or reaches the remote, as a word of a script: at a line's start or after
-// a space, a shell operator, a backtick or a path's /, so a message such as "through a link" is not gh.
-var pushes = regexp.MustCompile(`(?m)(?:^|[\s;&|(/` + "`" + `])(git\s+(?:push|remote|config)|gh)(?:[\s;&|)` + "`" + `]|$)`)
 
 // root is the repository's top folder, two above this module's.
 var root = filepath.Join("..", "..")
 
-// goldenUpdateFile is the one workflow that passes -update: a person dispatches it, and it writes
-// the case answers of one plugin's tests and uploads them for that person to read and commit.
+// goldenUpdateFile is the one workflow that passes -update besides red-bundle.yml: a person dispatches it, and
+// it calls birdtable/ci's go-golden-update.yml, which writes the case answers of one plugin's tests and uploads
+// them for that person to read and commit.
 const goldenUpdateFile = ".github/workflows/golden-update.yml"
 
-type goldenUpdateStep struct {
-	Name string         `yaml:"name"`
-	ID   string         `yaml:"id"`
-	Uses string         `yaml:"uses"`
-	With map[string]any `yaml:"with"`
-	Env  map[string]any `yaml:"env"`
-	Run  string         `yaml:"run"`
-}
+// goldenUpdateCall is the shared workflow golden-update.yml calls. What its steps do (refuse a branch that is
+// not a plain name, read the branch's one head on this repository, check out that commit with no credential,
+// refuse a symlink in the artifact, push nothing) is birdtable/ci's, held by its own tests; this repository holds
+// what its caller passes it.
+const goldenUpdateCall = "birdtable/ci/.github/workflows/go-golden-update.yml@"
 
-// The branch input's refusals and the step that resolves it: the input is a plain branch name, its head
-// is read from this repository alone as exactly one commit, and the checkout takes that commit.
+// The settings the caller passes: the three dispatch inputs' and the workspace's two.
 const (
-	goldenUpdateRefuseRefs  = `refs/*) refuse "branch starts with refs/: give a branch's own name" ;;`
-	goldenUpdateRefuseHex   = `if [[ "$BRANCH" =~ ^[0-9a-fA-F]{7,40}$ ]]; then refuse`
-	goldenUpdateRefuseOdd   = `*[!A-Za-z0-9._/-]* | /* | */) refuse`
-	goldenUpdateLsRemote    = `git ls-remote "$REPO_URL" "refs/heads/$BRANCH"`
-	goldenUpdateOneHead     = `[ "$lines" -eq 1 ] || refuse`
-	goldenUpdateThisRepoURL = "${{ github.server_url }}/${{ github.repository }}.git"
+	goldenUpdateBranch  = "${{ inputs.branch }}"
+	goldenUpdatePattern = "${{ inputs.pattern }}"
+	goldenUpdatePackage = "${{ format('./plugins/{0}', inputs.plugin) }}"
 )
 
-type goldenUpdateWorkflow struct {
-	On          map[string]any    `yaml:"on"`
-	Permissions map[string]string `yaml:"permissions"`
-	Jobs        map[string]struct {
-		Permissions map[string]string  `yaml:"permissions"`
-		Steps       []goldenUpdateStep `yaml:"steps"`
-	} `yaml:"jobs"`
-}
+var goldenUpdateSettings = []string{"branch", "go-version-file", "own-module", "package", "pattern"}
 
 func read(t *testing.T, rel string) string {
 	t.Helper()
@@ -63,166 +43,105 @@ func read(t *testing.T, rel string) string {
 	return string(b)
 }
 
-// TestTheGoldenUpdateWorkflowPushesNothing: golden-update.yml runs by dispatch alone, reads the
-// repository and writes nothing to it, its checkout keeps no credential and no step pushes, so a
-// push from it fails; it passes -update to go test, and no other workflow passes it, since no gate
-// does. No input is pasted into a script, and the copy into the artifact, which anyone signed in
-// can read, refuses a symlink and a path outside the checkout and follows no link. The branch input
-// is a plain branch name: one under refs/, one of 7 to 40 hex characters and one with another
-// character are refused; its head is resolved on this repository alone as exactly one commit, and
-// the checkout takes that commit; a dispatch naming refs/pull/N/head, a tag or a sha would run a
-// fork's code in this repository's scope. Risk: a
-// workflow that rewrites the case answers and commits them, so a gate passes the answers it just
-// wrote, or that uploads a file of the runner through a link. Planted failures: each is judged
-// unsound.
+// TestTheGoldenUpdateWorkflowPushesNothing: golden-update.yml runs by dispatch alone, its token reads the
+// repository and writes nothing to it, and its one job calls birdtable/ci's go-golden-update.yml pinned by a
+// full commit with no step, no secret and no setting of its own beyond the branch, the pattern, the package
+// built from the plugin input alone, and the workspace's go.work and own module; it passes -update to go
+// test through that call, and no other workflow passes it, since no gate does. The branch is the caller's
+// input, passed whole to the shared workflow, which refuses a name that is not a plain branch's and checks
+// out the commit it resolves on this repository alone. Risk: a workflow that rewrites the case answers and
+// commits them, so a gate passes the answers it just wrote, or that runs a branch's code with a token that
+// writes. Planted failures: each is judged unsound.
 func TestTheGoldenUpdateWorkflowPushesNothing(t *testing.T) {
 	t.Parallel()
-	text := read(t, goldenUpdateFile)
-	for _, p := range goldenUpdateProblems(text) {
-		t.Error(p)
+	with := func(k string, v any) func(*testing.T, *callerWorkflow) {
+		return func(t *testing.T, w *callerWorkflow) { job(t, w, "update").With[k] = v }
 	}
-	for _, plant := range []struct{ name, old, new string }{
-		{"the job's token writes contents", "    permissions:\n      contents: read\n", "    permissions:\n      contents: write\n"},
-		{"the workflow's token writes contents", "\npermissions:\n  contents: read\n", "\npermissions:\n  contents: write\n"},
-		{"the token gains another permission", "\npermissions:\n  contents: read\n", "\npermissions:\n  contents: read\n  pull-requests: write\n"},
-		{"the checkout keeps its credential", "          persist-credentials: false\n", "          persist-credentials: true\n"},
-		{"a step pushes", `          go test -count=1 -run "$PATTERN" "./plugins/$PLUGIN" -update` + "\n", `          go test -count=1 -run "$PATTERN" "./plugins/$PLUGIN" -update` + "\n          git push origin HEAD\n"},
-		{"a step runs gh", `          go test -count=1 -run "$PATTERN" "./plugins/$PLUGIN" -update` + "\n", `          go test -count=1 -run "$PATTERN" "./plugins/$PLUGIN" -update` + "\n          gh pr list\n"},
-		{"a step runs gh in backticks", `          go test -count=1 -run "$PATTERN" "./plugins/$PLUGIN" -update` + "\n", `          go test -count=1 -run "$PATTERN" "./plugins/$PLUGIN" -update` + "\n" + "          n=`gh pr list`\n"},
-		{"a step runs gh by its path", `          go test -count=1 -run "$PATTERN" "./plugins/$PLUGIN" -update` + "\n", `          go test -count=1 -run "$PATTERN" "./plugins/$PLUGIN" -update` + "\n" + "          /usr/bin/gh pr list\n"},
-		{"a step reads a secret", "          PLUGIN: ${{ inputs.plugin }}\n          PATTERN: ${{ inputs.pattern }}\n        run: |\n          if", "          PLUGIN: ${{ inputs.plugin }}\n          TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          PATTERN: ${{ inputs.pattern }}\n        run: |\n          if"},
-		{"a push runs it", "on:\n  workflow_dispatch:\n", "on:\n  push:\n  workflow_dispatch:\n"},
-		{"go test runs without -update", `"./plugins/$PLUGIN" -update`, `"./plugins/$PLUGIN"`},
-		{"an input is pasted into a script", `-run "$PATTERN" "./plugins/$PLUGIN" -update`, `-run "${{ inputs.pattern }}" "./plugins/$PLUGIN" -update`},
-		{"the copy follows a link", "cp --no-dereference --preserve=mode,timestamps", "cp -p"},
-		{"a symlink is not refused", `if [ -L "$f" ]; then`, `if false; then`},
-		{"a path outside the checkout is not refused", `if [ "$(realpath -m -- "$f")" != "$top/$f" ]; then`, `if false; then`},
-		{"a branch under refs/ is not refused", goldenUpdateRefuseRefs, `refs/*) ;;`},
-		{"a commit's hex name is not refused", goldenUpdateRefuseHex, `if false; then refuse`},
-		{"a branch with another character is not refused", goldenUpdateRefuseOdd, `*[!A-Za-z0-9._/~^:-]* | /* | */) refuse`},
-		{"the checkout takes the input's text", "ref: ${{ steps.head.outputs.sha }}", "ref: ${{ inputs.branch }}"},
-		{"the head is not required to be one commit", goldenUpdateOneHead, `true || refuse`},
-		{"the head is read from another repository", goldenUpdateThisRepoURL, "https://github.com/someone/fork.git"},
-		{"a released bundle's change is not named", `if grep -q -F -x -- "$bundle" <(cut -d' ' -f1 RELEASES 2>/dev/null); then`, `if false; then`},
-	} {
-		planted := strings.Replace(text, plant.old, plant.new, 1)
-		if planted == text {
-			t.Errorf("plant %q: %s holds no %q", plant.name, goldenUpdateFile, plant.old)
-			continue
-		}
-		if len(goldenUpdateProblems(planted)) == 0 {
-			t.Errorf("plant %q: judged sound", plant.name)
-		}
-	}
-	// A word that only holds gh or git push is no command: each of these is judged sound.
-	for _, sound := range []string{"echo \"$f is reached through a link\"", "echo \"a sigh, then a git pushover\""} {
-		step := `          go test -count=1 -run "$PATTERN" "./plugins/$PLUGIN" -update` + "\n"
-		planted := strings.Replace(text, step, step+"          "+sound+"\n", 1)
-		if planted == text {
-			t.Fatalf("%s holds no go test step to add %q to", goldenUpdateFile, sound)
-		}
-		if p := goldenUpdateProblems(planted); len(p) != 0 {
-			t.Errorf("the message %q is judged a command: %v", sound, p)
-		}
-	}
+	holdsCaller(t, goldenUpdateFile, goldenUpdateProblems, []callerPlant{
+		{"a push runs it", func(t *testing.T, w *callerWorkflow) { w.On["push"] = nil }},
+		{"a pull request runs it", func(t *testing.T, w *callerWorkflow) { w.On["pull_request"] = nil }},
+		{"the workflow's token writes contents", func(t *testing.T, w *callerWorkflow) { w.Permissions["contents"] = "write" }},
+		{"the token gains another permission", func(t *testing.T, w *callerWorkflow) { w.Permissions["pull-requests"] = "write" }},
+		{"the job's token writes contents", func(t *testing.T, w *callerWorkflow) {
+			job(t, w, "update").Permissions = map[string]string{"contents": "write"}
+		}},
+		{"no update job", func(t *testing.T, w *callerWorkflow) { delete(w.Jobs, "update") }},
+		{"a second job", func(t *testing.T, w *callerWorkflow) { w.Jobs["extra"] = &callerJob{} }},
+		{"the call by its branch", func(t *testing.T, w *callerWorkflow) { job(t, w, "update").Uses = goldenUpdateCall + "main" }},
+		{"another shared workflow", func(t *testing.T, w *callerWorkflow) {
+			j := job(t, w, "update")
+			j.Uses = strings.Replace(j.Uses, "go-golden-update.yml", "go-lib.yml", 1)
+		}},
+		{"a step of its own", func(t *testing.T, w *callerWorkflow) {
+			job(t, w, "update").Steps = []callerStep{{Run: "git push origin HEAD"}}
+		}},
+		{"an env of its own", func(t *testing.T, w *callerWorkflow) { job(t, w, "update").Env = map[string]any{"X": "1"} }},
+		{"a secret passed", func(t *testing.T, w *callerWorkflow) { job(t, w, "update").Secrets = "inherit" }},
+		{"the call skipped by an if", func(t *testing.T, w *callerWorkflow) { job(t, w, "update").If = "false" }},
+		{"a prepare script", with("prepare", "gate/ci-prepare.sh")},
+		{"a setting the call is not given here", with("timeout-minutes", 5)},
+		{"the branch from another input", with("branch", "${{ inputs.pattern }}")},
+		{"the branch fixed", with("branch", "main")},
+		{"the pattern from another input", with("pattern", "${{ inputs.branch }}")},
+		{"the package from the pattern", with("package", "${{ inputs.pattern }}")},
+		{"every package", with("package", "./...")},
+		{"the package pasted whole from the plugin", with("package", "${{ inputs.plugin }}")},
+		{"no module of its own", with("own-module", false)},
+		{"no workspace", with("go-version-file", "go.mod")},
+	})
 	entries, err := os.ReadDir(filepath.Join(root, ".github", "workflows"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
 		name := ".github/workflows/" + e.Name()
-		if name != goldenUpdateFile && name != redBundleFile && strings.Contains(read(t, name), "-update") {
+		// A caller's comment may name the flag; only a line that is not a comment passes it.
+		var code []string
+		for _, l := range strings.Split(read(t, name), "\n") {
+			if !strings.HasPrefix(strings.TrimSpace(l), "#") {
+				code = append(code, l)
+			}
+		}
+		if name != goldenUpdateFile && name != redBundleFile && strings.Contains(strings.Join(code, "\n"), "-update") {
 			t.Errorf("%s names -update: only %s and %s, which no gate runs, may", name, goldenUpdateFile, redBundleFile)
 		}
 	}
 }
 
-// goldenUpdateProblems is what is wrong with the text of golden-update.yml.
-func goldenUpdateProblems(text string) []string {
-	var w goldenUpdateWorkflow
-	if err := yaml.Unmarshal([]byte(text), &w); err != nil {
-		return []string{err.Error()}
-	}
+// goldenUpdateProblems is what is wrong with golden-update.yml, the parsed form.
+func goldenUpdateProblems(w callerWorkflow) []string {
 	var out []string
-	readOnly := func(where string, p map[string]string) {
-		if len(p) != 1 || p["contents"] != "read" {
-			out = append(out, where+"'s permissions are "+fmt.Sprint(p)+", not contents: read alone")
-		}
-	}
 	if keys := slices.Sorted(maps.Keys(w.On)); !slices.Equal(keys, []string{"workflow_dispatch"}) {
 		out = append(out, "it runs on "+strings.Join(keys, ", ")+", not by dispatch alone")
 	}
-	readOnly("the workflow", w.Permissions)
-	if len(w.Jobs) == 0 {
-		out = append(out, "it has no job")
+	if len(w.Permissions) != 1 || w.Permissions["contents"] != "read" {
+		out = append(out, fmt.Sprintf("the workflow's permissions are %v, not contents: read alone", w.Permissions))
 	}
-	out = append(out, goldenUpdateBranchProblems(w)...)
-	update := 0
-	for name, job := range w.Jobs {
-		readOnly("job "+name, job.Permissions)
-		for _, s := range job.Steps {
-			if strings.HasPrefix(s.Uses, "actions/checkout@") && s.With["persist-credentials"] != false {
-				out = append(out, "job "+name+"'s checkout keeps its credential: persist-credentials is not false")
-			}
-			for _, m := range pushes.FindAllStringSubmatch(s.Run, -1) {
-				out = append(out, "step "+s.Name+" runs "+m[1])
-			}
-			for k, v := range s.Env {
-				if vs, ok := v.(string); ok && strings.Contains(vs, "secrets.") {
-					out = append(out, "step "+s.Name+" reads a secret into "+k)
-				}
-			}
-			for _, v := range s.With {
-				if vs, ok := v.(string); ok && strings.Contains(vs, "secrets.") {
-					out = append(out, "step "+s.Name+" hands an action a secret")
-				}
-			}
-			if strings.Contains(s.Run, "${{") {
-				out = append(out, "step "+s.Name+" pastes an expression into its script: an input reaches a step through its env alone")
-			}
-			if strings.Contains(s.Run, "cp ") && (!strings.Contains(s.Run, "cp --no-dereference ") || !strings.Contains(s.Run, `[ -L "$f" ]`) || !strings.Contains(s.Run, `if [ "$(realpath -m -- "$f")" != "$top/$f" ]; then`)) {
-				out = append(out, "step "+s.Name+" copies an answer without refusing a symlink and a path outside the checkout and without --no-dereference: the artifact is public")
-			}
-			if strings.Contains(s.Run, "cp ") && !strings.Contains(s.Run, `if grep -q -F -x -- "$bundle" <(cut -d' ' -f1 RELEASES 2>/dev/null); then`) {
-				out = append(out, "step "+s.Name+" does not name a change inside a bundle RELEASES records, which is never edited")
-			}
-			if strings.Contains(s.Run, "go test") && strings.Contains(s.Run, "-update") {
-				update++
-			}
+	if keys := slices.Sorted(maps.Keys(w.Jobs)); !slices.Equal(keys, []string{"update"}) {
+		return append(out, fmt.Sprintf("it holds the jobs %v, not update alone", keys))
+	}
+	j := w.Jobs["update"]
+	if !strings.HasPrefix(j.Uses, goldenUpdateCall) || !pinnedUse.MatchString(j.Uses) {
+		out = append(out, fmt.Sprintf("the update job calls %q, not %s pinned by a full commit", j.Uses, goldenUpdateCall))
+	}
+	if j.If != "" || len(j.Steps) != 0 || len(j.Env) != 0 || j.Secrets != nil {
+		out = append(out, "the update job is a call and nothing else: no if:, no step, no env:, no secret")
+	}
+	if len(j.Permissions) != 0 && (len(j.Permissions) != 1 || j.Permissions["contents"] != "read") {
+		out = append(out, fmt.Sprintf("the update job's permissions are %v, not contents: read alone", j.Permissions))
+	}
+	for _, k := range slices.Sorted(maps.Keys(j.With)) {
+		if !slices.Contains(goldenUpdateSettings, k) {
+			out = append(out, "the update job sets "+k+", which golden-update.yml does not")
 		}
 	}
-	if update != 1 {
-		out = append(out, "no one step runs go test with -update")
-	}
-	return out
-}
-
-// goldenUpdateBranchProblems is what is wrong with how golden-update.yml takes its branch input: a step
-// refuses a name that is not a plain branch's, a step resolves the branch's one head on this
-// repository, and each checkout takes that head.
-func goldenUpdateBranchProblems(w goldenUpdateWorkflow) []string {
-	var out []string
-	refused := false
-	for name, job := range w.Jobs {
-		resolved := ""
-		for _, s := range job.Steps {
-			if strings.Contains(s.Run, "git check-ref-format --branch") && strings.Contains(s.Run, goldenUpdateRefuseRefs) &&
-				strings.Contains(s.Run, goldenUpdateRefuseHex) && strings.Contains(s.Run, goldenUpdateRefuseOdd) {
-				refused = true
-			}
-			if strings.Contains(s.Run, goldenUpdateLsRemote) && strings.Contains(s.Run, goldenUpdateOneHead) &&
-				s.Env["REPO_URL"] == goldenUpdateThisRepoURL && s.ID != "" {
-				resolved = s.ID
-			}
-		}
-		for _, s := range job.Steps {
-			if strings.HasPrefix(s.Uses, "actions/checkout@") && (resolved == "" || s.With["ref"] != "${{ steps."+resolved+".outputs.sha }}") {
-				out = append(out, "job "+name+"'s checkout takes "+fmt.Sprint(s.With["ref"])+", not the commit a step resolved as the branch's one head on this repository")
-			}
+	for k, want := range map[string]string{"branch": goldenUpdateBranch, "pattern": goldenUpdatePattern, "package": goldenUpdatePackage, "go-version-file": "go.work"} {
+		if j.With[k] != want {
+			out = append(out, fmt.Sprintf("the update job's %s is %v, not %s", k, j.With[k], want))
 		}
 	}
-	if !refused {
-		out = append(out, "no step refuses a branch under refs/, one of 7 to 40 hex characters and one with a character a plain branch name does not hold")
+	if j.With["own-module"] != true && j.With["own-module"] != "true" {
+		out = append(out, fmt.Sprintf("the update job's own-module is %v, not true: a plugin's tests run in its own module", j.With["own-module"]))
 	}
 	return out
 }

@@ -1,47 +1,49 @@
-# The tests: birdtable/ci's go-lib.yml on every pull request and every push. The plugins member and its
-# plants are three of its extra checks (tasks plugins-first and plugins-second, the member in two halves, and plugins-plants, each a job of its own). What each job of the call does: birdtable/ci
-# docs/go-lib.md.
-# A push, to main or to a branch under red/, runs the Linux leg alone (Windows and macOS are the
-# nightly's and a pull request's, never a condition of a release); a pull request runs Linux and Windows,
-# and macOS when labelled ci:os.
+# .github/workflows/test.yml: the go-lib preset, written by birdtable/ci tools/callers from this file's
+# earlier jobs. What each job does and every setting: birdtable/ci docs/go-lib.md
 name: test
-
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, labeled]
+    types: [labeled, ready_for_review, synchronize]
+  merge_group:
   push:
-    # A red/ branch is pushed past the hook's two Go members (task pre-push-red) to be proved red here.
-    branches: [main, 'red/**']
-
+    branches: [main]
+# birdtable/ci's standard concurrency block, skein's: a newer run of a drain's ready pull request, or of
+# a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
+# group starts with this file's name. What it reads: birdtable/ci docs/own-ci.md
 concurrency:
-  group: test-${{ github.ref }}
-  cancel-in-progress: true
-
+  group: >-
+    ${{ github.event_name != 'pull_request' && format('test-{0}', github.run_id)
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('test-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('test-ci-full-{0}', github.ref)
+    || format('test-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
 permissions:
   contents: read
-
 jobs:
   ci:
-    uses: birdtable/ci/.github/workflows/go-lib.yml@7edaf14b085603bf34c7c2fd045fd44cfe067d5a # main
+    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
+    uses: birdtable/ci/.github/workflows/go-lib.yml@41e3f4f6849c977f1d4f623a30801591d0f552df # main
     with:
       modules: '["gate/hooks", "gate/installs", "gate/taskfile", "gate/workflows", "plugins/ast-grep", "plugins/conftest", "plugins/dependency-cruiser", "plugins/eslint", "plugins/gitleaks", "plugins/golangci-lint", "plugins/tsc"]'
       prepare: gate/ci-prepare.sh
       # The gate's tests read the history: the secrets range and the ledger.
       fetch-depth: 0
-      os-pr: ${{ github.event_name == 'push' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest"]' }}
-      macos: ${{ github.event_name == 'push' && 'never' || 'label' }}
+      # A pull request runs Linux and Windows, and macOS when it is labelled ci:os. A push runs nothing.
+      os-pr: '["ubuntu-latest", "windows-latest"]'
+      macos: label
       api: false
       build-targets: '[]'
       # The plugins member and its plants, which hold every bundle: on every run, so no path leaves them out.
       extra-checks: '[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}]'
-
   verdict:
-    if: always()
+    if: ${{ !github.event.repository.private && always() && github.event_name != 'push' }}
     needs: [ci]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: birdtable/ci/actions/verdict@7edaf14b085603bf34c7c2fd045fd44cfe067d5a # main
+      # A commit of birdtable/ci's main, which Dependabot moves on.
+      - uses: birdtable/ci/actions/verdict@41e3f4f6849c977f1d4f623a30801591d0f552df # main
         with:
           needs: ${{ toJSON(needs) }}
           proof: true
+          own-ci: true
