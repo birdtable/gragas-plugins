@@ -39,6 +39,9 @@ func modulesJobProblems(w callerWorkflow, callID string) []string {
 	if !strings.HasPrefix(j.Steps[0].Uses, "actions/checkout@") || !pinnedUse.MatchString(j.Steps[0].Uses) {
 		out = append(out, fmt.Sprintf("the modules job checks out with %q, not actions/checkout pinned by a full commit", j.Steps[0].Uses))
 	}
+	if j.Steps[0].With["persist-credentials"] != false {
+		out = append(out, "the modules job's checkout leaves the token in the checkout: persist-credentials is not false")
+	}
 	if j.Steps[1].Run != modulesScript {
 		out = append(out, fmt.Sprintf("the modules job runs %q, not the glob of %v", j.Steps[1].Run, treeGlobs))
 	}
@@ -114,6 +117,7 @@ func TestEveryModuleOfTheTreeIsListedWhereAGlobIsNotTaken(t *testing.T) {
 			{"a glob that skips plugins", func(w *callerWorkflow) {
 				w.Jobs[modulesJobID].Steps[1].Run = strings.Replace(modulesScript, " plugins/*/go.mod", "", 1)
 			}},
+			{"a checkout that keeps the token", func(w *callerWorkflow) { delete(w.Jobs[modulesJobID].Steps[0].With, "persist-credentials") }},
 			{"a checkout by tag", func(w *callerWorkflow) { w.Jobs[modulesJobID].Steps[0].Uses = "actions/checkout@v4" }},
 			{"a call that does not wait for the list", func(w *callerWorkflow) { w.Jobs[f.job].Needs = nil }},
 			{"no modules job", func(w *callerWorkflow) { delete(w.Jobs, modulesJobID) }},
