@@ -119,9 +119,11 @@ tasks:
         silent: true
 
   pins:
-    desc: gate/pins.conf is comments, blanks and the five pins (Go, the runner, gitleaks, hatch, gragas), each once in its form, and no other line
+    desc: gate/pins.conf is comments, blanks and the five pins (Go, the runner, gitleaks, hatch, gragas), each once in its form, and no other line; HATCH_PIN as a tag or a short commit is red (gate/pins-plants.sh)
     cmds:
       - cmd: sh gate/read-pins.sh
+        silent: true
+      - cmd: sh gate/pins-plants.sh
         silent: true
 
   no-python:
