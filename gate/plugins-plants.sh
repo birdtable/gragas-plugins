@@ -178,6 +178,12 @@ for fake in no-shasum failing-shasum; do
     echo "plugins-plants: sha_of refuses with $fake"
   fi
 done
+# The reader of a wasm file's custom sections, built once and run as a binary: go run turns its exit 2 (a file it
+# cannot read) into 1, which a file holding a banned section also gives, so the two would read as one red.
+reader="$tmp/wasmsections"
+if ! env -u GOFLAGS GOWORK=off GOTOOLCHAIN="$GO_PIN" go build -o "$reader" gate/wasmsections/main.go; then
+  echo "plugins-plants: wasmsections: the reader of a wasm file's sections did not build" >&2; bad=1
+fi
 if [ -f "$tmp/clean-wasm-a.wasm" ] && [ -f "$tmp/clean-wasm-b.wasm" ]; then
   if ! da="$(sha_of "$tmp/clean-wasm-a.wasm")" || ! db="$(sha_of "$tmp/clean-wasm-b.wasm")"; then
     echo "plugins-plants: clean-wasm: shasum is missing or failed, so the digests of the two folders' builds are not known" >&2; bad=1
@@ -197,9 +203,9 @@ if [ -f "$tmp/clean-wasm-a.wasm" ] && [ -f "$tmp/clean-wasm-b.wasm" ]; then
     fi
   done
   # The sections a build keeps its machine in: the function names ("name") and the DWARF (".debug_*"), which
-  # -ldflags="-s -w" leaves out. The reader is gate/wasmsections, run with the pinned Go.
+  # -ldflags="-s -w" leaves out. The reader is gate/wasmsections, built with the pinned Go.
   rc=0
-  sections="$(env -u GOFLAGS GOWORK=off GOTOOLCHAIN="$GO_PIN" go run gate/wasmsections/main.go "$tmp/clean-wasm-a.wasm" 2>&1)" || rc=$?
+  sections="$("$reader" "$tmp/clean-wasm-a.wasm" 2>&1)" || rc=$?
   if [ "$rc" = 0 ]; then
     echo "plugins-plants: clean-wasm: the file holds no custom section named name or starting .debug_ (it holds: $(printf '%s' "$sections" | tr '\n' ' '))"
   elif [ "$rc" != 1 ]; then
@@ -210,8 +216,9 @@ if [ -f "$tmp/clean-wasm-a.wasm" ] && [ -f "$tmp/clean-wasm-b.wasm" ]; then
 fi
 
 # wasmsections: the reader's bound on a LEB128 length is five bytes, the format's u32. A custom section whose size
-# takes five bytes is read (exit 0, its name printed), and one whose size takes six is refused (go run turns the
-# reader's exit 2 into 1, so the case holds the refusal's line), so a bound moved either way is red here.
+# takes five bytes is read (exit 0, its name printed), and one whose size takes six is refused (exit 2, with the
+# line below), so a bound moved either way is red here. Then a file that is not wasm, a malformed one, and one that
+# holds a section named name, each with the exit that tells it from the others: 2, 2 and 1.
 for width in 5 6; do
   case "$width" in
   5) size='\205\200\200\200\000' ;;
@@ -219,13 +226,26 @@ for width in 5 6; do
   esac
   printf "\\000asm\\001\\000\\000\\000\\000${size}\\004abcd" > "$tmp/leb-$width.wasm"
   rc=0
-  out="$(env -u GOFLAGS GOWORK=off GOTOOLCHAIN="$GO_PIN" go run gate/wasmsections/main.go "$tmp/leb-$width.wasm" 2>&1)" || rc=$?
+  out="$("$reader" "$tmp/leb-$width.wasm" 2>&1)" || rc=$?
   if [ "$width" = 5 ] && [ "$rc" = 0 ] && [ "$out" = abcd ]; then
     echo "plugins-plants: wasmsections: a section size of five bytes is read"
-  elif [ "$width" = 6 ] && [ "$rc" != 0 ] && printf '%s' "$out" | grep -F -q 'a section runs past the end of the file'; then
+  elif [ "$width" = 6 ] && [ "$rc" = 2 ] && printf '%s' "$out" | grep -F -q 'a section runs past the end of the file'; then
     echo "plugins-plants: wasmsections: a section size of six bytes is refused"
   else
     echo "plugins-plants: wasmsections: a section size of $width bytes gave exit $rc and \"$out\"" >&2; bad=1
+  fi
+done
+printf 'not wasm' > "$tmp/not-wasm.wasm"
+printf '\000asm\001\000\000\000\000\005\004ab' > "$tmp/malformed.wasm"
+printf '\000asm\001\000\000\000\000\005\004name' > "$tmp/banned.wasm"
+for pair in not-wasm:2 malformed:2 banned:1; do
+  name="${pair%%:*}"; want="${pair##*:}"
+  rc=0
+  "$reader" "$tmp/$name.wasm" >/dev/null 2>&1 || rc=$?
+  if [ "$rc" = "$want" ]; then
+    echo "plugins-plants: wasmsections: $name gives exit $rc"
+  else
+    echo "plugins-plants: wasmsections: $name gave exit $rc, not $want" >&2; bad=1
   fi
 done
 
