@@ -45,5 +45,8 @@ jobs:
       - uses: birdtable/ci/actions/verdict@22a9f0ab7dcaa942c6b5ee3f2dee0b333b99cae3 # main
         with:
           needs: ${{ toJSON(needs) }}
+          # True exactly where the call is meant to skip: a builder's pull request without ci:full and a draft drain. There a
+          # skipped call is green; a ready drain pushed to without ci:full is not one, so its skipped call is red.
+          call-skipped: ${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}
           proof: true
           own-ci: true
