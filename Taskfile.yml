@@ -41,7 +41,7 @@ tasks:
 
   pre-push:
     desc: What a push must pass
-    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, leak, leak-plants, plugins, plugins-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, workflows, gitleaks-pair, gitleaks-pair-plants]
+    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, leak, leak-plants, plugins, plugins-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read, wasm-read-plants]
 
   # The pre-push hook runs this tier when every ref of a push is a branch under red/: a red branch carries
   # a planted break to show it red on CI (in its pull request's checks), and the two Go members would
@@ -49,7 +49,7 @@ tasks:
   # and form member holds. gate/hooks/red_test.go holds the two lists to that.
   pre-push-red:
     desc: What a push to red/ branches alone must pass - pre-push less go-tests and go-tests-alone, which CI runs, with plugins-red for plugins
-    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets, secrets-staged, secrets-plants, leak, leak-plants, plugins-red, plugins-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, workflows, gitleaks-pair, gitleaks-pair-plants]
+    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets, secrets-staged, secrets-plants, leak, leak-plants, plugins-red, plugins-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read, wasm-read-plants]
 
   landing:
     desc: The lander's check on the merged tree (the push tier today; the members that wait are in README.md)
@@ -242,6 +242,24 @@ tasks:
     desc: hatch leak on throwaway repos with a made-up word on a test names list - a clean bundle is green; a bundle with the word, one dirty bundle of two, the setting unset and a names file that is not there are each red (gate/leak-plants.sh)
     cmds:
       - cmd: sh gate/leak-plants.sh
+        silent: true
+        timeout: 30m
+
+  # hatch leak reads the pushed range alone, so a plugin.wasm already on main was never read by it. This member reads
+  # every plugin.wasm the HEAD commit tracks (plugins issue 54: every built plugin.wasm is read before push and release),
+  # by hatch's leak at the pinned HATCH_PIN under the same names setting, and release.sh releases only a tracked wasm.
+  # Red without the setting, never skipped. Both tiers run it.
+  wasm-read:
+    desc: hatch leak at the pinned HATCH_PIN over every plugin.wasm the HEAD commit tracks, not only the pushed range, under the names list GRAGAS_NAMES_FILE holds the path of (gate/wasm-read.sh); red when the setting is unset or unreadable
+    cmds:
+      - cmd: sh gate/wasm-read.sh
+        silent: true
+        timeout: 30m
+
+  wasm-read-plants:
+    desc: A tracked plugin.wasm carrying a made-up word, already on main, is red with its path named and the word not printed; a clean one is green; the setting unset and a names file that is not there are red (gate/wasm-read-plants.sh)
+    cmds:
+      - cmd: sh gate/wasm-read-plants.sh
         silent: true
         timeout: 30m
 

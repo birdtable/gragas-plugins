@@ -1,0 +1,52 @@
+#!/bin/sh
+# sh gate/wasm-read-plants.sh [HATCH_COMMAND...]: the wasm-read member's read of the plugin.wasm a tree already tracks, shown on
+# throwaway repos. The word is made up (quenthorbla) and is on a test names list the plant makes itself; the real list is never
+# read, printed or copied here. Each repo tracks its wasm in a commit that is also its origin/main, so the pushed range is empty:
+#   control   a tracked plugin.wasm without the word                  green (exit 0)
+#   dirty     a tracked plugin.wasm carrying the word, already on main red (nonzero), the path named, the word not printed
+#   no-setting the names setting unset                                red, never green
+#   no-file   the setting names a file that is not there              red
+# Run from the gate's root.
+set -eu
+here="$(cd "$(dirname "$0")" && pwd)"
+if [ "$#" -gt 0 ]; then hatchargs="$*"; else hatchargs=""; fi
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
+fail() { echo "wasm-read-plants: $*" >&2; exit 1; }
+GOMODCACHE="$(go env GOMODCACHE)" GOCACHE="$(go env GOCACHE)"
+export GOMODCACHE GOCACHE
+export HOME="$tmp" XDG_CONFIG_HOME="$tmp"
+word=quenthorbla
+printf '%s\n' "$word" > "$tmp/names.txt"
+mkrepo() { # mkrepo <name> <middle>: one commit, tracked as plugins/alpha/2.0.0/plugin.wasm, and it is origin/main
+  rm -rf "$tmp/$1"; git init -q -b main "$tmp/$1"
+  git -C "$tmp/$1" config user.name plant; git -C "$tmp/$1" config user.email plant@example.org
+  mkdir -p "$tmp/$1/tools" "$tmp/$1/plugins/alpha/2.0.0"
+  cp "$here/../tools/gitleaks.mod" "$here/../tools/gitleaks.sum" "$tmp/$1/tools/"
+  printf '\000asm\001\000\000\000 %s \000\001' "$2" > "$tmp/$1/plugins/alpha/2.0.0/plugin.wasm"
+  git -C "$tmp/$1" add tools plugins
+  git -C "$tmp/$1" commit -q -m main
+  git -C "$tmp/$1" update-ref refs/remotes/origin/main HEAD
+}
+read_() { # read_ <repo> <env...>: the member in the repo; exit code in $rc, output in $tmp/out
+  r="$1"; shift
+  ( cd "$tmp/$r" && env -u GRAGAS_NAMES_FILE "$@" sh "$here/wasm-read.sh" $hatchargs ) > "$tmp/out" 2>&1 && rc=0 || rc=$?
+}
+mkrepo control "made-up clean bytes"
+read_ control "GRAGAS_NAMES_FILE=$tmp/names.txt"
+[ "$rc" = 0 ] || fail "control: a tracked wasm without the word is red (exit $rc): $(cat "$tmp/out")"
+echo "wasm-read-plants: control: green"
+mkrepo dirty "bytes with $word inside"
+read_ dirty "GRAGAS_NAMES_FILE=$tmp/names.txt"
+[ "$rc" != 0 ] || fail "dirty: a tracked wasm with the word, already on main, is green: $(cat "$tmp/out")"
+grep -q 'plugins/alpha/2.0.0/plugin.wasm' "$tmp/out" || fail "dirty: red without the bundle's path: $(cat "$tmp/out")"
+if grep -q "$word" "$tmp/out"; then fail "dirty: the word is printed: a read must name the path and never the name"; fi
+echo "wasm-read-plants: dirty: red, the path named, the word not printed"
+read_ control "HOME=$tmp"
+[ "$rc" != 0 ] || fail "no-setting: with GRAGAS_NAMES_FILE unset the member is green"
+echo "wasm-read-plants: no-setting: red"
+read_ control "GRAGAS_NAMES_FILE=$tmp/not-there.txt"
+[ "$rc" != 0 ] || fail "no-file: a names file that is not there is green"
+echo "wasm-read-plants: no-file: red"
+echo "wasm-read-plants: every plant is red and the control is green"
