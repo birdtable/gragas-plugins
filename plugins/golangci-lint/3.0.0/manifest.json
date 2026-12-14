@@ -20,7 +20,7 @@
   "extends": false,
   "warning": true,
   "preset": {
-    "path": ".golangci.json",
+    "path": "golangci.json",
     "inputs": [],
     "mark": false,
     "readback": {
@@ -34,10 +34,10 @@
     }
   },
   "place": [
-    ".golangci.json"
+    "golangci.json"
   ],
   "setting": {
-    "file": ".golangci.json",
+    "file": "golangci.json",
     "argv": [
       "run",
       "--config",
@@ -64,5 +64,5 @@
   "waive": {
     "comment": "//nolint:{entry} // gragas waiver {waiver}"
   },
-  "wasm": "sha256:ed58eac7e22b476ccefc957d8262ad8d357b5e49c2688f9102042f2c0b3486a2"
+  "wasm": "sha256:9e245b9c2345f018bb193234748319b403e08f8fe9e33079dfa75fb17e19ff3a"
 }

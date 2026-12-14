@@ -56,8 +56,8 @@ func cases() []kase {
 			{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1"}}}}},
 		// The project's own lines merged into the preset as shipped: both are JSON, and the project wins.
 		{"18-merge", "merge", wire.MergeRequest{ToolVersion: "2.15.0",
-			Preset:  []wire.File{{Path: ".golangci.json", Data: wire.Bytes{Data: []byte("{\"version\":\"2\",\"linters\":{\"enable\":[\"errcheck\",\"govet\"]}}\n")}}},
-			Project: []wire.File{{Path: ".golangci.json", Data: wire.Bytes{Data: []byte("{\"run\":{\"timeout\":\"5m\"},\"linters\":{\"disable\":[\"govet\"]}}\n")}}}}},
+			Preset:  []wire.File{{Path: "golangci.json", Data: wire.Bytes{Data: []byte("{\"version\":\"2\",\"linters\":{\"enable\":[\"errcheck\",\"govet\"]}}\n")}}},
+			Project: []wire.File{{Path: "golangci.json", Data: wire.Bytes{Data: []byte("{\"run\":{\"timeout\":\"5m\"},\"linters\":{\"disable\":[\"govet\"]}}\n")}}}}},
 		{"13-rank", "rank", wire.RankRequest{ToolVersion: "2.15.0", Pairs: []wire.Pair{
 			{Key: "govet", Aspect: wire.AspectValue, Preset: json.RawMessage(`true`), Found: json.RawMessage(`false`)},
 			{Key: "govet", Aspect: wire.AspectValue, Preset: json.RawMessage(`false`), Found: json.RawMessage(`true`)},

@@ -1,4 +1,4 @@
-=== .golangci.json (golangci-lint, copy-once false)
+=== golangci.json (golangci-lint, copy-once false)
 {
   "version": "2",
   "linters": {

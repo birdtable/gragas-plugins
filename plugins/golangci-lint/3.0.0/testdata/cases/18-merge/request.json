@@ -6,7 +6,7 @@
     "tool_version": "2.15.0",
     "preset": [
       {
-        "path": ".golangci.json",
+        "path": "golangci.json",
         "data": {
           "text": "{\"version\":\"2\",\"linters\":{\"enable\":[\"errcheck\",\"govet\"]}}\n"
         }
@@ -14,7 +14,7 @@
     ],
     "project": [
       {
-        "path": ".golangci.json",
+        "path": "golangci.json",
         "data": {
           "text": "{\"run\":{\"timeout\":\"5m\"},\"linters\":{\"disable\":[\"govet\"]}}\n"
         }

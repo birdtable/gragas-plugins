@@ -1,8 +1,8 @@
 # golangci-lint
 
-The golangci-lint plugin. It does not extend: it places `.golangci.json`, and the setting is
+The golangci-lint plugin. It does not extend: it places `golangci.json` (under `.gragas/presets/golangci-lint/`), and the setting is
 `golangci-lint run --config <the placed file>`. The tool reads a JSON config (see
-https://golangci-lint.run/docs/configuration/file/, which lists `.golangci.json` beside the YAML, TOML and HCL forms).
+https://golangci-lint.run/docs/configuration/file/, which lists a JSON file, `.golangci.json` by default, beside the YAML, TOML and HCL forms).
 
 The preset is strict JSON with no mark comment and no settings input: gragas merges the project's own
 `project.json` into it with the SDK's `Merge` (objects key by key, the project winning, a list the project writes

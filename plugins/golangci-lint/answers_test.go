@@ -9,7 +9,7 @@ import (
 )
 
 // TestGolangciLintAnswers holds what the manifest answers for golangci-lint: it cannot extend, so it places
-// .golangci.json and the setting is `run --config <the placed file>`; the preset is written as JSON with no mark
+// golangci.json and the setting is `run --config <the placed file>`; the preset is written as JSON with no mark
 // and no input, since the project's own lines are its project.json, merged into it. Risk: an extends flag with no
 // import line, a setting that names a file nothing places, or a mark comment that the merge cannot read.
 func TestGolangciLintAnswers(t *testing.T) {
@@ -40,14 +40,14 @@ func TestGolangciLintAnswers(t *testing.T) {
 	if m.Delivery != "place" || m.Extends {
 		t.Errorf("delivery %q, extends %v: golangci-lint places its file and extends nothing", m.Delivery, m.Extends)
 	}
-	if !reflect.DeepEqual(m.Place, []string{".golangci.json"}) {
-		t.Errorf("place is %v, want [.golangci.json]", m.Place)
+	if !reflect.DeepEqual(m.Place, []string{"golangci.json"}) {
+		t.Errorf("place is %v, want [golangci.json]", m.Place)
 	}
-	if m.Setting.File != ".golangci.json" || !reflect.DeepEqual(m.Setting.Argv, []string{"run", "--config", "{file}"}) {
-		t.Errorf("setting is %v, want run --config {file} over .golangci.json", m.Setting)
+	if m.Setting.File != "golangci.json" || !reflect.DeepEqual(m.Setting.Argv, []string{"run", "--config", "{file}"}) {
+		t.Errorf("setting is %v, want run --config {file} over golangci.json", m.Setting)
 	}
-	if m.Preset.Path != ".golangci.json" || len(m.Preset.Inputs) != 0 || m.Preset.Mark {
-		t.Errorf("preset is %v, want .golangci.json with no input and no mark", m.Preset)
+	if m.Preset.Path != "golangci.json" || len(m.Preset.Inputs) != 0 || m.Preset.Mark {
+		t.Errorf("preset is %v, want golangci.json with no input and no mark", m.Preset)
 	}
 	want := []string{"go", "install", "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0"}
 	if !reflect.DeepEqual(m.Wiring.Install, want) {

@@ -8,11 +8,11 @@
           "linters",
           "--json",
           "-c",
-          "{scratch}/.golangci.json"
+          "{scratch}/golangci.json"
         ],
         "place": [
           {
-            "path": ".golangci.json",
+            "path": "golangci.json",
             "data": {
               "text": "{\"version\": \"2\"}\n"
             }

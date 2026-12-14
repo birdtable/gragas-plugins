@@ -21,7 +21,7 @@ import (
 const noConfig = "{\"version\": \"2\"}\n"
 
 // presetStem is the name of the config a project has none of: the preset's own file, without its extension.
-const presetStem = ".golangci"
+const presetStem = "golangci"
 
 // plug is the declarative plugin of the adapter with the knowledge of the tool that is code: the refusals of a config
 // that loads code or is not read as the tool reads it, and the entries of the settings blocks of the file.
