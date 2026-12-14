@@ -46,10 +46,12 @@ for key in archive sha256; do
     archive) who="the archive" ;;
     sha256) who="$program" ;;
   esac
+  # the name as a pattern: the dot of zizmor.exe is a literal dot, never any character
+  who_re="$(printf '%s' "$who" | sed 's/[.]/\\./g')"
   off "$key" "$tmp/$key.yaml"
   if fetch "plant-$key" "$tmp/$key.yaml"; then
     red "a tools.yaml with every $key sum one digit off was fetched"
-  elif ! grep -Eq "refused https://[^ ]+: $who has sha256 [0-9a-f]{64}, and the pin is [0-9a-f]{64}\$" "$tmp/plant-$key/out"; then
+  elif ! grep -Eq "refused https://[^ ]+: $who_re has sha256 [0-9a-f]{64}, and the pin is [0-9a-f]{64}\$" "$tmp/plant-$key/out"; then
     red "a tools.yaml with every $key sum one digit off failed, but not with hatch's refusal of $who off its pin: $(cat "$tmp/plant-$key/out")"
   fi
   [ ! -e "$tmp/plant-$key/bin/$program" ] || red "a program was placed from a tools.yaml with every $key sum one digit off"
