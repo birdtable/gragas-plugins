@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -102,5 +103,21 @@ func TestBaseFileSettingsShowInTheListing(t *testing.T) {
 	}
 	if !on["aws-access-token"] {
 		t.Error("a default rule the base file leaves on is not on")
+	}
+}
+
+// TestMarkWithALineBreakIsRefused: the mark is written into a comment line, so a line break in it would begin a line
+// of TOML the plugin did not write. A control character is refused at /mark, and a plain mark is written.
+func TestMarkWithALineBreakIsRefused(t *testing.T) {
+	for _, mark := range []string{"one\n[extend]\npath = \"/etc/x\"", "one\r\ntwo", "bell\a", "nul\x00"} {
+		_, err := Gitleaks{}.Preset(wire.PresetRequest{ToolVersion: "8.30.1", Mark: mark, Inputs: []wire.File{}, Entries: []wire.PresetEntry{}})
+		var re *wire.Error
+		if !errors.As(err, &re) || re.Path != "/mark" {
+			t.Errorf("mark %q: want a refusal at /mark, got %v", mark, err)
+		}
+	}
+	resp, err := Gitleaks{}.Preset(wire.PresetRequest{ToolVersion: "8.30.1", Mark: "tab\there", Inputs: []wire.File{}, Entries: []wire.PresetEntry{}})
+	if err != nil || !strings.HasPrefix(resp.Files[0].Text, "# tab\there\n[extend]") {
+		t.Errorf("a mark with a tab: %v, %v", resp, err)
 	}
 }

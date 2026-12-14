@@ -260,6 +260,13 @@ func (Gitleaks) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	if mark == "" {
 		mark = markGenerated
 	}
+	// The mark is written as a TOML comment, which a line break ends: whatever follows it would be read as TOML. TOML
+	// allows no control character but the tab in a comment either, so a mark holding one is refused.
+	for _, r := range mark {
+		if (r < 0x20 && r != '\t') || r == 0x7f {
+			return wire.PresetResponse{}, plugin.Refusedf("/mark", "the mark is written as a comment on one line, and holds the control character %U", r)
+		}
+	}
 	return wire.PresetResponse{
 		Files: []wire.PresetFile{{Path: presetName, Text: "# " + mark + "\n" + presetText(req.Entries)}},
 		Notes: []string{cwdLine},
