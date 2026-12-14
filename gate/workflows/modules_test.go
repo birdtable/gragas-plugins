@@ -13,9 +13,8 @@ import (
 
 // treeModules is the folder of each Go module the repository holds where a module is found by its place: gate/<name>
 // and plugins/<name>, each with a go.mod. A plugin is a folder of plugins/ and is listed nowhere else by hand
-// but in the two lists left (nightly.yml's modules, which birdtable/ci's go-nightly.yml reads as a JSON list, and
-// go.work's use block); test.yml takes its modules from go.work by go-lib's modules-from and keeps no list.
-// modulesProblems holds the two to this tree.
+// but in go.work's use block: test.yml, nightly.yml and release.yml take their modules from it by modules-from and
+// keep no list. modulesProblems holds that one list to this tree.
 func treeModules(fsys fs.FS) []string {
 	var out []string
 	for _, g := range []string{"gate/*/go.mod", "plugins/*/go.mod"} {
@@ -45,28 +44,15 @@ func modulesProblems(where string, listed, tree []string) []string {
 	return out
 }
 
-// TestEveryModuleOfTheTreeIsListedWhereAGlobIsNotTaken: nightly.yml's modules and go.work's use block each
-// name exactly the modules found by gate/*/go.mod and plugins/*/go.mod, so a plugin folder added to the tree is red
-// until it is listed, and the red names it. Risk: a plugin whose tests no workflow runs, or a list that names a folder
+// TestEveryModuleOfTheTreeIsListedWhereAGlobIsNotTaken: go.work's use block, which every workflow reads its modules
+// from, names exactly the modules found by gate/*/go.mod and plugins/*/go.mod, so a plugin folder added to the tree is
+// red until it is listed, and the red names it. Risk: a plugin whose tests no workflow runs, or a list that names a folder
 // that is gone. Planted failures: a fixture plugin in the tree, and a listed module that is not in it, are each judged unsound.
 func TestEveryModuleOfTheTreeIsListedWhereAGlobIsNotTaken(t *testing.T) {
 	t.Parallel()
 	tree := treeModules(os.DirFS(root))
 	if len(tree) == 0 {
 		t.Fatal("the tree holds no module")
-	}
-	for _, f := range []struct{ file, job string }{{".github/workflows/nightly.yml", "nightly"}} {
-		w, err := parseCaller(read(t, f.file))
-		if err != nil {
-			t.Fatalf("%s does not parse: %v", f.file, err)
-		}
-		listed, err := jsonList(job(t, &w, f.job).With["modules"])
-		if err != nil {
-			t.Fatalf("%s: the %s job's modules: %v", f.file, f.job, err)
-		}
-		if p := modulesProblems(f.file+" modules", listed, tree); len(p) != 0 {
-			t.Errorf("%s", strings.Join(p, "; "))
-		}
 	}
 	if p := modulesProblems("go.work", goWorkModules(t), tree); len(p) != 0 {
 		t.Errorf("%s", strings.Join(p, "; "))
