@@ -27,6 +27,11 @@ jobs:
     with:
       # The modules are those go.work uses: no list here to keep equal to it (birdtable/ci go-nightly modules-from).
       modules-from: go.work
+      # Turns the live job on (birdtable/ci docs/selection.md: "empty: the live job type is off"). It runs
+      # go test -tags live over each module, which compiles gate/installs's peerwaiver_live_test.go: the registry
+      # read that ends the eslint peer waiver.
+      live-paths: |
+        gate/installs/**
       prepare: gate/ci-prepare.sh
       # The gate's tests read the history: the secrets range and the ledger.
       fetch-depth: 0

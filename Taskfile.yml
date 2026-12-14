@@ -232,8 +232,11 @@ tasks:
         timeout: 5m
 
   # hatch leak is what gragas's push runs: its hooks, public-text, names and secrets steps over the pushed head, and a
-  # binary is read raw by its blob (hatch v0.19.3 by its pinned commit, no size refusal), so a plugin.wasm a push adds or changes that
-  # carries a name is refused, with no .hatch-exempt line. The names list is private: hatch is handed the NAME of the
+  # binary is read raw by its blob (hatch v0.19.6 by its pinned commit), up to 60 MiB a file: a binary past that is refused by
+  # its place and size, never passed unread (hatch's internal/leak/binary.go:15, binaryCap = 60 << 20, at 46ddc4cf6). So a
+  # plugin.wasm a push adds or changes that carries a name is refused, with no .hatch-exempt line. The secrets step's rules
+  # are the copy of gate/leaks-plugins.toml (--secrets-config) at the clone's refs/remotes/origin/main, hatch's default base
+  # ref, since no --base-ref is passed: a stale fetch reads a stale allow-list. The names list is private: hatch is handed the NAME of the
   # variable that holds its absolute path (--names-list-env), prints nothing of it, and is never given the list itself.
   # Without the setting the member is red, never skipped: a push that cannot read the names has not been read.
   # gate/clean-env.sh keeps GRAGAS_NAMES_FILE for this member alone to read.
@@ -246,7 +249,7 @@ tasks:
             *) echo "leak: GRAGAS_NAMES_FILE is unset or not an absolute path, so the names read cannot run: this member is red without it, never skipped" >&2; exit 1 ;;
           esac
           [ -f "$GRAGAS_NAMES_FILE" ] && [ -r "$GRAGAS_NAMES_FILE" ] || { echo "leak: the file GRAGAS_NAMES_FILE names is not a readable file: this member is red without it, never skipped" >&2; exit 1; }
-          {{.GO_RUN}} github.com/birdtable/hatch/cmd/hatch@{{.HATCH_PIN}} leak --names-list-env GRAGAS_NAMES_FILE
+          {{.GO_RUN}} github.com/birdtable/hatch/cmd/hatch@{{.HATCH_PIN}} leak --names-list-env GRAGAS_NAMES_FILE --secrets-config gate/leaks-plugins.toml
         silent: true
         timeout: 30m
 
