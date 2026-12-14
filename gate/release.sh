@@ -4,7 +4,7 @@
 #   sh gate/release.sh plan <name>/v<version>
 #   sh gate/release.sh tagged <name>/v<version> [<out folder>]
 #
-# A bundle is plugins/<name>/<version>/ (plugin.yaml, plugin.wasm, testdata/), and its tag is
+# A bundle is plugins/<name>/<version>/ (manifest.json, plugin.wasm, testdata/), and its tag is
 # <name>/v<version>, annotated, on a commit of main. The tag's message carries the bundle's digest as
 # one line, `bundle: sha256:<64 hex>`. The digest is gragas's own (pluginbundle.Digest, every file of
 # the folder): the pinned gragas writes it into a lock with `plugin add --apply` in a throwaway root,
@@ -128,7 +128,7 @@ trap 'exit 1' HUP INT TERM
 for side in a b; do
   sh gate/export.sh "$commit" "$tmp/$side" || red "the tree of $commit could not be exported"
 done
-[ -f "$tmp/a/$bundle/plugin.yaml" ] || red "the tag $tag names $bundle/, and the tree of $commit holds no $bundle/plugin.yaml"
+[ -f "$tmp/a/$bundle/manifest.json" ] || red "the tag $tag names $bundle/, and the tree of $commit holds no $bundle/manifest.json"
 [ -f "$tmp/a/plugins/$name/go.mod" ] || red "the tree of $commit holds no plugins/$name/go.mod: a plugin is a Go module"
 [ -f "$tmp/a/gate/build-wasm.sh" ] || red "the tree of $commit has no gate/build-wasm.sh: it predates the release of a bundle"
 go_pin="$(cd "$tmp/a" && sh gate/read-pins.sh GOTOOLCHAIN)" || red "the pins of $commit are refused"
@@ -156,8 +156,9 @@ digest_of() {
   fi
   # The lock alone: `plugin list` would read the caller's approvals record too, and a record a newer
   # gragas wrote is one the pinned gragas refuses, so the release would hang on who runs it.
-  [ -f "$root/plugins/lock.yaml" ] || red "the pinned gragas wrote no lock for $bundle"
-  locked="$(sed -n -E 's/^[[:space:]]*digest: "(sha256:[0-9a-f]{64})"$/\1/p' "$root/plugins/lock.yaml")"
+  [ -f "$root/plugins/lock.json" ] || red "the pinned gragas wrote no lock for $bundle"
+  # The lock is one JSON document (contract 3) that the pinned gragas wrote; the digest is the one value read from it.
+  locked="$(grep -o -E '"digest"[[:space:]]*:[[:space:]]*"sha256:[0-9a-f]{64}"' "$root/plugins/lock.json" | sed -E 's/.*"(sha256:[0-9a-f]{64})"$/\1/')"
   [ -n "$locked" ] && [ "$(printf '%s\n' "$locked" | wc -l | tr -d ' ')" = 1 ] ||
     red "the lock the pinned gragas wrote for $bundle does not hold one digest"
   printf '%s\n' "$locked"

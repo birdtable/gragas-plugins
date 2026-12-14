@@ -1,6 +1,6 @@
 # Every npm package a bundle's install names, at the one release the bundle names (supply.age.1). init prints a
 # bundle's install for a project to run, so the install names an exact release, past the release-age window of 7
-# days, and never a dist-tag, a range or a bare name. gate/installs holds every plugin.yaml and every embedded
+# days, and never a dist-tag, a range or a bare name. gate/installs holds every manifest.json and every embedded
 # adapter.yaml to these rows: an install names only a package its plugin has a row for, at that row's version, and
 # a row no install names is refused. A go install names its module at an exact tag, which go's checksum database
 # holds, and has no row here.

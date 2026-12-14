@@ -246,7 +246,7 @@ func TestEveryUseIsPinnedByCommit(t *testing.T) {
 }
 
 // testCallerProblems is what is wrong with test.yml's call of go-lib.yml and with its verdict job.
-func testCallerProblems(w callerWorkflow, modules []string) []string {
+func testCallerProblems(w callerWorkflow) []string {
 	var out []string
 	ci, ok := w.Jobs["ci"]
 	if !ok {
@@ -258,16 +258,11 @@ func testCallerProblems(w callerWorkflow, modules []string) []string {
 	if ci.If != ciIf {
 		out = append(out, "the ci job's if: is "+ci.If+", not birdtable/ci's test caller's")
 	}
-	if got, err := jsonList(ci.With["modules"]); err != nil {
-		out = append(out, "the ci job's modules: "+err.Error())
-	} else {
-		for i := range got {
-			got[i] = path.Clean(got[i])
-		}
-		slices.Sort(got)
-		if !slices.Equal(got, modules) {
-			out = append(out, fmt.Sprintf("the ci job tests the modules %v, not the tree's %v", got, modules))
-		}
+	if _, ok := ci.With["modules"]; ok {
+		out = append(out, "the ci job lists its modules: it takes them from go.work by modules-from, so no list is kept equal to the tree")
+	}
+	if ci.With["modules-from"] != "go.work" {
+		out = append(out, fmt.Sprintf("the ci job's modules-from is %v, not go.work", ci.With["modules-from"]))
 	}
 	if ci.With["prepare"] != prepareScript {
 		out = append(out, fmt.Sprintf("the ci job's prepare is %v, not %s, which places the pinned ast-grep", ci.With["prepare"], prepareScript))
@@ -336,8 +331,7 @@ func testCallerProblems(w callerWorkflow, modules []string) []string {
 // left untested, a red job read as green, or a run with no proof. Planted failures: each is judged unsound.
 func TestTheTestsCallTheSharedGoWorkflow(t *testing.T) {
 	t.Parallel()
-	modules := treeModules(os.DirFS(root))
-	check := func(w callerWorkflow) []string { return testCallerProblems(w, modules) }
+	check := testCallerProblems
 	verdictJob := func(t *testing.T, w *callerWorkflow) *callerJob {
 		for _, j := range w.Jobs {
 			for _, s := range j.Steps {
@@ -362,11 +356,9 @@ func TestTheTestsCallTheSharedGoWorkflow(t *testing.T) {
 			j.Uses = strings.Replace(j.Uses, "go-lib.yml", "go-nightly.yml", 1)
 		}},
 		{"the call skipped by an if", func(t *testing.T, w *callerWorkflow) { job(t, w, "ci").If = "github.event_name == 'pull_request'" }},
-		{"a module left out", func(t *testing.T, w *callerWorkflow) {
-			j := job(t, w, "ci")
-			j.With["modules"] = `["` + strings.Join(modules[1:], `", "`) + `"]`
-		}},
-		{"modules not a list", func(t *testing.T, w *callerWorkflow) { job(t, w, "ci").With["modules"] = "plugins/eslint" }},
+		{"a literal module list", func(t *testing.T, w *callerWorkflow) { job(t, w, "ci").With["modules"] = `["plugins/eslint"]` }},
+		{"modules-from not go.work", func(t *testing.T, w *callerWorkflow) { job(t, w, "ci").With["modules-from"] = "plugins/*/go.mod" }},
+		{"no modules-from", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "modules-from") }},
 		{"no prepare", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "prepare") }},
 		{"a canary's target", func(t *testing.T, w *callerWorkflow) {
 			job(t, w, "ci").With["target-repository"] = "birdtable/other"
