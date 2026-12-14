@@ -156,7 +156,9 @@ digest_of() {
   fi
   # The pinned gragas prints the bundle's digest itself: `plugin list` in the same throwaway root, whose
   # state folder holds no approvals record but the one this release made, so no caller's record is read.
-  if ! listed="$(cd "$root" && XDG_STATE_HOME="$tmp/state" GRAGAS_CONFIG="$tmp/cfg/settings.yaml" "$tmp/bin/gragas" plugin list 2>&1)"; then
+  # Off a terminal gragas draws its table to an exported COLUMNS and drops the digest column first, so the
+  # call runs with COLUMNS unset.
+  if ! listed="$(cd "$root" && env -u COLUMNS XDG_STATE_HOME="$tmp/state" GRAGAS_CONFIG="$tmp/cfg/settings.yaml" "$tmp/bin/gragas" plugin list 2>&1)"; then
     echo "$listed" >&2; red "the pinned gragas could not list the bundle $bundle of $commit (above)"
   fi
   locked="$(printf '%s\n' "$listed" | grep -o -E 'sha256:[0-9a-f]{64}')"
