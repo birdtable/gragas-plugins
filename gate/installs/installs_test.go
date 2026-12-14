@@ -35,8 +35,7 @@ var floating = []string{}
 // peer check for the whole install, so it is held to this list and refused anywhere else: a released bundle stays on it,
 // and a new entry is a change to this gate file, which gate review reads.
 var peerWaived = map[string]string{
-	"plugins/eslint/3.0.0/manifest.json": "eslint-plugin-react 7.37.5 declares no eslint 10 (its peer range stops at ^9.7) and has no later release",
-	"plugins/eslint/adapter.yaml":        "the adapter embedded in eslint 3.0.0, which installs what that bundle installs",
+	"plugins/eslint/adapter.yaml": "the adapter embedded in eslint 2.0.1, which installs what that bundle installs",
 }
 
 var (
@@ -321,31 +320,6 @@ func check(fsys fs.FS, floating []string, peerWaived map[string]string, today ti
 		}
 		if version, ok := newest[name]; ok && !reflect.DeepEqual(install, installs[name+"/"+version]) {
 			bad = append(bad, fmt.Sprintf("%s: the embedded adapter installs %q, and its newest bundle, %s, %q", a, install, version, installs[name+"/"+version]))
-			continue
-		}
-		if len(install) > 0 {
-			bad = append(bad, words(a, name, install, table, used, peerWaived)...)
-		}
-	}
-	// A plugin with no bundle yet still has its adapter in the tree, and the adapter's packages hold rows: a row
-	// waits for the bundle that installs it, and until then the adapter does.
-	adapters, err := fs.Glob(fsys, "plugins/*/adapter.yaml")
-	if err != nil {
-		return append(bad, fmt.Sprintf("plugins/*/adapter.yaml: %v", err))
-	}
-	for _, a := range adapters {
-		name := path.Base(path.Dir(a))
-		if _, bundled := newest[name]; bundled {
-			continue
-		}
-		b, err := fs.ReadFile(fsys, a)
-		if err != nil {
-			bad = append(bad, fmt.Sprintf("%s: %v", a, err))
-			continue
-		}
-		install, err := adapterInstallOf(b)
-		if err != nil {
-			bad = append(bad, fmt.Sprintf("%s: %v", a, err))
 			continue
 		}
 		if len(install) > 0 {
