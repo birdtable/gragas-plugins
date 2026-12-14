@@ -232,8 +232,8 @@ tasks:
         timeout: 5m
 
   # hatch leak is what gragas's push runs: its hooks, public-text, names and secrets steps over the pushed head, and a
-  # binary is read raw by its blob (hatch v0.19.6 by its pinned commit), up to 60 MiB a file: a binary past that is refused by
-  # its place and size, never passed unread (hatch's internal/leak/binary.go:15, binaryCap = 60 << 20, at 46ddc4cf6). So a
+  # binary is read raw by its blob (hatch v0.19.7 by its pinned commit), up to 60 MiB a file: a binary past that is refused by
+  # its place and size, never passed unread (hatch's internal/leak/binary.go:15, binaryCap = 60 << 20, at 132d3d345). So a
   # plugin.wasm a push adds or changes that carries a name is refused, with no .hatch-exempt line. The secrets step's rules
   # are the copy of gate/leaks-plugins.toml (--secrets-config) at the clone's refs/remotes/origin/main, hatch's default base
   # ref, since no --base-ref is passed: a stale fetch reads a stale allow-list. The names list is private: hatch is handed the NAME of the
