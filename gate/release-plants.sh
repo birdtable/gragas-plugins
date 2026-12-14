@@ -102,6 +102,14 @@ $line"
 done_line="$(rel tagged fixture/v0.0.1 "$tmp/out")" || fail "the control's release is red: $done_line"
 [ -f "$tmp/out/plugin.wasm" ] && [ -f "$tmp/out/manifest.json" ] || fail "the control's release copied no bundle to its out folder"
 echo "release-plants: the control passes: $done_line"
+# narrow-columns: a caller whose shell exports a narrow COLUMNS still gets the digest, since gragas draws its
+# table to COLUMNS off a terminal and drops the digest column first; the release reads the list with it unset.
+extra="COLUMNS=20"
+narrow="$(rel tagged fixture/v0.0.1 "$tmp/narrow")" || fail "the control's release is red with COLUMNS=20: $narrow"
+extra=""
+[ -f "$tmp/narrow/plugin.wasm" ] || fail "the release with COLUMNS=20 copied no bundle: $narrow"
+printf '%s\n' "$narrow" | grep -F -q -- "${line#bundle: }" || fail "the release with COLUMNS=20 did not name the control's digest: $narrow"
+echo "release-plants: narrow-columns passes as planted: $narrow"
 run plan-tagged "plan: the tag fixture/v0.0.1 exists in this clone" plan fixture/v0.0.1
 
 # The origin guard: a release is of the tag origin holds, so a tag only here, and a tag here whose
