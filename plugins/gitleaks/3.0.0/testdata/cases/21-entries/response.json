@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "helper",
+        "on": false
+      },
+      {
+        "key": "planted",
+        "on": true,
+        "severity": "error"
+      }
+    ]
+  }
+}
