@@ -44,20 +44,23 @@ tasks:
     desc: The check-only members, as the pre-commit hook runs them
     deps: [pins, no-python, secrets-staged]
 
+  # The plugins member and its plants are not in this tier: the member's task timeout is 20 minutes against the push's
+  # 10 seconds, its plants take over a minute, and its wasm calls run under wall-clock limits that trip on a loaded
+  # machine. CI runs them as plugins-first, plugins-second and plugins-plants, on every pull request.
   pre-push:
     desc: What a push must pass
-    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, leak, leak-plants, plugins, plugins-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read, wasm-read-plants]
+    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, leak, leak-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read, wasm-read-plants]
 
   # The pre-push hook runs this tier when every ref of a push is a branch under red/: a red branch carries
   # a planted break to show it red on CI (in its pull request's checks), and the two Go members would
   # stop it at the push. It is pre-push less go-tests and go-tests-alone and nothing else, so every leak
   # and form member holds. gate/hooks/red_test.go holds the two lists to that.
   pre-push-red:
-    desc: What a push to red/ branches alone must pass - pre-push less go-tests and go-tests-alone, which CI runs, with plugins-red for plugins
-    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets, secrets-staged, secrets-plants, leak, leak-plants, plugins-red, plugins-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read, wasm-read-plants]
+    desc: What a push to red/ branches alone must pass - pre-push less go-tests and go-tests-alone, which CI runs
+    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets, secrets-staged, secrets-plants, leak, leak-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read, wasm-read-plants]
 
   landing:
-    desc: The lander's check on the merged tree (the push tier today; the members that wait are in README.md)
+    desc: The lander's check on the merged tree (the push tier today, which leaves the plugins member and its plants to the drain's CI; the members that wait are in README.md)
     cmds:
       # The lander runs `task landing` from its own shell, so this member re-runs the tier in an
       # allowlisted environment (gate/clean-env.sh): a task or Go switch the caller set
@@ -338,9 +341,10 @@ tasks:
       - cmd: env -u PLUGINS_RED PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
         timeout: 20m
 
-  # The plugins member as a push to a red/ branch runs it (pre-push-red alone): a bundle with no RELEASES line that has
-  # no case or no recording yet is accepted, so it can reach origin. No workflow writes them there now (red-bundle.yml is gone); a person adds them.
-  # The branch's name is read once, in hooks/pre-push, which picks this tier; the member reads no branch name.
+  # The plugins member with the red switch (PLUGINS_RED=1): a bundle with no RELEASES line that has no case or no
+  # recording yet is accepted, so it can reach origin. No tier runs it now (the push tiers leave the plugins member to CI),
+  # and no workflow does; it is kept for a hand run on a red/ branch. No workflow writes the cases there (red-bundle.yml is gone); a person adds them.
+  # gate/hooks/red_test.go holds it out of both tiers: the red tier is the push tier less the two Go members, and plugins-red is not a member of either.
   plugins-red:
     desc: The plugins member for a push to red/ branches - plugins, except that a bundle no RELEASES line names that holds no case or no recording passes without the checks that want them (C6, C18 to C23)
     cmds:
