@@ -226,6 +226,13 @@ func words(where, name string, install []string, table []row, used map[int]bool,
 		if modules == 0 {
 			bad = append(bad, fmt.Sprintf("%s: the install %q names no module", where, install))
 		}
+	case install[0] == "go" && install[1] == "get" && install[2] == "-tool":
+		// The one `go get -tool` read is the project's own tool: exactly these four words, the module and the version both
+		// the placeholders gragas fills from the project's pin (an exact semver tag), so it needs no row. A literal
+		// module, a dist-tag or branch in the version, and any other word are refused.
+		if !slices.Equal(install, []string{"go", "get", "-tool", "{source}@v{version}"}) {
+			bad = append(bad, fmt.Sprintf("%s: the install %q is not exactly go get -tool {source}@v{version}, the only go get -tool this check reads", where, install))
+		}
 	default:
 		bad = append(bad, fmt.Sprintf("%s: the install %q is not an npm install or a go install, which is all this check reads", where, install))
 	}
@@ -358,6 +365,7 @@ func clean() fstest.MapFS {
 		"plugins/eslint/1.0.3/manifest.json":        {Data: []byte("{\"wiring\": {\"install\": [\"npm\", \"install\", \"--save-dev\", \"--save-exact\", \"eslint@10.16.0\", \"@eslint/js@10.0.1\"]}}\n")},
 		"plugins/eslint/adapter.yaml":               {Data: []byte("preset:\n  wiring:\n    install:\n      - npm\n      - install\n      - --save-dev\n      - --save-exact\n      - eslint@10.16.0\n      - \"@eslint/js@10.0.1\"\n")},
 		"plugins/golangci-lint/1.0.3/manifest.json": {Data: []byte("{\"wiring\": {\"install\": [\"go\", \"install\", \"github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0\"]}}\n")},
+		"plugins/go-vet/3.0.0/manifest.json":        {Data: []byte("{\"wiring\": {\"install\": [\"go\", \"get\", \"-tool\", \"{source}@v{version}\"]}}\n")},
 		"plugins/golangci-lint/adapter.yaml":        {Data: []byte("preset:\n  wiring:\n    install: [go, install, github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0]\n")},
 	}
 }
@@ -399,6 +407,7 @@ func TestATreeWithNoBundleYetPasses(t *testing.T) {
 func TestEachPlantIsRefused(t *testing.T) {
 	bundle, adapter, table := "plugins/eslint/1.0.3/manifest.json", "plugins/eslint/adapter.yaml", "plugins/installs.yaml"
 	golang := "plugins/golangci-lint/1.0.3/manifest.json"
+	goVet := "plugins/go-vet/3.0.0/manifest.json"
 	plants := []struct {
 		name string
 		tree func(t *testing.T) fstest.MapFS
@@ -429,6 +438,18 @@ func TestEachPlantIsRefused(t *testing.T) {
 		{"an npm flag that can move the registry", func(t *testing.T) fstest.MapFS {
 			return edit(t, bundle, "\"--save-dev\", ", "\"--save-dev\", \"--registry=https://registry.example\", ")
 		}, `passes "--registry=https://registry.example", a flag this check does not allow`},
+		{"go get -tool at latest", func(t *testing.T) fstest.MapFS {
+			return edit(t, goVet, "{source}@v{version}", "{source}@latest")
+		}, "is not exactly go get -tool {source}@v{version}"},
+		{"go get -tool at a branch", func(t *testing.T) fstest.MapFS {
+			return edit(t, goVet, "{source}@v{version}", "{source}@{branch}")
+		}, "is not exactly go get -tool {source}@v{version}"},
+		{"go get -tool of a literal module with no row", func(t *testing.T) fstest.MapFS {
+			return edit(t, goVet, "{source}@v{version}", "example.test/analyzers/cmd/vetlint@v1.0.0")
+		}, "is not exactly go get -tool {source}@v{version}"},
+		{"go get -tool with an extra argument", func(t *testing.T) fstest.MapFS {
+			return edit(t, goVet, "{source}@v{version}\"", "{source}@v{version}\", \"-u\"")
+		}, "is not exactly go get -tool {source}@v{version}"},
 		{"a go flag beyond -ldflags and -tags", func(t *testing.T) fstest.MapFS {
 			return edit(t, golang, "[\"go\", \"install\", ", "[\"go\", \"install\", \"-modfile=other.mod\", ")
 		}, `passes "-modfile=other.mod", a flag this check does not allow`},
