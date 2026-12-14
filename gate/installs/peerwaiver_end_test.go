@@ -58,6 +58,9 @@ func parsePartial(s string) (partial, error) {
 	if s == "" || s == "*" || s == "x" || s == "X" {
 		return p, nil
 	}
+	// a prerelease or build tail (10.0.0-rc.1, which holds a dot) is dropped: a range is compared on the version core
+	s, _, _ = strings.Cut(s, "-")
+	s, _, _ = strings.Cut(s, "+")
 	parts := strings.Split(s, ".")
 	if len(parts) > 3 {
 		return p, fmt.Errorf("the range word %q has more than three numbers", s)
@@ -65,11 +68,6 @@ func parsePartial(s string) (partial, error) {
 	for i, w := range parts {
 		if w == "x" || w == "X" || w == "*" {
 			break
-		}
-		if i == 2 {
-			// a prerelease or build tail on the patch is ignored: a peer range is read for releases
-			w, _, _ = strings.Cut(w, "-")
-			w, _, _ = strings.Cut(w, "+")
 		}
 		n, err := strconv.Atoi(w)
 		if err != nil || n < 0 {
@@ -228,6 +226,10 @@ func TestAdmitsMajorReadsThePeerRanges(t *testing.T) {
 		{"<=10", true},
 		{">10.0.0", true},
 		{">10.0", true},
+		{"^10.0.0-rc.1", true},
+		{"10.0.0-rc.1", true},
+		{">=10.0.0-rc.1 <11", true},
+		{">=9.7 <10.0.0-0", false},
 		{">=9.7 <10.2", true},
 		{">=10.0.0", true},
 		{">9", true},
