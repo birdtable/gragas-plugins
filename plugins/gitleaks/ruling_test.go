@@ -75,3 +75,32 @@ func TestEscapingExtendPathIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// baseWithDefaults is a base file that reads the default rules and disables one of them; the main file only names it.
+const baseWithDefaults = "[extend]\nuseDefault = true\ndisabledRules = [\"generic-api-key\"]\n\n[[rules]]\nid = \"base-rule\"\nregex = '''BASE_[0-9]{6}'''\n"
+
+// TestBaseFileSettingsShowInTheListing: a base file's useDefault brings the default rules into the entries and its
+// disabledRules takes one out, as gitleaks loads the pair, so the listing is the effective config.
+func TestBaseFileSettingsShowInTheListing(t *testing.T) {
+	main := "[extend]\npath = \"base.toml\"\n"
+	resp, err := Gitleaks{}.Entries(wire.EntriesRequest{Gathered: gathered([]wire.Config{conf(".gitleaks.toml", main), conf("base.toml", baseWithDefaults)}, ran(0, "[]\n", "", false)), Target: "source"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	on := map[string]bool{}
+	for _, e := range resp.Entries {
+		on[e.Key] = e.On
+	}
+	if !on["base-rule"] {
+		t.Error("the base file's own rule is not on")
+	}
+	if on["generic-api-key"] {
+		t.Error("generic-api-key, which the base file disables, is on")
+	}
+	if _, ok := on["generic-api-key"]; !ok {
+		t.Error("generic-api-key, a default rule, is missing: the base file's useDefault did not carry into the listing")
+	}
+	if !on["aws-access-token"] {
+		t.Error("a default rule the base file leaves on is not on")
+	}
+}

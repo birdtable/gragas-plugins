@@ -126,6 +126,17 @@ func readConfig(config []wire.Config) (settings, error) {
 		}
 	}
 	s.rules = append(merged, s.rules...)
+	// The base is loaded as a config of its own, so its useDefault brings the default rules in and its disabledRules
+	// takes them out: both carry into the listing beside the main file's.
+	s.useDefault = s.useDefault || base.useDefault
+	disabled := map[string]bool{}
+	for id := range base.disabled {
+		disabled[id] = true
+	}
+	for id := range s.disabled {
+		disabled[id] = true
+	}
+	s.disabled = disabled
 	s.base = base.name
 	return s, nil
 }
