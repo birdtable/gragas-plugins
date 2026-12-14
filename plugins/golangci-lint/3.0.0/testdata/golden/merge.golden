@@ -1,0 +1,1 @@
+{"version":"2","linters":{"enable":["depguard","errcheck","gocritic"],"settings":{"revive":{"rules":[{"name":"exported","disabled":true}]}}},"severity":{"rules":[{"linters":["gocritic"],"severity":"warning"}]},"run":{"timeout":"5m"}}
