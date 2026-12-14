@@ -105,10 +105,21 @@ w_root_config() { put .gitleaks.toml 'title = "none"'; key k.txt; }
 w_ignore() { put .gitleaksignore 'k.txt:private-key:1'; key k.txt; }
 # The control and the lowercase value at another path are an entries list of the golangci-lint plugin: gitleaks reads its
 # linter names as a generic-api-key only in the list's context, and only the allow-list lets it through at its path.
-# The list is written here, from the two names the allow-list's comment cites, so it needs no bundle in the tree.
+# The list is written here, name for name as the removed 2.0.0 bundle recorded it, so it needs no bundle in the tree.
 # The two long names are spelled in two parts, so this file holds no value of its own that gitleaks would read.
-names="arangolint asasalint asciicheck bidichk bodyclose canonicalheader clickhouselint containedctx contextcheck copyloopvar cyclop decorder depguard dogsled dupl dupword durationcheck embeddedstruct""fieldcheck errcheck errchkjson errname errorlint exhaustive exhaustruct exptostd fatcontext forbidigo forcetypeassert funcorder funlen ginkgolinter gocheckcompiler""directives gochecknoglobals gochecknoinits gochecksumtype gocognit goconst gocritic gocyclo godoclint godot godox goheader gomoddirectives gomodguard goprintffuncname gosec gosmopolitan govet grouper iface importas inamedparam ineffassign interfacebloat intrange iotamixing ireturn lll loggercheck maintidx makezero mirror misspell mnd modernize musttag nakedret nestif nilerr nilnesserr nilnil nlreturn noctx noinlineerr nolintlint nonamedreturns nosprintfhostport paralleltest perfsprint prealloc predeclared promlinter protogetter reassign recvcheck revive rowserrcheck sloglint spancheck sqlclosecheck staticcheck tagalign tagliatelle testableexamples testifylint testpackage thelper tparallel unconvert unparam unqueryvet unused usestdlibvars usetesting varnamelen wastedassign whitespace wrapcheck wsl zerologlint"
-entries() { set -- $names; printf '{"ok":{"entries":['; sep=; for n in "$@"; do printf '%s{"key":"%s","on":false}' "$sep" "$n"; sep=,; done; printf ']}}\n'; }
+names="arangolint asasalint asciicheck bidichk bodyclose canonicalheader clickhouselint containedctx contextcheck copyloopvar cyclop decorder depguard dogsled dupl dupword durationcheck embeddedstruct""fieldcheck err113 errcheck errchkjson errname errorlint exhaustive exhaustruct exhaustruct""_v5 exptostd fatcontext forbidigo forcetypeassert funcorder funlen ginkgolinter gocheckcompiler""directives gochecknoglobals gochecknoinits gochecksumtype gocognit goconst gocritic gocyclo godoclint godot godox goheader gomoddirectives gomodguard gomodguard""_v2 goprintffuncname gosec gosmopolitan govet grouper iface importas inamedparam ineffassign interfacebloat intrange iotamixing ireturn lll loggercheck maintidx makezero mirror misspell mnd modernize musttag nakedret nestif nilerr nilnesserr nilnil nlreturn noctx noinlineerr nolintlint nonamedreturns nosprintfhostport paralleltest perfsprint prealloc predeclared promlinter protogetter reassign recvcheck revive rowserrcheck sloglint spancheck sqlclosecheck staticcheck tagalign tagliatelle testableexamples testifylint testpackage thelper tparallel unconvert unparam unqueryvet unused usestdlibvars usetesting varnamelen wastedassign whitespace wrapcheck wsl wsl""_v5 zerologlint"
+entries() {
+	set -- $names
+	printf '{"ok":{"entries":['
+	sep=
+	for n in "$@"; do
+		on=false
+		case "$n" in errcheck | gocritic | govet | ineffassign | staticcheck | unused) on=true ;; esac
+		printf '%s{"key":"%s","on":%s}' "$sep" "$n" "$on"
+		sep=,
+	done
+	printf "]}}"
+}
 w_control() { mkdir -p "$cases" && entries > "$cases/response.json"; }
 # The name is spelled in two parts, so this file holds no value of its own that gitleaks would read.
 v5=exhaustruct'_v5'
