@@ -29,7 +29,7 @@ vars:
   GO_RUN: env GOTOOLCHAIN={{.GO_PIN}} GOFLAGS=-mod=mod GOWORK=off GOPRIVATE=github.com/birdtable go run
   # The pinned hatch, as the leak members run it. TOOLS_FETCH is how a member fetches a release program: hatch tools
   # reads this repository's tools.yaml rows, holds the archive and the program to their sha256 pins before it opens or
-  # places either, and leaves one already in .tools/bin at its sum. Nothing here calls gragas-dev to fetch.
+  # places either, and leaves one already in .tools/bin at its sum.
   HATCH: '{{.GO_RUN}} github.com/birdtable/hatch/cmd/hatch@{{.HATCH_PIN}}'
   TOOLS_FETCH: '{{.HATCH}} tools fetch -C . --pins tools.yaml --bin .tools/bin --platform {{OS}}/{{ARCH}}'
   # The folder the secret members read; secrets-plants gives its own.
