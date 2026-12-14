@@ -27,6 +27,11 @@ vars:
   # Every member's Go command is made here: GO for go itself, GO_RUN for a pinned tool.
   GO: env GOTOOLCHAIN={{.GO_PIN}} go
   GO_RUN: env GOTOOLCHAIN={{.GO_PIN}} GOFLAGS=-mod=mod GOWORK=off GOPRIVATE=github.com/birdtable go run
+  # The pinned hatch, as the leak members run it. TOOLS_FETCH is how a member fetches a release program: hatch tools
+  # reads this repository's tools.yaml rows, holds the archive and the program to their sha256 pins before it opens or
+  # places either, and leaves one already in .tools/bin at its sum. Nothing here calls gragas-dev to fetch.
+  HATCH: '{{.GO_RUN}} github.com/birdtable/hatch/cmd/hatch@{{.HATCH_PIN}}'
+  TOOLS_FETCH: '{{.HATCH}} tools fetch -C . --pins tools.yaml --bin .tools/bin --platform {{OS}}/{{ARCH}}'
   # The folder the secret members read; secrets-plants gives its own.
   SECRETS_DIR: "."
 
@@ -41,7 +46,7 @@ tasks:
 
   pre-push:
     desc: What a push must pass
-    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, leak, leak-plants, plugins, plugins-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read, wasm-read-plants]
+    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, leak, leak-plants, plugins, plugins-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read, wasm-read-plants]
 
   # The pre-push hook runs this tier when every ref of a push is a branch under red/: a red branch carries
   # a planted break to show it red on CI (in its pull request's checks), and the two Go members would
@@ -49,7 +54,7 @@ tasks:
   # and form member holds. gate/hooks/red_test.go holds the two lists to that.
   pre-push-red:
     desc: What a push to red/ branches alone must pass - pre-push less go-tests and go-tests-alone, which CI runs, with plugins-red for plugins
-    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets, secrets-staged, secrets-plants, leak, leak-plants, plugins-red, plugins-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read, wasm-read-plants]
+    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets, secrets-staged, secrets-plants, leak, leak-plants, plugins-red, plugins-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read, wasm-read-plants]
 
   landing:
     desc: The lander's check on the merged tree (the push tier today; the members that wait are in README.md)
@@ -82,6 +87,13 @@ tasks:
     desc: Each task, Go and git switch planted in the caller's environment reaches a child without gate/clean-env.sh and none reaches it through the cleaner, which keeps the allowlisted names with their values
     cmds:
       - cmd: sh gate/env-plants.sh
+        silent: true
+
+  tools-plants:
+    desc: A tools.yaml fetched as it is places zizmor, and one with every archive sum or every program sum one digit off is refused by the pinned hatch with no program placed (gate/tools-plants.sh)
+    cmds:
+      - cmd: sh gate/tools-plants.sh
+        timeout: 10m
         silent: true
 
   hooks:
@@ -178,7 +190,7 @@ tasks:
   go-tests:
     desc: "Every module's vet, its vet as the 32-bit target linux/386, named in full so it means the same on every host (an int constant past 32 bits does not compile there), and its tests, in the workspace; the pinned ast-grep is fetched into .tools/bin first, for the test that runs it"
     cmds:
-      - cmd: '{{.GO_RUN}} github.com/birdtable/gragas/cmd/gragas-dev@{{.GRAGAS_PIN}} fetch ast-grep -C . --platform {{OS}}/{{ARCH}}'
+      - cmd: '{{.TOOLS_FETCH}} ast-grep'
         timeout: 10m
       - cmd: |
           for f in $(git ls-files -- 'go.mod' '**/go.mod'); do
@@ -190,7 +202,7 @@ tasks:
   go-tests-alone:
     desc: Every module's tests with the workspace off, as a user gets it; the pinned ast-grep is fetched into .tools/bin first, for the test that runs it
     cmds:
-      - cmd: '{{.GO_RUN}} github.com/birdtable/gragas/cmd/gragas-dev@{{.GRAGAS_PIN}} fetch ast-grep -C . --platform {{OS}}/{{ARCH}}'
+      - cmd: '{{.TOOLS_FETCH}} ast-grep'
         timeout: 10m
       - cmd: |
           for f in $(git ls-files -- 'go.mod' '**/go.mod'); do
@@ -276,12 +288,12 @@ tasks:
   # writes the same one-line locator, .tools/actionlint/go.mod, every run (.tools is ignored, so no
   # member sees a module there), and runs from it: the pin is the -modfile, never the locator.
   # GOFLAGS=-mod=readonly over the hooks' -mod=mod, so the sum is held, never rewritten. actionlint walks
-  # up from there to .github/workflows. zizmor is fetched first into .tools/bin by the pinned gragas-dev,
+  # up from there to .github/workflows. zizmor is fetched first into .tools/bin by the pinned hatch,
   # from tools.yaml's row, by the sha256 of the archive and of the program; one already there at its sum is left.
   workflows:
     desc: The pinned actionlint by go tool (tools/actionlint.mod), then the pinned zizmor with no network (-o), over .github/workflows; zizmor is fetched into .tools/bin from tools.yaml by its sha256 first
     cmds:
-      - cmd: '{{.GO_RUN}} github.com/birdtable/gragas/cmd/gragas-dev@{{.GRAGAS_PIN}} fetch zizmor -C . --platform {{OS}}/{{ARCH}}'
+      - cmd: '{{.TOOLS_FETCH}} zizmor'
         timeout: 10m
       - cmd: mkdir -p .tools/actionlint
       - cmd: printf 'module tools\n' > .tools/actionlint/go.mod
@@ -293,9 +305,9 @@ tasks:
   # By hand, as gragas's scan-names is: no tier runs it, because the hashed list is private and
   # a machine without GRAGAS_NAMES_HASHES must not fail a push for it. Run it before you ask for review.
   names:
-    desc: The hashed-names scan (GRAGAS_NAMES_HASHES) over every tracked file and path, the branch and each commit past origin/main, by the pinned gragas
+    desc: The hashed-names scan (GRAGAS_NAMES_HASHES) over every tracked file and path, the branch and each commit past origin/main, by the pinned hatch, with each commit's addresses held to GitHub's no-reply ones, as gragas's scan-names does
     cmds:
-      - cmd: '{{.GO_RUN}} github.com/birdtable/gragas/cmd/gragas-dev@{{.GRAGAS_PIN}} scan names -C .'
+      - cmd: '{{.HATCH}} names --list "$GRAGAS_NAMES_HASHES" --tree --branch --base origin/main --addresses "(?:[0-9]+\+)?[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\[bot\])?@users\.noreply\.github\.com|noreply@github\.com" --dir "{{.ROOT_DIR}}"'
         timeout: 10m
 
   wasm:

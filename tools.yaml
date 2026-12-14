@@ -1,9 +1,10 @@
-# The release tool the workflows member runs, pinned by version, by the sha256 of
+# The release tools the members run (zizmor, ast-grep), pinned by version, by the sha256 of
 # the publisher's archive, and by the sha256 of the program unpacked from it, on each
-# platform. This is the row gragas pins in its own tools.yaml: the pinned gragas-dev
-# (gate/pins.conf GRAGAS_PIN) reads this file with `fetch <id> -C .` and places the
-# program in .tools/bin, refusing an archive or a program off its sum. Nothing is
-# installed on the machine. A new version comes from gragas's row, never on its own.
+# platform. These are the rows gragas pins in its own tools.yaml. The pinned hatch
+# (gate/pins.conf HATCH_PIN) reads this file with `hatch tools fetch` (the Taskfile's
+# TOOLS_FETCH, and gate/ci-prepare.sh for CI) and places the program in .tools/bin,
+# refusing an archive or a program off its sum. Nothing is installed on the machine.
+# A new version comes from gragas's row, never on its own.
 # actionlint is a Go program, so it is no row here: tools/actionlint.mod pins it, with
 # its tools/actionlint.sum, and the member runs it by go tool.
 tools:
