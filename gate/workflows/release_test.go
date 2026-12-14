@@ -35,7 +35,7 @@ var releaseConditions = conditions("github.ref == 'refs/heads/main' && needs.pro
 
 // The settings of go-release-proof.yml that release.yml may pass. tag-sha is not among them: the commit proved
 // is the one the run is dispatched at, never one a person names.
-var releaseProofSettings = []string{"api", "batch-branch", "build-targets", "modules", "os", "os-proof", "os-proof-paths", "pages", "proof-sources", "workflow-paths"}
+var releaseProofSettings = []string{"api", "batch-branch", "build-targets", "modules", "modules-from", "os", "os-proof", "os-proof-paths", "pages", "proof-sources", "workflow-paths"}
 
 // The proof sources a release may rest on: a run that tested main's tree. label, a pull request's run, is
 // not one.

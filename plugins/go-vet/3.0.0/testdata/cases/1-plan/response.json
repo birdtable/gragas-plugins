@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "read",
+        "glob": "tools/go.mod"
+      },
+      {
+        "kind": "read",
+        "glob": "tools/go.sum"
+      }
+    ],
+    "final": false
+  }
+}
