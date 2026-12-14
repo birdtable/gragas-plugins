@@ -154,13 +154,14 @@ digest_of() {
   if ! said="$(cd "$root" && XDG_STATE_HOME="$tmp/state" GRAGAS_CONFIG="$tmp/cfg/settings.yaml" "$tmp/bin/gragas" plugin add "$2" --apply 2>&1)"; then
     echo "$said" >&2; red "the pinned gragas refused the bundle $bundle of $commit (above)"
   fi
-  # The lock alone: `plugin list` would read the caller's approvals record too, and a record a newer
-  # gragas wrote is one the pinned gragas refuses, so the release would hang on who runs it.
-  [ -f "$root/plugins/lock.json" ] || red "the pinned gragas wrote no lock for $bundle"
-  # The lock is one JSON document (contract 3) that the pinned gragas wrote; the digest is the one value read from it.
-  locked="$(grep -o -E '"digest"[[:space:]]*:[[:space:]]*"sha256:[0-9a-f]{64}"' "$root/plugins/lock.json" | sed -E 's/.*"(sha256:[0-9a-f]{64})"$/\1/')"
+  # The pinned gragas prints the bundle's digest itself: `plugin list` in the same throwaway root, whose
+  # state folder holds no approvals record but the one this release made, so no caller's record is read.
+  if ! listed="$(cd "$root" && XDG_STATE_HOME="$tmp/state" GRAGAS_CONFIG="$tmp/cfg/settings.yaml" "$tmp/bin/gragas" plugin list 2>&1)"; then
+    echo "$listed" >&2; red "the pinned gragas could not list the bundle $bundle of $commit (above)"
+  fi
+  locked="$(printf '%s\n' "$listed" | grep -o -E 'sha256:[0-9a-f]{64}')"
   [ -n "$locked" ] && [ "$(printf '%s\n' "$locked" | wc -l | tr -d ' ')" = 1 ] ||
-    red "the lock the pinned gragas wrote for $bundle does not hold one digest"
+    red "the pinned gragas lists no single digest for $bundle"
   printf '%s\n' "$locked"
 }
 
