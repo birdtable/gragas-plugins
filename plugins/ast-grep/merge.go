@@ -165,3 +165,23 @@ func nodeJSON(b *bytes.Buffer, n *yaml.Node) error {
 	}
 	return nil
 }
+
+// Plan refuses a config this plugin does not write, before the SDK's plan reads it: the one config file is rules.yml, and
+// it is one rule to a YAML document. Anything else is not what the preset places or the merge renders, and ast-grep would
+// read it as a rule or as nothing.
+func (m merger) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
+	for i, c := range r.Config {
+		at := fmt.Sprintf("/config/%d", i)
+		if c.Path != rulesFile {
+			return wire.PlanResponse{}, plugin.Refusedf(at+"/path", "the config file %q is not %s, the one file this plugin places and merges", c.Path, rulesFile)
+		}
+		var text string
+		if c.Data != nil {
+			text = string(c.Data.Data)
+		}
+		if _, _, err := readDocuments(text); err != nil {
+			return wire.PlanResponse{}, plugin.Refusedf(at+"/data/text", "%s is not one rule to a YAML document: %v", rulesFile, err)
+		}
+	}
+	return m.Plugin.Plan(r)
+}

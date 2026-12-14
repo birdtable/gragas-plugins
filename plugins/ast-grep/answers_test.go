@@ -42,3 +42,27 @@ func TestAstGrepAnswers(t *testing.T) {
 		}
 	}
 }
+
+// TestPresetGolden holds testdata/golden/preset.golden to the file the preset case answers: the golden is the text a
+// person reads, so it moves only with the case.
+func TestPresetGolden(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(bundle, "testdata", "cases", "8-preset", "response.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var r struct {
+		Ok struct {
+			Files []struct{ Path, Text string } `json:"files"`
+		} `json:"ok"`
+	}
+	if err := json.Unmarshal(raw, &r); err != nil || len(r.Ok.Files) != 1 {
+		t.Fatalf("the preset case does not answer one file: %v", err)
+	}
+	golden, err := os.ReadFile(filepath.Join(bundle, "testdata", "golden", "preset.golden"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(golden) != r.Ok.Files[0].Text {
+		t.Errorf("preset.golden is not the text the preset case answers:\n%s\nwant\n%s", golden, r.Ok.Files[0].Text)
+	}
+}

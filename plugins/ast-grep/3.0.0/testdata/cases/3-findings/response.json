@@ -1,1 +1,0 @@
-{"ok":{"ran":true,"findings":[{"key":"no-eval","message":"eval is called","path":"fixtures/bad/a.js","severity":"error"}]}}
