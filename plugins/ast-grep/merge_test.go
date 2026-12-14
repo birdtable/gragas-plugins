@@ -1,7 +1,7 @@
 package main
 
 import (
-	"strings"
+	"errors"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -49,10 +49,19 @@ func TestMergeRefusals(t *testing.T) {
 		"a list as a rule":   {wire.MergeRequest{Preset: []wire.File{file("rules.yml", "- a\n")}}, "/preset/0"},
 	} {
 		_, err := m.Merge(c.req)
-		if err == nil || !strings.Contains(err.Error(), c.want) && !strings.Contains(err.Error(), "refus") {
-			t.Errorf("%s: err %v", name, err)
+		if got := refusedAt(err); got != c.want {
+			t.Errorf("%s: refused at %q, want %q (err %v)", name, got, c.want, err)
 		}
 	}
+}
+
+// refusedAt is the pointer of a refusal, and "" for an error that is not one.
+func refusedAt(err error) string {
+	var e *wire.Error
+	if !errors.As(err, &e) || e.Code != wire.CodeRefused {
+		return ""
+	}
+	return e.Path
 }
 
 // TestMergeReadsThePresetAsThePresetWritesIt: the preset op opens its file with the mark and then ---, and the merge
@@ -83,11 +92,16 @@ func TestPlanRefusesWhatItDoesNotWrite(t *testing.T) {
 		})
 		return err
 	}
-	if err := plan("sgconfig.yml", "ruleDirs: [rules]\n"); err == nil {
-		t.Error("a config file that is not rules.yml was accepted")
+	if got := refusedAt(plan("sgconfig.yml", "ruleDirs: [rules]\n")); got != "/config/0/path" {
+		t.Errorf("a config file that is not rules.yml: refused at %q, want /config/0/path", got)
 	}
-	if err := plan("rules.yml", "- a\n- b\n"); err == nil {
-		t.Error("a rules.yml that is a list was accepted")
+	if got := refusedAt(plan("rules.yml", "- a\n- b\n")); got != "/config/0/data/text" {
+		t.Errorf("a rules.yml that is a list: refused at %q, want /config/0/data/text", got)
+	}
+	// An anchor and an alias is YAML the SDK's plan reads and this plugin's rendering refuses, so only this plugin's own
+	// check can refuse it, at its own pointer.
+	if got := refusedAt(plan("rules.yml", "id: a\nrule: &r {pattern: a}\nnot: *r\n")); got != "/config/0/data/text" {
+		t.Errorf("a rules.yml with an alias: refused at %q, want /config/0/data/text", got)
 	}
 	if err := plan("rules.yml", "# gragas:preset\n{\"id\":\"a\",\"language\":\"JavaScript\",\"rule\":{\"pattern\":\"a\"}}\n"); err != nil {
 		t.Errorf("a rendered rules.yml was refused: %v", err)
