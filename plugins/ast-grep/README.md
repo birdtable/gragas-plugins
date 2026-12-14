@@ -5,7 +5,8 @@ The ast-grep plugin (contract 3) is the SDK's declarative one over one file of r
 - **`rules.yml` is rendered output, never edited by hand.** It is the one file gragas places in `.gragas/presets/ast-grep/`:
   one rule to a YAML document, opened by `---`, each document the rule's JSON object (YAML takes JSON, so the pinned
   ast-grep reads many rules from one file). Edits go in `project.json`.
-- **`project.json` is the project's own rules**, `{"rules": [ ... ]}`. The merge (`merge.go`) is the SDK's `Merge` with the list
+- **`project.json` is the project's own rules**, `{"rules": [ ... ]}`. The engine sends it to the merge at the path of the
+  manifest's `merge.file`, `rules.yml`, not at `project.json`; the merge refuses a project file at any other path. The merge (`merge.go`) is the SDK's `Merge` with the list
   key `/rules` by `id`: a project rule with the id of a preset rule is merged into it where it stands, member by member: the project wins at
   every value both name, and a member only the preset names stays, so a project's `rule: {kind: ...}` keeps the preset's
   `pattern` beside it and both must hold (they are ANDed). Any other rule is added after. The plugin writes no merge code of its own; it reads the preset's documents as JSON,
