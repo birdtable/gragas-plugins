@@ -1,2 +1,2 @@
-github.com/birdtable/gragas-plugin-sdk v0.8.1-0.20261214005025-080eb11af0a3 h1:qEod+P0qXZqJJdWntDuKoUjWMWiKLk7KwHR4+XtGa38=
-github.com/birdtable/gragas-plugin-sdk v0.8.1-0.20261214005025-080eb11af0a3/go.mod h1:inyNwW7xbqlpFAIdVPT2LJUTC+4fI8G3Xxy7YydpFPs=
+github.com/birdtable/gragas-plugin-sdk v0.8.1-0.20261214010304-6d0b88d2ba9f h1:NZ+Z2GVcsDTm5FQg0p3zvLkuZwEm6fgoZ57Y14+iSgg=
+github.com/birdtable/gragas-plugin-sdk v0.8.1-0.20261214010304-6d0b88d2ba9f/go.mod h1:inyNwW7xbqlpFAIdVPT2LJUTC+4fI8G3Xxy7YydpFPs=

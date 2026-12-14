@@ -19,5 +19,5 @@
       "versions": ">=10.13.0 <11.0.0"
     }
   ],
-  "wasm": "sha256:f159878656384ee2d018864ac01da1a83dce5f4c299ddbb6436ceb98060a77da"
+  "wasm": "sha256:65d3778574cf0b25c9dee0ada9a5a5aa4c420b058fe0b7e30287a971addf2953"
 }
