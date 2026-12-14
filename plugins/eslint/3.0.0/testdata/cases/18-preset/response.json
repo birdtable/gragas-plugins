@@ -1,0 +1,1 @@
+{"error":{"code":"refused","message":"the rule \"unlisted/some-rule\" is of the plugin \"unlisted\", which this plugin does not register: it has no row in plugins/installs.yaml, so the preset cannot import it","path":"/entries/0/key"}}
