@@ -103,10 +103,24 @@ w_plant() { key k.txt; }
 w_clean() { echo "a clean file" > k.txt; }
 w_root_config() { put .gitleaks.toml 'title = "none"'; key k.txt; }
 w_ignore() { put .gitleaksignore 'k.txt:private-key:1'; key k.txt; }
-# The control and the lowercase value at another path are the recorded entries list itself: gitleaks reads its
+# The control and the lowercase value at another path are an entries list of the golangci-lint plugin: gitleaks reads its
 # linter names as a generic-api-key only in the list's context, and only the allow-list lets it through at its path.
-real="$here/plugins/golangci-lint/2.0.0/testdata/cases/1-entries/response.json"
-w_control() { mkdir -p "$cases" && cp "$real" "$cases/response.json"; }
+# The list is written here, name for name as the removed 2.0.0 bundle recorded it, so it needs no bundle in the tree.
+# The two long names are spelled in two parts, so this file holds no value of its own that gitleaks would read.
+names="arangolint asasalint asciicheck bidichk bodyclose canonicalheader clickhouselint containedctx contextcheck copyloopvar cyclop decorder depguard dogsled dupl dupword durationcheck embeddedstruct""fieldcheck err113 errcheck errchkjson errname errorlint exhaustive exhaustruct exhaustruct""_v5 exptostd fatcontext forbidigo forcetypeassert funcorder funlen ginkgolinter gocheckcompiler""directives gochecknoglobals gochecknoinits gochecksumtype gocognit goconst gocritic gocyclo godoclint godot godox goheader gomoddirectives gomodguard gomodguard""_v2 goprintffuncname gosec gosmopolitan govet grouper iface importas inamedparam ineffassign interfacebloat intrange iotamixing ireturn lll loggercheck maintidx makezero mirror misspell mnd modernize musttag nakedret nestif nilerr nilnesserr nilnil nlreturn noctx noinlineerr nolintlint nonamedreturns nosprintfhostport paralleltest perfsprint prealloc predeclared promlinter protogetter reassign recvcheck revive rowserrcheck sloglint spancheck sqlclosecheck staticcheck tagalign tagliatelle testableexamples testifylint testpackage thelper tparallel unconvert unparam unqueryvet unused usestdlibvars usetesting varnamelen wastedassign whitespace wrapcheck wsl wsl""_v5 zerologlint"
+entries() {
+	set -- $names
+	printf '{"ok":{"entries":['
+	sep=
+	for n in "$@"; do
+		on=false
+		case "$n" in errcheck | gocritic | govet | ineffassign | staticcheck | unused) on=true ;; esac
+		printf '%s{"key":"%s","on":%s}' "$sep" "$n" "$on"
+		sep=,
+	done
+	printf "]}}"
+}
+w_control() { mkdir -p "$cases" && entries > "$cases/response.json"; }
 # The name is spelled in two parts, so this file holds no value of its own that gitleaks would read.
 v5=exhaustruct'_v5'
 w_exhaust() { put "$cases/response.json" "{\"key\":\"$v5\"}"; }
@@ -114,7 +128,7 @@ w_exhaust_elsewhere() { put "$other/response.json" "{\"key\":\"$v5\"}"; }
 # The next bundle's own case: the allow-list names each bundle's path.
 w_exhaust_next() { put plugins/golangci-lint/1.0.0/testdata/cases/1-entries/response.json "{\"key\":\"$v5\"}"; }
 w_mixed() { put "$cases/response.json" '{"key":"Xk9vQ2mZpL''4nR8tYw3bH"}'; }
-w_elsewhere() { mkdir -p docs && cp "$real" docs/response.json; }
+w_elsewhere() { mkdir -p docs && entries > docs/response.json; }
 w_other_rule() { key "$cases/response.json"; }
 w_digit() { put "$cases/response.json" '{"key":"xkqzvbnmlh''gfdsapwrt7"}'; }
 

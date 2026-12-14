@@ -29,5 +29,5 @@
     }
   ],
   "waive": {"comment": "// @ts-expect-error gragas waiver {waiver}"},
-  "wasm": "sha256:7990558325e713d483afc9bb666ba4a41c7b2888631e4a68bd606ca210a46ed3"
+  "wasm": "sha256:20e6d50d09f14242b457c8daaafeddef842ac729569a6198cc16adb77bfacdb6"
 }

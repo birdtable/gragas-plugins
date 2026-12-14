@@ -24,7 +24,7 @@
 # A plant with a `link` file names a bundle whose plugin.wasm is a symlink, to the clean control's build outside the
 # bundle: the bytes it names are the right ones, so symlinked-wasm is red on the link alone.
 # A plant with a `symlink` file names paths of it, one to a line, that are moved outside the case and linked back:
-# symlinked-yaml links a bundle's plugin.yaml, symlinked-testdata a file under its testdata, symlinked-bundle
+# symlinked-yaml links a bundle's manifest.json, symlinked-testdata a file under its testdata, symlinked-bundle
 # the bundle folder itself, symlinked-source a module's main.go, symlinked-plugin the plugin folder, and
 # symlinked-plugins the plugins folder. Each holds the clean control's source and bundle, so it is red on the
 # link alone, in the one walk the member makes over plugins/ before it reads anything.
