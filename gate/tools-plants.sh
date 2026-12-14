@@ -5,7 +5,7 @@
 #   1. Every archive sum one digit off: the fetch is refused, in hatch's words for an archive off its pin, and no program is placed.
 #   2. Every program sum one digit off: the fetch is refused, in hatch's words for a program off its pin, and no program is placed.
 # A plant counts only on those words ("the archive has sha256 <sum>, and the pin is <sum>", "zizmor has sha256 <sum>, and the
-# pin is <sum>"), so a network error or a bad flag, which also exits non-zero, is never taken for a refusal.
+# pin is <sum>", the program being zizmor.exe on windows), so a network error or a bad flag, which also exits non-zero, is never taken for a refusal.
 # The control and each plant fetch into a folder of their own, so a program a member placed in .tools/bin is no part of it.
 set -eu
 
@@ -16,7 +16,11 @@ trap 'exit 1' HUP INT TERM
 
 go_pin=$(sh "$here/gate/read-pins.sh" GOTOOLCHAIN)
 hatch_pin=$(sh "$here/gate/read-pins.sh" HATCH_PIN)
-platform="$(env GOTOOLCHAIN="$go_pin" go env GOOS)/$(env GOTOOLCHAIN="$go_pin" go env GOARCH)"
+goos="$(env GOTOOLCHAIN="$go_pin" go env GOOS)"
+platform="$goos/$(env GOTOOLCHAIN="$go_pin" go env GOARCH)"
+# The program is the archive's member tools.yaml names for the platform: zizmor.exe on windows, which hatch's refusal names.
+program=zizmor
+if [ "$goos" = windows ]; then program=zizmor.exe; fi
 fail=0
 red() { echo "tools-plants: $*" >&2; fail=1; }
 
@@ -35,12 +39,12 @@ off() {
 }
 
 fetch control "$here/tools.yaml" || red "the control did not fetch zizmor from tools.yaml as it is: $(cat "$tmp/control/out")"
-[ -x "$tmp/control/bin/zizmor" ] || red "the control placed no zizmor"
+[ -e "$tmp/control/bin/$program" ] || red "the control placed no $program"
 
 for key in archive sha256; do
   case "$key" in
     archive) who="the archive" ;;
-    sha256) who="zizmor" ;;
+    sha256) who="$program" ;;
   esac
   off "$key" "$tmp/$key.yaml"
   if fetch "plant-$key" "$tmp/$key.yaml"; then
@@ -48,7 +52,7 @@ for key in archive sha256; do
   elif ! grep -Eq "refused https://[^ ]+: $who has sha256 [0-9a-f]{64}, and the pin is [0-9a-f]{64}\$" "$tmp/plant-$key/out"; then
     red "a tools.yaml with every $key sum one digit off failed, but not with hatch's refusal of $who off its pin: $(cat "$tmp/plant-$key/out")"
   fi
-  [ ! -e "$tmp/plant-$key/bin/zizmor" ] || red "a program was placed from a tools.yaml with every $key sum one digit off"
+  [ ! -e "$tmp/plant-$key/bin/$program" ] || red "a program was placed from a tools.yaml with every $key sum one digit off"
 done
 
 [ "$fail" -eq 0 ] || exit 1
