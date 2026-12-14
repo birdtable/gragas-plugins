@@ -94,7 +94,7 @@ func scan(t *testing.T, dir string, args ...string) map[string]match {
 func TestRenderedRulesAreReadByThePinnedTool(t *testing.T) {
 	merged, err := merger{}.Merge(wire.MergeRequest{
 		Preset:  []wire.File{{Path: "rules.yml", Data: wire.Bytes{Data: []byte(presetRulesYAML)}}},
-		Project: []wire.File{{Path: "project.json", Data: wire.Bytes{Data: []byte(projectRulesJSON)}}},
+		Project: []wire.File{{Path: "rules.yml", Data: wire.Bytes{Data: []byte(projectRulesJSON)}}},
 	})
 	if err != nil {
 		t.Fatal(err)

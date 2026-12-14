@@ -14,12 +14,10 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// Files of the merge: rules.yml is the file ast-grep reads, rendered and never edited by hand; project.json is the
-// project's own rules, the only file a person edits.
-const (
-	rulesFile   = "rules.yml"
-	projectFile = "project.json"
-)
+// rulesFile is the file of the merge: the file ast-grep reads, rendered and never edited by hand. The project's own rules
+// are sent at this same path (the manifest's merge.file), not at the path of merge.project; a person edits them in
+// project.json, and the engine sends that file under this name.
+const rulesFile = "rules.yml"
 
 // listKeys makes the merge of the rules a merge by id: a project's rule with the id of a preset rule is merged
 // into it member by member, so the project's value wins where both name a member, and a member only the preset names
@@ -27,7 +25,7 @@ const (
 // added.
 var listKeys = map[string]string{"/rules": "id"}
 
-// merger is the plugin with its own merge: the preset's rules.yml and the project's project.json are each a list of
+// merger is the plugin with its own merge: the preset's rules.yml and the project's own rules, sent at the same path, are each a list of
 // rules, merged by the SDK's Merge on id, and rules.yml is rendered again, one JSON object to a YAML document.
 type merger struct{ plugin.Plugin }
 
@@ -48,11 +46,11 @@ func (m merger) Merge(r wire.MergeRequest) (wire.MergeResponse, error) {
 	}
 	theirs := []byte(`{"rules":[]}`)
 	for i, f := range r.Project {
-		if f.Path != projectFile {
-			return wire.MergeResponse{}, plugin.Refusedf(fmt.Sprintf("/project/%d", i), "the project's file is %s, not %s", projectFile, f.Path)
+		if f.Path != rulesFile {
+			return wire.MergeResponse{}, plugin.Refusedf(fmt.Sprintf("/project/%d", i), "the project's file is sent at %s, the path of the merge's file, not at %s", rulesFile, f.Path)
 		}
 		if i > 0 {
-			return wire.MergeResponse{}, plugin.Refusedf(fmt.Sprintf("/project/%d", i), "the project holds %s twice", projectFile)
+			return wire.MergeResponse{}, plugin.Refusedf(fmt.Sprintf("/project/%d", i), "the project holds %s twice", rulesFile)
 		}
 		theirs = f.Data.Data
 	}
@@ -71,7 +69,7 @@ func (m merger) Merge(r wire.MergeRequest) (wire.MergeResponse, error) {
 	dec := json.NewDecoder(bytes.NewReader(merged))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&out); err != nil {
-		return wire.MergeResponse{}, plugin.Refusedf("/project/0", "%s holds only the member rules: %v", projectFile, err)
+		return wire.MergeResponse{}, plugin.Refusedf("/project/0", "the project's rules hold only the member rules: %v", err)
 	}
 	var b strings.Builder
 	b.WriteString(head)
