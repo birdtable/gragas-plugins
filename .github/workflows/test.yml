@@ -25,7 +25,7 @@ permissions:
 jobs:
   ci:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
-    uses: birdtable/ci/.github/workflows/go-lib.yml@5fb0657fc4b6f85ccb2244555ca2d16026ae321b # main
+    uses: birdtable/ci/.github/workflows/go-lib.yml@4f90e5230021a61c7107628838caa7621e04bd41 # main
     with:
       # The modules are those go.work uses: no list here to keep equal to it (birdtable/ci go-lib modules-from).
       modules-from: go.work
@@ -46,7 +46,7 @@ jobs:
     timeout-minutes: 5
     steps:
       # A commit of birdtable/ci's main, which Dependabot moves on.
-      - uses: birdtable/ci/actions/verdict@5fb0657fc4b6f85ccb2244555ca2d16026ae321b # main
+      - uses: birdtable/ci/actions/verdict@4f90e5230021a61c7107628838caa7621e04bd41 # main
         with:
           needs: ${{ toJSON(needs) }}
           # True exactly where the call is meant to skip: a builder's pull request without ci:full and a draft drain. There a
