@@ -49,7 +49,7 @@ func pinnedAstGrep(t *testing.T) string {
 }
 
 // presetRulesYAML is the preset as the plugin writes it: one YAML document to a rule, and a project's rule file of one
-// rule that has the id of the second, which must replace it.
+// rule that has the id of the second, whose values win over it.
 const presetRulesYAML = "# gragas:preset\nid: no-console-log\nlanguage: JavaScript\nseverity: warning\nmessage: console.log is left in\nrule:\n  pattern: console.log($A)\n---\nid: no-eval\nlanguage: JavaScript\nseverity: warning\nmessage: eval is called\nrule:\n  pattern: eval($A)\n"
 
 const projectRulesJSON = `{"rules":[{"id":"no-eval","language":"JavaScript","severity":"error","message":"eval is forbidden here","rule":{"pattern":"eval($A)"}},{"id":"no-debugger","language":"JavaScript","severity":"hint","message":"debugger is left in","rule":{"pattern":"debugger"}}]}`

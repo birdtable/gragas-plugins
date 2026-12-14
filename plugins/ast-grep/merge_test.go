@@ -13,7 +13,7 @@ func file(path, text string) wire.File {
 
 const presetRules = "# gragas:preset\nid: a\nlanguage: JavaScript\nseverity: warning\nrule:\n  pattern: a($X)\n---\nid: b\nlanguage: JavaScript\nseverity: warning\nrule:\n  pattern: b($X)\n"
 
-// TestMergeReplacesById: a project rule with a preset rule's id replaces it in place, any other is added after, the
+// TestMergeReplacesById: a project rule with a preset rule's id is merged into it in place, its values winning, any other is added after, the
 // mark stays the first line, and each document is one JSON object.
 func TestMergeReplacesById(t *testing.T) {
 	m := merger{}

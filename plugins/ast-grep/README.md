@@ -6,8 +6,9 @@ The ast-grep plugin (contract 3) is the SDK's declarative one over one file of r
   one rule to a YAML document, opened by `---`, each document the rule's JSON object (YAML takes JSON, so the pinned
   ast-grep reads many rules from one file). Edits go in `project.json`.
 - **`project.json` is the project's own rules**, `{"rules": [ ... ]}`. The merge (`merge.go`) is the SDK's `Merge` with the list
-  key `/rules` by `id`: a project rule with the id of a preset rule replaces it where it stands, any other is added after,
-  and the project wins at every value. The plugin writes no merge code of its own; it reads the preset's documents as JSON,
+  key `/rules` by `id`: a project rule with the id of a preset rule is merged into it where it stands, member by member: the project wins at
+  every value both name, and a member only the preset names stays, so a project's `rule: {kind: ...}` keeps the preset's
+  `pattern` beside it and both must hold (they are ANDed). Any other rule is added after. The plugin writes no merge code of its own; it reads the preset's documents as JSON,
   calls `Merge`, and renders `rules.yml` again, which is a format step.
 - **The tool is pointed at the file by `ruleDirs`** (`setting` in `manifest.json`), or run on it by `--rule`.
 - The pinned ast-grep 0.51.0 reads a JSON rule file, one rule to a file or many to a file as `---` documents; it does not read

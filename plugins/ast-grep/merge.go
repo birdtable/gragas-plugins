@@ -21,8 +21,10 @@ const (
 	projectFile = "project.json"
 )
 
-// listKeys makes the merge of the rules a merge by id: a project's rule with the id of a preset rule replaces it,
-// and any other is added.
+// listKeys makes the merge of the rules a merge by id: a project's rule with the id of a preset rule is merged
+// into it member by member, so the project's value wins where both name a member, and a member only the preset names
+// stays (a project's rule:{kind} beside the preset's rule:{pattern} makes both hold, they are ANDed); any other rule is
+// added.
 var listKeys = map[string]string{"/rules": "id"}
 
 // merger is the plugin with its own merge: the preset's rules.yml and the project's project.json are each a list of
