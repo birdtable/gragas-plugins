@@ -13,8 +13,9 @@ import (
 
 // treeModules is the folder of each Go module the repository holds where a module is found by its place: gate/<name>
 // and plugins/<name>, each with a go.mod. A plugin is a folder of plugins/ and is listed nowhere else by hand
-// but in the three lists that cannot take a glob (test.yml's and nightly.yml's modules, which birdtable/ci's go-lib.yml
-// reads as a JSON list, and go.work's use block); modulesProblems holds those to this tree.
+// but in the two lists left (nightly.yml's modules, which birdtable/ci's go-nightly.yml reads as a JSON list, and
+// go.work's use block); test.yml takes its modules from go.work by go-lib's modules-from and keeps no list.
+// modulesProblems holds the two to this tree.
 func treeModules(fsys fs.FS) []string {
 	var out []string
 	for _, g := range []string{"gate/*/go.mod", "plugins/*/go.mod"} {
@@ -44,7 +45,7 @@ func modulesProblems(where string, listed, tree []string) []string {
 	return out
 }
 
-// TestEveryModuleOfTheTreeIsListedWhereAGlobIsNotTaken: test.yml's and nightly.yml's modules and go.work's use block each
+// TestEveryModuleOfTheTreeIsListedWhereAGlobIsNotTaken: nightly.yml's modules and go.work's use block each
 // name exactly the modules found by gate/*/go.mod and plugins/*/go.mod, so a plugin folder added to the tree is red
 // until it is listed, and the red names it. Risk: a plugin whose tests no workflow runs, or a list that names a folder
 // that is gone. Planted failures: a fixture plugin in the tree, and a listed module that is not in it, are each judged unsound.
@@ -54,7 +55,7 @@ func TestEveryModuleOfTheTreeIsListedWhereAGlobIsNotTaken(t *testing.T) {
 	if len(tree) == 0 {
 		t.Fatal("the tree holds no module")
 	}
-	for _, f := range []struct{ file, job string }{{testFile, "ci"}, {".github/workflows/nightly.yml", "nightly"}} {
+	for _, f := range []struct{ file, job string }{{".github/workflows/nightly.yml", "nightly"}} {
 		w, err := parseCaller(read(t, f.file))
 		if err != nil {
 			t.Fatalf("%s does not parse: %v", f.file, err)

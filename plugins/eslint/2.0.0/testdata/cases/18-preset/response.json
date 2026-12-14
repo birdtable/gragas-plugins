@@ -1,1 +1,0 @@
-{"error":{"code":"refused","message":"the rule \"react/jsx-key\" is of the plugin \"react\", which this plugin does not register: it has no row in plugins/installs.yaml, so the preset cannot import it","path":"/entries/0/key"}}
