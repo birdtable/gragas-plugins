@@ -9,20 +9,6 @@
 # the 7 days. A row is added only when its clear date has passed. A new release is a new row in the same PR as the
 # new bundle that installs it, since a released bundle never changes.
 packages:
-  - plugin: ast-grep
-    package: "@ast-grep/cli"
-    version: 0.51.0
-    released: "2026-10-15"
-    clear: "2026-10-22"
-    licence: MIT
-    source: https://www.npmjs.com/package/@ast-grep/cli/v/0.51.0
-  - plugin: dependency-cruiser
-    package: dependency-cruiser
-    version: 18.9.0
-    released: "2026-11-22"
-    clear: "2026-11-29"
-    licence: MIT
-    source: https://www.npmjs.com/package/dependency-cruiser/v/18.9.0
   - plugin: eslint
     package: eslint
     version: 10.16.0
@@ -107,10 +93,3 @@ packages:
     clear: "2026-12-11"
     licence: MIT
     source: https://www.npmjs.com/package/eslint-plugin-import-x/v/4.19.0
-  - plugin: tsc
-    package: typescript
-    version: 6.0.3
-    released: "2026-04-16"
-    clear: "2026-04-23"
-    licence: Apache-2.0
-    source: https://www.npmjs.com/package/typescript/v/6.0.3

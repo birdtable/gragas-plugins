@@ -36,7 +36,8 @@ var floating = []string{}
 // peer check for the whole install, so it is held to this list and refused anywhere else: a released bundle stays on it,
 // and a new entry is a change to this gate file, which gate review reads.
 var peerWaived = map[string]string{
-	"plugins/eslint/adapter.yaml":      "the adapter embedded in eslint 2.0.1, which installs what that bundle installs",
+	"plugins/eslint/3.0.0/manifest.json": "eslint-plugin-react 7.37.5 declares no eslint 10 (its peer range stops at ^9.7) and has no later release",
+	"plugins/eslint/adapter.yaml":        "the adapter embedded in eslint 2.0.1, which installs what that bundle installs",
 }
 
 var (
@@ -356,9 +357,9 @@ func clean() fstest.MapFS {
 `)},
 		"plugins/eslint/1.0.2/manifest.json":        {Data: []byte("{\"wiring\": {\"install\": [\"npm\", \"install\", \"--save-dev\", \"eslint@latest\", \"@eslint/js@latest\"]}}\n")},
 		"plugins/eslint/1.0.3/manifest.json":        {Data: []byte("{\"wiring\": {\"install\": [\"npm\", \"install\", \"--save-dev\", \"--save-exact\", \"eslint@10.16.0\", \"@eslint/js@10.0.1\"]}}\n")},
-		"plugins/eslint/adapter.yaml":             {Data: []byte("preset:\n  wiring:\n    install:\n      - npm\n      - install\n      - --save-dev\n      - --save-exact\n      - eslint@10.16.0\n      - \"@eslint/js@10.0.1\"\n")},
+		"plugins/eslint/adapter.yaml":               {Data: []byte("preset:\n  wiring:\n    install:\n      - npm\n      - install\n      - --save-dev\n      - --save-exact\n      - eslint@10.16.0\n      - \"@eslint/js@10.0.1\"\n")},
 		"plugins/golangci-lint/1.0.3/manifest.json": {Data: []byte("{\"wiring\": {\"install\": [\"go\", \"install\", \"github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0\"]}}\n")},
-		"plugins/golangci-lint/adapter.yaml":      {Data: []byte("preset:\n  wiring:\n    install: [go, install, github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0]\n")},
+		"plugins/golangci-lint/adapter.yaml":        {Data: []byte("preset:\n  wiring:\n    install: [go, install, github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0]\n")},
 	}
 }
 
@@ -415,7 +416,9 @@ func TestEachPlantIsRefused(t *testing.T) {
 		{"a go install at latest", func(t *testing.T) fstest.MapFS {
 			return edit(t, "plugins/golangci-lint/1.0.3/manifest.json", "@v2.15.0", "@latest")
 		}, "which is not a module at an exact tag"},
-		{"an installer the check does not read", func(t *testing.T) fstest.MapFS { return edit(t, bundle, "[\"npm\", \"install\",", "[\"pnpm\", \"add\",") }, "is not an npm install or a go install"},
+		{"an installer the check does not read", func(t *testing.T) fstest.MapFS {
+			return edit(t, bundle, "[\"npm\", \"install\",", "[\"pnpm\", \"add\",")
+		}, "is not an npm install or a go install"},
 		{"a clear date inside the window", func(t *testing.T) fstest.MapFS { return edit(t, table, `clear: "2026-12-04"`, `clear: "2026-12-01"`) }, "clear is 2026-12-01, and released 2026-11-27 and the 7-day window make 2026-12-04"},
 		{"a release still inside the window", func(t *testing.T) fstest.MapFS {
 			return edit(t, table, `released: "2026-11-27", clear: "2026-12-04"`, `released: "2026-12-08", clear: "2026-12-15"`)
@@ -433,7 +436,9 @@ func TestEachPlantIsRefused(t *testing.T) {
 		{"--legacy-peer-deps on a manifest peerWaived does not name", func(t *testing.T) fstest.MapFS {
 			return edit(t, bundle, "\"--save-dev\", ", "\"--save-dev\", \"--legacy-peer-deps\", ")
 		}, "plugins/eslint/1.0.3/manifest.json: the install passes --legacy-peer-deps, which waives npm's peer check for the whole install and is held to the named manifests of peerWaived"},
-		{"an npm install of no package", func(t *testing.T) fstest.MapFS { return edit(t, bundle, `, "eslint@10.16.0", "@eslint/js@10.0.1"]`, "]") }, "names no package"},
+		{"an npm install of no package", func(t *testing.T) fstest.MapFS {
+			return edit(t, bundle, `, "eslint@10.16.0", "@eslint/js@10.0.1"]`, "]")
+		}, "names no package"},
 		{"a go install of no module", func(t *testing.T) fstest.MapFS {
 			return edit(t, golang, ", \"github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0\"]", ", \"-tags=netgo\"]")
 		}, "names no module"},
