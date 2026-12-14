@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "no tools/go.mod in what was gathered",
+    "path": "/body/have"
+  }
+}

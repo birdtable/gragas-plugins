@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "go vet has no config file; the analyzers are code, found by tools/go.mod",
+    "path": "/config/0/data"
+  }
+}

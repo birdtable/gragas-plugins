@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "vetlint",
+        "message": "call of bad",
+        "path": "a/a.go",
+        "line": 7,
+        "column": 2,
+        "severity": "error"
+      }
+    ]
+  }
+}
