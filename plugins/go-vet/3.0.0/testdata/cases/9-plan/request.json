@@ -1,0 +1,14 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "1.27.5",
+    "scratch": "/scratch",
+    "config": [],
+    "have": [],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}

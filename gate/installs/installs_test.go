@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -226,6 +225,13 @@ func words(where, name string, install []string, table []row, used map[int]bool,
 		if modules == 0 {
 			bad = append(bad, fmt.Sprintf("%s: the install %q names no module", where, install))
 		}
+	case install[0] == "go" && install[1] == "get" && install[2] == "-tool":
+		// The one `go get -tool` read is the project's own tool: exactly these four words, the module and the version both
+		// the placeholders gragas fills from the project's pin (an exact semver tag), so it needs no row. A literal
+		// module, a dist-tag or branch in the version, and any other word are refused.
+		if !slices.Equal(install, []string{"go", "get", "-tool", "{source}@v{version}"}) {
+			bad = append(bad, fmt.Sprintf("%s: the install %q is not exactly go get -tool {source}@v{version}, the only go get -tool this check reads", where, install))
+		}
 	default:
 		bad = append(bad, fmt.Sprintf("%s: the install %q is not an npm install or a go install, which is all this check reads", where, install))
 	}
@@ -257,10 +263,6 @@ func check(fsys fs.FS, floating []string, peerWaived map[string]string, today ti
 	manifests, err := fs.Glob(fsys, "plugins/*/*/manifest.json")
 	if err != nil {
 		return append(bad, fmt.Sprintf("plugins/*/*/manifest.json: %v", err))
-	}
-	if len(manifests) == 0 {
-		// No bundle yet: no install is held to a row, and a row waits for the bundle that installs it.
-		return bad
 	}
 	newest := map[string]string{}
 	installs := map[string][]string{}
@@ -300,12 +302,13 @@ func check(fsys fs.FS, floating []string, peerWaived map[string]string, today ti
 			bad = append(bad, fmt.Sprintf("floating names %s, which RELEASES does not: only a released bundle stays as released", key))
 		}
 	}
-	for name, version := range newest {
-		a := "plugins/" + name + "/adapter.yaml"
+	adapters, err := fs.Glob(fsys, "plugins/*/adapter.yaml")
+	if err != nil {
+		return append(bad, fmt.Sprintf("plugins/*/adapter.yaml: %v", err))
+	}
+	for _, a := range adapters {
+		name := path.Base(path.Dir(a))
 		b, err := fs.ReadFile(fsys, a)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue // a plugin written on the SDK's plugin package, with no adapter to embed
-		}
 		if err != nil {
 			bad = append(bad, fmt.Sprintf("%s: %v", a, err))
 			continue
@@ -315,7 +318,7 @@ func check(fsys fs.FS, floating []string, peerWaived map[string]string, today ti
 			bad = append(bad, fmt.Sprintf("%s: %v", a, err))
 			continue
 		}
-		if !reflect.DeepEqual(install, installs[name+"/"+version]) {
+		if version, ok := newest[name]; ok && !reflect.DeepEqual(install, installs[name+"/"+version]) {
 			bad = append(bad, fmt.Sprintf("%s: the embedded adapter installs %q, and its newest bundle, %s, %q", a, install, version, installs[name+"/"+version]))
 			continue
 		}
@@ -358,6 +361,7 @@ func clean() fstest.MapFS {
 		"plugins/eslint/1.0.3/manifest.json":        {Data: []byte("{\"wiring\": {\"install\": [\"npm\", \"install\", \"--save-dev\", \"--save-exact\", \"eslint@10.16.0\", \"@eslint/js@10.0.1\"]}}\n")},
 		"plugins/eslint/adapter.yaml":               {Data: []byte("preset:\n  wiring:\n    install:\n      - npm\n      - install\n      - --save-dev\n      - --save-exact\n      - eslint@10.16.0\n      - \"@eslint/js@10.0.1\"\n")},
 		"plugins/golangci-lint/1.0.3/manifest.json": {Data: []byte("{\"wiring\": {\"install\": [\"go\", \"install\", \"github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0\"]}}\n")},
+		"plugins/go-vet/3.0.0/manifest.json":        {Data: []byte("{\"wiring\": {\"install\": [\"go\", \"get\", \"-tool\", \"{source}@v{version}\"]}}\n")},
 		"plugins/golangci-lint/adapter.yaml":        {Data: []byte("preset:\n  wiring:\n    install: [go, install, github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0]\n")},
 	}
 }
@@ -381,9 +385,9 @@ func TestTheCleanTreePasses(t *testing.T) {
 	}
 }
 
-// TestATreeWithNoBundleYetPasses: with no bundle in the tree no install is held to a row, so a register row waits for the
-// bundle that installs it; the gate's plugins member is what refuses a plugin that RELEASES names and that holds no bundle.
-func TestATreeWithNoBundleYetPasses(t *testing.T) {
+// TestATreeWithNoBundleHoldsItsAdaptersAndRows: with no bundle in the tree each adapter's install is still held to
+// its rows, and a row nothing names is refused, so main's rows hold in a tree that has no bundle yet.
+func TestATreeWithNoBundleHoldsItsAdaptersAndRows(t *testing.T) {
 	tree := clean()
 	for k := range tree {
 		if strings.HasSuffix(k, "/manifest.json") {
@@ -391,7 +395,45 @@ func TestATreeWithNoBundleYetPasses(t *testing.T) {
 		}
 	}
 	if bad := check(tree, nil, nil, cleanToday); len(bad) > 0 {
-		t.Fatalf("a tree with no bundle yet is refused:\n%s", strings.Join(bad, "\n"))
+		t.Fatalf("a tree with no bundle, its adapters and their rows is refused:\n%s", strings.Join(bad, "\n"))
+	}
+	missing := clean()
+	for k := range missing {
+		if strings.HasSuffix(k, "/manifest.json") {
+			delete(missing, k)
+		}
+	}
+	missing["plugins/installs.yaml"] = &fstest.MapFile{Data: []byte("packages:\n  - {plugin: eslint, package: eslint, version: 10.16.0, released: \"2026-11-27\", clear: \"2026-12-04\", licence: MIT, source: \"https://www.npmjs.com/package/eslint/v/10.16.0\"}\n")}
+	if bad := check(missing, nil, nil, cleanToday); !strings.Contains(strings.Join(bad, "\n"), "has no row of plugin eslint") {
+		t.Fatalf("an adapter package with no row, with no bundle, is not refused: %v", bad)
+	}
+	extra := clean()
+	for k := range extra {
+		if strings.HasSuffix(k, "/manifest.json") {
+			delete(extra, k)
+		}
+	}
+	delete(extra, "plugins/eslint/adapter.yaml")
+	if bad := check(extra, nil, nil, cleanToday); !strings.Contains(strings.Join(bad, "\n"), "is installed by no bundle and no adapter") {
+		t.Fatalf("a row no adapter and no bundle names is not refused: %v", bad)
+	}
+}
+
+// TestOneBundleBesideABundleLessAdapterIsGreen: a tree with one plugin's bundle and another plugin's adapter, with no
+// bundle, keeps that adapter's rows and is green, so a bundle branch never drops the rows of the plugins beside it.
+func TestOneBundleBesideABundleLessAdapterIsGreen(t *testing.T) {
+	tree := clean()
+	for k := range tree {
+		if strings.HasSuffix(k, "/manifest.json") && !strings.HasPrefix(k, "plugins/golangci-lint/") {
+			delete(tree, k)
+		}
+	}
+	if bad := check(tree, nil, nil, cleanToday); len(bad) > 0 {
+		t.Fatalf("one bundle beside a bundle-less adapter and its rows is refused:\n%s", strings.Join(bad, "\n"))
+	}
+	delete(tree, "plugins/eslint/adapter.yaml")
+	if bad := check(tree, nil, nil, cleanToday); !strings.Contains(strings.Join(bad, "\n"), "is installed by no bundle and no adapter") {
+		t.Fatalf("the rows of the adapter taken away are not refused: %v", bad)
 	}
 }
 
@@ -399,6 +441,7 @@ func TestATreeWithNoBundleYetPasses(t *testing.T) {
 func TestEachPlantIsRefused(t *testing.T) {
 	bundle, adapter, table := "plugins/eslint/1.0.3/manifest.json", "plugins/eslint/adapter.yaml", "plugins/installs.yaml"
 	golang := "plugins/golangci-lint/1.0.3/manifest.json"
+	goVet := "plugins/go-vet/3.0.0/manifest.json"
 	plants := []struct {
 		name string
 		tree func(t *testing.T) fstest.MapFS
@@ -429,6 +472,18 @@ func TestEachPlantIsRefused(t *testing.T) {
 		{"an npm flag that can move the registry", func(t *testing.T) fstest.MapFS {
 			return edit(t, bundle, "\"--save-dev\", ", "\"--save-dev\", \"--registry=https://registry.example\", ")
 		}, `passes "--registry=https://registry.example", a flag this check does not allow`},
+		{"go get -tool at latest", func(t *testing.T) fstest.MapFS {
+			return edit(t, goVet, "{source}@v{version}", "{source}@latest")
+		}, "is not exactly go get -tool {source}@v{version}"},
+		{"go get -tool at a branch", func(t *testing.T) fstest.MapFS {
+			return edit(t, goVet, "{source}@v{version}", "{source}@{branch}")
+		}, "is not exactly go get -tool {source}@v{version}"},
+		{"go get -tool of a literal module with no row", func(t *testing.T) fstest.MapFS {
+			return edit(t, goVet, "{source}@v{version}", "example.test/analyzers/cmd/vetlint@v1.0.0")
+		}, "is not exactly go get -tool {source}@v{version}"},
+		{"go get -tool with an extra argument", func(t *testing.T) fstest.MapFS {
+			return edit(t, goVet, "{source}@v{version}\"", "{source}@v{version}\", \"-u\"")
+		}, "is not exactly go get -tool {source}@v{version}"},
 		{"a go flag beyond -ldflags and -tags", func(t *testing.T) fstest.MapFS {
 			return edit(t, golang, "[\"go\", \"install\", ", "[\"go\", \"install\", \"-modfile=other.mod\", ")
 		}, `passes "-modfile=other.mod", a flag this check does not allow`},

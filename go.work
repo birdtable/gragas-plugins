@@ -10,6 +10,7 @@ use (
 	./plugins/dependency-cruiser
 	./plugins/eslint
 	./plugins/gitleaks
+	./plugins/go-vet
 	./plugins/golangci-lint
 	./plugins/tsc
 )
