@@ -100,8 +100,16 @@ tag fixture/v0.0.1 HEAD "fixture 0.0.1
 
 $line"
 done_line="$(rel tagged fixture/v0.0.1 "$tmp/out")" || fail "the control's release is red: $done_line"
-[ -f "$tmp/out/plugin.wasm" ] && [ -f "$tmp/out/plugin.yaml" ] || fail "the control's release copied no bundle to its out folder"
+[ -f "$tmp/out/plugin.wasm" ] && [ -f "$tmp/out/manifest.json" ] || fail "the control's release copied no bundle to its out folder"
 echo "release-plants: the control passes: $done_line"
+# narrow-columns: a caller whose shell exports a narrow COLUMNS still gets the digest, since gragas draws its
+# table to COLUMNS off a terminal and drops the digest column first; the release reads the list with it unset.
+extra="COLUMNS=20"
+narrow="$(rel tagged fixture/v0.0.1 "$tmp/narrow")" || fail "the control's release is red with COLUMNS=20: $narrow"
+extra=""
+[ -f "$tmp/narrow/plugin.wasm" ] || fail "the release with COLUMNS=20 copied no bundle: $narrow"
+printf '%s\n' "$narrow" | grep -F -q -- "${line#bundle: }" || fail "the release with COLUMNS=20 did not name the control's digest: $narrow"
+echo "release-plants: narrow-columns passes as planted: $narrow"
 run plan-tagged "plan: the tag fixture/v0.0.1 exists in this clone" plan fixture/v0.0.1
 
 # The origin guard: a release is of the tag origin holds, so a tag only here, and a tag here whose
@@ -163,7 +171,7 @@ untag fixture/v0.0.1
 tag fixture/v0.0.3 HEAD "fixture 0.0.3
 
 $line"
-run no-folder "holds no plugins/fixture/0.0.3/plugin.yaml" tagged fixture/v0.0.3
+run no-folder "holds no plugins/fixture/0.0.3/manifest.json" tagged fixture/v0.0.3
 untag fixture/v0.0.3
 mkdir plugins/fixture/0.0.2 && cp -R plugins/fixture/0.0.1/. plugins/fixture/0.0.2/
 git add -A && git commit -q -m "a folder of 0.0.2 whose manifest says 0.0.1" && git push -q origin main
@@ -171,7 +179,7 @@ tag fixture/v0.0.2 HEAD "fixture 0.0.2
 
 $line"
 # gragas's own refusal, so the plant is red for the version and not for another fault of the bundle.
-run version "plugin.yaml names fixture 0.0.1, and the lock installs it as fixture 0.0.2" tagged fixture/v0.0.2
+run version "manifest.json names fixture 0.0.1, and the lock installs it as fixture 0.0.2" tagged fixture/v0.0.2
 untag fixture/v0.0.2
 
 # name: a plugin folder named other whose manifest names fixture, also gragas's own refusal.
@@ -180,7 +188,7 @@ git add -A && git commit -q -m "a folder named other whose manifest says fixture
 tag other/v0.0.1 HEAD "other 0.0.1
 
 $line"
-run name "plugin.yaml names fixture 0.0.1, and the lock installs it as other 0.0.1" tagged other/v0.0.1
+run name "manifest.json names fixture 0.0.1, and the lock installs it as other 0.0.1" tagged other/v0.0.1
 untag other/v0.0.1
 
 # off-main: the control's tree on a commit of a side branch.
@@ -208,7 +216,7 @@ untag fixture/v0.0.1
 
 # stale-wasm: a folder of 0.0.4 that carries a plugin.wasm of other bytes.
 mkdir plugins/fixture/0.0.4 && cp -R plugins/fixture/0.0.1/. plugins/fixture/0.0.4/
-sed 's/^version: 0\.0\.1$/version: 0.0.4/' plugins/fixture/0.0.1/plugin.yaml > plugins/fixture/0.0.4/plugin.yaml
+sed 's/^  "version": "0\.0\.1",$/  "version": "0.0.4",/' plugins/fixture/0.0.1/manifest.json > plugins/fixture/0.0.4/manifest.json
 printf 'not the build\n' > plugins/fixture/0.0.4/plugin.wasm
 git add -A && git commit -q -m "a folder of 0.0.4 with a stale plugin.wasm" && git push -q origin main
 tag fixture/v0.0.4 HEAD "fixture 0.0.4
@@ -218,7 +226,7 @@ run stale-wasm "plugins/fixture/0.0.4 carries is not what" tagged fixture/v0.0.4
 
 # no-wasm: a folder of 0.0.6 that carries no plugin.wasm: the release has nothing the push's names read has read.
 mkdir plugins/fixture/0.0.6 && cp -R plugins/fixture/0.0.1/. plugins/fixture/0.0.6/
-sed 's/^version: 0\.0\.1$/version: 0.0.6/' plugins/fixture/0.0.1/plugin.yaml > plugins/fixture/0.0.6/plugin.yaml
+sed 's/^  "version": "0\.0\.1",$/  "version": "0.0.6",/' plugins/fixture/0.0.1/manifest.json > plugins/fixture/0.0.6/manifest.json
 git rm -q -f plugins/fixture/0.0.6/plugin.wasm 2>/dev/null || rm plugins/fixture/0.0.6/plugin.wasm
 git add -A && git commit -q -m "a folder of 0.0.6 without a plugin.wasm" && git push -q origin main
 tag fixture/v0.0.6 HEAD "fixture 0.0.6
@@ -232,7 +240,7 @@ untag fixture/v0.0.6
 # (with the tag away) and in the ledger member; a ledger line edited to match it, and an edit of the
 # released folder, are red in the ledger member.
 mkdir plugins/fixture/0.0.5 && cp -R plugins/fixture/0.0.1/. plugins/fixture/0.0.5/
-sed 's/^version: 0\.0\.1$/version: 0.0.5/' plugins/fixture/0.0.1/plugin.yaml > plugins/fixture/0.0.5/plugin.yaml
+sed 's/^  "version": "0\.0\.1",$/  "version": "0.0.5",/' plugins/fixture/0.0.1/manifest.json > plugins/fixture/0.0.5/manifest.json
 git add -A && git commit -q -m "a folder of 0.0.5" && git push -q origin main
 planned5="$(rel plan fixture/v0.0.5)" || fail "the plan of 0.0.5 is red: $planned5"
 line5="$(printf '%s\n' "$planned5" | sed -n 's/^release: plan: fixture\/v0\.0\.5 at [0-9a-f]*: //p')"
@@ -275,7 +283,7 @@ echo "release-plants: ledger-edited is red as planted: $(printf '%s\n' "$out" | 
 git reset -q --hard origin/main
 
 # frozen: the released folder changed in a commit, not pushed.
-printf 'description: changed after release\n' >> plugins/fixture/0.0.5/plugin.yaml
+printf '\n' >> plugins/fixture/0.0.5/manifest.json
 git add -A && git commit -q -m "a released folder edited"
 if out="$(led 2>&1)"; then echo "$out" >&2; fail "ledger-frozen passed, and it must be red"; fi
 printf '%s\n' "$out" | grep -F -q -- "a released bundle never changes" || { echo "$out" >&2; fail "ledger-frozen is red, but not for the folder"; }

@@ -1,12 +1,15 @@
 #!/bin/sh
 # sh gate/plugins.sh <root>: the `plugins` member. <root> holds a plugins/ folder; each plugin is
 # plugins/<name>/, a Go module whose main package builds for wasip1, and each bundle is
-# plugins/<name>/<version>/, holding plugin.yaml and testdata/ (the layout `gragas plugin test` reads).
+# plugins/<name>/<version>/, holding manifest.json and testdata/ (the layout `gragas plugin test` reads).
 # For each bundle it copies the folder to a temporary one, builds plugin.wasm into the copy with the
 # pinned Go from the module's main package, and runs `gragas plugin test` on the copy with the
 # pinned gragas. A committed plugin.wasm is replaced by that build, so the bytes tested are the ones
 # the pinned tools make from the source, and it is red when its bytes are not that build's (C3 holds
 # the build to the manifest's digest, so a stale committed one would pass it). With no plugin folder it passes and says so.
+# A plugin folder with no bundle passes ("no bundle yet") only while RELEASES names no release of it on contract 3
+# (a tag <name>/v3.*: a plugin's major version is its contract); once RELEASES names one, a plugin that holds no bundle
+# is red, so a released plugin keeps its bundle. This rule is permanent, not a step of the move to contract 3.
 # A bundle <root>/RELEASES records (<name>/v<version> as a line's first word) is released, and is not built
 # here: the module's source is the next version's, and the released folder, its manifest's wasm digest
 # included, never changes (gate/ledger.sh holds it to the commit it was released from, and `task release`
@@ -31,6 +34,8 @@ set -eu
 : "${GO_PIN:?plugins: GO_PIN is not set (run through the Taskfile)}"
 : "${GRAGAS_PIN:?plugins: GRAGAS_PIN is not set (run through the Taskfile)}"
 root="$(cd "$1" && pwd -P)"
+# The contract the pinned gragas speaks, and the major version of every plugin released on it.
+CONTRACT=3
 # A symlink anywhere under plugins/ is refused before anything reads the tree: the plugins folder itself, a
 # plugin folder, a module's sources, a bundle or a file in one. Through a link the member would build or test
 # bytes the commit does not hold, and a copy keeps a link, which may dangle there and pass for a missing file.
@@ -125,7 +130,7 @@ for d in "$root"/plugins/*/; do
   fi
   n=0
   for b in "$d"*/; do
-    [ -f "$b/plugin.yaml" ] || continue
+    [ -f "$b/manifest.json" ] || continue
     n=$((n+1))
     i=$((i+1))
     if [ -n "${PLUGINS_SHARD:-}" ] && [ $(( (i - 1) % 2 + 1 )) -ne "$PLUGINS_SHARD" ]; then continue; fi
@@ -177,6 +182,22 @@ for d in "$root"/plugins/*/; do
         fi ;;
     esac
   done
-  [ "$n" -gt 0 ] || { echo "plugins: plugins/$name holds no bundle (plugins/$name/<version>/plugin.yaml)" >&2; bad=1; }
+  if [ "$n" -eq 0 ]; then
+    # The rule: a plugin folder with no bundle passes only while RELEASES names no release of it on the
+    # current contract. A tag <name>/v<contract>.<minor>.<patch> is a release on contract 3 (a plugin's major
+    # is the contract it speaks). Once one is recorded, a missing bundle is red.
+    # grep ends 0 for a match, 1 for none, and anything else (2) is an error that stops the run, not a "none".
+    rel=0
+    grep -q -E -- "^$name/v$CONTRACT\\." "$tmp/released" || rel=$?
+    case "$rel" in
+      0)
+      echo "plugins: plugins/$name holds no bundle (plugins/$name/<version>/manifest.json), and RELEASES names a release of it on contract $CONTRACT: a released plugin keeps its bundle" >&2; bad=1
+        ;;
+      1)
+      echo "plugins: plugins/$name: no bundle yet, and RELEASES names no release of it on contract $CONTRACT"
+        ;;
+      *) echo "plugins: plugins/$name: grep of RELEASES ended $rel, so the rule is not decided" >&2; bad=1 ;;
+    esac
+  fi
 done
 exit "$bad"

@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "a run needs a file to scan",
-    "path": "/body/fixtures"
-  }
-}
