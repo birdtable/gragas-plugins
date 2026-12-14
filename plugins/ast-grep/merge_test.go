@@ -7,7 +7,9 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-func file(path, text string) wire.File { return wire.File{Path: path, Data: wire.Bytes{Data: []byte(text)}} }
+func file(path, text string) wire.File {
+	return wire.File{Path: path, Data: wire.Bytes{Data: []byte(text)}}
+}
 
 const presetRules = "# gragas:preset\nid: a\nlanguage: JavaScript\nseverity: warning\nrule:\n  pattern: a($X)\n---\nid: b\nlanguage: JavaScript\nseverity: warning\nrule:\n  pattern: b($X)\n"
 
@@ -50,5 +52,19 @@ func TestMergeRefusals(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.want) && !strings.Contains(err.Error(), "refus") {
 			t.Errorf("%s: err %v", name, err)
 		}
+	}
+}
+
+// TestMergeReadsThePresetAsThePresetWritesIt: the preset op opens its file with the mark and then ---, and the merge
+// reads that file, so the two ends of rules.yml are one format.
+func TestMergeReadsThePresetAsThePresetWritesIt(t *testing.T) {
+	text := "# gragas:preset\n---\nid: no-eval\nrule:\n  pattern: \"eval($A)\"\nlanguage: JavaScript\nmessage: eval is called\nseverity: error\n"
+	got, err := merger{}.Merge(wire.MergeRequest{Preset: []wire.File{file("rules.yml", text)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "# gragas:preset\n" + `{"id":"no-eval","rule":{"pattern":"eval($A)"},"language":"JavaScript","message":"eval is called","severity":"error"}` + "\n"
+	if got.Files[0].Text != want {
+		t.Fatalf("got %q, want %q", got.Files[0].Text, want)
 	}
 }

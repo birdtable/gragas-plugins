@@ -1,7 +1,23 @@
 # ast-grep
 
-The ast-grep plugin is the SDK's declarative one over one file of YAML documents. Its rules are
-`rules.yml`, a rule to a document opened by `---`, written by the preset in the order of the keys and read back the same
-way, and its run is `ast-grep scan --rule rules.yml`, so the project needs no `sgconfig.yml` and no rules folder. The
-pinned ast-grep reads every document of such a file (`multidoc_test.go` runs the real tool over one). Its recording is a
-run of ast-grep 0.51.0 over the rules of case 2-findings, in the layout `gragas plugin record` writes.
+The ast-grep plugin (contract 3) is the SDK's declarative one over one file of rules, with a merge of its own.
+
+- **`rules.yml` is rendered output, never edited by hand.** It is the one file gragas places in `.gragas/presets/ast-grep/`:
+  one rule to a YAML document, opened by `---`, each document the rule's JSON object (YAML takes JSON, so the pinned
+  ast-grep reads many rules from one file). Edits go in `project.json`.
+- **`project.json` is the project's own rules**, `{"rules": [ ... ]}`. The merge (`merge.go`) is the SDK's `Merge` with the list
+  key `/rules` by `id`: a project rule with the id of a preset rule replaces it where it stands, any other is added after,
+  and the project wins at every value. The plugin writes no merge code of its own; it reads the preset's documents as JSON,
+  calls `Merge`, and renders `rules.yml` again, which is a format step.
+- **The tool is pointed at the file by `ruleDirs`** (`setting` in `manifest.json`), or run on it by `--rule`.
+- The pinned ast-grep 0.51.0 reads a JSON rule file, one rule to a file or many to a file as `---` documents; it does not read
+  a list of rules as one JSON value. `multidoc_test.go` runs the real tool over the rendered file, through `--rule` and through
+  the `ruleDirs` of an `sgconfig.yml`, and the merged same-id rule is the one that fires. It needs the pinned binary at
+  `.tools/bin/ast-grep` (`gragas-dev fetch ast-grep -C . --platform <os>/<arch>`).
+
+`manifest.json` holds one delivery, `place`. The plugin's cases are in `3.0.0/testdata/cases/` (`go test -update` writes a
+response from the plugin's own answer, to be read before it is committed). The wasm is built with:
+
+    GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-buildid= -s -w" -o 3.0.0/plugin.wasm .
+
+and its sha256 is the `wasm` line of the manifest.

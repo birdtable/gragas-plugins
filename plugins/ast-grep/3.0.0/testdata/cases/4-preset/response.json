@@ -1,0 +1,1 @@
+{"ok":{"files":[{"path":"rules.yml","text":"# gragas:preset\n---\nid: no-eval\nrule:\n  pattern: \"eval($A)\"\nlanguage: JavaScript\nmessage: eval is called\nseverity: error\n"}]}}

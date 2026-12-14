@@ -29,16 +29,24 @@ func (ranksNothing) Rank(wire.RankRequest) (wire.RankResponse, error) {
 	return wire.RankResponse{}, plugin.Unsupportedf("this plugin ranks no values: a rule file's value is a rule, which no order ranks")
 }
 
-func main() {
+// New is the plugin: the adapter read by the SDK, the version guard, and the merge by id.
+func New() (plugin.Plugin, error) {
 	p, err := declarative.New(adapter)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "ast-grep plugin: the adapter is refused:", err)
-		os.Exit(2)
+		return nil, fmt.Errorf("the adapter is refused: %w", err)
 	}
 	g, err := declarative.Guard(merger{ranksNothing{p}}, "ast-grep", toolVersions)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "ast-grep plugin: the tool version range is refused:", err)
+		return nil, fmt.Errorf("the tool version range is refused: %w", err)
+	}
+	return g, nil
+}
+
+func main() {
+	p, err := New()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "ast-grep plugin:", err)
 		os.Exit(2)
 	}
-	plugin.Serve(g)
+	plugin.Serve(p)
 }
