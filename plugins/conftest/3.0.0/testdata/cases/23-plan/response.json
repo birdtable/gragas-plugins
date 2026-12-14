@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the fixture \"conftest.json\" is a file Conftest would read for its config, and the plan reads only conftest.toml",
+    "path": "/body/fixtures/0"
+  }
+}
