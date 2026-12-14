@@ -92,7 +92,7 @@ func TestManifestDigest(t *testing.T) {
 
 // TestPresetGolden: the preset answer of case 8, written as gragas prints a preset, is byte for byte the golden taken
 // from gragas on release-1 (internal/core/api/testdata/presets/eslint.golden), less the line gragas adds for the install
-// hint, which is not the plugin's.
+// hint, which is not the plugin's, and with the projectService note this plugin adds at contract 3.
 func TestPresetGolden(t *testing.T) {
 	req, err := os.ReadFile(filepath.Join(bundle, "testdata", "cases", "8-preset", "request.json"))
 	if err != nil {

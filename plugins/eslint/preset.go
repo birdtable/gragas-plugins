@@ -61,7 +61,29 @@ func (e Eslint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 		}
 		resp.Files[i].Text = text
 	}
+	resp.Notes = append(resp.Notes, notesOf(resp.Files)...)
 	return resp, nil
+}
+
+// projectServiceNote is the line a person reads about typed rules: the preset's typescript-eslint rules that need type
+// information read it from the project's tsconfig only where the project's own config sets projectService.
+const projectServiceNote = "typed rules need parserOptions: { projectService: true } in the project's own eslint.config.js"
+
+// reactWaiverNote says why the install line carries --legacy-peer-deps: eslint-plugin-react 7.37.5 declares no
+// eslint 10 in its peer range (it stops at ^9.7) and has no later release, so npm's peer check is waived for the
+// install, and its rules run under eslint 10.
+const reactWaiverNote = "the install line waives npm's peer check (--legacy-peer-deps) for eslint-plugin-react 7.37.5, whose peer range stops at eslint ^9.7; its rules run under eslint 10"
+
+// notesOf is the notes of a preset: the projectService line always, and the react waiver when the file imports
+// eslint-plugin-react, display only.
+func notesOf(files []wire.PresetFile) []string {
+	notes := []string{projectServiceNote}
+	for _, f := range files {
+		if strings.Contains(f.Text, "from \"eslint-plugin-react\";") {
+			return append(notes, reactWaiverNote)
+		}
+	}
+	return notes
 }
 
 // reshape reads the declarative writer's file, `export default { "rules": {...} };` under its comment lines, and
