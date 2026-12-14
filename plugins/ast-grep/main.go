@@ -16,7 +16,7 @@ import (
 //go:embed adapter.yaml
 var adapter []byte
 
-// toolVersions is plugin.yaml's tool_versions: a request for a tool version outside it answers unsupported (check
+// toolVersions is manifest.json's tool_versions: a request for a tool version outside it answers unsupported (check
 // C16). A test holds it to the adapter's and the manifest's.
 const toolVersions = ">=0.51.0 <0.52.0"
 
@@ -35,10 +35,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "ast-grep plugin: the adapter is refused:", err)
 		os.Exit(2)
 	}
-	g, err := declarative.Guard(p, "ast-grep", toolVersions)
+	g, err := declarative.Guard(merger{ranksNothing{p}}, "ast-grep", toolVersions)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "ast-grep plugin: the tool version range is refused:", err)
 		os.Exit(2)
 	}
-	plugin.Serve(ranksNothing{g})
+	plugin.Serve(g)
 }
