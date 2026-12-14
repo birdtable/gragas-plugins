@@ -25,7 +25,7 @@ jobs:
   nightly:
     uses: birdtable/ci/.github/workflows/go-nightly.yml@3e5a7498f5536c553a5ced7e21d2e8b62375ef73 # main
     with:
-      modules: '["gate/hooks", "gate/installs", "gate/taskfile", "gate/workflows", "plugins/ast-grep", "plugins/conftest", "plugins/dependency-cruiser", "plugins/eslint", "plugins/gitleaks", "plugins/golangci-lint", "plugins/tsc"]'
+      modules: '["gate/hooks", "gate/installs", "gate/taskfile", "gate/workflows", "plugins/ast-grep", "plugins/conftest", "plugins/dependency-cruiser", "plugins/eslint", "plugins/gitleaks", "plugins/go-vet", "plugins/golangci-lint", "plugins/tsc"]'
       prepare: gate/ci-prepare.sh
       # The gate's tests read the history: the secrets range and the ledger.
       fetch-depth: 0
