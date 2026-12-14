@@ -324,6 +324,31 @@ func check(fsys fs.FS, floating []string, peerWaived map[string]string, today ti
 			bad = append(bad, words(a, name, install, table, used, peerWaived)...)
 		}
 	}
+	// A plugin with no bundle yet still has its adapter in the tree, and the adapter's packages hold rows: a row
+	// waits for the bundle that installs it, and until then the adapter does.
+	adapters, err := fs.Glob(fsys, "plugins/*/adapter.yaml")
+	if err != nil {
+		return append(bad, fmt.Sprintf("plugins/*/adapter.yaml: %v", err))
+	}
+	for _, a := range adapters {
+		name := path.Base(path.Dir(a))
+		if _, bundled := newest[name]; bundled {
+			continue
+		}
+		b, err := fs.ReadFile(fsys, a)
+		if err != nil {
+			bad = append(bad, fmt.Sprintf("%s: %v", a, err))
+			continue
+		}
+		install, err := adapterInstallOf(b)
+		if err != nil {
+			bad = append(bad, fmt.Sprintf("%s: %v", a, err))
+			continue
+		}
+		if len(install) > 0 {
+			bad = append(bad, words(a, name, install, table, used, peerWaived)...)
+		}
+	}
 	for i, r := range table {
 		if !used[i] {
 			bad = append(bad, fmt.Sprintf("plugins/installs.yaml: row %d (%s %s@%s) is installed by no bundle and no adapter: drop it", i+1, r.Plugin, r.Package, r.Version))
