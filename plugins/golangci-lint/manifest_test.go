@@ -70,7 +70,7 @@ func TestManifestIsTheSchemasShape(t *testing.T) {
 			t.Errorf("manifest.json has the key %s, which the manifest schema does not know", k)
 		}
 	}
-	if m["tool"] != "golangci-lint" || !slices.Equal(toStrings(m["provides"]), []string{"plan", "entries", "findings", "rank", "preset"}) {
+	if m["tool"] != "golangci-lint" || !slices.Equal(toStrings(m["provides"]), []string{"plan", "entries", "findings", "rank", "preset", "merge"}) {
 		t.Errorf("tool or provides: %v %v", m["tool"], m["provides"])
 	}
 }

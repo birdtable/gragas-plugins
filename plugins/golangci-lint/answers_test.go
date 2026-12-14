@@ -30,6 +30,10 @@ func TestGolangciLintAnswers(t *testing.T) {
 			Inputs []string `json:"inputs"`
 			Mark   bool     `json:"mark"`
 		} `json:"preset"`
+		Merge struct {
+			Project string `json:"project"`
+			File    string `json:"file"`
+		} `json:"merge"`
 		Wiring struct {
 			Install []string `json:"install"`
 		} `json:"wiring"`
@@ -45,6 +49,9 @@ func TestGolangciLintAnswers(t *testing.T) {
 	}
 	if m.Setting.File != "golangci.json" || !reflect.DeepEqual(m.Setting.Argv, []string{"run", "--config", "{file}"}) {
 		t.Errorf("setting is %v, want run --config {file} over golangci.json", m.Setting)
+	}
+	if m.Merge.Project != "project.json" || m.Merge.File != "golangci.json" {
+		t.Errorf("merge is %v, want the project's project.json merged into golangci.json", m.Merge)
 	}
 	if m.Preset.Path != "golangci.json" || len(m.Preset.Inputs) != 0 || m.Preset.Mark {
 		t.Errorf("preset is %v, want golangci.json with no input and no mark", m.Preset)
