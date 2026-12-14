@@ -1,0 +1,38 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "1.27.5",
+    "scratch": "/scratch",
+    "config": [],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "read",
+        "files": [
+          {
+            "path": "tools/go.mod",
+            "data": {
+              "text": "module example.test/tools\n\ngo 1.27\n\ntool example.test/analyzers/cmd/vetlint\n"
+            }
+          },
+          {
+            "path": "tools/go.sum",
+            "data": {
+              "text": "example.test/analyzers v1.2.3 h1:abc=\n"
+            }
+          }
+        ]
+      }
+    ],
+    "for": "run",
+    "target": "source",
+    "round": 1,
+    "fixtures": [
+      "a/a.go",
+      "a/clean.go"
+    ]
+  }
+}
