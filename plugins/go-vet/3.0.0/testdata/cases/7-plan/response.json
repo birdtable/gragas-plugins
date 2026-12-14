@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "go tool -n did not print the installed build: go: no such tool",
+    "path": "/body/have"
+  }
+}

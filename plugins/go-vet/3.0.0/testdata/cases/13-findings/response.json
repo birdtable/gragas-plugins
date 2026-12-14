@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "go vet did not finish: vet: cannot load",
+    "findings": []
+  }
+}

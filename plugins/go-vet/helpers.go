@@ -1,0 +1,74 @@
+package main
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/birdtable/gragas-plugin-sdk/scratch"
+)
+
+// stripComments drops the `# <package>` lines go vet prints between the objects of its report.
+func stripComments(s string) string {
+	var b strings.Builder
+	for _, l := range strings.SplitAfter(s, "\n") {
+		if !strings.HasPrefix(l, "#") {
+			b.WriteString(l)
+		}
+	}
+	return b.String()
+}
+
+func firstLine(s string) string {
+	line, _, _ := strings.Cut(s, "\n")
+	return line
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+// position splits a posn of the report, file:line:column with the file in the scratch folder, into the project's path,
+// the line and the column. A posn that does not read has line 0 and keeps its text as the path.
+func position(posn, dir string) (string, int, int) {
+	rest, col, ok := cutLast(posn)
+	if !ok {
+		return scratch.Path(posn, dir), 0, 0
+	}
+	file, line, ok := cutLast(rest)
+	if !ok {
+		return scratch.Path(rest, dir), col, 0
+	}
+	return scratch.Path(file, dir), line, col
+}
+
+// cutLast cuts the number after the last colon of s.
+func cutLast(s string) (string, int, bool) {
+	i := strings.LastIndexByte(s, ':')
+	if i < 0 {
+		return s, 0, false
+	}
+	n, err := strconv.Atoi(s[i+1:])
+	if err != nil || n < 0 {
+		return s, 0, false
+	}
+	return s[:i], n, true
+}
+
+// isMajor is whether s is a major version path element: v2, v10.
+func isMajor(s string) bool {
+	if len(s) < 2 || s[0] != 'v' {
+		return false
+	}
+	for _, c := range s[1:] {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
