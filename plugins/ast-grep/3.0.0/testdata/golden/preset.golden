@@ -1,0 +1,15 @@
+# gragas:preset
+---
+id: no-console-log
+rule:
+  pattern: "console.log($A)"
+language: JavaScript
+message: console.log is left in
+severity: warning
+---
+id: no-eval
+rule:
+  pattern: "eval($A)"
+language: JavaScript
+message: eval is called
+severity: error
