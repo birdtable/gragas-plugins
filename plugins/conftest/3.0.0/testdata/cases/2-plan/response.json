@@ -1,0 +1,11 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "read",
+        "glob": "policy/**/*.rego"
+      }
+    ],
+    "final": true
+  }
+}
