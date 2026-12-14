@@ -5,16 +5,15 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 )
 
 // The eslint 3.0.0 peerWaived entries end when eslint-plugin-react declares eslint 10 in its peer range: from then
 // a release of it installs under eslint 10 with no --legacy-peer-deps, and the waiver is dropped for the next eslint
-// bundle. TestTheEslintPeerWaiverHasNotEnded reads the registry on the nightly and is red from that release on.
+// bundle. Everything here runs offline on every runner. The live registry read is TestTheEslintPeerWaiverHasNotEnded
+// in peerwaiver_live_test.go, under the live build tag, and is red from that release on.
 
 // ver is a release, major.minor.patch. A comparator is read as the interval [lo, hi) of releases it admits; a release
 // is admitted by a ||-alternative when it lies in the intersection of its comparators' intervals.
@@ -266,9 +265,6 @@ func TestAdmitsMajorReadsThePeerRanges(t *testing.T) {
 	}
 }
 
-// registryBase is where the registry is read; a test serves its own.
-const registryBase = "https://registry.npmjs.org"
-
 // latestEslintPeer reads the newest eslint-plugin-react from the registry at base: its version, its eslint peer range,
 // and whether that range admits eslint 10.
 func latestEslintPeer(client *http.Client, base string) (version, rng string, admits10 bool, err error) {
@@ -276,7 +272,11 @@ func latestEslintPeer(client *http.Client, base string) (version, rng string, ad
 	if err != nil {
 		return "", "", false, fmt.Errorf("the registry could not be read: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		if cerr := resp.Body.Close(); cerr != nil && err == nil {
+			err = fmt.Errorf("the registry's answer could not be closed: %w", cerr)
+		}
+	}()
 	if resp.StatusCode != http.StatusOK {
 		return "", "", false, fmt.Errorf("the registry answered %s", resp.Status)
 	}
@@ -315,28 +315,14 @@ func TestTheEndConditionReadsTheRegistryAnswer(t *testing.T) {
 				http.NotFound(w, r)
 				return
 			}
-			fmt.Fprintf(w, `{"version":"9.9.9","peerDependencies":{"eslint":%q}}`, c.peer)
+			if _, err := fmt.Fprintf(w, `{"version":"9.9.9","peerDependencies":{"eslint":%q}}`, c.peer); err != nil {
+				t.Errorf("registry serving %q: the answer could not be written: %v", c.peer, err)
+			}
 		}))
 		_, _, got, err := latestEslintPeer(srv.Client(), srv.URL)
 		srv.Close()
 		if err != nil || got != c.want {
 			t.Errorf("registry serving %q: ended = %v, %v; want %v", c.peer, got, err, c.want)
 		}
-	}
-}
-
-// TestTheEslintPeerWaiverHasNotEnded is the end condition of the eslint 3.0.0 peerWaived entries. It reads the
-// registry, so it runs only on the nightly (GITHUB_EVENT_NAME schedule or workflow_dispatch) and is skipped on a push,
-// where the gate holds no network; on the nightly it is red when the newest eslint-plugin-react admits eslint 10.
-func TestTheEslintPeerWaiverHasNotEnded(t *testing.T) {
-	if ev := os.Getenv("GITHUB_EVENT_NAME"); ev != "schedule" && ev != "workflow_dispatch" {
-		t.Skip("reads the npm registry: runs on the nightly only")
-	}
-	version, rng, ended, err := latestEslintPeer(&http.Client{Timeout: 30 * time.Second}, registryBase)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ended {
-		t.Errorf("eslint-plugin-react %s declares eslint 10 in its peer range (%q): drop the eslint 3.0.0 entries of peerWaived for the next eslint bundle", version, rng)
 	}
 }
