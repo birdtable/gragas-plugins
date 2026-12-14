@@ -157,8 +157,8 @@ digest_of() {
   # The lock alone: `plugin list` would read the caller's approvals record too, and a record a newer
   # gragas wrote is one the pinned gragas refuses, so the release would hang on who runs it.
   [ -f "$root/plugins/lock.json" ] || red "the pinned gragas wrote no lock for $bundle"
-  # The lock is one JSON document (contract 3) that the pinned gragas wrote; the digest is the one value read from it.
-  locked="$(grep -o -E '"digest"[[:space:]]*:[[:space:]]*"sha256:[0-9a-f]{64}"' "$root/plugins/lock.json" | sed -E 's/.*"(sha256:[0-9a-f]{64})"$/\1/')"
+  # The lock is one JSON document (contract 3) that the pinned gragas wrote; jq reads the one digest from it.
+  locked="$(jq -r '.. | .digest? // empty' "$root/plugins/lock.json")"
   [ -n "$locked" ] && [ "$(printf '%s\n' "$locked" | wc -l | tr -d ' ')" = 1 ] ||
     red "the lock the pinned gragas wrote for $bundle does not hold one digest"
   printf '%s\n' "$locked"
