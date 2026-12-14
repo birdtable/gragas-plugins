@@ -5,10 +5,112 @@
 # a row no install names is refused. A go install names its module at an exact tag, which go's checksum database
 # holds, and has no row here.
 #
-# The one go get -tool read is exactly go get -tool {source}@v{version}: both words are filled from the project's own pin at
-# an exact tag, so it has no row, and a literal module, a dist-tag or branch, or an extra word is refused.
-#
 # released is the date the registry gives for the version (npm view <package> time), and clear is that date and
 # the 7 days. A row is added only when its clear date has passed. A new release is a new row in the same PR as the
 # new bundle that installs it, since a released bundle never changes.
-packages: []
+packages:
+  - plugin: ast-grep
+    package: "@ast-grep/cli"
+    version: 0.51.0
+    released: "2026-10-15"
+    clear: "2026-10-22"
+    licence: MIT
+    source: https://www.npmjs.com/package/@ast-grep/cli/v/0.51.0
+  - plugin: dependency-cruiser
+    package: dependency-cruiser
+    version: 18.9.0
+    released: "2026-11-22"
+    clear: "2026-11-29"
+    licence: MIT
+    source: https://www.npmjs.com/package/dependency-cruiser/v/18.9.0
+  - plugin: eslint
+    package: eslint
+    version: 10.16.0
+    released: "2026-11-27"
+    clear: "2026-12-04"
+    licence: MIT
+    source: https://www.npmjs.com/package/eslint/v/10.16.0
+  - plugin: eslint
+    package: "@eslint/js"
+    version: 10.0.1
+    released: "2026-02-06"
+    clear: "2026-02-13"
+    licence: MIT
+    source: https://www.npmjs.com/package/@eslint/js/v/10.0.1
+  - plugin: eslint
+    package: typescript-eslint
+    version: 8.74.0
+    released: "2026-11-23"
+    clear: "2026-11-30"
+    licence: MIT
+    source: https://www.npmjs.com/package/typescript-eslint/v/8.74.0
+  - plugin: eslint
+    package: typescript
+    version: 6.0.3
+    released: "2026-04-16"
+    clear: "2026-04-23"
+    licence: Apache-2.0
+    source: https://www.npmjs.com/package/typescript/v/6.0.3
+  - plugin: eslint
+    package: eslint-plugin-jsx-a11y-x
+    version: 0.2.1
+    released: "2026-12-02"
+    clear: "2026-12-09"
+    licence: MIT
+    source: https://www.npmjs.com/package/eslint-plugin-jsx-a11y-x/v/0.2.1
+  - plugin: eslint
+    package: eslint-plugin-zod
+    version: 5.4.0
+    released: "2026-11-26"
+    clear: "2026-12-03"
+    licence: MIT
+    source: https://www.npmjs.com/package/eslint-plugin-zod/v/5.4.0
+  - plugin: eslint
+    package: eslint-plugin-react
+    version: 7.37.5
+    released: "2025-04-03"
+    clear: "2025-04-10"
+    licence: MIT
+    source: https://www.npmjs.com/package/eslint-plugin-react/v/7.37.5
+  - plugin: eslint
+    package: "@tanstack/eslint-plugin-query"
+    version: 5.108.6
+    released: "2026-12-06"
+    clear: "2026-12-13"
+    licence: MIT
+    source: https://www.npmjs.com/package/@tanstack/eslint-plugin-query/v/5.108.6
+  - plugin: eslint
+    package: eslint-plugin-react-hooks
+    version: 7.1.1
+    released: "2026-04-17"
+    clear: "2026-04-24"
+    licence: MIT
+    source: https://www.npmjs.com/package/eslint-plugin-react-hooks/v/7.1.1
+  - plugin: eslint
+    package: "@eslint-community/eslint-plugin-eslint-comments"
+    version: 4.8.1
+    released: "2026-09-12"
+    clear: "2026-09-19"
+    licence: MIT
+    source: https://www.npmjs.com/package/@eslint-community/eslint-plugin-eslint-comments/v/4.8.1
+  - plugin: eslint
+    package: eslint-plugin-react-you-might-not-need-an-effect
+    version: 1.4.0
+    released: "2026-12-03"
+    clear: "2026-12-10"
+    licence: MIT
+    source: https://www.npmjs.com/package/eslint-plugin-react-you-might-not-need-an-effect/v/1.4.0
+  - plugin: eslint
+    package: eslint-plugin-import-x
+    version: 4.19.0
+    released: "2026-12-04"
+    clear: "2026-12-11"
+    licence: MIT
+    source: https://www.npmjs.com/package/eslint-plugin-import-x/v/4.19.0
+  - plugin: tsc
+    package: typescript
+    version: 6.0.3
+    released: "2026-04-16"
+    clear: "2026-04-23"
+    licence: Apache-2.0
+    source: https://www.npmjs.com/package/typescript/v/6.0.3

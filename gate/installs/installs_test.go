@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -265,10 +264,6 @@ func check(fsys fs.FS, floating []string, peerWaived map[string]string, today ti
 	if err != nil {
 		return append(bad, fmt.Sprintf("plugins/*/*/manifest.json: %v", err))
 	}
-	if len(manifests) == 0 {
-		// No bundle yet: no install is held to a row, and a row waits for the bundle that installs it.
-		return bad
-	}
 	newest := map[string]string{}
 	installs := map[string][]string{}
 	for _, m := range manifests {
@@ -307,12 +302,13 @@ func check(fsys fs.FS, floating []string, peerWaived map[string]string, today ti
 			bad = append(bad, fmt.Sprintf("floating names %s, which RELEASES does not: only a released bundle stays as released", key))
 		}
 	}
-	for name, version := range newest {
-		a := "plugins/" + name + "/adapter.yaml"
+	adapters, err := fs.Glob(fsys, "plugins/*/adapter.yaml")
+	if err != nil {
+		return append(bad, fmt.Sprintf("plugins/*/adapter.yaml: %v", err))
+	}
+	for _, a := range adapters {
+		name := path.Base(path.Dir(a))
 		b, err := fs.ReadFile(fsys, a)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue // a plugin written on the SDK's plugin package, with no adapter to embed
-		}
 		if err != nil {
 			bad = append(bad, fmt.Sprintf("%s: %v", a, err))
 			continue
@@ -322,7 +318,7 @@ func check(fsys fs.FS, floating []string, peerWaived map[string]string, today ti
 			bad = append(bad, fmt.Sprintf("%s: %v", a, err))
 			continue
 		}
-		if !reflect.DeepEqual(install, installs[name+"/"+version]) {
+		if version, ok := newest[name]; ok && !reflect.DeepEqual(install, installs[name+"/"+version]) {
 			bad = append(bad, fmt.Sprintf("%s: the embedded adapter installs %q, and its newest bundle, %s, %q", a, install, version, installs[name+"/"+version]))
 			continue
 		}
@@ -389,9 +385,9 @@ func TestTheCleanTreePasses(t *testing.T) {
 	}
 }
 
-// TestATreeWithNoBundleYetPasses: with no bundle in the tree no install is held to a row, so a register row waits for the
-// bundle that installs it; the gate's plugins member is what refuses a plugin that RELEASES names and that holds no bundle.
-func TestATreeWithNoBundleYetPasses(t *testing.T) {
+// TestATreeWithNoBundleHoldsItsAdaptersAndRows: with no bundle in the tree each adapter's install is still held to
+// its rows, and a row nothing names is refused, so main's rows hold in a tree that has no bundle yet.
+func TestATreeWithNoBundleHoldsItsAdaptersAndRows(t *testing.T) {
 	tree := clean()
 	for k := range tree {
 		if strings.HasSuffix(k, "/manifest.json") {
@@ -399,7 +395,27 @@ func TestATreeWithNoBundleYetPasses(t *testing.T) {
 		}
 	}
 	if bad := check(tree, nil, nil, cleanToday); len(bad) > 0 {
-		t.Fatalf("a tree with no bundle yet is refused:\n%s", strings.Join(bad, "\n"))
+		t.Fatalf("a tree with no bundle, its adapters and their rows is refused:\n%s", strings.Join(bad, "\n"))
+	}
+	missing := clean()
+	for k := range missing {
+		if strings.HasSuffix(k, "/manifest.json") {
+			delete(missing, k)
+		}
+	}
+	missing["plugins/installs.yaml"] = &fstest.MapFile{Data: []byte("packages:\n  - {plugin: eslint, package: eslint, version: 10.16.0, released: \"2026-11-27\", clear: \"2026-12-04\", licence: MIT, source: \"https://www.npmjs.com/package/eslint/v/10.16.0\"}\n")}
+	if bad := check(missing, nil, nil, cleanToday); !strings.Contains(strings.Join(bad, "\n"), "has no row of plugin eslint") {
+		t.Fatalf("an adapter package with no row, with no bundle, is not refused: %v", bad)
+	}
+	extra := clean()
+	for k := range extra {
+		if strings.HasSuffix(k, "/manifest.json") {
+			delete(extra, k)
+		}
+	}
+	delete(extra, "plugins/eslint/adapter.yaml")
+	if bad := check(extra, nil, nil, cleanToday); !strings.Contains(strings.Join(bad, "\n"), "is installed by no bundle and no adapter") {
+		t.Fatalf("a row no adapter and no bundle names is not refused: %v", bad)
 	}
 }
 
