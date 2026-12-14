@@ -1,19 +1,14 @@
 package main
 
 import (
-	"os"
-	"strings"
+	"reflect"
 	"testing"
 )
 
 // TestWaiveComment holds the suppression comment gragas waive prints for eslint: the tool's own form, citing the waiver.
 func TestWaiveComment(t *testing.T) {
-	data, err := os.ReadFile("2.0.1/plugin.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	const want = "  comment: \"// eslint-disable-next-line {entry} -- gragas waiver {waiver}\"\n"
-	if !strings.Contains(string(data), "\nwaive:\n"+want) {
-		t.Fatalf("plugin.yaml does not hold the waive comment %q", want)
+	want := map[string]any{"comment": "// eslint-disable-next-line {entry} -- gragas waiver {waiver}"}
+	if got := manifest(t)["waive"]; !reflect.DeepEqual(got, want) {
+		t.Fatalf("manifest.json's waive is %v, want %v", got, want)
 	}
 }

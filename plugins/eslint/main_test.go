@@ -14,7 +14,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
-const bundle = "2.0.1"
+const bundle = "3.0.0"
 
 // answer is what the plugin says to one request: the same ServeIO the wasm module runs on its stdin and stdout.
 func answer(t *testing.T, request []byte) []byte {
@@ -84,13 +84,9 @@ func TestManifestDigest(t *testing.T) {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(wasm)
-	want := "wasm: sha256:" + hex.EncodeToString(sum[:])
-	man, err := os.ReadFile(filepath.Join(bundle, "plugin.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(man), "\n"+want+"\n") {
-		t.Fatalf("plugin.yaml does not carry %q: rebuild plugin.wasm (see README.md) and write its digest", want)
+	want := "sha256:" + hex.EncodeToString(sum[:])
+	if got := manifest(t)["wasm"]; got != want {
+		t.Fatalf("manifest.json carries %v, not %q: rebuild plugin.wasm (see README.md) and write its digest", got, want)
 	}
 }
 
@@ -127,62 +123,53 @@ func TestPresetGolden(t *testing.T) {
 	}
 }
 
-// declaresConfigLoadsCode is whether a manifest's text carries the top-level key config_loads_code with the value true,
-// the declaration the engine reads to run every config of the tool at the sandboxed level.
-func declaresConfigLoadsCode(manifest string) bool {
-	for _, line := range strings.Split(manifest, "\n") {
-		if line == "config_loads_code: true" {
-			return true
-		}
-	}
-	return false
-}
-
-// TestManifestDeclaresConfigLoadsCode: an ESLint config is code (a flat config is a JS module, and a plugin it names
-// runs), so the manifest says so and the engine reads every config of the tool sandboxed. Two plants run the same check
-// over a manifest without the line and over one that says false, and both must fail it.
-func TestManifestDeclaresConfigLoadsCode(t *testing.T) {
-	man, err := os.ReadFile(filepath.Join(bundle, "plugin.yaml"))
+// manifest is the manifest.json of the bundle, read as JSON.
+func manifest(t *testing.T) map[string]any {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !declaresConfigLoadsCode(string(man)) {
-		t.Fatalf("plugin.yaml does not declare config_loads_code: true")
+	var m map[string]any
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatalf("manifest.json is not JSON: %v", err)
 	}
-	var without []string
-	for _, line := range strings.Split(string(man), "\n") {
-		if !strings.HasPrefix(line, "config_loads_code") {
-			without = append(without, line)
-		}
+	return m
+}
+
+// TestManifestDeclaresConfigLoadsCode: an ESLint config is code (a flat config is a JS module, and a plugin it names
+// runs), so the manifest says so and the engine reads every config of the tool sandboxed. A manifest without the
+// member, and one that says false, must each fail the check.
+func TestManifestDeclaresConfigLoadsCode(t *testing.T) {
+	declares := func(m map[string]any) bool { return m["config_loads_code"] == true }
+	m := manifest(t)
+	if !declares(m) {
+		t.Fatalf("manifest.json does not declare config_loads_code: true")
 	}
-	if declaresConfigLoadsCode(strings.Join(without, "\n")) {
-		t.Fatalf("the check passes a manifest that does not declare config_loads_code")
-	}
-	if declaresConfigLoadsCode(strings.Replace(string(man), "config_loads_code: true", "config_loads_code: false", 1)) {
+	m["config_loads_code"] = false
+	if declares(m) {
 		t.Fatalf("the check passes a manifest that declares config_loads_code: false")
+	}
+	delete(m, "config_loads_code")
+	if declares(m) {
+		t.Fatalf("the check passes a manifest that does not declare config_loads_code")
 	}
 }
 
 // TestManifestNeedsOffEntries: ESLint's off word is 0 and its preset writes a rule switched off as an entry with
-// no severity (the SDK's off-entries feature, v0.6.0), so the manifest needs the feature and an engine without it
-// refuses the plugin at open. A plant with the line removed must fail the check.
+// no severity (the SDK's off-entries feature), so the manifest needs the feature and an engine without it
+// refuses the plugin at open. A plant with the need removed must fail the check.
 func TestManifestNeedsOffEntries(t *testing.T) {
-	man, err := os.ReadFile(filepath.Join(bundle, "plugin.yaml"))
-	if err != nil {
-		t.Fatal(err)
+	needs := func(m map[string]any) bool {
+		list, _ := m["needs"].([]any)
+		return len(list) == 1 && list[0] == "off-entries"
 	}
-	has := func(text string) bool {
-		for _, line := range strings.Split(text, "\n") {
-			if line == "needs: [off-entries]" {
-				return true
-			}
-		}
-		return false
+	m := manifest(t)
+	if !needs(m) {
+		t.Fatalf("manifest.json does not need off-entries")
 	}
-	if !has(string(man)) {
-		t.Fatalf("plugin.yaml does not need off-entries")
-	}
-	if has(strings.Replace(string(man), "needs: [off-entries]", "needs: []", 1)) {
+	m["needs"] = []any{}
+	if needs(m) {
 		t.Fatalf("the check passes a manifest that needs nothing")
 	}
 }
