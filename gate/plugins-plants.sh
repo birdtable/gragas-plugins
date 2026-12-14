@@ -28,7 +28,7 @@
 # the bundle folder itself, symlinked-source a module's main.go, symlinked-plugin the plugin folder, and
 # symlinked-plugins the plugins folder. Each holds the clean control's source and bundle, so it is red on the
 # link alone, in the one walk the member makes over plugins/ before it reads anything.
-# A plant with a `red` file is run as a push to a red/ branch runs the member (PLUGINS_RED=1, the Taskfile's
+# A plant with a `red` file is run as a hand run on a red/ branch runs the member (PLUGINS_RED=1, the Taskfile's
 # plugins-red); every other plant is run as the PR's checks, the drain and the landing run it. The new-bundle plants
 # hold one bundle no RELEASES line names, with no case and no recording: new-bundle-hard is red at C18 without the
 # switch and new-bundle-red passes with it; recordless-bundle-red holds a case and no recording, and passes the same
