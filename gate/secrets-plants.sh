@@ -103,10 +103,10 @@ w_plant() { key k.txt; }
 w_clean() { echo "a clean file" > k.txt; }
 w_root_config() { put .gitleaks.toml 'title = "none"'; key k.txt; }
 w_ignore() { put .gitleaksignore 'k.txt:private-key:1'; key k.txt; }
-# The control and the lowercase value at another path are the recorded entries list itself: gitleaks reads its
+# The control and the lowercase value at another path are an entries list of the golangci-lint plugin: gitleaks reads its
 # linter names as a generic-api-key only in the list's context, and only the allow-list lets it through at its path.
-real="$here/plugins/golangci-lint/2.0.0/testdata/cases/1-entries/response.json"
-w_control() { mkdir -p "$cases" && cp "$real" "$cases/response.json"; }
+# The list is written here, from the two names the allow-list's comment cites, so it needs no bundle in the tree.
+w_control() { put "$cases/response.json" '{"ok":{"entries":[{"key":"embeddedstruct''fieldcheck","on":false},{"key":"gocheckcompiler''directives","on":false}]}}'; }
 # The name is spelled in two parts, so this file holds no value of its own that gitleaks would read.
 v5=exhaustruct'_v5'
 w_exhaust() { put "$cases/response.json" "{\"key\":\"$v5\"}"; }
@@ -114,7 +114,7 @@ w_exhaust_elsewhere() { put "$other/response.json" "{\"key\":\"$v5\"}"; }
 # The next bundle's own case: the allow-list names each bundle's path.
 w_exhaust_next() { put plugins/golangci-lint/1.0.0/testdata/cases/1-entries/response.json "{\"key\":\"$v5\"}"; }
 w_mixed() { put "$cases/response.json" '{"key":"Xk9vQ2mZpL''4nR8tYw3bH"}'; }
-w_elsewhere() { mkdir -p docs && cp "$real" docs/response.json; }
+w_elsewhere() { put docs/response.json '{"ok":{"entries":[{"key":"embeddedstruct''fieldcheck","on":false},{"key":"gocheckcompiler''directives","on":false}]}}'; }
 w_other_rule() { key "$cases/response.json"; }
 w_digit() { put "$cases/response.json" '{"key":"xkqzvbnmlh''gfdsapwrt7"}'; }
 
