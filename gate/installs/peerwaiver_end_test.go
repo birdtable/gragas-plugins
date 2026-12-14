@@ -16,9 +16,11 @@ import (
 // a release of it installs under eslint 10 with no --legacy-peer-deps, and the waiver is dropped for the next eslint
 // bundle. TestTheEslintPeerWaiverHasNotEnded reads the registry on the nightly and is red from that release on.
 
-// ver is a release, major.minor.patch. A comparator is read as the interval [lo, hi) of releases it admits; a release
-// is admitted by a ||-alternative when it lies in the intersection of its comparators' intervals.
-type ver [3]int
+// ver is a point in npm's order of versions: major, minor, patch, and last 1 for the release itself or 0 for the
+// prereleases of that core, which sort below it (all the prereleases of one core are one point here). A comparator is
+// read as the interval [lo, hi) of points it admits. npm's rule for a prerelease holds: it satisfies a range only
+// through a comparator of the same ||-alternative that names a prerelease of the same major.minor.patch.
+type ver [4]int
 
 func (a ver) less(b ver) bool {
 	for i := range a {
@@ -43,23 +45,34 @@ func minVer(a, b ver) ver {
 	return a
 }
 
-// top is past every release.
-var top = ver{1 << 30, 0, 0}
+// top is past every version.
+var top = ver{1 << 30, 0, 0, 0}
 
-// partial is a version of one to three numbers; n counts the numbers given before the first x, X or *.
+// succ is the point after v: after a release, the prereleases of the next patch; after the prereleases of a core,
+// its release.
+func succ(v ver) ver {
+	if v[3] == 0 {
+		return ver{v[0], v[1], v[2], 1}
+	}
+	return ver{v[0], v[1], v[2] + 1, 0}
+}
+
+// partial is a version of one to three numbers; n counts the numbers given before the first x, X or *, and pre is
+// whether a full version carries a prerelease tail. v is the core, zero for what is not given, with 1 as its last.
 type partial struct {
-	v ver
-	n int
+	v   ver
+	n   int
+	pre bool
 }
 
 func parsePartial(s string) (partial, error) {
 	s = strings.TrimPrefix(strings.TrimSpace(s), "v")
-	var p partial
+	p := partial{v: ver{0, 0, 0, 1}}
 	if s == "" || s == "*" || s == "x" || s == "X" {
 		return p, nil
 	}
-	// a prerelease or build tail (10.0.0-rc.1, which holds a dot) is dropped: a range is compared on the version core
-	s, _, _ = strings.Cut(s, "-")
+	// a prerelease tail (10.0.0-rc.1, which holds a dot) or a build tail is cut before the numbers are read
+	s, _, hasPre := strings.Cut(s, "-")
 	s, _, _ = strings.Cut(s, "+")
 	parts := strings.Split(s, ".")
 	if len(parts) > 3 {
@@ -76,32 +89,46 @@ func parsePartial(s string) (partial, error) {
 		p.v[i] = n
 		p.n = i + 1
 	}
+	p.pre = hasPre && p.n == 3
 	return p, nil
 }
 
-// next is the first release past everything the partial names: 10 -> 11.0.0, 10.2 -> 10.3.0, 10.2.3 -> 10.2.4;
-// the empty partial names every release and has no next.
-func (p partial) next() ver {
+// point is the version the partial names, the lowest it can be: the release, or the prereleases when it has a tail.
+func (p partial) point() ver {
+	if p.pre {
+		p.v[3] = 0
+	}
+	return p.v
+}
+
+// bump is the first core past everything the partial names (10 -> 11.0.0, 10.2 -> 10.3.0, 10.2.3 -> 10.2.4), as the
+// point k of it; the empty partial names every version and has none.
+func (p partial) bump(k int) ver {
 	if p.n == 0 {
 		return top
 	}
-	n := p.v
-	n[p.n-1]++
+	b := p.v
+	b[p.n-1]++
 	for i := p.n; i < 3; i++ {
-		n[i] = 0
+		b[i] = 0
 	}
-	return n
+	b[3] = k
+	return b
 }
 
-// span is [lo, hi): the releases a comparator admits.
-type span struct{ lo, hi ver }
+// span is [lo, hi), with the core of a prerelease the comparator names, if it names one.
+type span struct {
+	lo, hi ver
+	pre    bool
+	core   ver
+}
 
-var every = span{ver{}, top}
+func every() span { return span{hi: top} }
 
-// caret keeps the leftmost nonzero number given; with every given number zero it keeps all but the last.
-func caret(p partial) span {
+// caretHi is the end of a caret: the leftmost nonzero number given is bumped, or the last given when all are zero.
+func caretHi(p partial) ver {
 	if p.n == 0 {
-		return every
+		return top
 	}
 	at := p.n - 1
 	for i := 0; i < p.n; i++ {
@@ -115,53 +142,74 @@ func caret(p partial) span {
 	for i := at + 1; i < 3; i++ {
 		hi[i] = 0
 	}
-	return span{p.v, hi}
+	hi[3] = 0
+	return hi
 }
 
-func tilde(p partial) span {
+func tildeHi(p partial) ver {
 	switch p.n {
 	case 0:
-		return every
+		return top
 	case 1:
-		return span{p.v, ver{p.v[0] + 1, 0, 0}}
+		return ver{p.v[0] + 1, 0, 0, 0}
 	}
-	return span{p.v, ver{p.v[0], p.v[1] + 1, 0}}
+	return ver{p.v[0], p.v[1] + 1, 0, 0}
 }
 
 func comparator(w string) (span, error) {
-	for _, op := range []string{">=", "<=", ">", "<", "^", "~", "="} {
-		if !strings.HasPrefix(w, op) {
-			continue
+	op := ""
+	for _, o := range []string{">=", "<=", ">", "<", "^", "~", "="} {
+		if strings.HasPrefix(w, o) {
+			op, w = o, strings.TrimPrefix(w, o)
+			break
 		}
-		p, err := parsePartial(strings.TrimPrefix(w, op))
-		if err != nil {
-			return every, err
-		}
-		switch op {
-		case ">=":
-			return span{p.v, top}, nil
-		case ">":
-			return span{p.next(), top}, nil
-		case "<":
-			return span{ver{}, p.v}, nil
-		case "<=":
-			return span{ver{}, p.next()}, nil
-		case "^":
-			return caret(p), nil
-		case "~":
-			return tilde(p), nil
-		}
-		return span{p.v, p.next()}, nil
 	}
 	p, err := parsePartial(w)
 	if err != nil {
-		return every, err
+		return every(), err
 	}
-	return span{p.v, p.next()}, nil
+	s := span{hi: top, pre: p.pre, core: ver{p.v[0], p.v[1], p.v[2], 0}}
+	full := p.n == 3
+	switch op {
+	case ">=":
+		s.lo = p.point()
+	case ">":
+		switch {
+		case p.pre:
+			// the other prereleases of the core, and its release, are greater
+			s.lo = p.point()
+		case full:
+			s.lo = succ(p.point())
+		default:
+			s.lo = p.bump(1)
+		}
+	case "<":
+		s.hi = p.point()
+	case "<=":
+		switch {
+		case p.pre, full:
+			s.hi = succ(p.point())
+		default:
+			s.hi = p.bump(1)
+		}
+	case "^":
+		s.lo, s.hi = p.point(), caretHi(p)
+	case "~":
+		s.lo, s.hi = p.point(), tildeHi(p)
+	default:
+		s.lo = p.point()
+		switch {
+		case p.pre, full:
+			s.hi = succ(p.point())
+		default:
+			s.hi = p.bump(0)
+		}
+	}
+	return s, nil
 }
 
-// admits reports whether a peer range, as npm writes it, admits some release in [lo, hi). A word it does not read
-// is an error, so a new range shape is never taken for one that excludes the releases.
+// admits reports whether a peer range, as npm writes it, admits some version in [lo, hi). A word it does not read
+// is an error, so a new range shape is never taken for one that excludes the versions.
 func admits(rng string, lo, hi ver) (bool, error) {
 	for _, alt := range strings.Split(rng, "||") {
 		words := strings.Fields(alt)
@@ -175,7 +223,8 @@ func admits(rng string, lo, hi ver) (bool, error) {
 			joined = append(joined, words[i])
 		}
 		words = joined
-		sp := every
+		sp := every()
+		var cores []ver
 		if len(words) == 3 && words[1] == "-" {
 			a, err := parsePartial(words[0])
 			if err != nil {
@@ -185,18 +234,44 @@ func admits(rng string, lo, hi ver) (bool, error) {
 			if err != nil {
 				return false, err
 			}
-			sp = span{a.v, b.next()}
+			sp.lo = a.point()
+			switch {
+			case b.pre, b.n == 3:
+				sp.hi = succ(b.point())
+			default:
+				sp.hi = b.bump(0)
+			}
+			for _, x := range []partial{a, b} {
+				if x.pre {
+					cores = append(cores, ver{x.v[0], x.v[1], x.v[2], 0})
+				}
+			}
 		} else {
 			for _, w := range words {
 				c, err := comparator(w)
 				if err != nil {
 					return false, err
 				}
-				sp = span{maxVer(sp.lo, c.lo), minVer(sp.hi, c.hi)}
+				sp.lo, sp.hi = maxVer(sp.lo, c.lo), minVer(sp.hi, c.hi)
+				if c.pre {
+					cores = append(cores, c.core)
+				}
 			}
 		}
-		if maxVer(sp.lo, lo).less(minVer(sp.hi, hi)) {
+		l, h := maxVer(sp.lo, lo), minVer(sp.hi, hi)
+		if !l.less(h) {
+			continue
+		}
+		// a release in [l, h), or the prereleases of a core some comparator of the alternative names
+		r := l
+		r[3] = 1
+		if r.less(h) {
 			return true, nil
+		}
+		for _, c := range cores {
+			if !c.less(l) && c.less(h) {
+				return true, nil
+			}
 		}
 	}
 	return false, nil
@@ -204,7 +279,7 @@ func admits(rng string, lo, hi ver) (bool, error) {
 
 // admitsMajor reports whether the range admits some release major.x.y.
 func admitsMajor(rng string, major int) (bool, error) {
-	return admits(rng, ver{major, 0, 0}, ver{major + 1, 0, 0})
+	return admits(rng, ver{major, 0, 0, 0}, ver{major + 1, 0, 0, 0})
 }
 
 func TestAdmitsMajorReadsThePeerRanges(t *testing.T) {
@@ -230,6 +305,14 @@ func TestAdmitsMajorReadsThePeerRanges(t *testing.T) {
 		{"10.0.0-rc.1", true},
 		{">=10.0.0-rc.1 <11", true},
 		{">=9.7 <10.0.0-0", false},
+		// a prerelease in an inclusive upper bound or an exact version admits prereleases only, never the release
+		{">=10.0.0 <=10.0.0-rc.1", false},
+		{"^9.7 || 9.9.9-rc.1", false},
+		{"<=10.0.0-rc.1", true},
+		// a prerelease compares below its release: >10.0.0-rc.1 holds the release 10.0.0
+		{">10.0.0-rc.1 <10.0.1", true},
+		{">10.0.0-rc.1 <=10.0.0", true},
+		{">=10.0.0 <10.0.0", false},
 		{">=9.7 <10.2", true},
 		{">=10.0.0", true},
 		{">9", true},
