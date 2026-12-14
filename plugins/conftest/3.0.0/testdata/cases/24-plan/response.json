@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "\"Conftest.yaml\" is a file Conftest would read for its config, and the plan reads only conftest.toml",
+    "path": "/config/0/path"
+  }
+}
