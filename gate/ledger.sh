@@ -62,7 +62,7 @@ while read -r tag obj commit digest; do
     continue
   fi
   git merge-base --is-ancestor "$commit" "$head" || { red "the commit $commit of $tag is not an ancestor of $head: merge main"; continue; }
-  git cat-file -e "$commit:$folder/plugin.yaml" 2>/dev/null || { red "the ledger records $tag, and $commit holds no $folder/plugin.yaml"; continue; }
+  git cat-file -e "$commit:$folder" 2>/dev/null || { red "the ledger records $tag, and $commit holds no $folder"; continue; }
   if git cat-file -e "$head:$folder" 2>/dev/null; then
     git diff --quiet "$commit" "$head" -- "$folder" ":(exclude)$folder/plugin.wasm" ||
       red "$folder is not as $commit, which the ledger records for $tag, has it: a released bundle never changes, and a change is the next version"

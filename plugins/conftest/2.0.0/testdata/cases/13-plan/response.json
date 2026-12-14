@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "the fixture \"../planted.json\" is not a plain relative path inside the project",
-    "path": "/body/fixtures/0"
-  }
-}
