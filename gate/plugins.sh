@@ -186,11 +186,18 @@ for d in "$root"/plugins/*/; do
     # The rule: a plugin folder with no bundle passes only while RELEASES names no release of it on the
     # current contract. A tag <name>/v<contract>.<minor>.<patch> is a release on contract 3 (a plugin's major
     # is the contract it speaks). Once one is recorded, a missing bundle is red.
-    if grep -q -E -- "^$name/v$CONTRACT\\." "$tmp/released"; then
+    # grep ends 0 for a match, 1 for none, and anything else (2) is an error that stops the run, not a "none".
+    rel=0
+    grep -q -E -- "^$name/v$CONTRACT\\." "$tmp/released" || rel=$?
+    case "$rel" in
+      0)
       echo "plugins: plugins/$name holds no bundle (plugins/$name/<version>/manifest.json), and RELEASES names a release of it on contract $CONTRACT: a released plugin keeps its bundle" >&2; bad=1
-    else
+        ;;
+      1)
       echo "plugins: plugins/$name: no bundle yet, and RELEASES names no release of it on contract $CONTRACT"
-    fi
+        ;;
+      *) echo "plugins: plugins/$name: grep of RELEASES ended $rel, so the rule is not decided" >&2; bad=1 ;;
+    esac
   fi
 done
 exit "$bad"

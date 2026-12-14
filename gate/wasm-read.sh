@@ -39,9 +39,21 @@ n="$(wc -l < "$tmp/list" | tr -d ' ')"
 if [ "$n" -eq 0 ]; then
   # No bundle yet is green only while RELEASES names no release on contract 3 (a tag <name>/v3.*); once it names one the
   # tree holds its plugin.wasm, so none tracked is red (the rule of gate/plugins.sh).
-  if git -C "$root" show HEAD:RELEASES 2>/dev/null | grep -q -E '^[^ #]+/v3\.'; then
-    echo "wasm-read: the tree of HEAD tracks no plugins/<name>/<version>/plugin.wasm, and RELEASES names a release on contract 3: this member is red" >&2; exit 1
+  # A RELEASES the tree does not hold names no release. One it holds must be read, and grep ends 0 (found), 1 (none)
+  # or 2 (an error that stops this member, never a "none").
+  : > "$tmp/released"
+  if git -C "$root" cat-file -e HEAD:RELEASES 2>/dev/null; then
+    git -C "$root" show HEAD:RELEASES > "$tmp/released" || { echo "wasm-read: RELEASES of HEAD could not be read: this member is red" >&2; exit 1; }
   fi
+  rel=0
+  grep -q -E '^[^ #]+/v3\.' "$tmp/released" || rel=$?
+  case "$rel" in
+    0)
+    echo "wasm-read: the tree of HEAD tracks no plugins/<name>/<version>/plugin.wasm, and RELEASES names a release on contract 3: this member is red" >&2; exit 1
+      ;;
+    1) ;;
+    *) echo "wasm-read: grep of RELEASES ended $rel, so the rule is not decided: this member is red" >&2; exit 1 ;;
+  esac
   echo "wasm-read: no plugin.wasm tracked yet, and RELEASES names no release on contract 3: nothing to read"; exit 0
 fi
 # The throwaway repo has its own config: no user config, hook template, signing or HOME of the caller reaches its commits.
