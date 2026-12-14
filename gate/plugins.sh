@@ -21,8 +21,8 @@
 # PLUGINS_SHARD=1 or 2 (set by the Taskfile's plugins-first and plugins-second alone, the two jobs of CI): only every second bundle,
 # in the order the folders list them, is built and tested, the odd ones for 1 and the even ones for 2, so the two cover
 # every bundle once and each fits the ten minutes of a job. Empty: every bundle.
-# PLUGINS_RED=1, set by the Taskfile's plugins-red member alone (the tier of a push to red/ branches, which
-# hooks/pre-push picks by the ref's name, the one place that name is read): a bundle with no RELEASES line
+# PLUGINS_RED=1, set by the Taskfile's plugins-red member alone (no tier runs it now; it is for a hand run on a
+# red/ branch): a bundle with no RELEASES line
 # whose plugin test fails only checks that want what a first push cannot carry is accepted, and says so. A
 # new bundle's cases and recordings are added by a person; no workflow writes them on origin now.
 # The checks are C6 (the cases) and C19 to C23 (the evidence of each operation), only when testdata/cases holds
