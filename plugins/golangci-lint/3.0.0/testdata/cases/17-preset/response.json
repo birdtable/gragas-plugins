@@ -1,0 +1,10 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "golangci.json",
+        "text": "{\n  \"version\": \"2\",\n  \"linters\": {\n    \"enable\": [\n      \"errcheck\",\n      \"gocritic\"\n    ]\n  }\n}\n"
+      }
+    ]
+  }
+}

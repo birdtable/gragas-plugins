@@ -1,0 +1,104 @@
+package main
+
+import (
+	"errors"
+	"flag"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+var updateMerge = flag.Bool("update-merge", false, "write the merge goldens from the plugin's answer; a person reads the diff")
+
+func mergeInput(t *testing.T, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(bundle, "testdata", "merge", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func file(path string, data []byte) wire.File {
+	return wire.File{Path: path, Data: wire.Bytes{Data: data}}
+}
+
+// merged is the plugin's merge of the project's file into the preset's, as the one file it answers.
+func merged(t *testing.T, preset, project []byte) []byte {
+	t.Helper()
+	req := wire.MergeRequest{ToolVersion: "2.15.0", Preset: []wire.File{file("golangci.json", preset)}}
+	if project != nil {
+		req.Project = []wire.File{file("golangci.json", project)}
+	}
+	resp, err := newTest(t).Merge(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !resp.Merged || len(resp.Files) != 1 || resp.Files[0].Path != "golangci.json" {
+		t.Fatalf("merge answered %+v, want one merged golangci.json", resp)
+	}
+	return []byte(resp.Files[0].Text)
+}
+
+// golden holds got to testdata/golden/<name>, written by -update-merge for a person to read.
+func golden(t *testing.T, name string, got []byte) {
+	t.Helper()
+	path := filepath.Join(bundle, "testdata", "golden", name)
+	if *updateMerge {
+		if err := os.WriteFile(path, got, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(want) {
+		t.Fatalf("%s differs\n got: %s\nwant: %s", name, got, want)
+	}
+}
+
+// TestMergeKeepsThePresetAndTheProjectsLines: the project's settings and run lines are added to the preset's, key by
+// key, and the preset's own keys keep their order and values.
+func TestMergeKeepsThePresetAndTheProjectsLines(t *testing.T) {
+	golden(t, "merge.golden", merged(t, mergeInput(t, "preset.json"), mergeInput(t, "project.json")))
+}
+
+// TestMergeAfterAnUpgradeKeepsTheProjectsLines: the next preset, with a linter more, merged with the same project
+// file, keeps every line of the project's, and merging the project again changes nothing.
+func TestMergeAfterAnUpgradeKeepsTheProjectsLines(t *testing.T) {
+	project := mergeInput(t, "project.json")
+	first := merged(t, mergeInput(t, "preset.json"), project)
+	next := merged(t, mergeInput(t, "preset-next.json"), project)
+	golden(t, "merge-upgraded.golden", next)
+	if again := merged(t, first, project); string(again) != string(first) {
+		t.Errorf("merging the project again changed the file:\n%s\nwant\n%s", again, first)
+	}
+}
+
+// TestAValueThatWeakensTheRulesShows: a project that lists fewer linters and turns one off wins, and the merged file
+// says so, so a reader of it sees the preset's linters gone. Risk: a merge that hides what the project took away.
+func TestAValueThatWeakensTheRulesShows(t *testing.T) {
+	golden(t, "merge-weakened.golden", merged(t, mergeInput(t, "preset.json"), mergeInput(t, "project-weakens.json")))
+}
+
+// TestAProjectWithNoFileMergesToThePreset: no project file is the preset alone, written as the merge writes it.
+func TestAProjectWithNoFileMergesToThePreset(t *testing.T) {
+	golden(t, "merge-none.golden", merged(t, mergeInput(t, "preset.json"), nil))
+}
+
+// TestAProjectFileThatIsNotJSONIsRefused: the merge reads JSON only, and a project file of YAML is refused at its place.
+func TestAProjectFileThatIsNotJSONIsRefused(t *testing.T) {
+	_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
+		Preset:  []wire.File{file("golangci.json", mergeInput(t, "preset.json"))},
+		Project: []wire.File{file("golangci.json", []byte("linters:\n  enable: [a]\n"))}})
+	var we *wire.Error
+	if err == nil || !asWire(err, &we) || we.Path != "/project/0" {
+		t.Fatalf("want a refusal at /project/0, got %v", err)
+	}
+}
+
+func asWire(err error, we **wire.Error) bool { return errors.As(err, we) }

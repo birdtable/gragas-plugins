@@ -21,7 +21,7 @@ import (
 const noConfig = "{\"version\": \"2\"}\n"
 
 // presetStem is the name of the config a project has none of: the preset's own file, without its extension.
-const presetStem = ".golangci"
+const presetStem = "golangci"
 
 // plug is the declarative plugin of the adapter with the knowledge of the tool that is code: the refusals of a config
 // that loads code or is not read as the tool reads it, and the entries of the settings blocks of the file.
@@ -102,7 +102,19 @@ func (p *plug) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	if errors.As(err, &we) {
 		we.Path = entryOf(we.Path, from)
 	}
+	for i := range resp.Files {
+		resp.Files[i].Text = withoutMark(resp.Files[i].Text)
+	}
 	return resp, err
+}
+
+// withoutMark is the preset file with the mark line the SDK writes first taken off. The manifest says mark false: the
+// file is strict JSON, since gragas merges the project's own project.json into it and the merge refuses a comment.
+func withoutMark(text string) string {
+	if first, rest, ok := strings.Cut(text, "\n"); ok && strings.HasPrefix(first, "//") {
+		return rest
+	}
+	return text
 }
 
 // entryOf is a pointer into the copies of Preset as a pointer into the engine's request: /entries/<n> and what is below
