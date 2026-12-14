@@ -1,7 +1,7 @@
 github.com/BobuSumisu/aho-corasick v1.0.3 h1:uuf+JHwU9CHP2Vx+wAy6jcksJThhJS9ehR8a+4nPE9g=
 github.com/BobuSumisu/aho-corasick v1.0.3/go.mod h1:hm4jLcvZKI2vRF2WDU1N4p/jpWtpOzp3nLmi9AzX/XE=
-github.com/birdtable/gragas-plugin-sdk v0.8.0 h1:OgLTI4VJ8lmBR/KzFpOoWNHFu160CcSV6ez+aDEwLuQ=
-github.com/birdtable/gragas-plugin-sdk v0.8.0/go.mod h1:inyNwW7xbqlpFAIdVPT2LJUTC+4fI8G3Xxy7YydpFPs=
+github.com/birdtable/gragas-plugin-sdk v0.9.0 h1:Bpzd9Eutwk5SSw9L/IRezRy1EUwk135xSfhyqy3+rHA=
+github.com/birdtable/gragas-plugin-sdk v0.9.0/go.mod h1:inyNwW7xbqlpFAIdVPT2LJUTC+4fI8G3Xxy7YydpFPs=
 github.com/coreos/go-systemd/v22 v22.5.0/go.mod h1:Y58oyj3AT4RCenI/lSvhwexgC+NSVTIJ3seZv2GcEnc=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc h1:U9qPSI2PIWSS1VwoXQT9A3Wy9MM3WgvqSxFWenqJduM=
