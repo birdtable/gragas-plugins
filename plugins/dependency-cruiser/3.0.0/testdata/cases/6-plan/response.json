@@ -1,0 +1,1 @@
+{"error":{"code":"refused","message":"the config file \".dependency-cruiser.cjs\" reaches beyond its one file: it imports \"./rules.cjs\", and the plan places only the config","path":"/config/0/data/text"}}
