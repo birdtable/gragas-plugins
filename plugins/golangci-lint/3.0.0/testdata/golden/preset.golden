@@ -1,0 +1,20 @@
+=== golangci.json (golangci-lint, copy-once false)
+{
+  "version": "2",
+  "linters": {
+    "enable": [
+      "errcheck",
+      "gocritic"
+    ]
+  },
+  "severity": {
+    "rules": [
+      {
+        "linters": [
+          "gocritic"
+        ],
+        "severity": "warning"
+      }
+    ]
+  }
+}
