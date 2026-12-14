@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "[extend] path '/etc/rules.toml' is absolute, and a path must stay inside the working folder (gitleaks runs with the scratch folder as its working folder, the one that holds the placed preset and the project's config: a relative [extend] path resolves against it, and a path that is absolute or leaves it is refused)",
+    "path": "/config/0/data"
+  }
+}

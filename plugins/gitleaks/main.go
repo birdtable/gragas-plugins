@@ -1,4 +1,4 @@
-// Command gitleaks is the gitleaks plugin of plugin contract 2, written on the SDK's plugin package: gitleaks prints
+// Command gitleaks is the gitleaks plugin of plugin contract 3, written on the SDK's plugin package: gitleaks prints
 // no effective config, its config is TOML whose rules may extend the default set compiled into the tool, and a finding
 // carries the text it matched, which no answer may hold. Built for wasip1 it is plugins/gitleaks/<version>/plugin.wasm.
 package main
