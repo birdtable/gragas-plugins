@@ -26,5 +26,5 @@
   "place": ["rules.yml"],
   "setting": {"file": "rules.yml", "at": "/ruleDirs", "form": "list"},
   "merge": {"project": "project.json", "file": "rules.yml"},
-  "wasm": "sha256:b13b99fdb94a61f76be8b0455b54932661f3b658dcce168dd64b97aab6a291e5"
+  "wasm": "sha256:a2609674e0130f432177b158606c05e326e7bf1cf7646dd4532563ada21ba4cf"
 }

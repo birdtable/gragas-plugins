@@ -83,9 +83,10 @@ preset:
   wiring:
     install:
       - npm
-      - i
+      - install
+      - --save-dev
+      - --save-exact
       - "@ast-grep/cli@0.51.0"
-      - -g
 # The pinned release binary, which tools.yaml pins and `task tools` places in
 # .tools/bin under the system's own file name, as it does golangci-lint's; a
 # node_modules/.bin entry is a shim no system starts the same way.
