@@ -38,7 +38,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: birdtable/ci/.github/workflows/go-release-proof.yml@4f90e5230021a61c7107628838caa7621e04bd41 # main
+    uses: birdtable/ci/.github/workflows/go-release-proof.yml@4fd87015dc8c24fac38f2cf29ba79f15dc496982 # main
     with:
       # The modules are those go.work uses (birdtable/ci go-release-proof modules-from).
       modules-from: go.work
@@ -53,7 +53,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: birdtable/ci/.github/workflows/tag-push.yml@4f90e5230021a61c7107628838caa7621e04bd41 # main
+    uses: birdtable/ci/.github/workflows/tag-push.yml@4fd87015dc8c24fac38f2cf29ba79f15dc496982 # main
     with:
       tasks: |
         release-tags
