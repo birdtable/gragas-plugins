@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "tools/go.mod has no tool line: `go get -tool` has not installed the analyzers",
+    "path": "/body/have"
+  }
+}
