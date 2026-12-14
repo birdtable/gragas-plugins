@@ -1,8 +1,12 @@
 # gitleaks
 
 The gitleaks plugin is written on the SDK's `plugin` package, for the `source` target. Its
-config is the project's one TOML file, read in lower case as gitleaks reads it. The plugin refuses an `[extend]` that
-names a path or a url, a rule with no id, and an ignore file, as config or as fixture. With no config, the plan places
+config is the project's TOML file, read in lower case as gitleaks reads it. The plugin refuses an `[extend]` that
+names a url, a rule with no id, and an ignore file, as config or as fixture. The run's working folder is the scratch
+folder that holds the placed preset (`gitleaks.toml`, which the preset op writes and `--config {file}` hands the tool)
+and the project's config, and the preset op's note says so. A relative `[extend] path` resolves against that folder
+and must name the one other TOML file of the config set, whose rules are read as the config's own (one level: that
+file may not extend another); an absolute path and one that leaves the folder are refused, naming the path. With no config, the plan places
 one that extends the defaults, so the run always names its config. Its entries are keyed by gitleaks's rule id: the
 config's own `[[rules]]` and, with `useDefault`, the default rules of the release, less those in `disabledRules`. The
 list of default ids, `default-rules.txt`, is written by `TestDefaultRules -update` from the `config/gitleaks.toml` that

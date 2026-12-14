@@ -113,7 +113,7 @@ func readConfig(config []wire.Config) (settings, error) {
 		return settings{}, err
 	}
 	if len(at) == 1 {
-		return settings{}, plugin.Refusedf(where, "[extend] path %q resolves to %s in the working folder, and the project's config set does not hold that file, so the rules there would not be read", s.extendPath, p)
+		return settings{}, plugin.Refusedf(where, "[extend] path '%s' resolves to %s in the working folder, and the project's config set does not hold that file, so the rules there would not be read", s.extendPath, p)
 	}
 	base := read[1-main]
 	if base.extendPath != "" {
@@ -136,11 +136,11 @@ func readConfig(config []wire.Config) (settings, error) {
 func resolveExtend(raw, at string) (string, error) {
 	p := strings.ReplaceAll(raw, `\`, "/")
 	if strings.HasPrefix(p, "/") || (len(p) >= 2 && p[1] == ':') {
-		return "", plugin.Refusedf(at, "[extend] path %q is absolute, and a path must stay inside the working folder (%s)", raw, cwdLine)
+		return "", plugin.Refusedf(at, "[extend] path '%s' is absolute, and a path must stay inside the working folder (%s)", raw, cwdLine)
 	}
 	c := path.Clean(p)
 	if c == ".." || strings.HasPrefix(c, "../") {
-		return "", plugin.Refusedf(at, "[extend] path %q leaves the working folder, and a path must stay inside it (%s)", raw, cwdLine)
+		return "", plugin.Refusedf(at, "[extend] path '%s' leaves the working folder, and a path must stay inside it (%s)", raw, cwdLine)
 	}
 	return c, nil
 }

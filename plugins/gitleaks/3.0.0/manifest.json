@@ -32,5 +32,5 @@
   "place": ["gitleaks.toml"],
   "setting": {"file": "gitleaks.toml", "argv": ["--config", "{file}"]},
   "waive": {"comment": "// gitleaks:allow gragas waiver {waiver}"},
-  "wasm": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  "wasm": "sha256:2b173dfd181e982167ce931b796dbbf57eb27b35a10caf57d7f33f82b49148ff"
 }
