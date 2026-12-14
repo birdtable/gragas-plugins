@@ -419,6 +419,24 @@ func TestATreeWithNoBundleHoldsItsAdaptersAndRows(t *testing.T) {
 	}
 }
 
+// TestOneBundleBesideABundleLessAdapterIsGreen: a tree with one plugin's bundle and another plugin's adapter, with no
+// bundle, keeps that adapter's rows and is green, so a bundle branch never drops the rows of the plugins beside it.
+func TestOneBundleBesideABundleLessAdapterIsGreen(t *testing.T) {
+	tree := clean()
+	for k := range tree {
+		if strings.HasSuffix(k, "/manifest.json") && !strings.HasPrefix(k, "plugins/golangci-lint/") {
+			delete(tree, k)
+		}
+	}
+	if bad := check(tree, nil, nil, cleanToday); len(bad) > 0 {
+		t.Fatalf("one bundle beside a bundle-less adapter and its rows is refused:\n%s", strings.Join(bad, "\n"))
+	}
+	delete(tree, "plugins/eslint/adapter.yaml")
+	if bad := check(tree, nil, nil, cleanToday); !strings.Contains(strings.Join(bad, "\n"), "is installed by no bundle and no adapter") {
+		t.Fatalf("the rows of the adapter taken away are not refused: %v", bad)
+	}
+}
+
 // TestEachPlantIsRefused: each plant breaks one thing the check holds, and the check names it.
 func TestEachPlantIsRefused(t *testing.T) {
 	bundle, adapter, table := "plugins/eslint/1.0.3/manifest.json", "plugins/eslint/adapter.yaml", "plugins/installs.yaml"
