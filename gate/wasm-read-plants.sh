@@ -9,7 +9,8 @@
 #   quoted    a dirty plugin.wasm under a folder with a space and a non-ASCII letter   red, read, not skipped
 #   attrs     a committed .gitattributes (working-tree-encoding, or text eol=crlf) over a dirty plugin.wasm   red: the raw blob is read
 #   no-list   a repo whose HEAD does not list (no commit)             red, never green with nothing read
-#   empty     a repo whose HEAD tracks no plugin.wasm                 red, never green with nothing read
+#   empty     a repo whose HEAD tracks no plugin.wasm, RELEASES names no contract-3 release   green: nothing to read
+#   empty-released   the same, RELEASES names fixture/v3.0.0           red, never green with nothing read
 # Run from the gate's root.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -72,9 +73,14 @@ rm -rf "$tmp/empty"; git init -q -b main "$tmp/empty"
 git -C "$tmp/empty" config user.name plant; git -C "$tmp/empty" config user.email plant@example.org
 printf 'base\n' > "$tmp/empty/README.md"; git -C "$tmp/empty" add README.md; git -C "$tmp/empty" commit -q -m base
 read_ empty "GRAGAS_NAMES_FILE=$tmp/names.txt"
-[ "$rc" != 0 ] || fail "empty: a tree with no plugin.wasm is green"
-grep -q 'tracks no' "$tmp/out" || fail "empty: red without its line: $(cat "$tmp/out")"
-echo "wasm-read-plants: empty: red"
+[ "$rc" = 0 ] || fail "empty: a tree with no plugin.wasm and no contract-3 release is red (exit $rc): $(cat "$tmp/out")"
+grep -q 'no plugin.wasm tracked yet' "$tmp/out" || fail "empty: green without its line: $(cat "$tmp/out")"
+echo "wasm-read-plants: empty: green, nothing to read"
+printf 'fixture/v3.0.0 a b c\n' > "$tmp/empty/RELEASES"; git -C "$tmp/empty" add RELEASES; git -C "$tmp/empty" commit -q -m released
+read_ empty "GRAGAS_NAMES_FILE=$tmp/names.txt"
+[ "$rc" != 0 ] || fail "empty-released: a tree with no plugin.wasm, where RELEASES names a contract-3 release, is green"
+grep -q 'tracks no' "$tmp/out" || fail "empty-released: red without its line: $(cat "$tmp/out")"
+echo "wasm-read-plants: empty-released: red"
 # A filter on the tree must not change what is read: the wasm is committed raw first, the attributes line after it.
 for kind in encoding eol; do
   mkrepo "attrs-$kind" "bytes with $word inside"

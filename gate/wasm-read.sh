@@ -23,8 +23,8 @@ root="$(git rev-parse --show-toplevel)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
-# The listing keeps its own status (a failed ls-tree is red, never an empty green) and an empty list is red: the tree
-# always holds plugin.wasm files. Each file is read as its raw blob by its object id from the listing (git cat-file blob):
+# The listing keeps its own status (a failed ls-tree is red, never an empty green). An empty list is green only while
+# RELEASES names no release on contract 3, and red once it does. Each file is read as its raw blob by its object id from the listing (git cat-file blob):
 # no archive, no checkout and no filter, so no .gitattributes line (working-tree-encoding, eol, ident, export-subst) and
 # no core.autocrlf can change the bytes read from the bytes a release ships. A record is "<mode> <type> <oid>TAB<path>",
 # NUL-ended; a path holding a newline would break the lines, and is red.
@@ -36,7 +36,14 @@ lines="$(wc -l < "$tmp/all.nl" | tr -d ' ')"
 [ "$nul" = "$lines" ] || { echo "wasm-read: a tracked path holds a newline, so the listing cannot be read line by line: this member is red" >&2; exit 1; }
 grep -E "^[0-7]+ blob [0-9a-f]+${tab}plugins/[^/]+/[^/]+/plugin\.wasm\$" "$tmp/all.nl" > "$tmp/list" || true
 n="$(wc -l < "$tmp/list" | tr -d ' ')"
-[ "$n" -gt 0 ] || { echo "wasm-read: the tree of HEAD tracks no plugins/<name>/<version>/plugin.wasm: this member is red, since a plugins tree holds some" >&2; exit 1; }
+if [ "$n" -eq 0 ]; then
+  # No bundle yet is green only while RELEASES names no release on contract 3 (a tag <name>/v3.*); once it names one the
+  # tree holds its plugin.wasm, so none tracked is red (the rule of gate/plugins.sh).
+  if git -C "$root" show HEAD:RELEASES 2>/dev/null | grep -q -E '^[^ #]+/v3\.'; then
+    echo "wasm-read: the tree of HEAD tracks no plugins/<name>/<version>/plugin.wasm, and RELEASES names a release on contract 3: this member is red" >&2; exit 1
+  fi
+  echo "wasm-read: no plugin.wasm tracked yet, and RELEASES names no release on contract 3: nothing to read"; exit 0
+fi
 # The throwaway repo has its own config: no user config, hook template, signing or HOME of the caller reaches its commits.
 r="$tmp/repo"
 mkdir "$tmp/home" "$tmp/notemplate"
