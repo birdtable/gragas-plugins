@@ -1,27 +1,44 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
+	"reflect"
 	"testing"
 )
 
-// TestTscAnswers holds what the manifest answers for tsc: "extends" is the package's preset tsconfig, with the
-// installed build found in package.json. Risk: a bundle whose extends target is not the tool's own key.
-func TestTscAnswers(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join(bundle, "plugin.yaml"))
+// manifest is the bundle's manifest.json, read as JSON: what the manifest says is held by value, never by its spelling.
+func manifest(t *testing.T) map[string]any {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{
-		"\nextends: true\n",
-		"\nwiring:\n  import:\n    at: /extends\n    form: string\n    target: \"{build}/presets/tsc/tsconfig.json\"\n",
-		"\n  install: [npm, install, --save-dev, --save-exact, typescript@6.0.3]\n",
-		"\nlocate:\n  manifest: package.json\n  name: /name\n  version: /version\n",
-	} {
-		if !strings.Contains(string(data), want) {
-			t.Errorf("plugin.yaml does not hold %q", want)
+	var m map[string]any
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// TestTscAnswers holds what the manifest answers for tsc: it is delivered by "extend", the config's extends line names the
+// package's preset tsconfig, the install is the tool's own, and the installed build is found in package.json through locate.
+// Risk: a bundle whose extends target is not the tool's own key, or whose delivery disagrees with extends.
+func TestTscAnswers(t *testing.T) {
+	m := manifest(t)
+	want := map[string]any{
+		"delivery": "extend",
+		"extends":  true,
+		"wiring": map[string]any{
+			"import":  map[string]any{"at": "/extends", "form": "string", "target": "{build}/presets/tsc/tsconfig.json"},
+			"install": []any{"npm", "install", "--save-dev", "--save-exact", "typescript@6.0.3"},
+		},
+		"locate": map[string]any{"manifest": "package.json", "name": "/name", "version": "/version"},
+	}
+	for key, w := range want {
+		if !reflect.DeepEqual(m[key], w) {
+			t.Errorf("manifest.json %s is %v, want %v", key, m[key], w)
 		}
 	}
 }
