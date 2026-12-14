@@ -11,9 +11,9 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
-// TestPresetGolden: the preset answer of case 11-preset, written as gragas prints a preset, is byte for byte the golden taken
-// from gragas on release-1 (internal/core/api/testdata/presets/golangci-lint.golden), less the line gragas adds for the install
-// hint, which is not the plugin's.
+// TestPresetGolden: the preset answer of case 11-preset, written as gragas prints a preset, is byte for byte
+// testdata/golden/preset.golden. That file is the preset as strict JSON, kept by hand: no flag writes it, and it is not the
+// YAML golden of an earlier release. Change the preset, and this file is edited with it.
 func TestPresetGolden(t *testing.T) {
 	testdata := filepath.Join(bundle, "testdata")
 	req, err := os.ReadFile(filepath.Join(testdata, "cases", "11-preset", "request.json"))
