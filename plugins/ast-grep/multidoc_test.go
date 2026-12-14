@@ -33,7 +33,7 @@ func repoRoot(t *testing.T) string {
 	}
 }
 
-// pinnedAstGrep is the real ast-grep tools.yaml pins, placed in .tools/bin by `gragas-dev fetch ast-grep`. It is no skip
+// pinnedAstGrep is the real ast-grep tools.yaml pins, placed in .tools/bin by `hatch tools fetch ast-grep`. It is no skip
 // when it is missing: a test that skips proves nothing, so the run is red and names the fetch.
 func pinnedAstGrep(t *testing.T) string {
 	t.Helper()
@@ -43,7 +43,7 @@ func pinnedAstGrep(t *testing.T) string {
 	}
 	path := filepath.Join(repoRoot(t), ".tools", "bin", name)
 	if _, err := os.Stat(path); err != nil {
-		t.Fatalf("the pinned ast-grep is not at %s (place it with: gragas-dev fetch ast-grep -C . --platform %s/%s): %v", path, runtime.GOOS, runtime.GOARCH, err)
+		t.Fatalf("the pinned ast-grep is not at %s (place it with: task go-tests, or hatch tools fetch -C . --platform %s/%s ast-grep): %v", path, runtime.GOOS, runtime.GOARCH, err)
 	}
 	return path
 }
