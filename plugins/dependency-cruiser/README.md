@@ -18,5 +18,6 @@ rules yet: when a rule binds dependency-cruiser, it prints
 `dependency-cruiser: no reader is held for this tool, so its rules were not checked`.
 
 - `gragas preset` writes `.dependency-cruiser.json` from the rulebook's bindings.
-- `gragas prove` runs the rules' example pairs through dependency-cruiser with that preset.
+- `gragas prove --level sandboxed` runs the rules' example pairs, where this system has a sandbox; `--level isolated`
+  runs them without one. With no `--level` it leaves the tool out and says so.
 - `gragas plugin record` records a run of the tool.

@@ -31,5 +31,6 @@ rules yet: when a rule binds ast-grep, it prints
 `ast-grep: no reader is held for this tool, so its rules were not checked`.
 
 - `gragas preset` writes `rules.yml` from the rulebook's bindings.
-- `gragas prove` runs the rules' example pairs through ast-grep with that preset.
+- `gragas prove` runs the rules' example pairs with that preset. If it says that it leaves the tool out, name the
+  level with `--level`.
 - `gragas plugin record` records a run of the tool.
