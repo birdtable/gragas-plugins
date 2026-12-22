@@ -43,25 +43,31 @@ func TestTheSharedWorkflowRunsThePluginsMemberHard(t *testing.T) {
 	checks := func(v string) func(*testing.T, *callerWorkflow) {
 		return func(t *testing.T, w *callerWorkflow) { job(t, w, "ci").With["extra-checks"] = v }
 	}
+	// swap plants one fault in the real line, whose text from must hold once: the planted line is the real one but
+	// for that fault, so nothing else can turn it red.
+	swap := func(from, to string) func(*testing.T, *callerWorkflow) {
+		return func(t *testing.T, w *callerWorkflow) {
+			ci := job(t, w, "ci")
+			list, _ := ci.With["extra-checks"].(string)
+			if n := strings.Count(list, from); n != 1 {
+				t.Fatalf("the extra-checks line holds %q %d times, not once", from, n)
+			}
+			ci.With["extra-checks"] = strings.Replace(list, from, to, 1)
+		}
+	}
+	// entry is a check's entry in the real line, and the comma after it.
+	entry := func(task string) string { return `{"task": "` + task + `", "timeout": 10, "paths": ["**"]}, ` }
 	holdsCaller(t, testFile, extraCheckProblems, []callerPlant{
 		{"no extra check", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "extra-checks") }},
 		{"an empty list", checks(`[]`)},
-		{"another task", checks(`[{"task": "plugins-red", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}]`)},
-		{"a half left out", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}]`)},
-		{"the plants left out", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}]`)},
-		{"some paths alone", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["plugins/**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}]`)},
-		{"a system that is not Linux", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"], "systems": ["windows-latest"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}]`)},
-		{"the pnpm check left out", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "ledger", "timeout": 5, "paths": ["**"]}]`)},
-		{"a check the push left to CI is gone", func(t *testing.T, w *callerWorkflow) {
-			ci := job(t, w, "ci")
-			s, _ := ci.With["extra-checks"].(string)
-			ci.With["extra-checks"] = strings.Replace(s, `, {"task": "release-plants", "timeout": 10, "paths": ["**"]}`, "", 1)
-		}},
-		{"the configs check on Linux alone", func(t *testing.T, w *callerWorkflow) {
-			c := job(t, w, "ci")
-			list, _ := c.With["extra-checks"].(string)
-			c.With["extra-checks"] = strings.Replace(list, `, "systems": ["ubuntu-latest", "windows-latest"]`, "", 1)
-		}},
+		{"another task", swap(`"task": "plugins-first"`, `"task": "plugins-red"`)},
+		{"a half left out", swap(entry("plugins-second"), "")},
+		{"the plants left out", swap(entry("plugins-plants"), "")},
+		{"some paths alone", swap(entry("plugins-first"), strings.Replace(entry("plugins-first"), `"**"`, `"plugins/**"`, 1))},
+		{"a system that is not Linux", swap(entry("plugins-first"), strings.Replace(entry("plugins-first"), `"paths"`, `"systems": ["windows-latest"], "paths"`, 1))},
+		{"the pnpm check left out", swap(entry("plugins-pnpm"), "")},
+		{"a check the push left to CI is gone", swap(", "+strings.TrimSuffix(entry("release-plants"), ", "), "")},
+		{"the configs check on Linux alone", swap(`, "systems": ["ubuntu-latest", "windows-latest"]`, "")},
 		{"a shallow checkout", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "fetch-depth") }},
 	})
 
