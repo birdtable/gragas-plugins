@@ -10,3 +10,13 @@ placement writes bare names, and `forbidden` is a list of mappings, so the plugi
 a rule with no `from` or no `to`, which dependency-cruiser does not load. Its cases are made against dependency-cruiser
 18.9.0, with the scratch folder written `/s`; case 1-entries is the tool's run over the file case 11-preset writes, the
 read-back of check C23.
+
+## What works today
+
+Installing this plugin does not make `gragas check` use it. check does not compare a project's dependency-cruiser config with its
+rules yet: when a rule binds dependency-cruiser, it prints
+`dependency-cruiser: no reader is held for this tool, so its rules were not checked`.
+
+- `gragas preset` writes `.dependency-cruiser.json` from the rulebook's bindings.
+- `gragas prove` runs the rules' example pairs through dependency-cruiser with that preset.
+- `gragas plugin record` records a run of the tool.
