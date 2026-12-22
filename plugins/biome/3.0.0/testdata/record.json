@@ -3,5 +3,10 @@
   {"op":"findings","config":["biome.json"],"fixtures":["planted.ts"]},
   {"op":"findings","config":["biome.json"],"fixtures":["control.ts"]},
   {"op":"findings","config":["left-out/biome.json"],"fixtures":["planted.ts"]},
-  {"op":"entries","config":["javascript-off/biome.json"]}
+  {"op":"entries","config":["javascript-off/biome.json"]},
+  {"op":"findings","config":["fires/biome.json","fires/no-console.grit"],"fixtures":["fires/a.ts"]},
+  {"op":"findings","config":["silent/biome.json","silent/no-debug.grit"],"fixtures":["silent/a.ts"]},
+  {"op":"findings","config":["two/biome.json","two/no-console.grit","two/no-debug.grit"],"fixtures":["two/a.ts"]},
+  {"op":"entries","config":["overrides/biome.json"]},
+  {"op":"entries","config":["negated/biome.json"]}
 ]}

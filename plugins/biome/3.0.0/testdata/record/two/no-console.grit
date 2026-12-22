@@ -1,0 +1,3 @@
+`console.log($message)` where {
+  register_diagnostic(span = $message, message = "no console.log")
+}

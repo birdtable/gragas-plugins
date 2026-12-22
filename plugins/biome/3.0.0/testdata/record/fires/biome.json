@@ -1,0 +1,4 @@
+{
+  "plugins": ["./no-console.grit"],
+  "linter": { "rules": { "preset": "none" } }
+}

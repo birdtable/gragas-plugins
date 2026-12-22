@@ -1,0 +1,4 @@
+{
+  "files": { "includes": ["**", "!gen"] },
+  "linter": { "rules": { "preset": "none", "suspicious": { "noConsole": "error" } } }
+}

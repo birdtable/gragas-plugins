@@ -1,0 +1,8 @@
+{
+  "name": "record-biome",
+  "private": true,
+  "description": "The pin the plugin-record job installs biome from: package-lock.json holds each package's address and integrity.",
+  "dependencies": {
+    "@biomejs/biome": "2.6.11"
+  }
+}

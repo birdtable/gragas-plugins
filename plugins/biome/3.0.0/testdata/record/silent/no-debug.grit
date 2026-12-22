@@ -1,0 +1,3 @@
+`console.debug($message)` where {
+  register_diagnostic(span = $message, message = "no console.debug")
+}

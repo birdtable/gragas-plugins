@@ -1,0 +1,6 @@
+{
+  "linter": { "rules": { "preset": "none", "suspicious": { "noConsole": "error" } } },
+  "overrides": [
+    { "includes": ["**/*.test.ts"], "linter": { "rules": { "suspicious": { "noConsole": "off" } } } }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "plugins": ["./no-debug.grit"],
+  "linter": { "rules": { "preset": "none" } }
+}
