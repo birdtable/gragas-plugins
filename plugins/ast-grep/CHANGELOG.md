@@ -7,6 +7,8 @@ Since 3.1.0.
 **Changed**
 
 - A run of ast-grep that fails is said with what it wrote to stderr, beside its exit code (the SDK, v0.12.0).
+- A run names an `sgconfig.yml` of its own, with `ruleDirs: []`, by `--config`. Before, ast-grep took the first
+  `sgconfig.yml` from the working folder upward, whose `languageGlobs` could give a file another language, or none.
 
 ## 3.1.0
 

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/declarative"
@@ -244,5 +245,26 @@ func (m merger) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
 			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/fixtures/%d", i), "ast-grep would read the file %s as its sgconfig, whose custom languages are code it loads", f)
 		}
 	}
-	return m.Plugin.Plan(r)
+	resp, err := m.Plugin.Plan(r)
+	if err != nil {
+		return resp, err
+	}
+	for _, s := range resp.Steps {
+		if s.Run != nil {
+			ownProject(s.Run)
+		}
+	}
+	return resp, nil
+}
+
+// projectFile is the project config the run places in the scratch folder and names, with the least ast-grep takes. Without
+// one `scan` takes the first sgconfig.yml from the working folder upward, --rule or not, and its languageGlobs may give a
+// fixture another language, or none. It is placed here and not by adapter.yaml, which has no word for it.
+const projectFile = "sgconfig.yml"
+
+// ownProject places projectFile and names it right after the subcommand. --config is a global flag that stands beside
+// --rule.
+func ownProject(run *wire.Run) {
+	run.Argv = slices.Insert(run.Argv, 1, "--config", "{scratch}/"+projectFile)
+	run.Place = append(run.Place, wire.File{Path: projectFile, Data: wire.Bytes{Data: []byte("ruleDirs: []\n")}})
 }
