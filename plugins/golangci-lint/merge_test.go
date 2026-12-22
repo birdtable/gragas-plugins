@@ -5,6 +5,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -79,10 +80,17 @@ func TestMergeAfterAnUpgradeKeepsTheProjectsLines(t *testing.T) {
 	}
 }
 
-// TestAValueThatWeakensTheRulesShows: a project that lists fewer linters and turns one off wins, and the merged file
-// says so, so a reader of it sees the preset's linters gone. Risk: a merge that hides what the project took away.
-func TestAValueThatWeakensTheRulesShows(t *testing.T) {
-	golden(t, "merge-weakened.golden", merged(t, mergeInput(t, "preset.json"), mergeInput(t, "project-weakens.json")))
+// TestAValueThatWeakensTheRulesIsRefused: a project that turns a linter off and empties the severity rules is refused,
+// with both named. Risk: a merge that takes the rulebook's entries out and says nothing.
+func TestAValueThatWeakensTheRulesIsRefused(t *testing.T) {
+	_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
+		Preset:  []wire.File{file("golangci.json", mergeInput(t, "preset.json"))},
+		Project: []wire.File{file("golangci.json", mergeInput(t, "project-weakens.json"))}})
+	var we *wire.Error
+	if err == nil || !asWire(err, &we) || we.Path != "/project/0" ||
+		!strings.Contains(we.Message, "turns off gocritic") || !strings.Contains(we.Message, "severity.rules would lose") {
+		t.Fatalf("want a refusal at /project/0 naming gocritic and the severity rule, got %v", err)
+	}
 }
 
 // TestAProjectWithNoFileMergesToThePreset: no project file is the preset alone, written as the merge writes it.
