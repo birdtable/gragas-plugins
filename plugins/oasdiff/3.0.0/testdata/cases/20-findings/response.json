@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "the base holds no path, so nothing was compared",
+    "findings": []
+  }
+}

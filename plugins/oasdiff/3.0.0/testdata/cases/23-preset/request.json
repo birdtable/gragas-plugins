@@ -1,0 +1,29 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "preset",
+  "body": {
+    "tool_version": "1.45.0",
+    "inputs": [],
+    "entries": [
+      {
+        "key": "response-optional-property-removed",
+        "target": "api-spec",
+        "severity": "error",
+        "trial": false,
+        "rules": [
+          "r"
+        ]
+      },
+      {
+        "key": "api-path-removed-without-deprecation",
+        "target": "api-spec",
+        "off": true,
+        "trial": false,
+        "rules": [
+          "r"
+        ]
+      }
+    ]
+  }
+}

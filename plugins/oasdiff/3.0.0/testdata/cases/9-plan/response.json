@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the plugin does not read .oasdiff.toml: a key in it can hide findings",
+    "path": "/config/0/path"
+  }
+}
