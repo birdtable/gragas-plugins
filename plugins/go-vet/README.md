@@ -6,12 +6,16 @@ because that is the project's choice. The project's `tools/go.mod` holds it as a
 writes, and the plugin reads that one line with `golang.org/x/mod/modfile` (the module path checked with
 `x/mod/module`) and `tools/go.sum` as three fields a line, refusing any other shape.
 
-The plan has three rounds: read the two files, ask `go tool -modfile=tools/go.mod -n <name>` for the installed build,
-then run `go vet -json -vettool=<that path> ./...`. The install needs the `go` line of `tools/go.mod` at 1.24 or later,
+The plan has three rounds: read the two files; ask `go list` for the files go analyses and
+`go tool -modfile=tools/go.mod -n <name>` for the installed build; then run `go vet -json -vettool=<that path> ./...`. The install needs the `go` line of `tools/go.mod` at 1.24 or later,
 which `go get -tool` raises it to, and the tool range is `>=1.24.0 <2.0.0` for the same reason.
 
 The plugin imports `golang.org/x/mod` (BSD-3-Clause, see `NOTICES`) and copies nothing from gragas. The fixture
-analyzers in `3.0.0/testdata/analyzers` are used by the tests only.
+analyzers in `3.0.1/testdata/analyzers` are used by the tests only.
+
+`go vet` exits 0 over the files it has when it leaves others out, so a `.go` fixture that `go list` does not name (left
+out by a build line or its name, in a `testdata` folder or in a nested module) ends the run as not run, with the file's
+name.
 
 Not here: the cgo check of a project's tag naming a C library. The wire carries no field for a project's tags, so the
 check waits for a tags field on the plan request.

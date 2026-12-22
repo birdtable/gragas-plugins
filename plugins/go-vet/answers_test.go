@@ -134,10 +134,15 @@ const report = `# example.test/p
 // listed is go list's answer, at round 1: the package a, with a.go.
 func listed() wire.Result { return ran(0, `{"Dir": "/scratch/a", "GoFiles": ["a.go"]}`, "") }
 
+// vetted is a run's result as the vet's, at round 2.
+func vetted(r wire.Result) wire.Result {
+	r.Round = 2
+	return r
+}
+
 // findingsOver is the answer to a run of go list and then of go vet over the fixtures.
 func findingsOver(list, vet wire.Result, fixtures ...string) wire.FindingsResponse {
-	vet.Round = 2
-	resp, err := GoVet{}.Findings(wire.FindingsRequest{Gathered: wire.Gathered{Scratch: "/scratch", Config: []wire.Config{}, Have: []wire.Result{list, vet}}, Fixtures: fixtures})
+	resp, err := GoVet{}.Findings(wire.FindingsRequest{Gathered: wire.Gathered{Scratch: "/scratch", Config: []wire.Config{}, Have: []wire.Result{list, vetted(vet)}}, Fixtures: fixtures})
 	if err != nil {
 		panic(err)
 	}
@@ -289,5 +294,24 @@ func TestAListThatCannotBeReadDidNotRun(t *testing.T) {
 		if got := findingsOver(list, ran(0, "", ""), "a/a.go"); got.Ran || !strings.Contains(got.Why, "go list") {
 			t.Errorf("%s: got %+v", name, got)
 		}
+	}
+}
+
+// TestAWindowsScratchFolder holds the request's C:/s against the C:\s that go prints, in go list's folders and in the
+// report's positions.
+func TestAWindowsScratchFolder(t *testing.T) {
+	report := "# p\n" + `{"p": {"vetlint": [{"posn": "C:\\s\\a\\a.go:5:15", "message": "call of bad"}]}}` + "\n"
+	list := ran(0, `{"Dir": "C:\\s\\a", "GoFiles": ["a.go"]}`, "")
+	got, err := GoVet{}.Findings(wire.FindingsRequest{Gathered: wire.Gathered{Scratch: "C:/s", Config: []wire.Config{}, Have: []wire.Result{list, vetted(ran(0, "", report))}}, Fixtures: []string{"a/a.go"}})
+	if err != nil || !got.Ran || len(got.Findings) != 1 || got.Findings[0].Path != "a/a.go" {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+}
+
+// TestAResolvedScratchNameDidNotRun: a folder go prints by another name is not known to be the scratch folder.
+func TestAResolvedScratchNameDidNotRun(t *testing.T) {
+	got := findingsOver(ran(0, `{"Dir": "/private/scratch/a", "GoFiles": ["a.go"]}`, ""), ran(0, "", ""), "a/a.go")
+	if got.Ran || !strings.Contains(got.Why, "not under the scratch folder") {
+		t.Fatalf("got %+v", got)
 	}
 }

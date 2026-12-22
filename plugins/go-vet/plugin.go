@@ -214,6 +214,7 @@ func unread(have []wire.Result, fixtures []string, dir string) (string, error) {
 		return "go list did not finish, so the files go vet read are not known: " + scratch.Text(firstLine(strings.TrimSpace(list.Stderr.Text())), dir), nil
 	}
 	analysed := map[string]bool{}
+	outside := false
 	dec := json.NewDecoder(strings.NewReader(list.Stdout.Text()))
 	for dec.More() {
 		var p pkg
@@ -222,12 +223,17 @@ func unread(have []wire.Result, fixtures []string, dir string) (string, error) {
 		}
 		for _, files := range [][]string{p.GoFiles, p.CgoFiles, p.TestGoFiles, p.XTestGoFiles} {
 			for _, f := range files {
-				analysed[scratch.Path(p.Dir+"/"+f, dir)] = true
+				at := cut(p.Dir+"/"+f, dir)
+				analysed[at] = true
+				outside = outside || at == p.Dir+"/"+f
 			}
 		}
 	}
 	for _, f := range fixtures {
 		if strings.HasSuffix(f, ".go") && !analysed[path.Clean(f)] {
+			if outside {
+				return "go list named a folder that is not under the scratch folder as the run named it (it may print the folder's resolved name), so " + f + " is not known to be analysed", nil
+			}
 			return "go vet did not analyse " + f + ": go leaves it out (a build line, its name, a testdata folder or a nested module)", nil
 		}
 	}
