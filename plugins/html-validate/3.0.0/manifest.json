@@ -1,0 +1,68 @@
+{
+  "contract": 3,
+  "needs": [
+    "off-entries"
+  ],
+  "kind": "tool",
+  "name": "html-validate",
+  "version": "3.0.0",
+  "tool": "html-validate",
+  "tool_versions": ">=11.29.0 <12.0.0",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "plan",
+    "entries",
+    "findings",
+    "preset"
+  ],
+  "delivery": "extend",
+  "extends": true,
+  "warning": true,
+  "config_loads_code": true,
+  "code_configs": [
+    "package.json"
+  ],
+  "preset": {
+    "path": ".htmlvalidate.mjs",
+    "inputs": [],
+    "mark": true
+  },
+  "wiring": {
+    "import": {
+      "at": "/extends",
+      "form": "list",
+      "target": "{build}/presets/html-validate/.htmlvalidate.mjs"
+    },
+    "install": [
+      "npm",
+      "install",
+      "--save-dev",
+      "--save-exact",
+      "html-validate@11.29.0"
+    ]
+  },
+  "resolve_from": "node_modules",
+  "locate": {
+    "manifest": "package.json",
+    "name": "/name",
+    "version": "/version"
+  },
+  "programs": [
+    {
+      "id": "html-validate",
+      "versions": ">=11.29.0 <12.0.0",
+      "version_argv": [
+        "--version"
+      ],
+      "manifest": "node_modules/html-validate/package.json",
+      "script_at": "/bin/html-validate.mjs",
+      "interpreter": "node"
+    }
+  ],
+  "waive": {
+    "comment": "<!-- [html-validate-disable-next {entry} -- gragas waiver {waiver}] -->"
+  },
+  "wasm": "sha256:f186042c446a83ffc521812a99fcbd0c087599f4ee4642e0ab1e7ab1e2af1a96"
+}

@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "Stylelint reported a parse error, so part of a.css was not checked",
+    "findings": []
+  }
+}

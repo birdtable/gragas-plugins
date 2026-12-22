@@ -16,11 +16,13 @@ use (
 	./plugins/gitleaks
 	./plugins/go-vet
 	./plugins/golangci-lint
+	./plugins/html-validate
 	./plugins/lychee
 	./plugins/markdownlint
 	./plugins/oasdiff
 	./plugins/osv-scanner
 	./plugins/squawk
+	./plugins/stylelint
 	./plugins/syncpack
 	./plugins/tsc
 	./plugins/vale

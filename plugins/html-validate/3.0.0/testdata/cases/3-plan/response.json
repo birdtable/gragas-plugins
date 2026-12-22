@@ -1,0 +1,27 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "html-validate",
+        "argv": [
+          "--config",
+          "{scratch}/gragas-htmlvalidate.json",
+          "--formatter",
+          "json",
+          "{scratch}/a.html"
+        ],
+        "place": [
+          {
+            "path": "gragas-htmlvalidate.json",
+            "data": {
+              "text": "{\"extends\":[\"html-validate:recommended\"],\"root\":true}"
+            }
+          }
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

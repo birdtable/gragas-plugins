@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "Stylelint did not check: exit 78: bad config",
+    "findings": []
+  }
+}

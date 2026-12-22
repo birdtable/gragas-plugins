@@ -1,0 +1,230 @@
+package main
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+// answered is the plugin's answer to the case of that name.
+func answered(t *testing.T, name string) string {
+	t.Helper()
+	for _, k := range cases() {
+		if k.name == name {
+			return strings.TrimSpace(string(answer(t, envelope(t, k))))
+		}
+	}
+	t.Fatalf("no case %s", name)
+	return ""
+}
+
+// TestAnswers holds the answer of each case by what it must and must not say.
+func TestAnswers(t *testing.T) {
+	for name, want := range map[string][]string{
+		"1-plan":               {`"--print-config","{scratch}/gragas-probe.css"`, `"level":"isolated"`},
+		"2-plan":               {`"--output-file","{scratch}/gragas-report.json","{scratch}/a.css"`, `"collect":["gragas-report.json"]`},
+		"3-plan":               {`no config to run with`},
+		"11-entries":           {`"key":"declaration-property-value-allowed-list:stacking","on":true,"severity":"warning","value":{"z-index":["1"]}}`, `"key":"declaration-property-value-disallowed-list:named-color","on":true,"severity":"error","value":{"/color$/":["red"]}}`, `"key":"declaration-property-value-disallowed-list:negative"`, `"key":"reportDescriptionlessDisables","on":true,"severity":"error"}`},
+		"24-findings":          {`"key":"declaration-property-value-disallowed-list:negative"`, `"key":"declaration-property-value-disallowed-list:named-color"`, `"key":"reportDescriptionlessDisables"`},
+		"13-entries":           {`"key":"block-no-empty","on":false`, `"key":"color-no-hex","on":true,"severity":"error","value":true`, `"severity":"warning","value":{"outline":["none"]},"options":{"message":"m"}`},
+		"12-entries":           {`did not print the config: exit 78: bad config`},
+		"21-findings":          {`"ran":true`, `"key":"color-no-hex"`, `"path":"a.css"`, `"line":2`},
+		"22-findings":          {`"ran":true,"findings":[]`},
+		"23-findings":          {`"ran":false`, `bad config`},
+		"32-preset-two-values": {`with two values`, `"path":"/entries/1/value"`},
+		"31-preset":            {`[r.1/named-color: /color$/; r.1/negative: margin]`, `\"block-no-empty\": null`, `\"severity\": \"warning\"`, `export default`},
+	} {
+		got := answered(t, name)
+		for _, w := range want {
+			if !strings.Contains(got, w) {
+				t.Errorf("%s: %s is not in %s", name, w, got)
+			}
+		}
+	}
+}
+
+// TestConfigRefused holds the configs the plan does not take.
+func TestConfigRefused(t *testing.T) {
+	for name, config := range map[string][]wire.Config{
+		"a TypeScript config": conf("stylelint.config.ts", "export default {}"),
+		"an import beside it": conf("stylelint.config.mjs", `import a from "./a.mjs"; export default a`),
+		"a second config":     append(conf(".stylelintrc", rc), conf(".stylelintrc.json", rc)...),
+		"a path outside":      conf("../.stylelintrc.json", rc),
+		"no bytes":            {{Path: ".stylelintrc.json"}},
+	} {
+		if _, err := configPath(config); err == nil {
+			t.Errorf("%s is taken", name)
+		}
+	}
+	if got, err := configPath(append(conf("package.json", "{}"), conf(".stylelintrc.json", rc)...)); err != nil || got != ".stylelintrc.json" {
+		t.Errorf("a package.json beside the config: %q, %v", got, err)
+	}
+}
+
+// TestNotRun holds the runs that must not read as a clean file.
+func TestNotRun(t *testing.T) {
+	for name, report := range map[string]string{
+		"a refused option": `[{"source":"/scratch/a.css","invalidOptionWarnings":[{"text":"x"}],"warnings":[]}]`,
+		"an ignored file":  `[{"source":"/scratch/a.css","ignored":true,"warnings":[]}]`,
+		"a missing file":   `[]`,
+		"another file":     `[{"source":"/scratch/b.css","warnings":[]}]`,
+		"no JSON":          `boom`,
+	} {
+		got, err := Stylelint{}.Findings(wire.FindingsRequest{Gathered: gathered(conf(".stylelintrc.json", rc), ran(0, "", report, "")), Fixtures: []string{sheet}})
+		if err != nil || got.Ran {
+			t.Errorf("%s: ran %v, %v", name, got.Ran, err)
+		}
+	}
+}
+
+// TestRefusals holds the entries and the preset requests that are refused.
+func TestRefusals(t *testing.T) {
+	for name, printed := range map[string]string{"an unknown rule": `{"rules":{"x":[]}}`, "an unknown severity": `{"rules":{"x":[true,{"severity":"info"}]}}`} {
+		if _, err := (Stylelint{}).Entries(wire.EntriesRequest{Gathered: gathered(conf(".stylelintrc.json", rc), ran(0, printed, "", "")), Target: "source"}); err == nil {
+			t.Errorf("%s is read", name)
+		}
+	}
+	for name, e := range map[string]wire.PresetEntry{
+		"a plugin's rule":                  {Key: "scss/x", Target: "source"},
+		"info":                             {Key: "a", Target: "source", Severity: wire.SeverityInfo},
+		"a null value":                     {Key: "a", Target: "source", Value: wire.Value("null")},
+		"a list":                           {Key: "a", Target: "source", Options: wire.Value("[1]")},
+		"a name on a rule that takes none": {Key: "color-no-hex:x", Target: "source", Rules: []string{"r.1"}},
+		"a part of no rule":                {Key: disallowed + ":a", Target: "source", Value: wire.Value(`{"margin":["x"]}`)},
+		"a part with options":              {Key: disallowed + ":a", Target: "source", Rules: []string{"r.1"}, Value: wire.Value(`{"margin":["x"]}`), Options: wire.Value(`{"message":"m"}`)},
+		"a part that is no object":         {Key: disallowed + ":a", Target: "source", Rules: []string{"r.1"}, Value: wire.Value(`["x"]`)},
+		"a part with no name":              {Key: disallowed + ":", Target: "source", Rules: []string{"r.1"}, Value: wire.Value(`{"margin":["x"]}`)},
+		"a directive entry with a value":   {Key: directives, Target: "source", Value: wire.Value("true")},
+	} {
+		if _, err := (Stylelint{}).Preset(wire.PresetRequest{Entries: []wire.PresetEntry{e}}); err == nil {
+			t.Errorf("%s is written", name)
+		}
+	}
+}
+
+const disallowed = "declaration-property-value-disallowed-list"
+
+// TestParts holds how the named parts of one setting become it, and which of them are refused together.
+func TestParts(t *testing.T) {
+	part := func(name, value string, severity wire.Severity) wire.PresetEntry {
+		return wire.PresetEntry{Key: disallowed + ":" + name, Target: "source", Severity: severity, Rules: []string{"r." + name}, Value: wire.Value(value)}
+	}
+	off := part("gone", `{"top":["0"]}`, "")
+	off.Off = true
+	trial := part("new", `{"left":["0"]}`, "")
+	trial.Trial = true
+	preset := func(entries ...wire.PresetEntry) (wire.PresetResponse, error) {
+		return Stylelint{}.Preset(wire.PresetRequest{Entries: entries})
+	}
+
+	got, err := preset(part("a", `{"margin":["x"]}`, ""), part("b", `{"margin":["x"],"color":"red"}`, ""), off, trial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := got.Files[0].Text
+	for _, want := range []string{`[r.a/a: margin; r.b/b: color, margin]`, `"severity": "error"`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no %s in %s", want, text)
+		}
+	}
+	if strings.Contains(text, "top") || strings.Contains(text, "left") || len(got.Notes) != 2 {
+		t.Errorf("a part that is off or on trial is written, or has no note: %v\n%s", got.Notes, text)
+	}
+	if got, err = preset(trial); err != nil || !strings.Contains(got.Files[0].Text, `"severity": "warning"`) {
+		t.Errorf("a part on trial alone: %v, %v", got.Files, err)
+	}
+	if got, err = preset(off); err != nil || !strings.Contains(got.Files[0].Text, `"`+disallowed+`": null`) {
+		t.Errorf("a part that is off alone: %v, %v", got.Files, err)
+	}
+
+	whole := wire.PresetEntry{Key: disallowed, Target: "source", Value: wire.Value(`{"top":["0"]}`)}
+	for want, entries := range map[string][]wire.PresetEntry{
+		`state "margin" with two values`: {part("a", `{"margin":["x"]}`, ""), part("b", `{"margin":["y"]}`, "")},
+		"state two severities":           {part("a", `{"margin":["x"]}`, ""), part("b", `{"color":["y"]}`, wire.SeverityWarning)},
+		"cannot be both":                 {part("a", `{"margin":["x"]}`, ""), whole},
+		"is set twice":                   {part("a", `{"margin":["x"]}`, ""), part("a", `{"color":["y"]}`, "")},
+	} {
+		if _, err := preset(entries...); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("want %q, got %v", want, err)
+		}
+	}
+}
+
+// TestShared holds what a read and a report answer where the mark does not cover everything.
+func TestShared(t *testing.T) {
+	value := `{"margin":["x"],"top":["0"]}`
+	printed := `{"rules":{"` + disallowed + `":[` + value + `,{"message":"Disallowed \"%s: %s\" [r.1/a: margin]","severity":"error"}]}}`
+	got, err := Stylelint{}.Entries(wire.EntriesRequest{Gathered: gathered(conf(".stylelintrc.json", rc), ran(0, printed, "", "")), Target: "source"})
+	if err != nil || len(got.Entries) != 2 || got.Entries[0].Key != disallowed+":a" || got.Entries[1].Key != disallowed || string(got.Entries[1].Value) != `{"top":["0"]}` {
+		t.Errorf("a property no name lists stays under the rule: %+v, %v", got.Entries, err)
+	}
+	for text, want := range map[string]string{
+		`Disallowed "margin: x" [r.1/a: margin] (x-list)`:  disallowed + ":a",
+		`Disallowed "top: 0" [r.1/a: margin] (x-list)`:     disallowed,
+		`Disallowed value "0" for property "top" (x-list)`: disallowed,
+	} {
+		if k := keys(disallowed, text); len(k) != 1 || k[0] != want {
+			t.Errorf("%s belongs to %v, want %s", text, k, want)
+		}
+	}
+}
+
+// TestHidden: a key that hides a finding or changes what a rule reads, and stands in no entry, is refused by name.
+func TestHidden(t *testing.T) {
+	read := func(file, text, printed string) error {
+		_, err := Stylelint{}.Entries(wire.EntriesRequest{Gathered: gathered(conf(file, text), ran(0, printed, "", "")), Target: "source"})
+		return err
+	}
+	const json = ".stylelintrc.json"
+	const plain = `{"rules":{"color-no-hex":[true]}}`
+	for want, printed := range map[string]string{
+		"quiet":                `{"quiet":true,"rules":{}}`,
+		"fix":                  `{"fix":true,"rules":{}}`,
+		"configurationComment": `{"configurationComment":"x","rules":{}}`,
+		"languageOptions":      `{"languageOptions":{"syntax":{}},"rules":{}}`,
+		"referenceFiles":       `{"referenceFiles":["a.css"],"rules":{}}`,
+		"bogus":                `{"bogus":1,"rules":{}}`,
+	} {
+		if err := read(json, rc, printed); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", want, err)
+		}
+	}
+	harmless := `{"$schema":"s","quiet":false,"fix":false,"customSyntax":"postcss-scss","reportNeedlessDisables":true,` +
+		`"reportInvalidScopeDisables":true,"reportUnscopedDisables":true,"ignoreDisables":true,"allowEmptyInput":true,` +
+		`"ignoreFiles":["x"],"maxWarnings":0,"formatter":"json","validate":true,"_pluginFunctions":{},"rules":{}}`
+	if err := read(json, rc, harmless); err != nil {
+		t.Errorf("keys that hide nothing: %v", err)
+	}
+	for name, c := range map[string]struct{ file, text, want string }{
+		"a rule set":            {json, `{"overrides":[{"files":["*.scss"],"rules":{"color-no-hex":null}}]}`, "color-no-hex"},
+		"a rule set, in YAML":   {".stylelintrc.yaml", "overrides:\n  - files: ['*.scss']\n    rules:\n      color-no-hex: true\n", "color-no-hex"},
+		"a rule set, no ext":    {".stylelintrc", "overrides:\n  - files: a\n    rules: {block-no-empty: null}\n", "block-no-empty"},
+		"an extends":            {json, `{"overrides":[{"files":["*.scss"],"extends":"stylelint-config-x"}]}`, "extends"},
+		"another key":           {json, `{"overrides":[{"files":["*.scss"],"quiet":true}]}`, "quiet"},
+		"no list":               {json, `{"overrides":{"rules":{}}}`, "overrides"},
+		"rules in JavaScript":   {"stylelint.config.mjs", `export default {overrides:[{files:["a"],rules:{}}]}`, "overrides"},
+		"rules before them":     {"stylelint.config.cjs", `const o = [{rules: {}}]; module.exports = {rules: {}, overrides: o}`, "overrides"},
+		"rules by a name":       {"stylelint.config.mjs", `const rules = {"color-no-hex": null}; const scss = {files: ["*.scss"], rules}; export default {rules: {}, overrides: [scss]}`, "overrides"},
+		"extends by a name":     {"stylelint.config.mjs", `const scss = {files: ["*.scss"], extends: "stylelint-config-x"}; export default {rules: {}, overrides: [scss]}`, "overrides"},
+		"an imported override":  {"stylelint.config.mjs", `import scss from "some-package"; export default {rules: {}, overrides: [scss]}`, "overrides"},
+		"quiet in JavaScript":   {"stylelint.config.mjs", `export default {rules: {}, overrides: [{files: ["*.scss"], quiet: true}]}`, "overrides"},
+		"a list added to":       {"stylelint.config.mjs", `export default {overrides: [{files: ["a"]}].concat(more)}`, "overrides"},
+		"a list changed later":  {"stylelint.config.mjs", `const c = {overrides: [{files: ["a"]}]}; c.overrides[0].quiet = true; export default c`, "overrides"},
+		"another case of a key": {json, `{"overrides":[{"files":["*.scss"],"rules":{"color-no-hex":null}}],"Overrides":[]}`, "color-no-hex"},
+	} {
+		if err := read(c.file, c.text, plain); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: want %s, got %v", name, c.want, err)
+		}
+	}
+	for file, text := range map[string]string{
+		json:                   `{"rules":{},"overrides":[{"name":"vue","files":["*.vue"],"customSyntax":"postcss-html"}]}`,
+		".stylelintrc.yml":     "overrides:\n  - files: ['*.scss']\n    customSyntax: postcss-scss\n",
+		"stylelint.config.mjs": `export default {rules: {}, overrides: [{files: ["*.vue"], customSyntax: "postcss-html"}]}`,
+		"stylelint.config.cjs": "module.exports = {\n  overrides: [\n    // Vue\n    {name: 'vue', 'files': ['*.vue', `*.svelte`], customSyntax: \"postcss-html\",}, /* and */\n    {files: \"*.scss\", customSyntax: 'postcss-scss'},\n  ],\n};\n",
+	} {
+		if err := read(file, text, plain); err != nil {
+			t.Errorf("an override that only gives a syntax, %s: %v", file, err)
+		}
+	}
+}

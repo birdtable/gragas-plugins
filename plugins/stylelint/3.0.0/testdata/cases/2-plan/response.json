@@ -1,0 +1,24 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "stylelint",
+        "argv": [
+          "--formatter",
+          "json",
+          "--config",
+          "{scratch}/.stylelintrc.json",
+          "--output-file",
+          "{scratch}/gragas-report.json",
+          "{scratch}/a.css"
+        ],
+        "collect": [
+          "gragas-report.json"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

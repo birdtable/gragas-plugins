@@ -1,0 +1,108 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+	"go.yaml.in/yaml/v3"
+)
+
+// shownOrHarmless are the top keys of a printed config that an entry states, or that hide no finding of a rule: the
+// report* keys and ignoreDisables only add findings, and a file left unread or an option refused ends a run as not run.
+var shownOrHarmless = []string{
+	"$schema", "_pluginFunctions", "_processorFunctions", "allowEmptyInput", "cache", "cacheLocation", "cacheStrategy",
+	"computeEditInfo", "customSyntax", "defaultSeverity", "extends", "formatter", "ignoreDisables", "ignoreFiles",
+	"maxWarnings", "overrides", "pluginFunctions", "plugins", "quietDeprecationWarnings", "reportDescriptionlessDisables",
+	"reportInvalidScopeDisables", "reportNeedlessDisables", "reportUnscopedDisables", "rules", "validate",
+}
+
+// hiding refuses the first top key of the printed config that hides a finding or changes what the rules read, and
+// stands in no entry. quiet and fix do nothing when false.
+func hiding(printed []byte, at string) error {
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(printed, &doc); err != nil {
+		return plugin.Unreadablef("/have", "Stylelint printed no config: %v", err)
+	}
+	for _, key := range slices.Sorted(maps.Keys(doc)) {
+		switch {
+		case slices.Contains(shownOrHarmless, key):
+		case (key == "quiet" || key == "fix") && string(doc[key]) == "false":
+		default:
+			return plugin.Refusedf(at, "the config sets %s, which changes what Stylelint reports and stands in no entry", key)
+		}
+	}
+	return nil
+}
+
+// The text of a JavaScript config is not run, so what follows the word overrides is taken in one form alone: a list
+// written in place, of objects that hold files, name and customSyntax, each a literal text or a list of them.
+const (
+	jsGap    = `(?:\s|//[^\n\r\x{2028}\x{2029}]*|/\*(?:[^*]|\*+[^*/])*\*+/)*`
+	jsText   = `(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\x60(?:[^\x60\\$]|\\.)*\x60)`
+	jsTexts  = `\[` + jsGap + `(?:` + jsText + `(?:` + jsGap + `,` + jsGap + jsText + `)*(?:` + jsGap + `,)?` + jsGap + `)?\]`
+	jsKey    = `(?:files|name|customSyntax|"(?:files|name|customSyntax)"|'(?:files|name|customSyntax)')`
+	jsProp   = jsKey + jsGap + `:` + jsGap + `(?:` + jsText + `|` + jsTexts + `)`
+	jsObject = `\{` + jsGap + `(?:` + jsProp + `(?:` + jsGap + `,` + jsGap + jsProp + `)*(?:` + jsGap + `,)?` + jsGap + `)?\}`
+	jsList   = `\[` + jsGap + `(?:` + jsObject + `(?:` + jsGap + `,` + jsGap + jsObject + `)*(?:` + jsGap + `,)?` + jsGap + `)?\]`
+)
+
+var (
+	overridesWord = regexp.MustCompile(`\boverrides\b`)
+	syntaxAlone   = regexp.MustCompile(`^["']?` + jsGap + `:` + jsGap + jsList + jsGap + `[,}]`)
+)
+
+// overridden refuses an override of the project's own config that sets more than a syntax: --print-config reads the
+// rules as they apply to the .css probe and drops the rest. JSON and YAML are read; of a JavaScript config only the
+// text is, so every place the word overrides stands must give a list that sets no more.
+func overridden(name, text, at string) error {
+	if ext := path.Ext(name); ext == ".js" || ext == ".mjs" || ext == ".cjs" {
+		for _, found := range overridesWord.FindAllStringIndex(text, -1) {
+			if !syntaxAlone.MatchString(text[found[1]:]) {
+				return plugin.Refusedf(at, "%s has overrides that cannot be read from JavaScript: only a list written in place is taken, of objects that give files, name and customSyntax as literal text", name)
+			}
+		}
+		return nil
+	}
+	// A map keeps a key's case: a struct would take "Overrides" for "overrides".
+	var doc map[string]any
+	if json.Unmarshal([]byte(text), &doc) != nil {
+		if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
+			return plugin.Refusedf(at, "%s is neither JSON nor YAML, so its overrides cannot be read", name)
+		}
+	}
+	if doc["overrides"] == nil {
+		return nil
+	}
+	list, ok := doc["overrides"].([]any)
+	if !ok {
+		return plugin.Refusedf(at, "the overrides of %s are no list", name)
+	}
+	for _, one := range list {
+		override, ok := one.(map[string]any)
+		if !ok {
+			return plugin.Refusedf(at, "one of the overrides of %s is no object", name)
+		}
+		if rules, ok := override["rules"].(map[string]any); ok && len(rules) > 0 {
+			return plugin.Refusedf(at, "an override sets %s for some files, which no entry states", strings.Join(slices.Sorted(maps.Keys(rules)), ", "))
+		}
+		for _, key := range slices.Sorted(maps.Keys(override)) {
+			if !slices.Contains([]string{"customSyntax", "files", "name", "plugins", "rules"}, key) {
+				return plugin.Refusedf(at, "an override sets %s for some files, which no entry states", key)
+			}
+		}
+	}
+	return nil
+}
+
+// ownData is where the text of the one config stands in the request, and the text.
+func ownData(config []wire.Config, name string) (string, string) {
+	i := slices.IndexFunc(config, func(c wire.Config) bool { return c.Path == name })
+	return fmt.Sprintf("/config/%d/data", i), config[i].Data.Text()
+}
