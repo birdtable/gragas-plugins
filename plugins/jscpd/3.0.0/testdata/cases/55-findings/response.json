@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "jscpd read 2 of 3 files: it does not read a file of no format it knows, one that is not UTF-8, a symlink or one `ignore` leaves out",
+    "findings": []
+  }
+}

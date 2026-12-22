@@ -1,0 +1,25 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "preset",
+  "body": {
+    "tool_version": "5.4.3",
+    "scratch": "/scratch",
+    "entries": [
+      {
+        "key": "jscpd/duplicate-code",
+        "target": "source",
+        "trial": false,
+        "rules": [
+          "go.errors.1"
+        ],
+        "severity": "error",
+        "options": {
+          "minTokens": 30,
+          "minLines": 3
+        }
+      }
+    ],
+    "inputs": []
+  }
+}

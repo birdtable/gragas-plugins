@@ -149,3 +149,10 @@ packages:
     clear: "2026-04-23"
     licence: Apache-2.0
     source: https://www.npmjs.com/package/typescript/v/6.0.3
+  - plugin: jscpd
+    package: jscpd
+    version: 5.4.3
+    released: "2026-11-08"
+    clear: "2026-11-15"
+    licence: MIT
+    source: https://www.npmjs.com/package/jscpd/v/5.4.3

@@ -1,0 +1,21 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "5.4.3",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".jscpd.json",
+        "data": {
+          "text": "{\"minTokens\": 30}"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}

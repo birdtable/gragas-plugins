@@ -1,0 +1,31 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "5.4.3",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".jscpd.json",
+        "data": {
+          "text": "{\"minTokens\": 30}"
+        }
+      },
+      {
+        "path": "shared.jscpd.json",
+        "data": {
+          "text": "{\"minTokens\": 70, \"minLines\": 8}"
+        }
+      }
+    ],
+    "have": [],
+    "for": "run",
+    "target": "source",
+    "round": 0,
+    "fixtures": [
+      "a.js",
+      "b.js"
+    ]
+  }
+}

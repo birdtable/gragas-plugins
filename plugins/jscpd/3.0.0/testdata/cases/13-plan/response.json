@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "semantic is refused: it sends code to a model, or downloads one",
+    "path": "/config/0/data"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "jscpd reported a finding at a.js, which is no fixture",
+    "findings": []
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "findings",
+  "body": {
+    "tool_version": "5.4.3",
+    "scratch": "/scratch",
+    "config": [],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 1,
+        "stdout": {
+          "text": ""
+        },
+        "stderr": {
+          "text": "jscpd: no prebuilt binary for this platform: freebsd x64\njscpd: supported platforms: linux-x64-gnu\njscpd: build from source instead with `cargo install jscpd` (https://github.com/kucherenko/jscpd/tree/master/rust)\n"
+        },
+        "cut": false
+      }
+    ],
+    "target": "source",
+    "fixtures": [
+      "a.js"
+    ]
+  }
+}

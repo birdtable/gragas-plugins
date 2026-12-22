@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "pattern is refused: it takes files out of the check",
+    "path": "/config/0/data"
+  }
+}
