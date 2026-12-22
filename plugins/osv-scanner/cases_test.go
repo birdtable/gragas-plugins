@@ -196,6 +196,9 @@ func TestNoCodeRuns(t *testing.T) {
 	if got := manifest(t)["code_configs"]; !reflect.DeepEqual(got, []any{}) {
 		t.Errorf("manifest.json code_configs is %v, want []", got)
 	}
+	if got := manifest(t)["config_loads_code"]; got != false {
+		t.Errorf("manifest.json config_loads_code is %v, want false", got)
+	}
 	runs := false
 	for _, k := range cases() {
 		if k.op != "plan" {
