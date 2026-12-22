@@ -30,6 +30,9 @@ func refuseNoPlace(entries []wire.PresetEntry) error {
 		if v := string(e.Value); v != "" && v != "null" && v != severityNumber(e) {
 			return plugin.Refusedf(fmt.Sprintf("/entries/%d/value", i), "the value %s of %s is not written by this plugin: it takes options that are an object, and no list or plain value", v, e.Key)
 		}
+		if v := string(e.Value); v != "" && v != "null" && slices.Contains(numberRules, e.Key) {
+			return plugin.Refusedf(fmt.Sprintf("/entries/%d/value", i), "the value %s of %s cannot be told from its severity, since the rule takes a number: write the number in options, as {\"max\": 4}, and no value", v, e.Key)
+		}
 		switch {
 		case e.Key == directivesKey:
 			if len(e.Options) > 0 {

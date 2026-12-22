@@ -46,6 +46,9 @@ func (e Eslint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		// internal/host/assets/adapters/eslint/1.1.0.yaml: config_loads_code: false). It is raised
 		// once an adapter exists; the sandbox of this build reaches isolated only.
 		s.Run.Level = wire.LevelIsolated
+		if req.For == wire.ForRun {
+			s.Run.Place = append(s.Run.Place, placedTsconfig(req.Config)...)
+		}
 		if req.For == wire.ForConfig {
 			s.Run.Place = []wire.File{{Path: probe, Data: wire.Bytes{Data: []byte{}}}}
 		}

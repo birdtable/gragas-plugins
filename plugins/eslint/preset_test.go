@@ -51,7 +51,7 @@ func flatFault(text string) string {
 		if !strings.Contains(obj, `"rules": {`) {
 			continue
 		}
-		if !strings.Contains(obj, "\"files\": [\n      \""+flatFiles+"\"\n    ],\n") {
+		if !strings.Contains(obj, "\"files\": [\n      \""+flatFiles+"\"\n    ],\n") && !strings.Contains(obj, "\"files\": [\n      \""+typedGlob+"\"\n    ],\n") {
 			return "a config object has no files"
 		}
 		for _, m := range ruleLine.FindAllStringSubmatch(obj, -1) {

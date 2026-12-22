@@ -43,6 +43,12 @@ A rule's options are written as they are, nested objects included. Options that 
 in `options` and in `value` alike. A `value` that is the severity's own number (2 for `error`), which a read of a
 config reports, is taken as the severity.
 
+A rule that takes a bare number cannot be told apart that way (`max-params` 2 at `error`), so `complexity`,
+`indent`, `indent-legacy`, `max-classes-per-file`, `max-depth`, `max-len`, `max-lines`, `max-lines-per-function`,
+`max-nested-callbacks`, `max-params` and `max-statements` take no `value`: write the number in `options`
+(`{"max": 2}`). The list is core ESLint's and typescript-eslint's; the other registered plugins' rules are not
+checked for it.
+
 ## What a project writes
 
 The project's own `eslint.config.js` spreads the preset and adds its own objects after it:
@@ -56,8 +62,9 @@ export default [...preset /* , the project's own objects */];
 The preset sets typescript-eslint's parser on `ts`, `mts`, `cts` and `tsx` files and `ecmaFeatures.jsx` on `jsx` and
 `tsx`, so a project adds no parser of its own.
 
-A rule that needs type information (`no-floating-promises` is one) also needs the project's `projectService` setting,
-which is the install and extends change's, not this preset's.
+A rule that needs type information (`no-floating-promises` is one) is written for TypeScript files only, with
+`projectService: true`. A project needs a `tsconfig.json` that holds the linted files. `typed_rules.json` says which
+rules need types (made by `_pnpm/typed_rules.mjs`); a typescript-eslint rule it does not know counts as one.
 
 ## Plugins the preset can register
 

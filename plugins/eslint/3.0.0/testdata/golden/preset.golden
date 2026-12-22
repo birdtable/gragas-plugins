@@ -38,4 +38,3 @@ export default [
     }
   }
 ];
-note: typed rules need parserOptions: { projectService: true } in the project's own eslint.config.js
