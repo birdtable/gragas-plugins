@@ -105,6 +105,14 @@ var projects = []project{
 	{
 		name: "go-vet", plugin: "go-vet", want: noReader, met: "one", missed: "two",
 	},
+	{
+		name: "stylelint", plugin: "stylelint", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".stylelintrc.json": `{"rules":{}}` + "\n"},
+	},
+	{
+		name: "html-validate", plugin: "html-validate", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".htmlvalidate.json": `{"rules":{}}` + "\n"},
+	},
 }
 
 // TestEveryPluginHasAProject: a plugin added to the tree without a project here
