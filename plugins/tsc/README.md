@@ -16,12 +16,19 @@ the plugin is given only the folder, so it cannot tell that a file was not read.
 It refuses:
 
 - a config path that is not a plain relative path inside the project, and a config file that is not JSON;
-- an `extends` that names a file path (one that starts with `.` or `/`), since the run places only the config. An
-  `extends` of a package name is let through;
+- an `extends` of an absolute path, of a file above the config's folder or of a glob, a file more than two bases
+  behind the config, and a base that is not a tracked file. A base beside the config or in a folder below it (`./`,
+  `../` back into the folder) is read with the config, and is held to these refusals too. An `extends` of a package
+  name is let through. That tsc finds the bases so placed is not shown yet: no hosted run has done it;
 - `references`, since each one is another project;
 - `compilerOptions.plugins`, which is code the run would load.
 
-The last three are read only from a config that is plain JSON. One with comments is left to tsc.
+The `extends`, `references` and `plugins` lines are read only from a config that is plain JSON. One with comments is
+left to tsc, and its bases are not read.
+
+One form is read from another file than tsc would read in the project: `"extends": "./base"` where `base.json` is
+tracked and a file or link named `base`, with no ending, stands beside it untracked. tsc takes `base` first; only
+`base.json` is placed, and nothing says so.
 
 ## What works today
 
