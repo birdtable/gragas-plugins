@@ -118,7 +118,7 @@ func TestALinterIsNotTurnedOffBesideTheLists(t *testing.T) {
 			t.Errorf("%s: want a refusal naming %s, got %q", project, names, why)
 		}
 	}
-	if why := mergeRefusal(t, listPreset, `{"linters":{"fast-only":false,"disable":["govet"]}}`); why != "" {
+	if why := mergeRefusal(t, listPreset, `{"linters":{"fast-only":false,"disable":["gocritic"]}}`); why != "" {
 		t.Errorf("refused: %s", why)
 	}
 }

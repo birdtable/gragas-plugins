@@ -27,6 +27,8 @@ Since 2.0.0.
 - `linters.exclusions.rules` and `linters.exclusions.paths` are entries. The merge refuses an exclusion that covers
   every path of a linter of the rulebook, and another value for a setting the rulebook holds, a
   `linters.disable` that is no list and a `linters.fast-only`.
+- The merge refuses `issues.new`, each `issues.new-from-*`, `run.tests` false, a disable of a standard linter the
+  rulebook leaves on, and `linters.default` `none` or `fast`, unless the rulebook's file says the same.
 - The placed file sets `run.relative-path-mode` to `gomod`, so a path in it is read from the module's root. A
   `project.json` that sets another mode is refused.
 - A run over named files is one run a folder, sixteen a round and at most 48 folders in one read, since golangci-lint

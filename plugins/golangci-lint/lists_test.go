@@ -113,3 +113,31 @@ func TestARowsKeysAreReadWithoutCase(t *testing.T) {
 		t.Errorf("a forbid row: got %q", why)
 	}
 }
+
+// A project's file may not hide what a linter of the rulebook finds, or turn off one the tool has on by its own default.
+func TestAProjectDoesNotHideFindingsOrDropADefaultLinter(t *testing.T) {
+	for project, names := range map[string]string{
+		`{"issues":{"new":true}}`:                "issues.new",
+		`{"issues":{"new-from-rev":"HEAD~1"}}`:   "issues.new-from-rev",
+		`{"issues.new-from-merge-base":"main"}`:  "issues.new-from-merge-base",
+		`{"Issues":{"New-From-Patch":"p.diff"}}`: "issues.new-from-patch",
+		`{"run":{"tests":false}}`:                "run.tests",
+		`{"run.tests":"false"}`:                  "run.tests",
+		`{"linters":{"disable":["govet"]}}`:      "govet",
+		`{"linters":{"default":"none"}}`:         "linters.default",
+		`{"Linters.Default":"Fast"}`:             "linters.default",
+	} {
+		if why := mergeRefusal(t, listPreset, project); !strings.Contains(why, names) {
+			t.Errorf("%s: want a refusal naming %s, got %q", project, names, why)
+		}
+	}
+	for _, project := range []string{`{"run":{"tests":true}}`, `{"linters":{"default":"standard","disable":["gocritic"]}}`, `{"linters":{"default":"all"}}`} {
+		if why := mergeRefusal(t, listPreset, project); why != "" {
+			t.Errorf("%s: refused: %s", project, why)
+		}
+	}
+	const same = `{"version":"2","run":{"tests":false},"issues":{"new-from-rev":"v1"},"linters":{"default":"none","enable":["errcheck"]}}`
+	if why := mergeRefusal(t, same, `{"run":{"tests":false},"issues":{"new-from-rev":"v1"},"linters":{"default":"none","disable":["govet"]}}`); why != "" {
+		t.Errorf("the preset's own values: refused: %s", why)
+	}
+}

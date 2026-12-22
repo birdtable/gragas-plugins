@@ -27,6 +27,7 @@ func joinLists(preset, theirs, merged *yaml.Node) lists {
 	var l lists
 	l.disabled(preset, theirs)
 	l.narrowed(preset, theirs)
+	l.hidden(preset, theirs)
 	if f, err := fold(preset); err == nil {
 		l.excluded(preset, theirs, rulebookLinters(preset, f))
 	}
@@ -37,11 +38,14 @@ func joinLists(preset, theirs, merged *yaml.Node) lists {
 	return l
 }
 
-// disabled refuses what takes a linter the rulebook enables out of the set: a disable of it under any spelling the tool
+// disabled refuses what takes a linter the rulebook has on out of the set: a disable of it under any spelling the tool
 // takes, a disable that is no list, since the tool splits a string on the comma, and fast-only, which drops each slow
 // linter.
 func (l *lists) disabled(preset, theirs *yaml.Node) {
-	enable := valueAt(preset, []string{"linters", "enable"})
+	var on []string
+	if f, err := fold(preset); err == nil {
+		on = rulebookLinters(preset, f)
+	}
 	disable := valueAt(theirs, []string{"linters", "disable"})
 	if fast := valueAt(theirs, []string{"linters", "fast-only"}); fast != nil && text(fast) != "false" {
 		l.lost = append(l.lost, "linters.fast-only drops the slow linters the rulebook enables")
@@ -49,12 +53,12 @@ func (l *lists) disabled(preset, theirs *yaml.Node) {
 	if disable != nil && disable.Kind != yaml.SequenceNode && disable.Tag != "!!null" {
 		l.lost = append(l.lost, "linters.disable is no list, and the tool reads a string as the linters it names")
 	}
-	if enable == nil || disable == nil {
+	if disable == nil {
 		return
 	}
 	for _, d := range disable.Content {
-		if slices.ContainsFunc(enable.Content, func(e *yaml.Node) bool { return strings.EqualFold(e.Value, d.Value) }) {
-			l.lost = append(l.lost, fmt.Sprintf("linters.disable turns off %s, which the rulebook enables", strings.ToLower(d.Value)))
+		if slices.ContainsFunc(on, func(name string) bool { return strings.EqualFold(name, d.Value) }) {
+			l.lost = append(l.lost, fmt.Sprintf("linters.disable turns off %s, which the rulebook has on", strings.ToLower(d.Value)))
 		}
 	}
 }

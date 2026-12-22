@@ -26,8 +26,8 @@ func bounded(n *yaml.Node) bool {
 	return err == nil && slices.ContainsFunc(probes, func(p string) bool { return !re.MatchString(p) })
 }
 
-// rulebookLinters are the linters the preset has on: those it enables, and the standard ones where it names no
-// linters.default.
+// rulebookLinters are the linters the preset has on: those it enables, and the standard ones it does not disable where
+// it names no linters.default.
 func rulebookLinters(preset *yaml.Node, f folded) []string {
 	var out []string
 	for _, e := range staticEntries(preset, f) {
@@ -36,7 +36,12 @@ func rulebookLinters(preset *yaml.Node, f folded) []string {
 		}
 	}
 	if valueAt(preset, []string{"linters", "default"}) == nil {
-		out = append(out, standardLinters()...)
+		off := valueAt(preset, []string{"linters", "disable"})
+		for _, name := range standardLinters() {
+			if off == nil || !slices.ContainsFunc(off.Content, func(n *yaml.Node) bool { return n.Value == name }) {
+				out = append(out, name)
+			}
+		}
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
@@ -126,5 +131,36 @@ func (l *lists) held(had, theirs *yaml.Node, at []string) {
 		if now := valueAt(theirs, path); now != nil && was.Kind != yaml.SequenceNode && text(now) != text(was) {
 			l.lost = append(l.lost, fmt.Sprintf("%s is %s in the rulebook's file, and the project's file writes it as %s", strings.Join(path, "."), text(was), text(now)))
 		}
+	}
+}
+
+// hidden refuses what hides findings of the rulebook's linters, or turns linters off by their default: the keys that
+// report new code alone, run.tests false, and a linters.default of none or fast. Each is taken where the preset says
+// the same.
+func (l *lists) hidden(preset, theirs *yaml.Node) {
+	said := func(path ...string) (now, was string) {
+		if n := valueAt(theirs, path); n != nil && n.Tag != "!!null" {
+			now = text(n)
+		}
+		if n := valueAt(preset, path); n != nil && n.Tag != "!!null" {
+			was = text(n)
+		}
+		return now, was
+	}
+	for _, key := range []string{"new", "new-from-merge-base", "new-from-patch", "new-from-rev"} {
+		if now, was := said("issues", key); now != "" && now != was {
+			l.lost = append(l.lost, "issues."+key+" hides findings of the rulebook's linters: an exemption in gragas is the way")
+		}
+	}
+	if now, was := said("run", "tests"); now != "" && now != "true" && now != was {
+		l.lost = append(l.lost, "run.tests false hides what the rulebook's linters find in tests: an exemption in gragas is the way")
+	}
+	now, was := said("linters", "default")
+	now, was = strings.ToLower(now), strings.ToLower(was)
+	if was == "" {
+		was = `"standard"`
+	}
+	if (now == `"none"` || now == `"fast"`) && now != was {
+		l.lost = append(l.lost, fmt.Sprintf("linters.default %s turns off linters the rulebook has on", now))
 	}
 }
