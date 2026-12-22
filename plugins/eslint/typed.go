@@ -38,13 +38,6 @@ func needsTypes(key string) (bool, error) {
 	return typed || !known, nil
 }
 
-// numberRules are the rules whose first option may be a bare number, so that a number in value cannot be told from the
-// severity's own.
-var numberRules = []string{
-	"complexity", "indent", "indent-legacy", "max-classes-per-file", "max-depth", "max-len", "max-lines",
-	"max-lines-per-function", "max-nested-callbacks", "max-params", "max-statements",
-}
-
 // tsconfig is what a run of a typed preset finds in its scratch folder where the project's config set holds none.
 const tsconfig = `{"compilerOptions":{"strict":true,"noEmit":true},"include":["**/*.ts","**/*.tsx","**/*.mts","**/*.cts"]}` + "\n"
 

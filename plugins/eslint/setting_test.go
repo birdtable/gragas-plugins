@@ -85,18 +85,30 @@ func TestTheConfigReadReportsTheDisableDirectivesSetting(t *testing.T) {
 	t.Fatalf("the printed setting is not read: %s", out)
 }
 
-// TestAValueThatWouldBeDroppedIsRefusedByName: the preset writes value and severity at one place, so a value that is
-// not the severity's own number would be lost without a word. It is refused, naming the rule; the number is passed.
-func TestAValueThatWouldBeDroppedIsRefusedByName(t *testing.T) {
-	for _, value := range []string{`"always"`, `["in-try-catch"]`, `{"a":1}`, `1`} {
-		out := string(answer(t, presetRequest(entry("eqeqeq", "error", `,"value":`+value))))
-		if !strings.Contains(out, `"code":"refused"`) || !strings.Contains(out, "eqeqeq") || !strings.Contains(out, `"path":"/entries/0/value"`) {
-			t.Errorf("value %s: %s, want it refused by name", value, out)
+// TestAValueIsRefusedByNameForEveryRule: the adapter places no value, so one in a binding would be lost without a word.
+// It is refused for core rules and the registered plugins' alike, the severity's own number and word included.
+func TestAValueIsRefusedByNameForEveryRule(t *testing.T) {
+	for key, value := range map[string]string{
+		"eqeqeq":     `"always"`,
+		"max-params": `2`,
+		"no-var":     `"error"`,
+		directivesKey: `2`,
+		scopeMark + "typescript-eslint/return-await": `"in-try-catch"`,
+		"react/jsx-boolean-value":                    `["always"]`,
+		"react/jsx-indent":                           `2`,
+	} {
+		out := string(answer(t, presetRequest(entry(key, "error", `,"value":`+value))))
+		if !strings.Contains(out, `"code":"refused"`) || !strings.Contains(out, key) || !strings.Contains(out, `"path":"/entries/0/value"`) {
+			t.Errorf("%s with value %s: %s, want it refused by name", key, value, out)
 		}
 	}
-	for severity, value := range map[string]string{"error": `2`, "warning": `1`} {
-		if text := presetOf(t, presetRequest(entry("no-var", severity, `,"value":`+value))); !strings.Contains(text, `"no-var"`) {
-			t.Errorf("%s with value %s is not written:\n%s", severity, value, text)
+}
+
+// TestTheConfigReadGivesNoValue: the severity is read as the severity alone, so what a read gives the preset takes.
+func TestTheConfigReadGivesNoValue(t *testing.T) {
+	for _, name := range []string{"3-entries", "23-entries"} {
+		if out := string(answer(t, caseRequest(t, name))); strings.Contains(out, `"value"`) || !strings.Contains(out, `"entries"`) {
+			t.Errorf("%s: %s, want entries with no value", name, out)
 		}
 	}
 }

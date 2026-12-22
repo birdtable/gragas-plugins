@@ -40,14 +40,9 @@ project's `eslint.config.js`.
 
 A rule's options are written as they are, nested objects included. Options that are a list or a plain string (the
 `"always"` of `eqeqeq`, the lists of `naming-convention`) are not written yet: the plugin refuses them by name,
-in `options` and in `value` alike. A `value` that is the severity's own number (2 for `error`), which a read of a
-config reports, is taken as the severity.
-
-A rule that takes a bare number cannot be told apart that way (`max-params` 2 at `error`), so `complexity`,
-`indent`, `indent-legacy`, `max-classes-per-file`, `max-depth`, `max-len`, `max-lines`, `max-lines-per-function`,
-`max-nested-callbacks`, `max-params` and `max-statements` take no `value`: write the number in `options`
-(`{"max": 2}`). The list is core ESLint's and typescript-eslint's; the other registered plugins' rules are not
-checked for it.
+in `options`.
+A binding's `value` is refused too, for every rule and by name: the adapter places none, and a read of a config gives
+none. The severity says how loud a rule is, and `options` what it is set to.
 
 ## What a project writes
 
@@ -64,7 +59,9 @@ The preset sets typescript-eslint's parser on `ts`, `mts`, `cts` and `tsx` files
 
 A rule that needs type information (`no-floating-promises` is one) is written for TypeScript files only, with
 `projectService: true`. A project needs a `tsconfig.json` that holds the linted files. `typed_rules.json` says which
-rules need types (made by `_pnpm/typed_rules.mjs`); a typescript-eslint rule it does not know counts as one.
+rules need types (made by `_pnpm/typed_rules.mjs`); a typescript-eslint rule it does not know counts as one. A run
+whose config set holds no `tsconfig.json` places one with `strict: true`, so a typed rule may answer otherwise there
+than under the project's own settings.
 
 ## Plugins the preset can register
 
@@ -86,5 +83,7 @@ holds that file to the plugin's own answer), and runs ESLint with `--max-warning
 files pass, the bad ones fail with the plugin's rule, and the same project without the preset's registration fails
 because the plugin is not found. It needs `corepack` and `node` on the PATH and the npm registry.
 
-The ESLint plugin wraps the SDK's plan: the config round runs `--print-config` on the plugin's own `probe.js` at the
-sandboxed level, since an ESLint config is code.
+The ESLint plugin wraps the SDK's plan: the config round runs `--print-config` on the plugin's own `probe.js` and
+`probe.ts` at the sandboxed level, since an ESLint config is code. A rule that needs types is read from the `probe.ts`
+print; of any other rule the weaker of the two is read. What a config holds for other paths (`.tsx` or `test/` alone) is
+not seen.

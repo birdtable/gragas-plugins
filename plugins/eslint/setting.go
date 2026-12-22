@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -23,15 +22,12 @@ var noRule = []string{
 }
 
 // refuseNoPlace refuses, by name, an entry the preset has no place for: a key with a dot that is not the setting, the
-// name of a config object's member, options on the setting, which takes a severity alone, and a value that would be
-// lost: adapter.yaml places value and severity both at /0, so only the severity's own number may stand in value.
+// name of a config object's member, options on the setting, which takes a severity alone, and any value: the adapter
+// places none, so it would be lost without a word. A rule's severity says how loud it is, and options what it is set to.
 func refuseNoPlace(entries []wire.PresetEntry) error {
 	for i, e := range entries {
-		if v := string(e.Value); v != "" && v != "null" && v != severityNumber(e) {
-			return plugin.Refusedf(fmt.Sprintf("/entries/%d/value", i), "the value %s of %s is not written by this plugin: it takes options that are an object, and no list or plain value", v, e.Key)
-		}
-		if v := string(e.Value); v != "" && v != "null" && slices.Contains(numberRules, e.Key) {
-			return plugin.Refusedf(fmt.Sprintf("/entries/%d/value", i), "the value %s of %s cannot be told from its severity, since the rule takes a number: write the number in options, as {\"max\": 4}, and no value", v, e.Key)
+		if v := string(e.Value); v != "" && v != "null" {
+			return plugin.Refusedf(fmt.Sprintf("/entries/%d/value", i), "the value %s of %s is not written by this plugin: it writes a severity and options that are an object, and no value", v, e.Key)
 		}
 		switch {
 		case e.Key == directivesKey:
@@ -43,18 +39,6 @@ func refuseNoPlace(entries []wire.PresetEntry) error {
 		}
 	}
 	return nil
-}
-
-// severityNumber is the number ESLint prints for the entry's severity, which a read of a config reports as its value.
-func severityNumber(e wire.PresetEntry) string {
-	switch {
-	case e.Off:
-		return "0"
-	case e.Severity == wire.SeverityWarning:
-		return "1"
-	default:
-		return "2"
-	}
 }
 
 // directivesObject is the config object that holds the setting, from what the declarative writer made of its entry:
@@ -88,7 +72,7 @@ func withDirectives(resp wire.EntriesResponse, have []wire.Result) (wire.Entries
 		if n == nil {
 			return resp, nil
 		}
-		e := wire.Entry{Key: directivesKey, On: *n != 0, Value: wire.Value(strconv.Itoa(*n))}
+		e := wire.Entry{Key: directivesKey, On: *n != 0}
 		switch *n {
 		case 0:
 		case 1:
