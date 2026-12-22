@@ -190,7 +190,7 @@ func given(v wire.Value) bool {
 }
 
 // Preset writes squawk.toml: the mark in its first line, then the opt-in rules the entries name as included_rules and
-// the entries switched off as excluded_rules. A default rule the entries do not name stays on.
+// every default rule no entry turns on, with the entries switched off, as excluded_rules, so only a bound rule runs.
 func (Squawk) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	var included, excluded []string
 	for i, e := range req.Entries {
@@ -210,6 +210,19 @@ func (Squawk) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 			} else if slices.Contains(optInRules, r) {
 				included = append(included, r)
 			}
+		}
+	}
+	on := map[string]bool{}
+	for _, e := range req.Entries {
+		if !e.Off {
+			for _, r := range expand(canonical(e.Key)) {
+				on[r] = true
+			}
+		}
+	}
+	for _, r := range defaultRules {
+		if !on[r] {
+			excluded = append(excluded, r)
 		}
 	}
 	mark := req.Mark

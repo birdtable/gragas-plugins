@@ -181,7 +181,7 @@ func TestAnswers(t *testing.T) {
 		"12-findings": {`"ran":true`, `"findings":[]`},
 		"13-findings": {`"ran":true`, `"key":"syntax-error"`},
 		"14-findings": {`"ran":false`, "exited 1"},
-		"15-preset":   {`included_rules = [\"require-table-schema\"]`, `excluded_rules = [\"prefer-robust-stmts\"]`},
+		"15-preset":   {`included_rules = [\"require-table-schema\"]`, `excluded_rules = [\"adding-field-with-default\"`, `\"prefer-robust-stmts\"`},
 		"16-preset":   {`"refused"`},
 	} {
 		got := served(t, name)
@@ -215,6 +215,32 @@ func TestEntries(t *testing.T) {
 	}
 	if _, ok := on[alias]; ok {
 		t.Errorf("%s is an entry, and no finding carries it", alias)
+	}
+}
+
+// TestReadBack holds that the config the preset writes turns on the rules its entries turn on, and no other but
+// syntax-error, which no config sets.
+func TestReadBack(t *testing.T) {
+	resp, err := Squawk{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{
+		{Key: alias, Severity: wire.SeverityError}, {Key: "require-table-schema", Severity: wire.SeverityError}, {Key: "prefer-robust-stmts", Off: true}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Squawk{}.Entries(wire.EntriesRequest{Gathered: gathered([]wire.Config{conf(".squawk.toml", resp.Files[0].Text)}, ran(0, "[]\n", "")), Target: "source"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var on []string
+	for _, e := range got.Entries {
+		if e.On {
+			on = append(on, e.Key)
+		}
+	}
+	slices.Sort(on)
+	want := append([]string{syntaxError, "require-table-schema"}, aliased...)
+	slices.Sort(want)
+	if !slices.Equal(on, want) {
+		t.Errorf("on is %v, want %v", on, want)
 	}
 }
 
@@ -252,8 +278,7 @@ func TestManifest(t *testing.T) {
 	if at := programs[0].(map[string]any)["script_at"]; at != "/bin/squawk" {
 		t.Errorf("script_at is %v, want /bin/squawk", at)
 	}
-	want := append([]string{syntaxError}, defaultRules...)
-	slices.Sort(want)
+	want := []string{syntaxError}
 	var got struct {
 		Preset struct {
 			Readback struct{ Defaults []string }

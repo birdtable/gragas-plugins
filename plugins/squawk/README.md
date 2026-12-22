@@ -10,4 +10,4 @@ refused, because Squawk would skip a file they match without saying so. Squawk r
 Entries are keyed by rule name, as a finding carries it, plus `syntax-error` for a file that does not parse.
 `require-timeout-settings` is no entry: a config or a preset may name it, and it stands for `require-lock-timeout` and
 `require-statement-timeout`, which are the names a finding carries. Every finding is an error, since one violation
-fails Squawk's exit status. A fixture whose name Squawk would read as a pattern is refused.
+fails Squawk's exit status. The preset excludes every default rule the rulebook does not bind, so no other rule runs. A fixture whose name Squawk would read as a pattern is refused.
