@@ -6,7 +6,7 @@ name: plugin-record
 
 on:
   push:
-    branches: ['record/web']
+    branches: ['record/stylelint', 'record/html-validate']
 
 permissions:
   contents: read
@@ -17,10 +17,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        plugin: [stylelint, html-validate]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,11 +32,10 @@ jobs:
       - name: record and write the answers
         env:
           OUT: ${{ runner.temp }}/answers
-          PLUGIN: ${{ matrix.plugin }}
-        run: go run ./gate/record "$PLUGIN" "$OUT" ""
+        run: go run ./gate/record "$GITHUB_REF_NAME" "$OUT" ""
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: answers-${{ matrix.plugin }}-${{ github.run_id }}
+          name: answers-${{ github.run_id }}
           path: ${{ runner.temp }}/answers
           if-no-files-found: error
           retention-days: 7
