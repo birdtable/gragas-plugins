@@ -6,12 +6,17 @@ use (
 	./gate/record
 	./gate/taskfile
 	./gate/workflows
+	./plugins/agnix
 	./plugins/ast-grep
 	./plugins/conftest
+	./plugins/cspell
 	./plugins/dependency-cruiser
 	./plugins/eslint
 	./plugins/gitleaks
 	./plugins/go-vet
 	./plugins/golangci-lint
+	./plugins/lychee
+	./plugins/markdownlint
 	./plugins/tsc
+	./plugins/vale
 )

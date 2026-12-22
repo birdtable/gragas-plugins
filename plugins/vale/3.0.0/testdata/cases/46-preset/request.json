@@ -1,0 +1,21 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "preset",
+  "body": {
+    "tool_version": "3.31.0",
+    "scratch": "/scratch",
+    "entries": [
+      {
+        "key": "MD001",
+        "target": "prose",
+        "trial": false,
+        "rules": [
+          "docs.voice.1"
+        ],
+        "severity": "error"
+      }
+    ],
+    "inputs": []
+  }
+}

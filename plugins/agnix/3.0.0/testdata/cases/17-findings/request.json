@@ -1,0 +1,36 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "findings",
+  "body": {
+    "tool_version": "0.62.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".agnix.toml",
+        "data": {
+          "text": "severity = \"Warning\"\n\n[rules]\ncursor = false\ndisabled_rules = [\"AS-004\"]\n\n[rules.severity]\n\"AS-020\" = \"Error\"\n"
+        }
+      }
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 1,
+        "stdout": {
+          "text": ""
+        },
+        "stderr": {
+          "text": "Error: Failed to parse config 'bad.toml': unknown field `nope`, expected one of `skills`, `hooks`, `agents`, `memory`, `output_styles`, `plugins`, `xml`, `mcp`, `imports`, `cross_platform`, `agents_md`, `copilot`, `cursor`, `cline`, `opencode`, `gemini_md`, `codex`, `pi`, `antigravity`, `grok_code`, `roo_code`, `windsurf`, `kiro_steering`, `kiro_agents`, `amp_checks`, `prompt_engineering`, `tool_names`, `required_fields`, `generic_instructions`, `frontmatter_validation`, `xml_balance`, `import_references`, `disabled_rules`, `disabled_validators`, `severity`\nin `rules`\n.\n"
+        },
+        "cut": false,
+        "files": []
+      }
+    ],
+    "fixtures": [
+      "clean/SKILL.md"
+    ]
+  }
+}

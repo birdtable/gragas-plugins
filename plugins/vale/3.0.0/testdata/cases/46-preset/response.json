@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "MD001 is no Vale rule: a key is Style.Rule",
+    "path": "/entries/0/key"
+  }
+}

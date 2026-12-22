@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "line 3: BlockIgnores is set, and it takes text out of the check",
+    "path": "/config/0/data"
+  }
+}

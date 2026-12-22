@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "cspell would read the fixture \"docs/*.md\" as an option or a pattern, not as one file",
+    "path": "/body/fixtures/0"
+  }
+}

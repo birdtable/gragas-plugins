@@ -1,0 +1,64 @@
+{
+  "BlockIgnores": {},
+  "Checks": [
+    "Vale.Spelling",
+    "House.Hedge"
+  ],
+  "Formats": {},
+  "Asciidoctor": {},
+  "Sphinx": {},
+  "FormatToLang": {},
+  "GBaseStyles": null,
+  "GChecks": {},
+  "IgnoredClasses": null,
+  "IgnoredScopes": null,
+  "IgnoredPaths": null,
+  "MinAlertLevel": 1,
+  "Vocab": [
+    "Docs"
+  ],
+  "Grammars": null,
+  "RuleToLevel": {},
+  "RuleToParams": {},
+  "SBaseStyles": {
+    "*.md": [
+      "Vale",
+      "House"
+    ]
+  },
+  "SChecks": {
+    "*.md": {
+      "House.Hedge": true,
+      "Vale.Spelling": false
+    }
+  },
+  "SLevels": {
+    "*.md": {
+      "House.Hedge": "error"
+    }
+  },
+  "SUnsets": {},
+  "SVocab": {},
+  "StyleSources": null,
+  "Vocabularies": {
+    "Docs": {
+      "Accepted": [
+        "Vale"
+      ],
+      "Rejected": null
+    }
+  },
+  "SkippedScopes": null,
+  "Stylesheets": {},
+  "TokenIgnores": {},
+  "CommentDelimiters": {},
+  "WordTemplate": "",
+  "RootINI": "/scratch/.vale.ini",
+  "RootDir": "/scratch",
+  "Paths": [
+    "/scratch/styles"
+  ],
+  "ConfigFiles": [
+    ".vale.ini"
+  ]
+}

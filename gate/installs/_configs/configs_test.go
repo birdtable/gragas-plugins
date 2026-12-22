@@ -105,6 +105,26 @@ var projects = []project{
 	{
 		name: "go-vet", plugin: "go-vet", want: noReader, met: "one", missed: "two",
 	},
+	{
+		name: "markdownlint", plugin: "markdownlint", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".markdownlint-cli2.jsonc": `{"config":{"MD013":false}}` + "\n"},
+	},
+	{
+		name: "cspell", plugin: "cspell", want: noReader, met: "one", missed: "two",
+		files: map[string]string{"cspell.json": `{"version":"0.2","language":"en"}` + "\n"},
+	},
+	{
+		name: "lychee", plugin: "lychee", want: noReader, met: "one", missed: "two",
+		files: map[string]string{"lychee.toml": "offline = true\n"},
+	},
+	{
+		name: "vale", plugin: "vale", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".vale.ini": "StylesPath = styles\n\n[*.md]\nBasedOnStyles = Vale\n"},
+	},
+	{
+		name: "agnix", plugin: "agnix", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".agnix.toml": "severity = \"Warning\"\n"},
+	},
 }
 
 // TestEveryPluginHasAProject: a plugin added to the tree without a project here

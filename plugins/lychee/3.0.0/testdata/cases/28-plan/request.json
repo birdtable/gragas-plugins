@@ -1,0 +1,24 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "0.24.2",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": "lychee.toml",
+        "data": {
+          "text": "offline = true\ninclude_fragments = \"full\"\nexclude = [\"^https://localhost\"]\n"
+        }
+      }
+    ],
+    "have": [],
+    "for": "run",
+    "target": "source",
+    "round": 0,
+    "fixtures": [
+      "https://example.com/a.md"
+    ]
+  }
+}

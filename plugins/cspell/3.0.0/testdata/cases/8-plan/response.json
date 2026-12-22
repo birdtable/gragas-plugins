@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "import names \"some-package\": the plugin follows a relative path inside the project, and a published @cspell/dict- package",
+    "path": "/config/0/data"
+  }
+}

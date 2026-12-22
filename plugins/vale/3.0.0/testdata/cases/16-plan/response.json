@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the fixture \"planted.rst\" is not a file the section [*.md] checks as text: .md",
+    "path": "/body/fixtures/0"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "customRules is set, and a custom rule is code the plugin cannot list as an entry",
+    "path": "/config/0/data"
+  }
+}
