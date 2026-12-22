@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -23,11 +24,25 @@ var update = flag.Bool("update", false, "write the testdata/cases that this pack
 
 const own = "included_rules = [\"require-timeout-settings\"]\nexcluded_rules = [\"prefer-robust-stmts\"]\n"
 
-// planted is the report of a run over a planted migration; squawk counts lines and columns from 0.
-const planted = `[{"file":"/scratch/planted.sql","line":0,"column":0,"level":"Warning","message":"planted",` +
-	`"note":null,"help":null,"rule_name":"require-concurrent-index-creation","column_end":42,"line_end":0}]
-`
+// planted is what squawk 2.75.0 printed over the planted migration, as the record job stored it in case 22; it
+// counts lines and columns from 0.
+var planted = func() string {
+	b, err := os.ReadFile(filepath.Join(bundle, "testdata", "cases", "22-findings", "request.json"))
+	var r struct {
+		Body struct {
+			Have []struct{ Stdout struct{ Text string } }
+		}
+	}
+	if err == nil {
+		err = json.Unmarshal(b, &r)
+	}
+	if err != nil || len(r.Body.Have) != 1 {
+		panic(fmt.Sprintf("case 22 holds no one run: %v", err))
+	}
+	return r.Body.Have[0].Stdout.Text
+}()
 
+// broken is made up, as the outputs of the failed runs are: no recording holds one.
 const broken = `[{"file":"/scratch/planted.sql","line":0,"column":7,"level":"Error","message":"missing comma",` +
 	`"note":null,"help":null,"rule_name":"syntax-error","column_end":7,"line_end":0}]
 `

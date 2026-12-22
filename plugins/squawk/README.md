@@ -16,4 +16,4 @@ fails Squawk's exit status. The preset excludes every default rule the rulebook 
 tried over, `gragas-squawk-probe.sql`.
 
 A bare `-- squawk-ignore` or `-- squawk-ignore-file`, with no rule name, ignores every rule, and gragas does not see it.
-The waiver comment cannot work for `syntax-error` or `unused-ignore`, which no comment switches off.
+The waiver comment cannot work for `syntax-error` or `unused-ignore`, which no comment can name.
