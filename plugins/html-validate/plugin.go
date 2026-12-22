@@ -98,9 +98,26 @@ func (HTMLValidate) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		if strings.EqualFold(f, name) {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is the config the run names", f)
 		}
+		if asPattern(f) {
+			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q has a name that html-validate reads as a pattern, so it would not check that file", f)
+		}
+		if base := path.Base(f); slices.ContainsFunc(ownFiles, func(own string) bool { return strings.EqualFold(base, own) }) {
+			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is named like a config or ignore file of html-validate, which would change the run", f)
+		}
 		run.Argv = append(run.Argv, "{scratch}/"+f)
 	}
 	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+}
+
+// ownFiles are the names html-validate looks for in a checked file's folder and every one above it.
+var ownFiles = []string{".htmlvalidate.json", ".htmlvalidate.js", ".htmlvalidate.cjs", ".htmlvalidate.mjs", ".htmlvalidateignore"}
+
+// asPattern is true for a name Node's fs.globSync, which html-validate expands every argument with, does not read as
+// that name alone (createMatcher in Node's lib/internal/fs/glob.js keeps braces and extglobs on). A brace is also a
+// word gragas refuses in a command.
+func asPattern(name string) bool {
+	return strings.ContainsAny(name, "*?[]{}") ||
+		strings.Contains(name, "@(") || strings.Contains(name, "!(") || strings.Contains(name, "+(")
 }
 
 // Entries is one entry for each rule of the printed config: its severity, and its options where it has them.
@@ -263,15 +280,46 @@ func (HTMLValidate) Preset(req wire.PresetRequest) (wire.PresetResponse, error) 
 			rules[e.Key] = []any{severity, options}
 		}
 	}
-	body, err := json.MarshalIndent(map[string]any{"rules": rules}, "", "  ")
+	// root stops html-validate taking a config from a folder above the project's.
+	body, err := json.MarshalIndent(map[string]any{"root": true, "rules": rules}, "", "  ")
 	if err != nil {
 		return wire.PresetResponse{}, plugin.Refusedf("/entries", "an entry's options are no JSON: %v", err)
+	}
+	if err := refuseProto(body); err != nil {
+		return wire.PresetResponse{}, err
 	}
 	head := ""
 	if req.Mark != "" {
 		head = "// " + req.Mark + "\n"
 	}
 	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: head + "export default " + string(body) + ";\n"}}, Notes: notes}, nil
+}
+
+// refuseProto refuses the key __proto__ anywhere in the config to write: in a JavaScript object literal it sets the
+// object's prototype and is no key.
+func refuseProto(body []byte) error {
+	var v any
+	if err := json.Unmarshal(body, &v); err != nil {
+		return plugin.Bugf("the config to write did not decode: %v", err)
+	}
+	if hasProto(v) {
+		return plugin.Refusedf("/entries", "no key may be __proto__: the written JavaScript would read it as the object's prototype")
+	}
+	return nil
+}
+
+func hasProto(v any) bool {
+	switch t := v.(type) {
+	case map[string]any:
+		for k, x := range t {
+			if k == "__proto__" || hasProto(x) {
+				return true
+			}
+		}
+	case []any:
+		return slices.ContainsFunc(t, hasProto)
+	}
+	return false
 }
 
 func notRun(why string) wire.FindingsResponse {
