@@ -1,6 +1,6 @@
 #!/bin/sh
 # git runs this at the top of the tree. It runs the pinned task pre-commit and nothing else.
-# Armed once per clone by `task hooks`, which runs origin/main's copy of this file from the git dir; the tests also run on GitHub, by .github/workflows.
+# Armed once per clone by `task hooks`; the tests also run on GitHub, by .github/workflows.
 # gate/pins.conf is read by gate/read-pins.sh, which refuses any line that is not a pin, and is
 # never run as shell: the runner is started only on a file that pins exactly what it names.
 set -eu
