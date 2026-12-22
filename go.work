@@ -6,6 +6,7 @@ use (
 	./gate/record
 	./gate/taskfile
 	./gate/workflows
+	./plugins/actionlint
 	./plugins/ast-grep
 	./plugins/conftest
 	./plugins/dependency-cruiser
