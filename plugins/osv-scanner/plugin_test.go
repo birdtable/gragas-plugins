@@ -2,6 +2,7 @@ package main
 
 import (
 	"strings"
+	"slices"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -32,5 +33,18 @@ func TestAReportBesideAnErrorIsNotAScan(t *testing.T) {
 	}
 	if res.Ran || !strings.Contains(res.Why, "npm") {
 		t.Errorf("ran %v, why %q: want not run, naming the ecosystem", res.Ran, res.Why)
+	}
+}
+
+// TestARunReadsSubfolders holds that a run reads lockfiles below the top folder: osv-scanner 2.7 reads only the
+// folder it is given unless told to recurse, and a project's lockfiles sit in subfolders too.
+func TestARunReadsSubfolders(t *testing.T) {
+	resp, err := OSV{}.Plan(wire.PlanRequest{Target: "source", For: wire.ForRun,
+		Fixtures: []string{"src/go.mod", "osv-db/osv-scalibr/Go/all.zip"}})
+	if err != nil || len(resp.Steps) != 1 || resp.Steps[0].Run == nil {
+		t.Fatalf("plan: %d steps, %v", len(resp.Steps), err)
+	}
+	if argv := resp.Steps[0].Run.Argv; !slices.Contains(argv, "--recursive") {
+		t.Errorf("the run does not recurse: %q", argv)
 	}
 }
