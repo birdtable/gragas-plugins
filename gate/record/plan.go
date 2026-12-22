@@ -110,8 +110,9 @@ func readPlan(root, plugin string) (plan, error) {
 	}
 	if p.Pin.Npm {
 		for _, f := range p.Inputs {
-			// npm ci takes these from tools/<tool>/ alone: an input could name another registry or package.
-			if top, _, _ := strings.Cut(f, "/"); top == "node_modules" || slices.Contains([]string{"package.json", "package-lock.json", ".npmrc"}, top) {
+			// npm ci takes these from tools/<tool>/ alone: an input could name another registry or package, and
+			// npm ci takes a shrinkwrap before the checked lock.
+			if top, _, _ := strings.Cut(f, "/"); top == "node_modules" || slices.Contains([]string{"package.json", "package-lock.json", "npm-shrinkwrap.json", ".npmrc"}, top) {
 				return p, fmt.Errorf("testdata/record/%s would stand where the pinned install does", f)
 			}
 		}

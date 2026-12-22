@@ -52,6 +52,14 @@ func TestThePlanTakesOnlyWhatItCanCheck(t *testing.T) {
 	with := func(old, neu string) map[string]string {
 		return map[string]string{file: strings.Replace(goodCalls, old, neu, 1)}
 	}
+	// npm is a tree whose tool has an npm lock and whose bundle brings the input of that name.
+	npm := func(input string) map[string]string {
+		return map[string]string{
+			"tools/a-tool/package-lock.json": `{"lockfileVersion":3,"packages":{"node_modules/a-tool":{"version":"1.2.3",` +
+				`"resolved":"https://registry.npmjs.org/a-tool/-/a-tool-1.2.3.tgz","integrity":"sha512-x"}}}`,
+			"plugins/a/3.0.0/testdata/record/" + input: "x",
+		}
+	}
 	for name, c := range map[string]struct {
 		plugin string
 		change map[string]string
@@ -72,6 +80,8 @@ func TestThePlanTakesOnlyWhatItCanCheck(t *testing.T) {
 		"released":          {"a", map[string]string{"RELEASES": "a/v3.0.0 abc\n"}, "is released"},
 		"case out of range": {"a", with(`"op":"entries",`, `"op":"entries","case":1000,`), "is not from 1 to 999"},
 		"two bundles":       {"a", map[string]string{"plugins/a/3.1.0/testdata/record.json": goodCalls}, "one bundle at a time"},
+		"an input lock":     {"a", npm("package-lock.json"), "where the pinned install does"},
+		"a shrinkwrap":      {"a", npm("npm-shrinkwrap.json"), "where the pinned install does"},
 	} {
 		if _, err := readPlan(tree(t, c.change), c.plugin); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want an error holding %q", name, err, c.want)
