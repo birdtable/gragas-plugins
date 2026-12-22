@@ -44,28 +44,38 @@ tasks:
     desc: The check-only members, as the pre-commit hook runs them
     deps: [pins, no-python, secrets-staged]
 
-  # The plugins member and its plants are not in this tier: the member's task timeout is 20 minutes against the push's
-  # 10 seconds, its plants take over a minute, and its wasm calls run under wall-clock limits that trip on a loaded
-  # machine. CI runs them as plugins-first, plugins-second and plugins-plants, on every pull request.
+  # A push holds only what a public push cannot take back: secrets, listed names and private text of the pushed
+  # commits. Everything that builds, tests or lints is CI's, in the jobs test.yml's extra-checks and the shared
+  # workflow hold, on a pull request labelled ci:full and on a ready drain. gate/hooks/red_test.go holds both.
   pre-push:
-    desc: What a push must pass
-    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, leak, leak-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read, wasm-read-plants]
+    desc: What a push must pass - the reading of secrets, listed names and private text over the pushed commits
+    deps: [secrets, leak]
 
-  # The pre-push hook runs this tier when every ref of a push is a branch under red/: a red branch carries
-  # a planted break to show it red on CI (in its pull request's checks), and the two Go members would
-  # stop it at the push. It is pre-push less go-tests and go-tests-alone and nothing else, so every leak
-  # and form member holds. gate/hooks/red_test.go holds the two lists to that.
+  # hooks/pre-push runs this tier when every ref of a push is a branch under red/. It held the push tier less
+  # its two Go members; no Go member is left in the push, so it is the push tier.
   pre-push-red:
-    desc: What a push to red/ branches alone must pass - pre-push less go-tests and go-tests-alone, which CI runs
-    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets, secrets-staged, secrets-plants, leak, leak-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read, wasm-read-plants]
+    desc: What a push to red/ branches alone must pass - the same reads as pre-push
+    deps: [secrets, leak]
 
+  # The form members and their plants, which read the tree and throwaway repositories.
+  forms:
+    desc: The form checks of the tree and their plants (CI runs them as hosted-forms)
+    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets-plants, leak-plants, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read-plants]
+
+  hosted-forms:
+    desc: task forms in the environment a push had (gate/clean-env.sh), the hosted job of those members
+    cmds:
+      - cmd: sh gate/clean-env.sh env GOTOOLCHAIN={{.GO_PIN}} GOFLAGS=-mod=mod GOWORK=off go run github.com/go-task/task/v3/cmd/task@{{.TASK_PIN}} forms
+        silent: true
+
+  # wasm-read is here and in no hosted job: it needs the names list, which only a member's machine holds.
   landing:
-    desc: The lander's check on the merged tree (the push tier today, which leaves the plugins member and its plants to the drain's CI; the members that wait are in README.md)
+    desc: The lander's check on the merged tree - the push tier, the staged secret scan and the names read of every tracked plugin.wasm; the drain's CI runs the rest
     cmds:
       # The lander runs `task landing` from its own shell, so this member re-runs the tier in an
       # allowlisted environment (gate/clean-env.sh): a task or Go switch the caller set
       # does not reach a member. The outer task reads the caller's environment for this one command only.
-      - cmd: sh gate/clean-env.sh env GOTOOLCHAIN={{.GO_PIN}} GOFLAGS=-mod=mod GOWORK=off go run github.com/go-task/task/v3/cmd/task@{{.TASK_PIN}} pre-push
+      - cmd: sh gate/clean-env.sh env GOTOOLCHAIN={{.GO_PIN}} GOFLAGS=-mod=mod GOWORK=off go run github.com/go-task/task/v3/cmd/task@{{.TASK_PIN}} pre-push secrets-staged wasm-read
         silent: true
 
   go-env:
@@ -342,9 +352,9 @@ tasks:
         timeout: 20m
 
   # The plugins member with the red switch (PLUGINS_RED=1): a bundle with no RELEASES line that has no case or no
-  # recording yet is accepted, so it can reach origin. No tier runs it now (the push tiers leave the plugins member to CI),
+  # recording yet is accepted, so it can reach origin. No tier runs it now (the push tier leaves the plugins member to CI),
   # and no workflow does; it is kept for a hand run on a red/ branch. No workflow writes the cases there (red-bundle.yml is gone); a person adds them.
-  # gate/hooks/red_test.go holds it out of both tiers: the red tier is the push tier less the two Go members, and plugins-red is not a member of either.
+  # gate/hooks/red_test.go holds both push tiers to their two members, so it is not one.
   plugins-red:
     desc: The plugins member for a push to red/ branches - plugins, except that a bundle no RELEASES line names that holds no case or no recording passes without the checks that want them (C6, C18 to C23)
     cmds:
