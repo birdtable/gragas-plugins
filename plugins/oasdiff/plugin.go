@@ -47,8 +47,8 @@ func run(s settings, base, revision string) wire.Step {
 		Place: []wire.File{file(baseName, base), file(revisionName, revision), file(neutralName, "{}\n")},
 	}
 	if s.name != "" {
+		// A levels file is always a project's config, which the engine has in the scratch folder already.
 		r.Argv = append(r.Argv, "--severity-levels", "{scratch}/"+s.name)
-		r.Place = append(r.Place, file(s.name, s.text))
 	}
 	return wire.Step{Run: r}
 }
