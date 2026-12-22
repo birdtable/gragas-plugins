@@ -30,11 +30,12 @@ func pluginRecordProblems(w callerWorkflow) []string {
 	if !maps.Equal(w.Permissions, readOnly) {
 		bad("permissions are %v", w.Permissions)
 	}
-	if len(w.Jobs) != 1 {
-		bad("%d jobs, not one", len(w.Jobs))
+	// This trial branch alone has a second job, the macOS leg; each job is held to every rule below.
+	if got := slices.Sorted(maps.Keys(w.Jobs)); !slices.Equal(got, []string{"record", "record-macos"}) {
+		bad("the jobs are %v", got)
 	}
-	runs := 0
 	for name, j := range w.Jobs {
+		runs := 0
 		if j.Secrets != nil || j.Uses != "" || j.Env != nil || !maps.Equal(j.Permissions, readOnly) {
 			bad("job %s holds a secret, a call, an env of its own or other permissions", name)
 		}
@@ -57,9 +58,9 @@ func pluginRecordProblems(w callerWorkflow) []string {
 				}
 			}
 		}
-	}
-	if runs != 1 {
-		bad("%d run steps, not one", runs)
+		if runs != 1 {
+			bad("job %s has %d run steps, not one", name, runs)
+		}
 	}
 	return out
 }
