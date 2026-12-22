@@ -1,0 +1,4 @@
+`console.log($message)` as $call where {
+  register_diagnostic(span = $message, message = "no console.log"),
+  $call => `console.info($message)`
+}

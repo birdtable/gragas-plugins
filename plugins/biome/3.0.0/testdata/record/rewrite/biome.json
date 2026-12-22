@@ -1,4 +1,4 @@
 {
-  "extends": ["./shared/base.json"],
+  "plugins": ["./rewrite.grit"],
   "linter": { "rules": { "preset": "none" } }
 }

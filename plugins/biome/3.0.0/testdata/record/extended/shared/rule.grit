@@ -1,3 +1,0 @@
-`console.log($message)` where {
-  register_diagnostic(span = $message, message = "resolved beside the extended file")
-}

@@ -9,7 +9,8 @@
   {"op":"findings","config":["two/biome.json","two/no-console.grit","two/no-debug.grit"],"fixtures":["two/a.ts"]},
   {"op":"entries","config":["overrides/biome.json"]},
   {"op":"entries","config":["negated/biome.json"]},
-  {"op":"findings","config":["extended/biome.json","extended/shared/base.json","extended/shared/rule.grit","extended/rule.grit"],"fixtures":["extended/a.ts"]},
   {"op":"findings","config":["named/biome.json","named/named.grit"],"fixtures":["named/a.ts"]},
-  {"op":"findings","config":["broken/biome.json","broken/broken.grit"],"fixtures":["broken/a.ts"]}
+  {"op":"findings","config":["broken/biome.json","broken/broken.grit"],"fixtures":["broken/a.ts"]},
+  {"op":"findings","config":["rewrite/biome.json","rewrite/rewrite.grit"],"fixtures":["rewrite/a.ts"]},
+  {"op":"findings","config":["rewrite/biome.json","rewrite/rewrite.grit"],"fixtures":["rewrite/a.ts"]}
 ]}
