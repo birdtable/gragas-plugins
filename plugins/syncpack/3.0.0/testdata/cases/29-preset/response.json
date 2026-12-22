@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "syncpack has no value for a status code, and the plugin writes none of IsBanned",
+    "path": "/entries/0/value"
+  }
+}

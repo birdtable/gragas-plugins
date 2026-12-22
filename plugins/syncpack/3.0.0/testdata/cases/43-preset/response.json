@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "syncpack ranks a status code only inside a version group, so the preset holds RefuseToPinLocal at syncpack's own warning, not \"error\"",
+    "path": "/entries/0/severity"
+  }
+}
