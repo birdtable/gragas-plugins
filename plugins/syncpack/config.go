@@ -14,44 +14,40 @@ import (
 // Its other forms are code or YAML.
 var configNames = []string{".syncpackrc", ".syncpackrc.json", presetName}
 
-// readConfig refuses a config the plugin cannot read as one JSON object from the one file: two configs, another form,
-// or a source pattern that leaves the project.
-func readConfig(config []wire.Config) error {
+// readConfig refuses a config the plugin cannot read as one JSON object from the one file, or that holds a key the
+// allowlist does not take. No config is syncpack's defaults.
+func readConfig(config []wire.Config) (settings, error) {
+	var s settings
 	if err := plugin.RefuseUnsafePaths(config); err != nil {
-		return err
+		return s, err
 	}
 	if len(config) == 0 {
-		return nil
+		return s, nil
 	}
 	if len(config) > 1 {
-		return plugin.Refusedf("/config/1", "syncpack reads one config, and this project has %d: %s and %s", len(config), config[0].Path, config[1].Path)
+		return s, plugin.Refusedf("/config/1", "syncpack reads one config, and this project has %d: %s and %s", len(config), config[0].Path, config[1].Path)
 	}
 	c := config[0]
 	if !slices.Contains(configNames, path.Base(c.Path)) {
-		return plugin.Refusedf("/config/0", "%q is not read: this plugin reads syncpack's config as JSON, in %s", c.Path, strings.Join(configNames, " or "))
+		return s, plugin.Refusedf("/config/0", "%q is not read: this plugin reads syncpack's config as JSON, in %s", c.Path, strings.Join(configNames, " or "))
 	}
 	if c.Data == nil {
-		return plugin.Refusedf("/config/0", "the file %s was not given", c.Path)
+		return s, plugin.Refusedf("/config/0", "the file %s was not given", c.Path)
 	}
-	at := "/config/0/data/text"
+	return read("/config/0/data/text", c.Path, c.Data.Raw())
+}
+
+// read is one config file's content against the allowlist, the refusal pointing at at.
+func read(at, name string, data []byte) (settings, error) {
 	var root map[string]json.RawMessage
-	if err := json.Unmarshal(c.Data.Raw(), &root); err != nil || root == nil {
-		return plugin.Refusedf(at, "the config %q is not one JSON object", c.Path)
+	if err := json.Unmarshal(data, &root); err != nil || root == nil {
+		return settings{}, plugin.Refusedf(at, "the config %q is not one JSON object", name)
 	}
-	raw, said := root["source"]
-	if !said {
-		return nil
+	s, why := allowed(root)
+	if why != "" {
+		return s, plugin.Refusedf(at, "the config %q %s", name, why)
 	}
-	var source []string
-	if err := json.Unmarshal(raw, &source); err != nil {
-		return plugin.Refusedf(at, "the config %q has a source that is not a list of patterns", c.Path)
-	}
-	for _, p := range source {
-		if outside(p) {
-			return plugin.Refusedf(at, "the config %q reaches beyond the project: source names %q", c.Path, p)
-		}
-	}
-	return nil
+	return s, nil
 }
 
 // outside is whether a pattern can name a file above or away from the folder of the run.

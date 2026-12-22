@@ -62,7 +62,7 @@ func (Syncpack) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err := sourceOnly(req.Target); err != nil {
 		return wire.PlanResponse{}, err
 	}
-	if err := readConfig(req.Config); err != nil {
+	if _, err := readConfig(req.Config); err != nil {
 		return wire.PlanResponse{}, err
 	}
 	if req.Round != 0 {
@@ -99,13 +99,14 @@ func (Syncpack) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
 }
 
-// Entries are one for each status code of an instance that is not valid, all on. The config round's run must have
-// loaded the config.
+// Entries are one for each status code of an instance that is not valid, all on, each at the severity syncpack gives it
+// under the config. The config round's run must have loaded the config.
 func (Syncpack) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err := sourceOnly(req.Target); err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	if err := readConfig(req.Config); err != nil {
+	config, err := readConfig(req.Config)
+	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
 	run := lastRun(req.Have)
@@ -117,7 +118,7 @@ func (Syncpack) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	}
 	out := make([]wire.Entry, len(codes))
 	for i, c := range codes {
-		out[i] = wire.Entry{Key: c, On: true, Severity: wire.SeverityError}
+		out[i] = wire.Entry{Key: c, On: true, Severity: config.severity(c)}
 	}
 	return wire.EntriesResponse{Entries: out}, nil
 }
@@ -141,7 +142,7 @@ type instance struct {
 // report gives no line. An instance of the manifest the plan placed for itself is not one. One anywhere else is not
 // dropped: the run did not read what the plan placed, so it did not run.
 func (Syncpack) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
-	if err := readConfig(req.Config); err != nil {
+	if _, err := readConfig(req.Config); err != nil {
 		return wire.FindingsResponse{}, err
 	}
 	run := lastRun(req.Have)

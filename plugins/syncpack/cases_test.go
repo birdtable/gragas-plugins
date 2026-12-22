@@ -124,6 +124,18 @@ func cases() []kase {
 		{"merge", "merge", merge(file(`{"versionGroups":[{"dependencies":["react"],"pinVersion":"19.0.0"}]}`))},
 		{"merge-none", "merge", merge(nil)},
 		{"merge-refused", "merge", merge(file(`{"versionGroups":`))},
+		// The allowlist: one key the plugin does not know, then keys and values that weaken a check.
+		{"plan-refused-unknown-key", "plan", one(".syncpackrc.json", `{"skipPackages":["packages/a"]}`)},
+		{"plan-refused-ignored", "plan", one(".syncpackrc.json", `{"versionGroups":[{"dependencies":["react"],"isIgnored":true}]}`)},
+		{"plan-refused-warn", "plan", one(".syncpackrc.json", `{"versionGroups":[{"severity":{"DiffersToHighestOrLowestSemver":"warn"}}]}`)},
+		{"plan-refused-policy", "plan", one(".syncpackrc.json", `{"versionGroups":[{"policy":"sameRange"}]}`)},
+		{"plan-refused-semver-ignored", "plan", one(".syncpackrc.json", `{"semverGroups":[{"isIgnored":true}]}`)},
+		{"plan-refused-negated-source", "plan", one(".syncpackrc.json", `{"source":["package.json","!packages/a/package.json"]}`)},
+		{"entries-strict", "entries", en(gathered([]wire.Config{conf(".syncpackrc.json", `{"strict":true}`)}, ran(0, probed, "", false)))},
+		{"entries-raised", "entries", en(gathered([]wire.Config{conf(".syncpackrc.json", `{"versionGroups":[{"pinVersion":"1.0.0","severity":{"RefuseToPinLocal":"error"}}]}`)}, ran(0, probed, "", false)))},
+		{"preset-suspect", "preset", pr(entry("RefuseToPinLocal", wire.SeverityWarning))},
+		{"preset-refused-suspect", "preset", pr(entry("RefuseToPinLocal", wire.SeverityError))},
+		{"merge-weakened", "merge", merge(file(`{"versionGroups":[{"isIgnored":true}]}`))},
 	}
 }
 func envelope(t *testing.T, k kase) []byte {

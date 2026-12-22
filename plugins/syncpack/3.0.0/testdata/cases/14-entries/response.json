@@ -14,12 +14,12 @@
       {
         "key": "DependsOnMissingCatalogDefinition",
         "on": true,
-        "severity": "error"
+        "severity": "warning"
       },
       {
         "key": "DependsOnMissingSnapTarget",
         "on": true,
-        "severity": "error"
+        "severity": "warning"
       },
       {
         "key": "DiffersToCatalog",
@@ -59,7 +59,7 @@
       {
         "key": "InvalidLocalVersion",
         "on": true,
-        "severity": "error"
+        "severity": "warning"
       },
       {
         "key": "IsBanned",
@@ -134,22 +134,22 @@
       {
         "key": "RefuseToBanLocal",
         "on": true,
-        "severity": "error"
+        "severity": "warning"
       },
       {
         "key": "RefuseToCatalogLocal",
         "on": true,
-        "severity": "error"
+        "severity": "warning"
       },
       {
         "key": "RefuseToPinLocal",
         "on": true,
-        "severity": "error"
+        "severity": "warning"
       },
       {
         "key": "RefuseToSnapLocal",
         "on": true,
-        "severity": "error"
+        "severity": "warning"
       },
       {
         "key": "SameMinorHasMajorMismatch",

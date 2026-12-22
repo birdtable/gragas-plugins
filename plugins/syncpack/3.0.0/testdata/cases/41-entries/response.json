@@ -1,0 +1,186 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "CannotInferCatalogFile",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "DependsOnInvalidLocalPackage",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "DependsOnMissingCatalogDefinition",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "DependsOnMissingSnapTarget",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "DiffersToCatalog",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "DiffersToHighestOrLowestSemver",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "DiffersToHighestOrLowestSemverMinor",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "DiffersToLocal",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "DiffersToNpmRegistry",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "DiffersToPin",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "DiffersToSnapTarget",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "InvalidLocalVersion",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "IsBanned",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MatchConflictsWithHighestOrLowestSemver",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MatchConflictsWithLocal",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MatchConflictsWithSnapTarget",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MismatchConflictsWithHighestOrLowestSemver",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MismatchConflictsWithLocal",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MismatchConflictsWithSnapTarget",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MissingFromCatalog",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MissingFromCatalogAndNonSemverMismatch",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "NonSemverMismatch",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "NotUsingCatalog",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "NotUsingCatalogAndCatalogUnknown",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "PinOverridesSemverRange",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "PinOverridesSemverRangeMismatch",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "RefuseToBanLocal",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "RefuseToCatalogLocal",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "RefuseToPinLocal",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "RefuseToSnapLocal",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "SameMinorHasMajorMismatch",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "SameMinorMismatch",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "SameMinorOverridesSemverRange",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "SameMinorOverridesSemverRangeMismatch",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "SameRangeMismatch",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "SemverRangeMismatch",
+        "on": true,
+        "severity": "error"
+      }
+    ]
+  }
+}
