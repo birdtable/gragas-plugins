@@ -1,0 +1,212 @@
+#!/bin/sh
+# sh gate/load.sh: does each real tool load the preset gragas writes from the rule book with this change's
+# plugin? For each plugin the change touches (gate/load-plan.sh): the bundle is built, gragas adds it to the
+# book and writes the preset anew, the old file taken away first, and the real tool loads that file
+# untouched, reports a planted fault, and refuses a broken copy.
+#
+# It APPROVES the bundle it has just built, so it runs on a GitHub-hosted runner alone, which holds no
+# secret here and is thrown away after the job. It is never run on anyone's own machine.
+# Env, from the Taskfile: GO_PIN, GRAGAS_PIN. .tools/bin/ast-grep is the pinned release, fetched by the task.
+set -eu
+if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
+  echo "load: refused: this approves a plugin, so it runs on a GitHub-hosted runner alone" >&2
+  exit 2
+fi
+: "${GO_PIN:?load: GO_PIN is not set (run through the Taskfile)}"
+: "${GRAGAS_PIN:?load: GRAGAS_PIN is not set (run through the Taskfile)}"
+# The one line to change for another head of the rule book.
+book_sha=b4d026d85f562e9495069c69ac1e929f32330b57
+
+root=$(pwd -P)
+base=$(git merge-base origin/main HEAD)
+changed=$(git diff --name-only --no-renames "$base" HEAD)
+plan=$(printf '%s\n' "$changed" | sh gate/load-plan.sh)
+printf '%s\n' "$plan" | sed -n 's/^none \(.*\)/load: \1 is touched, and this job loads no preset of it/p'
+names=$(printf '%s\n' "$plan" | sed -n 's/^load //p' | tr '\n' ' ')
+if [ -z "$names" ]; then
+  echo "load: no plugin with a preset to load is touched since $base"
+  exit 0
+fi
+echo "load: $names(changed since $base), with the rule book at $book_sha"
+
+w=$(mktemp -d)
+mkdir -p "$w/src" "$w/book" "$w/added" "$w/bundle" "$w/bin"
+printf 'version: 1\nprograms:\n  git: %s\n' "$(command -v git)" >"$w/settings.yaml"
+export GRAGAS_CONFIG="$w/settings.yaml"
+
+fetch() {
+  git init -q "$1"
+  git -C "$1" fetch -q --depth 1 "$2" "$3"
+  git -C "$1" checkout -q --detach FETCH_HEAD
+}
+fetch "$w/src" https://github.com/birdtable/gragas "$GRAGAS_PIN"
+env GOTOOLCHAIN="$GO_PIN" GOFLAGS=-mod=readonly GOWORK=off CGO_ENABLED=1 go -C "$w/src" build -trimpath -buildvcs=true \
+  -ldflags "-X main.version=v0.2.0 -X main.commit=$GRAGAS_PIN" -o "$w/gragas" ./cmd/gragas
+fetch "$w/book" https://github.com/birdtable/rulebook "$book_sha"
+gragas="$w/gragas"
+git init -q "$w/added"
+
+# Each touched plugin's newest bundle, added to an empty folder first, so that gragas states its digest.
+for name in $names; do
+  # A preset of another tool is not removed or checked, so each name is one of the four here.
+  version=$(for m in "plugins/$name"/*/manifest.json; do basename "$(dirname "$m")"; done | sort -V | tail -n 1)
+  bundle="$w/bundle/$name/$version"
+  mkdir -p "$w/bundle/$name"
+  cp -R "plugins/$name/$version" "$bundle"
+  # A released bundle carries its bytes; one that is not released is built from this change's source.
+  if ! grep -q -E "^$name/v$version " RELEASES; then
+    env GO_PIN="$GO_PIN" sh gate/build-wasm.sh "plugins/$name" "$bundle/plugin.wasm"
+  fi
+  (cd "$w/added" && "$gragas" plugin add "$bundle" --apply)
+done
+
+cd "$w/book"
+[ -f plugins/lock.json ] || { echo "load: the book at $book_sha has no plugins/lock.json" >&2; exit 1; }
+for name in $names; do
+  rm -rf "plugins/$name"
+  mkdir -p "plugins/$name"
+  cp -R "$w/added/plugins/$name/." "plugins/$name/"
+done
+jq --slurpfile added "$w/added/plugins/lock.json" \
+  '($added[0].plugins | map(.name)) as $new
+   | .plugins = ((.plugins | map(select(.name as $n | $new | index($n) | not))) + $added[0].plugins | sort_by(.name))' \
+  plugins/lock.json >"$w/lock.json"
+cp "$w/lock.json" plugins/lock.json
+
+echo "================ approved for this run, by name, version and digest"
+jq -r '.plugins[] | "\(.name) \(.version) \(.digest)"' plugins/lock.json >"$w/approve.txt"
+while read -r name version digest; do
+  echo "approve $name@$version $digest"
+  "$gragas" plugin approve "$name@$version" --digest "$digest" --apply </dev/null
+done <"$w/approve.txt"
+
+# The old files are taken away, so that what a tool loads below is what gragas wrote now.
+preset_of() {
+  case "$1" in
+    ast-grep) echo presets/ast-grep/rules.yml ;;
+    eslint) echo presets/eslint/eslint.config.js ;;
+    golangci-lint) echo presets/golangci-lint/golangci.json ;;
+    tsc) echo presets/tsc/tsconfig.json ;;
+    *) echo "load: no preset path for $1" >&2; return 1 ;;
+  esac
+}
+for name in $names; do
+  file=$(preset_of "$name")
+  mkdir -p "$(dirname "$file")"
+  rm -f "$file"
+done
+"$gragas" preset --apply
+git status --porcelain presets
+
+# The npm packages the bundle's own install names, none published in the last 7 days below them.
+npm_install() {
+  before=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+  # shellcheck disable=SC2046 # one word to a package
+  npm install --prefix "$2" --save-exact --legacy-peer-deps --ignore-scripts --before="$before" --no-audit --no-fund \
+    --registry=https://registry.npmjs.org/ $(jq -r '[.. | .install? // empty | .[]] | .[] | select(test("[^-]@[0-9]"))' "$1/manifest.json")
+}
+fail() { echo "::error::$1"; return 1; }
+
+load_eslint() (
+  p="$w/eslint"
+  mkdir -p "$p/src"
+  cp "$1" "$p/eslint.config.js"
+  cd "$p"
+  printf '{"name": "planted", "private": true, "type": "module"}\n' >package.json
+  npm_install "$2" "$p"
+  eslint=node_modules/eslint/bin/eslint.js
+  node "$eslint" --version
+  printf 'export function add(first, second) {\n  return first + second;\n}\n' >src/clean.js
+  printf 'export function add(first: any, second: number): number {\n  return first + second;\n}\n' >src/planted.ts
+  printf '{"compilerOptions": {"strict": true}, "include": ["src"]}\n' >tsconfig.json
+  code=0; node "$eslint" --format json src/planted.ts >planted.json || code=$?
+  jq -r '.[].messages[] | "\(.line) \(.ruleId) \(.severity)"' planted.json | tee planted.found
+  [ "$code" = 1 ] && grep -q -x -F '1 @typescript-eslint/no-explicit-any 2' planted.found || fail "eslint: the planted any is not reported at error"
+  node "$eslint" src/clean.js || fail "eslint: the clean file has a finding, or the file does not load"
+  sed 's/^export default \[$/export default [{ "rules": { "no-such-rule-planted": "error" } },/' eslint.config.js >broken.config.js
+  if cmp -s eslint.config.js broken.config.js; then fail "eslint: no broken copy was made"; fi
+  code=0; node "$eslint" --config broken.config.js src/clean.js >broken.log 2>&1 || code=$?
+  [ "$code" = 2 ] && grep -q -F 'no-such-rule-planted' broken.log || fail "eslint: the broken copy loads"
+)
+
+load_ast_grep() (
+  p="$w/ast-grep"
+  mkdir -p "$p"
+  cd "$p"
+  bin="$root/.tools/bin/ast-grep"
+  "$bin" --version
+  printf 'package main\n\nvar exitCode = 2\n\n// TODO mend this\nfunc main() {}\n' >main.go
+  code=0; "$bin" scan --rule "$1" --json=stream main.go >found.json || code=$?
+  jq -r '"\(.range.start.line + 1) \(.ruleId) \(.severity)"' found.json | tee found
+  grep -q -E ' error$' found || fail "ast-grep: no planted finding at error (exit $code)"
+  cp "$1" broken.yml
+  printf -- '---\nid: broken\nlanguage: go\nrule:\n  nosuchmatcher: x\n' >>broken.yml
+  code=0; "$bin" scan --rule broken.yml --json=stream main.go >broken.out || code=$?
+  [ "$code" != 0 ] && [ ! -s broken.out ] || fail "ast-grep: the broken copy loads"
+)
+
+load_golangci_lint() (
+  p="$w/golangci"
+  mkdir -p "$p/bin" "$p/project"
+  cp "$1" "$p/untouched.json"
+  cd "$w/book"
+  # The release the book pins, by the sha256 the book holds for it.
+  line=$(sed -n -E 's#^golangci-lint: \{version: ([0-9.]+), linux_amd64: "sha256:([0-9a-f]{64})"\}$#\1 \2#p' tools.yaml)
+  [ -n "$line" ] || fail "golangci-lint: the book's tools.yaml has no line of the shape this job reads"
+  release=golangci-lint-${line% *}-linux-amd64
+  curl --fail --silent --show-error --location --output "$p/bin/$release.tar.gz" \
+    "https://github.com/golangci/golangci-lint/releases/download/v${line% *}/$release.tar.gz"
+  echo "${line#* }  $p/bin/$release.tar.gz" | sha256sum --check --quiet
+  tar -xzf "$p/bin/$release.tar.gz" -C "$p/bin" --strip-components=1 "$release/golangci-lint"
+  "$p/bin/golangci-lint" version
+  cd "$p/project"
+  jq '.linters.enable += ["nosuchlinter"]' "$p/untouched.json" >"$p/broken.json"
+  printf 'module example.test/small\n\ngo 1.27\n' >go.mod
+  printf '// Package main is the planted project.\npackage main\n\nimport "os"\n\nfunc orphan() {}\n\nfunc main() {\n\tos.Remove("planted")\n}\n' >main.go
+  code=0; GOTOOLCHAIN="$GO_PIN" "$p/bin/golangci-lint" run --config "$p/untouched.json" --output.json.path "$p/out.json" ./... || code=$?
+  [ "$code" = 1 ] && jq -e '.Issues | length > 0' "$p/out.json" >/dev/null || fail "golangci-lint: the planted faults are not reported (exit $code)"
+  code=0; GOTOOLCHAIN="$GO_PIN" "$p/bin/golangci-lint" run --config "$p/broken.json" ./... >"$p/broken.log" 2>&1 || code=$?
+  [ "$code" != 0 ] && grep -q -F 'nosuchlinter' "$p/broken.log" || fail "golangci-lint: the broken copy loads"
+)
+
+load_tsc() (
+  p="$w/tsc"
+  mkdir -p "$p"
+  cp "$1" "$p/tsconfig.json"
+  cd "$p"
+  printf '{"name": "planted", "type": "module"}\n' >package.json
+  npm_install "$2" "$p"
+  tsc=node_modules/typescript/bin/tsc
+  node "$tsc" --version
+  # An error only with the file's noUncheckedIndexedAccess.
+  printf 'export const first = (all: number[]): number => all[0];\n' >main.ts
+  code=0; node "$tsc" -p tsconfig.json --noEmit --pretty false >tool.log 2>&1 || code=$?
+  cat tool.log
+  [ "$code" != 0 ] && grep -q -E '^main\.ts\(1,[0-9]+\): error TS2322' tool.log || fail "tsc: the planted type error is not reported"
+  sed 's/"noUncheckedIndexedAccess"/"noUncheckedIndexedAcces"/' tsconfig.json >broken.json
+  if cmp -s tsconfig.json broken.json; then fail "tsc: no broken copy was made"; fi
+  code=0; node "$tsc" -p broken.json --noEmit --pretty false >broken.log 2>&1 || code=$?
+  [ "$code" != 0 ] && grep -q -F 'noUncheckedIndexedAcces' broken.log || fail "tsc: the broken option is not refused"
+)
+
+# Each plugin is loaded, whatever another's result: one run names every fault. Each load runs as its own
+# shell, because `set -e` is off inside a command an `||` follows.
+node --version
+failed=0
+for name in $names; do
+  echo "================ $name"
+  file="$w/book/$(preset_of "$name")"
+  [ -s "$file" ] || { echo "::error::$name: gragas wrote no preset"; failed=1; continue; }
+  bundle=$(echo "$w/bundle/$name"/*)
+  fn=load_$(echo "$name" | tr - _)
+  set +e
+  (set -e; "$fn" "$file" "$bundle")
+  code=$?
+  set -e
+  if [ "$code" = 0 ]; then
+    echo "RESULT $name: the file loads, a planted fault is reported, the broken copy is refused"
+  else
+    failed=1
+  fi
+done
+exit "$failed"

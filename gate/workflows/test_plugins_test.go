@@ -21,7 +21,7 @@ var pluginsChecks = []string{"plugins-first", "plugins-second", "plugins-plants"
 const configsSystems = "[ubuntu-latest windows-latest]"
 
 // extraChecks are every extra check test.yml names: the plugins members' and the checks the push left to CI.
-var extraChecks = append(slices.Clone(pluginsChecks), "go-tests", "go-tests-alone", "hosted-forms", "release-plants")
+var extraChecks = append(slices.Clone(pluginsChecks), "go-tests", "go-tests-alone", "hosted-forms", "release-plants", "plugins-load")
 
 // pluginsTaskLines is the one command of each member's task: each half of the member without the red/ switch, with the
 // pinned Go and gragas, and its plants.
@@ -117,8 +117,12 @@ func extraCheckProblems(w callerWorkflow) []string {
 			out = append(out, fmt.Sprintf("the paths of %v are %v, not every path", e["task"], e["paths"]))
 		}
 		want := "10"
-		if e["task"] == "ledger" {
+		switch e["task"] {
+		case "ledger":
 			want = "5"
+		case "plugins-load":
+			// It builds gragas and fetches the real tools.
+			want = "20"
 		}
 		if fmt.Sprint(e["timeout"]) != want {
 			out = append(out, fmt.Sprintf("the timeout of %v is %v, not %s", e["task"], e["timeout"], want))

@@ -386,6 +386,18 @@ tasks:
       - cmd: env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C plugins/eslint test -count=1 ./_pnpm
         timeout: 10m
 
+  # The preset each real tool loads, for the plugins a change touches. gate/load.sh approves the bundle it builds,
+  # so it refuses everywhere but on a GitHub-hosted runner.
+  plugins-load:
+    desc: "For each plugin a change touches: gragas writes the preset from the rule book with its bundle, and the real tool loads it, reports a planted fault and refuses a broken copy (gate/load.sh); hosted runners alone"
+    cmds:
+      - cmd: sh gate/load-plan.sh --plants
+        timeout: 1m
+      - cmd: '{{.TOOLS_FETCH}} ast-grep'
+        timeout: 5m
+      - cmd: env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/load.sh
+        timeout: 10m
+
   plugins-configs:
     desc: What gragas check does with an ordinary config of each tool, at the pinned gragas (gate/installs/_configs), on Linux and Windows; it builds real tools, so go-tests leaves it out
     cmds:
