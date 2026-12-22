@@ -15,4 +15,5 @@ use (
 	./plugins/go-vet
 	./plugins/golangci-lint
 	./plugins/tsc
+	./plugins/zizmor
 )

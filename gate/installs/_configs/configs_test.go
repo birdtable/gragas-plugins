@@ -106,6 +106,10 @@ var projects = []project{
 		name: "go-vet", plugin: "go-vet", want: noReader, met: "one", missed: "two",
 	},
 	{
+		name: "zizmor", plugin: "zizmor", want: noReader, met: "one", missed: "two",
+		files: map[string]string{"zizmor.yml": "rules: {}\n"},
+	},
+	{
 		name: "actionlint", plugin: "actionlint", want: noReader, met: "one", missed: "two",
 		files: map[string]string{".github/actionlint.yaml": "self-hosted-runner:\n  labels: []\n"},
 	},
