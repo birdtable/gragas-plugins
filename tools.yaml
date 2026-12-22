@@ -115,3 +115,17 @@ tools:
         archive: 1a5b7824c5925ac34257f806488e54860817cefd855fd308d13df7550d068908
         member: ast-grep.exe
         sha256: 8ac5d5e90484e727c6ca53114c77c93b26e63a42bf9db07efda5008a5a4165a3
+  # Recording only: the vulnerability scanner the osv-scanner plugin drives, on the system the record job runs on. The
+  # release is the program itself, and its sum is GitHub's digest of the asset.
+  - id: osv-scanner
+    why: the vulnerability scanner the osv-scanner plugin drives, run by the record job
+    version: 2.7.1
+    released: "2026-11-09"
+    from: release
+    run: [--version]
+    says: "osv-scanner version: 2.7.1"
+    platforms:
+      linux/amd64:
+        raw: true
+        url: https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+        sha256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
