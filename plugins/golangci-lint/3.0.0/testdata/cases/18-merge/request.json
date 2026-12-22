@@ -16,7 +16,7 @@
       {
         "path": "golangci.json",
         "data": {
-          "text": "{\"run\":{\"timeout\":\"5m\"},\"linters\":{\"disable\":[\"govet\"]}}\n"
+          "text": "{\"run\":{\"timeout\":\"5m\"},\"linters\":{\"enable\":[\"gocritic\"]}}\n"
         }
       }
     ]

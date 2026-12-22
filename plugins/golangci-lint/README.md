@@ -11,11 +11,19 @@ The placed file sets `run.relative-path-mode` to `gomod`, so a path in it is rea
 file's own folder below `.gragas/`. A `project.json` that sets another mode is refused.
 
 The preset is strict JSON with no mark comment and no settings input: gragas merges the project's own
-`project.json` into it with the SDK's `Merge` (objects key by key, the project winning, a list the project writes
-its own whole), and the merge reads JSON only. The engine sends `project.json` to the merge at the path of the
-manifest's `merge.file`, `golangci.json`; the merge refuses a project file at any other path (`merge.go`). Its standard rule set is `standard.yaml`, folded into the project's
-entries by `fold.go`. The manifest's answer is held by `answers_test.go`, its cases by `cases_test.go`, and the merge
-by `merge_test.go` and the goldens of `3.0.0/testdata/golden`.
+`project.json` into it with the plugin's `Merge`, and the merge reads JSON only. Objects join key by key, the project
+winning a value. The rulebook's lists hold their entries whatever the project writes (`lists.go`):
+
+- `linters.enable`, depguard's `deny` and forbidigo's `forbid` are joined, the rulebook's entries first.
+- Any other list of the preset is taken only where it starts with the preset's entries, in order.
+- A `linters.disable` of an enabled linter, a `deny` or `forbid` row written again with other content, and another
+  `allow`, `files` or `list-mode` on a depguard rule of the preset are refused, naming what would be lost.
+
+Turn a rule off by gragas's exemption or rung. The engine sends `project.json` to the merge at the path of the
+manifest's `merge.file`, `golangci.json`; the merge refuses a project file at any other path (`merge.go`).
+Its standard rule set is `standard.yaml`, folded into the project's entries by `fold.go`. The manifest's answer is
+held by `answers_test.go`, its cases by `cases_test.go`, and the merge by `merge_test.go`, `lists_test.go` and the
+goldens of `3.0.0/testdata/golden`.
 
 ## A run over named files
 

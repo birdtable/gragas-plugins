@@ -1,0 +1,95 @@
+package main
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+// listPreset is a rulebook's file with an entry in each list a project adds to, and in one it does not.
+const listPreset = `{"version":"2","linters":{"enable":["depguard","errcheck"],"settings":{
+"depguard":{"rules":{"main":{"deny":[{"pkg":"io/ioutil","desc":"deprecated"}]}}},
+"forbidigo":{"forbid":[{"pattern":"^print$","msg":"log it"}]}}},
+"severity":{"rules":[{"linters":["errcheck"],"severity":"warning"}]}}`
+
+// listAt is the list at keys of the merge of project into listPreset, as compact JSON.
+func listAt(t *testing.T, project string, keys ...string) string {
+	t.Helper()
+	var doc any
+	if err := json.Unmarshal(merged(t, []byte(listPreset), []byte(project)), &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range keys {
+		doc = doc.(map[string]any)[k]
+	}
+	b, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// A linter the project adds joins the rulebook's: none of them is switched off. A linter written again is once.
+func TestAProjectAddsToTheEnabledLinters(t *testing.T) {
+	got := listAt(t, `{"linters":{"enable":["gocritic","errcheck"]}}`, "linters", "enable")
+	if want := `["depguard","errcheck","gocritic"]`; got != want {
+		t.Errorf("enable %s, want %s", got, want)
+	}
+}
+
+// A deny row the project adds joins the rulebook's rows of that depguard rule.
+func TestAProjectAddsToDepguardsDeny(t *testing.T) {
+	got := listAt(t, `{"linters":{"settings":{"depguard":{"rules":{"main":{"deny":[{"pkg":"unsafe","desc":"no"},{"pkg":"io/ioutil","desc":"deprecated"}]}}}}}}`,
+		"linters", "settings", "depguard", "rules", "main", "deny")
+	if want := `[{"desc":"deprecated","pkg":"io/ioutil"},{"desc":"no","pkg":"unsafe"}]`; got != want {
+		t.Errorf("deny %s, want %s", got, want)
+	}
+}
+
+// A forbid row the project adds joins the rulebook's.
+func TestAProjectAddsToForbidigosForbid(t *testing.T) {
+	got := listAt(t, `{"linters":{"settings":{"forbidigo":{"forbid":[{"pattern":"^panic$"}]}}}}`,
+		"linters", "settings", "forbidigo", "forbid")
+	if want := `[{"msg":"log it","pattern":"^print$"},{"pattern":"^panic$"}]`; got != want {
+		t.Errorf("forbid %s, want %s", got, want)
+	}
+}
+
+// A list that is not joined is taken where it starts with the rulebook's entries, so what follows cannot come first.
+func TestAProjectMayExtendAnotherListAfterTheRulebooksEntries(t *testing.T) {
+	got := listAt(t, `{"severity":{"rules":[{"linters":["errcheck"],"severity":"warning"},{"linters":["gocritic"],"severity":"info"}]}}`,
+		"severity", "rules")
+	if want := `[{"linters":["errcheck"],"severity":"warning"},{"linters":["gocritic"],"severity":"info"}]`; got != want {
+		t.Errorf("severity rules %s, want %s", got, want)
+	}
+}
+
+// What would take an entry of the rulebook out, or contradict one, is refused by the entry's name.
+func TestAProjectThatTakesAnEntryOfTheRulebookOutIsRefused(t *testing.T) {
+	for name, c := range map[string]struct{ project, names string }{
+		"a linter disabled":                {`{"linters":{"disable":["errcheck"]}}`, "errcheck"},
+		"a linter disabled, another case":  {`{"Linters":{"Disable":["ErrCheck"]}}`, "errcheck"},
+		"a linter disabled, a dotted key":  {`{"linters.disable":["errcheck"]}`, "errcheck"},
+		"another case of a list":           {`{"linters":{"Enable":["gocritic"]}}`, "enable"},
+		"a deny row with another message":  {`{"linters":{"settings":{"depguard":{"rules":{"main":{"deny":[{"pkg":"io/ioutil","desc":"fine"}]}}}}}}`, "io/ioutil"},
+		"an allow beside the deny":         {`{"linters":{"settings":{"depguard":{"rules":{"main":{"allow":["io/ioutil"]}}}}}}`, "main.allow"},
+		"the files of a rule":              {`{"linters":{"settings":{"depguard":{"rules":{"main":{"files":["!$all"]}}}}}}`, "main.files"},
+		"a forbid row with another packge": {`{"linters":{"settings":{"forbidigo":{"forbid":[{"pattern":"^print$","msg":"x"}]}}}}`, "^print$"},
+		"a severity row left out":          {`{"severity":{"rules":[]}}`, "errcheck"},
+		"a list written as null":           {`{"linters":{"enable":null}}`, "/linters/enable"},
+		"a list written as a string":       {`{"linters":{"enable":"gocritic"}}`, "/linters/enable"},
+		"the parent of lists as null":      {`{"linters":{"settings":null}}`, "/linters/settings"},
+		"a severity row put first": {`{"severity":{"rules":[{"linters":["errcheck"],"severity":"info"},{"linters":["errcheck"],"severity":"warning"}]}}`,
+			"severity.rules"},
+	} {
+		_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
+			Preset:  []wire.File{file("golangci.json", []byte(listPreset))},
+			Project: []wire.File{file("golangci.json", []byte(c.project))}})
+		var we *wire.Error
+		if err == nil || !asWire(err, &we) || we.Path != "/project/0" || !strings.Contains(strings.ToLower(we.Message), c.names) {
+			t.Errorf("%s: want a refusal at /project/0 naming %s, got %v", name, c.names, err)
+		}
+	}
+}

@@ -15,8 +15,9 @@ Since 2.0.0.
 
 **Added**
 
-- The `merge` operation joins `project.json` into the preset: objects key by key with the project winning, and a
-  list the project writes replaces the preset's whole. A project file sent at another path than `golangci.json` is
+- The `merge` operation joins `project.json` into the preset: objects key by key with the project winning a value.
+  `linters.enable`, depguard's `deny` and forbidigo's `forbid` are joined. What would take an entry of the preset's
+  lists out, or contradict one, is refused by name. A project file sent at another path than `golangci.json` is
   refused.
 
 **Changed**

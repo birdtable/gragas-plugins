@@ -1,0 +1,195 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// The SDK's merge takes a list the project writes whole, so one entry of the project's would switch off every entry of
+// the rulebook's. These lists hold the entries of the rulebook's file whatever the project writes: linters.enable,
+// depguard's deny and forbidigo's forbid are joined, and any other list must start with the rulebook's entries, since
+// its order may count. What would take an entry out another way is refused by its name. A rule is turned off by
+// gragas's exemption or rung, never by the project's file.
+
+// lists is one join: what the project's file would take out, or contradict, and whether the merged document changed.
+type lists struct {
+	lost    []string
+	changed bool
+}
+
+// joinLists writes into merged the lists of preset and theirs, the project's file, and answers what is refused.
+func joinLists(preset, theirs, merged *yaml.Node) lists {
+	var l lists
+	l.disabled(preset, theirs)
+	l.walk(preset, theirs, merged, nil)
+	return l
+}
+
+// disabled refuses a linter the rulebook enables and the project disables, under any spelling the tool takes.
+func (l *lists) disabled(preset, theirs *yaml.Node) {
+	enable := valueAt(preset, []string{"linters", "enable"})
+	disable := valueAt(theirs, []string{"linters", "disable"})
+	if enable == nil || disable == nil {
+		return
+	}
+	for _, d := range disable.Content {
+		if slices.ContainsFunc(enable.Content, func(e *yaml.Node) bool { return strings.EqualFold(e.Value, d.Value) }) {
+			l.lost = append(l.lost, fmt.Sprintf("linters.disable turns off %s, which the rulebook enables", strings.ToLower(d.Value)))
+		}
+	}
+}
+
+// walk goes down the mappings that preset and theirs both hold, at the path at.
+func (l *lists) walk(preset, theirs, merged *yaml.Node, at []string) {
+	switch {
+	case preset.Kind == yaml.MappingNode && theirs.Kind == yaml.MappingNode:
+		if len(at) == 5 && strings.Join(at[:4], ".") == "linters.settings.depguard.rules" {
+			l.narrowed(preset, theirs, strings.Join(at, "."))
+		}
+		for i := 0; i+1 < len(preset.Content); i += 2 {
+			key := preset.Content[i].Value
+			if t, m := child(theirs, key), child(merged, key); t != nil && m != nil {
+				l.walk(preset.Content[i+1], t, m, append(slices.Clone(at), strings.ToLower(key)))
+			}
+		}
+	case preset.Kind == yaml.SequenceNode && theirs.Kind == yaml.SequenceNode:
+		l.list(preset, theirs, merged, at)
+	}
+}
+
+// narrowed refuses what a project may add to a depguard rule of the rulebook that takes a deny of it out: allow, and
+// another set of files or list mode than the rulebook's.
+func (l *lists) narrowed(preset, theirs *yaml.Node, at string) {
+	for i := 0; i+1 < len(theirs.Content); i += 2 {
+		key := strings.ToLower(theirs.Content[i].Value)
+		if key != "allow" && key != "files" && key != "list-mode" {
+			continue
+		}
+		if had := child(preset, key); had == nil || text(had) != text(theirs.Content[i+1]) {
+			l.lost = append(l.lost, fmt.Sprintf("%s.%s changes which imports the rulebook's deny holds for", at, key))
+		}
+	}
+}
+
+// list is one list both files hold.
+func (l *lists) list(preset, theirs, merged *yaml.Node, at []string) {
+	path := strings.Join(at, ".")
+	var key func(*yaml.Node) string
+	switch {
+	case path == "linters.enable":
+		key = text
+	case len(at) == 6 && strings.Join(at[:4], ".") == "linters.settings.depguard.rules" && at[5] == "deny":
+		key = members("pkg")
+	case path == "linters.settings.forbidigo.forbid":
+		key = members("pattern", "pkg")
+	default:
+		l.startsWith(preset, theirs, path)
+		return
+	}
+	joined := slices.Clone(preset.Content)
+	for _, t := range theirs.Content {
+		i := slices.IndexFunc(joined, func(j *yaml.Node) bool { return key(j) == key(t) })
+		switch {
+		case i < 0:
+			joined = append(joined, t)
+		case text(joined[i]) != text(t):
+			l.lost = append(l.lost, fmt.Sprintf("%s holds %s, and the project's file writes it as %s", path, text(joined[i]), text(t)))
+		}
+	}
+	merged.Content, l.changed = joined, true
+}
+
+// startsWith holds a list that is not joined to the rulebook's entries, first and in order.
+func (l *lists) startsWith(preset, theirs *yaml.Node, path string) {
+	same := func(a, b *yaml.Node) bool { return text(a) == text(b) }
+	if len(theirs.Content) >= len(preset.Content) && slices.EqualFunc(preset.Content, theirs.Content[:len(preset.Content)], same) {
+		return
+	}
+	var gone []string
+	for _, p := range preset.Content {
+		if !slices.ContainsFunc(theirs.Content, func(t *yaml.Node) bool { return same(p, t) }) {
+			gone = append(gone, text(p))
+		}
+	}
+	if len(gone) == 0 {
+		l.lost = append(l.lost, path+" must start with the rulebook's entries, in their order, since the order of this list counts")
+		return
+	}
+	l.lost = append(l.lost, fmt.Sprintf("%s would lose %s", path, strings.Join(gone, ", ")))
+}
+
+// child is the value of the key written exactly so in the mapping m, nil for none.
+func child(m *yaml.Node, key string) *yaml.Node {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			return m.Content[i+1]
+		}
+	}
+	return nil
+}
+
+// members is the key of a row by the members named, and by the whole row where it is no mapping.
+func members(names ...string) func(*yaml.Node) string {
+	return func(n *yaml.Node) string {
+		if n.Kind != yaml.MappingNode {
+			return text(n)
+		}
+		var key []string
+		for _, name := range names {
+			v := ""
+			if c := child(n, name); c != nil {
+				v = text(c)
+			}
+			key = append(key, v)
+		}
+		return strings.Join(key, "\x00")
+	}
+}
+
+// text is a value as JSON with its keys sorted, for comparing two values and naming one.
+func text(n *yaml.Node) string {
+	var v any
+	if err := n.Decode(&v); err != nil {
+		return n.Value
+	}
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return n.Value
+	}
+	return strings.TrimSuffix(b.String(), "\n")
+}
+
+// writeJSON writes a document that was read from JSON as compact JSON, each mapping's keys in the document's order.
+func writeJSON(b *bytes.Buffer, n *yaml.Node) {
+	switch n.Kind {
+	case yaml.MappingNode, yaml.SequenceNode:
+		open, shut := byte('['), byte(']')
+		if n.Kind == yaml.MappingNode {
+			open, shut = '{', '}'
+		}
+		b.WriteByte(open)
+		for i, c := range n.Content {
+			switch {
+			case n.Kind == yaml.MappingNode && i%2 == 1:
+				b.WriteByte(':')
+			case i > 0:
+				b.WriteByte(',')
+			}
+			writeJSON(b, c)
+		}
+		b.WriteByte(shut)
+	default:
+		if n.Tag == "!!str" {
+			b.WriteString(text(n))
+			return
+		}
+		b.WriteString(n.Value)
+	}
+}
