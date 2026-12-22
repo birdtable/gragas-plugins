@@ -18,7 +18,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "3.0.0"
+const bundle = "3.0.1"
 
 var update = flag.Bool("update", false, "write the testdata/cases that this file makes from the plugin's answers; a person reads the diff")
 
@@ -250,8 +250,12 @@ func TestManifestDigest(t *testing.T) {
 // preset the plugin never writes, which gragas would then ask it for.
 func TestManifestAnswers(t *testing.T) {
 	m := manifest(t)
-	if m["contract"] != float64(3) || m["kind"] != "tool" || m["name"] != "conftest" || m["version"] != "3.0.0" {
-		t.Errorf("manifest.json is not conftest 3.0.0 of contract 3: %v %v %v %v", m["contract"], m["kind"], m["name"], m["version"])
+	if m["contract"] != float64(3) || m["kind"] != "tool" || m["name"] != "conftest" || m["version"] != bundle {
+		t.Errorf("manifest.json is not conftest %s of contract 3: %v %v %v %v", bundle, m["contract"], m["kind"], m["name"], m["version"])
+	}
+	// true: the .rego files the tool loads are code.
+	if m["config_loads_code"] != true {
+		t.Errorf("manifest.json config_loads_code is %v, want true", m["config_loads_code"])
 	}
 	if m["delivery"] != "none" || m["extends"] != false {
 		t.Errorf("conftest places nothing and extends nothing: delivery %v, extends %v", m["delivery"], m["extends"])
