@@ -53,13 +53,13 @@ func run(s settings, base, revision string) wire.Step {
 	return wire.Step{Run: r}
 }
 
-// listing is oasdiff's own list of its rules, which Entries holds rules.go to.
+// listing is oasdiff's own list of its rules, which Entries holds rules.go to. It follows run in one round, so the
+// neutral config is in the scratch folder already.
 func listing() wire.Step {
 	return wire.Step{Run: &wire.Run{
 		Program: program,
 		Level:   wire.LevelIsolated,
 		Argv:    []string{"checks", "changelog", "--config", "{scratch}/" + neutralName, "--format", "json"},
-		Place:   []wire.File{file(neutralName, "{}\n")},
 	}}
 }
 

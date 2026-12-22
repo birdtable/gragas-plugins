@@ -354,9 +354,9 @@ func TestRecordedRules(t *testing.T) {
 	}
 }
 
-// TestNoStepPlacesAConfig holds that a plan places no file at a config's path: the engine has each config in the
-// scratch folder already, and refuses a step that places one over it, so no project with a config could be read.
-func TestNoStepPlacesAConfig(t *testing.T) {
+// TestNoFileIsPlacedTwice holds that a plan's steps place no file where one is: the engine has each config in the
+// scratch folder already, the steps of a round share that folder, and it refuses a step that places a file over one.
+func TestNoFileIsPlacedTwice(t *testing.T) {
 	cfg := []wire.Config{conf(presetName, own)}
 	for name, req := range map[string]wire.PlanRequest{
 		"config": planAt(0, wire.ForConfig, cfg, nil),
@@ -366,14 +366,16 @@ func TestNoStepPlacesAConfig(t *testing.T) {
 		if err != nil || len(resp.Steps) == 0 {
 			t.Fatalf("%s: %d steps, %v", name, len(resp.Steps), err)
 		}
-		for _, step := range resp.Steps {
+		there := map[string]bool{presetName: true}
+		for i, step := range resp.Steps {
 			if step.Run == nil {
 				continue
 			}
 			for _, f := range step.Run.Place {
-				if f.Path == presetName {
-					t.Errorf("%s: a step places %s, which is the config", name, f.Path)
+				if there[f.Path] {
+					t.Errorf("%s: step %d places %s where a file is", name, i, f.Path)
 				}
+				there[f.Path] = true
 			}
 		}
 	}
