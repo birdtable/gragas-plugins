@@ -16,8 +16,8 @@ const refusedAt = "/config/0/data/text"
 // refuseReachingConfig refuses a config whose content reaches beyond its one file: an extends of a file path (a run
 // places only the config, so the base it names is not there), a references list (each entry is another project), or a
 // compiler plugin (a language-service plugin is code the run would load). An extends of a package name is the wiring
-// the plugin writes itself and is let through. A config that is not plain JSON is not read here: tsc reads it, and says
-// what it finds. A config read follows the bases beside the config instead: see closure.
+// the plugin writes itself and is let through. Comments and trailing commas are read past (plain); a config that is no
+// JSON even so is not read here: tsc reads it, and says what it finds. A config read follows the bases beside the config instead: see closure.
 func refuseReachingConfig(config []wire.Config) error {
 	for i, f := range config {
 		if f.Data == nil {
@@ -45,7 +45,7 @@ func extendedPaths(at, name string, data []byte) ([]string, error) {
 			Plugins json.RawMessage `json:"plugins"`
 		} `json:"compilerOptions"`
 	}
-	if json.Unmarshal(data, &cfg) != nil {
+	if json.Unmarshal(plain(data), &cfg) != nil {
 		return nil, nil
 	}
 	var one string

@@ -111,3 +111,35 @@ func TestAnExtendsAboveTheFolderOrAGlobIsRefused(t *testing.T) {
 		refusal(t, err, "/config/0/data/text")
 	}
 }
+
+func TestACommentedConfigsBaseIsReadAndHeldToTheRefusals(t *testing.T) {
+	text := "\ufeff// the project's own\n{\n  /* the base */\n  \"extends\": \"./base.json\", // beside it\n  \"compilerOptions\": {\"paths\": {\"//*\": [\"a/*/b\",],},},\n}\n"
+	first, err := configRead(t, text, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := globs(t, first); !slices.Equal(got, []string{"base.json"}) {
+		t.Fatalf("round 0 reads %v", got)
+	}
+	_, err = configRead(t, text, 1, given(0, 0, "base.json", "{\n// a base\n\"references\": [],}"))
+	refusal(t, err, "/config/0/data/text")
+	_, err = configRead(t, "{\"extends\": \"../up.json\",}", 0)
+	refusal(t, err, "/config/0/data/text")
+}
+
+func TestOnlyCommentsAndTrailingCommasAreStripped(t *testing.T) {
+	for in, want := range map[string]string{
+		`{"a":"//not /*one*/ ,}"}`: `{"a":"//not /*one*/ ,}"}`,
+		`{"a":"\"//", "b":[1,2,]}`: `{"a":"\"//", "b":[1,2]}`,
+		"{\"a\":1, // c\n}":        "{\"a\":1  \n}",
+		"{\"a\":1,/* c */\n  }":    "{\"a\":1 \n  }",
+		`{"a":1/* c */2}`:          `{"a":1 2}`,
+		`{"a":1 /* never closed`:   `{"a":1 /* never closed`,
+		`[,]`:                      `[,]`,
+		`{"a":1,,}`:                `{"a":1,,}`,
+	} {
+		if got := string(plain([]byte(in))); got != want {
+			t.Errorf("plain(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

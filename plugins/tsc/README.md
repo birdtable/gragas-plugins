@@ -23,8 +23,8 @@ It refuses:
 - `references`, since each one is another project;
 - `compilerOptions.plugins`, which is code the run would load.
 
-The `extends`, `references` and `plugins` lines are read only from a config that is plain JSON. One with comments is
-left to tsc, and its bases are not read.
+The `extends`, `references` and `plugins` lines are read from JSON with comments and trailing commas. A config that
+is lenient in another way (single quotes, a name with none) is left to tsc, and its bases are not read.
 
 One form is read from another file than tsc would read in the project: `"extends": "./base"` where `base.json` is
 tracked and a file or link named `base`, with no ending, stands beside it untracked. tsc takes `base` first; only
