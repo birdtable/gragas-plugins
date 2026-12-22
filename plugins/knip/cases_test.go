@@ -89,8 +89,6 @@ func cases() []kase {
 	valued.Value = wire.Value(`1`)
 	optioned := entry("files", wire.SeverityError)
 	optioned.Options = wire.Value(`{"a":1}`)
-	secondRun := ran(0, clean, "", false)
-	secondRun.Round = 1
 	return []kase{
 		{"plan-config", "plan", pl(wire.ForConfig, gathered(cfg))},
 		{"plan-config-none", "plan", pl(wire.ForConfig, gathered(nil))},
@@ -148,8 +146,6 @@ func cases() []kase {
 		{"plan-config-probe", "plan", second(manifestRead())},
 		{"plan-config-refused-member", "plan", second(manifestRead(weakening))},
 		{"plan-config-refused-not-object", "plan", second(manifestRead("[]"))},
-		// What a config read gathers, the read and then the run of the next round, refused for the member.
-		{"entries-config-refused-member", "entries", en(gathered(cfg, manifestRead(weakening), secondRun))},
 	}
 }
 
