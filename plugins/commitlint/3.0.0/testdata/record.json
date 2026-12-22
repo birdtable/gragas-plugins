@@ -1,0 +1,8 @@
+{
+  "tool": "commitlint",
+  "version": "21.3.0",
+  "calls": [
+    {"op": "entries", "config": [".commitlintrc.json"], "fixtures": []},
+    {"op": "findings", "config": [".commitlintrc.json"], "fixtures": ["message.txt"]}
+  ]
+}
