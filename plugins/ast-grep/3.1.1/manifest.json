@@ -1,0 +1,32 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "ast-grep",
+  "version": "3.1.1",
+  "tool": "ast-grep",
+  "tool_versions": ">=0.51.0 <0.52.0",
+  "targets": ["source"],
+  "provides": ["plan", "entries", "findings", "preset", "merge"],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": false,
+  "code_configs": ["sgconfig.yml", "sgconfig.yaml"],
+  "preset": {"path": "rules.yml", "inputs": [], "mark": true},
+  "wiring": {
+    "install": ["npm", "install", "--save-dev", "--save-exact", "@ast-grep/cli@0.51.0"]
+  },
+  "programs": [
+    {
+      "id": "ast-grep",
+      "versions": ">=0.51.0 <0.52.0",
+      "version_argv": ["--version"],
+      "path": ".tools/bin/ast-grep"
+    }
+  ],
+  "place": ["rules.yml"],
+  "setting": {"file": "rules.yml", "at": "/ruleDirs", "form": "list"},
+  "merge": {"project": "project.json", "file": "rules.yml"},
+  "wasm": "sha256:95e075f940a3b43d3e729c862b017f647f6cf602d4fdd5f96d13d854c5a2f472"
+}

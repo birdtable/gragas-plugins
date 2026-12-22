@@ -11,10 +11,11 @@ import (
 )
 
 // golangci-lint takes named files of one folder only, and only .go files. So a run over named files is one run a folder.
-// A read holds three rounds of sixteen steps, which is the most folders one read can lint.
+// A read holds three rounds of sixteen steps. The first step reads the named files (build.go), so the others are the most
+// folders one read can lint.
 const (
 	roundSteps = 16
-	readSteps  = 3 * roundSteps
+	readSteps  = 3*roundSteps - 1
 )
 
 // mostWhy bounds the tool's own error text in an answer, in runes.
@@ -85,12 +86,16 @@ func (p *plug) planRun(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if len(folders) > readSteps {
 		return wire.PlanResponse{}, plugin.Refusedf("/fixtures", "%d folders, and one read lints at most %d, a run each", len(folders), readSteps)
 	}
-	from := req.Round * roundSteps
+	// Round 0 holds the read and fifteen folders.
+	from := max(req.Round*roundSteps-1, 0)
 	if from >= len(folders) {
 		return wire.PlanResponse{}, plugin.Unsupportedf("round %d was asked, and %d folders end before it", req.Round, len(folders))
 	}
-	to := min(from+roundSteps, len(folders))
+	to := min((req.Round+1)*roundSteps-1, len(folders))
 	out := wire.PlanResponse{Steps: []wire.Step{}, Final: to == len(folders)}
+	if req.Round == 0 {
+		out.Steps = append(out.Steps, wire.Step{Read: &wire.Read{Glob: namedGlob}})
+	}
 	for _, files := range folders[from:to] {
 		one := req
 		one.Round, one.Fixtures = 0, files
@@ -113,6 +118,11 @@ func (p *plug) planRun(req wire.PlanRequest) (wire.PlanResponse, error) {
 func (p *plug) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	if f := notGo(req.Fixtures); f != "" {
 		return didNotRun(fmt.Sprintf("%s: not a .go file, so golangci-lint cannot lint it by name", f)), nil
+	}
+	// Before the runs: a folder whose files the build leaves out fails in the tool's words, which name no file.
+	leftOut, missing := unread(req)
+	if leftOut != "" && slices.ContainsFunc(req.Have, func(r wire.Result) bool { return r.Kind == wire.KindRun }) {
+		return didNotRun(leftOut), nil
 	}
 	out := wire.FindingsResponse{Ran: true, Findings: []wire.Finding{}}
 	runs := 0
@@ -141,6 +151,10 @@ func (p *plug) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error)
 	}
 	if runs == 0 {
 		return p.Plugin.Findings(req)
+	}
+	// An answer is clean only where every named file's build lines were read.
+	if missing != "" {
+		return didNotRun(missing), nil
 	}
 	return out, nil
 }

@@ -1,5 +1,16 @@
 # Changelog of the eslint plugin
 
+## 3.2.1
+
+Since 3.2.0.
+
+**Changed**
+
+- The exit of a run is judged once, over all its files: other than 0 with no finding read, ESLint did not run. An
+  exit below 0 did not run.
+- A config of more than 1 MiB, which comes without its bytes, is refused.
+- A failed run quotes the start of ESLint's stderr.
+
 ## 3.2.0
 
 Since 3.1.0.

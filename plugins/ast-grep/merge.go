@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/declarative"
@@ -219,10 +220,16 @@ func nodeJSON(b *bytes.Buffer, n *yaml.Node) error {
 // read it as a rule or as nothing. It also refuses what names code ast-grep would load: customLanguages in the config,
 // and a fixture that ast-grep would read as its project config.
 func (m merger) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
+	if r.For == wire.ForRun && len(r.Config) > 1 {
+		return wire.PlanResponse{}, plugin.Refusedf("/config", "a run takes one %s, and was given %d config files", rulesFile, len(r.Config))
+	}
 	for i, c := range r.Config {
 		at := fmt.Sprintf("/config/%d", i)
 		if c.Path != rulesFile {
 			return wire.PlanResponse{}, plugin.Refusedf(at+"/path", "the config file %q is not %s, the one file this plugin places and merges", c.Path, rulesFile)
+		}
+		if c.Data == nil && r.For == wire.ForRun {
+			return wire.PlanResponse{}, plugin.Refusedf(at+"/path", "%s was sent without its bytes, as a config of more than 1 MiB is, so it cannot be checked", rulesFile)
 		}
 		var text string
 		if c.Data != nil {
@@ -244,5 +251,43 @@ func (m merger) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
 			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/fixtures/%d", i), "ast-grep would read the file %s as its sgconfig, whose custom languages are code it loads", f)
 		}
 	}
-	return m.Plugin.Plan(r)
+	if r.For == wire.ForRun && len(r.Config) == 1 {
+		read := readExtensions(string(r.Config[0].Data.Data))
+		for i, f := range r.Fixtures {
+			if !read[extension(f)] {
+				return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/fixtures/%d", i), "no rule reads this file's language: %s", f)
+			}
+		}
+	}
+	resp, err := m.Plugin.Plan(r)
+	if err != nil {
+		return resp, err
+	}
+	for _, s := range resp.Steps {
+		if s.Run != nil {
+			ownProject(s.Run)
+		}
+	}
+	return resp, nil
+}
+
+// Findings holds the exit code to what was read (reads.go).
+func (m merger) Findings(r wire.FindingsRequest) (wire.FindingsResponse, error) {
+	resp, err := m.Plugin.Findings(r)
+	if err != nil {
+		return resp, err
+	}
+	return exitAgrees(r.Have, resp), nil
+}
+
+// projectFile is the project config the run places in the scratch folder and names, with the least ast-grep takes. Without
+// one `scan` takes the first sgconfig.yml from the working folder upward, --rule or not, and its languageGlobs may give a
+// fixture another language, or none. It is placed here and not by adapter.yaml, which has no word for it.
+const projectFile = "sgconfig.yml"
+
+// ownProject places projectFile and names it right after the subcommand. --config is a global flag that stands beside
+// --rule.
+func ownProject(run *wire.Run) {
+	run.Argv = slices.Insert(run.Argv, 1, "--config", "{scratch}/"+projectFile)
+	run.Place = append(run.Place, wire.File{Path: projectFile, Data: wire.Bytes{Data: []byte("ruleDirs: []\n")}})
 }

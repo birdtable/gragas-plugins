@@ -1,0 +1,28 @@
+id: no-eval-js
+language: JavaScript
+severity: warning
+message: eval is called
+rule:
+  pattern: eval($A)
+---
+id: no-eval-ts
+language: TypeScript
+severity: warning
+message: eval is called
+rule:
+  pattern: eval($A)
+---
+id: no-eval-tsx
+language: Tsx
+severity: warning
+message: eval is called
+rule:
+  pattern: eval($A)
+---
+id: no-red
+language: Css
+severity: warning
+message: red is used
+rule:
+  kind: declaration
+  regex: "color:\\s*red"

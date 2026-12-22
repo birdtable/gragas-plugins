@@ -31,7 +31,7 @@ func TestARunIsOneFolderAStep(t *testing.T) {
 	for _, c := range []struct {
 		folders int
 		rounds  []int
-	}{{1, []int{1}}, {16, []int{16}}, {17, []int{16, 1}}, {48, []int{16, 16, 16}}} {
+	}{{1, []int{2}}, {15, []int{16}}, {16, []int{16, 1}}, {47, []int{16, 16, 16}}} {
 		files := append(folderFiles(c.folders), "pairs/0/helper.go")
 		var named []string
 		for round, want := range c.rounds {
@@ -42,7 +42,14 @@ func TestARunIsOneFolderAStep(t *testing.T) {
 			if len(r.Steps) != want || r.Final != (round == len(c.rounds)-1) {
 				t.Fatalf("%d folders, round %d: %d steps, final %t", c.folders, round, len(r.Steps), r.Final)
 			}
-			for _, s := range r.Steps {
+			steps := r.Steps
+			if round == 0 {
+				if steps[0].Read == nil || steps[0].Read.Glob != "**/*.go" {
+					t.Fatalf("%d folders: the first step reads no named file: %+v", c.folders, steps[0])
+				}
+				steps = steps[1:]
+			}
+			for _, s := range steps {
 				var of []string
 				for _, a := range s.Run.Argv {
 					if strings.HasSuffix(a, ".go") {
@@ -65,7 +72,7 @@ func TestARunIsOneFolderAStep(t *testing.T) {
 
 // TestMoreFoldersThanAReadHoldsAreRefused: none is left out in silence.
 func TestMoreFoldersThanAReadHoldsAreRefused(t *testing.T) {
-	for _, n := range []int{49, 63} {
+	for _, n := range []int{48, 63} {
 		if _, err := newTest(t).Plan(runRequest(folderFiles(n), 0)); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("%d folders", n)) {
 			t.Fatalf("%d folders: %v", n, err)
 		}
@@ -87,6 +94,12 @@ func ran(step, exit int, stderr string, results ...[2]string) wire.Result {
 
 func findingsOf(t *testing.T, files []string, have ...wire.Result) wire.FindingsResponse {
 	t.Helper()
+	// Each named file as the read step gives it back, with no build line.
+	read := wire.Result{Kind: wire.KindRead}
+	for _, f := range files {
+		read.Files = append(read.Files, wire.File{Path: f, Data: wire.Bytes{Data: []byte("package a\n")}})
+	}
+	have = append([]wire.Result{read}, have...)
 	r, err := newTest(t).Findings(wire.FindingsRequest{Gathered: wire.Gathered{ToolVersion: "2.15.0", Scratch: "/scratch", Have: have}, Fixtures: files})
 	if err != nil {
 		t.Fatal(err)
@@ -147,6 +160,9 @@ func TestARunReportsEveryFinding(t *testing.T) {
 			t.Fatalf("%+v %v", p, err)
 		}
 		for _, s := range p.Steps {
+			if s.Run == nil {
+				continue
+			}
 			for _, flag := range []string{"--max-issues-per-linter=0", "--max-same-issues=0", "--uniq-by-line=false"} {
 				if !slices.Contains(s.Run.Argv, flag) {
 					t.Errorf("%q: no %s in %q", files, flag, s.Run.Argv)
