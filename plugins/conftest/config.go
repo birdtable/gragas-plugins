@@ -19,6 +19,12 @@ const configFile = "conftest.toml"
 // Conftest takes them as letters, and Conftest splits a path at a colon into a data prefix and the path it loads.
 const signs = "*?[]{}:"
 
+// splitters are what a policy path or a namespace must not hold. Conftest 0.71.1 has viper split a plain string at a
+// comma (stringToWeakSliceHookFunc in viper 1.21.0), and the --policy and --namespace flags the run passes are string
+// slices (internal/commands/test.go), which pflag and viper read as one line of CSV: a quote is taken off, and nothing
+// after a line break is read.
+const splitters = ",\"\r\n"
+
 // settings is the part of conftest.toml the plugin reads: the keys are the flags' own names (Conftest's configuration
 // docs). A policy folder defaults to "policy" and the namespace to "main", as the tool does.
 type settings struct {
@@ -106,6 +112,11 @@ func readSettings(loc located, ok bool) (settings, error) {
 		}
 		if len(list) > 0 {
 			s.namespaces = list
+		}
+	}
+	for _, name := range slices.Concat(s.policy, s.namespaces) {
+		if strings.ContainsAny(name, splitters) {
+			return s, plugin.Refusedf(loc.pointer, "%s names the policy path or namespace %q, which holds a comma, a quote or a line break: Conftest splits a value there, and the plan reads it as written, so the two could check other rules", configFile, name)
 		}
 	}
 	for _, p := range s.policy {
