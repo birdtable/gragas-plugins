@@ -121,3 +121,10 @@ packages:
     clear: "2026-12-20"
     licence: ISC
     source: https://www.npmjs.com/package/knip/v/6.56.0
+  - plugin: syncpack
+    package: syncpack
+    version: 15.5.0
+    released: "2026-12-06"
+    clear: "2026-12-13"
+    licence: MIT
+    source: https://www.npmjs.com/package/syncpack/v/15.5.0

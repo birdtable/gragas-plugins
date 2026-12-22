@@ -13,5 +13,6 @@ use (
 	./plugins/go-vet
 	./plugins/golangci-lint
 	./plugins/knip
+	./plugins/syncpack
 	./plugins/tsc
 )

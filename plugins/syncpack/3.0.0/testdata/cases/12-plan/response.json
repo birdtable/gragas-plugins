@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the fixture \".SyncpackRC.json\" is the config the run names",
+    "path": "/fixtures/0"
+  }
+}
