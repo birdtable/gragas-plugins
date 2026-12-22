@@ -31,8 +31,8 @@ Since 2.0.0.
   rulebook leaves on, and `linters.default` `none` or `fast`, unless the rulebook's file says the same.
   What the rulebook's file sets under `issues` or `linters.exclusions`, such as a report cap or `generated`, is not
   the project's to change.
-- A run reports every finding: it passes `--max-issues-per-linter=0` and `--max-same-issues=0`, where the tool's
-  defaults keep 50 findings of a linter and 3 alike.
+- A run reports every finding: it passes `--max-issues-per-linter=0`, `--max-same-issues=0` and
+  `--uniq-by-line=false`, where the tool's defaults keep 50 findings of a linter, 3 alike and one a line.
 - The placed file sets `run.relative-path-mode` to `gomod`, so a path in it is read from the module's root. A
   `project.json` that sets another mode is refused.
 - A run over named files is one run a folder, sixteen a round and at most 48 folders in one read, since golangci-lint

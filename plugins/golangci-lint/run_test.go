@@ -147,7 +147,7 @@ func TestARunReportsEveryFinding(t *testing.T) {
 			t.Fatalf("%+v %v", p, err)
 		}
 		for _, s := range p.Steps {
-			for _, flag := range []string{"--max-issues-per-linter=0", "--max-same-issues=0"} {
+			for _, flag := range []string{"--max-issues-per-linter=0", "--max-same-issues=0", "--uniq-by-line=false"} {
 				if !slices.Contains(s.Run.Argv, flag) {
 					t.Errorf("%q: no %s in %q", files, flag, s.Run.Argv)
 				}

@@ -40,7 +40,8 @@ func joinLists(preset, theirs, merged *yaml.Node) lists {
 	return l
 }
 
-// linterName is a linter's name as the tool resolves it: lower-cased, and staticcheck for its old names.
+// linterName is a linter's name lower-cased, and staticcheck for gosimple and stylecheck, its names before v2: the tool's
+// schema still lists them, so they are refused as staticcheck.
 func linterName(written string) string {
 	switch name := strings.ToLower(written); name {
 	case "gosimple", "stylecheck":
