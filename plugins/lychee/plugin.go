@@ -131,7 +131,8 @@ func passedOver(stderr string, fixtures []string) string {
 			continue
 		}
 		for _, f := range fixtures {
-			if strings.Contains(line, f) {
+			// Lychee on Windows may print the name with \.
+			if strings.Contains(line, f) || strings.Contains(line, strings.ReplaceAll(f, "/", `\`)) {
 				return "lychee warns about the fixture " + f + ", so it may not have read it"
 			}
 		}

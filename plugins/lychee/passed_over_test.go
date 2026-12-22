@@ -21,6 +21,7 @@ func TestPassedOver(t *testing.T) {
 	for stderr, passed := range map[string]bool{
 		"  [WARN] Skipping file with invalid UTF-8 content: a.md\n": true,
 		"  [WARN] docs/a.md: it was not read\n":                     true,
+		"  [WARN] docs\\a.md: it was not read\n":                    true,
 		"  [WARN] something about no file of the run\n":             false,
 		"  [INFO] docs/a.md\n":                                      false,
 		"":                                                          false,
