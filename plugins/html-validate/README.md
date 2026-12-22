@@ -12,6 +12,7 @@ says `config_loads_code`.
 
 Every run names a config of the plugin's own, which says `root: true` and extends the project's config, or
 `html-validate:recommended` where there is none. So no `.htmlvalidate.*` of a folder above is read.
+Nor is one in a folder between that config and a checked file, so a rule it turns off there is still reported.
 
 ## Settings of the whole config
 
