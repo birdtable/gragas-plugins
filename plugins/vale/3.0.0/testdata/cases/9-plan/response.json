@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "line 3: the plugin reads a line of the form key = value, with no quotes, backslashes or variables",
+    "path": "/config/0/data"
+  }
+}

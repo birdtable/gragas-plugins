@@ -1,0 +1,56 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "House.Hedge",
+        "message": "'perhaps' hedges",
+        "path": "planted.md",
+        "line": 3,
+        "column": 9,
+        "severity": "error"
+      },
+      {
+        "key": "House.Weasel",
+        "message": "'very' is a weasel word",
+        "path": "planted.md",
+        "line": 3,
+        "column": 17,
+        "severity": "warning"
+      },
+      {
+        "key": "Vale.Repetition",
+        "message": "'very' is repeated!",
+        "path": "planted.md",
+        "line": 3,
+        "column": 17,
+        "severity": "error"
+      },
+      {
+        "key": "House.Weasel",
+        "message": "'very' is a weasel word",
+        "path": "planted.md",
+        "line": 3,
+        "column": 22,
+        "severity": "warning"
+      },
+      {
+        "key": "House.Must",
+        "message": "'MUST' needs an id",
+        "path": "planted.md",
+        "line": 5,
+        "column": 5,
+        "severity": "error",
+        "url": "https://example.com/must"
+      },
+      {
+        "key": "Vale.Terms",
+        "message": "Use 'Vale' instead of 'vale'.",
+        "path": "planted.md",
+        "line": 5,
+        "column": 14,
+        "severity": "error"
+      }
+    ]
+  }
+}

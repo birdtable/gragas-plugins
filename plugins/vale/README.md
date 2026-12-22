@@ -1,0 +1,45 @@
+# vale
+
+The Vale plugin, on plugin contract 3. It serves the `prose` target. A rule's key is Vale's `Check`, `Style.Rule`.
+
+## What it reads of a config
+
+One of `.vale.ini`, `_vale.ini`, `vale.ini`, `.config/vale.ini` or `shared.vale.ini`, in plain `key = value` lines:
+
+- before any section: `StylesPath` (a folder inside the project), `Vocab` and `MinAlertLevel`;
+- one section, `[*]`, `[*.md]` or `[*.{md,markdown}]`: `BasedOnStyles`, and a line `Style.Rule = YES`, `NO`,
+  `suggestion`, `warning` or `error` for each rule it sets.
+
+Everything else is refused, because it would take text out of the check (`BlockIgnores`, `TokenIgnores`,
+`IgnoredScopes` and the like), run a program over the files (`Transform`, script rules), fetch styles the plugin has
+not read (`Packages`), give some files other rules, or is a key the plugin does not know. A line is refused too where
+it holds a tab before `#` or `;`, or both signs, as Vale does not read it as it looks. So is a rule that extends
+another rule, any file directly in `.vale-config`, and in a vocabulary's folder a `vocab.yml`, a `vocab.yaml` or a
+file in a folder below it.
+
+A rule that a line turns on has to exist, because Vale passes over one it cannot find without a word. A rule of a
+style other than `Vale` needs its file, which is read whether or not the line gives a level, and `Vale` has only
+`Repetition`, `Spelling`, and `Terms` and `Avoid` where a vocabulary has a word for them.
+
+The styles have to be in the project: the plugin lists a style's rules from its `.yml` files, so a style that is only
+in the user's own folder cannot be listed. Vale runs with `--no-global`, so the user's config is never read.
+
+A `suggestion` is reported as a warning.
+
+A `<!-- vale off -->` comment in a text turns the rules off for what follows it, and the plugin does not report it.
+
+## The preset
+
+`shared.vale.ini` holds one line for each rule of the entries, and no `BasedOnStyles`. A rule of a style other than
+`Vale` needs that style in `styles/` beside the file. `Vale.Terms` and `Vale.Avoid` come from a project's vocabulary,
+which the preset does not write, so it refuses them, as it refuses a rule `Vale` does not have.
+
+## Build
+
+From the root of the repository:
+
+```sh
+task wasm -- plugins/vale "$PWD/plugins/vale/3.0.0/plugin.wasm"
+```
+
+Then write the file's SHA-256 into `3.0.0/manifest.json`.

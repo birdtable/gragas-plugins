@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": ".vale-config/1-House.ini is a package's config, which Vale merges into the project's, and the plugin does not read it",
+    "path": "/have"
+  }
+}

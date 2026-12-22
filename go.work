@@ -16,4 +16,5 @@ use (
 	./plugins/lychee
 	./plugins/markdownlint
 	./plugins/tsc
+	./plugins/vale
 )

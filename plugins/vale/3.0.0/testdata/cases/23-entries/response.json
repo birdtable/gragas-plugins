@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "styles/.vale-config/notes is a package's config, which Vale merges into the project's, and the plugin does not read it",
+    "path": "/have"
+  }
+}

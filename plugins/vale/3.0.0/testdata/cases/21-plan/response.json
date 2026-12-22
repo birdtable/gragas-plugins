@@ -1,0 +1,22 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "read",
+        "glob": ".vale-config/*"
+      },
+      {
+        "kind": "run",
+        "program": "vale",
+        "argv": [
+          "--no-global",
+          "--config",
+          ".vale.ini",
+          "ls-config"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

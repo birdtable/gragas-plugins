@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "vale did not load the config: vale exited 2 and gave no result: Style 'Missing' isn't on the StylesPath ().",
+    "path": "/have"
+  }
+}
