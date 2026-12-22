@@ -34,6 +34,8 @@ jobs:
       fetch-depth: 0
       # The leak scan's rules are this repository's own, read at the base: a pull request cannot loosen them.
       secrets-config: gate/leaks-plugins.toml
+      # A drain's run tests the whole tree and names it, so its verdict uploads the proof that a release looks for.
+      batch-branch: drain-*
       # A pull request runs Linux and Windows, and macOS when it is labelled ci:os. A push runs nothing.
       os-pr: '["ubuntu-latest", "windows-latest"]'
       macos: label
