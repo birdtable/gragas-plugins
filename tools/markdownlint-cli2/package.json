@@ -1,0 +1,9 @@
+{
+  "name": "record-markdownlint-cli2",
+  "private": true,
+  "description": "The pin the plugin-record job installs markdownlint-cli2 from: package-lock.json holds each package's address and integrity.",
+  "dependencies": {
+    "markdownlint-cli2": "0.24.0",
+    "markdownlint-cli2-formatter-json": "0.0.10"
+  }
+}
