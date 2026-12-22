@@ -22,8 +22,9 @@ config in code is refused. knip loads the config files of the tools a package us
 declares `config_loads_code` and every run is isolated.
 
 knip merges a `knip` member of `package.json` under the config it is given, so one is refused: the project's file is
-read for the config, and each run's own is collected. An `entry` pattern that names every file is refused; a narrow
-`project` or a wide `entry` of the project's own still decides which files and exports knip can report. Every run takes
+read for the config, and each run's own is collected. A config read sees the tracked file only, so an untracked
+`package.json` and its `knip` member are not seen. An `entry` pattern that names every file is refused; `src/**`,
+`**/*.*` or a narrow `project` still leaves `files` and `exports` with nothing to report. Every run takes
 `--no-gitignore`, so a `.gitignore` above the run cannot take files out of it, and a `.gitignore` fixture is refused.
 
 A run is `knip --reporter json`. Exit 0 and 1 carry the report; anything else is a run that did not happen. So is a

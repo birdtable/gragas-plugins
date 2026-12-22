@@ -35,8 +35,9 @@ func sourceOnly(t wire.Target) error {
 }
 
 // Plan is one run of knip in the scratch folder with the project's config, or an empty one where it has none. A config
-// read places a probe package and nothing else, so it shows the config loads, and reads the project's package.json for
-// a knip member; a proof run is over the fixtures and collects the package.json it ran beside. No run heeds a
+// read shows the config loads. It first reads the project's package.json, which places the tracked file in the folder,
+// so its run is planned in the next round: beside that file, once it holds no knip member, or beside a probe package
+// where there is none. A proof run is over the fixtures and collects the package.json it ran beside. No run heeds a
 // .gitignore: one in the scratch folder or above it would take the placed files out of the run. Every
 // run is at the isolated level: knip loads the config files of the tools a package uses, which are code.
 func (Knip) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
@@ -46,8 +47,15 @@ func (Knip) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if _, err := readConfig(req.Config); err != nil {
 		return wire.PlanResponse{}, err
 	}
-	if req.Round != 0 {
-		return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round 0", req.Round)
+	last := 0
+	if req.For == wire.ForConfig {
+		last = 1
+	}
+	if req.Round > last {
+		return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round %d", req.Round, last)
+	}
+	if req.Round < last {
+		return wire.PlanResponse{Steps: []wire.Step{{Read: &wire.Read{Glob: manifestName}}}}, nil
 	}
 	run := &wire.Run{Program: program, Level: wire.LevelIsolated}
 	name := presetName
@@ -57,7 +65,13 @@ func (Knip) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		run.Place = append(run.Place, wire.File{Path: name, Data: wire.Bytes{Data: []byte("{}\n")}})
 	}
 	placeManifest := true
-	if req.For != wire.ForConfig {
+	if req.For == wire.ForConfig {
+		given, err := projectManifest(req.Have)
+		if err != nil {
+			return wire.PlanResponse{}, err
+		}
+		placeManifest = !given
+	} else {
 		if len(req.Fixtures) == 0 {
 			return wire.PlanResponse{}, plugin.Refusedf("/fixtures", "a run needs a file to read")
 		}
@@ -94,9 +108,21 @@ func (Knip) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	}
 	if req.For != wire.ForConfig {
 		run.Collect = []string{manifestName}
-		return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
 	}
-	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Read: &wire.Read{Glob: manifestName}}, {Run: run}}}, nil
+	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+}
+
+// projectManifest is whether the read of package.json gave the project's file, which must then hold no knip member. A
+// round with no read at all cannot say whether there is one.
+func projectManifest(have []wire.Result) (bool, error) {
+	i := slices.IndexFunc(have, func(r wire.Result) bool { return r.Kind == wire.KindRead })
+	if i < 0 {
+		return false, plugin.Unreadablef("/have", "%s was asked for and not given", manifestName)
+	}
+	if err := ownMember(have); err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(have[i].Files, func(f wire.File) bool { return f.Path == manifestName }), nil
 }
 
 // Entries are one for each issue type of the release, on when knip reports it under the config's rules, include and

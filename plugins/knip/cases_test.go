@@ -56,6 +56,11 @@ func cases() []kase {
 		return wire.PlanRequest{Gathered: g, For: for_, Target: "source", Fixtures: fixtures}
 	}
 	cfg := []wire.Config{conf("knip.json", own)}
+	second := func(r wire.Result) wire.PlanRequest {
+		req := pl(wire.ForConfig, gathered(cfg, r))
+		req.Round = 1
+		return req
+	}
 	one := func(name, text string) wire.PlanRequest {
 		return pl(wire.ForConfig, gathered([]wire.Config{conf(name, text)}))
 	}
@@ -136,6 +141,11 @@ func cases() []kase {
 		{"plan-refused-suppressions", "plan", pl(wire.ForRun, gathered(cfg), "web/.Knip-Suppressions.json")},
 		{"findings-suppressed", "findings", fi(ran(0, `{"issues":[],"suppressed":[{"file":"src/used.ts","exports":[{"name":"spare","line":2,"col":14}]}]}`, "", false))},
 		{"merge-refused-ignore", "merge", merge(shipped, file(`{"ignore":["dist/**"]}`))},
+		// The second round of a config read: the run beside the project's package.json, or beside a probe where it has none.
+		{"plan-config-beside", "plan", second(manifestRead(`{"name":"a","version":"1.0.0"}`))},
+		{"plan-config-probe", "plan", second(manifestRead())},
+		{"plan-config-refused-member", "plan", second(manifestRead(weakening))},
+		{"plan-config-refused-not-object", "plan", second(manifestRead("[]"))},
 	}
 }
 
