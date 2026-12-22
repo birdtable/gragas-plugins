@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config \"knip.json\" reaches beyond its one file: it sets preprocessor, a file knip loads that the plan does not place",
+    "path": "/config/0/data/text"
+  }
+}

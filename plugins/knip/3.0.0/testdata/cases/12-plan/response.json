@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the file knip.json was not given",
+    "path": "/config/0"
+  }
+}

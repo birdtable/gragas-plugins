@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "knip reported an issue at src/elsewhere.ts, which is neither a fixture nor a file the plan placed, so the run is not of what was placed",
+    "findings": []
+  }
+}

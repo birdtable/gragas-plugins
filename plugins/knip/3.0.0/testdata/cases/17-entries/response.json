@@ -1,0 +1,91 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "binaries",
+        "on": false
+      },
+      {
+        "key": "catalog",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "catalogReferences",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "cycles",
+        "on": false
+      },
+      {
+        "key": "dependencies",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "devDependencies",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "duplicates",
+        "on": false
+      },
+      {
+        "key": "enumMembers",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "exports",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "files",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "namespaceMembers",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "nsExports",
+        "on": false
+      },
+      {
+        "key": "nsTypes",
+        "on": false
+      },
+      {
+        "key": "optionalPeerDependencies",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "subpaths",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "types",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "unlisted",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "unresolved",
+        "on": true,
+        "severity": "error"
+      }
+    ]
+  }
+}
