@@ -1,0 +1,347 @@
+package main
+
+import (
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+var digestLine = regexp.MustCompile(`--digest (sha256:[0-9a-f]{64}) --apply`)
+
+// run runs a program in dir with env over the process's own, and returns what it printed.
+func run(dir string, env []string, name string, args ...string) (string, error) {
+	c := exec.Command(name, args...)
+	c.Dir = dir
+	c.Env = append(os.Environ(), env...)
+	out, err := c.CombinedOutput()
+	fmt.Printf("record: %s %s\n%s", filepath.Base(name), strings.Join(args, " "), out)
+	if err != nil {
+		return string(out), fmt.Errorf("%s %s: %w", filepath.Base(name), strings.Join(args, " "), err)
+	}
+	return string(out), nil
+}
+
+// pinOf reads one line of gate/pins.conf through the reader every gate uses.
+func pinOf(root, name string) (string, error) {
+	c := exec.Command("sh", "gate/read-pins.sh", name)
+	c.Dir = root
+	out, err := c.Output()
+	return strings.TrimSpace(string(out)), err
+}
+
+// install places the pinned tool in bin and returns its path. bin lies outside the project the run works
+// in, since gragas refuses a tool found below it.
+func install(root, bin string, p plan) (string, error) {
+	program := filepath.Join(bin, p.Calls.Tool)
+	if p.Pin.Npm {
+		// The settings name the program in a folder outside the project.
+		dir := filepath.Join(bin, "npm")
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return "", err
+		}
+		return filepath.Join(dir, "node_modules", ".bin", p.Calls.Tool), npmInstall(root, dir, p.Calls.Tool)
+	}
+	if !p.Pin.Row {
+		mod := filepath.Join(root, "tools", p.Calls.Tool+".mod")
+		// -modfile names another file in place of a go.mod that must be there, so the build has a folder of
+		// its own with one.
+		build := filepath.Join(bin, "..", "build")
+		if err := os.MkdirAll(build, 0o700); err != nil {
+			return "", err
+		}
+		if err := os.WriteFile(filepath.Join(build, "go.mod"), []byte("module tools\n"), 0o600); err != nil {
+			return "", err
+		}
+		// -mod=readonly holds the sum file as the digest: a module off it is refused, never rewritten.
+		_, err := run(build, []string{"GOWORK=off", "GOFLAGS=-mod=readonly"}, "go", "build", "-modfile="+mod, "-o", program, p.Pin.Package)
+		return program, err
+	}
+	hatch, err := pinOf(root, "HATCH_PIN")
+	if err != nil {
+		return "", err
+	}
+	goenv, err := run(root, nil, "go", "env", "GOOS", "GOARCH")
+	if err != nil {
+		return "", err
+	}
+	_, err = run(root, []string{"GOWORK=off", "GOFLAGS=-mod=mod", "GOPRIVATE=github.com/birdtable"}, "go", "run",
+		"github.com/birdtable/hatch/cmd/hatch@"+hatch, "tools", "fetch", "-C", ".", "--pins", "tools.yaml",
+		"--bin", bin, "--platform", strings.Join(strings.Fields(goenv), "/"), p.Calls.Tool)
+	return program, err
+}
+
+// placeForTests places a tool's row in root's .tools/bin, where the plugin's tests look for it, the way CI
+// does before them: by the sha256 of the archive and of the program.
+func placeForTests(root, tool string) error {
+	_, err := run(root, nil, "sh", "gate/ci-prepare.sh", tool)
+	return err
+}
+
+// npmInstall installs tools/<tool>/'s lock into dir: exactly its packages, each held to its integrity, and
+// no install script run.
+func npmInstall(root, dir, tool string) error {
+	for _, f := range []string{"package.json", "package-lock.json"} {
+		if _, err := copyFile(filepath.Join(root, "tools", tool, f), filepath.Join(dir, f)); err != nil {
+			return err
+		}
+	}
+	_, err := run(dir, nil, "npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund", "--registry="+registry)
+	return err
+}
+
+// ownNode copies the node on the PATH, the one the job set up, into a folder of this run and returns that
+// folder. gragas leaves out of a run's PATH every folder another account could write to, silently, and a
+// hosted runner's tool folders are such folders.
+func ownNode(bin string) (string, error) {
+	found, err := exec.LookPath("node")
+	if err != nil {
+		return "", err
+	}
+	if found, err = filepath.EvalSymlinks(found); err != nil {
+		return "", err
+	}
+	dir := filepath.Join(bin, "node")
+	to := filepath.Join(dir, "node")
+	if _, err := copyFile(found, to); err != nil {
+		return "", err
+	}
+	return dir, os.Chmod(to, 0o700)
+}
+
+// hosted refuses anywhere but on a GitHub-hosted runner, as gate/load.sh does.
+func hosted() error {
+	if os.Getenv("GITHUB_ACTIONS") != "true" || os.Getenv("RUNNER_ENVIRONMENT") != "github-hosted" {
+		return errors.New("refused: this approves a plugin or resolves packages, so it runs on a GitHub-hosted runner alone")
+	}
+	return nil
+}
+
+// record runs the whole of it: the plan, the pinned tool and gragas, a throwaway project, the record
+// calls, the cases, and the answers copied to out. It approves the plugin it records, so it first refuses
+// anywhere but on a GitHub-hosted runner.
+func record(dir, plugin, out string) error {
+	if err := hosted(); err != nil {
+		return err
+	}
+	root, err := filepath.Abs(dir)
+	if err != nil {
+		return err
+	}
+	p, err := readPlan(root, plugin)
+	if err != nil {
+		return err
+	}
+	tmp, err := os.MkdirTemp("", "plugin-record-")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(tmp) }()
+	if tmp, err = filepath.EvalSymlinks(tmp); err != nil {
+		return err
+	}
+	bin, work, state := filepath.Join(tmp, "bin"), filepath.Join(tmp, "work"), filepath.Join(tmp, "state")
+	for _, d := range []string{bin, work, state} {
+		if err := os.Mkdir(d, 0o700); err != nil {
+			return err
+		}
+	}
+	tool, err := install(root, bin, p)
+	if err != nil {
+		return err
+	}
+	gragas, err := buildGragas(root, bin)
+	if err != nil {
+		return err
+	}
+	bundle := filepath.Join(root, filepath.FromSlash(p.Bundle))
+	if err := lay(root, work, bundle, p, tool); err != nil {
+		return err
+	}
+	env := []string{
+		"GRAGAS_CONFIG=" + filepath.Join(work, "settings.yaml"), "XDG_STATE_HOME=" + state,
+		"GIT_AUTHOR_NAME=plugin-record", "GIT_AUTHOR_EMAIL=plugin-record@users.noreply.github.com",
+		"GIT_COMMITTER_NAME=plugin-record", "GIT_COMMITTER_EMAIL=plugin-record@users.noreply.github.com",
+	}
+	if p.Pin.Npm {
+		path, err := ownNode(bin)
+		if err != nil {
+			return err
+		}
+		env = append(env, "PATH="+path+string(os.PathListSeparator)+os.Getenv("PATH"))
+	}
+	if _, err := run(work, env, "git", "init", "-q"); err != nil {
+		return err
+	}
+	ref := p.Name + "@" + p.Version
+	if _, err := run(work, env, gragas, "plugin", "add", bundle, "--apply"); err != nil {
+		return err
+	}
+	// The dry run prints the installed bundle's digest on its apply line, which approve then records.
+	shown, _ := run(work, env, gragas, "plugin", "approve", ref)
+	digest := digestLine.FindStringSubmatch(shown)
+	if digest == nil {
+		return errors.New("plugin approve showed no digest to approve")
+	}
+	if _, err := run(work, env, gragas, "plugin", "approve", ref, "--digest", digest[1], "--apply"); err != nil {
+		return err
+	}
+	for _, c := range p.Calls.Calls {
+		args := []string{"plugin", "record", bundle, "--op", c.Op}
+		if c.Case > 0 {
+			args = append(args, "--case", strconv.Itoa(c.Case))
+		}
+		for _, f := range c.Config {
+			args = append(args, "--config", f)
+		}
+		for _, f := range c.Fixtures {
+			args = append(args, "--fixture", f)
+		}
+		if _, err := run(work, env, gragas, append(args, "--apply")...); err != nil {
+			return err
+		}
+	}
+	// The plugin's tests run the real tool from .tools/bin, so its row is placed there first.
+	if p.Pin.Row {
+		if err := placeForTests(root, p.Calls.Tool); err != nil {
+			return err
+		}
+	}
+	// The cases are the plugin's own answers over the recordings, written by its tests.
+	if _, err := run(root, nil, "go", "test", "-count=1", "-run", ".", "./plugins/"+p.Name, "-update"); err != nil {
+		return err
+	}
+	return collect(root, p.Bundle, out)
+}
+
+// buildGragas builds the gragas of gate/pins.conf, as the plugins member does.
+func buildGragas(root, bin string) (string, error) {
+	commit, err := pinOf(root, "GRAGAS_PIN")
+	if err != nil {
+		return "", err
+	}
+	_, err = run(root, []string{"GOWORK=off", "GOFLAGS=-mod=mod", "GOPRIVATE=github.com/birdtable", "GOBIN=" + bin},
+		"go", "install", "github.com/birdtable/gragas/cmd/gragas@"+commit)
+	return filepath.Join(bin, "gragas"), err
+}
+
+// lay fills work: first the tool's packages, since a config that loads code (ESLint's) imports from the
+// project's own node_modules, then the project's files, so an input package.json stands over the one npm ci
+// read.
+func lay(root, work, bundle string, p plan, tool string) error {
+	if p.Pin.Npm {
+		if err := npmInstall(root, work, p.Calls.Tool); err != nil {
+			return err
+		}
+	}
+	return project(work, bundle, p, tool)
+}
+
+// project makes work the throwaway project: the inputs, the bundle's config and fixtures, and the
+// settings that name git and the tool, written so only this account can change them.
+func project(work, bundle string, p plan, tool string) error {
+	from := filepath.Join(bundle, "testdata", "record")
+	for _, f := range p.Inputs {
+		b, err := os.ReadFile(filepath.Join(from, filepath.FromSlash(f)))
+		if err != nil {
+			return err
+		}
+		to := filepath.Join(work, filepath.FromSlash(f))
+		if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
+			return err
+		}
+		if err := os.WriteFile(to, b, 0o600); err != nil {
+			return err
+		}
+	}
+	git, err := exec.LookPath("git")
+	if err != nil {
+		return err
+	}
+	if git, err = filepath.EvalSymlinks(git); err != nil {
+		return err
+	}
+	settings := fmt.Sprintf("version: 1\nprograms:\n  git: %q\nsandbox: netblock\ntool-paths:\n  %q:\n    %q: %q\n",
+		git, work, p.Calls.Tool+"@"+p.Calls.Version, tool)
+	// The last write, so no input of the branch's can stand in for the settings.
+	name := filepath.Join(work, "settings.yaml")
+	if _, err := os.Lstat(name); err == nil {
+		return errors.New("testdata/record/settings.yaml is the job's own name")
+	}
+	return os.WriteFile(name, []byte(settings), 0o600)
+}
+
+// collect copies the cases and the recordings the run changed or made to out, with a SHA256SUMS file.
+// A change anywhere else in the tree is refused by its path.
+func collect(root, bundle, out string) error {
+	c := exec.Command("git", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames")
+	c.Dir = root
+	status, err := c.Output()
+	if err != nil {
+		return err
+	}
+	var files, other []string
+	for _, entry := range strings.Split(string(status), "\x00") {
+		if len(entry) < 4 {
+			continue
+		}
+		f := entry[3:]
+		if !strings.HasPrefix(f, bundle+"/testdata/cases/") && !strings.HasPrefix(f, bundle+"/testdata/recordings/") {
+			other = append(other, f)
+			continue
+		}
+		files = append(files, f)
+	}
+	if len(other) > 0 {
+		return fmt.Errorf("the run changed files outside the cases and the recordings: %s", strings.Join(other, ", "))
+	}
+	if len(files) == 0 {
+		return errors.New("the run wrote no case and no recording")
+	}
+	slices.Sort(files)
+	var sums strings.Builder
+	for _, f := range files {
+		sum, err := copyFile(filepath.Join(root, filepath.FromSlash(f)), filepath.Join(out, "files", filepath.FromSlash(f)))
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(&sums, "%x  %s\n", sum, path.Join("files", f))
+	}
+	return os.WriteFile(filepath.Join(out, "SHA256SUMS"), []byte(sums.String()), 0o600)
+}
+
+// copyFile copies one regular file and returns the sha256 of what it wrote.
+func copyFile(from, to string) (_ []byte, err error) {
+	info, err := os.Lstat(from)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w (a removed answer is not carried)", from, err)
+	}
+	if info.Mode()&fs.ModeType != 0 {
+		return nil, fmt.Errorf("%s is not a regular file", from)
+	}
+	in, err := os.Open(from)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, in.Close()) }()
+	if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
+		return nil, err
+	}
+	w, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, w.Close()) }()
+	h := sha256.New()
+	_, err = io.Copy(io.MultiWriter(w, h), in)
+	return h.Sum(nil), err
+}

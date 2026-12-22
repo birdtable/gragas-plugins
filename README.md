@@ -22,6 +22,14 @@ A plugin is a Go module at `plugins/<name>/` whose main package builds for `wasi
 
 `plugins/README.md` says how to rebuild a bundle and write its digest.
 
+A new bundle's cases and recordings are written by the `plugin-record` workflow, dispatched by hand with the plugin's folder name at the branch that holds it, or run by a push of that branch to `record/<plugin>`. The bundle names its calls in `testdata/record.json`, with their config files and fixtures under `testdata/record/`:
+
+    {"tool":"<tool>","version":"1.2.3","calls":[{"op":"entries","config":["tool.toml"]},{"op":"findings","fixtures":["src/a.txt"]}]}
+
+The tool is the one a pin names, a row of `tools.yaml`, the npm lock `tools/<tool>/package-lock.json` or `tools/<tool>.mod` with its sum. A call may name its case's number with `"case"`. Read the files of the run's artifact before committing them.
+
+A tool's npm lock is made by the same workflow: dispatched with the tool's folder under `tools/`, holding its `package.json`, and `before`, an RFC 3339 time at least 7 days old, it records nothing and uploads `package.json` with the `package-lock.json` npm resolves as of that time, running no package's script.
+
 Four modules are no plugin, and each holds only a test. `gate/installs` holds the install of every bundle, and of every plugin's embedded adapter, to one exact release of each package it names: an npm package by its row in `plugins/installs.yaml`, past the release-age window, and a Go module by its exact tag. `gate/taskfile` holds `Taskfile.yml` to Go by go-testkit's `taskfile.Check`: a command that keeps logic in shell has its line and reason in `taskfile-exceptions.txt`. It does not read the scripts under `gate/` that a command runs. `gate/hooks` holds `hooks/` to `gate/hooks.allow` by each file's name and sha256. `task hooks` points git at `hooks/`, so a change there runs on the next checkout, and `go-tests` on CI makes it loud. `gate/workflows` holds `.github/workflows/golden-update.yml` to what it may do: run by dispatch alone, read the repository and push nothing.
 
 ## Develop
