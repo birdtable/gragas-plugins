@@ -52,10 +52,11 @@ func TestAConfigWithNoTypeScriptPatternReads(t *testing.T) {
 	}
 }
 
-// TestARuleLowerForOneFileIsNotHidden: of a rule both prints hold, the read gives the weaker; a typed rule is read from
+// TestARuleLowerForOneFileIsNotHidden: of a rule both prints hold, the read gives the weaker; a typed rule, or one of TypeScript alone, is read from
 // the TypeScript print alone, since a config turns it off for JavaScript files.
 func TestARuleLowerForOneFileIsNotHidden(t *testing.T) {
 	typed := scopeMark + "typescript-eslint/no-floating-promises"
+	alone := scopeMark + "typescript-eslint/no-require-imports"
 	printed := func(rules string) string {
 		b, err := json.Marshal(`{"rules":{` + rules + `}}`)
 		if err != nil {
@@ -63,8 +64,8 @@ func TestARuleLowerForOneFileIsNotHidden(t *testing.T) {
 		}
 		return `{"cut":false,"exit":0,"files":[],"kind":"run","round":0,"stderr":{"text":""},"stdout":{"text":` + string(b) + `},"step":0}`
 	}
-	js := printed(`"a":[2],"b":[0],"only-js":[2],"` + typed + `":[0]`)
-	ts := printed(`"a":[1],"b":[2],"only-ts":[2],"` + typed + `":[2]`)
+	js := printed(`"a":[2],"b":[0],"only-js":[2],"` + typed + `":[0],"` + alone + `":[0]`)
+	ts := printed(`"a":[1],"b":[2],"only-ts":[2],"` + typed + `":[2],"` + alone + `":[2]`)
 	out := answer(t, []byte(`{"body":{"config":[],"have":[`+js+`,`+ts+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"entries"}`))
 	var resp struct {
 		Ok struct {
@@ -84,7 +85,7 @@ func TestARuleLowerForOneFileIsNotHidden(t *testing.T) {
 			got[e.Key] = "off"
 		}
 	}
-	for key, want := range map[string]string{"a": "warning", "b": "off", "only-js": "error", "only-ts": "error", typed: "error"} {
+	for key, want := range map[string]string{"a": "warning", "b": "off", "only-js": "error", "only-ts": "error", typed: "error", alone: "error"} {
 		if got[key] != want {
 			t.Errorf("%s reads as %q, want %q: %s", key, got[key], want, out)
 		}

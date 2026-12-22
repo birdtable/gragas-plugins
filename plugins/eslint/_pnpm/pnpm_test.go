@@ -35,6 +35,24 @@ func pnpm(t *testing.T, dir, home string, args ...string) (int, string) {
 	return 0, ""
 }
 
+// presetOfCase is the one preset file a preset case of a bundle answers with.
+func presetOfCase(t *testing.T, bundle, name string) string {
+	t.Helper()
+	answer, err := os.ReadFile(filepath.Join("..", bundle, "testdata", "cases", name, "response.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var resp struct {
+		Ok struct {
+			Files []struct{ Path, Text string }
+		}
+	}
+	if err := json.Unmarshal(answer, &resp); err != nil || len(resp.Ok.Files) != 1 {
+		t.Fatalf("case %s's response is not one preset file: %v: %s", name, err, answer)
+	}
+	return resp.Ok.Files[0].Text
+}
+
 // TestPresetRunsUnderPnpmIsolated: the preset the plugin writes is spread by a project's eslint.config in a pnpm project
 // that links each package apart (isolated, no hoisting), with the lockfile frozen. ESLint passes the good file, and
 // fails the bad one with the rule of the registered plugin. The control is the same project with the preset's
@@ -103,6 +121,22 @@ func TestPresetRunsUnderPnpmIsolated(t *testing.T) {
 			t.Fatalf("eslint on %s exited %d, and wants 1 with no-var named:\n%s", f, code, out)
 		}
 	}
+	// A rule switched off: ESLint loads the preset of case 25 of the 3.1.0 bundle and reports nothing for the file no-var
+	// fails above. The control is the same text with the word the plugin wrote before, for which ESLint refuses the file.
+	off := presetOfCase(t, "3.1.0", "25-preset")
+	write(off)
+	if code, out := pnpm(t, project, home, "exec", "eslint", "--max-warnings", "0", "var.ts"); code != 0 {
+		t.Fatalf("eslint with no-var off exited %d:\n%s", code, out)
+	}
+	zero := strings.Replace(off, `"off"`, `"0"`, 1)
+	if zero == off {
+		t.Fatalf("case 25's preset holds no rule written off:\n%s", off)
+	}
+	write(zero)
+	if code, out := pnpm(t, project, home, "exec", "eslint", "--max-warnings", "0", "var.ts"); code != 2 || !strings.Contains(out, "no-var") {
+		t.Fatalf("eslint on a severity written \"0\" exited %d, and wants 2 with the rule named:\n%s", code, out)
+	}
+	write(preset)
 	// The data file of the rules that need types is what the installed package says of itself.
 	script, err := os.ReadFile("typed_rules.mjs")
 	if err != nil {
