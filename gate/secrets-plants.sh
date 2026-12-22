@@ -19,6 +19,9 @@
 #     control); a mixed-case token there, the same lowercase value at another path, the private key at that path
 #     (another rule) and a lowercase value with a digit are each red; exhaustruct_v5 is green at its own path and
 #     red anywhere else;
+#   - the push tier (task pre-push: secrets-push and leak), whose two members read one config each: a key only
+#     gate/leaks-plugins.toml finds is red in leak, a key only the private-key config finds is red in secrets-push, the
+#     other member green over each, and a clean commit is green. leak runs under a names list the plant makes;
 #   - in every case the output holds no address of the commit's author.
 # The cases run at once, a few at a time, each in a repository of its own.
 # The members are the Taskfile's own, run by task with SECRETS_DIR named: no case holds a copy of their command
@@ -41,7 +44,9 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR G
 # The header and footer are spelled in two parts so this file holds no key of its own.
 head='-----BEGIN PRIVATE'' KEY-----'
 foot='-----END PRIVATE'' KEY-----'
-key() { mkdir -p "$(dirname "$1")"; { echo "$head"; head -c 1200 /dev/urandom | base64 | tr -d '\n' | fold -w 64; echo; echo "$foot"; } > "$1"; }
+# The key's body is letters alone: hatch leak's public-text step reads random digits between + or / as a
+# milestone id now and then, and is then red before the step a plant names.
+key() { mkdir -p "$(dirname "$1")"; { echo "$head"; head -c 1200 /dev/urandom | base64 | tr -d '\n0-9+/' | fold -w 64; echo; echo "$foot"; } > "$1"; }
 put() { mkdir -p "$(dirname "$1")"; printf '%s\n' "$2" > "$1"; }
 
 cases=plugins/golangci-lint/2.0.0/testdata/cases/1-entries
@@ -140,6 +145,33 @@ w_elsewhere() { mkdir -p docs && entries > docs/response.json; }
 w_other_rule() { key "$cases/response.json"; }
 w_digit() { put "$cases/response.json" '{"key":"xkqzvbnmlh''gfdsapwrt7"}'; }
 
+# The base of a push tier case: what leak reads from origin/main, the first config and the gitleaks pin.
+b_push() { mkdir -p gate tools && cp "$here/gate/leaks-plugins.toml" gate/ && cp "$here/tools/gitleaks.mod" "$here/tools/gitleaks.sum" tools/; }
+# push_case <name> <first|second|none>: a committed case, run through pre-push and through each of its members.
+push_case() {
+	printf '%s\n' quenthorbla > "$tmp/$1.names"
+	GRAGAS_NAMES_FILE="$tmp/$1.names"
+	export GRAGAS_NAMES_FILE
+	unset HATCH_HOOK_REFS
+	case "$2" in first) w=w_akia ;; second) w=w_bin ;; none) w=w_clean ;; esac
+	make "$1" "$w" commit b_push
+	case "$2" in
+	first)
+		expect "$1" secrets-push green "$tmp/$1"
+		expect "$1" leak red "$tmp/$1" "hatch leak: secrets refused"
+		expect "$1" pre-push red "$tmp/$1" "hatch leak: secrets refused"
+		;;
+	second)
+		expect "$1" secrets-push red "$tmp/$1" k.bin
+		expect "$1" leak green "$tmp/$1"
+		expect "$1" pre-push red "$tmp/$1" k.bin
+		;;
+	none)
+		expect "$1" pre-push green "$tmp/$1"
+		;;
+	esac
+}
+
 # A key added only in a merge's own resolution: git log -p prints no patch for a merge, so the scan reads the
 # merge against its first parent (--diff-merges=first-parent). The merge is committed past origin/main; neither
 # parent holds the key. The control is the same merge with no key (green).
@@ -212,6 +244,9 @@ start() {
 	running=$((running + 1))
 	if [ "$running" -ge 6 ]; then wait; running=0; fi
 }
+start push-first push_case push-first first
+start push-second push_case push-second second
+start push-clean push_case push-clean none
 start plant c_plant
 start clean c_clean
 start committed c_committed

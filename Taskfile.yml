@@ -47,13 +47,13 @@ tasks:
   # workflow hold, on a pull request labelled ci:full and on a ready drain. gate/hooks/red_test.go holds both.
   pre-push:
     desc: What a push must pass - the reading of secrets, listed names and private text over the pushed commits
-    deps: [secrets, leak]
+    deps: [secrets-push, leak]
 
   # hooks/pre-push runs this tier when every ref of a push is a branch under red/. It held the push tier less
   # its two Go members; no Go member is left in the push, so it is the push tier.
   pre-push-red:
     desc: What a push to red/ branches alone must pass - the same reads as pre-push
-    deps: [secrets, leak]
+    deps: [secrets-push, leak]
 
   # The form members and their plants, which read the tree and throwaway repositories.
   forms:
@@ -222,12 +222,15 @@ tasks:
           done
         silent: true
 
-  # secrets-staged is what a commit is held to, and secrets what a push is: a change lands as a commit past
-  # origin/main, a drain's squash included, so the range reads it at its push. The push tier runs both; a push's
-  # export has an empty stage, where secrets-staged scans nothing.
+  # secrets-staged is what a commit is held to, and secrets-push with leak what a push is: a change lands as a commit past
+  # origin/main, a drain's squash included, so the range reads it at its push. A push's export has an empty stage,
+  # where secrets-staged would scan nothing.
+  #
+  # One push reads each config once. leak reads gate/leaks-plugins.toml over the pushed commits (--secrets-config), so
+  # secrets-push reads the private-key config alone, over the commits past origin/main. secrets reads both, by hand.
   # SECRETS_DIR is the folder the scan reads, "." here; secrets-plants names a throwaway repository.
   #
-  # Both members run gate/secrets.sh, the one place hatch secrets' command line is written. The configs are this tree's by
+  # All three run gate/secrets.sh, the one place hatch secrets' command line is written. The configs are this tree's by
   # absolute path ({{.ROOT_DIR}}), and hatch reads each as the base holds it (origin/main for the range, HEAD for the stage), so
   # an allow-list row lands before the push that needs it, as in the leak member. A tracked .gitleaks.toml or
   # .gitleaksignore is red (gate/secrets-refuse.sh). There is no .gitleaksignore here.
@@ -243,6 +246,12 @@ tasks:
       - cmd: env HATCH='{{.HATCH}}' sh gate/secrets.sh range '{{.SECRETS_DIR}}' '{{.ROOT_DIR}}/gate/leaks-plugins.toml' '{{.ROOT_DIR}}/gate/gitleaks-private-key.toml'
         timeout: 5m
 
+  secrets-push:
+    desc: hatch secrets at the pinned HATCH_PIN over the commits past origin/main, under gate/gitleaks-private-key.toml alone; leak reads the other config in the same push
+    cmds:
+      - cmd: env HATCH='{{.HATCH}}' sh gate/secrets.sh push '{{.SECRETS_DIR}}' '{{.ROOT_DIR}}/gate/leaks-plugins.toml' '{{.ROOT_DIR}}/gate/gitleaks-private-key.toml'
+        timeout: 5m
+
   # hatch leak is what gragas's push runs: its hooks, public-text, names and secrets steps over the pushed head, and a
   # binary is read raw by its blob (hatch v0.22.1 by its pinned commit), up to 60 MiB a file: a binary past that is refused by
   # its place and size, never passed unread (hatch's internal/leak/binary.go:13, binaryCap = 60 << 20, at f59e326a). So a
@@ -255,6 +264,7 @@ tasks:
   # gate/clean-env.sh keeps GRAGAS_NAMES_FILE for this member alone to read.
   leak:
     desc: hatch leak at the pinned HATCH_PIN over the pushed head, under the names list GRAGAS_NAMES_FILE holds the path of; red when the setting is unset or unreadable
+    dir: '{{.SECRETS_DIR}}'
     cmds:
       - cmd: |
           case "${GRAGAS_NAMES_FILE:-}" in
