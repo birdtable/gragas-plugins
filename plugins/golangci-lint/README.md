@@ -14,14 +14,15 @@ file's own folder below `.gragas/`. A `project.json` that sets another mode is r
 It also sets `issues.max-issues-per-linter` and `max-same-issues` to 0 and `uniq-by-line` to false, so a run of the
 placed file shows every finding.
 
-The preset is strict JSON with no mark comment and no settings input: gragas merges the project's own
-`project.json` into it with the plugin's `Merge`, and the merge reads JSON only. Objects join key by key, the project
-winning a value. The rulebook's lists hold their entries whatever the project writes (`lists.go`):
+The preset is strict JSON with no mark comment, since gragas merges the project's own `project.json` into it with the
+plugin's `Merge`, and the merge reads JSON only. Objects join key by key, the project winning a value. The rulebook's
+lists hold their entries whatever the project writes (`lists.go`):
 
-- `linters.enable`, depguard's `deny` and forbidigo's `forbid` are joined, the rulebook's entries first.
+- `linters.enable`, depguard's `deny`, forbidigo's `forbid`, revive's `rules`, gomodguard_v2's `blocked` and
+  `linters.exclusions.rules` are joined, the rulebook's entries first.
 - Any other list of the preset is taken only where it starts with the preset's entries, in order.
-- A `linters.disable` of an enabled linter, a `deny` or `forbid` row written again with other content, and another
-  `allow`, `files` or `list-mode` on a depguard rule of the preset are refused, naming what would be lost.
+- A `linters.disable` of an enabled linter, a `deny`, `forbid` or `blocked` row written again with other content, and
+  another `allow`, `files` or `list-mode` on a depguard rule of the preset are refused, naming what would be lost.
 
 The preset always sets `severity.default` to `error` (`severity.go`), which golangci-lint needs beside `severity.rules`.
 The merge refuses another default, a `severity` that is no mapping, and a row of the project's that names no linter or
@@ -34,7 +35,40 @@ Turn a rule off by gragas's exemption or rung. The engine sends `project.json` t
 manifest's `merge.file`, `golangci.json`; the merge refuses a project file at any other path (`merge.go`).
 Its standard rule set is `standard.yaml`, folded into the project's entries by `fold.go`. The manifest's answer is
 held by `answers_test.go`, its cases by `cases_test.go`, and the merge by `merge_test.go`, `lists_test.go` and the
-goldens of `3.1.0/testdata/golden`.
+goldens of `4.0.0/testdata/golden`.
+
+## The rulebook's settings.json
+
+The rulebook keeps `presets/golangci-lint/settings.json` by hand, for what a binding has no place for: settings blocks,
+exclusions, `run` keys. The preset is that file, with `linters.enable` and the severities from the bindings and the
+fixed keys above (`settings.go`). The file is one strict JSON object, `{}` for no settings. Refused by name, since the
+bindings and the plugin decide them: `version`, `severity`, `linters.enable`, `linters.disable`, `linters.default`,
+`linters.fast-only`, `issues.max-issues-per-linter`, `issues.max-same-issues`, `issues.uniq-by-line` and
+`run.relative-path-mode`. A block under `linters.settings` whose linter does not run (no binding has it on, and it is
+none of the five the tool runs by default) is left out of the file, and the answer's notes name it. A block that is no
+linter's is refused. The preset also refuses an entry whose key is no linter the
+tool can enable, such as a formatter or `typecheck` (`enable.go`).
+
+### Moving from 3.x
+
+1. Write `presets/golangci-lint/settings.json` in the rulebook, `{}` or the settings your hand-kept config holds, with
+   none of the refused keys.
+2. Then add 4.0.0. It refuses a rulebook without the file.
+
+## A project's exceptions
+
+One form: a row the project adds to `linters.exclusions.rules` in `project.json`. A row has a path that does not match
+everything and names its linters. For depguard, forbidigo, revive and gomodguard_v2, where the rulebook sets them, it
+also has a `text` or `source` that does not match every finding:
+
+```json
+{"path": "(^|/)tools/flags/", "linters": ["depguard"], "text": "from list 'cli-flags'"}
+```
+
+depguard reports an import once for each list that denies it, and names the list, so two lists need two rows.
+
+`linters.exclusions.paths` is for vendored and generated folders, where no linter should speak; it shows in the entries,
+and a path that matches everything is refused. To spare one rule, write a row.
 
 ## Entries
 
@@ -45,7 +79,7 @@ is no linter's. The block is written as the tool reads it, keys lower-cased and 
 `linters.exclusions.generated` where it is written.
 
 The project's file may exclude a linter of the rulebook by a path that is not every path, and may set what the
-rulebook's file does not hold. Refused by name: a row with no `path`, or one whose regexp matches all of four probe
+rulebook's file does not hold. Refused by name: a row of the project's with no `path` or `linters`, or one whose regexp matches all of four probe
 paths, `paths-except`, the tool's `presets`, and another value for a setting of the rulebook's (`exclusions.go`),
 and a `linters.disable` that is no list or a `linters.fast-only` other than false (`lists.go`). So is what hides the
 rulebook's findings, where the rulebook's file says otherwise: `issues.new` and each `new-from-*`, `run.tests` false,
@@ -70,5 +104,5 @@ cannot type-check. A run over the whole project names no file and is one run.
 
 ## Not yet tested at the pinned gragas
 
-`gragas plugin test` has not been run on the 3.1.0 bundle at the gragas commit that `gate/pins.conf` names. The first run is
+`gragas plugin test` has not been run on the 4.0.0 bundle at the gragas commit that `gate/pins.conf` names. The first run is
 CI's plugins job; take this section out once it has passed.

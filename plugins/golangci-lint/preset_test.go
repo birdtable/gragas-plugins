@@ -11,7 +11,7 @@ import (
 
 func preset(t *testing.T, entries ...wire.PresetEntry) (wire.PresetResponse, error) {
 	t.Helper()
-	return newTest(t).Preset(wire.PresetRequest{ToolVersion: "2.15.0", Mark: "", Inputs: []wire.File{}, Entries: entries})
+	return newTest(t).Preset(wire.PresetRequest{ToolVersion: "2.15.0", Mark: "", Inputs: noSettings(), Entries: entries})
 }
 
 // parsed is the preset's one file as strict JSON: it fails where the file holds anything the merge would refuse.
@@ -113,4 +113,12 @@ func TestEntryOfTurnsACopysPointerBack(t *testing.T) {
 			t.Errorf("entryOf(%q) = %q, want %q", at, got, want)
 		}
 	}
+}
+
+// noSettings is the input of a rulebook that sets nothing by hand.
+func noSettings() []wire.File { return settingsOfText("{}\n") }
+
+// settingsOfText is the input of a rulebook whose settings.json holds text.
+func settingsOfText(text string) []wire.File {
+	return []wire.File{{Path: "settings.json", Data: wire.Bytes{Data: []byte(text)}}}
 }
