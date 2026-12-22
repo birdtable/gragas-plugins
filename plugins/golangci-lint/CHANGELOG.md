@@ -15,6 +15,7 @@ Since 2.0.0.
 
 **Added**
 
+- The manifest names the config files the tool runs as code.
 - The `merge` operation joins `project.json` into the preset: objects key by key with the project winning, and a
   list the project writes replaces the preset's whole. A project file sent at another path than `golangci.json` is
   refused.

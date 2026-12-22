@@ -12,6 +12,7 @@
   "extends": true,
   "warning": false,
   "config_loads_code": false,
+  "code_configs": [],
   "preset": {"path": "tsconfig.json", "inputs": [], "mark": true},
   "wiring": {
     "import": {"at": "/extends", "form": "string", "target": "{build}/presets/tsc/tsconfig.json"},

@@ -12,6 +12,7 @@
   "extends": false,
   "warning": true,
   "config_loads_code": false,
+  "code_configs": ["sgconfig.yml", "sgconfig.yaml"],
   "preset": {"path": "rules.yml", "inputs": [], "mark": true},
   "wiring": {
     "install": ["npm", "install", "--save-dev", "--save-exact", "@ast-grep/cli@0.51.0"]

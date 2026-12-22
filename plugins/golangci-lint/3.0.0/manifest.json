@@ -21,6 +21,7 @@
   "extends": false,
   "warning": true,
   "config_loads_code": false,
+  "code_configs": [],
   "preset": {
     "path": "golangci.json",
     "inputs": [],

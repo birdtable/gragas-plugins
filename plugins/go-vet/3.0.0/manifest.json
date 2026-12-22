@@ -12,6 +12,7 @@
   "extends": false,
   "warning": false,
   "config_loads_code": true,
+  "code_configs": [],
   "wiring": {
     "install": ["go", "get", "-tool", "{source}@v{version}"]
   },

@@ -19,6 +19,7 @@
   "extends": true,
   "warning": true,
   "config_loads_code": true,
+  "code_configs": ["package.json", "webpack.config.js", ".babelrc", ".babelrc.json", ".babelrc.js", ".babelrc.cjs", ".babelrc.mjs", ".babelrc.cts", "babel.config.json", "babel.config.js", "babel.config.cjs", "babel.config.mjs", "babel.config.cts", "babel.config.ts", "babel.config.mts"],
   "preset": {
     "path": ".dependency-cruiser.json",
     "inputs": [],
