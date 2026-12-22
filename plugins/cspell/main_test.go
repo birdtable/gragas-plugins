@@ -8,9 +8,12 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
 const bundle = "3.0.0"
@@ -86,5 +89,65 @@ func TestManifest(t *testing.T) {
 	}
 	if !m.ConfigLoadsCode {
 		t.Error("manifest.json does not declare config_loads_code: true")
+	}
+}
+
+// TestSkippedFixture: cspell passes over a file that ignorePaths, files or maxFileSize leaves out and exits 0, so a
+// run that skipped one did not run.
+func TestSkippedFixture(t *testing.T) {
+	req := strings.Replace(string(read(t, bundle, "testdata", "cases", "16-findings", "request.json")),
+		`\"skippedFiles\": 0`, `\"skippedFiles\": 1`, 1)
+	var res struct {
+		Ok struct {
+			Ran bool `json:"ran"`
+		} `json:"ok"`
+	}
+	got := answer(t, []byte(req))
+	if err := json.Unmarshal(got, &res); err != nil || !strings.Contains(string(got), `"ran"`) {
+		t.Fatalf("no findings response (%v): %s", err, got)
+	}
+	if res.Ok.Ran {
+		t.Errorf("a run that skipped a fixture reads as run: %s", got)
+	}
+}
+
+// TestDictionaryImport: an imported dictionary package can turn dictionaries on, so the entry shows it and the preset
+// writes it back.
+func TestDictionaryImport(t *testing.T) {
+	const name = "@cspell/dict-de-de/cspell-ext.json"
+	got := answer(t, read(t, bundle, "testdata", "cases", "14-entries", "request.json"))
+	var res struct {
+		Ok struct {
+			Entries []struct {
+				Options struct {
+					Import []string `json:"import"`
+				} `json:"options"`
+			} `json:"entries"`
+		} `json:"ok"`
+	}
+	if err := json.Unmarshal(got, &res); err != nil || len(res.Ok.Entries) != 1 {
+		t.Fatalf("no entry (%v): %s", err, got)
+	}
+	if !slices.Equal(res.Ok.Entries[0].Options.Import, []string{name}) {
+		t.Errorf("the entry does not show the import: %s", got)
+	}
+	p, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(options string) (wire.PresetResponse, error) {
+		return p.Preset(wire.PresetRequest{ToolVersion: "10.4.0", Entries: []wire.PresetEntry{{
+			Key: "language", Target: "source", Severity: wire.SeverityError,
+			Value: wire.Value(`"en"`), Options: wire.Value(options),
+		}}})
+	}
+	out, err := write(`{"import":["` + name + `"]}`)
+	if err != nil || len(out.Files) != 1 || !strings.Contains(out.Files[0].Text, name) {
+		t.Errorf("the preset does not write the import (%v): %v", err, out.Files)
+	}
+	for _, bad := range []string{`["./other.json"]`, `["@cspell/dict-de-de/../../x/cspell-ext.json"]`, `"` + name + `"`, `[1]`} {
+		if _, err := write(`{"import":` + bad + `}`); err == nil {
+			t.Errorf("the preset writes the import %s", bad)
+		}
 	}
 }

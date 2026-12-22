@@ -21,6 +21,8 @@ import (
 type settings struct {
 	main string
 	keys map[string]any
+	// dictionaries are the imported dictionary packages' settings files, each once, in the order imported.
+	dictionaries []string
 	// names is every config path, which no fixture may take.
 	names []string
 }
@@ -94,9 +96,10 @@ func namesURL(v any) bool {
 
 // parsed is one config file: its keys and the project files it imports.
 type parsed struct {
-	path    string
-	keys    map[string]any
-	imports []string
+	path         string
+	keys         map[string]any
+	imports      []string
+	dictionaries []string
 }
 
 // readConfig reads the request's config: none, or one data file and the project files it imports, one level deep.
@@ -144,6 +147,7 @@ func readConfig(config []wire.Config) (settings, error) {
 			return s, plugin.Refusedf(fmt.Sprintf("/config/%d/data", i), "%s is imported and itself imports another file: the plugin reads one level", name)
 		}
 		merge(s.keys, read[i].keys)
+		s.addDictionaries(read[i].dictionaries)
 	}
 	for _, p := range read {
 		if p.path != m.path && !slices.Contains(m.imports, p.path) {
@@ -151,7 +155,21 @@ func readConfig(config []wire.Config) (settings, error) {
 		}
 	}
 	merge(s.keys, m.keys)
+	s.addDictionaries(m.dictionaries)
 	return s, nil
+}
+
+func (s *settings) addDictionaries(names []string) {
+	for _, n := range names {
+		if !slices.Contains(s.dictionaries, n) {
+			s.dictionaries = append(s.dictionaries, n)
+		}
+	}
+}
+
+// dictionaryPackage is whether an import names a published dictionary's settings file.
+func dictionaryPackage(name string) bool {
+	return strings.HasPrefix(name, "@cspell/dict-") && strings.HasSuffix(name, "/cspell-ext.json") && !strings.Contains(name, "..")
 }
 
 // merge lays from over into, as cspell lays a file over what it imports: lists are joined and other values replaced.
@@ -223,8 +241,9 @@ func parseConfig(c wire.Config, i int) (parsed, error) {
 		if !ok {
 			return p, plugin.Refusedf(data, "import holds something that is not text")
 		}
-		// A published dictionary's settings file only declares its dictionary.
-		if strings.HasPrefix(name, "@cspell/dict-") && strings.HasSuffix(name, "/cspell-ext.json") && !strings.Contains(name, "..") {
+		// A published dictionary's settings file is not the project's to read: the entry shows its name.
+		if dictionaryPackage(name) {
+			p.dictionaries = append(p.dictionaries, name)
 			continue
 		}
 		name = strings.ReplaceAll(name, `\`, "/")
