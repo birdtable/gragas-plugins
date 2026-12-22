@@ -92,9 +92,9 @@ func problems(files map[string][]byte, odd []string, allow string) []string {
 }
 
 // inTree is every file under dir by its slash path under it, with its bytes, and every entry that is
-// neither a regular file nor a folder. It reads the disk, not git's index: task hooks installs what the
-// checkout holds, an untracked file included. It skips no folder: a file anywhere under hooks/ is one a
-// hook can run.
+// neither a regular file nor a folder. It reads the disk, not git's index, so an untracked file is held to
+// the list too, though task hooks installs only what origin/main's commit holds. It skips no folder: a file
+// anywhere under hooks/ is one a hook can run.
 func inTree(t *testing.T, dir string) (map[string][]byte, []string) {
 	t.Helper()
 	files := map[string][]byte{}
