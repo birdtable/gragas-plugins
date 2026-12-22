@@ -59,10 +59,21 @@ func fault(side, text string) string {
 		return fmt.Sprintf("the %s holds no openapi key", side)
 	}
 	paths, _ := doc["paths"].(map[string]any)
-	for p := range paths {
-		if strings.HasPrefix(p, "/") {
+	for p, item := range paths {
+		if strings.HasPrefix(p, "/") && operates(item) {
 			return ""
 		}
 	}
-	return fmt.Sprintf("the %s holds no path", side)
+	return fmt.Sprintf("the %s holds no path with an operation", side)
+}
+
+// operates is whether a path item has an operation, or a $ref that may give it one.
+func operates(item any) bool {
+	m, _ := item.(map[string]any)
+	for _, k := range []string{"get", "put", "post", "delete", "options", "head", "patch", "trace", "query", "$ref"} {
+		if _, ok := m[k]; ok {
+			return true
+		}
+	}
+	return false
 }

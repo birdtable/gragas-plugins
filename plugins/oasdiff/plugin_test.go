@@ -5,7 +5,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -71,6 +73,38 @@ func found(text string, runs ...wire.Result) wire.FindingsRequest {
 	return wire.FindingsRequest{Gathered: gathered(nil, append([]wire.Result{read("api.yaml", text)}, runs...)...), Fixtures: []string{"api.yaml"}}
 }
 
+// ruleList is what `oasdiff checks changelog -f json` prints, as far as the plugin reads it: rules.go's own, less the
+// ids of drop, with the ids of level at that level.
+func ruleList(drop string, level map[string]string) string {
+	var out []map[string]string
+	for _, l := range []struct {
+		level string
+		ids   []string
+	}{{"error", errorRules}, {"warning", warnRules}, {"info", infoRules}} {
+		for _, id := range l.ids {
+			if id == drop {
+				continue
+			}
+			at := l.level
+			if v, ok := level[id]; ok {
+				at = v
+				delete(level, id)
+			}
+			out = append(out, map[string]string{"id": id, "level": at})
+		}
+	}
+	for id, at := range level {
+		out = append(out, map[string]string{"id": id, "level": at})
+	}
+	b, _ := json.Marshal(out)
+	return string(b)
+}
+
+// listed is the config round as gathered: the load check, then the tool's list of rules.
+func listed(c []wire.Config, list string) wire.EntriesRequest {
+	return wire.EntriesRequest{Gathered: gathered(c, ran(0, "[]", ""), ran(0, list, "")), Target: "api-spec"}
+}
+
 func cases() []kase {
 	cfg := []wire.Config{conf(presetName, own)}
 	one := func(path, text string) wire.PlanRequest {
@@ -98,8 +132,8 @@ func cases() []kase {
 		{"12-plan", "plan", planAt(0, wire.ForRun, cfg, nil, "../outside.yaml")},
 		{"13-plan", "plan", planAt(0, wire.ForRun, cfg, nil, "a.yaml", "b.yaml")},
 		{"14-plan", "plan", planAt(0, wire.ForRun, cfg, nil, "a[1].yaml")},
-		{"15-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(0, "[]", "")), Target: "api-spec"}},
-		{"16-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(104, "", "Error: x\n")), Target: "api-spec"}},
+		{"15-entries", "entries", listed(cfg, ruleList("", nil))},
+		{"16-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(104, "", "Error: x\n"), ran(0, ruleList("", nil), "")), Target: "api-spec"}},
 		{"17-findings", "findings", found(both, ran(0, planted, ""))},
 		{"18-findings", "findings", found(both, ran(0, "[]", ""))},
 		{"19-findings", "findings", found(both, ran(123, "", "Error: failed to load revision spec: encountered disallowed external reference: \"other.yaml#/X\"\n"))},
@@ -108,6 +142,11 @@ func cases() []kase {
 		{"22-findings", "findings", found(baseDoc + "---\n" + ext, ran(123, "", "Error: encountered disallowed external reference\n"))},
 		{"23-preset", "preset", preset(entry("response-optional-property-removed", wire.SeverityError), entry("api-path-removed-without-deprecation", ""))},
 		{"24-preset", "preset", preset(entry("nope", wire.SeverityError))},
+		{"28-entries", "entries", listed(cfg, ruleList("endpoint-added", nil))},
+		{"29-entries", "entries", listed(cfg, ruleList("", map[string]string{"a-new-rule": "error"}))},
+		{"30-entries", "entries", listed(cfg, ruleList("", map[string]string{"endpoint-added": "warning"}))},
+		{"31-findings", "findings", found(baseDoc + "---\n" + head + "paths: {/a: {}}\n")},
+		{"32-preset", "preset", preset(entry("endpoint-added", wire.SeverityError), entry("endpoint-added", wire.SeverityWarning))},
 	}
 }
 
@@ -186,7 +225,7 @@ func served(t *testing.T, name string) string {
 // TestAnswers holds what each case answers. Risk: a comparison of nothing, or of a part, read as a clean one.
 func TestAnswers(t *testing.T) {
 	for name, want := range map[string][]string{
-		"1-plan":      {`"--severity-levels","{scratch}/oasdiff-severity-levels.txt"`, `"--allow-external-refs=false"`},
+		"1-plan":      {`"argv":["checks","changelog"`, `"--severity-levels","{scratch}/oasdiff-severity-levels.txt"`, `"--allow-external-refs=false"`},
 		"2-plan":      {`"glob":"api.yaml"`, `"final":false`},
 		"3-plan":      {`"{scratch}/oasdiff-base.yaml","{scratch}/oasdiff-revision.yaml"`, `"--config"`, `"--allow-external-refs=false"`},
 		"4-plan":      {`"{scratch}/oasdiff-base.yaml"`},
@@ -209,6 +248,11 @@ func TestAnswers(t *testing.T) {
 		"22-findings": {`"ran":false`, "external reference"},
 		"23-preset":   {`response-optional-property-removed err\n`, `api-path-removed-without-deprecation none\n`, `request-parameter-became-required none\n`},
 		"24-preset":   {`"refused"`},
+		"28-entries":  {"did not load", "endpoint-added"},
+		"29-entries":  {"did not load", "a-new-rule"},
+		"30-entries":  {"did not load", "endpoint-added"},
+		"31-findings": {`"ran":false`, "revision"},
+		"32-preset":   {`endpoint-added err\n`},
 	} {
 		got := served(t, name)
 		for _, w := range want {
@@ -225,7 +269,7 @@ func TestAnswers(t *testing.T) {
 
 // TestEntries holds each rule on or off as the severity levels file leaves it.
 func TestEntries(t *testing.T) {
-	resp, err := Oasdiff{}.Entries(wire.EntriesRequest{Gathered: gathered([]wire.Config{conf(presetName, own)}, ran(0, "[]", "")), Target: "api-spec"})
+	resp, err := Oasdiff{}.Entries(wire.EntriesRequest{Gathered: gathered([]wire.Config{conf(presetName, own)}, ran(0, "[]", ""), ran(0, ruleList("", nil), "")), Target: "api-spec"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,5 +336,20 @@ func TestSplit(t *testing.T) {
 		if got := split(text); !slices.Equal(got, want) {
 			t.Errorf("split(%q) = %v, want %v", text, got, want)
 		}
+	}
+}
+
+// TestRecordedRules replays the entries case the real tool's recording writes: its list of rules is rules.go's, ids
+// and levels, or the plugin answers no entries. The preset switches off only what rules.go names.
+func TestRecordedRules(t *testing.T) {
+	req, err := os.ReadFile(filepath.Join(bundle, "testdata", "cases", "25-entries", "request.json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		t.Skip("case 25 of testdata/record.json is not recorded yet")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := answer(t, req); !bytes.HasPrefix(got, []byte(`{"ok":{"entries":`)) {
+		t.Fatalf("the recorded round answers %.600s", got)
 	}
 }

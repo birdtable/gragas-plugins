@@ -1,7 +1,7 @@
 {
   "ok": {
     "ran": false,
-    "why": "the base holds no path, so nothing was compared",
+    "why": "the base holds no path with an operation, so nothing was compared",
     "findings": []
   }
 }
