@@ -160,18 +160,20 @@ func TestTheDefaultLintersAreTheOnesReadFromTheTool(t *testing.T) {
 
 func TestSettingsJSONIsOneStrictJSONObject(t *testing.T) {
 	for name, settings := range map[string]string{
-		"yaml":                "run:\n  timeout: 5m\n",
-		"a comment":           "{} # no",
-		"a list":              `[]`,
-		"a key twice":         `{"run": {}, "run": {}}`,
-		"two keys as one":     `{"run": {"tests": true, "Tests": false}}`,
-		"linters null":        `{"linters": null}`,
-		"linters a string":    `{"linters": "govet"}`,
-		"settings a list":     `{"linters": {"settings": []}}`,
-		"issues a string":     `{"issues": "new"}`,
-		"run null":            `{"run": null}`,
-		"a cased linters":     `{"Linters": {"exclusions": {}}}`,
-		"a key outside ASCII": "{\"r\u00fcn\": {}}",
+		"yaml":                    "run:\n  timeout: 5m\n",
+		"a comment":               "{} # no",
+		"a list":                  `[]`,
+		"a key twice":             `{"run": {}, "run": {}}`,
+		"two keys as one":         `{"run": {"tests": true, "Tests": false}}`,
+		"linters null":            `{"linters": null}`,
+		"linters a string":        `{"linters": "govet"}`,
+		"settings a list":         `{"linters": {"settings": []}}`,
+		"issues a string":         `{"issues": "new"}`,
+		"run null":                `{"run": null}`,
+		"a cased linters":         `{"Linters": {"exclusions": {}}}`,
+		"a key outside ASCII":     "{\"r\u00fcn\": {}}",
+		"a dotted settings key":   `{"linters": {"settings.funlen": {"lines": 80}}}`,
+		"a dotted exclusions key": `{"linters": {"exclusions.generated": "lax"}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := presetWith(t, settings, "errcheck")

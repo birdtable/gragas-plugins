@@ -44,7 +44,7 @@ exclusions, `run` keys. The preset is that file, with `linters.enable` and the s
 fixed keys above (`settings.go`). The file is one strict JSON object, `{}` for no settings. Refused by name, since the
 bindings and the plugin decide them: `version`, `severity`, `linters.enable`, `linters.disable`, `linters.default`,
 `linters.fast-only`, `issues.max-issues-per-linter`, `issues.max-same-issues`, `issues.uniq-by-line` and
-`run.relative-path-mode`. A block under `linters.settings` whose linter does not run (no binding has it on, and it is
+`run.relative-path-mode`. So is a dotted key in the root or in `linters`: write nested objects. A block under `linters.settings` whose linter does not run (no binding has it on, and it is
 none of the five the tool runs by default) is left out of the file, and the answer's notes name it. A block that is no
 linter's is refused. The preset also refuses an entry whose key is no linter the
 tool can enable, such as a formatter or `typecheck` (`enable.go`).

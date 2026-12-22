@@ -73,5 +73,5 @@
   "waive": {
     "comment": "//nolint:{entry} // gragas waiver {waiver}"
   },
-  "wasm": "sha256:4877c3055eec33efe25d1d8bca35f1f87da0c6a97051e4c7a5637f30133b7385"
+  "wasm": "sha256:5075879e6587c67b46390f49011e4983cbdf855897893b95b9418c964496a1dd"
 }

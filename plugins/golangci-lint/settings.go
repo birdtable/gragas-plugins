@@ -57,11 +57,16 @@ func readSettings(inputs []wire.File) (settings, error) {
 	if err != nil {
 		return s, s.refusef("%v", err)
 	}
-	// The checks here ask for a key by its path, and the placed file is merged key by key: a dotted root key would pass
-	// the first and stand beside the nested one in the second.
-	for i := 0; i < len(root.Content); i += 2 {
-		if key := root.Content[i].Value; strings.Contains(key, ".") {
-			return s, s.refusef("write %s as nested objects, not as one dotted key", key)
+	// The checks here ask for a key by its path, and the placed file is merged key by key: a dotted key in the root or
+	// in linters would pass the first and stand beside the nested one in the second.
+	for _, m := range []*yaml.Node{root, child(root, "linters")} {
+		if m == nil || m.Kind != yaml.MappingNode {
+			continue
+		}
+		for i := 0; i < len(m.Content); i += 2 {
+			if key := m.Content[i].Value; strings.Contains(key, ".") {
+				return s, s.refusef("write %s as nested objects, not as one dotted key", key)
+			}
 		}
 	}
 	for _, key := range decided {
