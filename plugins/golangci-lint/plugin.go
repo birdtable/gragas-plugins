@@ -38,10 +38,10 @@ func newPlugin(adapter []byte) (*plug, error) {
 }
 
 // Plan, for the config read, holds the file to the refusals before anything is run, and asks the run over the tool's
-// defaults when the project has no file. Every other plan is the declarative one.
+// defaults when the project has no file. Every other plan is planRun's.
 func (p *plug) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.For != wire.ForConfig {
-		return p.Plugin.Plan(req)
+		return p.planRun(req)
 	}
 	if len(req.Config) == 0 {
 		name := presetStem + ".json"

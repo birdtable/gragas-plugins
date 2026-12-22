@@ -10,3 +10,11 @@ its own whole), and the merge reads JSON only. The engine sends `project.json` t
 manifest's `merge.file`, `golangci.json`; the merge refuses a project file at any other path (`merge.go`). Its standard rule set is `standard.yaml`, folded into the project's
 entries by `fold.go`. The manifest's answer is held by `answers_test.go`, its cases by `cases_test.go`, and the merge
 by `merge_test.go` and the goldens of `3.0.0/testdata/golden`.
+
+## A run over named files
+
+golangci-lint takes named files of one folder only, and only `.go` files, so the plan runs it once a folder
+(`run.go`): sixteen steps a round, three rounds, at most 48 folders, and more are refused. The findings answer holds one
+`ran` for all the runs. It is false where a named file is not `.go`, where a run failed (the answer then says the tool's
+own error text), and where a folder has `typecheck` findings alone, since the tool runs no other linter over code it
+cannot type-check. A run over the whole project names no file and is one run.

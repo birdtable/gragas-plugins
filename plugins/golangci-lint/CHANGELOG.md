@@ -19,9 +19,17 @@ Since 2.0.0.
   list the project writes replaces the preset's whole. A project file sent at another path than `golangci.json` is
   refused.
 
+**Changed**
+
+- A run over named files is one run a folder, sixteen a round and at most 48 folders in one read, since golangci-lint
+  takes the files of one folder only. More folders are refused.
+- A run that failed says golangci-lint's own error text.
+
 **Known limit**
 
 - gragas does not call `merge` yet, so until it does, the lines of `project.json` do not reach the placed
   `golangci.json`.
+- One answer covers all the folders of a read, so the whole answer is "did not run" where one named file is not
+  `.go`, or one folder has type errors alone.
 
 The golangci-lint versions it serves are unchanged: `>=2.15.0 <3.0.0`.

@@ -1,0 +1,144 @@
+package main
+
+import (
+	"fmt"
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+// golangci-lint takes named files of one folder only, and only .go files. So a run over named files is one run a folder.
+// A read holds three rounds of sixteen steps, which is the most folders one read can lint.
+const (
+	roundSteps = 16
+	readSteps  = 3 * roundSteps
+)
+
+// mostWhy bounds the tool's own error text in an answer, in runes.
+const mostWhy = 1000
+
+// foldersOf groups the files by folder, in the order the folders are first named.
+func foldersOf(files []string) [][]string {
+	var out [][]string
+	at := map[string]int{}
+	for _, f := range files {
+		d := path.Dir(f)
+		i, ok := at[d]
+		if !ok {
+			i, out = len(out), append(out, nil)
+			at[d] = i
+		}
+		out[i] = append(out[i], f)
+	}
+	return out
+}
+
+// notGo is the first of the files the tool cannot be given by name, or "".
+func notGo(files []string) string {
+	if i := slices.IndexFunc(files, func(f string) bool { return path.Ext(f) != ".go" }); i >= 0 {
+		return files[i]
+	}
+	return ""
+}
+
+// planRun plans a run over named files: a step a folder, sixteen a round, each the declarative plan of that folder's
+// files. A file that is not .go plans nothing, and the findings say the tool did not run.
+func (p *plug) planRun(req wire.PlanRequest) (wire.PlanResponse, error) {
+	if len(req.Fixtures) == 0 {
+		return p.Plugin.Plan(req)
+	}
+	none := wire.PlanResponse{Steps: []wire.Step{}, Final: true}
+	if notGo(req.Fixtures) != "" {
+		return none, nil
+	}
+	folders := foldersOf(req.Fixtures)
+	if len(folders) > readSteps {
+		return wire.PlanResponse{}, plugin.Refusedf("/fixtures", "%d folders, and one read lints at most %d, a run each", len(folders), readSteps)
+	}
+	from := req.Round * roundSteps
+	if from >= len(folders) {
+		return wire.PlanResponse{}, plugin.Unsupportedf("round %d was asked, and %d folders end before it", req.Round, len(folders))
+	}
+	to := min(from+roundSteps, len(folders))
+	out := wire.PlanResponse{Steps: []wire.Step{}, Final: to == len(folders)}
+	for _, files := range folders[from:to] {
+		one := req
+		one.Round, one.Fixtures = 0, files
+		r, err := p.Plugin.Plan(one)
+		if err != nil {
+			return wire.PlanResponse{}, err
+		}
+		// No config: the declarative plan has no step, for this folder and every other.
+		if len(r.Steps) == 0 {
+			return none, nil
+		}
+		out.Steps = append(out.Steps, r.Steps...)
+	}
+	return out, nil
+}
+
+// Findings reads every run of the plan. The answer holds one ran for all of them, so one folder the tool did not lint
+// makes the whole answer "did not run": a failed run, with the tool's own error text, and, where files were named, a
+// folder with type errors alone, since the tool runs no other linter over code it cannot type-check.
+func (p *plug) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
+	if f := notGo(req.Fixtures); f != "" {
+		return didNotRun(fmt.Sprintf("%s: not a .go file, so golangci-lint cannot lint it by name", f)), nil
+	}
+	out := wire.FindingsResponse{Ran: true, Findings: []wire.Finding{}}
+	runs := 0
+	for i, res := range req.Have {
+		if res.Kind != wire.KindRun {
+			continue
+		}
+		runs++
+		one := req
+		one.Have = req.Have[:i+1]
+		r, err := p.Plugin.Findings(one)
+		if err != nil {
+			return wire.FindingsResponse{}, err
+		}
+		if !r.Ran {
+			if text := errorText(res.Stderr.Text()); text != "" && res.Exit != nil && *res.Exit > 1 {
+				r.Why = fmt.Sprintf("exit %d: %s", *res.Exit, text)
+			}
+			return r, nil
+		}
+		if len(req.Fixtures) > 0 && len(r.Findings) > 0 && !slices.ContainsFunc(r.Findings, func(f wire.Finding) bool { return f.Key != "typecheck" }) {
+			f := r.Findings[0]
+			return didNotRun(fmt.Sprintf("typecheck: %s (%s)", f.Message, f.Path)), nil
+		}
+		out.Findings = append(out.Findings, r.Findings...)
+	}
+	if runs == 0 {
+		return p.Plugin.Findings(req)
+	}
+	return out, nil
+}
+
+func didNotRun(why string) wire.FindingsResponse {
+	return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}
+}
+
+// errorText is what the tool said of its failure: its stderr without the warnings and the log's own framing, the cause
+// first, since a reader may keep the start alone.
+func errorText(stderr string) string {
+	var lines []string
+	for l := range strings.Lines(stderr) {
+		l = strings.TrimSpace(l)
+		if l == "" || strings.HasPrefix(l, "level=warning") {
+			continue
+		}
+		if msg, ok := strings.CutPrefix(l, `level=error msg="`); ok {
+			l = strings.TrimSuffix(msg, `"`)
+		}
+		l = strings.TrimPrefix(strings.TrimPrefix(l, "Running error: "), "Error: ")
+		if !slices.ContainsFunc(lines, func(had string) bool { return strings.HasSuffix(l, had) }) {
+			lines = append(lines, l)
+		}
+	}
+	text := []rune(strings.Join(lines, "; "))
+	return string(text[:min(len(text), mostWhy)])
+}
