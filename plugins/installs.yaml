@@ -149,3 +149,10 @@ packages:
     clear: "2026-04-23"
     licence: Apache-2.0
     source: https://www.npmjs.com/package/typescript/v/6.0.3
+  - plugin: stylelint
+    package: stylelint
+    version: 18.2.0
+    released: "2026-12-02"
+    clear: "2026-12-09"
+    licence: MIT
+    source: https://www.npmjs.com/package/stylelint/v/18.2.0
