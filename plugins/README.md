@@ -28,7 +28,9 @@ folder with a `plugin.yaml`; and `TestEveryPluginHasOneReadme` refuses a plugin 
 
 The manifest has one and some `adapter.yaml` files have one, and neither stands for the other. The manifest's says
 whether a config the plugin hands to its tool can load code at all, and gragas sets by it the level that config is read
-at; left out, it reads as true. The adapter's is about linters alone: whether the tool loads linters its config names,
+at; left out, it reads as true. A manifest's `resolve_from` raises that level to sandboxed whatever
+`config_loads_code` says, since the folder it names holds code the tool loads; on a machine without a sandbox such a
+read is refused. The adapter's is about linters alone: whether the tool loads linters its config names,
 so whether a JSON or YAML config is checked for a custom one before the tool reads it.
 
 ## What each plugin answers
