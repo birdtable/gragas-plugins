@@ -150,7 +150,7 @@ func (Jscpd) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	if exit != 0 || i < 0 {
 		return notRun(failure(run, exit, req.Scratch))
 	}
-	log, err := sarif.Parse(anchored(run.Files[i].Data.Data))
+	log, err := sarif.Parse(anchored(run.Files[i].Data.Data, req.Scratch))
 	if err != nil {
 		return notRun("jscpd's report is not SARIF")
 	}

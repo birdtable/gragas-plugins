@@ -98,7 +98,7 @@ func unreadFiles(s settings, fixtures []string, runs []wire.Result, dir string) 
 		read, given = read+n, given+len(files)
 	}
 	if read < given {
-		return fmt.Sprintf("jscpd read %d of %d files: it does not read a file of no format it knows, one that is not UTF-8, a symlink or one `ignore` leaves out", read, given)
+		return fmt.Sprintf("jscpd read %d of %d files: it does not read a file of no format it knows, one that is not UTF-8, a symlink, one `ignore` leaves out, a second name of a file it was already given or an empty markdown or component file", read, given)
 	}
 	return ""
 }

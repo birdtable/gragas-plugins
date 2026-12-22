@@ -4,7 +4,7 @@
     "findings": [
       {
         "key": "jscpd/duplicate-code",
-        "message": "Duplicated code block (480 tokens), duplicated at [x.js:1](0)",
+        "message": "Duplicated code block (480 tokens), duplicated at [other/x.js:1](0)",
         "path": "deep/a/x.js",
         "line": 1,
         "column": 1,

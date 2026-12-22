@@ -24,10 +24,12 @@ not UTF-8, is a symlink or is matched by `ignore`. So the check is followed by c
 config, with `--min-tokens 0 --min-lines 0`, where jscpd counts each file it can read. Fewer counted than given is a
 check that did not run, "read N of M"; it does not name the files. A file `ignore` matches is one of these: give jscpd
 no file that the config leaves out. A file too short to hold a clone (`minLines`, `minTokens`) is read and clean.
-An empty markdown file is not counted, so it too reads as not read.
+An empty markdown or component file is not counted, so it too reads as not read, and so does the second
+name of one file given twice under two names.
 
 A markdown or component file (`.md`, `.markdown`, `.mkd`, `.vue`, `.svelte`, `.astro`) is counted in a run of its own,
-and so is every file where `formatsExts` or `formatsNames` names one of those formats. A check holds 48 runs: the check
+and so is every file once `formatsExts` or `formatsNames` holds `astro`, `markdown`, `md`, `mkd`, `svelte` or
+`vue` anywhere, as part of an extension or a file name too. A check holds 48 runs: the check
 itself, one for all other files and one for each of these, and more are refused. The run passes `--max-size 1gb`, so
 size leaves none out. `jscpd:ignore-start` and `jscpd:ignore-end` comments hide what they enclose.
 

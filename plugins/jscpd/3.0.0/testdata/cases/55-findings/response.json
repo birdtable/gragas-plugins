@@ -1,7 +1,7 @@
 {
   "ok": {
     "ran": false,
-    "why": "jscpd read 2 of 3 files: it does not read a file of no format it knows, one that is not UTF-8, a symlink or one `ignore` leaves out",
+    "why": "jscpd read 2 of 3 files: it does not read a file of no format it knows, one that is not UTF-8, a symlink, one `ignore` leaves out, a second name of a file it was already given or an empty markdown or component file",
     "findings": []
   }
 }
