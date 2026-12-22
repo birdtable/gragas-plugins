@@ -39,6 +39,32 @@ const (
 	verdictCallSkipped = "${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}"
 )
 
+// mainCalls are the shared workflows of birdtable/ci that are called at @main and at no other ref.
+var mainCalls = []string{
+	"birdtable/ci/.github/workflows/content.yml",
+	"birdtable/ci/.github/workflows/go-golden-update.yml",
+	"birdtable/ci/.github/workflows/go-lib.yml",
+	"birdtable/ci/.github/workflows/go-nightly.yml",
+	"birdtable/ci/.github/workflows/go-release-proof.yml",
+}
+
+// commitCalls are the uses of birdtable/ci that stay at a full commit, as every other owner's do: birdtable/ci's
+// own check and actions refuse them at a branch, since each writes or takes a secret, or judges the run.
+var commitCalls = []string{
+	"birdtable/ci/actions/nightly-report",
+	"birdtable/ci/actions/verdict",
+	"birdtable/ci/.github/workflows/public-text.yml",
+	"birdtable/ci/.github/workflows/tag-push.yml",
+}
+
+// soundUse is true for a mainCalls workflow at @main, and for anything else pinned by a full commit.
+func soundUse(use string) bool {
+	if name, ref, _ := strings.Cut(use, "@"); slices.Contains(mainCalls, name) {
+		return ref == "main"
+	}
+	return pinnedUse.MatchString(use)
+}
+
 // pinnedUse is a uses: pinned by a full commit: <owner>/<repo>, an optional path, and @ with 40 hex digits.
 // A branch, a tag, a short sha, a local path and a docker image are refused.
 var pinnedUse = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*@[0-9a-f]{40}$`)
@@ -190,17 +216,17 @@ func goWorkModules(t *testing.T) []string {
 	return out
 }
 
-// usesProblems is each uses: of the workflow, a job's call or a step's action, that is not pinned by commit.
+// usesProblems is each uses: of the workflow, a job's call or a step's action, that soundUse refuses.
 func usesProblems(w callerWorkflow) []string {
 	var out []string
 	for _, name := range slices.Sorted(maps.Keys(w.Jobs)) {
 		j := w.Jobs[name]
-		if j.Uses != "" && !pinnedUse.MatchString(j.Uses) {
-			out = append(out, fmt.Sprintf("job %s calls %s, not pinned by a full commit", name, j.Uses))
+		if j.Uses != "" && !soundUse(j.Uses) {
+			out = append(out, fmt.Sprintf("job %s calls %s, at the wrong ref", name, j.Uses))
 		}
 		for _, s := range j.Steps {
-			if s.Uses != "" && !pinnedUse.MatchString(s.Uses) {
-				out = append(out, fmt.Sprintf("job %s uses %s, not pinned by a full commit", name, s.Uses))
+			if s.Uses != "" && !soundUse(s.Uses) {
+				out = append(out, fmt.Sprintf("job %s uses %s, at the wrong ref", name, s.Uses))
 			}
 		}
 	}
@@ -208,9 +234,10 @@ func usesProblems(w callerWorkflow) []string {
 }
 
 // TestEveryUseIsPinnedByCommit holds every workflow's uses:, each job that calls a shared workflow and each
-// step's action, to a full commit, so what runs is what a pull request reviewed. Risk: a shared workflow or
-// action moved under the repository by a branch or a tag. Plants, in each file that pins: the first pin
-// made a branch, a tag and a short sha.
+// step's action, to a full commit, so what runs is what a pull request reviewed; the mainCalls alone run at
+// @main. Risk: a shared workflow or action moved under the repository by a branch or a tag. Plants, in each
+// file that pins: the first pin made a branch, a tag and a short sha; in each that calls at @main: that call
+// made a tag, another branch and a commit.
 func TestEveryUseIsPinnedByCommit(t *testing.T) {
 	t.Parallel()
 	entries, err := os.ReadDir(filepath.Join(root, ".github", "workflows"))
@@ -228,21 +255,49 @@ func TestEveryUseIsPinnedByCommit(t *testing.T) {
 		if p := usesProblems(w); len(p) != 0 {
 			t.Errorf("%s: %s", name, strings.Join(p, "; "))
 		}
-		pin := fullPin.FindString(text)
-		if pin == "" {
-			continue
+		plant := func(from string, to ...string) {
+			for _, repl := range to {
+				planted, err := parseCaller(strings.Replace(text, from, repl, 1))
+				if err != nil {
+					t.Errorf("%s with %s: %v", name, repl, err)
+					continue
+				}
+				if len(usesProblems(planted)) == 0 {
+					t.Errorf("plant %s in %s: judged sound", repl, name)
+				}
+			}
 		}
-		for _, repl := range []string{"@main", "@v7", pin[:13]} {
-			planted, err := parseCaller(strings.Replace(text, pin, repl, 1))
-			if err != nil {
-				t.Errorf("%s with %s: %v", name, repl, err)
-				continue
-			}
-			if len(usesProblems(planted)) == 0 {
-				t.Errorf("plant %s in %s: judged sound", repl, name)
-			}
+		if pin := fullPin.FindString(text); pin != "" {
+			plant(pin, "@main", "@v7", pin[:13])
+		}
+		if strings.Contains(text, ".yml@main\n") {
+			plant(".yml@main\n", ".yml@v1\n", ".yml@dev\n", ".yml@"+strings.Repeat("a", 40)+"\n")
 		}
 	}
+}
+
+// TestEachUseHasItsRef holds soundUse to its two lists: a mainCalls workflow is sound at @main alone, a commitCalls
+// use and anything else at a full commit alone. Risk: a writing action or another owner's runs at a moving branch.
+func TestEachUseHasItsRef(t *testing.T) {
+	t.Parallel()
+	sha := strings.Repeat("a", 40)
+	check := func(use string, sound bool) {
+		if soundUse(use) != sound {
+			t.Errorf("%s: judged sound: %v, want %v", use, !sound, sound)
+		}
+	}
+	for _, name := range mainCalls {
+		check(name+"@main", true)
+		check(name+"@v1", false)
+		check(name+"@"+sha, false)
+	}
+	for _, name := range commitCalls {
+		check(name+"@"+sha, true)
+		check(name+"@main", false)
+	}
+	check("actions/checkout@main", false)
+	check("birdtable/other/.github/workflows/go-lib.yml@main", false)
+	check("birdtable/ci/.github/workflows/go-release.yml@main", false)
 }
 
 // testCallerProblems is what is wrong with test.yml's call of go-lib.yml and with its verdict job.
@@ -252,8 +307,8 @@ func testCallerProblems(w callerWorkflow) []string {
 	if !ok {
 		return []string{"test.yml has no ci job calling go-lib.yml"}
 	}
-	if !strings.HasPrefix(ci.Uses, goLibCall) || !pinnedUse.MatchString(ci.Uses) {
-		out = append(out, fmt.Sprintf("the ci job calls %q, not %s pinned by a full commit", ci.Uses, goLibCall))
+	if ci.Uses != goLibCall+"main" {
+		out = append(out, fmt.Sprintf("the ci job calls %q, not %smain", ci.Uses, goLibCall))
 	}
 	if ci.If != ciIf {
 		out = append(out, "the ci job's if: is "+ci.If+", not birdtable/ci's test caller's")
@@ -347,10 +402,8 @@ func TestTheTestsCallTheSharedGoWorkflow(t *testing.T) {
 		return func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).Steps[0].With[k] = v }
 	}
 	holdsCaller(t, testFile, check, []callerPlant{
-		{"go-lib by its branch", func(t *testing.T, w *callerWorkflow) {
-			j := job(t, w, "ci")
-			j.Uses = goLibCall + "main"
-		}},
+		{"go-lib by another branch", func(t *testing.T, w *callerWorkflow) { job(t, w, "ci").Uses = goLibCall + "dev" }},
+		{"go-lib by a commit", func(t *testing.T, w *callerWorkflow) { job(t, w, "ci").Uses = goLibCall + strings.Repeat("a", 40) }},
 		{"another shared workflow", func(t *testing.T, w *callerWorkflow) {
 			j := job(t, w, "ci")
 			j.Uses = strings.Replace(j.Uses, "go-lib.yml", "go-nightly.yml", 1)
