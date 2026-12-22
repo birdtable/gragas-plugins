@@ -92,7 +92,28 @@ func cases() []kase {
 		{"15-findings", "findings", found(ran(2, clean, "/scratch/gone.sh: openBinaryFile: does not exist\n"))},
 		{"16-preset", "preset", preset(entry("SC2244", false), entry(uppercase, false), entry("SC2086", true), entry("SC2006", false))},
 		{"17-preset", "preset", preset(entry("SC9999", false))},
+		{"18-plan", "plan", pl(wire.ForConfig, one("source=x\tenable=all\n"))},
+		{"19-plan", "plan", pl(wire.ForConfig, one("shell=bash\r\n"))},
+		{"20-plan", "plan", pl(wire.ForConfig, one("source-path=a\rb\n"))},
+		{"21-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(1, elsewhere, "")), Target: "source"}},
+		{"22-plan", "plan", pl(wire.ForConfig, []wire.Config{conf("sub/.editorconfig", own)})},
+		{"23-plan", "plan", pl(wire.ForConfig, one("disable=SC+2086\n"))},
+		{"24-plan", "plan", pl(wire.ForConfig, []wire.Config{conf(".shellcheckrc", own), conf("sub/.shellcheckrc", own)})},
+		{"25-plan", "plan", pl(wire.ForConfig, []wire.Config{conf(".editorconfig", own)})},
+		{"26-plan", "plan", pl(wire.ForConfig, []wire.Config{{Path: ".shellcheckrc"}})},
+		{"27-plan", "plan", pl(wire.ForConfig, one("no-such-key=1\n"))},
+		{"28-plan", "plan", pl(wire.ForConfig, one("extended-analysis=local\n"))},
+		{"29-plan", "plan", pl(wire.ForConfig, one("extended-analysis=none\n"))},
+		{"30-findings", "findings", found(cutShort(ran(1, planted, "")))},
+		{"31-findings", "findings", found(ran(1, strings.Replace(planted, `"level":"style"`, `"level":"fatal"`, 1), ""))},
 	}
+}
+
+// cutShort is a run whose report the engine cut.
+func cutShort(r wire.Result) wire.Result {
+	cut := true
+	r.Cut = &cut
+	return r
 }
 
 func envelope(t *testing.T, k kase) []byte {
@@ -188,6 +209,20 @@ func TestAnswers(t *testing.T) {
 		"15-findings": {`"ran":false`, "exited 2"},
 		"16-preset":   {`enable=avoid-nullary-conditions,check-unassigned-uppercase\ndisable=SC2086,SC2243\n`},
 		"17-preset":   {`"refused"`},
+		"18-plan":     {`"refused"`, "tab or CR"},
+		"19-plan":     {`"refused"`, "tab or CR"},
+		"20-plan":     {`"refused"`, "tab or CR"},
+		"21-entries":  {"did not take the config", "SC1134"},
+		"22-plan":     {`"refused"`, "is not one"},
+		"23-plan":     {`"refused"`, "no code"},
+		"24-plan":     {`"refused"`, "a second"},
+		"25-plan":     {`"refused"`, "is not one"},
+		"26-plan":     {`"refused"`, "no bytes"},
+		"27-plan":     {`"refused"`, "no directive"},
+		"28-plan":     {`"refused"`, "less than the entries say"},
+		"29-plan":     {`"refused"`, "less than the entries say"},
+		"30-findings": {`"ran":false`, "cut short"},
+		"31-findings": {`"ran":false`, "does not know"},
 	} {
 		got := served(t, name)
 		for _, w := range want {
@@ -234,6 +269,9 @@ func TestEntries(t *testing.T) {
 	}
 	if e := entries(t, "enable=all\ndisable=SC2000-SC2002\n"); !e["SC2002"].On || !e["SC2248"].On {
 		t.Error("a code past the range, or of a check enable=all names, is off")
+	}
+	if e := entries(t, "disable=SC2086\tenable=add-default-case\n"); e["SC2086"].On || !e["SC2249"].On {
+		t.Error("a tab-separated line is not read as its two directives")
 	}
 	if got := entries(t, "disable=all\n")["SC1000"]; got.On {
 		t.Error("disable=all leaves a code on")

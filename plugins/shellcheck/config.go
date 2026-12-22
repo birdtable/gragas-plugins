@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -109,6 +110,12 @@ func directives(line string) ([][2]string, error) {
 		if !ok || key == "" || strings.ContainsAny(key, " \t#") {
 			return nil, fmt.Errorf("%q is no key=value pair", rest)
 		}
+		// ShellCheck ends the value of these three at a space or a line feed alone, so a tab or a CR is part of it.
+		spaceOnly := key == "shell" || key == "source" || key == "source-path"
+		ends := " \t\r"
+		if spaceOnly {
+			ends = " "
+		}
 		var value string
 		if after != "" && (after[0] == '"' || after[0] == '\'') {
 			end := strings.IndexByte(after[1:], after[0])
@@ -116,10 +123,13 @@ func directives(line string) ([][2]string, error) {
 				return nil, fmt.Errorf("the value of %s has no closing quote", key)
 			}
 			value, rest = after[1:end+1], after[end+2:]
-		} else if end := strings.IndexAny(after, " \t\r"); end >= 0 {
+		} else if end := strings.IndexAny(after, ends); end >= 0 {
 			value, rest = after[:end], after[end:]
 		} else {
 			value, rest = after, ""
+		}
+		if spaceOnly && strings.ContainsAny(value, "\t\r") {
+			return nil, fmt.Errorf("the value of %s holds a tab or CR, which shellcheck reads as part of it", key)
 		}
 		out = append(out, [2]string{key, value})
 	}
@@ -129,7 +139,11 @@ func directives(line string) ([][2]string, error) {
 // disable reads the value of a disable directive: codes, ranges of codes, or all, parted by commas.
 func disable(value string) ([]span, error) {
 	var out []span
-	number := func(s string) (int, error) { return strconv.Atoi(strings.TrimPrefix(s, "SC")) }
+	// Digits alone: a sign is no part of a code.
+	number := func(s string) (int, error) {
+		n, err := strconv.ParseUint(strings.TrimPrefix(s, "SC"), 10, 31)
+		return int(n), err
+	}
 	for _, item := range strings.Split(value, ",") {
 		if item == "all" {
 			out = append(out, span{0, 1000000})
@@ -164,7 +178,7 @@ func readConfig(config []wire.Config) (settings, error) {
 	}
 	c := config[0]
 	switch {
-	case strings.EqualFold(c.Path, editorName):
+	case strings.EqualFold(path.Base(c.Path), editorName):
 		return settings{}, plugin.Refusedf("/config/0/path", "the plugin serves a .shellcheckrc, and %s is not one", c.Path)
 	case c.Data == nil:
 		return settings{}, plugin.Refusedf("/config/0/path", "%s came with no bytes (a file over 1 MiB), so the plugin cannot read it", c.Path)

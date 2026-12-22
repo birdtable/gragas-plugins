@@ -85,8 +85,13 @@ func (ShellCheck) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error)
 	if run == nil {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "no run of shellcheck with the config in what was gathered")
 	}
-	if _, why := report(run, req.Scratch); why != "" {
+	said, why := report(run, req.Scratch)
+	if why != "" {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "shellcheck did not load the config: %s", why)
+	}
+	// The script of this run is the null device, so whatever it reports is about the config.
+	if len(said) > 0 {
+		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "shellcheck did not take the config: SC%d: %s", said[0].Code, scratch.Text(said[0].Message, req.Scratch))
 	}
 	out := []wire.Entry{entry(uppercase, s.enables(uppercase), wire.SeverityWarning)}
 	for _, c := range defaultCodes {
