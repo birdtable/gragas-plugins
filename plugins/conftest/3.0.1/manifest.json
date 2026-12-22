@@ -1,0 +1,40 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "conftest",
+  "version": "3.0.1",
+  "tool": "conftest",
+  "tool_versions": ">=0.71.1 <0.72.0",
+  "targets": [
+    "config"
+  ],
+  "provides": [
+    "plan",
+    "entries",
+    "findings"
+  ],
+  "delivery": "none",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": true,
+  "programs": [
+    {
+      "id": "conftest",
+      "versions": ">=0.71.1 <0.72.0",
+      "version_argv": [
+        "--version"
+      ],
+      "path": ".tools/bin/conftest"
+    }
+  ],
+  "wasm": "sha256:7c09ad6b8b690554d4949a16f2ed73d90d5bbfc40e5d16ce85c6bf9e47244e56",
+  "wiring": {
+    "install": [
+      "go",
+      "install",
+      "-ldflags=-X=github.com/open-policy-agent/conftest/internal/version.Version=0.71.1",
+      "github.com/open-policy-agent/conftest@v0.71.1"
+    ]
+  }
+}

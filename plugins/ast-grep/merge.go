@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/declarative"
@@ -19,14 +20,13 @@ import (
 // project.json, and the engine sends that file under this name.
 const rulesFile = "rules.yml"
 
-// listKeys makes the merge of the rules a merge by id: a project's rule with the id of a preset rule is merged
-// into it member by member, so the project's value wins where both name a member, and a member only the preset names
-// stays (a project's rule:{kind} beside the preset's rule:{pattern} makes both hold, they are ANDed); any other rule is
-// added.
+// listKeys makes the merge of the rules a merge by id, so a project's rule with the id of a preset rule meets it and
+// any other rule is added. The rule that meets it may only repeat it (changed): the rulebook's rule is not the
+// project's to change.
 var listKeys = map[string]string{"/rules": "id"}
 
 // merger is the plugin with its own merge: the preset's rules.yml and the project's own rules, sent at the same path, are each a list of
-// rules, merged by the SDK's Merge on id, and rules.yml is rendered again, one JSON object to a YAML document.
+// rules, merged by the SDK's Merge on id. A preset rule the merge changed is refused, and rules.yml is rendered again, one JSON object to a YAML document.
 type merger struct{ plugin.Plugin }
 
 // Merge answers the rendered rules.yml. The rendering is a format step: the merge itself is declarative.Merge.
@@ -71,6 +71,13 @@ func (m merger) Merge(r wire.MergeRequest) (wire.MergeResponse, error) {
 	if err := dec.Decode(&out); err != nil {
 		return wire.MergeResponse{}, plugin.Refusedf("/project/0", "the project's rules hold only the member rules: %v", err)
 	}
+	ids, err := changed(rules, out.Rules)
+	if err != nil {
+		return wire.MergeResponse{}, plugin.Refusedf("/project/0", "%v", err)
+	}
+	if len(ids) > 0 {
+		return wire.MergeResponse{}, plugin.Refusedf("/project/0", "the project's file would change what the rulebook holds: %s. Give the project's rule its own id, and turn a rule off by gragas's exemption or rung", strings.Join(ids, ", "))
+	}
 	var b strings.Builder
 	b.WriteString(head)
 	for i, rule := range out.Rules {
@@ -81,6 +88,47 @@ func (m merger) Merge(r wire.MergeRequest) (wire.MergeResponse, error) {
 		b.WriteString("\n")
 	}
 	return wire.MergeResponse{Merged: true, Files: []wire.PresetFile{{Path: rulesFile, Text: b.String()}}}, nil
+}
+
+// changed names each rule of the preset that is not in merged as the preset wrote it, whatever the order of its members.
+func changed(preset []byte, merged []json.RawMessage) ([]string, error) {
+	var was struct {
+		Rules []json.RawMessage `json:"rules"`
+	}
+	if err := json.Unmarshal(preset, &was); err != nil {
+		return nil, err
+	}
+	now := map[string]any{}
+	for _, raw := range merged {
+		rule, id, err := readRule(raw)
+		if err != nil {
+			return nil, err
+		}
+		now[id] = rule
+	}
+	var ids []string
+	for _, raw := range was.Rules {
+		rule, id, err := readRule(raw)
+		if err != nil {
+			return nil, err
+		}
+		if !reflect.DeepEqual(rule, now[id]) {
+			ids = append(ids, "rule "+id)
+		}
+	}
+	return ids, nil
+}
+
+// readRule is a rule as a value to compare, its numbers as written, and its id.
+func readRule(raw json.RawMessage) (any, string, error) {
+	var rule map[string]any
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if err := dec.Decode(&rule); err != nil {
+		return nil, "", err
+	}
+	id, _ := rule["id"].(string)
+	return rule, id, nil
 }
 
 // readDocuments reads the preset's rules.yml: the comment lines that open it (the mark), kept as they are, and the
@@ -168,7 +216,8 @@ func nodeJSON(b *bytes.Buffer, n *yaml.Node) error {
 
 // Plan refuses a config this plugin does not write, before the SDK's plan reads it: the one config file is rules.yml, and
 // it is one rule to a YAML document. Anything else is not what the preset places or the merge renders, and ast-grep would
-// read it as a rule or as nothing.
+// read it as a rule or as nothing. It also refuses what names code ast-grep would load: customLanguages in the config,
+// and a fixture that ast-grep would read as its project config.
 func (m merger) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
 	for i, c := range r.Config {
 		at := fmt.Sprintf("/config/%d", i)
@@ -179,8 +228,20 @@ func (m merger) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
 		if c.Data != nil {
 			text = string(c.Data.Data)
 		}
-		if _, _, err := readDocuments(text); err != nil {
+		custom, err := namesCustomLanguages(text)
+		if custom {
+			return wire.PlanResponse{}, plugin.Refusedf(at+"/data/text", "%s holds customLanguages, which names code ast-grep would load", rulesFile)
+		}
+		if _, _, bad := readDocuments(text); bad != nil {
+			err = bad
+		}
+		if err != nil {
 			return wire.PlanResponse{}, plugin.Refusedf(at+"/data/text", "%s is not one rule to a YAML document: %v", rulesFile, err)
+		}
+	}
+	for i, f := range r.Fixtures {
+		if isProjectConfig(f) {
+			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/fixtures/%d", i), "ast-grep would read the file %s as its sgconfig, whose custom languages are code it loads", f)
 		}
 	}
 	return m.Plugin.Plan(r)

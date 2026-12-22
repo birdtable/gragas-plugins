@@ -8,6 +8,7 @@
 #   no-file   the setting names a file that is not there              red
 #   quoted    a dirty plugin.wasm under a folder with a space and a non-ASCII letter   red, read, not skipped
 #   attrs     a committed .gitattributes (working-tree-encoding, or text eol=crlf) over a dirty plugin.wasm   red: the raw blob is read
+#   big       a tracked plugin.wasm of 12 MB: green, and red in the secrets step with a key at its end: no size cap leaves it unread
 #   no-list   a repo whose HEAD does not list (no commit)             red, never green with nothing read
 #   empty     a repo whose HEAD tracks no plugin.wasm, RELEASES names no contract-3 release   green: nothing to read
 #   empty-released   the same, RELEASES names fixture/v3.0.0           red, never green with nothing read
@@ -64,6 +65,26 @@ read_ quoted "GRAGAS_NAMES_FILE=$tmp/names.txt"
 grep -q 'reading 2 tracked plugin.wasm' "$tmp/out" || fail "quoted: the read did not take both files: $(cat "$tmp/out")"
 if grep -q "$word" "$tmp/out"; then fail "quoted: the word is printed"; fi
 echo "wasm-read-plants: quoted: red, both files read"
+# big_wasm <repo> [key]: a plugin.wasm of 12 MB, with a private key at its end when asked. The header and footer are spelled
+# in two parts so this file holds no key of its own.
+big_wasm() {
+  {
+    printf '\000asm\001\000\000\000\n'; yes "a clean line of text" | head -c 12000000; echo
+    if [ "${2:-}" = key ]; then
+      echo '-----BEGIN PRIVATE'' KEY-----'; head -c 1200 /dev/urandom | base64 | tr -d '\n0-9+/' | fold -w 64; echo; echo '-----END PRIVATE'' KEY-----'
+    fi
+  } > "$tmp/$1/plugins/alpha/2.0.0/plugin.wasm"
+}
+for c in clean key; do
+  mkrepo "big-$c" "made-up clean bytes"; big_wasm "big-$c" "$c"
+  git -C "$tmp/big-$c" add plugins; git -C "$tmp/big-$c" commit -q -m big
+done
+read_ big-clean "GRAGAS_NAMES_FILE=$tmp/names.txt"
+[ "$rc" = 0 ] || fail "big: a clean plugin.wasm of 12 MB is red (exit $rc): $(cat "$tmp/out")"
+read_ big-key "GRAGAS_NAMES_FILE=$tmp/names.txt"
+[ "$rc" != 0 ] || fail "big: a key in a plugin.wasm of 12 MB is green: $(cat "$tmp/out")"
+grep -q '^hatch leak: secrets refused' "$tmp/out" || fail "big: red, but not in the secrets step: $(cat "$tmp/out")"
+echo "wasm-read-plants: big: green without a key, red in the secrets step with one"
 rm -rf "$tmp/nolist"; git init -q -b main "$tmp/nolist"
 read_ nolist "GRAGAS_NAMES_FILE=$tmp/names.txt"
 [ "$rc" != 0 ] || fail "no-list: a HEAD that does not list is green"

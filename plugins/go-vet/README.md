@@ -15,3 +15,14 @@ analyzers in `3.0.0/testdata/analyzers` are used by the tests only.
 
 Not here: the cgo check of a project's tag naming a C library. The wire carries no field for a project's tags, so the
 check waits for a tags field on the plan request.
+
+## What works today
+
+Installing this plugin does not make `gragas check` use it. check does not compare a project's analyzers with its
+rules yet: when a rule binds go, it prints
+`go: no reader is held for this tool, so its rules were not checked`.
+
+- `gragas plugin record --op findings` records a run of the tool.
+- The plugin has no preset. `gragas preset` refuses a rulebook whose rules bind go, since nothing writes one,
+  unless the rulebook lists the tool under `hand_written_presets`, which it may only while no installed plugin serves
+  the tool. `gragas prove` never starts the plugin.

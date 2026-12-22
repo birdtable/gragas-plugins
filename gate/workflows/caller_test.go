@@ -39,22 +39,17 @@ const (
 	verdictCallSkipped = "${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}"
 )
 
-// mainCalls are the shared workflows of birdtable/ci that are called at @main and at no other ref.
+// mainCalls are the shared workflows and actions of birdtable/ci that are called at @main and at no other ref.
 var mainCalls = []string{
 	"birdtable/ci/.github/workflows/content.yml",
 	"birdtable/ci/.github/workflows/go-golden-update.yml",
 	"birdtable/ci/.github/workflows/go-lib.yml",
 	"birdtable/ci/.github/workflows/go-nightly.yml",
 	"birdtable/ci/.github/workflows/go-release-proof.yml",
-}
-
-// commitCalls are the uses of birdtable/ci that stay at a full commit, as every other owner's do: birdtable/ci's
-// own check and actions refuse them at a branch, since each writes or takes a secret, or judges the run.
-var commitCalls = []string{
-	"birdtable/ci/actions/nightly-report",
-	"birdtable/ci/actions/verdict",
 	"birdtable/ci/.github/workflows/public-text.yml",
 	"birdtable/ci/.github/workflows/tag-push.yml",
+	"birdtable/ci/actions/nightly-report",
+	"birdtable/ci/actions/verdict",
 }
 
 // soundUse is true for a mainCalls workflow at @main, and for anything else pinned by a full commit.
@@ -78,6 +73,8 @@ type callerStep struct {
 	With map[string]any `yaml:"with"`
 	Env  map[string]any `yaml:"env"`
 	Run  string         `yaml:"run"`
+	If   string         `yaml:"if"`
+	COE  any            `yaml:"continue-on-error"`
 }
 
 type callerJob struct {
@@ -276,8 +273,8 @@ func TestEveryUseIsPinnedByCommit(t *testing.T) {
 	}
 }
 
-// TestEachUseHasItsRef holds soundUse to its two lists: a mainCalls workflow is sound at @main alone, a commitCalls
-// use and anything else at a full commit alone. Risk: a writing action or another owner's runs at a moving branch.
+// TestEachUseHasItsRef holds soundUse to its list: a mainCalls use is sound at @main alone, anything else at a
+// full commit alone. Risk: a writing action or another owner's runs at a moving branch.
 func TestEachUseHasItsRef(t *testing.T) {
 	t.Parallel()
 	sha := strings.Repeat("a", 40)
@@ -291,10 +288,8 @@ func TestEachUseHasItsRef(t *testing.T) {
 		check(name+"@v1", false)
 		check(name+"@"+sha, false)
 	}
-	for _, name := range commitCalls {
-		check(name+"@"+sha, true)
-		check(name+"@main", false)
-	}
+	check("actions/checkout@"+sha, true)
+	check("birdtable/ci/actions/other@main", false)
 	check("actions/checkout@main", false)
 	check("birdtable/other/.github/workflows/go-lib.yml@main", false)
 	check("birdtable/ci/.github/workflows/go-release.yml@main", false)
@@ -321,6 +316,9 @@ func testCallerProblems(w callerWorkflow) []string {
 	}
 	if ci.With["prepare"] != prepareScript {
 		out = append(out, fmt.Sprintf("the ci job's prepare is %v, not %s, which places the pinned ast-grep", ci.With["prepare"], prepareScript))
+	}
+	if got := ci.With["batch-branch"]; got != drainBranches {
+		out = append(out, fmt.Sprintf("the ci job's batch-branch is %v, not %s: a drain's green run would name no tree, and a release would find no proof", got, drainBranches))
 	}
 	for _, k := range []string{"target-repository", "target-ref", "proof-from-label"} {
 		if _, ok := ci.With[k]; ok {
@@ -359,6 +357,9 @@ func testCallerProblems(w callerWorkflow) []string {
 	if len(v.Steps) != 1 {
 		return append(out, fmt.Sprintf("the verdict job has %d steps, not the verdict action alone", len(v.Steps)))
 	}
+	if s := v.Steps[0]; s.If != "" || s.COE != nil {
+		out = append(out, "the verdict's step has an if: or continue-on-error:, so its red could be skipped or passed")
+	}
 	with := v.Steps[0].With
 	if with["needs"] != verdictNeeds {
 		out = append(out, fmt.Sprintf("the verdict is given needs %v, not %s", with["needs"], verdictNeeds))
@@ -381,7 +382,7 @@ func testCallerProblems(w callerWorkflow) []string {
 }
 
 // TestTheTestsCallTheSharedGoWorkflow holds test.yml's call of go-lib.yml to its with: (every module of
-// go.work, the prepare script that places ast-grep, no canary setting) and its verdict to every job: always
+// go.work, the prepare script that places ast-grep, a drain's branch as the one batch, no canary setting) and its verdict to every job: always
 // run, given every result, proving the tree, and letting no job skip. Risk: a module
 // left untested, a red job read as green, or a run with no proof. Planted failures: each is judged unsound.
 func TestTheTestsCallTheSharedGoWorkflow(t *testing.T) {
@@ -413,11 +414,15 @@ func TestTheTestsCallTheSharedGoWorkflow(t *testing.T) {
 		{"modules-from not go.work", func(t *testing.T, w *callerWorkflow) { job(t, w, "ci").With["modules-from"] = "plugins/*/go.mod" }},
 		{"no modules-from", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "modules-from") }},
 		{"no prepare", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "prepare") }},
+		{"a drain's run names no tree", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "batch-branch") }},
+		{"every pull request's run names its tree", func(t *testing.T, w *callerWorkflow) { job(t, w, "ci").With["batch-branch"] = "*" }},
 		{"a canary's target", func(t *testing.T, w *callerWorkflow) {
 			job(t, w, "ci").With["target-repository"] = "birdtable/other"
 		}},
 		{"a label run names a proof", func(t *testing.T, w *callerWorkflow) { job(t, w, "ci").With["proof-from-label"] = true }},
 		{"the verdict skipped by a red job", func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).If = "always()" }},
+		{"the verdict's step skipped by an if", func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).Steps[0].If = "success()" }},
+		{"the verdict's step passes whatever", func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).Steps[0].COE = true }},
 		{"the verdict passes whatever", func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).COE = true }},
 		{"a job the verdict does not need", func(t *testing.T, w *callerWorkflow) { w.Jobs["extra"] = &callerJob{} }},
 		{"the verdict needs nothing", func(t *testing.T, w *callerWorkflow) { verdictJob(t, w).Needs = nil }},

@@ -133,7 +133,7 @@ func TestStandardIsTheToolsFive(t *testing.T) {
 }
 
 // TestAPresetIsReadWithNoRun: with no run in have, default: standard stands for the five, the enable list adds its own,
-// and a settings block is on, as gragas's resolve read a preset.
+// and a settings block is its linter's entry.
 func TestAPresetIsReadWithNoRun(t *testing.T) {
 	text := "version: \"2\"\nlinters:\n  default: standard\n  enable:\n    - revive\n    - govet\n  settings:\n    revive:\n      rules: []\n"
 	r, err := newTest(t).Entries(wire.EntriesRequest{Gathered: wire.Gathered{Config: []wire.Config{cfg(".golangci.yml", text)}}, Target: "source"})
@@ -144,7 +144,7 @@ func TestAPresetIsReadWithNoRun(t *testing.T) {
 	for _, e := range r.Entries {
 		got = append(got, e.Key)
 	}
-	if want := "errcheck govet ineffassign staticcheck unused revive revive"; strings.Join(got, " ") != want {
+	if want := "errcheck govet ineffassign staticcheck unused revive"; strings.Join(got, " ") != want {
 		t.Errorf("entries %q, want %q", strings.Join(got, " "), want)
 	}
 }
@@ -179,9 +179,9 @@ func TestOtherDefaultsGiveNoList(t *testing.T) {
 	}
 }
 
-// TestALinterAndItsSettingsAreTwoEntries: in both forms of entries.
-func TestALinterAndItsSettingsAreTwoEntries(t *testing.T) {
-	if got, want := staticKeys(t, "linters:\n  enable: [gosec]\n  settings:\n    gosec:\n      severity: low\n"), "gosec gosec"; got != want {
+// TestALinterAndItsSettingsAreOneEntry: with no run, as with one.
+func TestALinterAndItsSettingsAreOneEntry(t *testing.T) {
+	if got, want := staticKeys(t, "linters:\n  enable: [gosec]\n  settings:\n    gosec:\n      severity: low\n"), "gosec"; got != want {
 		t.Errorf("entries %q, want %q", got, want)
 	}
 }

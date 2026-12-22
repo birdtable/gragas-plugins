@@ -3,6 +3,7 @@ package main
 import (
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -52,14 +53,6 @@ func TestThePlanTakesOnlyWhatItCanCheck(t *testing.T) {
 	with := func(old, neu string) map[string]string {
 		return map[string]string{file: strings.Replace(goodCalls, old, neu, 1)}
 	}
-	// npm is a tree whose tool has an npm lock and whose bundle brings the input of that name.
-	npm := func(input string) map[string]string {
-		return map[string]string{
-			"tools/a-tool/package-lock.json": `{"lockfileVersion":3,"packages":{"node_modules/a-tool":{"version":"1.2.3",` +
-				`"resolved":"https://registry.npmjs.org/a-tool/-/a-tool-1.2.3.tgz","integrity":"sha512-x"}}}`,
-			"plugins/a/3.0.0/testdata/record/" + input: "x",
-		}
-	}
 	for name, c := range map[string]struct {
 		plugin string
 		change map[string]string
@@ -80,12 +73,57 @@ func TestThePlanTakesOnlyWhatItCanCheck(t *testing.T) {
 		"released":          {"a", map[string]string{"RELEASES": "a/v3.0.0 abc\n"}, "is released"},
 		"case out of range": {"a", with(`"op":"entries",`, `"op":"entries","case":1000,`), "is not from 1 to 999"},
 		"two bundles":       {"a", map[string]string{"plugins/a/3.1.0/testdata/record.json": goodCalls}, "one bundle at a time"},
-		"an input lock":     {"a", npm("package-lock.json"), "where the pinned install does"},
-		"a shrinkwrap":      {"a", npm("npm-shrinkwrap.json"), "where the pinned install does"},
+		"an input lock":     {"a", npmTree("package-lock.json"), "where the pinned install does"},
+		"a shrinkwrap":      {"a", npmTree("npm-shrinkwrap.json"), "where the pinned install does"},
+		"no program":        {"a", with2(npmTree("a.json"), "plugins/a/3.0.0/manifest.json", `{"tool":"a-tool"}`), "names no program a-tool"},
 	} {
 		if _, err := readPlan(tree(t, c.change), c.plugin); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want an error holding %q", name, err, c.want)
 		}
+	}
+}
+
+// npmTree is a change to the sound tree: its tool has an npm lock of a scoped package, its manifest names
+// that package for the program, and its bundle brings the input of that name.
+func npmTree(input string) map[string]string {
+	return map[string]string{
+		"tools/a-tool/package.json": `{"name":"the-pinned-install"}`,
+		"tools/a-tool/package-lock.json": `{"lockfileVersion":3,"packages":{"node_modules/@s/a-cli":{"version":"1.2.3",` +
+			`"resolved":"https://registry.npmjs.org/@s/a-cli/-/a-cli-1.2.3.tgz","integrity":"sha512-x"}}}`,
+		"plugins/a/3.0.0/manifest.json":            `{"tool":"a-tool","programs":[{"id":"a-tool","manifest":"node_modules/@s/a-cli/package.json"}]}`,
+		"plugins/a/3.0.0/testdata/record/" + input: `{"name":"a-fixture"}`,
+	}
+}
+
+// with2 is change with one more file of it written over.
+func with2(change map[string]string, name, text string) map[string]string {
+	change[name] = text
+	return change
+}
+
+// TestAnInputPackageJSONStandsOverTheInstalls: a bundle may bring a package.json as a fixture (knip needs
+// one). npm ci reads the pinned one first, and the input is written after it.
+func TestAnInputPackageJSONStandsOverTheInstalls(t *testing.T) {
+	root := tree(t, npmTree("package.json"))
+	p, err := readPlan(root, "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := tree(t, map[string]string{"bin/npm": "#!/bin/sh\ngrep -q the-pinned-install package.json\n"})
+	if err := os.Chmod(filepath.Join(fake, "bin", "npm"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", filepath.Join(fake, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if found, err := exec.LookPath("npm"); err != nil || filepath.Dir(found) != filepath.Join(fake, "bin") {
+		t.Skipf("this system finds no program in a file named npm: %v", err)
+	}
+	work := t.TempDir()
+	if err := lay(root, work, filepath.Join(root, filepath.FromSlash(p.Bundle)), p, "a-tool"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(work, "package.json"))
+	if err != nil || string(got) != `{"name":"a-fixture"}` {
+		t.Fatalf("got %q %v, want the input", got, err)
 	}
 }
 
@@ -105,13 +143,13 @@ func TestALinkIsRefused(t *testing.T) {
 func TestARowOfToolsYAMLIsAPin(t *testing.T) {
 	t.Parallel()
 	root := tree(t, nil)
-	if p, err := readPin(root, "rowed", "1.0.0"); err != nil || !p.Row {
+	if p, err := readPin(root, "rowed", "1.0.0", ""); err != nil || !p.Row {
 		t.Fatalf("got %+v %v, want the row", p, err)
 	}
-	if _, err := readPin(root, "rowed", "1.0.1"); err == nil {
+	if _, err := readPin(root, "rowed", "1.0.1", ""); err == nil {
 		t.Fatal("a version off the row is taken")
 	}
-	if _, err := readPin(root, "absent", "1.0.0"); err == nil || !strings.Contains(err.Error(), "no pin of absent") {
+	if _, err := readPin(root, "absent", "1.0.0", ""); err == nil || !strings.Contains(err.Error(), "no pin of absent") {
 		t.Fatalf("got %v, want no pin", err)
 	}
 }
@@ -146,7 +184,7 @@ func TestAToolIsBuiltFromItsModFile(t *testing.T) {
 func TestAnNpmLockIsAPin(t *testing.T) {
 	t.Parallel()
 	const good = `{"lockfileVersion":3,"packages":{"":{},"node_modules/e":{"version":"1.0.0","resolved":"https://registry.npmjs.org/e/-/e-1.0.0.tgz","integrity":"sha512-x"}}}`
-	if p, err := npmPin([]byte(good), "e", "1.0.0"); err != nil || !p.Npm {
+	if p, err := npmPin([]byte(good), "node_modules/e", "e", "1.0.0"); err != nil || !p.Npm {
 		t.Fatalf("got %+v %v, want the lock", p, err)
 	}
 	for name, c := range map[string]struct{ old, neu string }{
@@ -156,7 +194,7 @@ func TestAnNpmLockIsAPin(t *testing.T) {
 		"another version":  {`"1.0.0",`, `"1.0.1",`},
 		"an old lock":      {`"lockfileVersion":3`, `"lockfileVersion":1`},
 	} {
-		if _, err := npmPin([]byte(strings.Replace(good, c.old, c.neu, 1)), "e", "1.0.0"); err == nil {
+		if _, err := npmPin([]byte(strings.Replace(good, c.old, c.neu, 1)), "node_modules/e", "e", "1.0.0"); err == nil {
 			t.Errorf("%s: taken", name)
 		}
 	}
@@ -170,6 +208,9 @@ func TestNodeIsCopiedToTheRunsOwnFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", filepath.Join(src, "bin"))
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skipf("this system finds no program in a file named node: %v", err)
+	}
 	bin := t.TempDir()
 	dir, err := ownNode(bin)
 	if err != nil {

@@ -6,6 +6,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -54,10 +55,10 @@ func cases() []kase {
 		{"17-preset", "preset", wire.PresetRequest{ToolVersion: "2.15.0", Mark: "", Inputs: []wire.File{}, Entries: []wire.PresetEntry{
 			{Key: "gocritic", Target: "source", Severity: wire.SeverityError, Rules: []string{"tests.doubles.2", "arch.shared.7", "go.style.5", "arch.ports.11", "cli.look.1", "arch.ports.24"}},
 			{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1"}}}}},
-		// The project's own lines merged into the preset as shipped: both are JSON, and the project wins.
+		// The project's own lines merged into the preset as shipped: both are JSON, and its linter joins the preset's.
 		{"18-merge", "merge", wire.MergeRequest{ToolVersion: "2.15.0",
 			Preset:  []wire.File{{Path: "golangci.json", Data: wire.Bytes{Data: []byte("{\"version\":\"2\",\"linters\":{\"enable\":[\"errcheck\",\"govet\"]}}\n")}}},
-			Project: []wire.File{{Path: "golangci.json", Data: wire.Bytes{Data: []byte("{\"run\":{\"timeout\":\"5m\"},\"linters\":{\"disable\":[\"govet\"]}}\n")}}}}},
+			Project: []wire.File{{Path: "golangci.json", Data: wire.Bytes{Data: []byte("{\"run\":{\"timeout\":\"5m\"},\"linters\":{\"enable\":[\"gocritic\"]}}\n")}}}}},
 		{"13-rank", "rank", wire.RankRequest{ToolVersion: "2.15.0", Pairs: []wire.Pair{
 			{Key: "govet", Aspect: wire.AspectValue, Preset: json.RawMessage(`true`), Found: json.RawMessage(`false`)},
 			{Key: "govet", Aspect: wire.AspectValue, Preset: json.RawMessage(`false`), Found: json.RawMessage(`true`)},
@@ -116,4 +117,52 @@ func TestCases(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Every recorded case is replayed here as `gragas plugin test` replays it: TestCases builds only some of them, and a
+// change of an answer in another one is otherwise seen first by the hosted run.
+func TestRecordedCases(t *testing.T) {
+	dirs, err := os.ReadDir(filepath.Join(bundle, "testdata", "cases"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range dirs {
+		t.Run(d.Name(), func(t *testing.T) {
+			dir := filepath.Join(bundle, "testdata", "cases", d.Name())
+			req, err := os.ReadFile(filepath.Join(dir, "request.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved, err := os.ReadFile(filepath.Join(dir, "response.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out bytes.Buffer
+			if code := plugin.ServeIO(bytes.NewReader(req), &out, newTest(t)); code != 0 {
+				t.Fatalf("ServeIO %d", code)
+			}
+			if got, want := canonical(t, out.Bytes()), canonical(t, saved); got != want {
+				g, w := strings.Split(got, "\n"), strings.Split(want, "\n")
+				i := 0
+				for i < len(g)-1 && i < len(w)-1 && g[i] == w[i] {
+					i++
+				}
+				t.Errorf("the answer differs at line %d:\n%s\nwant\n%s", i+1,
+					strings.Join(g[max(i-6, 0):min(i+12, len(g))], "\n"), strings.Join(w[max(i-6, 0):min(i+12, len(w))], "\n"))
+			}
+		})
+	}
+}
+
+func canonical(t *testing.T, doc []byte) string {
+	t.Helper()
+	var v any
+	if err := json.Unmarshal(doc, &v); err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.MarshalIndent(v, "", " ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }

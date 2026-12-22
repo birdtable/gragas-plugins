@@ -7,7 +7,7 @@
 #
 # Effective config is read per file with `eslint --print-config <file>`
 # (arch.ports.20): rules is an object, a rule's member is a list of its
-# severity as the tool prints it (0 off, 1 warn, 2 error; 0 is the adapter's off word) then its options.
+# severity as the tool prints it (0 off, 1 warn, 2 error; "off" is written, and 0 is read as off too) then its options.
 # Only the first option is an entry's options (/1): ESLint lets a rule take
 # more, and a second one is not read.
 #
@@ -59,7 +59,7 @@ severities:
     - name: "1"
       is: warning
   warning: warn
-  off_words: ["0"]
+  off_words: ["off", "0"]
 # The preset. ESLint v10 reads eslint.config.js, a JS module
 # (eslint.org/docs/latest/use/configure/configuration-files). A rule is a
 # member of rules, its value an array: the severity first, the options after.
@@ -75,6 +75,7 @@ preset:
   placement:
     shape: object
     each: /rules
+    value: /1
     options: /1
     severity: /0
   wiring:
@@ -99,12 +100,15 @@ preset:
       - eslint-plugin-react-hooks@7.1.1
       - eslint-plugin-react-you-might-not-need-an-effect@1.4.0
       - eslint-plugin-zod@5.4.0
+      - "@vitest/eslint-plugin@1.6.28"
+      - eslint-plugin-check-file@3.3.2
+      - eslint-plugin-i18next@6.1.5
+      - "@typescript-eslint/scope-manager@8.74.0"
+      - "@typescript-eslint/utils@8.74.0"
 resolve_from: node_modules
 paths:
   - ecosystem: node
     package: eslint
     bin: eslint
-# A rule's value is the severity ESLint prints: 0 is off, 1 warns and 2 errors, each tighter than the last.
-values:
-  off_values: [0]
-  order: [1, 2]
+# A rule's value is its one option, a string or a number, written and read at /1. The adapter names no scale of values
+# (the SDK's keys take no scoped name): the one order, return-await's, is Rank in setting.go.

@@ -1,21 +1,22 @@
 #!/bin/sh
-# sh gate/secrets.sh <staged|range> <folder> <config> <private-key config> (task secrets-staged and secrets, with GITLEAKS set to the
-# pinned gitleaks command): one pass of the secret scan, and the only place the command line is
-# written. What a pull request's own tree can do to turn the scan off is closed here, as gragas closes it:
-#   - a gitleaks config or ignore file, or any path holding gitleaks.toml (the default config's global allow-list
-#     skips them unanchored), is refused by gate/secrets-refuse.sh;
-#   - the config is named by absolute path, so a root .gitleaks.toml is never read;
-#   - --ignore-gitleaks-allow, so a "gitleaks:allow" comment on the line hides nothing;
-#   - the patch is read with --text --no-textconv, so a .gitattributes that marks a file -diff or binary, or names
-#     a textconv, hides nothing. gitleaks's --staged takes no such option, so the stage is made a commit (git
-#     write-tree, then git commit-tree with HEAD as the parent, no ref naming it) and scanned as one.
-#   - two passes: the config, then gate/gitleaks-private-key.toml (the private-key rule alone, extending nothing),
-#     because gitleaks appends the default config's global allow-list (.bin, .pdf, images, fonts, go.sum, go.work,
-#     vendor/, any gitleaks.toml path) to every config that extends the defaults, with no key to drop it.
-# --verbose names the file of a finding (the key stays redacted); gitleaks also prints the commit's Author and
-# Email, and those two lines are dropped from the output, which is a person's, not a finding.
+# sh gate/secrets.sh <staged|range|push> <folder> <config> <private-key config> (tasks secrets-staged, secrets-push
+# and secrets, with HATCH set to the pinned hatch command): the secret scan, hatch secrets over the stage or over the commits past origin/main, and the
+# only place its command line is written. push is range under the private-key config alone: the push tier's leak member
+# reads the other config over the pushed commits (hatch leak --secrets-config). What a tree could do to turn the scan off is closed in three places:
+#   - gate/secrets-refuse.sh, run first: a gitleaks config or ignore file, or a path holding gitleaks.toml, anywhere in the
+#     index or in the range. hatch secrets refuses most of these where a scanned commit touches them, and passes one the
+#     base already holds and a root .gitleaks.toml a push adds;
+#   - hatch secrets: a gitleaks:allow comment, a .gitattributes, a textconv and a git config of the clone hide nothing, a
+#     config inside the scanned tree is read from the base's copy, and the commits git counts are the commits scanned;
+#   - the two configs, one pass each: gate/leaks-plugins.toml, then gate/gitleaks-private-key.toml (the private-key rule
+#     alone, extending nothing), because gitleaks appends the default config's global allow-list (.bin, .pdf, images,
+#     fonts, go.sum, go.work, vendor/, any gitleaks.toml path) to every config that extends the defaults.
+# --max-target-megabytes 0 is no size cap: hatch's own default, 10, leaves a larger file unread and stays green.
+# gitleaks is built from tools/gitleaks.mod and its sum, as hatch leak builds it (gate/gitleaks-pair.sh holds that file to
+# gate/pins.conf). On a finding gitleaks prints the commit's Author and Email; those two lines are a person's, not a
+# finding's, and are dropped.
 set -eu
-mode="${1:?usage: sh gate/secrets.sh <staged|range> <folder> <config>}"
+mode="${1:?usage: sh gate/secrets.sh <staged|range|push> <folder> <config> <private-key config>}"
 dir="${2:?folder}"
 config="${3:?config}"
 private="${4:?the private-key config}"
@@ -23,35 +24,41 @@ for f in "$config" "$private"; do
 	case "$f" in /*) ;; *) echo "secrets: the config $f is not an absolute path" >&2; exit 2 ;; esac
 	[ -f "$f" ] || { echo "secrets: the config $f is not a file" >&2; exit 2; }
 done
-[ -n "${GITLEAKS:-}" ] || { echo "secrets: GITLEAKS is not set: run it as a task member" >&2; exit 2; }
-case "$mode" in staged|range) ;; *) echo "secrets: the mode is staged or range, not $mode" >&2; exit 2 ;; esac
+[ -n "${HATCH:-}" ] || { echo "secrets: HATCH is not set: run it as a task member" >&2; exit 2; }
 
+# With no origin/main there is no base, so the whole history of HEAD is read.
 range=""
-if [ "$mode" = range ]; then
-	if git -C "$dir" rev-parse -q --verify refs/remotes/origin/main >/dev/null; then range=origin/main..HEAD; else range=HEAD; fi
-fi
+case "$mode" in
+staged) set -- --staged ;;
+range | push)
+	if git -C "$dir" rev-parse -q --verify refs/remotes/origin/main >/dev/null; then
+		range=origin/main..HEAD
+		set -- --range "$range"
+	else
+		range=HEAD
+		set -- --ref "$range"
+	fi
+	;;
+*) echo "secrets: the mode is staged, range or push, not $mode" >&2; exit 2 ;;
+esac
 sh gate/secrets-refuse.sh "$dir" "$range"
 
-out="$(mktemp "${TMPDIR:-/tmp}/gragas-plugins-secrets.XXXXXX")"
-trap 'rm -f "$out"' EXIT
-rc=0
-opts="--text --no-textconv --diff-merges=first-parent"
-if [ "$mode" = staged ]; then
-	# The stage as a commit on HEAD: its patch is what --staged reads, with the options above.
-	tree="$(git -C "$dir" write-tree)"
-	GIT_AUTHOR_NAME=secrets GIT_AUTHOR_EMAIL=secrets@example.invalid GIT_COMMITTER_NAME=secrets GIT_COMMITTER_EMAIL=secrets@example.invalid
-	export GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
-	if head="$(git -C "$dir" rev-parse -q --verify HEAD)"; then
-		commit="$(git -C "$dir" commit-tree "$tree" -p "$head" -m stage)"
-	else
-		commit="$(git -C "$dir" commit-tree "$tree" -m stage)"
-	fi
-	range="-1 $commit"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/gragas-plugins-secrets.XXXXXX")"
+trap 'rm -f "$tmp/go.mod" "$tmp/out"; rmdir "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
+# go refuses -modfile in workspace mode and wants a go.mod to find a module root: a one-line one, in the temporary folder.
+printf 'module tools\n' > "$tmp/go.mod"
+go_pin="$(sh gate/read-pins.sh GOTOOLCHAIN)"
+gitleaks="$(env GOTOOLCHAIN="$go_pin" GOWORK=off GOFLAGS=-mod=readonly go -C "$tmp" tool -modfile="$(pwd -P)/tools/gitleaks.mod" -n gitleaks)"
+[ -x "$gitleaks" ] || { echo "secrets: go tool named no gitleaks program from tools/gitleaks.mod" >&2; exit 1; }
+
+if [ "$mode" = push ]; then
+	set -- "$@" --config "$private"
+else
+	set -- "$@" --config "$config" --config "$private"
 fi
-for cfg in "$config" "$private"; do
-	prc=0
-	$GITLEAKS git --no-banner --redact --verbose --ignore-gitleaks-allow --config "$cfg" --log-opts="$opts $range" "$dir" >"$out" 2>&1 || prc=$?
-	grep -v -E '^(Author|Email):' "$out" || true
-	[ "$prc" -eq 0 ] || rc=$prc
-done
+
+rc=0
+$HATCH secrets "$@" --max-target-megabytes 0 --gitleaks "$gitleaks" --dir "$dir" >"$tmp/out" 2>&1 || rc=$?
+grep -v -E '^(Author|Email):' "$tmp/out" || true
 exit "$rc"

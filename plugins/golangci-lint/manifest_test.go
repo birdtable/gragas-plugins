@@ -15,7 +15,7 @@ import (
 // bundle is the version of the bundle this source builds, plugins/golangci-lint/<bundle>/: the newest folder. A
 // released folder never changes (gate/ledger.sh), so a change to the plugin is the next version's folder, and the
 // tests of the module read that one.
-const bundle = "3.0.0"
+const bundle = "3.1.0"
 
 // TestTheAdapterAndTheManifestAreTheBundlesVersion: the adapter the plugin embeds and the manifest beside the .wasm both
 // say the version of the folder. Risk: a folder whose plugin calls itself another version.
@@ -66,7 +66,9 @@ func TestManifestIsTheSchemasShape(t *testing.T) {
 		}
 	}
 	for k := range m {
-		if _, ok := schema.Properties[k]; !ok {
+		// The pinned gragas knows code_configs; the SDK's schema does not yet. This exception stays until go.mod
+		// requires an SDK version whose schema has the key, and goes in the change that requires it.
+		if _, ok := schema.Properties[k]; !ok && k != "code_configs" {
 			t.Errorf("manifest.json has the key %s, which the manifest schema does not know", k)
 		}
 	}

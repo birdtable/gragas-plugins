@@ -9,25 +9,27 @@ import (
 	"testing"
 )
 
-// The red/ pair. A push whose every ref is a branch under red/ runs task pre-push-red, which is pre-push
-// less its two Go members, so a branch that carries a planted break gets past the hook to CI, where its
-// pull request's checks run the Go members. gate/hooks.allow holds the hook's bytes; these tests say what
-// its routing lines must be, and hold the Taskfile's two tiers, each with plants. (test.yml no longer runs on
-// a push to red/**: it is birdtable/ci's test caller, which runs nothing on a push.)
+// The push tiers read what a push publishes and nothing else; every member that builds, tests or lints
+// runs on CI. gate/hooks.allow holds the hook's bytes; these tests hold the Taskfile's tiers, the hosted
+// jobs of test.yml and the hook's routing lines, each with plants. A push whose every ref is a branch under
+// red/ runs task pre-push-red, which now holds the same members as pre-push.
 
-// The files the pair spans, by their slash paths from the root.
+// The files the tests read, by their slash paths from the root.
 const (
 	taskfileFile = "Taskfile.yml"
 	prePushHook  = "hooks/pre-push"
+	testWorkflow = ".github/workflows/test.yml"
 )
 
-// goMembers are the members of pre-push that pre-push-red leaves out, and the only ones: CI runs them.
-var goMembers = []string{"go-tests", "go-tests-alone"}
+// pushMembers are the members of pre-push and of pre-push-red, all of them: the secret scan, and hatch's read of secrets,
+// listed names and private text over the pushed commits.
+var pushMembers = []string{"secrets-push", "leak"}
 
-// pluginsMembers are the plugins members that neither tier runs: the plugins member's task timeout is 20
-// minutes and its plants take over a minute, against the push's 10 seconds, and CI runs them on every pull
-// request (plugins-first and plugins-second for the member, plugins-plants).
-var pluginsMembers = []string{"plugins", "plugins-red", "plugins-plants"}
+// formMembers are the members task forms runs, which left the push for the hosted-forms job.
+var formMembers = []string{"pins", "no-python", "gragas-state", "no-replace", "no-replace-plants", "go-work-exact", "secrets-plants", "leak-plants", "go-env", "env-plants", "tools-plants", "workflows", "gitleaks-pair", "gitleaks-pair-plants", "wasm-read-plants", "hatch-staged-plants"}
+
+// hostedMembers are the members that each have an entry of their own in test.yml's extra-checks.
+var hostedMembers = []string{"go-tests", "go-tests-alone", "hosted-forms", "release-plants", "plugins-first", "plugins-second", "plugins-plants", "plugins-pnpm", "ledger", "plugins-load-first", "plugins-load-second"}
 
 // The hook's routing lines, each written once and in this order: the tier starts red, each ref the
 // push names reads its remote name, and one that is not a branch under red/ makes the tier pre-push,
@@ -40,6 +42,12 @@ const (
 	hookSkipLine  = `  [ "$local_sha" = "$zero" ] && continue`
 	hookTaskLine  = `      go run "github.com/go-task/task/v3/cmd/task@${task_pin}" "$tier" </dev/null`
 )
+
+// landingTaskTail ends the line that runs the lander's tier.
+const landingTaskTail = `task@{{.TASK_PIN}} pre-push secrets-staged wasm-read`
+
+// leakFirstConfig is how the leak member is given the first secret config.
+const leakFirstConfig = `--secrets-config gate/leaks-plugins.toml`
 
 // readText is the file at the slash path rel from the root, each line ended by \n alone.
 func readText(t *testing.T, rel string) string {
@@ -117,51 +125,50 @@ func items(lines []string, key string) ([]string, error) {
 	}
 }
 
-// tierProblems holds a Taskfile's text to the red tier: pre-push runs both Go members, and pre-push-red
-// runs every member of pre-push but those two, each once, and nothing else. Neither tier runs the plugins
-// member, plugins-red or plugins-plants (CI does), and the plants below hold each of them out of both.
+// tierProblems holds a Taskfile's text: pre-push and pre-push-red run exactly the push members, forms runs exactly the
+// form members, and landing runs the push tier with the two reads no hosted job makes.
 func tierProblems(taskfile string) []string {
 	var bad []string
-	deps := func(name string) []string {
-		b, err := block(taskfile, "  "+name+":")
+	for _, tier := range []struct {
+		name string
+		want []string
+	}{{"pre-push", pushMembers}, {"pre-push-red", pushMembers}, {"forms", formMembers}} {
+		b, err := block(taskfile, "  "+tier.name+":")
+		var got []string
 		if err == nil {
-			var d []string
-			if d, err = items(b, "deps"); err == nil {
-				return d
+			got, err = items(b, "deps")
+		}
+		if err != nil {
+			bad = append(bad, fmt.Sprintf("%s: task %s: %v", taskfileFile, tier.name, err))
+			continue
+		}
+		for _, m := range tier.want {
+			if !slices.Contains(got, m) {
+				bad = append(bad, fmt.Sprintf("%s: %s does not run %s", taskfileFile, tier.name, m))
 			}
 		}
-		bad = append(bad, fmt.Sprintf("%s: task %s: %v", taskfileFile, name, err))
-		return nil
-	}
-	full, red := deps("pre-push"), deps("pre-push-red")
-	if len(bad) != 0 {
-		return bad
-	}
-	for _, m := range goMembers {
-		if !slices.Contains(full, m) {
-			bad = append(bad, fmt.Sprintf("%s: pre-push does not run %s, one of the two Go members the red tier is the push tier without", taskfileFile, m))
+		for i, m := range got {
+			if !slices.Contains(tier.want, m) || slices.Contains(got[:i], m) {
+				bad = append(bad, fmt.Sprintf("%s: %s runs %s, which it must not, or twice", taskfileFile, tier.name, m))
+			}
 		}
 	}
-	for _, m := range pluginsMembers {
-		if slices.Contains(full, m) {
-			bad = append(bad, fmt.Sprintf("%s: pre-push runs %s, which CI runs and the push's time budget does not hold", taskfileFile, m))
-		}
+	if b, err := block(taskfile, "  landing:"); err != nil || !strings.Contains(strings.Join(b, "\n"), landingTaskTail+"\n") {
+		bad = append(bad, taskfileFile+": landing does not run pre-push, secrets-staged and wasm-read")
 	}
-	seen := map[string]bool{}
-	for _, m := range red {
-		switch {
-		case seen[m]:
-			bad = append(bad, fmt.Sprintf("%s: pre-push-red names %s twice", taskfileFile, m))
-		case slices.Contains(goMembers, m):
-			bad = append(bad, fmt.Sprintf("%s: pre-push-red runs %s, which a red/ push leaves to CI", taskfileFile, m))
-		case !slices.Contains(full, m):
-			bad = append(bad, fmt.Sprintf("%s: pre-push-red runs %s, which pre-push does not: the red tier is pre-push less the two Go members, no more", taskfileFile, m))
-		}
-		seen[m] = true
+	// The push tier reads gate/leaks-plugins.toml through leak alone, so the flag that names it is held here.
+	if b, err := block(taskfile, "  leak:"); err != nil || !strings.Contains(strings.Join(b, "\n"), leakFirstConfig) {
+		bad = append(bad, taskfileFile+": leak does not read gate/leaks-plugins.toml")
 	}
-	for _, m := range full {
-		if !slices.Contains(goMembers, m) && !seen[m] {
-			bad = append(bad, fmt.Sprintf("%s: pre-push-red drops %s: it drops %s alone, and every leak and form member holds on a red/ push", taskfileFile, m, strings.Join(goMembers, " and ")))
+	return bad
+}
+
+// hostedProblems holds test.yml's text to an entry of extra-checks for every hosted member.
+func hostedProblems(workflow string) []string {
+	var bad []string
+	for _, m := range hostedMembers {
+		if !strings.Contains(workflow, `{"task": "`+m+`", `) {
+			bad = append(bad, fmt.Sprintf("%s: extra-checks has no job for %s, so no run holds it", testWorkflow, m))
 		}
 	}
 	return bad
@@ -249,25 +256,30 @@ func holdsWithPlants(t *testing.T, rel string, check func(string) []string, plan
 	}
 }
 
-// TestTheRedTierIsThePushTierLessTheGoMembers holds Taskfile.yml's pre-push-red to pre-push less
-// go-tests and go-tests-alone, exactly. Each plant is red: a leak or form member dropped, a Go member
-// or a member pre-push lacks added, a member twice, pre-push without a Go member, and no red tier.
-func TestTheRedTierIsThePushTierLessTheGoMembers(t *testing.T) {
+// TestThePushTierReadsAndNothingElse holds Taskfile.yml's tiers. Each plant is red: a read dropped from
+// the push, a member added to it, a form member dropped, and landing without one of its reads.
+func TestThePushTierReadsAndNothingElse(t *testing.T) {
 	t.Parallel()
+	const pushTier = "  pre-push:\n    desc: What a push must pass - the reading of secrets, listed names and private text over the pushed commits\n    deps: [secrets-push, leak]"
 	holdsWithPlants(t, taskfileFile, tierProblems, map[string]redPlant{
-		"secrets dropped":                 {"go-work-exact, secrets, secrets-staged", "go-work-exact, secrets-staged", "pre-push-red drops secrets"},
-		"pins dropped":                    {"[pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets", "[no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets", "pre-push-red drops pins"},
-		"go-tests added":                  {"go-work-exact, secrets,", "go-work-exact, go-tests, secrets,", "pre-push-red runs go-tests, which a red/ push leaves to CI"},
-		"a member pre-push lacks":         {"go-work-exact, secrets,", "go-work-exact, names, secrets,", "pre-push-red runs names, which pre-push does not"},
-		"a member twice":                  {"go-work-exact, secrets,", "go-work-exact, secrets, secrets,", "pre-push-red names secrets twice"},
-		"pre-push without go-tests-alone": {"go-tests, go-tests-alone, secrets", "go-tests, secrets", "pre-push does not run go-tests-alone"},
-		"plugins in the push tier":        {"go-work-exact, go-tests,", "go-work-exact, plugins, go-tests,", "pre-push runs plugins, which CI runs"},
-		"plugins-red in the push tier":    {"go-work-exact, go-tests,", "go-work-exact, plugins-red, go-tests,", "pre-push runs plugins-red, which CI runs"},
-		"plugins-plants in the push tier": {"go-work-exact, go-tests,", "go-work-exact, plugins-plants, go-tests,", "pre-push runs plugins-plants, which CI runs"},
-		"plugins in the red tier":         {"go-work-exact, secrets,", "go-work-exact, plugins, secrets,", "pre-push-red runs plugins, which pre-push does not"},
-		"plugins-red in the red tier":     {"go-work-exact, secrets,", "go-work-exact, plugins-red, secrets,", "pre-push-red runs plugins-red, which pre-push does not"},
-		"plugins-plants in the red tier":  {"go-work-exact, secrets,", "go-work-exact, plugins-plants, secrets,", "pre-push-red runs plugins-plants, which pre-push does not"},
-		"no red tier":                     {"  pre-push-red:", "  pre-push-light:", `task pre-push-red: no line "  pre-push-red:"`},
+		"secrets dropped":        {pushTier, "  pre-push:\n    desc: What a push must pass - the reading of secrets, listed names and private text over the pushed commits\n    deps: [leak]", "pre-push does not run secrets-push"},
+		"leak dropped":           {pushTier, "  pre-push:\n    desc: What a push must pass - the reading of secrets, listed names and private text over the pushed commits\n    deps: [secrets-push]", "pre-push does not run leak"},
+		"go-tests in the push":   {pushTier, "  pre-push:\n    desc: What a push must pass - the reading of secrets, listed names and private text over the pushed commits\n    deps: [secrets-push, leak, go-tests]", "pre-push runs go-tests"},
+		"the red tier gone":      {"  pre-push-red:\n", "  pre-push-light:\n", "task pre-push-red:"},
+		"a form member dropped":  {"go-work-exact, secrets-plants", "secrets-plants", "forms does not run go-work-exact"},
+		"landing without a read": {" pre-push secrets-staged wasm-read", " pre-push secrets-staged", "landing does not run"},
+		"leak without a config":  {" --secrets-config gate/leaks-plugins.toml --max", " --max", "leak does not read"},
+		"no push tier":           {"  pre-push:\n", "  pre-push-light:\n", "task pre-push:"},
+	})
+}
+
+// TestEveryMemberOffThePushHasAHostedJob holds test.yml's extra-checks.
+func TestEveryMemberOffThePushHasAHostedJob(t *testing.T) {
+	t.Parallel()
+	holdsWithPlants(t, testWorkflow, hostedProblems, map[string]redPlant{
+		"no go tests":       {`{"task": "go-tests", `, `{"task": "go-test", `, "no job for go-tests,"},
+		"no form members":   {`{"task": "hosted-forms", `, `{"task": "forms", `, "no job for hosted-forms"},
+		"no release plants": {`{"task": "release-plants", `, `{"task": "release-plan", `, "no job for release-plants"},
 	})
 }
 

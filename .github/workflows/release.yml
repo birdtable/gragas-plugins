@@ -8,6 +8,8 @@
 # for, then the annotated tags and their RELEASES lines) with a token that reads, then pushes the tags
 # together and atomically, and opens a pull request that lands the RELEASES lines; after the push it runs
 # task release-verify (each tag rebuilt from the tag origin holds) and task ledger, with a token that reads.
+# The release-verdict job always runs and is red when either job is red, cancelled or skipped: a dispatch off main, or
+# one with no proof, tags nothing and never ends green.
 name: release
 on:
   workflow_dispatch:
@@ -43,6 +45,9 @@ jobs:
       # The modules are those go.work uses (birdtable/ci go-release-proof modules-from).
       modules-from: go.work
       workflow-paths: '[".github/workflows/test.yml"]'
+      # A push to main tests nothing: the drain's run tested the tree main now has. The proof takes such a run only
+      # when it is green and holds the proof of this very tree.
+      batch-branch: drain-*
       os-proof: report
       api: false
       build-targets: '[]'
@@ -53,7 +58,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: birdtable/ci/.github/workflows/tag-push.yml@3cd7d4de6010d354fd7f66ea5e2df14bec7444fb # main
+    uses: birdtable/ci/.github/workflows/tag-push.yml@main
     with:
       tasks: |
         release-tags
@@ -67,3 +72,13 @@ jobs:
       verify-tasks: |
         release-verify
         ledger
+  # A skipped tags job released nothing, so the run is red. No job may be skipped here: the needs are all it reads.
+  release-verdict:
+    if: always()
+    needs: [proof, tags]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: birdtable/ci/actions/verdict@main
+        with:
+          needs: ${{ toJSON(needs) }}

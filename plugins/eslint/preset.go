@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -15,11 +16,12 @@ import (
 // `files` would apply to every file ESLint meets, so each carries it.
 const flatFiles = "**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"
 
-// parsers are the config objects that let ESLint read the files the preset names: typescript-eslint's parser for
-// TypeScript, and JSX syntax for jsx and tsx. The parser is of the package the registry holds, which the install line
+// parsers are the config objects that let ESLint read the files the preset names: typescript-eslint's parser for every
+// one of them, as typescript-eslint's own base config sets it (its rules ask for the parser's services, and die on a
+// JavaScript file read by another parser), and JSX syntax for jsx and tsx. The parser is of the package the registry holds, which the install line
 // names with typescript.
 var parsers = []string{
-	"  {\n    \"files\": [\n      \"**/*.{ts,mts,cts,tsx}\"\n    ],\n    \"languageOptions\": {\n      \"parser\": tseslint.parser\n    }\n  }",
+	"  {\n    \"files\": [\n      \"" + flatFiles + "\"\n    ],\n    \"languageOptions\": {\n      \"parser\": tseslint.parser\n    }\n  }",
 	"  {\n    \"files\": [\n      \"**/*.{jsx,tsx}\"\n    ],\n    \"languageOptions\": {\n      \"parserOptions\": {\n        \"ecmaFeatures\": {\n          \"jsx\": true\n        }\n      }\n    }\n  }",
 }
 
@@ -50,6 +52,9 @@ var registry = map[string]registered{
 	"react-hooks":                                  {ident: "reactHooks", pkg: "eslint-plugin-react-hooks", ref: "reactHooks"},
 	"react-you-might-not-need-an-effect":           {ident: "reactEffect", pkg: "eslint-plugin-react-you-might-not-need-an-effect", ref: "reactEffect"},
 	"zod":                                          {ident: "zod", pkg: "eslint-plugin-zod", ref: "zod"},
+	"vitest":                                       {ident: "vitest", pkg: scopeMark + "vitest/eslint-plugin", ref: "vitest"},
+	"check-file":                                   {ident: "checkFile", pkg: "eslint-plugin-check-file", ref: "checkFile"},
+	"i18next":                                      {ident: "i18next", pkg: "eslint-plugin-i18next", ref: "i18next"},
 }
 
 // Preset writes the flat config array. The SDK's declarative writer decides every rule's severity and options (the
@@ -118,7 +123,8 @@ func reshape(text string, entries []wire.PresetEntry) (string, error) {
 		return "", plugin.Bugf("preset: the declarative preset is not the object this plugin reshapes: %v", err)
 	}
 	groups := map[string][]string{} // the prefix ("" for core ESLint) to its rule keys
-	var typed []string              // the rules that need types, which stand on TypeScript files alone
+	typed := map[string][]string{}  // the same, of the rules that need types, which stand on TypeScript files alone
+	alone := map[string][]string{}  // the same, of the rules that stand on TypeScript files alone and need no types
 	var settings []string
 	if written, ok := doc.Rules[directivesKey]; ok {
 		object, err := directivesObject(written)
@@ -142,7 +148,11 @@ func reshape(text string, entries []wire.PresetEntry) (string, error) {
 			return "", plugin.Bugf("preset: %v", err)
 		}
 		if needs {
-			typed = append(typed, key)
+			typed[prefix] = append(typed[prefix], key)
+			continue
+		}
+		if typeScriptAlone(key) {
+			alone[prefix] = append(alone[prefix], key)
 			continue
 		}
 		groups[prefix] = append(groups[prefix], key)
@@ -155,7 +165,7 @@ func reshape(text string, entries []wire.PresetEntry) (string, error) {
 
 	var imports []string
 	var objects []string
-	if len(settings)+len(prefixes)+len(typed) > 0 {
+	if len(settings)+len(prefixes)+len(alone)+len(typed) > 0 {
 		ts := registry[scopeMark+"typescript-eslint"]
 		imports = append(imports, "import "+ts.ident+" from "+quote(ts.pkg)+";\n")
 		objects = append(slices.Clone(parsers), settings...)
@@ -192,8 +202,13 @@ func reshape(text string, entries []wire.PresetEntry) (string, error) {
 			return "", err
 		}
 	}
-	if len(typed) > 0 {
-		if err := object(typedGlob, scopeMark+"typescript-eslint", projectService, typed); err != nil {
+	for _, p := range slices.Sorted(maps.Keys(alone)) {
+		if err := object(typedGlob, p, "", alone[p]); err != nil {
+			return "", err
+		}
+	}
+	for _, p := range slices.Sorted(maps.Keys(typed)) {
+		if err := object(typedGlob, p, projectService, typed[p]); err != nil {
 			return "", err
 		}
 	}

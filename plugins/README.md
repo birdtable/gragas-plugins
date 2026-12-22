@@ -24,6 +24,13 @@ for all of them. A plugin is found by its folder: `gate/workflows` holds the lis
 to every `plugins/<tool>` that holds a `go.mod`, and names a folder a list lacks; the installs test takes each version
 folder with a `plugin.yaml`; and `TestEveryPluginHasOneReadme` refuses a plugin folder with no `README.md`.
 
+## Two fields named `config_loads_code`
+
+The manifest has one and some `adapter.yaml` files have one, and neither stands for the other. The manifest's says
+whether a config the plugin hands to its tool can load code at all, and gragas sets by it the level that config is read
+at; left out, it reads as true. The adapter's is about linters alone: whether the tool loads linters its config names,
+so whether a JSON or YAML config is checked for a custom one before the tool reads it.
+
 ## What each plugin answers
 
 Each manifest answers how its tool is wired in, and `answers_test.go` of each plugin holds the answer by name.
