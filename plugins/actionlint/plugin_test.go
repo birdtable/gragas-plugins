@@ -125,3 +125,24 @@ func TestShownSettings(t *testing.T) {
 		}
 	}
 }
+
+// TestTheConfigByItsBaseName: gragas hands a plugin a project's config by its base name, so a plan names that file
+// and the entries read it.
+func TestTheConfigByItsBaseName(t *testing.T) {
+	for _, name := range []string{"actionlint.yaml", "actionlint.yml"} {
+		cfg := []wire.Config{{Path: name, Data: &wire.Bytes{Data: []byte("paths:\n  '**':\n    ignore: [unknown]\n")}}}
+		g := wire.Gathered{Scratch: "/s", Config: cfg, Have: ran(0, "")}
+		plan, err := Actionlint{}.Plan(wire.PlanRequest{Gathered: wire.Gathered{Scratch: "/s", Config: cfg}, For: wire.ForConfig, Target: "source"})
+		if err != nil {
+			t.Errorf("%s: plan: %v", name, err)
+		} else if argv := plan.Steps[0].Run.Argv; !slices.Contains(argv, "{scratch}/"+name) {
+			t.Errorf("%s: plan does not name it: %v", name, argv)
+		}
+		got, err := Actionlint{}.Entries(wire.EntriesRequest{Gathered: g, Target: "source"})
+		if err != nil {
+			t.Errorf("%s: entries: %v", name, err)
+		} else if string(got.Entries[0].Value) != `{"ignore":["**: unknown"]}` {
+			t.Errorf("%s: entries show %s", name, got.Entries[0].Value)
+		}
+	}
+}

@@ -5,3 +5,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: echo "${{ github.no_such_property }}"
+      - run: echo "${{ github.ignored_by_config }}"
