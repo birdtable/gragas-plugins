@@ -23,6 +23,10 @@ winning a value. The rulebook's lists hold their entries whatever the project wr
 - A `linters.disable` of an enabled linter, a `deny` or `forbid` row written again with other content, and another
   `allow`, `files` or `list-mode` on a depguard rule of the preset are refused, naming what would be lost.
 
+The preset always sets `severity.default` to `error` (`severity.go`), which golangci-lint needs beside `severity.rules`.
+The merge refuses another default, a `severity` that is no mapping, and a row of the project's that names no linter or
+one the rulebook has on, since the first row that matches wins.
+
 Beside its lists, the merge refuses what would switch off or hide what the rulebook holds (see Entries); what else a
 project adds is taken.
 

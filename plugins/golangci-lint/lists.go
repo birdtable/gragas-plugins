@@ -37,6 +37,7 @@ func joinLists(preset, theirs, merged *yaml.Node) lists {
 		}
 	}
 	l.walk(preset, theirs, merged, nil)
+	l.severity(preset, theirs)
 	return l
 }
 

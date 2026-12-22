@@ -12,7 +12,7 @@ import (
 const listPreset = `{"version":"2","linters":{"enable":["depguard","errcheck"],"settings":{
 "depguard":{"rules":{"main":{"deny":[{"pkg":"io/ioutil","desc":"deprecated"}]}}},
 "forbidigo":{"forbid":[{"pattern":"^print$","msg":"log it"}]}}},
-"severity":{"rules":[{"linters":["errcheck"],"severity":"warning"}]}}`
+"severity":{"default":"error","rules":[{"linters":["errcheck"],"severity":"warning"}]}}`
 
 // listAt is the list at keys of the merge of project into listPreset, as compact JSON.
 func listAt(t *testing.T, project string, keys ...string) string {

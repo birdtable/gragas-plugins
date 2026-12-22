@@ -3,7 +3,7 @@
     "files": [
       {
         "path": "golangci.json",
-        "text": "{\n  \"version\": \"2\",\n  \"linters\": {\n    \"enable\": [\n      \"errcheck\",\n      \"gocritic\"\n    ]\n  },\n  \"issues\": {\n    \"max-issues-per-linter\": 0,\n    \"max-same-issues\": 0,\n    \"uniq-by-line\": false\n  },\n  \"run\": {\n    \"relative-path-mode\": \"gomod\"\n  }\n}\n"
+        "text": "{\n  \"version\": \"2\",\n  \"linters\": {\n    \"enable\": [\n      \"errcheck\",\n      \"gocritic\"\n    ]\n  },\n  \"severity\": {\n    \"default\": \"error\"\n  },\n  \"issues\": {\n    \"max-issues-per-linter\": 0,\n    \"max-same-issues\": 0,\n    \"uniq-by-line\": false\n  },\n  \"run\": {\n    \"relative-path-mode\": \"gomod\"\n  }\n}\n"
       }
     ]
   }

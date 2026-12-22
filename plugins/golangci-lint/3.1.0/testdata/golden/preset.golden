@@ -15,7 +15,8 @@
         ],
         "severity": "warning"
       }
-    ]
+    ],
+    "default": "error"
   },
   "issues": {
     "max-issues-per-linter": 0,

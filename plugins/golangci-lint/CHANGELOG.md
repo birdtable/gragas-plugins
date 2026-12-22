@@ -28,6 +28,14 @@ the preset's whole.
 - The placed file sets `run.relative-path-mode` to `gomod`, so a path in it is read from the module's root. A
   `project.json` that sets another mode is refused.
 
+**Severity**
+
+- The placed file always sets `severity.default` to `error`. golangci-lint refuses a file with `severity.rules` and no
+  default, so it refuses the file 3.0.0 writes once a rule is a warning. A linter that sets a level of its own, as
+  `revive` does, is reported at `error` where the rulebook binds it as one.
+- The merge refuses another `severity.default` in `project.json`, a `severity` that is no mapping, and a severity row
+  that names no linter or one the rulebook has on, unless the rulebook's file holds that row.
+
 **Known limit**
 
 - One answer covers all the folders of a read, so the whole answer is "did not run" where one named file is not

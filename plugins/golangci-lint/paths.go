@@ -37,11 +37,11 @@ func movesPaths(n *yaml.Node, at string) bool {
 	return false
 }
 
-// withFixedKeys is the preset's file with pathModeKey and the report caps written into it: a run of the placed file shows
+// withFixedKeys is the preset's file with severity.default (severity.go), pathModeKey and the report caps written into it: a run of the placed file shows
 // every finding, where the tool's defaults keep 50 of a linter, 3 alike and one a line. The adapter's fixed lines hold a
-// key at the top of the file alone, and these are below run and issues.
+// key at the top of the file alone, and these are below severity, run and issues.
 func withFixedKeys(preset string) (string, error) {
-	merged, err := declarative.Merge([]byte(preset), []byte(`{"issues":{"max-issues-per-linter":0,"max-same-issues":0,"uniq-by-line":false},"run":{"relative-path-mode":"`+pathMode+`"}}`), nil)
+	merged, err := declarative.Merge([]byte(preset), []byte(`{"severity":{"default":"`+defaultSeverity+`"},"issues":{"max-issues-per-linter":0,"max-same-issues":0,"uniq-by-line":false},"run":{"relative-path-mode":"`+pathMode+`"}}`), nil)
 	if err != nil {
 		return "", err
 	}
