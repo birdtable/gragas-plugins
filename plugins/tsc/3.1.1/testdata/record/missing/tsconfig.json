@@ -1,0 +1,5 @@
+// The base named here is not there.
+{
+  "extends": "./base.json",
+  "include": ["src"],
+}
