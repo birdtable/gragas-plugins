@@ -84,3 +84,19 @@ func TestTheConfigReadReportsTheDisableDirectivesSetting(t *testing.T) {
 	}
 	t.Fatalf("the printed setting is not read: %s", out)
 }
+
+// TestAValueThatWouldBeDroppedIsRefusedByName: the preset writes value and severity at one place, so a value that is
+// not the severity's own number would be lost without a word. It is refused, naming the rule; the number is passed.
+func TestAValueThatWouldBeDroppedIsRefusedByName(t *testing.T) {
+	for _, value := range []string{`"always"`, `["in-try-catch"]`, `{"a":1}`, `1`} {
+		out := string(answer(t, presetRequest(entry("eqeqeq", "error", `,"value":`+value))))
+		if !strings.Contains(out, `"code":"refused"`) || !strings.Contains(out, "eqeqeq") || !strings.Contains(out, `"path":"/entries/0/value"`) {
+			t.Errorf("value %s: %s, want it refused by name", value, out)
+		}
+	}
+	for severity, value := range map[string]string{"error": `2`, "warning": `1`} {
+		if text := presetOf(t, presetRequest(entry("no-var", severity, `,"value":`+value))); !strings.Contains(text, `"no-var"`) {
+			t.Errorf("%s with value %s is not written:\n%s", severity, value, text)
+		}
+	}
+}

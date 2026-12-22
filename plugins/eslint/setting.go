@@ -23,9 +23,13 @@ var noRule = []string{
 }
 
 // refuseNoPlace refuses, by name, an entry the preset has no place for: a key with a dot that is not the setting, the
-// name of a config object's member, and options on the setting, which takes a severity alone.
+// name of a config object's member, options on the setting, which takes a severity alone, and a value that would be
+// lost: adapter.yaml places value and severity both at /0, so only the severity's own number may stand in value.
 func refuseNoPlace(entries []wire.PresetEntry) error {
 	for i, e := range entries {
+		if v := string(e.Value); v != "" && v != "null" && v != severityNumber(e) {
+			return plugin.Refusedf(fmt.Sprintf("/entries/%d/value", i), "the value %s of %s is not written by this plugin: it takes options that are an object, and no list or plain value", v, e.Key)
+		}
 		switch {
 		case e.Key == directivesKey:
 			if len(e.Options) > 0 {
@@ -36,6 +40,18 @@ func refuseNoPlace(entries []wire.PresetEntry) error {
 		}
 	}
 	return nil
+}
+
+// severityNumber is the number ESLint prints for the entry's severity, which a read of a config reports as its value.
+func severityNumber(e wire.PresetEntry) string {
+	switch {
+	case e.Off:
+		return "0"
+	case e.Severity == wire.SeverityWarning:
+		return "1"
+	default:
+		return "2"
+	}
 }
 
 // directivesObject is the config object that holds the setting, from what the declarative writer made of its entry:

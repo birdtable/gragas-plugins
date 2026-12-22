@@ -15,6 +15,14 @@ import (
 // `files` would apply to every file ESLint meets, so each carries it.
 const flatFiles = "**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"
 
+// parsers are the config objects that let ESLint read the files the preset names: typescript-eslint's parser for
+// TypeScript, and JSX syntax for jsx and tsx. The parser is of the package the registry holds, which the install line
+// names with typescript.
+var parsers = []string{
+	"  {\n    \"files\": [\n      \"**/*.{ts,mts,cts,tsx}\"\n    ],\n    \"languageOptions\": {\n      \"parser\": tseslint.parser\n    }\n  }",
+	"  {\n    \"files\": [\n      \"**/*.{jsx,tsx}\"\n    ],\n    \"languageOptions\": {\n      \"parserOptions\": {\n        \"ecmaFeatures\": {\n          \"jsx\": true\n        }\n      }\n    }\n  }",
+}
+
 // registered is a rule plugin the preset can register: the key prefix its rules carry, the package the project
 // imports it from, and the expression that is the plugin object. Each package has a row in plugins/installs.yaml,
 // and the manifest's install line names it at that row's version. A rule of a plugin that is not here is refused,
@@ -132,7 +140,12 @@ func reshape(text string, entries []wire.PresetEntry) (string, error) {
 	slices.Sort(prefixes) // core ("") first, then each plugin by prefix
 
 	var imports []string
-	objects := settings
+	var objects []string
+	if len(settings)+len(prefixes) > 0 {
+		ts := registry[scopeMark+"typescript-eslint"]
+		imports = append(imports, "import "+ts.ident+" from "+quote(ts.pkg)+";\n")
+		objects = append(slices.Clone(parsers), settings...)
+	}
 	for _, p := range prefixes {
 		keys := groups[p]
 		slices.Sort(keys)
@@ -140,7 +153,9 @@ func reshape(text string, entries []wire.PresetEntry) (string, error) {
 		o.WriteString("  {\n    \"files\": [\n      " + quote(flatFiles) + "\n    ],\n")
 		if p != "" {
 			r := registry[p]
-			imports = append(imports, "import "+r.ident+" from "+quote(r.pkg)+";\n")
+			if line := "import " + r.ident + " from " + quote(r.pkg) + ";\n"; !slices.Contains(imports, line) {
+				imports = append(imports, line)
+			}
 			o.WriteString("    \"plugins\": {\n      " + quote(p) + ": " + r.ref + "\n    },\n")
 		}
 		o.WriteString("    \"rules\": {\n")

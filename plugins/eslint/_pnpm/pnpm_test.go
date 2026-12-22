@@ -97,6 +97,12 @@ func TestPresetRunsUnderPnpmIsolated(t *testing.T) {
 	if code, out := pnpm(t, project, home, "exec", "eslint", "--max-warnings", "0", "bad.ts"); code != 1 || !strings.Contains(out, "@typescript-eslint/no-array-constructor") {
 		t.Fatalf("eslint on the bad TypeScript file exited %d, and wants 1 with the rule named:\n%s", code, out)
 	}
+	// A core rule on a TypeScript and a TSX file, parsed by what the preset sets.
+	for _, f := range []string{"var.ts", "var.tsx"} {
+		if code, out := pnpm(t, project, home, "exec", "eslint", "--max-warnings", "0", f); code != 1 || !strings.Contains(out, "no-var") || strings.Contains(out, "Parsing error") {
+			t.Fatalf("eslint on %s exited %d, and wants 1 with no-var named:\n%s", f, code, out)
+		}
+	}
 	control := regexp.MustCompile(`(?s)    "plugins": \{.*?\n    \},\n`).ReplaceAllString(preset, "")
 	if control == preset {
 		t.Fatal("the control changed nothing")

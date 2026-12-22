@@ -127,3 +127,19 @@ func TestEveryRegisteredPluginHasAnInstallRow(t *testing.T) {
 		}
 	}
 }
+
+// TestThePresetSetsTheParsers: a preset with core rules alone parses TypeScript and JSX, so a .ts file and a .tsx file
+// are linted and not refused as syntax: typescript-eslint's parser on the TypeScript files, and ecmaFeatures.jsx on jsx
+// and tsx.
+func TestThePresetSetsTheParsers(t *testing.T) {
+	text := presetOf(t, presetRequest(entry("no-var", "error", "")))
+	for _, want := range []string{
+		"\nimport tseslint from \"typescript-eslint\";\n",
+		"  {\n    \"files\": [\n      \"**/*.{ts,mts,cts,tsx}\"\n    ],\n    \"languageOptions\": {\n      \"parser\": tseslint.parser\n    }\n  }",
+		"  {\n    \"files\": [\n      \"**/*.{jsx,tsx}\"\n    ],\n    \"languageOptions\": {\n      \"parserOptions\": {\n        \"ecmaFeatures\": {\n          \"jsx\": true\n        }\n      }\n    }\n  }",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the preset lacks %q:\n%s", want, text)
+		}
+	}
+}

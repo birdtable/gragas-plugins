@@ -38,8 +38,10 @@ Any other key with a dot, and the name of a config object's member (`ignores`, `
 `allowDefaultProject` and the like), is refused by name. These name the project's own folders, so they stay in the
 project's `eslint.config.js`.
 
-A rule's options are written as they are, nested objects included. Options that are not an object (a list, a plain
-string) are refused.
+A rule's options are written as they are, nested objects included. Options that are a list or a plain string (the
+`"always"` of `eqeqeq`, the lists of `naming-convention`) are not written yet: the plugin refuses them by name,
+in `options` and in `value` alike. A `value` that is the severity's own number (2 for `error`), which a read of a
+config reports, is taken as the severity.
 
 ## What a project writes
 
@@ -51,15 +53,8 @@ import preset from "./gragas.eslint.config.js";
 export default [...preset /* , the project's own objects */];
 ```
 
-The preset names `.ts` files in `files` but sets no parser, so a project that lints TypeScript adds the parser for those
-files after the preset, and `typescript-eslint` is already its dependency:
-
-```js
-import tseslint from "typescript-eslint";
-import preset from "./gragas.eslint.config.js";
-
-export default [...preset, { files: ["**/*.ts"], languageOptions: { parser: tseslint.parser } }];
-```
+The preset sets typescript-eslint's parser on `ts`, `mts`, `cts` and `tsx` files and `ecmaFeatures.jsx` on `jsx` and
+`tsx`, so a project adds no parser of its own.
 
 A rule that needs type information (`no-floating-promises` is one) also needs the project's `projectService` setting,
 which is the install and extends change's, not this preset's.
