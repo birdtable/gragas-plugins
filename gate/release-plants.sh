@@ -3,8 +3,8 @@
 # with a bare origin of its own, both in a temporary folder. Nothing is pushed to this repository's origin,
 # and no ref of this clone changes.
 #
-# The throwaway tree holds this tree's gate scripts and pins, and the clean control's plugin
-# (gate/testdata/plugins/clean-control) as plugins/fixture/. First the control: plan on main, an annotated
+# The throwaway tree holds this tree's gate scripts and pins, and the release's control plugin
+# (gate/testdata/release-control, on which gragas plugin test ends with 0) as plugins/fixture/. First the control: plan on main, an annotated
 # tag with the line plan prints, and tagged, which must rebuild the bundle twice to that digest and copy it
 # out. Then each plant, which must be red with its own line:
 #   - plan-tagged and plan-origin-tagged: plan of a tag that exists here, or only on origin;
@@ -22,6 +22,8 @@
 #   - renamed: the tag object under the ref names another tag;
 #   - stale-wasm: the tree carries a plugin.wasm that is not the pinned build;
 #   - no-wasm: the tree carries no plugin.wasm at all;
+#   - not-run: the pinned gragas ends plugin test with 4, no check failed and some not run (the manifest's version range
+#     holds no version it can name, so C14 to C16 send no probe): the refusal names them, and no bundle is copied out;
 #   - the ledger: with a release landed in RELEASES, a tag deleted and made again on another
 #     commit is red at tagged, at plan and in gate/ledger.sh; a ledger line edited to match it, and a change
 #     to the released folder, are red in gate/ledger.sh; the ledger of the control passes.
@@ -59,7 +61,7 @@ git init -q "$tmp/work"
 w="$tmp/work"
 mkdir -p "$w/gate" "$w/plugins/fixture/0.0.1"
 for f in build-wasm.sh export.sh ledger.sh pins.conf read-pins.sh release.sh; do cp "$here/gate/$f" "$w/gate/$f"; done
-c="$here/gate/testdata/plugins/clean-control/plugins/fixture"
+c="$here/gate/testdata/release-control"
 cp -R "$c/0.0.1/." "$w/plugins/fixture/0.0.1/"
 cp "$c/go.mod.txt" "$w/plugins/fixture/go.mod"
 cp "$c/go.sum.txt" "$w/plugins/fixture/go.sum"
@@ -234,6 +236,30 @@ tag fixture/v0.0.6 HEAD "fixture 0.0.6
 $line"
 run no-wasm "carries no plugins/fixture/0.0.6/plugin.wasm" tagged fixture/v0.0.6
 untag fixture/v0.0.6
+
+# not-run: a folder of 0.0.7 whose version range, >10.13.1 <10.13.2, holds no version gragas can name, so C14 to C16 are
+# not run, no check fails, and plugin test ends with 4. The digest is read from the refusal of a tag that records the
+# control's, so the second tag is right in all but the checks that did not run.
+mkdir plugins/fixture/0.0.7 && cp -R plugins/fixture/0.0.1/. plugins/fixture/0.0.7/
+sed -e 's/^  "version": "0\.0\.1",$/  "version": "0.0.7",/' -e 's/">=10\.13\.0 <11\.0\.0"/">10.13.1 <10.13.2"/' plugins/fixture/0.0.1/manifest.json > plugins/fixture/0.0.7/manifest.json
+[ "$(grep -c '">10.13.1 <10.13.2"' plugins/fixture/0.0.7/manifest.json)" = 2 ] || fail "not-run: the range of 0.0.7 was not set in both places of its manifest"
+git add -A && git commit -q -m "a folder of 0.0.7 whose range names no version" && git push -q origin main
+tag fixture/v0.0.7 HEAD "fixture 0.0.7
+
+$line"
+run not-run-digest "and the tag records ${line#bundle: }" tagged fixture/v0.0.7
+sum7="$(printf '%s\n' "$out" | sed -n 's/^release: the bundle rebuilt from fixture\/v0\.0\.7 is \(sha256:[0-9a-f]*\), and .*/\1/p')"
+[ -n "$sum7" ] || { echo "$out" >&2; fail "not-run: the digest of 0.0.7 could not be read"; }
+untag fixture/v0.0.7
+tag fixture/v0.0.7 HEAD "fixture 0.0.7
+
+bundle: $sum7"
+run not-run "gragas plugin test is not ready on plugins/fixture/0.0.7 (exit 4)" tagged fixture/v0.0.7 "$tmp/not-run"
+for n in 14 15 16; do
+  printf '%s\n' "$out" | grep -q -E "C$n +not run" || { echo "$out" >&2; fail "not-run: the refusal does not name C$n as not run"; }
+done
+[ ! -e "$tmp/not-run" ] || fail "not-run: the release was refused, and its bundle was copied out"
+untag fixture/v0.0.7
 
 # The ledger. A release of 0.0.5 is planned, tagged, released, and its line landed on main;
 # the ledger member passes. Then a tag of the name made again on another commit is red at tagged, at plan

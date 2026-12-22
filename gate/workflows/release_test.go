@@ -33,6 +33,14 @@ const (
 // The tags job runs on main, once the proof says proved, and on nothing else.
 var releaseConditions = conditions("github.ref == 'refs/heads/main' && needs.proof.outputs.proved == 'true'")
 
+// drainBranches is the one glob of a pull request's branch whose run may prove a tree: a drain's, which tests the
+// whole tree. test.yml's call names the tree by it, and release.yml's proof finds the run by it. The proof still
+// takes such a run only when it is green and holds the proof of the very tree that is released.
+const drainBranches = "drain-*"
+
+// releaseVerdict is birdtable/ci's action that is red when a job it needs is red, cancelled or skipped.
+const releaseVerdict = "birdtable/ci/actions/verdict@"
+
 // The settings of go-release-proof.yml that release.yml may pass. tag-sha is not among them: the commit proved
 // is the one the run is dispatched at, never one a person names.
 var releaseProofSettings = []string{"api", "batch-branch", "build-targets", "modules", "modules-from", "os", "os-proof", "os-proof-paths", "pages", "proof-sources", "workflow-paths"}
@@ -69,10 +77,12 @@ func wholeTreeCallers(t *testing.T) []string {
 // TestTheReleaseWorkflowTagsOnlyWhatPlanPassed holds the release workflow to its comment: a person
 // dispatches it on main alone; the proof job calls go-release-proof.yml at @main, reading only actions and
 // contents, over test.yml's whole-tree runs, with Windows and macOS reported and never a condition; the
-// tags job runs only on main once the proof says proved, calls tag-push.yml pinned by a full commit, with the
+// tags job runs only on main once the proof says proved, calls tag-push.yml at @main, with the
 // release-tags task alone, RELEASES as its one record, no source of a person's naming and no step of its own.
 // The Taskfile's release-tags runs gate/release-tags.sh and nothing else, the PLUGIN input reaches it as task-vars from the dispatch input alone, and that script runs release.sh plan
-// for every tag before it makes the first, pushes nothing and holds no token. Each plant breaks one of those and
+// for every tag before it makes the first, pushes nothing and holds no token. A drain's run is the proof the
+// release looks for, since a push to main tests nothing; the verdict job is red when the tags job was skipped, so
+// a run that tagged nothing never ends green. Each plant breaks one of those and
 // must be judged unsound. Plants change the parsed workflow, so they hold whatever the file's layout.
 func TestTheReleaseWorkflowTagsOnlyWhatPlanPassed(t *testing.T) {
 	t.Parallel()
@@ -99,8 +109,39 @@ func TestTheReleaseWorkflowTagsOnlyWhatPlanPassed(t *testing.T) {
 		{"the proof job's token gains another permission", func(t *testing.T, w *callerWorkflow) {
 			job(t, w, "proof").Permissions["id-token"] = "write"
 		}},
+		{"no drain's run proves", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "proof").With, "batch-branch") }},
+		{"every pull request's run proves", proofWith("batch-branch", "*")},
+		{"another branch's run proves", proofWith("batch-branch", "drain*")},
+		{"no verdict", func(t *testing.T, w *callerWorkflow) { delete(w.Jobs, "verdict") }},
+		{"the verdict skipped with the tags", func(t *testing.T, w *callerWorkflow) { job(t, w, "verdict").If = "" }},
+		{"the verdict on main alone", func(t *testing.T, w *callerWorkflow) {
+			job(t, w, "verdict").If = "always() && github.ref == 'refs/heads/main'"
+		}},
+		{"the verdict does not read the tags", func(t *testing.T, w *callerWorkflow) { job(t, w, "verdict").Needs = "proof" }},
+		{"the verdict's red ignored", func(t *testing.T, w *callerWorkflow) { job(t, w, "verdict").COE = true }},
+		{"the verdict lets the tags be skipped", func(t *testing.T, w *callerWorkflow) {
+			job(t, w, "verdict").Steps[0].With["may-skip"] = `["tags"]`
+		}},
+		{"the verdict told the skip was meant", func(t *testing.T, w *callerWorkflow) {
+			job(t, w, "verdict").Steps[0].With["call-skipped"] = true
+		}},
+		{"the verdict reads another list", func(t *testing.T, w *callerWorkflow) {
+			job(t, w, "verdict").Steps[0].With["needs"] = "{}"
+		}},
+		{"the verdict's step skipped by an if", func(t *testing.T, w *callerWorkflow) {
+			job(t, w, "verdict").Steps[0].If = "success()"
+		}},
+		{"the verdict's step passes whatever", func(t *testing.T, w *callerWorkflow) {
+			job(t, w, "verdict").Steps[0].COE = true
+		}},
+		{"another action judges", func(t *testing.T, w *callerWorkflow) {
+			job(t, w, "verdict").Steps[0].Uses = "birdtable/ci/actions/nightly-report@8d904117d48a494267015dec96ef792ecc9946b6"
+		}},
+		{"the verdict's token writes", func(t *testing.T, w *callerWorkflow) {
+			job(t, w, "verdict").Permissions = map[string]string{"contents": "write"}
+		}},
 		{"no proof job", func(t *testing.T, w *callerWorkflow) { delete(w.Jobs, "proof") }},
-		{"a third job", func(t *testing.T, w *callerWorkflow) { w.Jobs["extra"] = &callerJob{} }},
+		{"a job more", func(t *testing.T, w *callerWorkflow) { w.Jobs["extra"] = &callerJob{} }},
 		{"the proof by another branch", func(t *testing.T, w *callerWorkflow) { job(t, w, "proof").Uses = releaseProofCall + "dev" }},
 		{"another shared workflow proves", func(t *testing.T, w *callerWorkflow) {
 			j := job(t, w, "proof")
@@ -124,7 +165,7 @@ func TestTheReleaseWorkflowTagsOnlyWhatPlanPassed(t *testing.T) {
 		{"any branch may release", func(t *testing.T, w *callerWorkflow) {
 			job(t, w, "tags").If = "needs.proof.outputs.proved == 'true'"
 		}},
-		{"the tags by their branch", func(t *testing.T, w *callerWorkflow) { job(t, w, "tags").Uses = tagPushCall + "main" }},
+		{"the tags at a tag", func(t *testing.T, w *callerWorkflow) { job(t, w, "tags").Uses = tagPushCall + "v1" }},
 		{"another shared workflow tags", func(t *testing.T, w *callerWorkflow) {
 			j := job(t, w, "tags")
 			j.Uses = strings.Replace(j.Uses, "tag-push.yml", "go-release.yml", 1)
@@ -241,11 +282,37 @@ func releaseProblems(w callerWorkflow, callers []string) []string {
 	if len(w.Permissions) != 1 || w.Permissions["contents"] != "read" {
 		out = append(out, "the workflow's token is not contents: read alone")
 	}
-	if keys := slices.Sorted(maps.Keys(w.Jobs)); !slices.Equal(keys, []string{"proof", "tags"}) {
-		return append(out, fmt.Sprintf("holds the jobs %v, not proof and tags", keys))
+	if keys := slices.Sorted(maps.Keys(w.Jobs)); !slices.Equal(keys, []string{"proof", "tags", "verdict"}) {
+		return append(out, fmt.Sprintf("holds the jobs %v, not proof, tags and verdict", keys))
 	}
 	out = append(out, releaseProofProblems(w.Jobs["proof"], callers)...)
-	return append(out, releaseTagsProblems(w.Jobs["tags"])...)
+	out = append(out, releaseTagsProblems(w.Jobs["tags"])...)
+	return append(out, releaseVerdictProblems(w.Jobs["verdict"])...)
+}
+
+// releaseVerdictProblems is what is wrong with the verdict job: it always runs, reads both jobs' results, and
+// lets neither be skipped.
+func releaseVerdictProblems(j *callerJob) []string {
+	var out []string
+	if got := conditions(j.If); !slices.Equal(got, []string{"always()"}) {
+		out = append(out, fmt.Sprintf("the verdict job's if is %q, not always()", j.If))
+	}
+	if got := needsOf(j.Needs); !slices.Equal(got, []string{"proof", "tags"}) {
+		out = append(out, fmt.Sprintf("the verdict job needs %v, not proof and tags", got))
+	}
+	if j.COE != nil || j.Uses != "" || len(j.Env) != 0 || len(j.Permissions) != 0 {
+		out = append(out, "the verdict job sets more than when it runs, what it needs and its one step")
+	}
+	if len(j.Steps) != 1 || !strings.HasPrefix(j.Steps[0].Uses, releaseVerdict) {
+		return append(out, "the verdict job is not one step of "+releaseVerdict)
+	}
+	if s := j.Steps[0]; s.If != "" || s.COE != nil {
+		out = append(out, "the verdict's step has an if: or continue-on-error:, so its red could be skipped or passed")
+	}
+	if with := j.Steps[0].With; len(with) != 1 || with["needs"] != "${{ toJSON(needs) }}" {
+		out = append(out, fmt.Sprintf("the verdict's settings are %v, not the needs alone: no job of a release may be skipped", with))
+	}
+	return out
 }
 
 // releaseProofProblems is what is wrong with the proof job: its call, its token and its settings.
@@ -264,6 +331,9 @@ func releaseProofProblems(j *callerJob, callers []string) []string {
 		if !slices.Contains(releaseProofSettings, k) {
 			out = append(out, "the proof job sets "+k+", which release.yml may not")
 		}
+	}
+	if got := j.With["batch-branch"]; got != drainBranches {
+		out = append(out, fmt.Sprintf("the proof job's batch-branch is %v, not %s: a drain's run is the one that tests main's whole tree", got, drainBranches))
 	}
 	if paths, err := jsonList(j.With["workflow-paths"]); err != nil {
 		out = append(out, "the proof job's workflow-paths: "+err.Error())
@@ -305,8 +375,8 @@ func releaseTagsProblems(j *callerJob) []string {
 	if !maps.Equal(j.Permissions, map[string]string{"contents": "write", "pull-requests": "write"}) {
 		out = append(out, fmt.Sprintf("the tags job's token is %v, not contents: write and pull-requests: write alone", j.Permissions))
 	}
-	if !strings.HasPrefix(j.Uses, tagPushCall) || !pinnedUse.MatchString(j.Uses) {
-		out = append(out, fmt.Sprintf("the tags job calls %q, not %s pinned by a full commit", j.Uses, tagPushCall))
+	if j.Uses != tagPushCall+"main" {
+		out = append(out, fmt.Sprintf("the tags job calls %q, not %smain", j.Uses, tagPushCall))
 	}
 	if len(j.Steps) != 0 || len(j.Env) != 0 || j.Secrets != nil {
 		out = append(out, "the tags job is a call and nothing else: no step, no env:, no secret")
