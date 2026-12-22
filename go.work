@@ -21,4 +21,5 @@ use (
 	./plugins/osv-scanner
 	./plugins/tsc
 	./plugins/vale
+	./plugins/zizmor
 )

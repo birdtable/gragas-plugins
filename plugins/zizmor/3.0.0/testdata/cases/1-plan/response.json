@@ -1,0 +1,29 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "zizmor",
+        "argv": [
+          "--offline",
+          "--no-progress",
+          "--strict-collection",
+          "--format=json",
+          "--config",
+          "{scratch}/zizmor.yml",
+          "{scratch}/.github/workflows/gragas-probe.yml"
+        ],
+        "place": [
+          {
+            "path": ".github/workflows/gragas-probe.yml",
+            "data": {
+              "text": "name: probe\non: push\npermissions: {}\njobs: {}\n"
+            }
+          }
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}
