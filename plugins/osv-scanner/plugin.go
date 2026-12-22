@@ -33,8 +33,9 @@ var snapshot = regexp.MustCompile(`^osv-db/osv-scalibr/[^/]+/all\.zip$`)
 
 // argv is the run, but for what it scans and --allow-no-lockfiles: offline (no network, no transitive resolution),
 // the database the pair carries, the config named by path, ignored files scanned too, the report as JSON on stdout.
+// All call analysis is off: osv-scanner turns Go's on by default, and it runs the project's toolchain.
 func argv(target string, empty bool) []string {
-	a := []string{"scan", "source", "--offline", "--no-ignore", "--format", "json", "--verbosity", "error",
+	a := []string{"scan", "source", "--offline", "--no-call-analysis=all", "--no-ignore", "--format", "json", "--verbosity", "error",
 		"--config", "{scratch}/" + configName, "--local-db-path", "{scratch}/osv-db"}
 	if empty {
 		a = append(a, "--allow-no-lockfiles")
