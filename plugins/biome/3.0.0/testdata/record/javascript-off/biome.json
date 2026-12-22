@@ -1,4 +1,4 @@
 {
   "javascript": {"linter": {"enabled": false}},
-  "linter": {"rules": {"preset": "none", "suspicious": {"noDebugger": "error"}}}
+  "linter": {"enabled": false, "rules": {"preset": "none", "suspicious": {"noDebugger": "error"}}}
 }

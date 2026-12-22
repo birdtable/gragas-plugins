@@ -2,5 +2,6 @@
   {"op":"entries","config":["biome.json"]},
   {"op":"findings","config":["biome.json"],"fixtures":["planted.ts"]},
   {"op":"findings","config":["biome.json"],"fixtures":["control.ts"]},
-  {"op":"findings","config":["left-out/biome.json"],"fixtures":["planted.ts"]}
+  {"op":"findings","config":["left-out/biome.json"],"fixtures":["planted.ts"]},
+  {"op":"entries","config":["javascript-off/biome.json"]}
 ]}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -168,5 +169,19 @@ func TestReviewed(t *testing.T) {
 	got2, err := entries("{}", "Status: Loaded with warnings.\n  JavaScript enabled:  unset\n  Enabled rules:\n    suspicious/noDebugger\n\nFiles:\n")
 	if err != nil || len(got2.Entries) != 1 {
 		t.Errorf("loaded with warnings: %v, %v", got2.Entries, err)
+	}
+}
+
+// The record job stops at a read that is refused, so the config it records a switched-off language under must give
+// entries.
+func TestRecordedLanguageOff(t *testing.T) {
+	config, err := os.ReadFile("3.0.0/testdata/record/javascript-off/biome.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const report = "Status: Loaded successfully.\n  JavaScript enabled:  false\n  Enabled rules:\n    suspicious/noDebugger\n"
+	got, err := Biome{}.Entries(wire.EntriesRequest{Gathered: gathered(conf("biome.json", string(config)), ran(0, report, "")), Target: "source"})
+	if err != nil || len(got.Entries) != 1 || got.Entries[0].On {
+		t.Errorf("entries %v, %v", got.Entries, err)
 	}
 }
