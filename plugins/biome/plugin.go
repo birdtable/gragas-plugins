@@ -40,6 +40,13 @@ func source(target wire.Target) error {
 
 func isRootName(p string) bool { return p == "biome.json" || p == "biome.jsonc" }
 
+// isDottedName is a config file's name with a leading dot, which Biome may read on its own and this plugin does not
+// judge, so none is taken: not as a config, not as an extended file and not as a fixture.
+func isDottedName(p string) bool {
+	base := strings.ToLower(path.Base(p))
+	return base == ".biome.json" || base == ".biome.jsonc"
+}
+
 // setting is one rule as the config files write it.
 type setting struct {
 	level   string
@@ -89,6 +96,9 @@ func gather(g wire.Gathered) (*configs, error) {
 	c := &configs{files: map[string]wire.File{}, sent: map[string]bool{}, rules: map[string]setting{}, groups: map[string]string{}, langOff: map[string]bool{}}
 	for i, f := range g.Config {
 		at := fmt.Sprintf("/config/%d/path", i)
+		if isDottedName(f.Path) {
+			return nil, plugin.Refusedf(at, "this plugin does not read %s: name the config biome.json or biome.jsonc", f.Path)
+		}
 		if isRootName(f.Path) {
 			if c.root != "" {
 				return nil, plugin.Refusedf(at, "Biome reads one config, and %s is a second", f.Path)
@@ -262,7 +272,7 @@ func (c *configs) walk(name string, stack []string) error {
 			return plugin.Refusedf(at, "%s extends %q: this plugin follows relative paths, not packages", name, e)
 		}
 		next := path.Join(path.Dir(name), e)
-		if next == ".." || strings.HasPrefix(next, "../") || isRootName(path.Base(next)) {
+		if next == ".." || strings.HasPrefix(next, "../") || isRootName(path.Base(next)) || isDottedName(next) {
 			return plugin.Refusedf(at, "%s extends %q, which leaves the project or is a config of Biome's own name", name, e)
 		}
 		if err := c.walk(next, append(stack, name)); err != nil {
@@ -435,7 +445,7 @@ func (Biome) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		}
 		// In any case: on a file system that folds case, the fixture and the config would be one file.
 		own := func(name string) bool { return strings.EqualFold(name, f) }
-		if isRootName(strings.ToLower(path.Base(f))) || slices.ContainsFunc(c.used, own) {
+		if isRootName(strings.ToLower(path.Base(f))) || isDottedName(f) || slices.ContainsFunc(c.used, own) {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is a config file of the run's own", f)
 		}
 		if !linted.MatchString(f) {

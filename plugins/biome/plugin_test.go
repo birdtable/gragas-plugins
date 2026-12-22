@@ -49,6 +49,9 @@ func TestAnswers(t *testing.T) {
 func TestConfigRefused(t *testing.T) {
 	for name, config := range map[string][]wire.Config{
 		"a second config": append(conf("biome.json", "{}"), conf("biome.jsonc", "{}")...),
+		"a dotted config": append(conf("biome.json", "{}"), conf(".biome.json", "{}")...),
+		"a nested dotted": append(conf("biome.json", "{}"), conf("a/.biome.jsonc", "{}")...),
+		"extends dotted":  append(conf("biome.json", `{"extends":["./.biome.jsonc"]}`), conf(".biome.jsonc", "{}")...),
 		"a nested config": append(conf("biome.json", "{}"), conf("a/biome.json", "{}")...),
 		"no root config":  conf("other.json", "{}"),
 		"a path outside":  conf("../biome.json", "{}"),
@@ -100,7 +103,7 @@ func TestNotRun(t *testing.T) {
 
 // TestRefusals holds the fixtures and the preset entries that are refused.
 func TestRefusals(t *testing.T) {
-	for _, fixture := range []string{"a.md", "biome.json", "../a.ts"} {
+	for _, fixture := range []string{"a.md", "biome.json", ".biome.json", "a/.Biome.jsonc", "../a.ts"} {
 		if _, err := (Biome{}).Plan(wire.PlanRequest{Gathered: gathered(nil), For: wire.ForRun, Target: "source", Fixtures: []string{fixture}}); err == nil {
 			t.Errorf("the fixture %s is run", fixture)
 		}
