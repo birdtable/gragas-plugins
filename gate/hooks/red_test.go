@@ -26,7 +26,7 @@ const (
 var pushMembers = []string{"secrets-push", "leak"}
 
 // formMembers are the members task forms runs, which left the push for the hosted-forms job.
-var formMembers = []string{"pins", "no-python", "gragas-state", "no-replace", "no-replace-plants", "go-work-exact", "secrets-plants", "leak-plants", "go-env", "env-plants", "tools-plants", "workflows", "gitleaks-pair", "gitleaks-pair-plants", "wasm-read-plants"}
+var formMembers = []string{"pins", "no-python", "gragas-state", "no-replace", "no-replace-plants", "go-work-exact", "secrets-plants", "leak-plants", "go-env", "env-plants", "tools-plants", "workflows", "gitleaks-pair", "gitleaks-pair-plants", "wasm-read-plants", "hatch-staged-plants"}
 
 // hostedMembers are the members that each have an entry of their own in test.yml's extra-checks.
 var hostedMembers = []string{"go-tests", "go-tests-alone", "hosted-forms", "release-plants", "plugins-first", "plugins-second", "plugins-plants", "plugins-pnpm", "ledger", "plugins-load-first", "plugins-load-second"}

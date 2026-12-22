@@ -39,7 +39,7 @@ const (
 	verdictCallSkipped = "${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}"
 )
 
-// mainCalls are the shared workflows of birdtable/ci that are called at @main and at no other ref.
+// mainCalls are the shared workflows and actions of birdtable/ci that are called at @main and at no other ref.
 var mainCalls = []string{
 	"birdtable/ci/.github/workflows/content.yml",
 	"birdtable/ci/.github/workflows/go-golden-update.yml",
@@ -48,11 +48,6 @@ var mainCalls = []string{
 	"birdtable/ci/.github/workflows/go-release-proof.yml",
 	"birdtable/ci/.github/workflows/public-text.yml",
 	"birdtable/ci/.github/workflows/tag-push.yml",
-}
-
-// commitCalls are birdtable/ci's actions, which stay at a full commit as every other owner's uses do: the
-// repository's setting that requires a full commit refuses an action at a branch, and not a reusable workflow.
-var commitCalls = []string{
 	"birdtable/ci/actions/nightly-report",
 	"birdtable/ci/actions/verdict",
 }
@@ -278,8 +273,8 @@ func TestEveryUseIsPinnedByCommit(t *testing.T) {
 	}
 }
 
-// TestEachUseHasItsRef holds soundUse to its two lists: a mainCalls workflow is sound at @main alone, a commitCalls
-// use and anything else at a full commit alone. Risk: a writing action or another owner's runs at a moving branch.
+// TestEachUseHasItsRef holds soundUse to its list: a mainCalls use is sound at @main alone, anything else at a
+// full commit alone. Risk: a writing action or another owner's runs at a moving branch.
 func TestEachUseHasItsRef(t *testing.T) {
 	t.Parallel()
 	sha := strings.Repeat("a", 40)
@@ -293,10 +288,8 @@ func TestEachUseHasItsRef(t *testing.T) {
 		check(name+"@v1", false)
 		check(name+"@"+sha, false)
 	}
-	for _, name := range commitCalls {
-		check(name+"@"+sha, true)
-		check(name+"@main", false)
-	}
+	check("actions/checkout@"+sha, true)
+	check("birdtable/ci/actions/other@main", false)
 	check("actions/checkout@main", false)
 	check("birdtable/other/.github/workflows/go-lib.yml@main", false)
 	check("birdtable/ci/.github/workflows/go-release.yml@main", false)
