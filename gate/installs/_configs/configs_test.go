@@ -164,6 +164,10 @@ var projects = []project{
 		name: "stylelint", plugin: "stylelint", want: noReader, met: "one", missed: "two",
 		files: map[string]string{".stylelintrc.json": `{"rules":{}}` + "\n"},
 	},
+	{
+		name: "knip", plugin: "knip", want: noReader, met: "one", missed: "two",
+		files: map[string]string{"knip.json": `{"entry":["index.js"]}` + "\n"},
+	},
 }
 
 // TestEveryPluginHasAProject: a plugin added to the tree without a project here

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "knip did not load the config: knip exited 2 and printed no report: ERROR: Invalid input (location: rules, expected: record)",
+    "path": "/have"
+  }
+}

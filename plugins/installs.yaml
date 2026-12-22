@@ -233,3 +233,10 @@ packages:
     clear: "2026-10-17"
     licence: MIT
     source: https://www.npmjs.com/package/prettier/v/3.9.10
+  - plugin: knip
+    package: knip
+    version: 6.56.0
+    released: "2026-12-13"
+    clear: "2026-12-20"
+    licence: ISC
+    source: https://www.npmjs.com/package/knip/v/6.56.0

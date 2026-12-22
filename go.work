@@ -17,6 +17,7 @@ use (
 	./plugins/go-vet
 	./plugins/golangci-lint
 	./plugins/html-validate
+	./plugins/knip
 	./plugins/lychee
 	./plugins/markdownlint
 	./plugins/oasdiff

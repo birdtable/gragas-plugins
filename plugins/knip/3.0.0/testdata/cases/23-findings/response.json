@@ -1,0 +1,37 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "dependencies",
+        "message": "Unused dependencies: lodash",
+        "path": "package.json",
+        "line": 1,
+        "column": 69,
+        "severity": "error"
+      },
+      {
+        "key": "unlisted",
+        "message": "Unlisted dependencies: chalk",
+        "path": "src/index.ts",
+        "line": 1,
+        "column": 19,
+        "severity": "error"
+      },
+      {
+        "key": "files",
+        "message": "Unused files: src/orphan.ts",
+        "path": "src/orphan.ts",
+        "severity": "error"
+      },
+      {
+        "key": "exports",
+        "message": "Unused exports: spare",
+        "path": "src/used.ts",
+        "line": 2,
+        "column": 14,
+        "severity": "error"
+      }
+    ]
+  }
+}

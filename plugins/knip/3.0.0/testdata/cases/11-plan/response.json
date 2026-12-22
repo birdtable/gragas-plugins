@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config \"knip.json\" includes or excludes \"export\", which is no issue type of knip",
+    "path": "/config/0/data/text"
+  }
+}

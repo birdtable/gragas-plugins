@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "knip exited 1 and its report holds \"ghosts\", which is no list of an issue type this plugin knows",
+    "findings": []
+  }
+}
