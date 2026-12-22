@@ -85,5 +85,7 @@ because the plugin is not found. It needs `corepack` and `node` on the PATH and 
 
 The ESLint plugin wraps the SDK's plan: the config round runs `--print-config` on the plugin's own `probe.js` and
 `probe.ts` at the sandboxed level, since an ESLint config is code. A rule that needs types is read from the `probe.ts`
-print; of any other rule the weaker of the two is read. What a config holds for other paths (`.tsx` or `test/` alone) is
-not seen.
+print; of any other rule that both prints hold, the weaker is read, and at one
+severity the JavaScript print's options are given: the TypeScript file's are not seen. A rule that one print alone holds
+is read from that print and not counted as off in the other, so a plain rule set for `**/*.ts` only reads as on although
+`.js` files are not held to it. What a config holds for other paths (`.tsx` or `test/` alone) is not seen.

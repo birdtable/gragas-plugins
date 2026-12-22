@@ -89,9 +89,9 @@ func TestTheConfigReadReportsTheDisableDirectivesSetting(t *testing.T) {
 // It is refused for core rules and the registered plugins' alike, the severity's own number and word included.
 func TestAValueIsRefusedByNameForEveryRule(t *testing.T) {
 	for key, value := range map[string]string{
-		"eqeqeq":     `"always"`,
-		"max-params": `2`,
-		"no-var":     `"error"`,
+		"eqeqeq":      `"always"`,
+		"max-params":  `2`,
+		"no-var":      `"error"`,
 		directivesKey: `2`,
 		scopeMark + "typescript-eslint/return-await": `"in-try-catch"`,
 		"react/jsx-boolean-value":                    `["always"]`,
