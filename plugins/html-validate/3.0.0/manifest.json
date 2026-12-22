@@ -5,7 +5,7 @@
   ],
   "kind": "tool",
   "name": "html-validate",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "tool": "html-validate",
   "tool_versions": ">=11.29.0 <12.0.0",
   "targets": [
