@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config \"knip.json\" is not one JSON object: invalid character '/' looking for beginning of value",
+    "path": "/config/0/data/text"
+  }
+}

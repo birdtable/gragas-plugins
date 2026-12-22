@@ -1,0 +1,39 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "knip",
+        "argv": [
+          "--config",
+          "{scratch}/knip.json",
+          "--reporter",
+          "json",
+          "--no-progress",
+          "--no-config-hints",
+          "--no-gitignore",
+          "--no-suppressions"
+        ],
+        "place": [
+          {
+            "path": "knip.json",
+            "data": {
+              "text": "{}\n"
+            }
+          },
+          {
+            "path": "package.json",
+            "data": {
+              "text": "{\"name\":\"probe\",\"private\":true,\"version\":\"0.0.0\"}\n"
+            }
+          }
+        ],
+        "collect": [
+          "package.json"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

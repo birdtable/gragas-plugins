@@ -1,0 +1,9 @@
+{
+  "tool": "knip",
+  "version": "6.56.0",
+  "calls": [
+    {"op": "entries", "config": ["knip.json"], "case": 60},
+    {"op": "findings", "config": ["knip.json"], "fixtures": ["package.json", "src/index.ts", "src/orphan.ts"], "case": 61},
+    {"op": "findings", "config": ["knip.json"], "fixtures": ["package.json", "src/index.ts"], "case": 62}
+  ]
+}
