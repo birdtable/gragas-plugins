@@ -67,7 +67,7 @@ func wholeTreeCallers(t *testing.T) []string {
 }
 
 // TestTheReleaseWorkflowTagsOnlyWhatPlanPassed holds the release workflow to its comment: a person
-// dispatches it on main alone; the proof job calls go-release-proof.yml, pinned, reading only actions and
+// dispatches it on main alone; the proof job calls go-release-proof.yml at @main, reading only actions and
 // contents, over test.yml's whole-tree runs, with Windows and macOS reported and never a condition; the
 // tags job runs only on main once the proof says proved, calls tag-push.yml pinned by a full commit, with the
 // release-tags task alone, RELEASES as its one record, no source of a person's naming and no step of its own.
@@ -101,7 +101,7 @@ func TestTheReleaseWorkflowTagsOnlyWhatPlanPassed(t *testing.T) {
 		}},
 		{"no proof job", func(t *testing.T, w *callerWorkflow) { delete(w.Jobs, "proof") }},
 		{"a third job", func(t *testing.T, w *callerWorkflow) { w.Jobs["extra"] = &callerJob{} }},
-		{"the proof by its branch", func(t *testing.T, w *callerWorkflow) { job(t, w, "proof").Uses = releaseProofCall + "main" }},
+		{"the proof by another branch", func(t *testing.T, w *callerWorkflow) { job(t, w, "proof").Uses = releaseProofCall + "dev" }},
 		{"another shared workflow proves", func(t *testing.T, w *callerWorkflow) {
 			j := job(t, w, "proof")
 			j.Uses = strings.Replace(j.Uses, "go-release-proof.yml", "go-lib.yml", 1)
@@ -251,8 +251,8 @@ func releaseProblems(w callerWorkflow, callers []string) []string {
 // releaseProofProblems is what is wrong with the proof job: its call, its token and its settings.
 func releaseProofProblems(j *callerJob, callers []string) []string {
 	var out []string
-	if !strings.HasPrefix(j.Uses, releaseProofCall) || !pinnedUse.MatchString(j.Uses) {
-		out = append(out, fmt.Sprintf("the proof job calls %q, not %s pinned by a full commit", j.Uses, releaseProofCall))
+	if j.Uses != releaseProofCall+"main" {
+		out = append(out, fmt.Sprintf("the proof job calls %q, not %smain", j.Uses, releaseProofCall))
 	}
 	if j.If != "" {
 		out = append(out, "the proof job has an if: ("+j.If+")")

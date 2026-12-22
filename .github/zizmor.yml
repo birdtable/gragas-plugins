@@ -1,0 +1,13 @@
+# zizmor's settings (task workflows). Every action and called workflow is pinned by a full commit, but
+# for the birdtable/ci workflows this repository calls at @main. zizmor cannot say which ref that is:
+# gate/workflows holds it to main.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        birdtable/ci/.github/workflows/content.yml: ref-pin
+        birdtable/ci/.github/workflows/go-golden-update.yml: ref-pin
+        birdtable/ci/.github/workflows/go-lib.yml: ref-pin
+        birdtable/ci/.github/workflows/go-nightly.yml: ref-pin
+        birdtable/ci/.github/workflows/go-release-proof.yml: ref-pin
+        "*": hash-pin
