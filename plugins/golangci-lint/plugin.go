@@ -103,7 +103,10 @@ func (p *plug) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 		we.Path = entryOf(we.Path, from)
 	}
 	for i := range resp.Files {
-		resp.Files[i].Text = withoutMark(resp.Files[i].Text)
+		var werr error
+		if resp.Files[i].Text, werr = withPathMode(withoutMark(resp.Files[i].Text)); werr != nil {
+			return wire.PresetResponse{}, werr
+		}
 	}
 	return resp, err
 }

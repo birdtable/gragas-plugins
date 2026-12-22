@@ -16,5 +16,8 @@
         "severity": "warning"
       }
     ]
+  },
+  "run": {
+    "relative-path-mode": "gomod"
   }
 }

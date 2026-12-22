@@ -21,6 +21,8 @@ Since 2.0.0.
 
 **Changed**
 
+- The placed file sets `run.relative-path-mode` to `gomod`, so a path in it is read from the module's root. A
+  `project.json` that sets another mode is refused.
 - A run over named files is one run a folder, sixteen a round and at most 48 folders in one read, since golangci-lint
   takes the files of one folder only. More folders are refused.
 - A run that failed says golangci-lint's own error text.
