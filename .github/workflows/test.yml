@@ -34,21 +34,26 @@ jobs:
       fetch-depth: 0
       # The leak scan's rules are this repository's own, read at the base: a pull request cannot loosen them.
       secrets-config: gate/leaks-plugins.toml
+      # A drain's run tests the whole tree and names it, so its verdict uploads the proof that a release looks for.
+      batch-branch: drain-*
       # A pull request runs Linux and Windows, and macOS when it is labelled ci:os. A push runs nothing.
       os-pr: '["ubuntu-latest", "windows-latest"]'
       macos: label
       api: false
       build-targets: '[]'
-      # The plugins member and its plants, which hold every bundle: on every run, so no path leaves them out.
-      extra-checks: '[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}, {"task": "ledger", "timeout": 5, "paths": ["**"]}]'
+      # An extra check may name only a system listed here: plugins-configs runs on Windows too.
+      checks-os: '["ubuntu-latest", "windows-latest"]'
+      # The plugins member and its plants, which hold every bundle, and every member a push no longer runs: on
+      # every run, so no path leaves them out.
+      extra-checks: '[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}, {"task": "ledger", "timeout": 5, "paths": ["**"]}, {"task": "plugins-configs", "timeout": 10, "systems": ["ubuntu-latest", "windows-latest"], "paths": ["**"]}, {"task": "go-tests", "timeout": 10, "paths": ["**"]}, {"task": "go-tests-alone", "timeout": 10, "paths": ["**"]}, {"task": "hosted-forms", "timeout": 10, "paths": ["**"]}, {"task": "release-plants", "timeout": 10, "paths": ["**"]}]'
   verdict:
     if: ${{ !github.event.repository.private && always() && github.event_name != 'push' }}
     needs: [ci]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # A commit of birdtable/ci's main: its own-ci refuses this action at a branch.
-      - uses: birdtable/ci/actions/verdict@3cd7d4de6010d354fd7f66ea5e2df14bec7444fb # main
+      # A commit of birdtable/ci's main: the repository requires one of every action.
+      - uses: birdtable/ci/actions/verdict@8d904117d48a494267015dec96ef792ecc9946b6 # main, 2026-12-22
         with:
           needs: ${{ toJSON(needs) }}
           # True exactly where the call is meant to skip: a builder's pull request without ci:full and a draft drain. There a

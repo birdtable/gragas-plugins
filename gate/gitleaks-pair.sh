@@ -1,7 +1,8 @@
 #!/bin/sh
-# sh gate/gitleaks-pair.sh [<root>]: the two gitleaks pins agree. gate/pins.conf's GITLEAKS_PIN is the gitleaks the secrets
-# members run; tools/gitleaks.mod and tools/gitleaks.sum are the pair hatch leak's secrets step builds from the base ref
-# (go tool, by its own go.sum). One version, written twice, so a move of one is red until the other moves with it.
+# sh gate/gitleaks-pair.sh [<root>]: the two gitleaks pins agree. gate/pins.conf's GITLEAKS_PIN is the gitleaks version a
+# reviewer reads; tools/gitleaks.mod and tools/gitleaks.sum are what is built from it (go tool, by its own go.sum): by the
+# secrets members from this tree, and by hatch leak's secrets step from the base ref. One version, written twice, so a
+# move of one is red until the other moves with it.
 # Red: the mod holds a replace; the pin and the mod's version differ; the mod names no gitleaks version once; the sum holds no h1 line for
 # that version's module and go.mod. Each refusal is one line on stderr that begins "gitleaks-pair:" and exits 1.
 set -eu

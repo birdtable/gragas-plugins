@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"path"
 	"slices"
 	"sort"
 	"strings"
@@ -114,6 +115,9 @@ func runPlan(req wire.PlanRequest, s settings) (wire.PlanResponse, error) {
 		if !plain(f) {
 			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/body/fixtures/%d", i), "the fixture %q is not a plain relative path inside the project", f)
 		}
+		if loadsAsPolicy(f, s.policy) {
+			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/body/fixtures/%d", i), "the fixture %q lies where Conftest loads policy files from", f)
+		}
 		argv = append(argv, "{scratch}/"+f)
 	}
 	var place []wire.File
@@ -137,6 +141,19 @@ func runPlan(req wire.PlanRequest, s settings) (wire.PlanResponse, error) {
 	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: &wire.Run{
 		Program: program, Argv: argv, Place: place, Level: wire.LevelIsolated,
 	}}}}, nil
+}
+
+// loadsAsPolicy is whether Conftest would load the file at f as a policy: a .rego file that a policy path names, or
+// that lies in a folder one names or below it. Case is folded, since a file system may not tell cases apart.
+func loadsAsPolicy(f string, policy []string) bool {
+	if !strings.EqualFold(path.Ext(f), ".rego") {
+		return false
+	}
+	parts := strings.Split(f, "/")
+	return slices.ContainsFunc(policy, func(p string) bool {
+		under := strings.Split(p, "/")
+		return len(under) <= len(parts) && slices.EqualFunc(parts[:len(under)], under, strings.EqualFold)
+	})
 }
 
 // Entries are the rules of the policy files: each deny, violation or warn rule, as Conftest names it in a result.

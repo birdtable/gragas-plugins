@@ -25,9 +25,10 @@
 # refuses a go setting that would change the bytes (GOFLAGS, GOEXPERIMENT, GOWASM, GOFIPS140 or another
 # Go), from the environment or the caller's go env file. A plugin.wasm the tree carries must be the
 # build's bytes. Both bundles must sum to one digest, and `gragas plugin test` from the commit's
-# GRAGAS_PIN must pass the first (exit 0, or 4, not ready, as the `plugins` member reads it). The pinned
-# gragas runs with a settings file of the release's own and a state folder of its own (XDG_STATE_HOME,
-# set here), so the machine-wide lock of the caller's state folder is never taken (gragas#2361).
+# GRAGAS_PIN must pass the first: exit 0 alone, so a bundle with a check that did not run (exit 4, not
+# ready) is not released, and the refusal prints which. The pinned gragas runs with a settings file of
+# the release's own and a state folder of its own (XDG_STATE_HOME, set here), so the machine-wide lock of
+# the caller's state folder is never taken (gragas#2361).
 # Signing waits for gragas's own release to sign (cmd/gragas-release signs nothing yet); a signature,
 # when there is one, stays outside the bundle folder, whose every file the digest covers.
 #
@@ -188,13 +189,16 @@ cp "$tmp/wasm-b" "$tmp/b/$bundle/plugin.wasm"
 sum_b="$(digest_of b "$tmp/b/$bundle")"
 [ "$sum_a" = "$sum_b" ] || red "the two bundles of $bundle sum apart: $sum_a and $sum_b"
 
-# plugin test takes the same settings file as the digest, so the caller's settings never reach it.
+# plugin test takes the same settings file as the digest, so the caller's settings never reach it, and runs with COLUMNS
+# unset, as plugin list does, so a narrow one never cuts the table that names each check.
 rc=0
-said="$(cd "$tmp/a" && XDG_STATE_HOME="$tmp/state" GRAGAS_CONFIG="$tmp/cfg/settings.yaml" "$tmp/bin/gragas" plugin test "$bundle" 2>&1)" || rc=$?
-# Exit 4, not ready, passes, as the plugins member reads it: at this GRAGAS_PIN, C5, C7 to C17 and C23
-# cannot run (gate/pins.conf). When the pin moves to one that runs them, a release wants exit 0 alone.
+said="$(cd "$tmp/a" && env -u COLUMNS XDG_STATE_HOME="$tmp/state" GRAGAS_CONFIG="$tmp/cfg/settings.yaml" "$tmp/bin/gragas" plugin test "$bundle" 2>&1)" || rc=$?
+# A release wants exit 0 alone: at this GRAGAS_PIN every check runs (gate/pins.conf), and exit 0 says each of C1 to C23
+# passed, or is for an operation the manifest leaves out. Exit 4, not ready, is a check that did not run: nothing is
+# proved by it, so it stops the release, and what gragas said, printed first, names the check and why.
 case "$rc" in
-  0|4) ;;
+  0) ;;
+  4) echo "$said" >&2; red "gragas plugin test is not ready on $bundle (exit 4): a check did not run (above), and a release wants every check run" ;;
   *) echo "$said" >&2; red "gragas plugin test is red on $bundle (exit $rc)" ;;
 esac
 

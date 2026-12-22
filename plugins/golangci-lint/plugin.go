@@ -38,10 +38,10 @@ func newPlugin(adapter []byte) (*plug, error) {
 }
 
 // Plan, for the config read, holds the file to the refusals before anything is run, and asks the run over the tool's
-// defaults when the project has no file. Every other plan is the declarative one.
+// defaults when the project has no file. Every other plan is planRun's.
 func (p *plug) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.For != wire.ForConfig {
-		return p.Plugin.Plan(req)
+		return p.planRun(req)
 	}
 	if len(req.Config) == 0 {
 		name := presetStem + ".json"
@@ -192,6 +192,34 @@ func customLinters(f folded) string {
 		return ""
 	}
 	return "the config has a " + at + " that is not an empty mapping"
+}
+
+// runOnly is the reason a run is not given a config that a read accepts, "" for none: gocritic's ruleguard opens the
+// rule files the config names, and output.formats writes a file where the config says. A list or a scalar where a
+// mapping stands on the way to either is refused too, since the tool may still read it as one.
+func runOnly(f folded) string {
+	const ruleguard = "linters.settings.gocritic.settings.ruleguard"
+	for _, at := range []string{"linters.settings.gocritic", "linters.settings.gocritic.settings", "output", "output.formats"} {
+		if f[at] == otherLeaf {
+			return "the config has a " + at + " that is not a mapping"
+		}
+	}
+	if below := f.firstBelow(ruleguard); below != "" {
+		return "the config names ruleguard rules, which a run does not open (" + below + ")"
+	}
+	if f[ruleguard] == otherLeaf {
+		return "the config has a " + ruleguard + " that is not an empty mapping"
+	}
+	for _, name := range f.under("output.formats") {
+		at := "output.formats." + name
+		if f[at] == otherLeaf {
+			return "the config has a " + at + " that is not a mapping"
+		}
+		if f.has(at + ".path") {
+			return "the config says where a run writes a file (" + at + ".path)"
+		}
+	}
+	return ""
 }
 
 // Entries are one for each linter the tool prints, on or off, and one for each settings block of the file under
