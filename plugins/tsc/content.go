@@ -21,15 +21,15 @@ const refusedAt = "/config/0/data/text"
 // places only the config, so the base it names is not there), a references list (each entry is another project), or a
 // compiler plugin (a language-service plugin is code the run would load). An extends of a package name is the wiring
 // the plugin writes itself and is let through. Comments and trailing commas are read past (plain); a config that is no
-// JSON even so is not read here: tsc reads it, and says what it finds. A rooted extends, one that climbs out of a
-// package and a key that stands twice are refused. A config read follows the bases beside the config instead: see closure.
+// JSON object even so is refused, since tsc may follow an extends in it without a word. A rooted extends, one that
+// climbs out of a package and a key that stands twice are refused. A config read follows the bases beside the config instead: see closure.
 func refuseReachingConfig(config []wire.Config) error {
 	for i, f := range config {
 		if f.Data == nil {
 			continue
 		}
 		at := fmt.Sprintf("/config/%d/data/text", i)
-		paths, err := extendedPaths(at, f.Path, f.Data.Raw(), false)
+		paths, err := extendedPaths(at, f.Path, f.Data.Raw())
 		if err != nil {
 			return err
 		}
@@ -42,15 +42,12 @@ func refuseReachingConfig(config []wire.Config) error {
 
 // extendedPaths are the file paths the config named name extends, the ones that start with a dot. It refuses a key
 // that stands twice, an extends that is rooted or that climbs out of its package, the references list and the compiler
-// plugins, whichever file holds them. A text that is no JSON even after plain has no paths, and is refused where whole
-// says it has to be read.
-func extendedPaths(at, name string, data []byte, whole bool) ([]string, error) {
+// plugins, whichever file holds them, and a text that is no JSON object even after plain.
+func extendedPaths(at, name string, data []byte) ([]string, error) {
 	top, twice, err := members(plain(data))
 	switch {
-	case err != nil && whole:
-		return nil, plugin.Refusedf(at, "the config file %q is not read: it is no JSON object, even with comments and trailing commas allowed", name)
 	case err != nil:
-		return nil, nil
+		return nil, plugin.Refusedf(at, "the config file %q is not read: it is no JSON object, even with comments and trailing commas allowed", name)
 	case twice != "":
 		return nil, plugin.Refusedf(at, "the config file %q has the key %q twice", name, twice)
 	}

@@ -217,3 +217,18 @@ func TestAPackageNameThatClimbsIsRefused(t *testing.T) {
 		refusal(t, err, "/config/0/data/text")
 	}
 }
+
+// TestARunRefusesWhatItCannotRead: tsc reads past blanks JSON does not have, and takes a tab in a string, so a text the
+// plugin cannot read may be one tsc follows without a word.
+func TestARunRefusesWhatItCannotRead(t *testing.T) {
+	for name, text := range map[string]string{
+		"a no-break space":  "{\u00a0\"extends\":\"/etc/base.json\"}",
+		"a form feed":       "{\f\"extends\":\"/etc/base.json\"}",
+		"a tab in a string": "{\"a\":\"\t\",\"extends\":\"/etc/base.json\"}",
+	} {
+		err := refuseReachingConfig([]wire.Config{cfg("tsconfig.json", text)})
+		if msg := refusal(t, err, "/config/0/data/text"); !strings.Contains(msg, `"tsconfig.json"`) {
+			t.Errorf("%s: refused as %q", name, msg)
+		}
+	}
+}

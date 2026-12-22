@@ -29,7 +29,7 @@ func closure(config wire.Config, round int, have []wire.Result) ([]wire.Step, er
 	seen := map[string]bool{}
 	var follow func(name string, data []byte, at int) error
 	follow = func(name string, data []byte, at int) error {
-		paths, err := extendedPaths(refusedAt, name, data, true)
+		paths, err := extendedPaths(refusedAt, name, data)
 		if err != nil {
 			return err
 		}
