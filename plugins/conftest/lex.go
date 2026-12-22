@@ -77,33 +77,31 @@ func wordLine(blanked string) int {
 	return 0
 }
 
-// headLine is the first line of blanked text where a rule's head begins with one of parts, and that part, or 0. A head
-// begins outside every bracket, at the start of a line or after a ";" or a closing brace, with or without "default".
-func headLine(blanked string, parts []string) (int, string) {
-	line, depth, start := 1, 0, true
+// partLine is the first line of blanked text where one of parts stands as a whole name outside every bracket with no
+// dot before it, and that part, or 0. A rule's head stands there, and where one rule ends and the next begins cannot
+// be told without Rego's parser, so every such place counts. The package line's own name is no such place.
+func partLine(blanked string, parts []string) (int, string) {
+	line, depth := 1, 0
 	for i := 0; i < len(blanked); i++ {
 		switch c := blanked[i]; c {
 		case '\n':
 			line++
-			start = start || depth == 0
-		case ' ', '\t', '\r':
-		case ';':
-			start = depth == 0
 		case '{', '[', '(':
-			depth, start = depth+1, false
+			depth++
 		case '}', ']', ')':
 			depth--
-			start = depth == 0 && c == '}'
 		default:
 			word := nameRe.FindString(blanked[i:])
 			if word == "" {
-				start = false
 				continue
 			}
-			if start && slices.Contains(parts, word) {
-				return line, word
+			if depth == 0 && slices.Contains(parts, word) {
+				before := strings.TrimRight(blanked[:i], " \t\r\n")
+				if !strings.HasSuffix(before, ".") && !strings.HasSuffix(before, "package") {
+					return line, word
+				}
 			}
-			i, start = i+len(word)-1, start && word == "default"
+			i += len(word) - 1
 		}
 	}
 	return 0, ""

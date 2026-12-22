@@ -238,7 +238,7 @@ func readPolicy(name, text string, j judged) (string, []rule, error) {
 	if n := wordLine(blanked); n > 0 && j.has(pkg) {
 		return "", nil, plugin.Refusedf("/have", "%s line %d: a policy with exceptions is not read, since a rule may never fire", name, n)
 	}
-	if n, part := headLine(blanked, j.below(pkg)); n > 0 {
+	if n, part := partLine(blanked, j.below(pkg)); n > 0 {
 		return "", nil, plugin.Refusedf("/have", "%s line %d: a rule that reaches into the package below, %s.%s, is not read, since a rule there may never fire", name, n, pkg, part)
 	}
 	return pkg, heads(blanked), nil
