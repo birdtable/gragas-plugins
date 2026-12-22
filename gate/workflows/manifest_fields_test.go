@@ -12,6 +12,9 @@ import (
 
 // manifestProblems names each contract 3 manifest of the tree that does not state config_loads_code as true or false.
 // A manifest that does not parse is a problem too: what it states cannot be read.
+// The field here is the manifest's: whether a config the plugin hands to its tool can load code, which sets the level
+// gragas reads that config at. An adapter.yaml has a field of the same name that means less: whether the tool loads
+// linters its config names, for the custom-linter check of a JSON or YAML config. Neither stands for the other.
 func manifestProblems(fsys fs.FS) (problems []string, held int) {
 	files, err := fs.Glob(fsys, "plugins/*/*/manifest.json")
 	if err != nil {
