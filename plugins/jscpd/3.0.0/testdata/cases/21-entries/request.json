@@ -1,0 +1,28 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "entries",
+  "body": {
+    "tool_version": "5.4.3",
+    "scratch": "/scratch",
+    "config": [],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 0,
+        "stdout": {
+          "text": "{\n  \"paths\": [],\n  \"min_tokens\": 50,\n  \"min_lines\": 5,\n  \"max_lines\": null,\n  \"max_gap_lines\": 0,\n  \"similarity\": null,\n  \"min_nodes\": 20,\n  \"semantic\": null,\n  \"kind\": [],\n  \"mode\": \"mild\",\n  \"formats\": [],\n  \"ignore\": [],\n  \"ignore_patterns\": [],\n  \"reporters\": [\n    \"console\"\n  ],\n  \"output_dir\": \"report\",\n  \"report_name\": \"jscpd-report\",\n  \"exit_code\": null,\n  \"threshold\": null,\n  \"baseline\": null,\n  \"update_baseline\": false,\n  \"fail_on_new_clones\": null,\n  \"fail_on_empty\": false,\n  \"baseline_from_ref\": null,\n  \"changed\": false,\n  \"changed_only\": false,\n  \"blame\": false,\n  \"no_gitignore\": false,\n  \"follow_symlinks\": false,\n  \"max_size\": 1048576,\n  \"workers\": null,\n  \"no_colors\": false,\n  \"absolute\": false,\n  \"ignore_case\": false,\n  \"ignore_identifiers\": false,\n  \"blind_identifiers\": false,\n  \"ignore_literals\": false,\n  \"ignore_annotations\": false,\n  \"formats_exts\": {},\n  \"formats_names\": {},\n  \"cross_formats\": [],\n  \"skip_local\": false,\n  \"skip_isolated\": [],\n  \"no_tips\": false,\n  \"silent\": false,\n  \"pattern\": null,\n  \"summary\": false,\n  \"summary_top\": 10,\n  \"summary_by\": \"tokens\",\n  \"history\": null,\n  \"history_since\": null,\n  \"history_every\": 1,\n  \"history_limit\": 30\n}\n"
+        },
+        "stderr": {
+          "text": "Using config from gragas.jscpd.json\n"
+        },
+        "cut": false
+      }
+    ],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "jscpd",
+        "argv": [
+          "--config",
+          "gragas.jscpd.json",
+          "--debug"
+        ],
+        "place": [
+          {
+            "path": "gragas.jscpd.json",
+            "data": {
+              "text": "{}"
+            }
+          }
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

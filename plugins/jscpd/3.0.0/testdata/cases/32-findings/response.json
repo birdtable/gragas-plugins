@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "jscpd's report is not SARIF",
+    "findings": []
+  }
+}

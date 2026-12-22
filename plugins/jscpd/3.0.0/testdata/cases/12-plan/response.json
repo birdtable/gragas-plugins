@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "baseline is refused: it hides clones",
+    "path": "/config/0/data"
+  }
+}

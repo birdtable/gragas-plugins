@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "bug",
+    "message": "round 1 has no step: the plan is done at round 0"
+  }
+}

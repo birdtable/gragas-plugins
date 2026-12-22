@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "jscpd exited 1 and gave no whole report: Error: path does not exist: gone.js",
+    "findings": []
+  }
+}

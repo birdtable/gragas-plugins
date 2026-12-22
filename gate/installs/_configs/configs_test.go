@@ -105,6 +105,10 @@ var projects = []project{
 	{
 		name: "go-vet", plugin: "go-vet", want: noReader, met: "one", missed: "two",
 	},
+	{
+		name: "jscpd", plugin: "jscpd", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".jscpd.json": `{"minTokens":50}` + "\n"},
+	},
 }
 
 // TestEveryPluginHasAProject: a plugin added to the tree without a project here

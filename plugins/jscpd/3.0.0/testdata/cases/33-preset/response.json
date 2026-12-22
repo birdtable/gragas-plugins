@@ -1,0 +1,10 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "shared.jscpd.json",
+        "text": "{\n  \"minLines\": 3,\n  \"minTokens\": 30\n}\n"
+      }
+    ]
+  }
+}

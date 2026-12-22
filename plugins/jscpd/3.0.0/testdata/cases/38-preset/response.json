@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "baseline is no setting the preset writes, which are crossFormats, followSymlinks, format, formatsExts, formatsNames, ignore, ignoreAnnotations, ignoreCase, ignoreIdentifiers, ignoreLiterals, ignorePattern, kind, maxGapLines, maxLines, maxSize, minLines, minNodes, minTokens, mode, similarity, skipIsolated, skipLocal",
+    "path": "/entries/0/options"
+  }
+}

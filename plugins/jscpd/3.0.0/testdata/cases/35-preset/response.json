@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "jscpd has no setting that turns its clone check off",
+    "path": "/entries/0"
+  }
+}

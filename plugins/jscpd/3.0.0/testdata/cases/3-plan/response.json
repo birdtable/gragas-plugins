@@ -1,0 +1,30 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "jscpd",
+        "argv": [
+          "--config",
+          ".jscpd.json",
+          "--no-gitignore",
+          "--no-tips",
+          "--silent",
+          "--reporters",
+          "sarif",
+          "--output",
+          "gragas-report",
+          "--report-name",
+          "jscpd",
+          "--",
+          "a.js"
+        ],
+        "collect": [
+          "gragas-report/jscpd.sarif"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

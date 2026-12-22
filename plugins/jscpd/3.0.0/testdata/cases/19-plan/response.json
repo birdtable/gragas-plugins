@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config is not one JSON object, so jscpd would not load it",
+    "path": "/config/0/data"
+  }
+}

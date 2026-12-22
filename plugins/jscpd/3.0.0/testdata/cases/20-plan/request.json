@@ -1,0 +1,24 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "5.4.3",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": "jscpd.yaml",
+        "data": {
+          "text": "minLines: 5"
+        }
+      }
+    ],
+    "have": [],
+    "for": "run",
+    "target": "source",
+    "round": 0,
+    "fixtures": [
+      "a.js"
+    ]
+  }
+}
