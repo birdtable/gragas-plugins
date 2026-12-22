@@ -97,8 +97,12 @@ import preset from "./gragas.eslint.config.js";
 export default [...preset /* , the project's own objects */];
 ```
 
-The preset sets typescript-eslint's parser on `ts`, `mts`, `cts` and `tsx` files and `ecmaFeatures.jsx` on `jsx` and
-`tsx`, so a project adds no parser of its own.
+The preset sets typescript-eslint's parser on every file it lints, as typescript-eslint's own base config does, and
+`ecmaFeatures.jsx` on `jsx` and `tsx`, so a project adds no parser of its own.
+
+Two typescript-eslint rules are written for TypeScript files (`ts`, `mts`, `cts`, `tsx`) only:
+`explicit-module-boundary-types`, which asks for type annotations that a JavaScript file cannot hold, and
+`no-require-imports`, which forbids `require()`, the way a `.cjs` file imports.
 
 A rule that needs type information (`no-floating-promises` is one) is written for TypeScript files only, with
 `projectService: true`. A project needs a `tsconfig.json` that holds the linted files. `typed_rules.json` says which
