@@ -19,7 +19,7 @@ var root = filepath.Join("..", "..")
 // allowFile is the allowlist: comment lines, then one line a file, its path under hooks/ and its digest.
 const allowFile = "gate/hooks.allow"
 
-// hooksDir is the folder core.hooksPath names.
+// hooksDir is the folder task hooks installs from origin/main.
 const hooksDir = "hooks"
 
 // prefix is the digest's form, as a manifest's wasm line writes it.
@@ -92,7 +92,7 @@ func problems(files map[string][]byte, odd []string, allow string) []string {
 }
 
 // inTree is every file under dir by its slash path under it, with its bytes, and every entry that is
-// neither a regular file nor a folder. It reads the disk, not git's index: core.hooksPath runs what the
+// neither a regular file nor a folder. It reads the disk, not git's index: task hooks installs what the
 // checkout holds, an untracked file included. It skips no folder: a file anywhere under hooks/ is one a
 // hook can run.
 func inTree(t *testing.T, dir string) (map[string][]byte, []string) {

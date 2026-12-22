@@ -1,7 +1,6 @@
 # What Taskfile.yml keeps in shell, read by gate/taskfile: the task, the command's place in its cmds
 # counted from 1, and the reason, tab-separated.
-hooks	1	it arms a clone before anything of the repository is built, so it is git and test in shell
-armed	1	it reads the clone's git config and the hooks' modes before anything is built
+armed	2	it reads the hooks' modes on origin/main, two git calls in a loop
 gragas-state	1	a line search over gate/*.sh, in shell until a Go member replaces those scripts
 go-work-exact	1	go.work held to the folders with a go.mod, until a Go member reads them
 go-tests	1	the platform argument is go-task's {{OS}}/{{ARCH}}, a value and not a path

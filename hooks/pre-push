@@ -6,7 +6,8 @@
 # untracked file, a tracked change not committed and a file marked skip-worktree or
 # assume-unchanged never reach the members, and a push of a ref that is not HEAD is judged by
 # its own tree. The pins are read from the export, so the run is the pushed commit's.
-# A tag's own sha is peeled to its commit. Armed once per clone by `task hooks`.
+# A tag's own sha is peeled to its commit. Armed once per clone by `task hooks`, which installs
+# origin/main's hooks/ in the git dir and points git there.
 # Never push with --no-verify.
 #
 # The tier is task pre-push, unless every ref the push names is a branch under red/: then it is task
@@ -15,9 +16,10 @@
 # full pre-push: red/ never lightens a push that carries anything else. gate/hooks/red_test.go holds
 # these lines and the two tiers to that.
 #
-# This file is the one file of the working tree that the push reads, since git runs the hook from
-# there and no hook can avoid that. Everything else it runs is the pushed commit's: gate/export.sh
-# is written from that commit's blob, and the members and the pins are read from the export.
+# git runs the installed copy of this file, so the push reads no file of the working tree, and a
+# checkout of a commit with no hooks/ is still checked. Everything it runs is the pushed commit's:
+# gate/export.sh is written from that commit's blob, and the members and the pins are read from the
+# export.
 #
 # A push never reads replace refs, so neither does this: with them read, git ls-tree, git cat-file
 # and the proof would see another commit's tree than the one pushed. Every git below inherits it.

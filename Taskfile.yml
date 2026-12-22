@@ -58,7 +58,7 @@ tasks:
   # The form members and their plants, which read the tree and throwaway repositories.
   forms:
     desc: The form checks of the tree and their plants (CI runs them as hosted-forms)
-    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets-plants, leak-plants, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read-plants, hatch-staged-plants]
+    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets-plants, leak-plants, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read-plants, hatch-staged-plants, hatch-pair, hooks-arm-plants]
 
   hosted-forms:
     desc: task forms in the environment a push had (gate/clean-env.sh), the hosted job of those members
@@ -107,38 +107,40 @@ tasks:
         timeout: 10m
         silent: true
 
+  # The clone runs origin/main's hooks from an install in its git dir, where no checkout writes, so a commit
+  # that holds no hooks/ cannot leave a push unchecked. hatch refuses a GIT_DIR or GIT_CONFIG variable, a folder
+  # that is not the top of its work tree, and any hooks path but hooks/ and its own install.
   hooks:
-    desc: Arm this clone, the one sanctioned way - core.hooksPath is set to this repository's own hooks folder and to nothing else
+    desc: Arm this clone, the one sanctioned way - origin/main's hooks/ are installed in the git dir and core.hooksPath names that install; once per shared clone, its worktrees inherit it; again after main changes a hook or the hatch pin
     cmds:
-      - cmd: |
-          [ -z "${GIT_DIR:-}${GIT_WORK_TREE:-}${GIT_COMMON_DIR:-}${GIT_CONFIG:-}${GIT_CONFIG_PARAMETERS:-}${GIT_CONFIG_COUNT:-}" ] || { echo "hooks: a GIT_ variable is set: it could point git at another repository, so nothing is armed: unset it" >&2; exit 1; }
-          top="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-          [ -n "$top" ] && [ "$top" -ef . ] || { echo "hooks: git's top level here ('${top:-none}') is not the folder of this Taskfile: nothing is armed" >&2; exit 1; }
-          for h in pre-commit pre-push; do
-            [ -f "hooks/$h" ] && [ ! -L "hooks/$h" ] || { echo "hooks: hooks/$h is not a regular file of this repository: nothing is armed" >&2; exit 1; }
-          done
-          now="$(git config --local --get core.hooksPath || true)"
-          case "$now" in
-            ""|hooks) ;;
-            *) echo "hooks: core.hooksPath is already '$now', not hooks: this task never replaces another path; a person looks at it first" >&2; exit 1 ;;
-          esac
-          git config --local core.hooksPath hooks
-          echo "hooks: armed: pre-commit and pre-push of hooks/ run in this clone and its worktrees (task armed proves it)"
-        silent: true
+      - cmd: '{{.HATCH}} hook arm --tool tools/hatch.mod'
+        timeout: 15m
 
   armed:
-    desc: Is this clone armed - core.hooksPath is exactly hooks, and both hooks are committed as programs
+    desc: Is this clone armed - core.hooksPath is the install in the git dir, the install holds origin/main's hooks/ byte for byte, and both hooks are committed there as programs
     cmds:
+      - cmd: '{{.HATCH}} hook armed --tool tools/hatch.mod'
+        timeout: 10m
       - cmd: |
-          now="$(git config --local --get core.hooksPath || true)"
-          [ "$now" = hooks ] || { echo "armed: core.hooksPath is '${now:-unset}', not hooks, so no hook runs in this clone. Run: task hooks" >&2; exit 1; }
           for h in pre-commit pre-push; do
-            case "$(git ls-files -s "hooks/$h")" in
+            case "$(git ls-tree refs/remotes/origin/main "hooks/$h")" in
               "100755 "*) ;;
-              *) echo "armed: hooks/$h is not committed as a program (mode 100755), so git would skip it" >&2; exit 1 ;;
+              *) echo "armed: hooks/$h is not committed on origin/main as a program (mode 100755), so git would skip it" >&2; exit 1 ;;
             esac
           done
-          echo "armed: pre-commit and pre-push run in this clone"
+        silent: true
+
+  hooks-arm-plants:
+    desc: In a throwaway clone task hooks installs the hooks in the git dir, so a push from a commit with no hooks/ is refused; gate/hatch-pair.sh is red on its plants (gate/hooks-arm-plants.sh)
+    cmds:
+      - cmd: sh gate/hooks-arm-plants.sh
+        timeout: 15m
+        silent: true
+
+  hatch-pair:
+    desc: gate/pins.conf's HATCH_PIN and tools/hatch.mod are one hatch, and tools/hatch.sum holds it (gate/hatch-pair.sh)
+    cmds:
+      - cmd: sh gate/hatch-pair.sh
         silent: true
 
   pins:
