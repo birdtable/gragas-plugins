@@ -2,6 +2,10 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
+	"os"
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -87,5 +91,55 @@ func TestFindings(t *testing.T) {
 				t.Fatalf("got %+v", got)
 			}
 		})
+	}
+}
+
+// codeConfigs are the files cosmiconfig reads for its own settings in the working folder on every call, --config or
+// not, and runs or follows: its metaSearchPlaces, by file name. The list is that of cosmiconfig 9.0.x, so a new
+// cosmiconfig means reading metaSearchPlaces and getUserDefinedOptionsFromMetaConfig again.
+var codeConfigs = []any{"package.json", "package.yaml", "config.json", "config.yaml", "config.yml", "config.js", "config.ts", "config.cjs", "config.mjs"}
+
+func TestManifestCode(t *testing.T) {
+	var m map[string]any
+	readJSON(t, "3.0.0/manifest.json", &m)
+	if got := m["code_configs"]; !reflect.DeepEqual(got, codeConfigs) {
+		t.Errorf("manifest.json code_configs is %v, want %v", got, codeConfigs)
+	}
+	if got := m["config_loads_code"]; got != true {
+		t.Errorf("manifest.json config_loads_code is %v, want true", got)
+	}
+}
+
+// TestLockedCosmiconfig holds the install lock to the cosmiconfig that codeConfigs was read from.
+func TestLockedCosmiconfig(t *testing.T) {
+	var lock struct {
+		Packages map[string]struct {
+			Version string `json:"version"`
+		} `json:"packages"`
+	}
+	readJSON(t, "../../tools/commitlint/package-lock.json", &lock)
+	found := false
+	for path, p := range lock.Packages {
+		if !strings.HasSuffix(path, "node_modules/cosmiconfig") {
+			continue
+		}
+		found = true
+		if !strings.HasPrefix(p.Version, "9.0.") {
+			t.Errorf("the lock holds cosmiconfig %s: read getUserDefinedOptionsFromMetaConfig again, and set code_configs by what it reads", p.Version)
+		}
+	}
+	if !found {
+		t.Fatal("the lock holds no cosmiconfig")
+	}
+}
+
+func readJSON(t *testing.T, file string, into any) {
+	t.Helper()
+	b, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, into); err != nil {
+		t.Fatal(err)
 	}
 }

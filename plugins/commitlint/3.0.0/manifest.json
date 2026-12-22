@@ -17,6 +17,18 @@
   "delivery": "none",
   "extends": false,
   "warning": true,
+  "config_loads_code": true,
+  "code_configs": [
+    "package.json",
+    "package.yaml",
+    "config.json",
+    "config.yaml",
+    "config.yml",
+    "config.js",
+    "config.ts",
+    "config.cjs",
+    "config.mjs"
+  ],
   "wiring": {
     "install": [
       "npm",
