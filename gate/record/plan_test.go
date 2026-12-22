@@ -1,0 +1,163 @@
+package main
+
+import (
+	"maps"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const goodCalls = `{"tool":"a-tool","version":"1.2.3","calls":[{"op":"entries","config":["a.toml"]},{"op":"findings","fixtures":["src/x"]}]}`
+
+// tree writes the files of a sound tree, then change's over them.
+func tree(t *testing.T, change map[string]string) string {
+	t.Helper()
+	files := map[string]string{
+		"RELEASES":                               "# released\nother/v3.0.0 abc\n",
+		"tools.yaml":                             "tools:\n  - id: rowed\n    version: 1.0.0\n",
+		"tools/a-tool.mod":                       "module tools\n\ntool example.test/m/v2/cmd/a-tool\n\nrequire (\n\texample.test/m/v2 v1.2.3 // indirect\n)\n",
+		"plugins/a/3.0.0/manifest.json":          `{"tool":"a-tool"}`,
+		"plugins/a/3.0.0/testdata/record.json":   goodCalls,
+		"plugins/a/3.0.0/testdata/record/a.toml": "x",
+		"plugins/a/3.0.0/testdata/record/src/x":  "x",
+	}
+	maps.Copy(files, change)
+	root := t.TempDir()
+	for name, text := range files {
+		p := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root
+}
+
+// TestThePlanTakesOnlyWhatItCanCheck: the record job runs what a branch says, so a name that is no folder,
+// a call that could carry a command line or leave the bundle's inputs, a tool with no pin at the version
+// asked and a released bundle are each refused before anything runs.
+func TestThePlanTakesOnlyWhatItCanCheck(t *testing.T) {
+	t.Parallel()
+	p, err := readPlan(tree(t, nil), "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Bundle != "plugins/a/3.0.0" || p.Pin.Package != "example.test/m/v2/cmd/a-tool" || len(p.Inputs) != 2 {
+		t.Fatalf("the sound tree's plan is %+v", p)
+	}
+	const file = "plugins/a/3.0.0/testdata/record.json"
+	with := func(old, neu string) map[string]string {
+		return map[string]string{file: strings.Replace(goodCalls, old, neu, 1)}
+	}
+	// npm is a tree whose tool has an npm lock and whose bundle brings the input of that name.
+	npm := func(input string) map[string]string {
+		return map[string]string{
+			"tools/a-tool/package-lock.json": `{"lockfileVersion":3,"packages":{"node_modules/a-tool":{"version":"1.2.3",` +
+				`"resolved":"https://registry.npmjs.org/a-tool/-/a-tool-1.2.3.tgz","integrity":"sha512-x"}}}`,
+			"plugins/a/3.0.0/testdata/record/" + input: "x",
+		}
+	}
+	for name, c := range map[string]struct {
+		plugin string
+		change map[string]string
+		want   string
+	}{
+		"no such folder":    {"b", nil, "no folder under plugins/"},
+		"a path as a name":  {"a/../a", nil, "no folder under plugins/"},
+		"unknown key":       {"a", with(`"op":"entries",`, `"op":"entries","run":"x",`), "unknown field"},
+		"unknown op":        {"a", with("findings", "plan"), "is not entries or findings"},
+		"no call":           {"a", map[string]string{file: `{"tool":"a-tool","version":"1.2.3","calls":[]}`}, "names no call"},
+		"absolute path":     {"a", with("a.toml", "/etc/passwd"), "no file of testdata/record/"},
+		"dot dot":           {"a", with("a.toml", "../record.json"), "no file of testdata/record/"},
+		"a flag as a file":  {"a", map[string]string{file: strings.Replace(goodCalls, "a.toml", "--x", 1), "plugins/a/3.0.0/testdata/record/--x": "x"}, "no file of testdata/record/"},
+		"another tool":      {"a", with(`"tool":"a-tool"`, `"tool":"rowed"`), "is not the manifest's"},
+		"another version":   {"a", with("1.2.3", "1.2.4"), "pins example.test/m/v2 v1.2.3"},
+		"newest":            {"a", with("1.2.3", "latest"), "three numbers"},
+		"no pin":            {"a", map[string]string{"tools/a-tool.mod": "module tools\n"}, "one tool line"},
+		"released":          {"a", map[string]string{"RELEASES": "a/v3.0.0 abc\n"}, "is released"},
+		"case out of range": {"a", with(`"op":"entries",`, `"op":"entries","case":1000,`), "is not from 1 to 999"},
+		"two bundles":       {"a", map[string]string{"plugins/a/3.1.0/testdata/record.json": goodCalls}, "one bundle at a time"},
+		"an input lock":     {"a", npm("package-lock.json"), "where the pinned install does"},
+		"a shrinkwrap":      {"a", npm("npm-shrinkwrap.json"), "where the pinned install does"},
+	} {
+		if _, err := readPlan(tree(t, c.change), c.plugin); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want an error holding %q", name, err, c.want)
+		}
+	}
+}
+
+// TestALinkIsRefused: a symlink in the bundle could name a file outside it.
+func TestALinkIsRefused(t *testing.T) {
+	t.Parallel()
+	root := tree(t, nil)
+	if err := os.Symlink("a.toml", filepath.Join(root, "plugins", "a", "3.0.0", "testdata", "record", "link")); err != nil {
+		t.Skipf("this system makes no symlink here: %v", err)
+	}
+	if _, err := readPlan(root, "a"); err == nil || !strings.Contains(err.Error(), "is a symlink") {
+		t.Fatalf("got %v, want a refusal of the link", err)
+	}
+}
+
+// TestARowOfToolsYAMLIsAPin: a tool with a row is fetched by its sha256, at the row's version alone.
+func TestARowOfToolsYAMLIsAPin(t *testing.T) {
+	t.Parallel()
+	root := tree(t, nil)
+	if p, err := readPin(root, "rowed", "1.0.0"); err != nil || !p.Row {
+		t.Fatalf("got %+v %v, want the row", p, err)
+	}
+	if _, err := readPin(root, "rowed", "1.0.1"); err == nil {
+		t.Fatal("a version off the row is taken")
+	}
+	if _, err := readPin(root, "absent", "1.0.0"); err == nil || !strings.Contains(err.Error(), "no pin of absent") {
+		t.Fatalf("got %v, want no pin", err)
+	}
+}
+
+// TestAToolIsBuiltFromItsModFile: the build runs where only tools/<tool>.mod says what to build. The
+// module here is a folder, so nothing is fetched.
+func TestAToolIsBuiltFromItsModFile(t *testing.T) {
+	t.Parallel()
+	src := filepath.ToSlash(tree(t, map[string]string{
+		"src/go.mod":             "module example.test/m\n\ngo 1.27\n",
+		"src/cmd/a-tool/main.go": "package main\n\nfunc main() {}\n",
+	})) + "/src"
+	root := tree(t, map[string]string{
+		"tools/a-tool.mod": "module tools\n\ngo 1.27\n\ntool example.test/m/cmd/a-tool\n\nrequire example.test/m v1.2.3\n\n" +
+			"replace example.test/m v1.2.3 => " + src + "\n",
+	})
+	bin := filepath.Join(t.TempDir(), "bin")
+	if err := os.Mkdir(bin, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	program, err := install(root, bin, plan{Calls: calls{Tool: "a-tool"}, Pin: pin{Package: "example.test/m/cmd/a-tool"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(program); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestAnNpmLockIsAPin: npm ci checks what the lock says, so a lock that points elsewhere, gives no digest
+// or holds another version is refused.
+func TestAnNpmLockIsAPin(t *testing.T) {
+	t.Parallel()
+	const good = `{"lockfileVersion":3,"packages":{"":{},"node_modules/e":{"version":"1.0.0","resolved":"https://registry.npmjs.org/e/-/e-1.0.0.tgz","integrity":"sha512-x"}}}`
+	if p, err := npmPin([]byte(good), "e", "1.0.0"); err != nil || !p.Npm {
+		t.Fatalf("got %+v %v, want the lock", p, err)
+	}
+	for name, c := range map[string]struct{ old, neu string }{
+		"another registry": {"registry.npmjs.org", "example.test"},
+		"no integrity":     {"sha512-x", ""},
+		"a link":           {`"version":"1.0.0",`, `"version":"1.0.0","link":true,`},
+		"another version":  {`"1.0.0",`, `"1.0.1",`},
+		"an old lock":      {`"lockfileVersion":3`, `"lockfileVersion":1`},
+	} {
+		if _, err := npmPin([]byte(strings.Replace(good, c.old, c.neu, 1)), "e", "1.0.0"); err == nil {
+			t.Errorf("%s: taken", name)
+		}
+	}
+}
