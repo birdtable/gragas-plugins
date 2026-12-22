@@ -2,7 +2,7 @@ package main
 
 import "strings"
 
-// The rules of oasdiff 1.45.0 by their default level, as `oasdiff checks changelog -f json` lists them. breaking
+// The rules of oasdiff 1.45.0 by their default level, held by TestRulesAreTheReleases to testdata/rules.txt. breaking
 // reports error and warn; an info rule is reported only when a severity levels file raises it.
 var errorRules = strings.Fields(`
 	api-deprecated-sunset-missing

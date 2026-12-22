@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "unreadable",
-    "message": "oasdiff did not load the rules the plugin knows: 1 rules differ, the first: endpoint-added is warning, not info",
-    "path": "/have"
-  }
-}

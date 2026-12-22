@@ -53,16 +53,6 @@ func run(s settings, base, revision string) wire.Step {
 	return wire.Step{Run: r}
 }
 
-// listing is oasdiff's own list of its rules, which Entries holds rules.go to. It follows run in one round, so the
-// neutral config is in the scratch folder already.
-func listing() wire.Step {
-	return wire.Step{Run: &wire.Run{
-		Program: program,
-		Level:   wire.LevelIsolated,
-		Argv:    []string{"checks", "changelog", "--config", "{scratch}/" + neutralName, "--format", "json"},
-	}}
-}
-
 // fixture is the one example file of a run.
 func fixture(fixtures []string) (string, error) {
 	if len(fixtures) != 1 {
@@ -105,8 +95,8 @@ func sides(have []wire.Result, name string) (base, revision document, why string
 	return base, revision, "", plugin.Unreadablef("/body/have", "the example file %s was not read", name)
 }
 
-// Plan is one round for the config, a comparison of two empty descriptions that shows oasdiff loads it and then its
-// list of rules, and two rounds for a run:
+// Plan is one round for the config, a comparison of two empty descriptions that shows oasdiff loads it, and two
+// rounds for a run:
 //
 //	read: the example file
 //	run:  oasdiff breaking over its two documents, none when a side is no API description
@@ -122,7 +112,7 @@ func (Oasdiff) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		if req.Round != 0 {
 			return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round 0", req.Round)
 		}
-		return wire.PlanResponse{Final: true, Steps: []wire.Step{run(s, probe, probe), listing()}}, nil
+		return wire.PlanResponse{Final: true, Steps: []wire.Step{run(s, probe, probe)}}, nil
 	}
 	name, err := fixture(req.Fixtures)
 	if err != nil {
@@ -145,8 +135,8 @@ func (Oasdiff) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 }
 
 // Entries are the rules oasdiff has, each on or off as the severity levels leave it: breaking reports a rule at err or
-// warn, and no other. They are answered only when the tool's own list is rules.go's, because the preset switches off
-// only the rules named there.
+// warn, and no other. They are rules.go's, which are the one release's the manifest holds: the tool is not asked, as
+// its list is larger than a call may carry.
 func (Oasdiff) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if req.Target != target {
 		return wire.EntriesResponse{}, plugin.Unsupportedf("this plugin serves the %s target, not %s", target, req.Target)
@@ -161,14 +151,11 @@ func (Oasdiff) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 			runs = append(runs, h)
 		}
 	}
-	if len(runs) != 2 {
-		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "the config round is two runs of oasdiff, and %d were gathered", len(runs))
+	if len(runs) != 1 {
+		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "the config round is one run of oasdiff, and %d were gathered", len(runs))
 	}
 	if _, why := report(&runs[0], req.Scratch); why != "" {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "oasdiff did not load the config: %s", why)
-	}
-	if why := unlisted(&runs[1]); why != "" {
-		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "oasdiff did not load the rules the plugin knows: %s", why)
 	}
 	var out []wire.Entry
 	for _, r := range slices.Sorted(slices.Values(slices.Concat(errorRules, warnRules, infoRules))) {
@@ -287,42 +274,6 @@ func report(r *wire.Result, dir string) ([]change, string) {
 		}
 	}
 	return nil, why
-}
-
-// unlisted is how the tool's list of rules differs from rules.go, "" when the ids and their levels are the same.
-func unlisted(r *wire.Result) string {
-	var got []struct {
-		ID    string `json:"id"`
-		Level string `json:"level"`
-	}
-	if r.Exit == nil || *r.Exit != 0 || r.Stdout == nil || (r.Cut != nil && *r.Cut) || json.Unmarshal([]byte(r.Stdout.Text()), &got) != nil {
-		return "it printed no whole list"
-	}
-	want := map[string]string{}
-	for level, ids := range map[string][]string{"error": errorRules, "warning": warnRules, "info": infoRules} {
-		for _, id := range ids {
-			want[id] = level
-		}
-	}
-	var differ []string
-	for _, c := range got {
-		level, ok := want[c.ID]
-		switch {
-		case !ok:
-			differ = append(differ, c.ID+" is not known")
-		case level != c.Level:
-			differ = append(differ, fmt.Sprintf("%s is %s, not %s", c.ID, c.Level, level))
-		}
-		delete(want, c.ID)
-	}
-	for id := range want {
-		differ = append(differ, id+" is not listed")
-	}
-	if len(differ) == 0 {
-		return ""
-	}
-	slices.Sort(differ)
-	return fmt.Sprintf("%d rules differ, the first: %s", len(differ), differ[0])
 }
 
 // given is whether a request's value or options hold anything but null.

@@ -1,8 +1,8 @@
 # oasdiff
 
 The oasdiff plugin reports the breaking changes between two OpenAPI descriptions, for the `api-spec` target. It takes
-oasdiff 1.45.0 alone: the rules its entries list (`rules.go`) are that release's, as `oasdiff checks changelog` lists
-them.
+oasdiff 1.45.0 alone: the rules its entries list (`rules.go`) are that release's. A new release of oasdiff is a new
+release of this plugin.
 
 oasdiff compares two documents and a run takes one example file, so the file holds both: the base, a `---` line, then
 the revision. This form is for example pairs only. A project's own gate run gives oasdiff its base from git and isn't
@@ -22,8 +22,7 @@ The config is a severity levels file (`.txt`): a rule id and `err`, `warn`, `inf
 what fails, or names a file that does, so it is refused by name. The run always names its own empty config, so oasdiff
 looks none up. oasdiff runs no config file as code, so `code_configs` is empty.
 
-The config round also asks oasdiff for its list of rules, and the entries are refused when its ids or levels differ
-from `rules.go`, because the preset switches off only what is named there.
+The plugin knows the rules of 1.45.0 and does not ask the binary.
 
 The preset writes the severity levels file, and gives `none` to every error and warning rule that nothing binds, so no
 other rule runs. It holds no mark, because oasdiff reads no comment in it.

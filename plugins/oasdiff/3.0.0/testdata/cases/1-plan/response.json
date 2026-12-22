@@ -37,19 +37,6 @@
           }
         ],
         "level": "isolated"
-      },
-      {
-        "kind": "run",
-        "program": "oasdiff",
-        "argv": [
-          "checks",
-          "changelog",
-          "--config",
-          "{scratch}/oasdiff-plugin.yaml",
-          "--format",
-          "json"
-        ],
-        "level": "isolated"
       }
     ],
     "final": true
