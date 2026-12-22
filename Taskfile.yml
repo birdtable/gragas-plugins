@@ -257,7 +257,7 @@ tasks:
         timeout: 30m
 
   leak-plants:
-    desc: hatch leak on throwaway repos with a made-up word on a test names list - a clean bundle is green; a bundle with the word, one dirty bundle of two, the setting unset and a names file that is not there are each red (gate/leak-plants.sh)
+    desc: hatch leak on throwaway repos with a made-up word on a test names list - a clean bundle is green; a bundle with the word, one dirty bundle of two, the setting unset and a names file that is not there are each red; a push that changes hooks/ is red through gate/clean-env.sh and green with the caller's HATCH_ALLOW_HOOKS=1, which lets no word through (gate/leak-plants.sh)
     cmds:
       - cmd: sh gate/leak-plants.sh
         silent: true
