@@ -9,7 +9,7 @@ import (
 
 // The placed file is below .gragas/presets/golangci-lint/, and golangci-lint reads a path from the config's own folder
 // unless the file says otherwise. So the preset says gomod: a path is read from the module's root. Risk: an exclusion
-// or a depguard files row such as ^internal/a/ that matches nothing, with nothing red.
+// such as ^internal/a/ that matches nothing, with nothing red.
 func TestThePlacedFileReadsPathsFromTheModulesRoot(t *testing.T) {
 	r, err := preset(t, wire.PresetEntry{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1"}})
 	if err != nil {

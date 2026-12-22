@@ -13,8 +13,9 @@ import (
 // The SDK's merge takes a list the project writes whole, so one entry of the project's would switch off every entry of
 // the rulebook's. These lists hold the entries of the rulebook's file whatever the project writes: linters.enable,
 // depguard's deny and forbidigo's forbid are joined, and any other list must start with the rulebook's entries, since
-// its order may count. What would take an entry out another way is refused by its name. A rule is turned off by
-// gragas's exemption or rung, never by the project's file.
+// its order may count. What would take an entry out another way is refused by its name. Only the entries of the
+// preset's lists are held: a project may still add what the preset has no list of, such as linters.exclusions or a
+// linter's own settings.
 
 // lists is one join: what the project's file would take out, or contradict, and whether the merged document changed.
 type lists struct {
@@ -26,6 +27,7 @@ type lists struct {
 func joinLists(preset, theirs, merged *yaml.Node) lists {
 	var l lists
 	l.disabled(preset, theirs)
+	l.narrowed(preset, theirs)
 	l.walk(preset, theirs, merged, nil)
 	return l
 }
@@ -48,9 +50,6 @@ func (l *lists) disabled(preset, theirs *yaml.Node) {
 func (l *lists) walk(preset, theirs, merged *yaml.Node, at []string) {
 	switch {
 	case preset.Kind == yaml.MappingNode && theirs.Kind == yaml.MappingNode:
-		if len(at) == 5 && strings.Join(at[:4], ".") == "linters.settings.depguard.rules" {
-			l.narrowed(preset, theirs, strings.Join(at, "."))
-		}
 		for i := 0; i+1 < len(preset.Content); i += 2 {
 			key := preset.Content[i].Value
 			if t, m := child(theirs, key), child(merged, key); t != nil && m != nil {
@@ -63,15 +62,21 @@ func (l *lists) walk(preset, theirs, merged *yaml.Node, at []string) {
 }
 
 // narrowed refuses what a project may add to a depguard rule of the rulebook that takes a deny of it out: allow, and
-// another set of files or list mode than the rulebook's.
-func (l *lists) narrowed(preset, theirs *yaml.Node, at string) {
-	for i := 0; i+1 < len(theirs.Content); i += 2 {
-		key := strings.ToLower(theirs.Content[i].Value)
-		if key != "allow" && key != "files" && key != "list-mode" {
-			continue
-		}
-		if had := child(preset, key); had == nil || text(had) != text(theirs.Content[i+1]) {
-			l.lost = append(l.lost, fmt.Sprintf("%s.%s changes which imports the rulebook's deny holds for", at, key))
+// another set of files or list mode than the rulebook's. Each is looked up as the tool reads a key, so a dotted or
+// cased spelling is the same key.
+func (l *lists) narrowed(preset, theirs *yaml.Node) {
+	rules := []string{"linters", "settings", "depguard", "rules"}
+	had := valueAt(preset, rules)
+	if had == nil {
+		return
+	}
+	for i := 0; i+1 < len(had.Content); i += 2 {
+		for _, key := range []string{"allow", "files", "list-mode"} {
+			at := append(slices.Clone(rules), strings.ToLower(had.Content[i].Value), key)
+			now, was := valueAt(theirs, at), valueAt(preset, at)
+			if now != nil && (was == nil || text(was) != text(now)) {
+				l.lost = append(l.lost, fmt.Sprintf("%s changes which imports the rulebook's deny holds for", strings.Join(at, ".")))
+			}
 		}
 	}
 }
