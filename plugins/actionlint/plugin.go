@@ -28,7 +28,9 @@ job-needs matrix permissions pyflakes runner-label shell-name shellcheck syntax-
 // external are the kinds of the two programs the run turns off.
 var external = []string{"pyflakes", "shellcheck"}
 
-var configNames = []string{".github/actionlint.yaml", ".github/actionlint.yml"}
+// configNames are the two files actionlint reads, and each by its base name, which is how gragas hands a plugin a
+// project's config.
+var configNames = []string{".github/actionlint.yaml", ".github/actionlint.yml", "actionlint.yaml", "actionlint.yml"}
 
 const (
 	placedName = ".github/actionlint.yaml"

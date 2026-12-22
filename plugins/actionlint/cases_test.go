@@ -41,13 +41,16 @@ func cases() []kase {
 	fd := func(have wire.Result) wire.FindingsRequest {
 		return wire.FindingsRequest{Gathered: gathered(cfg, have), Fixtures: []string{workflow}}
 	}
+	byBase := []wire.Config{{Path: "actionlint.yaml", Data: cfg[0].Data}}
 	return []kase{
 		{"1-plan", "plan", pl(wire.ForConfig, gathered(cfg))},
 		{"2-plan", "plan", pl(wire.ForRun, gathered(nil), workflow)},
 		{"3-plan", "plan", pl(wire.ForConfig, gathered(conf("other: 1\n")))},
 		{"4-plan", "plan", pl(wire.ForRun, gathered(nil), "../outside")},
+		{"5-plan", "plan", pl(wire.ForConfig, gathered(byBase))},
 		{"21-entries", "entries", en(ran(0, "")[0])},
 		{"22-entries", "entries", en(ran(3, "")[0])},
+		{"23-entries", "entries", wire.EntriesRequest{Gathered: gathered(byBase, ran(0, "")[0]), Target: "source"}},
 		{"25-findings", "findings", fd(ran(0, "")[0])},
 		{"26-findings", "findings", fd(ran(1, row)[0])},
 		{"27-findings", "findings", fd(ran(3, "")[0])},

@@ -1,4 +1,4 @@
 {"tool":"actionlint","version":"1.7.12","calls":[
-  {"op":"entries"},
-  {"op":"findings","fixtures":[".github/workflows/planted.yml"]}
+  {"op":"entries","config":[".github/actionlint.yaml"]},
+  {"op":"findings","config":[".github/actionlint.yaml"],"fixtures":[".github/workflows/planted.yml"]}
 ]}
