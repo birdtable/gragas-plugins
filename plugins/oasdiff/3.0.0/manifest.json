@@ -25,5 +25,5 @@
   "preset": {"path": "oasdiff-severity-levels.txt", "inputs": [], "mark": false},
   "place": ["oasdiff-severity-levels.txt"],
   "setting": {"file": "oasdiff-severity-levels.txt", "argv": ["--severity-levels", "{file}"]},
-  "wasm": "sha256:f2e8caf027af12d7b56bea178cbeccb3973038a0205fa197f4a670c8bfa340b9"
+  "wasm": "sha256:3b83802164156693d28b0935d5caeff90db6fe07f06c40ac109ea7492c3c7726"
 }

@@ -49,14 +49,6 @@
           "--format",
           "json"
         ],
-        "place": [
-          {
-            "path": "oasdiff-plugin.yaml",
-            "data": {
-              "text": "{}\n"
-            }
-          }
-        ],
         "level": "isolated"
       }
     ],
