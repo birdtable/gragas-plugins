@@ -3,20 +3,13 @@
   "version": "10.16.0",
   "calls": [
     {
-      "op": "entries",
-      "config": [
-        "eslint.config.js"
-      ],
-      "fixtures": [],
-      "case": 47
-    },
-    {
-      "op": "entries",
+      "op": "findings",
       "config": [
         "eslint.config.mjs"
       ],
-      "fixtures": [],
-      "case": 100
+      "fixtures": [
+        "bad.js"
+      ]
     }
   ]
 }

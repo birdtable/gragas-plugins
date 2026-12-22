@@ -70,10 +70,18 @@ func readPlan(root, plugin string) (plan, error) {
 	if err != nil {
 		return p, err
 	}
+	var passed error // why a released bundle was passed over
 	for _, v := range versions {
 		file := filepath.Join(root, "plugins", plugin, v.Name(), "testdata", "record.json")
 		if _, err := os.Lstat(file); !v.IsDir() || err != nil {
 			continue
+		}
+		// A released bundle keeps its record.json, so it is passed over: the one to record is not released.
+		if err := released(root, plugin+"/v"+v.Name()); errors.Is(err, errReleased) {
+			passed = err
+			continue
+		} else if err != nil {
+			return p, err
 		}
 		if p.Version != "" {
 			return p, fmt.Errorf("plugins/%s holds testdata/record.json in %s and in %s: one bundle at a time", plugin, p.Version, v.Name())
@@ -81,12 +89,12 @@ func readPlan(root, plugin string) (plan, error) {
 		p.Version = v.Name()
 	}
 	if p.Version == "" {
+		if passed != nil {
+			return p, passed
+		}
 		return p, fmt.Errorf("plugins/%s has no <version>/testdata/record.json", plugin)
 	}
 	p.Bundle = path.Join("plugins", plugin, p.Version)
-	if err := released(root, plugin+"/v"+p.Version); err != nil {
-		return p, err
-	}
 	if err := noLink(filepath.Join(root, filepath.FromSlash(p.Bundle))); err != nil {
 		return p, err
 	}
@@ -109,6 +117,12 @@ func readPlan(root, plugin string) (plan, error) {
 	if p.Pin, err = readPin(root, p.Calls.Tool, p.Calls.Version, locked); err != nil {
 		return p, err
 	}
+	// A plugin's tool_test.go runs the real tool, which the job places from its row before the tests.
+	if !p.Pin.Row {
+		if _, err := os.Lstat(filepath.Join(root, "plugins", p.Name, "tool_test.go")); !errors.Is(err, fs.ErrNotExist) {
+			return p, fmt.Errorf("plugins/%s has a tool_test.go, which runs a tool of a tools.yaml row, and %s has none (%v)", p.Name, p.Calls.Tool, err)
+		}
+	}
 	if p.Pin.Npm {
 		for _, f := range p.Inputs {
 			// The inputs are written after npm ci, so a package.json among them is a fixture like any other.
@@ -122,6 +136,8 @@ func readPlan(root, plugin string) (plan, error) {
 	return p, nil
 }
 
+var errReleased = errors.New("is released")
+
 // released refuses a bundle RELEASES names: a released bundle never changes.
 func released(root, tag string) error {
 	b, err := os.ReadFile(filepath.Join(root, "RELEASES"))
@@ -133,7 +149,7 @@ func released(root, tag string) error {
 	}
 	for line := range strings.Lines(string(b)) {
 		if f := strings.Fields(line); len(f) > 0 && f[0] == tag {
-			return fmt.Errorf("%s is released (RELEASES), and a released bundle never changes", tag)
+			return fmt.Errorf("%s %w (RELEASES), and a released bundle never changes", tag, errReleased)
 		}
 	}
 	return nil

@@ -11,6 +11,25 @@ import (
 
 const goodCalls = `{"tool":"a-tool","version":"1.2.3","calls":[{"op":"entries","config":["a.toml"]},{"op":"findings","fixtures":["src/x"]}]}`
 
+// TestMain lets a copy of this test binary stand in as npm, on every system: it passes where the
+// package.json in its folder is the pinned install's.
+func TestMain(m *testing.M) {
+	if strings.TrimSuffix(filepath.Base(os.Args[0]), programEnding(os.Args[0])) == "npm" {
+		b, err := os.ReadFile("package.json")
+		if err != nil || !strings.Contains(string(b), "the-pinned-install") {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
+
+// programEnding is what this system ends a program's name with, read off a program's own name. A test
+// binary's ".test" is no part of it.
+func programEnding(program string) string {
+	return strings.TrimPrefix(filepath.Ext(program), ".test")
+}
+
 // tree writes the files of a sound tree, then change's over them.
 func tree(t *testing.T, change map[string]string) string {
 	t.Helper()
@@ -58,24 +77,25 @@ func TestThePlanTakesOnlyWhatItCanCheck(t *testing.T) {
 		change map[string]string
 		want   string
 	}{
-		"no such folder":    {"b", nil, "no folder under plugins/"},
-		"a path as a name":  {"a/../a", nil, "no folder under plugins/"},
-		"unknown key":       {"a", with(`"op":"entries",`, `"op":"entries","run":"x",`), "unknown field"},
-		"unknown op":        {"a", with("findings", "plan"), "is not entries or findings"},
-		"no call":           {"a", map[string]string{file: `{"tool":"a-tool","version":"1.2.3","calls":[]}`}, "names no call"},
-		"absolute path":     {"a", with("a.toml", "/etc/passwd"), "no file of testdata/record/"},
-		"dot dot":           {"a", with("a.toml", "../record.json"), "no file of testdata/record/"},
-		"a flag as a file":  {"a", map[string]string{file: strings.Replace(goodCalls, "a.toml", "--x", 1), "plugins/a/3.0.0/testdata/record/--x": "x"}, "no file of testdata/record/"},
-		"another tool":      {"a", with(`"tool":"a-tool"`, `"tool":"rowed"`), "is not the manifest's"},
-		"another version":   {"a", with("1.2.3", "1.2.4"), "pins example.test/m/v2 v1.2.3"},
-		"newest":            {"a", with("1.2.3", "latest"), "three numbers"},
-		"no pin":            {"a", map[string]string{"tools/a-tool.mod": "module tools\n"}, "one tool line"},
-		"released":          {"a", map[string]string{"RELEASES": "a/v3.0.0 abc\n"}, "is released"},
-		"case out of range": {"a", with(`"op":"entries",`, `"op":"entries","case":1000,`), "is not from 1 to 999"},
-		"two bundles":       {"a", map[string]string{"plugins/a/3.1.0/testdata/record.json": goodCalls}, "one bundle at a time"},
-		"an input lock":     {"a", npmTree("package-lock.json"), "where the pinned install does"},
-		"a shrinkwrap":      {"a", npmTree("npm-shrinkwrap.json"), "where the pinned install does"},
-		"no program":        {"a", with2(npmTree("a.json"), "plugins/a/3.0.0/manifest.json", `{"tool":"a-tool"}`), "names no program a-tool"},
+		"no such folder":      {"b", nil, "no folder under plugins/"},
+		"a path as a name":    {"a/../a", nil, "no folder under plugins/"},
+		"unknown key":         {"a", with(`"op":"entries",`, `"op":"entries","run":"x",`), "unknown field"},
+		"unknown op":          {"a", with("findings", "plan"), "is not entries or findings"},
+		"no call":             {"a", map[string]string{file: `{"tool":"a-tool","version":"1.2.3","calls":[]}`}, "names no call"},
+		"absolute path":       {"a", with("a.toml", "/etc/passwd"), "no file of testdata/record/"},
+		"dot dot":             {"a", with("a.toml", "../record.json"), "no file of testdata/record/"},
+		"a flag as a file":    {"a", map[string]string{file: strings.Replace(goodCalls, "a.toml", "--x", 1), "plugins/a/3.0.0/testdata/record/--x": "x"}, "no file of testdata/record/"},
+		"another tool":        {"a", with(`"tool":"a-tool"`, `"tool":"rowed"`), "is not the manifest's"},
+		"another version":     {"a", with("1.2.3", "1.2.4"), "pins example.test/m/v2 v1.2.3"},
+		"newest":              {"a", with("1.2.3", "latest"), "three numbers"},
+		"no pin":              {"a", map[string]string{"tools/a-tool.mod": "module tools\n"}, "one tool line"},
+		"released":            {"a", map[string]string{"RELEASES": "a/v3.0.0 abc\n"}, "is released"},
+		"case out of range":   {"a", with(`"op":"entries",`, `"op":"entries","case":1000,`), "is not from 1 to 999"},
+		"two bundles":         {"a", map[string]string{"plugins/a/3.1.0/testdata/record.json": goodCalls}, "one bundle at a time"},
+		"an input lock":       {"a", npmTree("package-lock.json"), "where the pinned install does"},
+		"a shrinkwrap":        {"a", npmTree("npm-shrinkwrap.json"), "where the pinned install does"},
+		"no program":          {"a", with2(npmTree("a.json"), "plugins/a/3.0.0/manifest.json", `{"tool":"a-tool"}`), "names no program a-tool"},
+		"a tool_test, no row": {"a", map[string]string{"plugins/a/tool_test.go": "package main\n"}, "has a tool_test.go"},
 	} {
 		if _, err := readPlan(tree(t, c.change), c.plugin); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want an error holding %q", name, err, c.want)
@@ -109,13 +129,21 @@ func TestAnInputPackageJSONStandsOverTheInstalls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fake := tree(t, map[string]string{"bin/npm": "#!/bin/sh\ngrep -q the-pinned-install package.json\n"})
-	if err := os.Chmod(filepath.Join(fake, "bin", "npm"), 0o700); err != nil {
+	self, err := os.Executable()
+	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", filepath.Join(fake, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"))
-	if found, err := exec.LookPath("npm"); err != nil || filepath.Dir(found) != filepath.Join(fake, "bin") {
-		t.Skipf("this system finds no program in a file named npm: %v", err)
+	fake := t.TempDir()
+	npm := filepath.Join(fake, "npm"+programEnding(self))
+	if _, err := copyFile(self, npm); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(npm, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", fake+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if found, err := exec.LookPath("npm"); err != nil || filepath.Dir(found) != fake {
+		t.Fatalf("got %q %v, want the fake npm", found, err)
 	}
 	work := t.TempDir()
 	if err := lay(root, work, filepath.Join(root, filepath.FromSlash(p.Bundle)), p, "a-tool"); err != nil {
@@ -203,21 +231,50 @@ func TestAnNpmLockIsAPin(t *testing.T) {
 // TestNodeIsCopiedToTheRunsOwnFolder: a script tool runs as node, and the node gragas is given must lie in a
 // folder of the run's own.
 func TestNodeIsCopiedToTheRunsOwnFolder(t *testing.T) {
-	src := tree(t, map[string]string{"bin/node": "a program"})
-	if err := os.Chmod(filepath.Join(src, "bin", "node"), 0o700); err != nil {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	node := "node" + programEnding(self)
+	src := tree(t, map[string]string{"bin/" + node: "a program"})
+	if err := os.Chmod(filepath.Join(src, "bin", node), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", filepath.Join(src, "bin"))
 	if _, err := exec.LookPath("node"); err != nil {
-		t.Skipf("this system finds no program in a file named node: %v", err)
+		t.Fatal(err)
 	}
 	bin := t.TempDir()
 	dir, err := ownNode(bin)
 	if err != nil {
 		t.Fatal(err)
 	}
-	info, err := os.Lstat(filepath.Join(dir, "node"))
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o100 == 0 || filepath.Dir(dir) != bin {
-		t.Fatalf("got %v %v in %s, want a program of the run's own", info, err, dir)
+	info, err := os.Lstat(filepath.Join(dir, node))
+	if err != nil || !info.Mode().IsRegular() || filepath.Dir(dir) != bin {
+		t.Fatalf("got %v %v in %s, want a file of the run's own", info, err, dir)
+	}
+	// LookPath of a path asks whether this system would start it.
+	if _, err := exec.LookPath(filepath.Join(dir, "node")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestAReleasedBundleIsPassedOver: a released bundle keeps its record.json, so a plugin's next version is
+// the one recorded; with released ones alone the plugin is refused as released.
+func TestAReleasedBundleIsPassedOver(t *testing.T) {
+	t.Parallel()
+	next := map[string]string{
+		"RELEASES":                               "a/v3.0.0 abc\n",
+		"plugins/a/3.1.0/manifest.json":          `{"tool":"a-tool"}`,
+		"plugins/a/3.1.0/testdata/record.json":   goodCalls,
+		"plugins/a/3.1.0/testdata/record/a.toml": "x",
+		"plugins/a/3.1.0/testdata/record/src/x":  "x",
+	}
+	if p, err := readPlan(tree(t, next), "a"); err != nil || p.Bundle != "plugins/a/3.1.0" {
+		t.Fatalf("got %+v %v, want the unreleased 3.1.0", p, err)
+	}
+	next["RELEASES"] = "a/v3.0.0 abc\na/v3.1.0 def\n"
+	if _, err := readPlan(tree(t, next), "a"); err == nil || !strings.Contains(err.Error(), "is released") {
+		t.Fatalf("got %v, want a refusal of released bundles", err)
 	}
 }

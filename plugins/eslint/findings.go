@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/scratch"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -13,7 +15,8 @@ import (
 // silences nothing, and an enable comment with no disable before it. ESLint gives them no ruleId.
 var unusedDirective = []string{"Unused eslint-disable directive", "Unused eslint-enable directive"}
 
-// Findings is the declarative read of a run, with what ESLint prints that is no rule's finding. An unused directive
+// Findings is the declarative read of every file's result of a run, each finding on its file, with what ESLint prints
+// that is no rule's finding. An unused directive
 // is a finding of the setting that reports it. A file ESLint could not parse, and any other message with no ruleId,
 // answers that the tool did not run, with ESLint's words: it is no finding of a rule, and the file is not clean. The finding of a ban
 // takes its key from the mark in its message, and one with no mark keeps the plain key.
@@ -25,7 +28,7 @@ func (e Eslint) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 	if why != "" {
 		return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
 	}
-	resp, err := e.Plugin.Findings(named)
+	resp, err := e.everyFile(named)
 	if err != nil {
 		return resp, err
 	}
@@ -43,6 +46,91 @@ func (e Eslint) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 		return strings.Compare(a.Message, b.Message)
 	})
 	return resp, nil
+}
+
+// everyFile is the declarative read of each result of the run's output, with the result's filePath on its findings.
+// The adapter's output form reads the messages of one result and names no path, and a run can lint many files, so
+// the read is made once a result. A run or an output that this cannot split is the declarative read's to name.
+func (e Eslint) everyFile(req wire.FindingsRequest) (wire.FindingsResponse, error) {
+	at, files := results(req)
+	if files == nil {
+		return e.Plugin.Findings(req)
+	}
+	all := wire.FindingsResponse{Ran: true, Findings: []wire.Finding{}}
+	linted := map[string]bool{}
+	outside := false
+	for _, f := range files {
+		var path string
+		if json.Unmarshal(f["filePath"], &path) != nil || path == "" {
+			return wire.FindingsResponse{}, plugin.Unreadablef("/have", "a result of eslint names no filePath")
+		}
+		data, err := json.Marshal([]map[string]json.RawMessage{f})
+		if err != nil {
+			return wire.FindingsResponse{}, err
+		}
+		one := req
+		one.Have = slices.Clone(req.Have)
+		one.Have[at].Stdout = &wire.Bytes{Data: data}
+		resp, err := e.Plugin.Findings(one)
+		if err != nil || !resp.Ran {
+			return resp, err
+		}
+		at := cut(path, req.Scratch)
+		linted[at] = true
+		outside = outside || at == path
+		for _, found := range resp.Findings {
+			found.Path = at
+			all.Findings = append(all.Findings, found)
+		}
+	}
+	for _, fixture := range req.Fixtures {
+		if !linted[strings.TrimPrefix(fixture, "./")] {
+			why := "eslint answered for no result of " + fixture + ", so it was not linted"
+			if outside {
+				why = "eslint named a file that is not under the scratch folder as the run named it (it may print the folder's resolved name), so " + fixture + " is not known to be linted"
+			}
+			return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
+		}
+	}
+	return all, nil
+}
+
+// cut is path without the scratch folder. Where the folder is a Windows one, with a drive letter or a share name, \ is
+// read as / in both before the cut: the request names the folder with / and eslint prints \. A path that is not under
+// the folder is as it was.
+func cut(path, dir string) string {
+	d := strings.ReplaceAll(dir, `\`, "/")
+	if !strings.HasPrefix(d, "//") && (len(d) < 2 || d[1] != ':') {
+		return scratch.Path(path, dir)
+	}
+	p := strings.ReplaceAll(path, `\`, "/")
+	if at := scratch.Path(p, d); at != p {
+		return at
+	}
+	return path
+}
+
+// results is where the run stands in have and its output's results, or none where the run did not end as one that
+// linted or its output is not a list of results.
+func results(req wire.FindingsRequest) (int, []map[string]json.RawMessage) {
+	at := -1
+	for i, r := range req.Have {
+		if r.Kind == wire.KindRun {
+			at = i
+		}
+	}
+	if at < 0 {
+		return at, nil
+	}
+	run := req.Have[at]
+	if run.Exit == nil || *run.Exit > 1 || run.Stdout == nil || (run.Cut != nil && *run.Cut) {
+		return at, nil
+	}
+	var files []map[string]json.RawMessage
+	if json.Unmarshal(run.Stdout.Data, &files) != nil {
+		return at, nil
+	}
+	return at, files
 }
 
 // keyed is the request with a key on every message of the run that has no ruleId, or why the run is not one, where a

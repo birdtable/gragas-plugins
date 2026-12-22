@@ -3,11 +3,7 @@
   "private": true,
   "description": "The pin the plugin-record job installs ESLint from: package-lock.json holds each package's address and integrity.",
   "dependencies": {
-    "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
-    "@tanstack/eslint-plugin-query": "5.108.6",
     "eslint": "10.16.0",
-    "eslint-plugin-react-refresh": "0.5.8",
-    "eslint-plugin-storybook": "11.0.6",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0"
   }

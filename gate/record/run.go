@@ -80,6 +80,13 @@ func install(root, bin string, p plan) (string, error) {
 	return program, err
 }
 
+// placeForTests places a tool's row in root's .tools/bin, where the plugin's tests look for it, the way CI
+// does before them: by the sha256 of the archive and of the program.
+func placeForTests(root, tool string) error {
+	_, err := run(root, nil, "sh", "gate/ci-prepare.sh", tool)
+	return err
+}
+
 // npmInstall installs tools/<tool>/'s lock into dir: exactly its packages, each held to its integrity, and
 // no install script run.
 func npmInstall(root, dir, tool string) error {
@@ -100,23 +107,33 @@ func ownNode(bin string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// The copy keeps the name's ending: some systems start a program by it alone.
+	ending := filepath.Ext(found)
 	if found, err = filepath.EvalSymlinks(found); err != nil {
 		return "", err
 	}
 	dir := filepath.Join(bin, "node")
-	to := filepath.Join(dir, "node")
+	to := filepath.Join(dir, "node"+ending)
 	if _, err := copyFile(found, to); err != nil {
 		return "", err
 	}
 	return dir, os.Chmod(to, 0o700)
 }
 
+// hosted refuses anywhere but on a GitHub-hosted runner, as gate/load.sh does.
+func hosted() error {
+	if os.Getenv("GITHUB_ACTIONS") != "true" || os.Getenv("RUNNER_ENVIRONMENT") != "github-hosted" {
+		return errors.New("refused: this approves a plugin or resolves packages, so it runs on a GitHub-hosted runner alone")
+	}
+	return nil
+}
+
 // record runs the whole of it: the plan, the pinned tool and gragas, a throwaway project, the record
 // calls, the cases, and the answers copied to out. It approves the plugin it records, so it first refuses
-// anywhere but on a GitHub-hosted runner, as gate/load.sh does.
+// anywhere but on a GitHub-hosted runner.
 func record(dir, plugin, out string) error {
-	if os.Getenv("GITHUB_ACTIONS") != "true" || os.Getenv("RUNNER_ENVIRONMENT") != "github-hosted" {
-		return errors.New("refused: this approves a plugin, so it runs on a GitHub-hosted runner alone")
+	if err := hosted(); err != nil {
+		return err
 	}
 	root, err := filepath.Abs(dir)
 	if err != nil {
@@ -192,6 +209,12 @@ func record(dir, plugin, out string) error {
 			args = append(args, "--fixture", f)
 		}
 		if _, err := run(work, env, gragas, append(args, "--apply")...); err != nil {
+			return err
+		}
+	}
+	// The plugin's tests run the real tool from .tools/bin, so its row is placed there first.
+	if p.Pin.Row {
+		if err := placeForTests(root, p.Calls.Tool); err != nil {
 			return err
 		}
 	}

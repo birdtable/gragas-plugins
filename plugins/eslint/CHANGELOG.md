@@ -22,6 +22,9 @@ Since 3.1.0.
 
 **Fixed**
 
+- A finding names its file, and a run over several files reads every file's result, not the first one's alone. A file
+  that ESLint answers no result for ends the run as not run. In 3.1.0 a finding named no file, so a proof counted
+  none of them.
 - An unused `eslint-disable` directive, which ESLint prints with no rule id, made the whole output of a run unreadable.
   It is now a finding of `linterOptions.reportUnusedDisableDirectives`. A file ESLint cannot parse is answered as not
   linted.

@@ -199,9 +199,9 @@ tasks:
   # into go.mod. The plugins require the SDK, a private module, so each run names GOPRIVATE=github.com/birdtable for the
   # fetch alone, as the plugin build does.
   go-tests:
-    desc: "Every module's vet, its vet as the 32-bit target linux/386, named in full so it means the same on every host (an int constant past 32 bits does not compile there), and its tests, in the workspace; the pinned ast-grep and golangci-lint are fetched into .tools/bin first, for the tests that run them"
+    desc: "Every module's vet, its vet as the 32-bit target linux/386, named in full so it means the same on every host (an int constant past 32 bits does not compile there), and its tests, in the workspace; the pinned tool of every plugin with a tool_test.go is fetched into .tools/bin first (gate/ci-prepare.sh)"
     cmds:
-      - cmd: '{{.TOOLS_FETCH}} ast-grep golangci-lint'
+      - cmd: sh gate/ci-prepare.sh
         timeout: 10m
       - cmd: |
           for f in $(git ls-files -- 'go.mod' '**/go.mod'); do
@@ -211,9 +211,9 @@ tasks:
         silent: true
 
   go-tests-alone:
-    desc: Every module's tests with the workspace off, as a user gets it; the pinned ast-grep and golangci-lint are fetched into .tools/bin first, for the tests that run them
+    desc: Every module's tests with the workspace off, as a user gets it; the pinned tool of every plugin with a tool_test.go is fetched into .tools/bin first (gate/ci-prepare.sh)
     cmds:
-      - cmd: '{{.TOOLS_FETCH}} ast-grep golangci-lint'
+      - cmd: sh gate/ci-prepare.sh
         timeout: 10m
       - cmd: |
           for f in $(git ls-files -- 'go.mod' '**/go.mod'); do
@@ -355,18 +355,36 @@ tasks:
       - cmd: env -u PLUGINS_RED GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
         timeout: 20m
 
-  # The plugins member in two halves, one job of CI each (every second bundle, see gate/plugins.sh): the whole member
-  # does not fit the ten minutes of one job.
+  # The plugins member in shards, one job of CI each (see gate/plugins.sh): the whole member does not fit the ten
+  # minutes of one job. The shards are as many as these tasks; one more is one more task and its entry in test.yml.
   plugins-first:
-    desc: Every odd bundle of the plugins member, as plugins runs it
+    desc: Shard 1 of the plugins member's bundles, as plugins runs it
     cmds:
       - cmd: env -u PLUGINS_RED PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
         timeout: 20m
 
   plugins-second:
-    desc: Every even bundle of the plugins member, as plugins runs it
+    desc: Shard 2 of the plugins member's bundles, as plugins runs it
     cmds:
       - cmd: env -u PLUGINS_RED PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
+  plugins-third:
+    desc: Shard 3 of the plugins member's bundles, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=3 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
+  plugins-fourth:
+    desc: Shard 4 of the plugins member's bundles, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=4 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
+  plugins-fifth:
+    desc: Shard 5 of the plugins member's bundles, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=5 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
         timeout: 20m
 
   # The plugins member with the red switch (PLUGINS_RED=1): a bundle with no RELEASES line that has no case or no
