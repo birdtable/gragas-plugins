@@ -18,10 +18,10 @@ The ast-grep plugin (contract 3) is the SDK's declarative one over one file of r
   the `ruleDirs` of an `sgconfig.yml`, and every merged rule fires. It needs the pinned binary at
   `.tools/bin/ast-grep` (`gragas-dev fetch ast-grep -C . --platform <os>/<arch>`).
 
-`manifest.json` holds one delivery, `place`. The plugin's cases are in `3.1.0/testdata/cases/` (`go test -update` writes a
+`manifest.json` holds one delivery, `place`. The plugin's cases are in `3.1.1/testdata/cases/` (`go test -update` writes a
 response from the plugin's own answer, to be read before it is committed). They hold plan, entries, findings (planted, clean, tool failure) and preset, with a golden and a recording of the real tool; the merge is held by `merge_test.go` and `multidoc_test.go`, since the pinned `gragas plugin test` reads no merge case. The wasm is built with:
 
-    GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-buildid= -s -w" -o 3.1.0/plugin.wasm .
+    GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-buildid= -s -w" -o 3.1.1/plugin.wasm .
 
 and its sha256 is the `wasm` line of the manifest.
 

@@ -1,5 +1,13 @@
 # Changelog of the ast-grep plugin
 
+## 3.1.1
+
+Since 3.1.0.
+
+**Changed**
+
+- A run of ast-grep that fails is said with what it wrote to stderr, beside its exit code (the SDK, v0.12.0).
+
 ## 3.1.0
 
 Since 3.0.0.

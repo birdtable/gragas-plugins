@@ -3,7 +3,7 @@
   "needs": [],
   "kind": "tool",
   "name": "ast-grep",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "tool": "ast-grep",
   "tool_versions": ">=0.51.0 <0.52.0",
   "targets": ["source"],
