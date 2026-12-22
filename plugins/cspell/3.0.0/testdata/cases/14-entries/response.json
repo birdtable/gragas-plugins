@@ -1,0 +1,18 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "language",
+        "on": true,
+        "severity": "error",
+        "value": "en-GB",
+        "options": {
+          "words": [
+            "shared",
+            "own"
+          ]
+        }
+      }
+    ]
+  }
+}

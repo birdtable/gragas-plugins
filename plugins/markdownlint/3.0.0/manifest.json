@@ -1,0 +1,43 @@
+{
+  "contract": 3,
+  "needs": ["off-entries"],
+  "kind": "tool",
+  "name": "markdownlint",
+  "version": "3.0.0",
+  "tool": "markdownlint-cli2",
+  "tool_versions": ">=0.24.0 <0.24.1",
+  "targets": ["source"],
+  "provides": ["plan", "entries", "findings", "preset"],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": true,
+  "preset": {"path": "shared.markdownlint.jsonc", "inputs": [], "mark": true, "readback": {"defaults": ["MD001","MD003","MD004","MD005","MD007","MD009","MD010","MD011","MD012","MD013","MD014","MD018","MD019","MD020","MD021","MD022","MD023","MD024","MD025","MD026","MD027","MD028","MD029","MD030","MD031","MD032","MD033","MD034","MD035","MD036","MD037","MD038","MD039","MD040","MD041","MD042","MD043","MD044","MD045","MD046","MD047","MD048","MD049","MD050","MD051","MD052","MD053","MD054","MD055","MD056","MD058","MD059","MD060"]}},
+  "place": ["shared.markdownlint.jsonc"],
+  "setting": {"file": "shared.markdownlint.jsonc", "argv": ["--config", "{file}"]},
+  "wiring": {
+    "install": [
+      "npm",
+      "install",
+      "--save-dev",
+      "--save-exact",
+      "markdownlint-cli2@0.24.0",
+      "markdownlint-cli2-formatter-json@0.0.10"
+    ]
+  },
+  "resolve_from": "node_modules",
+  "locate": {"manifest": "package.json", "name": "/name", "version": "/version"},
+  "programs": [
+    {
+      "id": "markdownlint-cli2",
+      "versions": ">=0.24.0 <0.24.1",
+      "version_argv": ["--no-globs", "--version"],
+      "version_pattern": "markdownlint-cli2 v([0-9]+\\.[0-9]+\\.[0-9]+)",
+      "manifest": "node_modules/markdownlint-cli2/package.json",
+      "script_at": "/markdownlint-cli2-bin.mjs",
+      "interpreter": "node"
+    }
+  ],
+  "waive": {"comment": "<!-- markdownlint-disable-next-line {entry} --> <!-- gragas waiver {waiver} -->"},
+  "wasm": "sha256:17b06c645c39931e8dba3d0957b25b603b1408240cddcece4c2ce5d9be7063f9"
+}

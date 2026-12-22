@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "preprocess is set, and it runs a command over each file, which is code",
+    "path": "/config/0/data"
+  }
+}

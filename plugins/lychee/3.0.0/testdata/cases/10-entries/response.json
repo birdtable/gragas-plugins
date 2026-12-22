@@ -1,0 +1,12 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "offline",
+        "on": true,
+        "severity": "error",
+        "value": true
+      }
+    ]
+  }
+}
