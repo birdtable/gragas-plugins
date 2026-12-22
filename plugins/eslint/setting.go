@@ -36,7 +36,14 @@ func refuseNoPlace(entries []wire.PresetEntry) error {
 			}
 			return plugin.Refusedf(at, "%s has the severity %s, and ESLint has error and warn alone", e.Key, e.Severity)
 		}
-		if v := string(e.Value); v != "" && v != "null" {
+		if _, _, ok := splitBan(e.Key); ok {
+			continue // readBan says what a ban may hold
+		}
+		if err := refuseList(i, e); err != nil {
+			return err
+		}
+		_, _, list := listOf(e)
+		if v := string(e.Value); !list && v != "" && v != "null" {
 			at := fmt.Sprintf("/entries/%d/value", i)
 			switch {
 			case e.Key == directivesKey:
