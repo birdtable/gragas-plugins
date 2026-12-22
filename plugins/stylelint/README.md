@@ -28,6 +28,11 @@ own properties, and it names its rule ids.
 
 ## Not covered
 
-- `overrides` are read as they apply to the `.css` probe alone.
+- An override of the project's config that sets or switches off a rule is refused, naming the rule; one that only gives a
+  `customSyntax` passes. A JavaScript config is read as text, so it is refused where rules could stand in an override.
+  Overrides of a shared config it extends are read as they apply to the `.css` probe alone.
+- `entries` refuses `quiet`, `fix`, `configurationComment`, `languageOptions`, `referenceFiles` and a top key it does not
+  know: each changes what is reported and stands in no entry. `customSyntax` and the `report*` keys pass: the latter only
+  add findings, about disable comments.
 - A config that imports a file by a relative or absolute path is refused.
 - A rule of a Stylelint plugin (`scope/name`) is not written into the preset.

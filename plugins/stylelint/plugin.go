@@ -136,6 +136,10 @@ func (Stylelint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) 
 	if name == "" {
 		return out, nil
 	}
+	at, text := ownData(req.Config, name)
+	if err := overridden(name, text, at); err != nil {
+		return wire.EntriesResponse{}, err
+	}
 	run := lastRun(req.Have)
 	if run == nil {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "no run of Stylelint with the config in what was gathered")
@@ -146,6 +150,9 @@ func (Stylelint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) 
 	var doc printed
 	if err := json.Unmarshal(run.Stdout.Raw(), &doc); err != nil {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "Stylelint printed no config: %v", err)
+	}
+	if err := hiding(run.Stdout.Raw(), at); err != nil {
+		return wire.EntriesResponse{}, err
 	}
 	for _, key := range slices.Sorted(maps.Keys(doc.Rules)) {
 		e, err := entry(key, doc.Rules[key], doc.DefaultSeverity)

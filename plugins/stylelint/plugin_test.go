@@ -169,3 +169,54 @@ func TestShared(t *testing.T) {
 		}
 	}
 }
+
+// TestHidden: a key that hides a finding or changes what a rule reads, and stands in no entry, is refused by name.
+func TestHidden(t *testing.T) {
+	read := func(file, text, printed string) error {
+		_, err := Stylelint{}.Entries(wire.EntriesRequest{Gathered: gathered(conf(file, text), ran(0, printed, "", "")), Target: "source"})
+		return err
+	}
+	const json = ".stylelintrc.json"
+	const plain = `{"rules":{"color-no-hex":[true]}}`
+	for want, printed := range map[string]string{
+		"quiet":                `{"quiet":true,"rules":{}}`,
+		"fix":                  `{"fix":true,"rules":{}}`,
+		"configurationComment": `{"configurationComment":"x","rules":{}}`,
+		"languageOptions":      `{"languageOptions":{"syntax":{}},"rules":{}}`,
+		"referenceFiles":       `{"referenceFiles":["a.css"],"rules":{}}`,
+		"bogus":                `{"bogus":1,"rules":{}}`,
+	} {
+		if err := read(json, rc, printed); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", want, err)
+		}
+	}
+	harmless := `{"$schema":"s","quiet":false,"fix":false,"customSyntax":"postcss-scss","reportNeedlessDisables":true,` +
+		`"reportInvalidScopeDisables":true,"reportUnscopedDisables":true,"ignoreDisables":true,"allowEmptyInput":true,` +
+		`"ignoreFiles":["x"],"maxWarnings":0,"formatter":"json","validate":true,"_pluginFunctions":{},"rules":{}}`
+	if err := read(json, rc, harmless); err != nil {
+		t.Errorf("keys that hide nothing: %v", err)
+	}
+	for name, c := range map[string]struct{ file, text, want string }{
+		"a rule set":          {json, `{"overrides":[{"files":["*.scss"],"rules":{"color-no-hex":null}}]}`, "color-no-hex"},
+		"a rule set, in YAML": {".stylelintrc.yaml", "overrides:\n  - files: ['*.scss']\n    rules:\n      color-no-hex: true\n", "color-no-hex"},
+		"a rule set, no ext":  {".stylelintrc", "overrides:\n  - files: a\n    rules: {block-no-empty: null}\n", "block-no-empty"},
+		"an extends":          {json, `{"overrides":[{"files":["*.scss"],"extends":"stylelint-config-x"}]}`, "extends"},
+		"another key":         {json, `{"overrides":[{"files":["*.scss"],"quiet":true}]}`, "quiet"},
+		"no list":             {json, `{"overrides":{"rules":{}}}`, "overrides"},
+		"rules in JavaScript": {"stylelint.config.mjs", `export default {overrides:[{files:["a"],rules:{}}]}`, "overrides"},
+		"rules before them":   {"stylelint.config.cjs", `const o = [{rules: {}}]; module.exports = {rules: {}, overrides: o}`, "overrides"},
+	} {
+		if err := read(c.file, c.text, plain); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: want %s, got %v", name, c.want, err)
+		}
+	}
+	for file, text := range map[string]string{
+		json:                   `{"rules":{},"overrides":[{"name":"vue","files":["*.vue"],"customSyntax":"postcss-html"}]}`,
+		".stylelintrc.yml":     "overrides:\n  - files: ['*.scss']\n    customSyntax: postcss-scss\n",
+		"stylelint.config.mjs": `export default {rules: {}, overrides: [{files: ["*.vue"], customSyntax: "postcss-html"}]}`,
+	} {
+		if err := read(file, text, plain); err != nil {
+			t.Errorf("an override that only gives a syntax, %s: %v", file, err)
+		}
+	}
+}
