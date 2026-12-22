@@ -1,0 +1,1 @@
+{"ok":{"findings":[{"column":7,"key":"TS2322","line":1,"message":"Type '\"(1,2): error TS1:\"' is not assignable to type 'number'.","path":"app/(shop)/page.ts","severity":"error"}],"ran":true}}
