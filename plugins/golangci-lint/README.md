@@ -18,3 +18,8 @@ golangci-lint takes named files of one folder only, and only `.go` files, so the
 `ran` for all the runs. It is false where a named file is not `.go`, where a run failed (the answer then says the tool's
 own error text), and where a folder has `typecheck` findings alone, since the tool runs no other linter over code it
 cannot type-check. A run over the whole project names no file and is one run.
+
+## Not yet tested at the pinned gragas
+
+`gragas plugin test` has not been run on the 3.0.0 bundle at the gragas commit that `gate/pins.conf` names. The first run is
+CI's plugins job; take this section out once it has passed.
