@@ -10,4 +10,6 @@ rules:
         birdtable/ci/.github/workflows/go-lib.yml: ref-pin
         birdtable/ci/.github/workflows/go-nightly.yml: ref-pin
         birdtable/ci/.github/workflows/go-release-proof.yml: ref-pin
+        birdtable/ci/.github/workflows/public-text.yml: ref-pin
+        birdtable/ci/.github/workflows/tag-push.yml: ref-pin
         "*": hash-pin

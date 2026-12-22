@@ -69,7 +69,7 @@ func wholeTreeCallers(t *testing.T) []string {
 // TestTheReleaseWorkflowTagsOnlyWhatPlanPassed holds the release workflow to its comment: a person
 // dispatches it on main alone; the proof job calls go-release-proof.yml at @main, reading only actions and
 // contents, over test.yml's whole-tree runs, with Windows and macOS reported and never a condition; the
-// tags job runs only on main once the proof says proved, calls tag-push.yml pinned by a full commit, with the
+// tags job runs only on main once the proof says proved, calls tag-push.yml at @main, with the
 // release-tags task alone, RELEASES as its one record, no source of a person's naming and no step of its own.
 // The Taskfile's release-tags runs gate/release-tags.sh and nothing else, the PLUGIN input reaches it as task-vars from the dispatch input alone, and that script runs release.sh plan
 // for every tag before it makes the first, pushes nothing and holds no token. Each plant breaks one of those and
@@ -124,7 +124,7 @@ func TestTheReleaseWorkflowTagsOnlyWhatPlanPassed(t *testing.T) {
 		{"any branch may release", func(t *testing.T, w *callerWorkflow) {
 			job(t, w, "tags").If = "needs.proof.outputs.proved == 'true'"
 		}},
-		{"the tags by their branch", func(t *testing.T, w *callerWorkflow) { job(t, w, "tags").Uses = tagPushCall + "main" }},
+		{"the tags at a tag", func(t *testing.T, w *callerWorkflow) { job(t, w, "tags").Uses = tagPushCall + "v1" }},
 		{"another shared workflow tags", func(t *testing.T, w *callerWorkflow) {
 			j := job(t, w, "tags")
 			j.Uses = strings.Replace(j.Uses, "tag-push.yml", "go-release.yml", 1)
@@ -305,8 +305,8 @@ func releaseTagsProblems(j *callerJob) []string {
 	if !maps.Equal(j.Permissions, map[string]string{"contents": "write", "pull-requests": "write"}) {
 		out = append(out, fmt.Sprintf("the tags job's token is %v, not contents: write and pull-requests: write alone", j.Permissions))
 	}
-	if !strings.HasPrefix(j.Uses, tagPushCall) || !pinnedUse.MatchString(j.Uses) {
-		out = append(out, fmt.Sprintf("the tags job calls %q, not %s pinned by a full commit", j.Uses, tagPushCall))
+	if j.Uses != tagPushCall+"main" {
+		out = append(out, fmt.Sprintf("the tags job calls %q, not %smain", j.Uses, tagPushCall))
 	}
 	if len(j.Steps) != 0 || len(j.Env) != 0 || j.Secrets != nil {
 		out = append(out, "the tags job is a call and nothing else: no step, no env:, no secret")
