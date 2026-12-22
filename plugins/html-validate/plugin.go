@@ -124,10 +124,17 @@ func (HTMLValidate) Entries(req wire.EntriesRequest) (wire.EntriesResponse, erro
 	if err := json.Unmarshal(run.Stdout.Raw(), &doc); err != nil || doc.Rules == nil {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "html-validate printed no config with rules")
 	}
+	shown, err := configWide(run.Stdout.Raw())
+	if err != nil {
+		return wire.EntriesResponse{}, err
+	}
 	out := wire.EntriesResponse{Entries: []wire.Entry{}}
 	for _, key := range slices.Sorted(maps.Keys(doc.Rules)) {
 		e, err := entry(key, doc.Rules[key])
 		if err != nil {
+			return wire.EntriesResponse{}, err
+		}
+		if err := show(&e, shown); err != nil {
 			return wire.EntriesResponse{}, err
 		}
 		out.Entries = append(out.Entries, e)
@@ -222,6 +229,7 @@ func (HTMLValidate) Preset(req wire.PresetRequest) (wire.PresetResponse, error) 
 		return wire.PresetResponse{}, plugin.Refusedf("/body/mark", "the mark is one line")
 	}
 	rules := map[string]any{}
+	var notes []string
 	for i, e := range req.Entries {
 		at := fmt.Sprintf("/entries/%d", i)
 		if err := source(e.Target); err != nil {
@@ -245,10 +253,14 @@ func (HTMLValidate) Preset(req wire.PresetRequest) (wire.PresetResponse, error) 
 		default:
 			return wire.PresetResponse{}, plugin.Refusedf(at+"/severity", "html-validate has no severity %q", e.Severity)
 		}
-		if len(e.Options) == 0 {
+		options, note := ownOptions(e)
+		if note != "" {
+			notes = append(notes, note)
+		}
+		if len(options) == 0 {
 			rules[e.Key] = severity
 		} else {
-			rules[e.Key] = []any{severity, e.Options}
+			rules[e.Key] = []any{severity, options}
 		}
 	}
 	body, err := json.MarshalIndent(map[string]any{"rules": rules}, "", "  ")
@@ -259,7 +271,7 @@ func (HTMLValidate) Preset(req wire.PresetRequest) (wire.PresetResponse, error) 
 	if req.Mark != "" {
 		head = "// " + req.Mark + "\n"
 	}
-	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: head + "export default " + string(body) + ";\n"}}}, nil
+	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: head + "export default " + string(body) + ";\n"}}, Notes: notes}, nil
 }
 
 func notRun(why string) wire.FindingsResponse {

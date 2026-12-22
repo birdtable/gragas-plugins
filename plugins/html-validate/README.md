@@ -10,6 +10,12 @@ The plugin for [html-validate](https://html-validate.org) 11, from 11.29.0.
 The configs read are `.htmlvalidate.json`, `.js`, `.mjs` and `.cjs`. A config may be JavaScript, so the manifest
 says `config_loads_code`.
 
+## Settings of the whole config
+
+`elements` other than `html5` alone, inline ones included, and `aria` change what rules report, so each rule that is on
+shows them in its options, as `configElements` and `configAria`. `preset` does not write them, and says so in a note.
+`entries` refuses elements from a file or package, `plugins`, `transform` and a top key it does not know.
+
 ## Not covered
 
 - A flat `html-validate.config.*` file is refused.

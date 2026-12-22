@@ -91,3 +91,51 @@ func TestRefusals(t *testing.T) {
 		}
 	}
 }
+
+// TestHidden: what changes a report and is no rule's own setting is shown in the options of the rules that are on, or
+// refused by name, and the preset does not write what is shown.
+func TestHidden(t *testing.T) {
+	read := func(printed string) (wire.EntriesResponse, error) {
+		return HTMLValidate{}.Entries(wire.EntriesRequest{Gathered: gathered(conf(".htmlvalidate.json", rc), ran(0, printed, "")), Target: "source"})
+	}
+	rules := `"rules":{"a":2,"b":[1,{"relaxed":true}],"c":0}`
+	for want, printed := range map[string]string{
+		"transform":      `{"transform":{"\\.html$":"x"},` + rules + `}`,
+		"plugins":        `{"plugins":["x"],` + rules + `}`,
+		"bogus":          `{"bogus":1,` + rules + `}`,
+		"./elements.js":  `{"elements":["html5","./elements.js"],` + rules + `}`,
+		"some-elements":  `{"elements":["some-elements"],` + rules + `}`,
+		"neither a name": `{"elements":[1],` + rules + `}`,
+	} {
+		if _, err := read(printed); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", want, err)
+		}
+	}
+	for printed, want := range map[string][]string{
+		`{"$schema":"s","root":true,"extends":[],"plugins":[],"transform":{},"elements":["html5"],` + rules + `}`: {``, `{"relaxed":true}`, ``},
+		`{"elements":["html5",{"my-el":{"flow":true}}],` + rules + `}`: {
+			`{"configElements":["html5",{"my-el":{"flow":true}}]}`, `{"configElements":["html5",{"my-el":{"flow":true}}],"relaxed":true}`, ``},
+		`{"elements":[],"aria":"1.3",` + rules + `}`: {
+			`{"configAria":"1.3","configElements":[]}`, `{"configAria":"1.3","configElements":[],"relaxed":true}`, ``},
+	} {
+		got, err := read(printed)
+		if err != nil || len(got.Entries) != 3 {
+			t.Fatalf("%s: %v", printed, err)
+		}
+		for i, e := range got.Entries {
+			if string(e.Options) != want[i] {
+				t.Errorf("%s: %s has options %s, want %s", printed, e.Key, e.Options, want[i])
+			}
+		}
+	}
+	got, err := HTMLValidate{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{
+		{Key: "a", Target: "source", Options: wire.Value(`{"configElements":[],"configAria":"1.3"}`)},
+		{Key: "b", Target: "source", Options: wire.Value(`{"configElements":[],"relaxed":true}`)},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := got.Files[0].Text; strings.Contains(text, "config") || !strings.Contains(text, `"a": "error"`) || !strings.Contains(text, "relaxed") || len(got.Notes) != 2 {
+		t.Errorf("notes %v and preset %s", got.Notes, got.Files[0].Text)
+	}
+}
