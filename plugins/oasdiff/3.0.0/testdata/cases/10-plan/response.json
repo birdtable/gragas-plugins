@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "oasdiff-severity-levels.txt line 1 names \"no-such-rule\", which is no rule of oasdiff 1.45.0",
+    "path": "/config/0/data"
+  }
+}
