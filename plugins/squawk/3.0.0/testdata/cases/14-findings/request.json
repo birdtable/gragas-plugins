@@ -26,7 +26,20 @@
           "text": "Failed to find files for provided patterns\n"
         },
         "cut": false,
-        "files": []
+        "files": [
+          {
+            "path": "planted.sql",
+            "data": {
+              "text": "select 1;\n"
+            }
+          },
+          {
+            "path": "clean.sql",
+            "data": {
+              "text": "select 1;\n"
+            }
+          }
+        ]
       }
     ],
     "fixtures": [
