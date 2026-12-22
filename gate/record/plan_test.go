@@ -222,3 +222,23 @@ func TestNodeIsCopiedToTheRunsOwnFolder(t *testing.T) {
 		t.Fatalf("got %v %v in %s, want a program of the run's own", info, err, dir)
 	}
 }
+
+// TestAReleasedBundleIsPassedOver: a released bundle keeps its record.json, so a plugin's next version is
+// the one recorded; with released ones alone the plugin is refused as released.
+func TestAReleasedBundleIsPassedOver(t *testing.T) {
+	t.Parallel()
+	next := map[string]string{
+		"RELEASES":                               "a/v3.0.0 abc\n",
+		"plugins/a/3.1.0/manifest.json":          `{"tool":"a-tool"}`,
+		"plugins/a/3.1.0/testdata/record.json":   goodCalls,
+		"plugins/a/3.1.0/testdata/record/a.toml": "x",
+		"plugins/a/3.1.0/testdata/record/src/x":  "x",
+	}
+	if p, err := readPlan(tree(t, next), "a"); err != nil || p.Bundle != "plugins/a/3.1.0" {
+		t.Fatalf("got %+v %v, want the unreleased 3.1.0", p, err)
+	}
+	next["RELEASES"] = "a/v3.0.0 abc\na/v3.1.0 def\n"
+	if _, err := readPlan(tree(t, next), "a"); err == nil || !strings.Contains(err.Error(), "is released") {
+		t.Fatalf("got %v, want a refusal of released bundles", err)
+	}
+}
