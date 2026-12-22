@@ -308,8 +308,8 @@ func TestPresetReadBack(t *testing.T) {
 	}
 }
 
-// TestManifest holds the manifest to the code: the version range, the defaults the read-back takes, and no config file
-// run as code. The wasm digest is that of the plugin.wasm beside it.
+// TestManifest holds the manifest to the code: the version range, each code once in the table, and no config file run
+// as code. The wasm digest is that of the plugin.wasm beside it.
 func TestManifest(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
 	if err != nil {
@@ -335,14 +335,6 @@ func TestManifest(t *testing.T) {
 	slices.Sort(want)
 	if n := len(slices.Compact(slices.Clone(want))); n != len(want) {
 		t.Errorf("the code table holds %d codes twice", len(want)-n)
-	}
-	var got struct {
-		Preset struct {
-			Readback struct{ Defaults []string }
-		}
-	}
-	if err := json.Unmarshal(data, &got); err != nil || !slices.Equal(got.Preset.Readback.Defaults, want) {
-		t.Errorf("preset.readback.defaults is not the codes on by default (%v)", err)
 	}
 	if !reflect.DeepEqual(m["place"], []any{presetName}) {
 		t.Errorf("place is %v, want %s", m["place"], presetName)

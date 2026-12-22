@@ -24,3 +24,6 @@ enabled, so the entries switch a check on by naming its codes. `check-unassigned
 
 A config holds no severity, so the preset writes none: a finding carries the level ShellCheck gives it, with `style`
 read as info. A script that needs a waiver takes `# shellcheck disable=SC2086` above the line.
+
+gragas's own read-back check of the written preset (C23) doesn't run for this plugin: every code is on by default,
+and that list is longer than the manifest takes. The plugin's test `TestPresetReadBack` reads the preset back.
