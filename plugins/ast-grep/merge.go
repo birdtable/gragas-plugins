@@ -168,7 +168,8 @@ func nodeJSON(b *bytes.Buffer, n *yaml.Node) error {
 
 // Plan refuses a config this plugin does not write, before the SDK's plan reads it: the one config file is rules.yml, and
 // it is one rule to a YAML document. Anything else is not what the preset places or the merge renders, and ast-grep would
-// read it as a rule or as nothing.
+// read it as a rule or as nothing. It also refuses what names code ast-grep would load: customLanguages in the config,
+// and a fixture that ast-grep would read as its project config.
 func (m merger) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
 	for i, c := range r.Config {
 		at := fmt.Sprintf("/config/%d", i)
@@ -179,8 +180,20 @@ func (m merger) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
 		if c.Data != nil {
 			text = string(c.Data.Data)
 		}
-		if _, _, err := readDocuments(text); err != nil {
+		custom, err := namesCustomLanguages(text)
+		if custom {
+			return wire.PlanResponse{}, plugin.Refusedf(at+"/data/text", "%s holds customLanguages, which names code ast-grep would load", rulesFile)
+		}
+		if _, _, bad := readDocuments(text); bad != nil {
+			err = bad
+		}
+		if err != nil {
 			return wire.PlanResponse{}, plugin.Refusedf(at+"/data/text", "%s is not one rule to a YAML document: %v", rulesFile, err)
+		}
+	}
+	for i, f := range r.Fixtures {
+		if isProjectConfig(f) {
+			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/fixtures/%d", i), "ast-grep would read the file %s as its sgconfig, whose custom languages are code it loads", f)
 		}
 	}
 	return m.Plugin.Plan(r)
