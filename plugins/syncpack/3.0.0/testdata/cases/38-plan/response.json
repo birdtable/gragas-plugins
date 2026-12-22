@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config \".syncpackrc.json\" has semverGroups[0].isIgnored set to true, which takes instances out of the range check",
+    "path": "/config/0/data/text"
+  }
+}

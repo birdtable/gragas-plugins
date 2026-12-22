@@ -1,5 +1,31 @@
 # Changelog of the eslint plugin
 
+## 3.2.0
+
+Since 3.1.0.
+
+**Added**
+
+- The preset registers two more plugins: `react-refresh` (`eslint-plugin-react-refresh` 0.5.8) and `storybook`
+  (`eslint-plugin-storybook` 11.0.6), and the install line names them.
+- Several bans can stand under `no-restricted-imports` and `no-restricted-syntax`, each under a key with a name
+  (`no-restricted-syntax:for-in`). The preset merges them into the one setting ESLint holds, and a finding and a config
+  read name the ban. `@typescript-eslint/no-restricted-imports` takes no named ban, because it gathers
+  `allowTypeImports` over all its paths and patterns, so one ban could lift another for type imports.
+- A rule that takes several strings, such as `@eslint-community/eslint-comments/no-restricted-disable`, takes a list of
+  them. 3.1.0 refused every list.
+
+**Changed**
+
+- `@tanstack/query/no-void-query-fn` needs types, so it is written for TypeScript files with `projectService`. It
+  reported nothing without them.
+
+**Fixed**
+
+- An unused `eslint-disable` directive, which ESLint prints with no rule id, made the whole output of a run unreadable.
+  It is now a finding of `linterOptions.reportUnusedDisableDirectives`. A file ESLint cannot parse is answered as not
+  linted.
+
 ## 3.1.0
 
 Since 3.0.0.

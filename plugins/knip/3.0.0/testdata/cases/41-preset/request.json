@@ -1,0 +1,29 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "preset",
+  "body": {
+    "tool_version": "6.56.0",
+    "inputs": [],
+    "entries": [
+      {
+        "key": "dependencies",
+        "target": "source",
+        "off": true,
+        "trial": false,
+        "rules": [
+          "code.deadcode.1"
+        ]
+      },
+      {
+        "key": "devDependencies",
+        "target": "source",
+        "severity": "error",
+        "trial": false,
+        "rules": [
+          "code.deadcode.1"
+        ]
+      }
+    ]
+  }
+}

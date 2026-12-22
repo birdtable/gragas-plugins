@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "actionlint did not load the config: actionlint exited 3 and printed no report",
+    "path": "/have"
+  }
+}

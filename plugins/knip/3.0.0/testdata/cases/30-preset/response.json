@@ -1,0 +1,10 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "knip.json",
+        "text": "{\n  \"rules\": {\n    \"binaries\": \"off\",\n    \"catalog\": \"off\",\n    \"catalogReferences\": \"off\",\n    \"dependencies\": \"off\",\n    \"devDependencies\": \"off\",\n    \"duplicates\": \"off\",\n    \"enumMembers\": \"off\",\n    \"exports\": \"error\",\n    \"files\": \"error\",\n    \"namespaceMembers\": \"off\",\n    \"optionalPeerDependencies\": \"off\",\n    \"subpaths\": \"off\",\n    \"types\": \"warn\",\n    \"unlisted\": \"off\",\n    \"unresolved\": \"off\"\n  }\n}\n"
+      }
+    ]
+  }
+}

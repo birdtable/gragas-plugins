@@ -1,0 +1,16 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "artipacked",
+        "message": "d",
+        "path": ".github/workflows/a.yml",
+        "line": 5,
+        "column": 3,
+        "severity": "error",
+        "url": "https://example.test/a"
+      }
+    ]
+  }
+}

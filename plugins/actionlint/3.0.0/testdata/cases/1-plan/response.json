@@ -1,0 +1,28 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "actionlint",
+        "argv": [
+          "-shellcheck=",
+          "-pyflakes=",
+          "-oneline",
+          "-config-file",
+          "{scratch}/.github/actionlint.yaml",
+          "{scratch}/.github/workflows/gragas-probe.yml"
+        ],
+        "place": [
+          {
+            "path": ".github/workflows/gragas-probe.yml",
+            "data": {
+              "text": "name: probe\non: push\njobs:\n  probe:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo\n"
+            }
+          }
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

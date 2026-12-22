@@ -1,0 +1,10 @@
+{
+  "tool": "squawk",
+  "version": "2.75.0",
+  "calls": [
+    {"op": "entries", "config": [".squawk.toml"], "case": 21},
+    {"op": "findings", "config": [".squawk.toml"], "fixtures": ["planted.sql"], "case": 22},
+    {"op": "findings", "config": [".squawk.toml"], "fixtures": ["clean.sql"], "case": 23},
+    {"op": "findings", "config": ["squawk.toml"], "fixtures": ["clean.sql"], "case": 24}
+  ]
+}

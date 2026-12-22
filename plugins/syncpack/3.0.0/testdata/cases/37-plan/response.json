@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config \".syncpackrc.json\" has versionGroups[0].policy set to \"sameRange\", which holds fewer instances than the default does",
+    "path": "/config/0/data/text"
+  }
+}

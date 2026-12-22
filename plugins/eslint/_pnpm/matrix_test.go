@@ -13,7 +13,7 @@ import (
 // testdata/bindings, and none dies; a plain JavaScript file has no finding of a typescript-eslint rule, and a
 // TypeScript one still does. The packages are those of matrix/package-lock.json, at the versions of installs.yaml.
 func TestEveryRuleOfThePresetRuns(t *testing.T) {
-	answer, err := os.ReadFile(filepath.Join("..", "3.1.0", "testdata", "bindings", "response.json"))
+	answer, err := os.ReadFile(filepath.Join("..", "3.2.0", "testdata", "bindings", "response.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

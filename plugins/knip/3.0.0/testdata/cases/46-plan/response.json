@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config \"knip.json\" leaves files out of the run: project names \"!src/legacy/**\"",
+    "path": "/config/0/data/text"
+  }
+}

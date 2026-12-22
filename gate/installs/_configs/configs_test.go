@@ -69,6 +69,10 @@ var projects = []project{
 	golangci("golangci-lint json", ".golangci.json", `{"version":"2","linters":{"enable":["misspell"]}}`+"\n", read),
 	golangci("golangci-lint toml", ".golangci.toml", "version = \"2\"\n[linters]\nenable = [\"misspell\"]\n", refused),
 	{
+		name: "osv-scanner", plugin: "osv-scanner", want: noReader, met: "one", missed: "two",
+		files: map[string]string{"osv-scanner.toml": "IgnoredVulns = []\n"},
+	},
+	{
 		name: "tsc", plugin: "tsc", want: refused, met: "strict", missed: "noImplicitAny",
 		files: map[string]string{
 			"tsconfig.json":      `{"compilerOptions":{"strict":true}}` + "\n",
@@ -104,6 +108,26 @@ var projects = []project{
 	},
 	{
 		name: "go-vet", plugin: "go-vet", want: noReader, met: "one", missed: "two",
+	},
+	{
+		name: "knip", plugin: "knip", want: noReader, met: "one", missed: "two",
+		files: map[string]string{"knip.json": `{"entry":["index.js"]}` + "\n"},
+	},
+	{
+		name: "syncpack", plugin: "syncpack", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".syncpackrc.json": `{"versionGroups":[]}` + "\n"},
+	},
+	{
+		name: "zizmor", plugin: "zizmor", want: noReader, met: "one", missed: "two",
+		files: map[string]string{"zizmor.yml": "rules: {}\n"},
+	},
+	{
+		name: "squawk", plugin: "squawk", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".squawk.toml": "excluded_rules = []\n"},
+	},
+	{
+		name: "actionlint", plugin: "actionlint", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".github/actionlint.yaml": "self-hosted-runner:\n  labels: []\n"},
 	},
 }
 

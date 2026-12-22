@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "syncpack reads one config, and this project has 2: .syncpackrc and .syncpackrc.json",
+    "path": "/config/1"
+  }
+}
