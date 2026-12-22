@@ -136,6 +136,12 @@ func cases() []kase {
 		{"preset-suspect", "preset", pr(entry("RefuseToPinLocal", wire.SeverityWarning))},
 		{"preset-refused-suspect", "preset", pr(entry("RefuseToPinLocal", wire.SeverityError))},
 		{"merge-weakened", "merge", merge(file(`{"versionGroups":[{"isIgnored":true}]}`))},
+		// A version group claims by name or everything: any other selector splits what is compared.
+		{"plan-refused-packages", "plan", one(".syncpackrc.json", `{"versionGroups":[{"packages":["a"]}]}`)},
+		{"plan-refused-dependency-types", "plan", one(".syncpackrc.json", `{"versionGroups":[{"dependencyTypes":["dev"]}]}`)},
+		{"plan-refused-specifier-types", "plan", one(".syncpackrc.json", `{"versionGroups":[{"specifierTypes":["exact"]}]}`)},
+		{"plan-refused-raised-in-part", "plan", one(".syncpackrc.json", `{"versionGroups":[{"dependencies":["react"],"severity":{"RefuseToPinLocal":"error"}}]}`)},
+		{"plan-config-by-name", "plan", one(".syncpackrc.json", `{"versionGroups":[{"dependencies":["react"],"label":"react"}]}`)},
 	}
 }
 func envelope(t *testing.T, k kase) []byte {

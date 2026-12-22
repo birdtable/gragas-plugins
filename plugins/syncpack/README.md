@@ -11,7 +11,10 @@ group ranks them `error`, and every other code is `error`. The preset is `{}`, a
 is off or at another severity.
 
 The config is read as JSON, from `.syncpackrc`, `.syncpackrc.json` or `syncpackrc.json`, and by an allowlist. A key or
-value the plugin does not know to leave the checks as they are is refused by name: among them `isIgnored`, a severity of
+value the plugin does not know to leave the checks as they are is refused by name: among them `packages`,
+`dependencyTypes` and `specifierTypes` in a version group (each splits the instances of a dependency between groups, and
+a group compares only its own), a suspect code raised to `error` by a group that does not claim every instance,
+`isIgnored`, a severity of
 `warn`, the `sameRange`, `sameMinor` and `semverRangeOnly` policies, `dependencyGroups`, a `source` pattern that leaves
 the project or starts with `!`, and any key a later syncpack adds. The keys that only `syncpack format` or
 `syncpack update` read are taken, since a run is neither. `source` and `sourceMode` are taken as the project's layout.

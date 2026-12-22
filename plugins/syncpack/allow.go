@@ -26,7 +26,8 @@ var (
 		// Where the project's package.json files are: its layout. source is also held inside the project below.
 		"source", "sourceMode",
 	}
-	// selectors say which instances a group claims; what no group claims is held to the default rule.
+	// selectors say which instances a semver group claims. A version group compares only what it claims, so it takes
+	// those of them that claim by name or not at all: see versionGroups.
 	selectors = []string{"dependencies", "dependencyTypes", "label", "packages", "specifierTypes"}
 )
 
@@ -114,7 +115,10 @@ func groups(name string, raw json.RawMessage) ([]map[string]json.RawMessage, str
 	return list, ""
 }
 
-// versionGroups holds each group to a rule as strict as the default one, which is one version of a dependency.
+// versionGroups holds each group to a rule as strict as the default one, which is one version of a dependency. An
+// instance belongs to the first group that matches it, and a group compares its own instances only. So a group may
+// claim by name, with dependencies, which takes every instance of a dependency together, and not by package, type or
+// specifier, which would let two instances of one dependency differ.
 func (s *settings) versionGroups(raw json.RawMessage) string {
 	list, why := groups("versionGroups", raw)
 	for i, g := range list {
@@ -122,7 +126,9 @@ func (s *settings) versionGroups(raw json.RawMessage) string {
 		for _, key := range sortedKeys(g) {
 			v := strings.TrimSpace(string(g[key]))
 			switch {
+			case key == "dependencies" || key == "label":
 			case slices.Contains(selectors, key):
+				return fmt.Sprintf("has %s%s, which splits the instances of a dependency between groups, and a group compares only its own", at, key)
 			// Each holds the claimed instances to one version, or to none of the dependency at all.
 			case key == "isBanned" || key == "pinVersion" || key == "preferVersion" || key == "snapTo":
 			// catalog asks for one version and for it to be named in the catalog. sameRange, sameMinor and
@@ -138,6 +144,10 @@ func (s *settings) versionGroups(raw json.RawMessage) string {
 				for _, code := range sortedKeys(codes) {
 					// error is carried in the entry; fix is syncpack's own for a code it can repair; warn is lower.
 					switch {
+					// The entry ranks the code for the whole run, so a suspect is raised only by a group that claims every
+					// instance: the first one, with no dependencies.
+					case codes[code] == "error" && slices.Contains(suspects, code) && (i > 0 || g["dependencies"] != nil):
+						return fmt.Sprintf("has %sseverity.%s set to error in a group that does not claim every instance, and the entry would say so of all of them", at, code)
 					case codes[code] == "error":
 						s.raised[code] = true
 					case codes[code] == "fix" && !slices.Contains(raisable, code):
