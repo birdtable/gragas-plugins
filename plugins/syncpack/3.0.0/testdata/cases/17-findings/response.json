@@ -1,0 +1,19 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "DiffersToHighestOrLowestSemver",
+        "message": "lodash 4.17.20 -\u003e expected 4.17.21",
+        "path": "packages/a/package.json",
+        "severity": "error"
+      },
+      {
+        "key": "DiffersToLocal",
+        "message": "a ^0.9.0 -\u003e expected 1.0.0",
+        "path": "packages/b/package.json",
+        "severity": "error"
+      }
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "merge",
+  "body": {
+    "tool_version": "15.5.0",
+    "preset": [
+      {
+        "path": "syncpackrc.json",
+        "data": {
+          "text": "{}"
+        }
+      }
+    ],
+    "project": [
+      {
+        "path": "syncpackrc.json",
+        "data": {
+          "text": "{\"versionGroups\":"
+        }
+      }
+    ]
+  }
+}

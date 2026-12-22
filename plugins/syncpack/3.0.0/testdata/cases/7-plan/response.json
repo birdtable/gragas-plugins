@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config \".syncpackrc.json\" reaches beyond the project: source names \"packages/{a,..}/*/package.json\"",
+    "path": "/config/0/data/text"
+  }
+}

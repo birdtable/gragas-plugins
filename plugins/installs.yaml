@@ -163,3 +163,10 @@ packages:
     clear: "2026-04-23"
     licence: Apache-2.0
     source: https://www.npmjs.com/package/typescript/v/6.0.3
+  - plugin: syncpack
+    package: syncpack
+    version: 15.5.0
+    released: "2026-12-06"
+    clear: "2026-12-13"
+    licence: MIT
+    source: https://www.npmjs.com/package/syncpack/v/15.5.0
