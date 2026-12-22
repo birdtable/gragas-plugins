@@ -34,6 +34,12 @@ func TestEslintAnswers(t *testing.T) {
 	if !reflect.DeepEqual(m["locate"], wantLocate) {
 		t.Errorf("the locator is %v, want %v", m["locate"], wantLocate)
 	}
+	preset, _ := m["preset"].(map[string]any)
+	// ESLint prints this setting in every config (its default is warn), so a preset that does not hold it still reads it back.
+	wantReadback := map[string]any{"defaults": []any{directivesKey}}
+	if !reflect.DeepEqual(preset["readback"], wantReadback) {
+		t.Errorf("the readback is %v, want %v", preset["readback"], wantReadback)
+	}
 }
 
 // presetNotes is the notes of the preset answer for a request with the given rule keys.

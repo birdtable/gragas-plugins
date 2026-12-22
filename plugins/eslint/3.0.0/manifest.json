@@ -25,7 +25,12 @@
   "preset": {
     "path": "eslint.config.js",
     "inputs": [],
-    "mark": true
+    "mark": true,
+    "readback": {
+      "defaults": [
+        "linterOptions.reportUnusedDisableDirectives"
+      ]
+    }
   },
   "wiring": {
     "import": {
