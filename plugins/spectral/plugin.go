@@ -213,9 +213,9 @@ func given(v wire.Value) bool {
 
 var severityNames = map[wire.Severity]string{wire.SeverityError: "error", wire.SeverityWarning: "warn", wire.SeverityInfo: "info"}
 
-// Preset writes spectral.yaml: the mark in its first line, then a ruleset that extends spectral:oas, names each entry's
-// severity or switches it off, and declares each entry that is no rule of spectral:oas by the definition in its value.
-// A recommended rule the entries do not name stays on. The body is JSON, which is YAML.
+// Preset writes spectral.yaml: the mark in its first line, then a ruleset that extends spectral:oas with every rule off,
+// names each entry's severity (which turns the rule on) or switches it off, and declares each entry that is no rule of
+// spectral:oas by the definition in its value. A rule the entries do not name stays off. The body is JSON, which is YAML.
 func (Spectral) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	rules := map[string]any{}
 	for i, e := range req.Entries {
@@ -275,7 +275,7 @@ func (Spectral) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 			return wire.PresetResponse{}, plugin.Refusedf("/mark", "the mark is written as a comment on one line, and holds the control character %U", r)
 		}
 	}
-	body, err := json.MarshalIndent(map[string]any{"extends": []any{[]string{oas, "recommended"}}, "rules": rules}, "", "  ")
+	body, err := json.MarshalIndent(map[string]any{"extends": []any{[]string{oas, "off"}}, "rules": rules}, "", "  ")
 	if err != nil {
 		return wire.PresetResponse{}, plugin.Bugf("the ruleset is no JSON: %v", err)
 	}

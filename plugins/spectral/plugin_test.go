@@ -199,7 +199,7 @@ func TestAnswers(t *testing.T) {
 		"14-findings": {`"ran":true`, `info-description`, `"severity":"warning"`},
 		"15-findings": {`"ran":false`, "no fixture"},
 		"16-findings": {`"ran":false`, "exited 2"},
-		"17-preset":   {`\"info-contact\": \"off\"`, `\"operation-description\": \"error\"`, `\"paths-kebab-case\"`},
+		"17-preset":   {`\"spectral:oas\",\n      \"off\"`, `\"info-contact\": \"off\"`, `\"operation-description\": \"error\"`, `\"paths-kebab-case\"`},
 		"18-preset":   {`"refused"`},
 		"19-preset":   {`"refused"`},
 	} {
@@ -302,7 +302,7 @@ func readbackDefaults(t *testing.T) []string {
 	return m.Preset.Readback.Defaults
 }
 
-// TestManifest holds the manifest to the code: the version range, the preset the op writes, the rules on by default,
+// TestManifest holds the manifest to the code: the version range, the preset the op writes, the codes on by default,
 // and every ruleset name spectral looks for, each of which can load code. The wasm digest is that of the plugin.wasm
 // beside it.
 func TestManifest(t *testing.T) {
@@ -327,12 +327,6 @@ func TestManifest(t *testing.T) {
 		t.Errorf("code_configs is %v, config_loads_code %v, want %v and true", m["code_configs"], m["config_loads_code"], names)
 	}
 	want := slices.Sorted(maps.Keys(always))
-	for name, b := range oasRules {
-		if b.recommended {
-			want = append(want, name)
-		}
-	}
-	slices.Sort(want)
 	if got := readbackDefaults(t); !slices.Equal(got, want) {
 		t.Errorf("preset.readback.defaults is %v, want %v", got, want)
 	}

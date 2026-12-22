@@ -18,6 +18,9 @@ A rule's entry has to say what the run does, so three more things are refused:
 Spectral can load code from a ruleset, so the manifest sets `config_loads_code` and names in `code_configs` every
 ruleset file Spectral looks for.
 
+The preset extends `spectral:oas` with every rule off and sets the severity of each rule it binds, so no rule runs that
+the rulebook does not bind.
+
 Entries are keyed by rule name, as a finding's `code` carries it, plus `parser`, `invalid-ref` and
 `unrecognized-format`, which Spectral reports itself: they are no rule, and a ruleset served here cannot lower them. A
 `hint` is an `info`. The entry of a declared rule carries its definition as the value, and the preset writes it back.

@@ -31,10 +31,10 @@
     "inputs": [],
     "mark": true,
     "readback": {
-      "defaults": ["array-items", "duplicated-entry-in-enum", "info-contact", "info-description", "invalid-ref", "no-$ref-siblings", "no-eval-in-markdown", "no-script-tags-in-markdown", "oas2-anyOf", "oas2-api-host", "oas2-api-schemes", "oas2-discriminator", "oas2-host-trailing-slash", "oas2-oneOf", "oas2-operation-formData-consume-check", "oas2-operation-security-defined", "oas2-schema", "oas2-unused-definition", "oas2-valid-media-example", "oas2-valid-schema-example", "oas3-api-servers", "oas3-callbacks-in-callbacks", "oas3-examples-value-or-externalValue", "oas3-operation-security-defined", "oas3-schema", "oas3-server-trailing-slash", "oas3-server-variables", "oas3-unused-component", "oas3-valid-media-example", "oas3-valid-schema-example", "oas3_1-callbacks-in-webhook", "oas3_1-servers-in-webhook", "oas3_2-no-deprecated-xml-attribute", "openapi-tags-uniqueness", "operation-description", "operation-operationId", "operation-operationId-unique", "operation-operationId-valid-in-url", "operation-parameters", "operation-success-response", "operation-tag-defined", "operation-tags", "parser", "path-declarations-must-exist", "path-keys-no-trailing-slash", "path-not-include-query", "path-params", "typed-enum", "unrecognized-format"]
+      "defaults": ["invalid-ref", "parser", "unrecognized-format"]
     }
   },
   "place": ["spectral.yaml"],
   "setting": {"file": "spectral.yaml", "argv": ["--ruleset", "{file}"]},
-  "wasm": "sha256:573020ad07e28de28649668bd9bbda67b7842da49caf0e4d913967bceb25e44a"
+  "wasm": "sha256:3197349f654cd772e6d3d125d42d11a3c27abfcfbc4e09381f4870d3ed0187f5"
 }
