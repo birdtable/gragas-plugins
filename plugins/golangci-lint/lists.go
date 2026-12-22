@@ -13,9 +13,8 @@ import (
 // The SDK's merge takes a list the project writes whole, so one entry of the project's would switch off every entry of
 // the rulebook's. These lists hold the entries of the rulebook's file whatever the project writes: linters.enable,
 // depguard's deny and forbidigo's forbid are joined, and any other list must start with the rulebook's entries, since
-// its order may count. What would take an entry out another way is refused by its name. Only the entries of the
-// preset's lists are held: a project may still add what the preset has no list of, such as linters.exclusions or a
-// linter's own settings.
+// its order may count. What would take an entry out another way is refused by its name, and so is an exclusion that
+// covers every path or a setting that replaces one of the rulebook's (exclusions.go).
 
 // lists is one join: what the project's file would take out, or contradict, and whether the merged document changed.
 type lists struct {
@@ -28,6 +27,12 @@ func joinLists(preset, theirs, merged *yaml.Node) lists {
 	var l lists
 	l.disabled(preset, theirs)
 	l.narrowed(preset, theirs)
+	if f, err := fold(preset); err == nil {
+		l.excluded(preset, theirs, rulebookLinters(preset, f))
+	}
+	if had := valueAt(preset, []string{"linters", "settings"}); had != nil && had.Kind == yaml.MappingNode {
+		l.held(had, theirs, []string{"linters", "settings"})
+	}
 	l.walk(preset, theirs, merged, nil)
 	return l
 }
@@ -90,6 +95,9 @@ func (l *lists) list(preset, theirs, merged *yaml.Node, at []string) {
 		key = text
 	case len(at) == 6 && strings.Join(at[:4], ".") == "linters.settings.depguard.rules" && at[5] == "deny":
 		key = members("pkg")
+	case path == "linters.settings.revive.rules":
+		// The tool keeps the last row of a name, so a second row of one would replace the rulebook's.
+		key = members("name")
 	case path == "linters.settings.forbidigo.forbid":
 		key = members("pattern", "pkg")
 	default:

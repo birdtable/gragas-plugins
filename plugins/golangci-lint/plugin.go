@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -240,9 +242,10 @@ func (p *plug) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	return out, nil
 }
 
-// withSettings gives each entry its linter's settings block, and adds an entry, on, for a block that has none.
+// withSettings gives each entry its linter's settings block, adds an entry, on, for a block that has none, and one for
+// each list of linters.exclusions.
 func withSettings(entries []wire.Entry, root *yaml.Node, f folded) ([]wire.Entry, error) {
-	blocks, err := settingsBlocks(root)
+	blocks, excluded, err := settingsBlocks(root)
 	if err != nil {
 		return nil, err
 	}
@@ -255,6 +258,9 @@ func withSettings(entries []wire.Entry, root *yaml.Node, f folded) ([]wire.Entry
 		if !linter[name] {
 			entries = append(entries, wire.Entry{Key: name, On: true, Options: blocks[name]})
 		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(excluded)) {
+		entries = append(entries, wire.Entry{Key: key, On: true, Options: excluded[key]})
 	}
 	return entries, nil
 }

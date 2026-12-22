@@ -69,7 +69,7 @@ func staticEntries(root *yaml.Node, f folded) []wire.Entry {
 		}
 		// A disabled linter with settings keeps its entry, off, so its rows can still be seen.
 		for _, name := range slices.Sorted(maps.Keys(off)) {
-			if slices.Contains(f.under("linters.settings"), strings.ToLower(name)) {
+			if slices.Contains(f.under("linters.settings"), name) {
 				kept = append(kept, wire.Entry{Key: name, On: false})
 			}
 		}

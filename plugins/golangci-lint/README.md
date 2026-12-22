@@ -32,8 +32,12 @@ goldens of `3.0.0/testdata/golden`.
 
 One entry for each linter, on or off, with its `linters.settings` block in `options`, and one, on, for each block that
 is no linter's. The block is written as the tool reads it, keys lower-cased and a dotted key as the nested one
-(`options.go`), so a lost `deny` or `forbid` row is a difference of the linter's entry. `linters.exclusions` is in no
-entry: contract 3 has no place for it.
+(`options.go`), so a lost `deny` or `forbid` row is a difference of the linter's entry. `linters.exclusions.rules` and
+`linters.exclusions.paths` are entries of their own, with their rows in `options`.
+
+The project's file may exclude a linter of the rulebook by a path that is not every path, and may set what the
+rulebook's file does not hold. Refused by name: a row with no `path`, or one whose regexp matches all of four probe
+paths, `paths-except`, the tool's `presets`, and another value for a setting of the rulebook's (`exclusions.go`).
 
 ## A run over named files
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -12,25 +13,37 @@ import (
 // settingsBlocks is each block under linters.settings of a config, by its lower-case name, written as the tool reads
 // it: every key lower-cased and a dotted key as the nested one. So two configs that say the same hold the same bytes,
 // and a row one of them lost is a difference. A block that is null has no options.
-func settingsBlocks(root *yaml.Node) (map[string]wire.Value, error) {
+// A key written as a mapping in one place and as another value in another is refused.
+//
+// The second answer is the exclusions that are entries of their own, by their keys: their rows.
+func settingsBlocks(root *yaml.Node) (blocks, exclusions map[string]wire.Value, err error) {
 	tree := map[string]any{}
 	if err := readInto(tree, root); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	linters, _ := tree["linters"].(map[string]any)
 	settings, _ := linters["settings"].(map[string]any)
-	out := map[string]wire.Value{}
+	out, excluded := map[string]wire.Value{}, map[string]wire.Value{}
+	rows, _ := linters["exclusions"].(map[string]any)
+	for _, name := range []string{"paths", "rules"} {
+		if rows[name] == nil {
+			continue
+		}
+		if excluded["linters.exclusions."+name], err = json.Marshal(rows[name]); err != nil {
+			return nil, nil, err
+		}
+	}
 	for name, block := range settings {
 		if block == nil {
 			continue
 		}
 		b, err := json.Marshal(block)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		out[name] = b
 	}
-	return out, nil
+	return out, excluded, nil
 }
 
 // readInto puts the members of the mapping m into tree, each dotted key as the mappings it names.
@@ -42,14 +55,23 @@ func readInto(tree map[string]any, m *yaml.Node) error {
 		}
 		at := tree
 		for _, s := range segs[:len(segs)-1] {
-			at = below(at, s)
+			if at, err = below(at, s); err != nil {
+				return err
+			}
 		}
 		last, v := segs[len(segs)-1], m.Content[i+1]
 		if v.Kind == yaml.MappingNode {
-			if err := readInto(below(at, last), v); err != nil {
+			inner, err := below(at, last)
+			if err != nil {
+				return err
+			}
+			if err := readInto(inner, v); err != nil {
 				return err
 			}
 			continue
+		}
+		if _, ok := at[last]; ok {
+			return twoShapes(last)
 		}
 		if at[last], err = read(v); err != nil {
 			return err
@@ -59,13 +81,21 @@ func readInto(tree map[string]any, m *yaml.Node) error {
 }
 
 // below is the mapping of tree at key, made where there is none.
-func below(tree map[string]any, key string) map[string]any {
-	m, ok := tree[key].(map[string]any)
+func below(tree map[string]any, key string) (map[string]any, error) {
+	v, ok := tree[key]
 	if !ok {
-		m = map[string]any{}
-		tree[key] = m
+		v = map[string]any{}
+		tree[key] = v
 	}
-	return m
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil, twoShapes(key)
+	}
+	return m, nil
+}
+
+func twoShapes(key string) error {
+	return fmt.Errorf("the key %s is written as a mapping in one place and as another value in another", key)
 }
 
 // read is a value of the config. The keys of a mapping in a list are lower-cased, and not split.
