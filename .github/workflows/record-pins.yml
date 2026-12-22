@@ -1,6 +1,7 @@
 # record only, not for landing: the pins the recorded runs of markdownlint, Biome and lychee need, made on a
 # hosted runner. No job runs the tool it pins.
 #   biome: as markdownlint, for tools/biome's npm lock.
+#   web: as markdownlint, for tools/stylelint's and tools/html-validate's npm locks.
 #   markdownlint: gate/record writes tools/markdownlint-cli2's npm lock as the registry stood at BEFORE,
 #   with --package-lock-only --ignore-scripts, and installs nothing.
 #   lychee: each archive of release lychee-v0.24.2 is held to the sum the release page gives before it is
@@ -72,6 +73,41 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: biome-lock-${{ github.run_id }}
+          path: ${{ runner.temp }}/lock
+          if-no-files-found: error
+          retention-days: 7
+
+  web-lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [stylelint, html-validate]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.4
+          package-manager-cache: false
+      - name: write the lock
+        env:
+          OUT: ${{ runner.temp }}/lock
+          TOOL: ${{ matrix.tool }}
+        run: |
+          go run ./gate/record "$TOOL" "$OUT" 2026-12-15T00:00:00Z
+          sha256sum "$OUT"/package.json "$OUT"/package-lock.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.tool }}-lock-${{ github.run_id }}
           path: ${{ runner.temp }}/lock
           if-no-files-found: error
           retention-days: 7
