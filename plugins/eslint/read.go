@@ -71,7 +71,7 @@ func (e Eslint) printed(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err != nil {
 		return resp, err
 	}
-	return withDirectives(resp, req.Have)
+	return withDirectives(asValues(resp), req.Have)
 }
 
 // strength orders an entry: off, then warning, then error.

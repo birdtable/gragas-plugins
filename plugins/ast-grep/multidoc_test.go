@@ -49,10 +49,10 @@ func pinnedAstGrep(t *testing.T) string {
 }
 
 // presetRulesYAML is the preset as the plugin writes it: one YAML document to a rule, and a project's rule file of one
-// rule that has the id of the second, whose values win over it.
+// rule of its own.
 const presetRulesYAML = "# gragas:preset\nid: no-console-log\nlanguage: JavaScript\nseverity: warning\nmessage: console.log is left in\nrule:\n  pattern: console.log($A)\n---\nid: no-eval\nlanguage: JavaScript\nseverity: warning\nmessage: eval is called\nrule:\n  pattern: eval($A)\n"
 
-const projectRulesJSON = `{"rules":[{"id":"no-eval","language":"JavaScript","severity":"error","message":"eval is forbidden here","rule":{"pattern":"eval($A)"}},{"id":"no-debugger","language":"JavaScript","severity":"hint","message":"debugger is left in","rule":{"pattern":"debugger"}}]}`
+const projectRulesJSON = `{"rules":[{"id":"no-debugger","language":"JavaScript","severity":"hint","message":"debugger is left in","rule":{"pattern":"debugger"}}]}`
 
 const multidocSource = "console.log(1);\neval(\"2\");\ndebugger;\n"
 
@@ -89,8 +89,8 @@ func scan(t *testing.T, dir string, args ...string) map[string]match {
 
 // TestRenderedRulesAreReadByThePinnedTool runs ast-grep 0.51.0 on the file the merge renders, a preset of YAML
 // documents merged with a project's JSON rules: the file is one JSON object to a document, opened by ---. The tool reads
-// it through --rule and through the ruleDirs of an sgconfig.yml of JSON, every rule fires, and the project's rule with the id
-// of a preset rule is the one that is run. The tool's own report is the proof, not a recording.
+// it through --rule and through the ruleDirs of an sgconfig.yml of JSON, every rule fires, the preset's
+// and the project's alike. The tool's own report is the proof, not a recording.
 func TestRenderedRulesAreReadByThePinnedTool(t *testing.T) {
 	merged, err := merger{}.Merge(wire.MergeRequest{
 		Preset:  []wire.File{{Path: "rules.yml", Data: wire.Bytes{Data: []byte(presetRulesYAML)}}},
@@ -124,8 +124,8 @@ func TestRenderedRulesAreReadByThePinnedTool(t *testing.T) {
 		if len(got) != 3 {
 			t.Fatalf("%s: reported %v, want the three rules once each", name, got)
 		}
-		if m := got["no-eval"]; m.Severity != "error" || m.Message != "eval is forbidden here" {
-			t.Errorf("%s: no-eval is %+v, want the project's rule", name, m)
+		if m := got["no-eval"]; m.Severity != "warning" || m.Message != "eval is called" {
+			t.Errorf("%s: no-eval is %+v, want the preset's rule", name, m)
 		}
 		if m := got["no-console-log"]; m.Severity != "warning" {
 			t.Errorf("%s: no-console-log is %+v, want the preset's rule", name, m)

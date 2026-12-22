@@ -35,10 +35,11 @@ var floating = []string{}
 // peer check for the whole install, so it is held to this list and refused anywhere else: a released bundle stays on it,
 // and a new entry is a change to this gate file, which gate review reads.
 var peerWaived = map[string]string{
-	// Both eslint 3.0.0 entries end when eslint-plugin-react declares eslint 10 in its peer range: the live job's
+	// The eslint entries end when eslint-plugin-react declares eslint 10 in its peer range: the live job's
 	// TestTheEslintPeerWaiverHasNotEnded (peerwaiver_live_test.go, build tag live) reads the registry and is red from that release on.
 	"plugins/eslint/3.0.0/manifest.json": "eslint-plugin-react 7.37.5 declares no eslint 10 (its peer range stops at ^9.7) and has no later release; ends when one declares eslint 10",
-	"plugins/eslint/adapter.yaml":        "the adapter embedded in eslint 3.0.0, which installs what that bundle installs; ends with the manifest's",
+	"plugins/eslint/3.1.0/manifest.json": "eslint-plugin-react 7.37.5 declares no eslint 10 (its peer range stops at ^9.7) and has no later release; ends when one declares eslint 10",
+	"plugins/eslint/adapter.yaml":        "the adapter embedded in eslint 3.1.0, which installs what that bundle installs; ends with the manifest's",
 }
 
 var (

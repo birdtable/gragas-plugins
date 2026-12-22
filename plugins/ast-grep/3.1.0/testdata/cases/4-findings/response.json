@@ -1,0 +1,1 @@
+{"ok":{"ran":true,"findings":[{"key":"no-console-log","message":"console.log is left in","path":"fixtures/bad/a.js","severity":"warning"},{"key":"no-eval","message":"eval is called","path":"fixtures/bad/a.js","severity":"error"}]}}

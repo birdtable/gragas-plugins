@@ -107,6 +107,41 @@ packages:
     clear: "2026-12-11"
     licence: MIT
     source: https://www.npmjs.com/package/eslint-plugin-import-x/v/4.19.0
+  - plugin: eslint
+    package: "@vitest/eslint-plugin"
+    version: 1.6.28
+    released: "2026-10-22"
+    clear: "2026-10-29"
+    licence: MIT
+    source: https://www.npmjs.com/package/@vitest/eslint-plugin/v/1.6.28
+  - plugin: eslint
+    package: eslint-plugin-check-file
+    version: 3.3.2
+    released: "2026-07-18"
+    clear: "2026-07-25"
+    licence: Apache-2.0
+    source: https://www.npmjs.com/package/eslint-plugin-check-file/v/3.3.2
+  - plugin: eslint
+    package: eslint-plugin-i18next
+    version: 6.1.5
+    released: "2026-06-28"
+    clear: "2026-07-05"
+    licence: ISC
+    source: https://www.npmjs.com/package/eslint-plugin-i18next/v/6.1.5
+  - plugin: eslint
+    package: "@typescript-eslint/scope-manager"
+    version: 8.74.0
+    released: "2026-11-23"
+    clear: "2026-11-30"
+    licence: MIT
+    source: https://www.npmjs.com/package/@typescript-eslint/scope-manager/v/8.74.0
+  - plugin: eslint
+    package: "@typescript-eslint/utils"
+    version: 8.74.0
+    released: "2026-11-23"
+    clear: "2026-11-30"
+    licence: MIT
+    source: https://www.npmjs.com/package/@typescript-eslint/utils/v/8.74.0
   - plugin: tsc
     package: typescript
     version: 6.0.3

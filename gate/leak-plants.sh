@@ -78,11 +78,13 @@ echo "leak-plants: dirty-one: red for beta alone"
 
 # big_wasm <repo> [key]: a plugin.wasm of 12 MB, with a private key at its end when asked. The header and footer are spelled
 # in two parts so this file holds no key of its own.
+# The key's body is letters alone: hatch leak's public-text step reads random digits between + or / as a
+# milestone id now and then, and is then red before the step a plant names.
 big_wasm() {
   {
     printf '\000asm\001\000\000\000\n'; yes "a clean line of text" | head -c 12000000; echo
     if [ "${2:-}" = key ]; then
-      echo '-----BEGIN PRIVATE'' KEY-----'; head -c 1200 /dev/urandom | base64 | tr -d '\n' | fold -w 64; echo; echo '-----END PRIVATE'' KEY-----'
+      echo '-----BEGIN PRIVATE'' KEY-----'; head -c 1200 /dev/urandom | base64 | tr -d '\n0-9+/' | fold -w 64; echo; echo '-----END PRIVATE'' KEY-----'
     fi
   } > "$tmp/$1/plugins/alpha/1.0.0/plugin.wasm"
 }

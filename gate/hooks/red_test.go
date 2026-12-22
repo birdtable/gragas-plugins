@@ -23,7 +23,7 @@ const (
 
 // pushMembers are the members of pre-push and of pre-push-red, all of them: the secret scan, and hatch's read of secrets,
 // listed names and private text over the pushed commits.
-var pushMembers = []string{"secrets", "leak"}
+var pushMembers = []string{"secrets-push", "leak"}
 
 // formMembers are the members task forms runs, which left the push for the hosted-forms job.
 var formMembers = []string{"pins", "no-python", "gragas-state", "no-replace", "no-replace-plants", "go-work-exact", "secrets-plants", "leak-plants", "go-env", "env-plants", "tools-plants", "workflows", "gitleaks-pair", "gitleaks-pair-plants", "wasm-read-plants"}
@@ -45,6 +45,9 @@ const (
 
 // landingTaskTail ends the line that runs the lander's tier.
 const landingTaskTail = `task@{{.TASK_PIN}} pre-push secrets-staged wasm-read`
+
+// leakFirstConfig is how the leak member is given the first secret config.
+const leakFirstConfig = `--secrets-config gate/leaks-plugins.toml`
 
 // readText is the file at the slash path rel from the root, each line ended by \n alone.
 func readText(t *testing.T, rel string) string {
@@ -153,6 +156,10 @@ func tierProblems(taskfile string) []string {
 	if b, err := block(taskfile, "  landing:"); err != nil || !strings.Contains(strings.Join(b, "\n"), landingTaskTail+"\n") {
 		bad = append(bad, taskfileFile+": landing does not run pre-push, secrets-staged and wasm-read")
 	}
+	// The push tier reads gate/leaks-plugins.toml through leak alone, so the flag that names it is held here.
+	if b, err := block(taskfile, "  leak:"); err != nil || !strings.Contains(strings.Join(b, "\n"), leakFirstConfig) {
+		bad = append(bad, taskfileFile+": leak does not read gate/leaks-plugins.toml")
+	}
 	return bad
 }
 
@@ -253,14 +260,15 @@ func holdsWithPlants(t *testing.T, rel string, check func(string) []string, plan
 // the push, a member added to it, a form member dropped, and landing without one of its reads.
 func TestThePushTierReadsAndNothingElse(t *testing.T) {
 	t.Parallel()
-	const pushTier = "  pre-push:\n    desc: What a push must pass - the reading of secrets, listed names and private text over the pushed commits\n    deps: [secrets, leak]"
+	const pushTier = "  pre-push:\n    desc: What a push must pass - the reading of secrets, listed names and private text over the pushed commits\n    deps: [secrets-push, leak]"
 	holdsWithPlants(t, taskfileFile, tierProblems, map[string]redPlant{
-		"secrets dropped":        {pushTier, "  pre-push:\n    desc: What a push must pass - the reading of secrets, listed names and private text over the pushed commits\n    deps: [leak]", "pre-push does not run secrets"},
-		"leak dropped":           {pushTier, "  pre-push:\n    desc: What a push must pass - the reading of secrets, listed names and private text over the pushed commits\n    deps: [secrets]", "pre-push does not run leak"},
-		"go-tests in the push":   {pushTier, "  pre-push:\n    desc: What a push must pass - the reading of secrets, listed names and private text over the pushed commits\n    deps: [secrets, leak, go-tests]", "pre-push runs go-tests"},
+		"secrets dropped":        {pushTier, "  pre-push:\n    desc: What a push must pass - the reading of secrets, listed names and private text over the pushed commits\n    deps: [leak]", "pre-push does not run secrets-push"},
+		"leak dropped":           {pushTier, "  pre-push:\n    desc: What a push must pass - the reading of secrets, listed names and private text over the pushed commits\n    deps: [secrets-push]", "pre-push does not run leak"},
+		"go-tests in the push":   {pushTier, "  pre-push:\n    desc: What a push must pass - the reading of secrets, listed names and private text over the pushed commits\n    deps: [secrets-push, leak, go-tests]", "pre-push runs go-tests"},
 		"the red tier gone":      {"  pre-push-red:\n", "  pre-push-light:\n", "task pre-push-red:"},
 		"a form member dropped":  {"go-work-exact, secrets-plants", "secrets-plants", "forms does not run go-work-exact"},
 		"landing without a read": {" pre-push secrets-staged wasm-read", " pre-push secrets-staged", "landing does not run"},
+		"leak without a config":  {" --secrets-config gate/leaks-plugins.toml --max", " --max", "leak does not read"},
 		"no push tier":           {"  pre-push:\n", "  pre-push-light:\n", "task pre-push:"},
 	})
 }
