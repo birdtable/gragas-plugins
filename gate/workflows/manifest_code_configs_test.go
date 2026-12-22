@@ -14,7 +14,8 @@ import (
 // noList names the plugins that may leave code_configs out: each tool looks for config files by itself and runs what it
 // finds, so an empty list would be wrong and no list is written for it. While the field is left out a plugin ships no
 // preset, unless its row allows one. A row that allows one holds only while the manifest says config_loads_code true
-// and names resolve_from: either holds the tool at the isolated level with no list to go by, so the preset opens nothing.
+// and names resolve_from: config_loads_code true has its config read at the sandboxed level, and resolve_from or the
+// missing list keeps a proof from running at the isolated level unasked.
 var noList = map[string]struct {
 	reason string
 	preset bool
