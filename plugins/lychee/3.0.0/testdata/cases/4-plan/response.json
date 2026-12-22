@@ -17,6 +17,10 @@
           "docs/a.md"
         ],
         "level": "isolated"
+      },
+      {
+        "kind": "read",
+        "glob": ".lycheeignore"
       }
     ],
     "final": true

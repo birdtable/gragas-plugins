@@ -15,6 +15,7 @@ and whose options are the settings that shape the check. A finding is one link t
 `offline`. lychee has no inline ignore comment, so the manifest names none: an exception is an `exclude` in the
 config. The preset op writes `shared.lychee.toml`, which `--config {file}` hands the tool.
 
-lychee is one binary, which a project places at `.tools/bin/lychee`: the manifest has no install command. A file
-named in `.lycheeignore` is read by lychee itself and is not listed in the entry. The recording is the config round
+lychee is one binary, which a project places at `.tools/bin/lychee`: the manifest has no install command. lychee also reads
+`.lycheeignore` by itself and checks no link it matches, so one that is not empty is refused: the config is then
+unreadable and a run one that did not happen. Its lines belong in `exclude`. The recording is the config round
 of lychee 0.24.2 over no file, in the layout `gragas plugin record` writes, with its duration set to zero.

@@ -26,6 +26,8 @@ const (
 	emptyName = "gragas.lychee.toml"
 	// presetName is the file the preset op writes, the one the manifest places and its setting names.
 	presetName = "shared.lychee.toml"
+	// ignoreName is the file of exclusions lychee reads by itself from the folder it runs in.
+	ignoreName = ".lycheeignore"
 	// noFile is a glob that matches nothing, for the round that only loads the config.
 	noFile = "gragas-none-*.md"
 )
@@ -43,6 +45,9 @@ var optionKeys = []string{
 //
 //	config: lychee over no file, so a config the tool will not load is told apart
 //	run:    lychee over each fixture, with its JSON report on stdout
+//
+// Both read .lycheeignore, which lychee obeys and the plugin does not serve. The read stands after the run, which so
+// keeps its place in a recording.
 func (Lychee) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.Target != "source" && req.Target != "prose" {
 		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin serves the source and prose targets, not %s", req.Target)
@@ -69,7 +74,7 @@ func (Lychee) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	run.Argv = append(run.Argv, "--")
 	if req.For == wire.ForConfig {
 		run.Argv = append(run.Argv, noFile)
-		return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+		return planned(run), nil
 	}
 	if len(req.Fixtures) == 0 {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a file to check")
@@ -87,7 +92,25 @@ func (Lychee) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		}
 		run.Argv = append(run.Argv, f)
 	}
-	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+	return planned(run), nil
+}
+
+// planned is the one round: the run, and the read of the ignore file.
+func planned(run *wire.Run) wire.PlanResponse {
+	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}, {Read: &wire.Read{Glob: ignoreName}}}}
+}
+
+// ignoring says why what was gathered cannot be answered for: an ignore file with anything in it takes links out of
+// the check, and neither the entry nor the preset says which. It is "" where there is none, or an empty one.
+func ignoring(have []wire.Result) string {
+	for _, r := range have {
+		for _, f := range r.Files {
+			if r.Kind == wire.KindRead && f.Path == ignoreName && len(f.Data.Data) > 0 {
+				return ignoreName + " is not empty: lychee reads it by itself and checks no link it matches, and the plugin does not read it, so move what it holds to exclude in the config"
+			}
+		}
+	}
+	return ""
 }
 
 // report is lychee's JSON report: the fields the plugin reads.
@@ -131,6 +154,9 @@ func (Lychee) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if exit := exitOf(run); exit != 0 {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "lychee did not load the config: %s", failure(run, exit, req.Scratch))
 	}
+	if why := ignoring(req.Have); why != "" {
+		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "%s", why)
+	}
 	e := wire.Entry{Key: entryKey, On: true, Severity: wire.SeverityError}
 	if e.Value, err = json.Marshal(s.offline()); err != nil {
 		return wire.EntriesResponse{}, plugin.Bugf("the mode does not marshal: %v", err)
@@ -158,6 +184,9 @@ func (Lychee) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) 
 	}
 	notRun := func(why string) (wire.FindingsResponse, error) {
 		return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
+	}
+	if why := ignoring(req.Have); why != "" {
+		return notRun(why)
 	}
 	if run.Cut != nil && *run.Cut {
 		return notRun("lychee's output was cut short, so it is not the whole run")

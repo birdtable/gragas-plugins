@@ -1,0 +1,43 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "findings",
+  "body": {
+    "tool_version": "0.24.2",
+    "scratch": "/scratch",
+    "config": [],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 2,
+        "stdout": {
+          "text": "{\n  \"total\": 3,\n  \"unique\": 3,\n  \"successful\": 1,\n  \"unknown\": 0,\n  \"unsupported\": 0,\n  \"timeouts\": 0,\n  \"redirects\": 0,\n  \"remaps\": 0,\n  \"excludes\": 0,\n  \"errors\": 2,\n  \"cached\": 0,\n  \"success_map\": {},\n  \"error_map\": {\n    \"planted.md\": [\n      {\n        \"url\": \"file:///scratch/missing.md\",\n        \"status\": {\n          \"text\": \"File not found. Check if file exists and path is correct\",\n          \"details\": \"File not found. Check if file exists and path is correct\"\n        },\n        \"span\": {\n          \"line\": 3,\n          \"column\": 1\n        }\n      },\n      {\n        \"url\": \"file:///scratch/docs/clean.md#nope\",\n        \"status\": {\n          \"text\": \"Cannot find fragment\",\n          \"details\": \"Cannot find fragment\"\n        },\n        \"span\": {\n          \"line\": 4,\n          \"column\": 1\n        }\n      }\n    ]\n  },\n  \"timeout_map\": {},\n  \"suggestion_map\": {},\n  \"redirect_map\": {},\n  \"excluded_map\": {},\n  \"duration\": {\n    \"secs\": 0,\n    \"nanos\": 0\n  },\n  \"detailed_stats\": false\n}\n"
+        },
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": []
+      },
+      {
+        "round": 0,
+        "step": 1,
+        "kind": "read",
+        "files": [
+          {
+            "path": ".lycheeignore",
+            "data": {
+              "text": "missing\\.md\n"
+            }
+          }
+        ]
+      }
+    ],
+    "fixtures": [
+      "planted.md",
+      "docs/clean.md"
+    ]
+  }
+}

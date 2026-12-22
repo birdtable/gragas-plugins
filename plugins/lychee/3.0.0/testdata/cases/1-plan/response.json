@@ -23,6 +23,10 @@
           }
         ],
         "level": "isolated"
+      },
+      {
+        "kind": "read",
+        "glob": ".lycheeignore"
       }
     ],
     "final": true

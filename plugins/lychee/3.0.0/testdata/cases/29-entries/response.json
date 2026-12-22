@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": ".lycheeignore is not empty: lychee reads it by itself and checks no link it matches, and the plugin does not read it, so move what it holds to exclude in the config",
+    "path": "/have"
+  }
+}
