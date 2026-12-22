@@ -1,5 +1,6 @@
 {"tool":"biome","version":"2.6.11","calls":[
   {"op":"entries","config":["biome.json"]},
   {"op":"findings","config":["biome.json"],"fixtures":["planted.ts"]},
-  {"op":"findings","config":["biome.json"],"fixtures":["control.ts"]}
+  {"op":"findings","config":["biome.json"],"fixtures":["control.ts"]},
+  {"op":"findings","config":["left-out/biome.json"],"fixtures":["planted.ts"]}
 ]}

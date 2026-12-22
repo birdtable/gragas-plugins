@@ -1,0 +1,3 @@
+{
+  "linter": {"includes": ["**", "!**/planted.ts"], "rules": {"preset": "none", "suspicious": {"noDebugger": "error"}}}
+}

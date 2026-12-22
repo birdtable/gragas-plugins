@@ -82,6 +82,7 @@ func cases() []kase {
 		{"3-plan", "plan", pl(wire.ForRun, 1, gathered(cfg, base), sheet)},
 		{"4-plan", "plan", pl(wire.ForRun, 0, gathered(nil), sheet)},
 		{"5-plan", "plan", pl(wire.ForConfig, 1, gathered(cfg, read("shared/base.json", "")))},
+		{"6-plan", "plan", pl(wire.ForRun, 0, gathered(nil), "a{b}.ts")},
 		{"11-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, base, ran(0, listed, "")), Target: "source"}},
 		{"12-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, base, ran(0, "Biome Configuration:\n  Error:  Found an unknown key `nope`.\n  Status:  Loaded with errors.\n", "")), Target: "source"}},
 		{"21-findings", "findings", fd(ran(1, planted, ""))},

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -58,6 +60,22 @@ type configs struct {
 	groups map[string]string
 	// off is linter.enabled false.
 	off bool
+	// langOff are the languages whose own linter a file switches off.
+	langOff map[string]bool
+	// includes is linter.includes, nil when no file sets it.
+	includes []string
+}
+
+// languages are the four languages with a linter switch of their own, each by its key in a config, its name in
+// rage's report, and the files it lints.
+var languages = []struct {
+	key, name string
+	files     *regexp.Regexp
+}{
+	{"javascript", "JavaScript", regexp.MustCompile(`(?i)\.(?:js|jsx|mjs|cjs|ts|tsx|mts|cts)$`)},
+	{"json", "JSON", regexp.MustCompile(`(?i)\.(?:json|jsonc)$`)},
+	{"css", "CSS", regexp.MustCompile(`(?i)\.css$`)},
+	{"graphql", "GraphQL", regexp.MustCompile(`(?i)\.(?:graphql|gql)$`)},
 }
 
 // gather reads the closure of the root config. A file of the chain that is not known yet is listed in missing, and the
@@ -66,7 +84,7 @@ func gather(g wire.Gathered) (*configs, error) {
 	if err := plugin.RefuseUnsafePaths(g.Config); err != nil {
 		return nil, err
 	}
-	c := &configs{files: map[string]wire.File{}, sent: map[string]bool{}, rules: map[string]setting{}, groups: map[string]string{}}
+	c := &configs{files: map[string]wire.File{}, sent: map[string]bool{}, rules: map[string]setting{}, groups: map[string]string{}, langOff: map[string]bool{}}
 	for i, f := range g.Config {
 		at := fmt.Sprintf("/config/%d/path", i)
 		if isRootName(f.Path) {
@@ -105,12 +123,90 @@ func gather(g wire.Gathered) (*configs, error) {
 
 // document is the part of a config this plugin reads.
 type document struct {
-	Extends json.RawMessage   `json:"extends"`
-	Plugins []json.RawMessage `json:"plugins"`
-	Linter  struct {
-		Enabled *bool                      `json:"enabled"`
-		Rules   map[string]json.RawMessage `json:"rules"`
-	} `json:"linter"`
+	extends  json.RawMessage
+	plugins  []json.RawMessage
+	enabled  *bool
+	includes []string
+	rules    map[string]json.RawMessage
+	langs    map[string]bool
+}
+
+// decode reads a config by its keys in their exact case, as Biome takes them.
+func decode(data []byte) (document, error) {
+	d := document{langs: map[string]bool{}}
+	if err := once(data); err != nil {
+		return d, err
+	}
+	var top, linter map[string]json.RawMessage
+	if err := json.Unmarshal(data, &top); err != nil {
+		return d, err
+	}
+	if _, ok := top["overrides"]; ok {
+		return d, errors.New("it has overrides, which this plugin does not read")
+	}
+	d.extends = top["extends"]
+	err := errors.Join(into(top, "plugins", &d.plugins), into(top, "linter", &linter))
+	err = errors.Join(err, into(linter, "enabled", &d.enabled), into(linter, "includes", &d.includes), into(linter, "rules", &d.rules))
+	for _, l := range languages {
+		var lang, own map[string]json.RawMessage
+		var enabled *bool
+		err = errors.Join(err, into(top, l.key, &lang), into(lang, "linter", &own), into(own, "enabled", &enabled))
+		if enabled != nil {
+			d.langs[l.name] = *enabled
+		}
+	}
+	return d, err
+}
+
+// into decodes the value of key, when the object has it.
+func into(object map[string]json.RawMessage, key string, v any) error {
+	raw, ok := object[key]
+	if !ok {
+		return nil
+	}
+	if err := json.Unmarshal(raw, v); err != nil {
+		return fmt.Errorf("%s: %w", key, err)
+	}
+	return nil
+}
+
+// once refuses a key written twice in one object: which of the two Biome takes is not ours to guess.
+func once(data []byte) error {
+	if !json.Valid(data) {
+		return errors.New("it is no JSON")
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	var value func() error
+	value = func() error {
+		token, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		open, ok := token.(json.Delim)
+		if !ok {
+			return nil
+		}
+		seen := map[string]bool{}
+		for dec.More() {
+			if open == '{' {
+				key, err := dec.Token()
+				if err != nil {
+					return err
+				}
+				name, _ := key.(string)
+				if seen[name] {
+					return fmt.Errorf("the key %q is written twice", name)
+				}
+				seen[name] = true
+			}
+			if err := value(); err != nil {
+				return err
+			}
+		}
+		_, err = dec.Token()
+		return err
+	}
+	return value()
 }
 
 // walk applies one file after the files it extends, in their order: a later setting of a rule wins, and one that is a
@@ -130,15 +226,15 @@ func (c *configs) walk(name string, stack []string) error {
 	if !slices.Contains(c.used, name) {
 		c.used = append(c.used, name)
 	}
-	var doc document
-	if err := json.Unmarshal(plain(f.Data.Data), &doc); err != nil {
+	doc, err := decode(plain(f.Data.Data))
+	if err != nil {
 		return plugin.Refusedf(at, "%s is not a config this plugin reads: %v", name, err)
 	}
-	if len(doc.Plugins) > 0 {
+	if len(doc.plugins) > 0 {
 		return plugin.Refusedf(at, "%s loads Biome plugins, and the plan places only config files", name)
 	}
 	var extends []string
-	if len(doc.Extends) > 0 && json.Unmarshal(doc.Extends, &extends) != nil {
+	if len(doc.extends) > 0 && json.Unmarshal(doc.extends, &extends) != nil {
 		return plugin.Refusedf(at, "the extends of %s is not a list of files", name)
 	}
 	for _, e := range extends {
@@ -154,10 +250,16 @@ func (c *configs) walk(name string, stack []string) error {
 			return err
 		}
 	}
-	if doc.Linter.Enabled != nil {
-		c.off = !*doc.Linter.Enabled
+	if doc.enabled != nil {
+		c.off = !*doc.enabled
 	}
-	for group, raw := range doc.Linter.Rules {
+	for lang, on := range doc.langs {
+		c.langOff[lang] = !on
+	}
+	if doc.includes != nil {
+		c.includes = doc.includes
+	}
+	for group, raw := range doc.rules {
 		var rules map[string]json.RawMessage
 		if group == "recommended" || group == "all" || group == "preset" {
 			continue
@@ -180,16 +282,13 @@ func (c *configs) walk(name string, stack []string) error {
 			key := group + "/" + rule
 			s := c.rules[key]
 			if json.Unmarshal(value, &s.level) != nil {
-				var long struct {
-					Level   string          `json:"level"`
-					Options json.RawMessage `json:"options"`
-				}
-				if err := json.Unmarshal(value, &long); err != nil {
+				var long map[string]json.RawMessage
+				s.level = ""
+				if err := errors.Join(json.Unmarshal(value, &long), into(long, "level", &s.level)); err != nil {
 					return plugin.Refusedf(at, "%s sets %s to neither a level nor an object", name, key)
 				}
-				s.level = long.Level
-				if len(long.Options) > 0 {
-					s.options = long.Options
+				if options := long["options"]; len(options) > 0 {
+					s.options = options
 				}
 			}
 			c.rules[key] = s
@@ -289,15 +388,61 @@ func (Biome) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		if err := plugin.RefuseUnsafePath(0, f); err != nil {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is not a plain relative path inside the project", f)
 		}
-		if isRootName(path.Base(f)) || slices.Contains(c.used, f) {
+		// In any case: on a file system that folds case, the fixture and the config would be one file.
+		own := func(name string) bool { return strings.EqualFold(name, f) }
+		if isRootName(strings.ToLower(path.Base(f))) || slices.ContainsFunc(c.used, own) {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is a config file of the run's own", f)
 		}
 		if !linted.MatchString(f) {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "Biome does not lint %q", f)
 		}
+		if strings.ContainsAny(f, "{}") {
+			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q has a brace, which the engine takes for a placeholder", f)
+		}
+		if why := c.unlinted(f); why != "" {
+			return wire.PlanResponse{}, plugin.Refusedf(at, "the config leaves %q unlinted: %s", f, why)
+		}
 		run.Argv = append(run.Argv, "{scratch}/"+f)
 	}
 	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+}
+
+// unlinted is why the config plainly keeps Biome's linter off a fixture, or "".
+func (c *configs) unlinted(fixture string) string {
+	if c.off {
+		return "linter.enabled is false"
+	}
+	for _, l := range languages {
+		if c.langOff[l.name] && l.files.MatchString(fixture) {
+			return l.key + ".linter.enabled is false"
+		}
+	}
+	if included, plain := c.included(fixture); plain && !included {
+		return "linter.includes leaves it out"
+	}
+	return ""
+}
+
+// included is whether linter.includes takes a fixture, and whether its patterns are ones this plugin reads: "**", a
+// path, and "!" before a path. Of a list with a glob it says nothing.
+func (c *configs) included(fixture string) (included, plain bool) {
+	if c.includes == nil {
+		return true, true
+	}
+	for _, pattern := range c.includes {
+		name, not := strings.CutPrefix(pattern, "!")
+		if name == "**" && !not {
+			included = true
+			continue
+		}
+		if strings.ContainsAny(name, `*?[{\!`) {
+			return false, false
+		}
+		if strings.EqualFold(path.Clean(name), fixture) {
+			included = !not
+		}
+	}
+	return included, true
 }
 
 // severities are Biome's levels that name a severity.
@@ -323,9 +468,15 @@ func (Biome) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if run.Exit == nil || *run.Exit != 0 || run.Stdout == nil || (run.Cut != nil && *run.Cut) {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "Biome did not report its rules: %s", said(run, req.Scratch))
 	}
-	enabled, err := rage(run.Stdout.Text(), req.Scratch)
+	enabled, off, err := rage(run.Stdout.Text(), req.Scratch)
 	if err != nil {
 		return wire.EntriesResponse{}, err
+	}
+	for _, l := range languages {
+		// Biome lists its rules with no language, so which of them are the switched-off one's is not known.
+		if !c.off && (c.langOff[l.name] || off == l.name) {
+			return wire.EntriesResponse{}, plugin.Unreadablef("/have", "Biome lints no %s under this config, and it does not say which rules are that language's", l.name)
+		}
 	}
 	entries := map[string]wire.Entry{}
 	if !c.off {
@@ -337,6 +488,8 @@ func (Biome) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	for key, s := range c.rules {
 		e, on := entries[key]
 		switch {
+		case s.level == "off" && on:
+			return wire.EntriesResponse{}, plugin.Unreadablef("/have", "the config sets %s to off and Biome lists it as on", key)
 		case s.level == "off" || c.off:
 			e = wire.Entry{Key: key}
 		case !on:
@@ -353,6 +506,12 @@ func (Biome) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		}
 		entries[key] = e
 	}
+	for key, e := range entries {
+		group, _, _ := strings.Cut(key, "/")
+		if _, own := c.rules[key]; !own && e.On && c.groups[group] == "off" {
+			return wire.EntriesResponse{}, plugin.Unreadablef("/have", "the config sets the group %s to off and Biome lists %s as on", group, key)
+		}
+	}
 	out := wire.EntriesResponse{Entries: []wire.Entry{}}
 	for _, key := range slices.Sorted(maps.Keys(entries)) {
 		out.Entries = append(out.Entries, entries[key])
@@ -360,12 +519,14 @@ func (Biome) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	return out, nil
 }
 
-// rage is the list under "Enabled rules:" of `rage --linter`, which exits 0 also for a config it could not load.
-func rage(text, dir string) ([]string, error) {
+// rage is the list under "Enabled rules:" of `rage --linter`, which exits 0 also for a config it could not load, and
+// the name of a language it says is switched off.
+func rage(text, dir string) (rules []string, off string, err error) {
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
 	loaded := slices.ContainsFunc(lines, func(l string) bool {
 		rest, ok := strings.CutPrefix(strings.TrimSpace(l), "Status:")
-		return ok && strings.TrimSpace(rest) == "Loaded successfully."
+		status := strings.TrimSpace(rest)
+		return ok && (status == "Loaded successfully." || status == "Loaded with warnings.")
 	})
 	if !loaded {
 		why := "it names no status"
@@ -375,21 +536,31 @@ func rage(text, dir string) ([]string, error) {
 				break
 			}
 		}
-		return nil, plugin.Unreadablef("/have", "Biome did not load the config: %s", why)
+		return nil, "", plugin.Unreadablef("/have", "Biome did not load the config: %s", why)
 	}
 	start := slices.IndexFunc(lines, func(l string) bool { return strings.TrimSpace(l) == "Enabled rules:" })
 	if start < 0 {
-		return nil, plugin.Unreadablef("/have", "Biome listed no enabled rules")
+		return nil, "", plugin.Unreadablef("/have", "Biome listed no enabled rules")
 	}
-	var rules []string
+	for _, l := range lines[:start] {
+		for _, lang := range languages {
+			if rest, ok := strings.CutPrefix(strings.TrimSpace(l), lang.name+" enabled:"); ok && strings.TrimSpace(rest) == "false" {
+				off = lang.name
+			}
+		}
+	}
+	// The list ends at a blank line or with the report: a line of another shape would hide every rule after it.
 	for _, l := range lines[start+1:] {
 		name := strings.TrimSpace(l)
-		if !ruleName.MatchString(name) {
+		if name == "" {
 			break
+		}
+		if !ruleName.MatchString(name) {
+			return nil, "", plugin.Unreadablef("/have", "Biome's list of rules has a line this plugin does not read: %s", scratch.Text(name, dir))
 		}
 		rules = append(rules, name)
 	}
-	return rules, nil
+	return rules, off, nil
 }
 
 // report is what `--reporter=json` prints.
@@ -417,8 +588,17 @@ type report struct {
 // Findings reads the report on stdout. Every fixture must have been linted: an ignored file is left out of the
 // summary's count, and its silence would read as a clean file.
 func (Biome) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
-	if _, err := gather(req.Gathered); err != nil {
+	c, err := gather(req.Gathered)
+	if err != nil {
 		return wire.FindingsResponse{}, err
+	}
+	for _, f := range req.Fixtures {
+		if _, plain := c.included(f); !plain {
+			return notRun("linter.includes holds a glob this plugin does not match, so it cannot tell that Biome linted every fixture"), nil
+		}
+		if why := c.unlinted(f); why != "" {
+			return notRun("Biome did not lint " + f + ": " + why), nil
+		}
 	}
 	run := lastRun(req.Have)
 	if run == nil {

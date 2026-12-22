@@ -27,6 +27,7 @@ func TestAnswers(t *testing.T) {
 		"3-plan":      {`"--reporter=json","--max-diagnostics=none","{scratch}/a.ts"`, `"level":"isolated"`},
 		"4-plan":      {`"path":"biome.json"`},
 		"5-plan":      {`was not found`},
+		"6-plan":      {`"/body/fixtures/0"`, `has a brace`},
 		"11-entries":  {`"key":"suspicious/noConsole","on":true,"severity":"warning","options":{"allow":["error"]}`, `"key":"style/noDefaultExport","on":false`, `{"key":"suspicious/noDebugger","on":true}`},
 		"12-entries":  {`unknown key`},
 		"21-findings": {`"ran":true`, `"key":"suspicious/noConsole"`, `"path":"a.ts"`, `"line":2`, `"severity":"warning"`},
@@ -112,5 +113,60 @@ func TestRefusals(t *testing.T) {
 		if _, err := (Biome{}).Preset(wire.PresetRequest{Entries: []wire.PresetEntry{e}}); err == nil {
 			t.Errorf("%s is written", name)
 		}
+	}
+}
+
+// TestReviewed holds the configs and fixtures that must not read as linted.
+func TestReviewed(t *testing.T) {
+	plan := func(config, fixture string) error {
+		_, err := Biome{}.Plan(wire.PlanRequest{Gathered: gathered(conf("biome.json", config)), For: wire.ForRun, Target: "source", Fixtures: []string{fixture}})
+		return err
+	}
+	for name, c := range map[string][2]string{
+		"a brace":                     {"{}", "a{b}.ts"},
+		"a config's name, other case": {"{}", "Biome.json"},
+		"the linter off":              {`{"linter":{"enabled":false}}`, "a.ts"},
+		"javascript off":              {`{"javascript":{"linter":{"enabled":false}}}`, "a.ts"},
+		"css off":                     {`{"css":{"linter":{"enabled":false}}}`, "a.css"},
+		"left out by name":            {`{"linter":{"includes":["**","!a.ts"]}}`, "a.ts"},
+		"not among the included":      {`{"linter":{"includes":["b.ts"]}}`, "a.ts"},
+		"overrides":                   {`{"overrides":[]}`, "a.ts"},
+		"a key twice":                 {`{"linter":{"enabled":false},"linter":{}}`, "a.ts"},
+	} {
+		if plan(c[0], c[1]) == nil {
+			t.Errorf("%s is run", name)
+		}
+	}
+	for name, config := range map[string]string{
+		"a key in another case": `{"Linter":{"enabled":false}}`,
+		"json off, a ts file":   `{"json":{"linter":{"enabled":false}}}`,
+		"all included":          `{"linter":{"includes":["**"]}}`,
+	} {
+		if err := plan(config, "a.ts"); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	const clean = `{"summary":{"unchanged":1},"diagnostics":[]}`
+	got, err := Biome{}.Findings(wire.FindingsRequest{Gathered: gathered(conf("biome.json", `{"linter":{"includes":["src/**"]}}`), ran(0, clean, "")), Fixtures: []string{sheet}})
+	if err != nil || got.Ran {
+		t.Errorf("a glob in linter.includes: ran %v, %v", got.Ran, err)
+	}
+	entries := func(config, stdout string) (wire.EntriesResponse, error) {
+		return Biome{}.Entries(wire.EntriesRequest{Gathered: gathered(conf("biome.json", config), ran(0, stdout, "")), Target: "source"})
+	}
+	const on = "Status: Loaded successfully.\n  Enabled rules:\n    suspicious/noDebugger\n"
+	for name, c := range map[string][2]string{
+		"off and listed":       {`{"linter":{"rules":{"suspicious":{"noDebugger":"off"}}}}`, on},
+		"group off and listed": {`{"linter":{"rules":{"suspicious":"off"}}}`, on},
+		"a language off":       {"{}", "Status: Loaded successfully.\n  JavaScript enabled:  false\n  Enabled rules:\n    suspicious/noDebugger\n"},
+		"a line of no shape":   {"{}", on + "    something else\n    suspicious/noConsole\n"},
+	} {
+		if _, err := entries(c[0], c[1]); err == nil {
+			t.Errorf("%s is read", name)
+		}
+	}
+	got2, err := entries("{}", "Status: Loaded with warnings.\n  JavaScript enabled:  unset\n  Enabled rules:\n    suspicious/noDebugger\n\nFiles:\n")
+	if err != nil || len(got2.Entries) != 1 {
+		t.Errorf("loaded with warnings: %v, %v", got2.Entries, err)
 	}
 }

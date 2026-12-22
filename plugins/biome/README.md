@@ -12,9 +12,17 @@ The plugin for [Biome](https://biomejs.dev) 2.6, from 2.6.11.
   category (`parse`). A fixture Biome left out of its count, such as one the config ignores, ends the run as not run.
 - `preset` writes `gragas.jsonc`, which a project's config takes with `extends`.
 
+## Switched off
+
+- A fixture is refused when the config plainly keeps the linter off it: `linter.enabled`, the language's own
+  `linter.enabled`, or a `linter.includes` of paths, `**` and negated paths that leaves it out.
+- A `linter.includes` with a glob ends a run as not run: the plugin does not match globs.
+- `entries` is unreadable while a language's linter is off, since Biome lists rules with no language, and when a
+  config sets off a rule that Biome lists as on.
+
 ## Not covered
 
 - An `extends` that names a package, and a config that loads Biome (GritQL) plugins, are refused.
 - A nested `biome.json` is refused.
-- `overrides` are not read into entries.
+- A config with `overrides` is refused, as is one with a key written twice.
 - Biome calls its JSON reporter experimental, so the version range stops before 2.7.
