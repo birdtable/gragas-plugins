@@ -18,3 +18,15 @@ Windows too. A leak in the config is not a finding; a leak anywhere else that is
 did not run, never a clean one. The planted cases use rules the cases' own config defines, so no tracked file holds a
 secret's shape, and no path holds the name the secret scan exempts. Its recording is the config round of gitleaks 8.30.1, run with the plan's argv over
 the null device, in the layout `gragas plugin record` writes.
+
+The preset refuses an entry with options or with a value: a gitleaks rule's value is its own regex in the project's
+config.
+
+## What works today
+
+- `gragas check` reads `.gitleaks.toml` at the repository's root itself, not through this plugin, and compares the keys
+  that the rules name with it.
+- `gragas preset` writes `gitleaks.toml` from the rulebook's bindings.
+- `gragas prove` runs the rules' example pairs with that preset. If it says that it leaves the tool out, name the
+  level with `--level`.
+- `gragas plugin record` records a run of the tool.
