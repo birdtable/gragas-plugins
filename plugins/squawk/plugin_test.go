@@ -216,6 +216,35 @@ func TestAnswers(t *testing.T) {
 	}
 }
 
+// TestEveryRun holds a run to each fixture, and one failed run among clean ones. Risk: a file squawk cannot find
+// passes unread beside one it linted.
+func TestEveryRun(t *testing.T) {
+	cfg := []wire.Config{conf(".squawk.toml", own)}
+	fx := []string{"planted.sql", "clean.sql"}
+	plan, err := Squawk{}.Plan(wire.PlanRequest{Gathered: gathered(cfg), For: wire.ForRun, Target: "migration", Fixtures: fx})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Steps) != len(fx) {
+		t.Fatalf("%d steps for %d fixtures", len(plan.Steps), len(fx))
+	}
+	for i, f := range fx {
+		if a := plan.Steps[i].Run.Argv; a[len(a)-1] != "{scratch}/"+f || strings.Count(strings.Join(a, " "), ".sql") != 1 {
+			t.Errorf("run %d lints %v, want %s alone", i, a, f)
+		}
+	}
+	clean, lost := ran(0, "[]\n", ""), ran(1, "", "Failed to find files for provided patterns\n")
+	for _, have := range [][]wire.Result{{lost, clean}, {clean, lost}} {
+		got, err := Squawk{}.Findings(wire.FindingsRequest{Gathered: gathered(cfg, have...), Fixtures: fx})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Ran {
+			t.Error("a failed run beside a clean one reads as ran")
+		}
+	}
+}
+
 // TestEntries holds each rule on or off as the config leaves it: the alias turns its two rules on, an exclusion turns
 // a default rule off, and an opt-in rule no list names stays off.
 func TestEntries(t *testing.T) {

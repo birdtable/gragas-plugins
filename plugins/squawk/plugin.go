@@ -70,8 +70,18 @@ func (Squawk) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		}
 		paths[i] = "{scratch}/" + f
 	}
-	run.Argv = argv(s, paths...)
-	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+	// One run to a fixture: of several paths squawk drops the one it cannot find, lints the rest and can exit 0, while
+	// a run of that path alone fails. The first run places the config for all of them.
+	steps := make([]wire.Step, len(paths))
+	for i, p := range paths {
+		one := *run
+		one.Argv = argv(s, p)
+		if i > 0 {
+			one.Place = nil
+		}
+		steps[i] = wire.Step{Run: &one}
+	}
+	return wire.PlanResponse{Final: true, Steps: steps}, nil
 }
 
 // on is whether s turns a rule on: an exclusion wins over an inclusion.
@@ -122,22 +132,31 @@ type violation struct {
 	Message string `json:"message"`
 }
 
-// Findings reads the run's report: each violation in a fixture is an error keyed by its rule's name, its line and
-// column counted from 1. A violation anywhere else makes the run one that did not run, never a clean one.
+// Findings reads the runs' reports: each violation in a fixture is an error keyed by its rule's name, its line and
+// column counted from 1. A run with no report, or a violation anywhere else, makes the whole one that did not run,
+// never a clean one.
 func (Squawk) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	if _, err := readConfig(req.Config); err != nil {
 		return wire.FindingsResponse{}, err
 	}
-	run := lastRun(req.Have)
-	if run == nil {
-		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
-	}
 	notRun := func(why string) (wire.FindingsResponse, error) {
 		return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
 	}
-	got, why := report(run, req.Scratch)
-	if why != "" {
-		return notRun(why)
+	var got []violation
+	runs := 0
+	for i := range req.Have {
+		if req.Have[i].Kind != wire.KindRun {
+			continue
+		}
+		runs++
+		one, why := report(&req.Have[i], req.Scratch)
+		if why != "" {
+			return notRun(why)
+		}
+		got = append(got, one...)
+	}
+	if runs == 0 {
+		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
 	}
 	dir := strings.TrimRight(strings.ReplaceAll(req.Scratch, `\`, "/"), "/") + "/"
 	out := []wire.Finding{}
