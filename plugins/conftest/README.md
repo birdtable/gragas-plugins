@@ -7,6 +7,12 @@ their files, and the findings come from `conftest test --output json`. Its keys 
 Conftest reads them. A policy path that holds `*`, `?`, a bracket, a brace or a colon is refused: the plan reads
 its files by a glob, which takes these as signs where Conftest does not. A
 policy path or a namespace that holds a comma, a quote or a line break is refused too: Conftest splits a value there.
+A policy folder with exceptions is not read: Conftest takes a rule's failures out where an
+`exception` rule names it, so the rule may never fire. The plugin refuses the word `exception` in the code of a file of
+a namespace it reads or of a package above one (a comment or a string that holds it is read), a package named
+`exception` below such a namespace, a package line it cannot read, a string that does not end and a template string.
+This is a limit of reading a policy without Rego's parser, not a promise that every other way to switch a rule off is
+found.
 The run names `conftest.toml` with `--config-file` when the project has one, and with none it
 refuses a `conftest.<ext>` at the root that Conftest would find for itself. Its recordings are made against Conftest 0.71.1
 (`gragas plugin record`, with the policy file brought in as a config file, so a recording's policy sits at the root).

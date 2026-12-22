@@ -1,7 +1,10 @@
 package main
 
 import (
+	"maps"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -87,6 +90,83 @@ func TestAPolicyPathWithASignIsRefused(t *testing.T) {
 			_, err := Conftest{}.Plan(wire.PlanRequest{Gathered: wire.Gathered{Config: []wire.Config{cfg}}, For: wire.ForConfig, Target: "config"})
 			if err == nil {
 				t.Errorf("the plan for policy %q was made, want a refusal", c.path)
+			}
+		})
+	}
+}
+
+// entriesOf asks Entries over the policy files, a config naming namespaces where toml is not empty.
+func entriesOf(t *testing.T, toml string, files map[string]string) ([]string, error) {
+	t.Helper()
+	req := wire.EntriesRequest{Target: "config"}
+	if toml != "" {
+		req.Config = []wire.Config{{Path: configFile, Data: &wire.Bytes{Data: []byte(toml)}}}
+	}
+	read := wire.Result{Kind: wire.KindRead}
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		text := files[name]
+		read.Files = append(read.Files, wire.File{Path: name, Data: wire.Bytes{Data: []byte(text)}})
+	}
+	req.Have = []wire.Result{read}
+	got, err := Conftest{}.Entries(req)
+	keys := []string{}
+	for _, e := range got.Entries {
+		keys = append(keys, e.Key)
+	}
+	slices.Sort(keys)
+	return keys, err
+}
+
+// TestAPolicyWithExceptionsIsNotRead: a rule an exception names never fires, so
+// the policy is refused, naming the file and the line.
+func TestAPolicyWithExceptionsIsNotRead(t *testing.T) {
+	const deny = "package main\ndeny_root[msg] { msg := 1 }\n"
+	for name, c := range map[string]struct {
+		toml  string
+		files map[string]string
+		want  string
+	}{
+		"exception[rules]":    {files: map[string]string{"policy/a.rego": deny + "exception[rules] { rules := [\"root\"] }\n"}, want: "policy/a.rego line 3"},
+		"exception contains":  {files: map[string]string{"policy/a.rego": deny, "policy/b.rego": "package main\nexception contains rules if { rules := [\"root\"] }\n"}, want: "policy/b.rego line 2"},
+		"indented":            {files: map[string]string{"policy/a.rego": deny + "  exception[r] { r := [\"root\"] }\n"}, want: "line 3"},
+		"after a raw string":  {files: map[string]string{"policy/a.rego": "package main\nx := `a\nb`\nexception[r] { r := [x] }\n"}, want: "line 4"},
+		"a test file":         {files: map[string]string{"policy/a.rego": deny, "policy/a_test.rego": "package main\nexception[r] { r := [\"root\"] }\n"}, want: "policy/a_test.rego line 2"},
+		"a package above":     {toml: "namespace = \"a.b\"\n", files: map[string]string{"policy/a.rego": "package a\nb.exception[r] { r := [\"root\"] }\n"}, want: "line 2"},
+		"a package below":     {files: map[string]string{"policy/a.rego": "package main.exception\nx := 1\n"}, want: "main.exception"},
+		"two packages below":  {files: map[string]string{"policy/a.rego": "package main.exception.x\nx := 1\n"}, want: "main.exception.x"},
+		"all namespaces":      {toml: "all-namespaces = true\n", files: map[string]string{"policy/a.rego": "package k.exception\nx := 1\n"}, want: "k.exception"},
+		"a bracketed package": {files: map[string]string{"policy/a.rego": "package main[\"exception\"]\nx := 1\n"}, want: "package line"},
+		"no end to a string":  {files: map[string]string{"policy/a.rego": deny + "x := `a\n"}, want: "line 3: a string does not end"},
+		"a line's string":     {files: map[string]string{"policy/a.rego": deny + "x := \"a\ny := 1\n"}, want: "line 3: a string does not end"},
+		"a template string":   {files: map[string]string{"policy/a.rego": deny + "x := $\"{1}\"\n"}, want: "line 3: a template string"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			keys, err := entriesOf(t, c.toml, c.files)
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("entries %v, %v; want a refusal holding %q", keys, err, c.want)
+			}
+		})
+	}
+}
+
+// TestWhatACommentOrAStringHoldsIsNotCode: the word in one is read past, a rule
+// head in a raw string is no rule, and a regex in backticks is read.
+func TestWhatACommentOrAStringHoldsIsNotCode(t *testing.T) {
+	for name, c := range map[string]struct {
+		text string
+		want []string
+	}{
+		"the word in a comment":    {"# no exception here\npackage main # exception\ndeny_a[m] { m := 1 }\n", []string{"main.deny_a"}},
+		"the word in a string":     {"package main\ndeny_a[m] { m := \"an \\\"exception\\\" # here\" }\ndeny_b[m] { m := 1 }\n", []string{"main.deny_a", "main.deny_b"}},
+		"a head in a raw string":   {"package main\nx := `\ndeny_no[m] {\nexception\n`\ndeny_a[m] { m := x }\n", []string{"main.deny_a"}},
+		"a regex":                  {"package main\ndeny_a[m] { regex.match(`^\\s*\"#$`, input.x); m := 1 }\nwarn_b[m] { m := 1 }\n", []string{"main.deny_a", "main.warn_b"}},
+		"the word in a longer one": {"package main\ndeny_exception_list[m] { m := 1 }\n", []string{"main.deny_exception_list"}},
+		"another namespace":        {"package other\nexception[r] { r := [\"a\"] }\n", []string{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			keys, err := entriesOf(t, "", map[string]string{"policy/a.rego": c.text})
+			if err != nil || !slices.Equal(keys, c.want) {
+				t.Errorf("entries %v, %v; want %v", keys, err, c.want)
 			}
 		})
 	}
