@@ -106,6 +106,10 @@ var projects = []project{
 		name: "go-vet", plugin: "go-vet", want: noReader, met: "one", missed: "two",
 	},
 	{
+		name: "squawk", plugin: "squawk", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".squawk.toml": "excluded_rules = []\n"},
+	},
+	{
 		name: "syncpack", plugin: "syncpack", want: noReader, met: "one", missed: "two",
 		files: map[string]string{".syncpackrc.json": `{"versionGroups":[]}` + "\n"},
 	},

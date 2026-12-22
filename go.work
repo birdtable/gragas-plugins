@@ -13,6 +13,7 @@ use (
 	./plugins/gitleaks
 	./plugins/go-vet
 	./plugins/golangci-lint
+	./plugins/squawk
 	./plugins/syncpack
 	./plugins/tsc
 )

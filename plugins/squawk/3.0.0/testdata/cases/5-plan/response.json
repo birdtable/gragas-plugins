@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": ".squawk.toml is not a squawk config: toml: unexpected character U+000A at start of value",
+    "path": "/config/0/data"
+  }
+}

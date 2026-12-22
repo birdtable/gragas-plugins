@@ -1,0 +1,41 @@
+{
+  "contract": 3,
+  "needs": ["off-entries"],
+  "kind": "tool",
+  "name": "squawk",
+  "version": "3.0.0",
+  "tool": "squawk",
+  "tool_versions": ">=2.75.0 <2.76.0",
+  "targets": ["migration"],
+  "provides": ["plan", "entries", "findings", "preset"],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": false,
+  "code_configs": [],
+  "wiring": {"install": ["npm", "install", "--save-dev", "--save-exact", "squawk-cli@2.75.0"]},
+  "resolve_from": "node_modules",
+  "locate": {"manifest": "package.json", "name": "/name", "version": "/version"},
+  "programs": [
+    {
+      "id": "squawk",
+      "versions": ">=2.75.0 <2.76.0",
+      "version_argv": ["--version"],
+      "manifest": "node_modules/squawk-cli/package.json",
+      "script_at": "/bin/squawk",
+      "interpreter": "node"
+    }
+  ],
+  "preset": {
+    "path": "squawk.toml",
+    "inputs": [],
+    "mark": true,
+    "readback": {
+      "defaults": ["syntax-error", "unused-ignore"]
+    }
+  },
+  "place": ["squawk.toml"],
+  "setting": {"file": "squawk.toml", "argv": ["--config", "{file}"]},
+  "waive": {"comment": "-- squawk-ignore {entry} -- gragas waiver {waiver}"},
+  "wasm": "sha256:d346640cae40d599cc7190d747d5f5783ec84fbd1849c44fa4d7fdedbef82ab3"
+}

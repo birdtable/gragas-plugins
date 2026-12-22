@@ -163,6 +163,13 @@ packages:
     clear: "2026-04-23"
     licence: Apache-2.0
     source: https://www.npmjs.com/package/typescript/v/6.0.3
+  - plugin: squawk
+    package: squawk-cli
+    version: 2.75.0
+    released: "2026-12-07"
+    clear: "2026-12-14"
+    licence: Apache-2.0 OR MIT
+    source: https://www.npmjs.com/package/squawk-cli/v/2.75.0
   - plugin: syncpack
     package: syncpack
     version: 15.5.0

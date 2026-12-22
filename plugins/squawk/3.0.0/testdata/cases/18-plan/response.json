@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": ".squawk.toml names \"assume_in_transaction\", a key the plugin does not read and that may change what a rule reports: it serves included_rules and excluded_rules",
+    "path": "/config/0/data"
+  }
+}
