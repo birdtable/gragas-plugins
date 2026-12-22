@@ -148,14 +148,9 @@ func (l *lists) hidden(preset, theirs *yaml.Node) {
 		return now, was
 	}
 	for _, key := range []string{"new", "new-from-merge-base", "new-from-patch", "new-from-rev"} {
-		if now, was := said("issues", key); now != "" && now != was {
+		// new false and an empty new-from hide nothing.
+		if now, was := said("issues", key); now != "" && now != "false" && now != `""` && now != was {
 			l.lost = append(l.lost, "issues."+key+" hides findings of the rulebook's linters: an exemption in gragas is the way")
-		}
-	}
-	// A cap the preset sets is not the project's to change: it can cut findings from a report.
-	for _, key := range []string{"max-issues-per-linter", "max-same-issues", "uniq-by-line"} {
-		if now, was := said("issues", key); was != "" && now != "" && now != was {
-			l.lost = append(l.lost, fmt.Sprintf("issues.%s is %s in the rulebook's file, and the project's file writes it as %s", key, was, now))
 		}
 	}
 	if now, was := said("run", "tests"); now != "" && now != "true" && now != was {

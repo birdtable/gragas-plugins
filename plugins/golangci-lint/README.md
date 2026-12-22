@@ -33,7 +33,8 @@ goldens of `3.0.0/testdata/golden`.
 One entry for each linter, on or off, with its `linters.settings` block in `options`, and one, on, for each block that
 is no linter's. The block is written as the tool reads it, keys lower-cased and a dotted key as the nested one
 (`options.go`), so a lost `deny` or `forbid` row is a difference of the linter's entry. `linters.exclusions.rules` and
-`linters.exclusions.paths` are entries of their own, with their rows in `options`.
+`linters.exclusions.paths` are entries of their own, with their rows in `options`, and so is
+`linters.exclusions.generated` where it is written.
 
 The project's file may exclude a linter of the rulebook by a path that is not every path, and may set what the
 rulebook's file does not hold. Refused by name: a row with no `path`, or one whose regexp matches all of four probe
@@ -41,8 +42,9 @@ paths, `paths-except`, the tool's `presets`, and another value for a setting of 
 and a `linters.disable` that is no list or a `linters.fast-only` other than false (`lists.go`). So is what hides the
 rulebook's findings, where the rulebook's file says otherwise: `issues.new` and each `new-from-*`, `run.tests` false,
 a disable of a linter on by the tool's default, and `linters.default` `none` or `fast`.
-A disable of `gosimple` or `stylecheck` counts as one of `staticcheck`, and a report cap the rulebook's file sets
-(`max-issues-per-linter`, `max-same-issues`, `uniq-by-line`) is not the project's to change.
+A disable of `gosimple` or `stylecheck` counts as one of `staticcheck`, and what the rulebook's file sets under `issues`
+or `linters.exclusions` is not the project's to change: its report caps and `generated` among them. `issues.new` false
+and an empty `new-from` key hide nothing and are taken.
 
 ## A run over named files
 

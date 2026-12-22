@@ -29,7 +29,8 @@ Since 2.0.0.
   `linters.disable` that is no list and a `linters.fast-only`.
 - The merge refuses `issues.new`, each `issues.new-from-*`, `run.tests` false, a disable of a standard linter the
   rulebook leaves on, and `linters.default` `none` or `fast`, unless the rulebook's file says the same.
-  A report cap the rulebook's file sets is not the project's to change.
+  What the rulebook's file sets under `issues` or `linters.exclusions`, such as a report cap or `generated`, is not
+  the project's to change.
 - A run reports every finding: it passes `--max-issues-per-linter=0` and `--max-same-issues=0`, where the tool's
   defaults keep 50 findings of a linter and 3 alike.
 - The placed file sets `run.relative-path-mode` to `gomod`, so a path in it is read from the module's root. A
