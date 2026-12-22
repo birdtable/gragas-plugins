@@ -82,5 +82,6 @@ done < "$tmp/list"
 tgit commit -q -m "every tracked plugin.wasm"
 GOMODCACHE="$(go env GOMODCACHE)" GOCACHE="$(go env GOCACHE)"
 export GOMODCACHE GOCACHE
+# No size cap on the secrets step: hatch's default, 10 MB, leaves a larger plugin.wasm unread by it and stays green.
 echo "wasm-read: reading $n tracked plugin.wasm"
-( cd "$r" && env -u HATCH_HOOK_REFS HOME="$tmp" XDG_CONFIG_HOME="$tmp" $hatch leak --names-list-env GRAGAS_NAMES_FILE )
+( cd "$r" && env -u HATCH_HOOK_REFS HOME="$tmp" XDG_CONFIG_HOME="$tmp" $hatch leak --names-list-env GRAGAS_NAMES_FILE --max-target-megabytes 0 )

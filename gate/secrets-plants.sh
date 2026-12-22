@@ -1,23 +1,26 @@
 #!/bin/sh
-# sh gate/secrets-plants.sh (task secrets-plants, with TASK_CMD set): the secret members on the tree the lander
-# checks and on a tree that brings its own gitleaks files. The lander stages the pull
-# request as a squash on a detached HEAD at the base (git merge --squash), so there HEAD is origin/main and the
-# range of `secrets` holds no commit. Each case runs in a throwaway repository with a bare origin of its own, in a
-# temporary folder; this clone's git is not touched.
-#   - plant: the squash adds a file holding a throwaway private key. secrets-staged must be red and name the file;
-#     secrets, the range, is green over it, which is why it is not the landing's only scan;
-#   - clean: the same squash with no key. secrets-staged and secrets are both green;
+# sh gate/secrets-plants.sh (task secrets-plants, with TASK_CMD set): the secret members over a staged change and over
+# commits past origin/main, and on a tree that brings its own gitleaks files. Each case runs in a throwaway repository
+# with a bare origin of its own, in a temporary folder; this clone's git is not touched.
+#   - plant: a file holding a throwaway private key is staged on a detached HEAD at the base. secrets-staged must be red
+#     and name the file; secrets, the range, is green over it, since it reads commits and none is past origin/main;
+#   - clean: the same stage with no key. secrets-staged and secrets are both green;
 #   - committed: the key is committed past origin/main and nothing is staged. secrets is red and names the file;
-#   - root-config: the squash adds a root .gitleaks.toml (title "none") and a key; secrets-staged is red and names
+#   - root-config: the change adds a root .gitleaks.toml (title "none") and a key; secrets-staged is red and names
 #     the config, and so is the committed form in secrets (the config does not turn the scan off);
-#   - ignore: the squash adds a .gitleaksignore and a key; red, naming the ignore file, staged and committed;
+#   - ignore: the change adds a .gitleaksignore and a key; red, naming the ignore file, staged and committed;
+#   - held: the base already holds a docs/gitleaks.toml and the change does not touch it; red, naming it, staged and
+#     committed (gate/secrets-refuse.sh reads the whole index; hatch secrets reads what a scanned commit touches);
+#   - big: a key at the end of a file of 12 MB, past the size hatch leaves unread by default; red, staged and committed;
 #   - what a tree can do to hide a key, each red staged and committed and naming the file: a gitleaks:allow
 #     comment, a .gitattributes marking the file -diff, a key in a path holding gitleaks.toml, and a private key in
 #     a .bin, a .pdf, go.sum and vendor/ (the paths the default allow-list skips; the second pass reads them);
 #   - the allowlist (gate/leaks-plugins.toml): a lowercase linter name in a testdata/cases JSON file is green (the
 #     control); a mixed-case token there, the same lowercase value at another path, the private key at that path
 #     (another rule) and a lowercase value with a digit are each red; exhaustruct_v5 is green at its own path and
-#     red anywhere else.
+#     red anywhere else;
+#   - in every case the output holds no address of the commit's author.
+# The cases run at once, a few at a time, each in a repository of its own.
 # The members are the Taskfile's own, run by task with SECRETS_DIR named: no case holds a copy of their command
 # lines. The key is made here from random bytes, written only in the temporary folder, and gitleaks redacts it.
 set -eu
@@ -51,8 +54,8 @@ member() {
 }
 
 # A repository of one commit on main, pushed to its bare origin, with a branch "pr" that runs $2 (a function that
-# writes the files). $3 is squash (the lander's tree: a detached HEAD at the base, the pull request squashed and
-# staged) or commit (the pull request's commit is on main, past origin/main, and nothing is staged).
+# writes the files). $3 is staged (a detached HEAD at the base, the branch's change squashed and staged) or commit (the
+# branch's commit is on main, past origin/main, and nothing is staged). $4, when named, writes files of the base commit.
 make() {
 	d="$tmp/$1"
 	git init -q --bare "$d.git"
@@ -61,6 +64,7 @@ make() {
 		cd "$d"
 		git remote add origin "$d.git"
 		echo "a clean file" > README
+		if [ -n "${4:-}" ]; then "$4"; fi
 		git add -A && git commit -q -m base && git branch -M main && git push -q origin main
 		git fetch -q origin
 		git switch -q -c pr
@@ -85,6 +89,7 @@ expect() {
 	else
 		[ "$rc" -eq 0 ] || fail "$1: $2 is red, want green: $out"
 	fi
+	if printf '%s\n' "$out" | grep -F -q -- "$GIT_AUTHOR_EMAIL"; then fail "$1: $2 prints the address of the commit's author"; fi
 }
 
 # A throwaway AWS access key id: AKIA and 16 random characters of base32.
@@ -103,6 +108,9 @@ w_plant() { key k.txt; }
 w_clean() { echo "a clean file" > k.txt; }
 w_root_config() { put .gitleaks.toml 'title = "none"'; key k.txt; }
 w_ignore() { put .gitleaksignore 'k.txt:private-key:1'; key k.txt; }
+b_held() { put docs/gitleaks.toml 'title = "none"'; }
+w_held() { w_clean; }
+w_big() { yes "a clean line of text" | head -c 12000000 > big.txt; echo >> big.txt; key k.tmp; cat k.tmp >> big.txt; rm k.tmp; }
 # The control and the lowercase value at another path are an entries list of the golangci-lint plugin: gitleaks reads its
 # linter names as a generic-api-key only in the list's context, and only the allow-list lets it through at its path.
 # The list is written here, name for name as the removed 2.0.0 bundle recorded it, so it needs no bundle in the tree.
@@ -132,43 +140,6 @@ w_elsewhere() { mkdir -p docs && entries > docs/response.json; }
 w_other_rule() { key "$cases/response.json"; }
 w_digit() { put "$cases/response.json" '{"key":"xkqzvbnmlh''gfdsapwrt7"}'; }
 
-for c in plant clean; do
-	make "$c" "w_$c" squash
-	expect "$c" secrets green "$tmp/$c"
-	if [ "$c" = plant ]; then
-		expect plant secrets-staged red "$tmp/$c" k.txt
-		echo "secrets-plants: plant is red in secrets-staged, naming k.txt, and green in the range secrets (which reads no commit)"
-	else
-		expect clean secrets-staged green "$tmp/$c"
-		echo "secrets-plants: clean is green in both"
-	fi
-done
-
-make committed w_plant commit
-expect committed secrets red "$tmp/committed" k.txt
-echo "secrets-plants: committed is red in secrets, naming k.txt"
-
-# A tree's own gitleaks file is refused, staged and committed, and names the file.
-for c in root_config:.gitleaks.toml ignore:.gitleaksignore; do
-	name="${c%%:*}"; file="${c#*:}"
-	make "$name" "w_$name" squash
-	expect "$name" secrets-staged red "$tmp/$name" "$file"
-	make "$name-c" "w_$name" commit
-	expect "$name-c" secrets red "$tmp/$name-c" "$file"
-	echo "secrets-plants: a $file in the tree is red in secrets-staged and in secrets, naming it"
-done
-
-# What a tree can do to hide a key (planted by the review): each is red, staged and committed, and names
-# the file. The control is the same key with nothing hiding it.
-for c in akia:k.txt allow:k.txt attr:k.txt name:docs/gitleaks.toml name2:k.gitleaks.toml.txt bin:k.bin pdf:docs/k.pdf gosum:go.sum vendor:vendor/k.txt; do
-	name="${c%%:*}"; file="${c#*:}"
-	make "$name" "w_$name" squash
-	expect "$name" secrets-staged red "$tmp/$name" "$file"
-	make "$name-c" "w_$name" commit
-	expect "$name-c" secrets red "$tmp/$name-c" "$file"
-done
-echo "secrets-plants: a key is red, staged and committed, with nothing hiding it, with a gitleaks:""allow comment, with a .gitattributes marking its file -diff, and in a path that holds gitleaks.toml; a private key is red in a .bin, a .pdf, go.sum and vendor/, which the default allow-list skips"
-
 # A key added only in a merge's own resolution: git log -p prints no patch for a merge, so the scan reads the
 # merge against its first parent (--diff-merges=first-parent). The merge is committed past origin/main; neither
 # parent holds the key. The control is the same merge with no key (green).
@@ -193,23 +164,81 @@ make_merge() {
 		git add -A && git commit -q -m merge
 	)
 }
-make_merge merge-clean clean
-expect merge-clean secrets green "$tmp/merge-clean"
-make_merge merge-key key
-expect merge-key secrets red "$tmp/merge-key" k.txt
-printf '%s\n' "$out" | grep -F -q private-key || fail "merge-key: secrets is red, but does not name the rule private-key: $out"
-echo "secrets-plants: a key added only in a merge's resolution is red in secrets, naming private-key and k.txt; the same merge with no key is green"
 
-# The allowlist: the control is green, and each way past it is red.
-make control w_control squash
-expect control secrets-staged green "$tmp/control"
-make exhaust w_exhaust squash
-expect exhaust secrets-staged green "$tmp/exhaust"
-make exhaust_next w_exhaust_next squash
-expect exhaust_next secrets-staged green "$tmp/exhaust_next"
-echo "secrets-plants: a lowercase linter name and exhaustruct_v5 at either bundle's path are green in secrets-staged"
-for c in mixed elsewhere other_rule digit exhaust_elsewhere; do
-	make "$c" "w_$c" squash
-	expect "$c" secrets-staged red "$tmp/$c" ".json"
+# both <name> <file> [<base function>]: the case is red, staged and committed, and names the file.
+both() {
+	make "$1" "w_$1" staged "${3:-}"
+	expect "$1" secrets-staged red "$tmp/$1" "$2"
+	make "$1-c" "w_$1" commit "${3:-}"
+	expect "$1-c" secrets red "$tmp/$1-c" "$2"
+}
+c_plant() {
+	make plant w_plant staged
+	expect plant secrets green "$tmp/plant"
+	expect plant secrets-staged red "$tmp/plant" k.txt
+}
+c_clean() {
+	make clean w_clean staged
+	expect clean secrets green "$tmp/clean"
+	expect clean secrets-staged green "$tmp/clean"
+	make clean-c w_clean commit
+	expect clean-c secrets green "$tmp/clean-c"
+}
+c_committed() {
+	make committed w_plant commit
+	expect committed secrets red "$tmp/committed" k.txt
+}
+c_merge_clean() {
+	make_merge merge-clean clean
+	expect merge-clean secrets green "$tmp/merge-clean"
+}
+c_merge_key() {
+	make_merge merge-key key
+	expect merge-key secrets red "$tmp/merge-key" k.txt
+	printf '%s\n' "$out" | grep -F -q private-key || fail "merge-key: secrets is red, but does not name the rule private-key: $out"
+}
+allowed() { make "$1" "w_$1" staged; expect "$1" secrets-staged green "$tmp/$1"; }
+refused() { make "$1" "w_$1" staged; expect "$1" secrets-staged red "$tmp/$1" ".json"; }
+
+# start <label> <function> [<argument>...]: one case in the background, its output in a file. The case writes its ok file
+# as its last step, so a case that stops anywhere, or never runs, is red below. set -e holds in it: it is no part of a
+# condition. Six run at a time.
+labels=""
+running=0
+start() {
+	label="$1"; shift
+	labels="$labels $label"
+	( "$@"; : > "$tmp/$label.ok" ) > "$tmp/$label.log" 2>&1 &
+	running=$((running + 1))
+	if [ "$running" -ge 6 ]; then wait; running=0; fi
+}
+start plant c_plant
+start clean c_clean
+start committed c_committed
+start merge-clean c_merge_clean
+start merge-key c_merge_key
+start big both big big.txt
+# A tree's own gitleaks file is refused, and names the file.
+start root-config both root_config .gitleaks.toml
+start ignore both ignore .gitleaksignore
+start held both held docs/gitleaks.toml b_held
+# What a tree can do to hide a key (planted by the review). akia is the control: a key with nothing hiding it.
+for c in akia:k.txt allow:k.txt attr:k.txt name:docs/gitleaks.toml name2:k.gitleaks.toml.txt bin:k.bin pdf:docs/k.pdf gosum:go.sum vendor:vendor/k.txt; do
+	start "${c%%:*}" both "${c%%:*}" "${c#*:}"
 done
-echo "secrets-plants: a mixed-case token, the lowercase value at another path, another rule at the allowed path, a value with a digit and exhaustruct_v5 at another path are each red"
+# The allowlist: the controls are green, and each way past it is red.
+for c in control exhaust exhaust_next; do start "$c" allowed "$c"; done
+for c in mixed elsewhere other_rule digit exhaust_elsewhere; do start "$c" refused "$c"; done
+wait
+bad=0
+for l in $labels; do
+	if [ -f "$tmp/$l.ok" ]; then
+		echo "secrets-plants: $l: as it should be"
+	else
+		echo "secrets-plants: $l: RED" >&2
+		cat "$tmp/$l.log" >&2
+		bad=1
+	fi
+done
+[ "$bad" -eq 0 ] || fail "a case is not as it should be"
+echo "secrets-plants: every planted key and gitleaks file is red with its file named, and every control is green"
