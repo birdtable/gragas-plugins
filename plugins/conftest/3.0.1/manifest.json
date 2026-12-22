@@ -3,7 +3,7 @@
   "needs": [],
   "kind": "tool",
   "name": "conftest",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "tool": "conftest",
   "tool_versions": ">=0.71.1 <0.72.0",
   "targets": [
@@ -17,6 +17,7 @@
   "delivery": "none",
   "extends": false,
   "warning": true,
+  "config_loads_code": true,
   "programs": [
     {
       "id": "conftest",
@@ -27,7 +28,7 @@
       "path": ".tools/bin/conftest"
     }
   ],
-  "wasm": "sha256:818c9f4e819917b2885b27d2580273dd5104a6c4203f37b962497201fa2dbb6a",
+  "wasm": "sha256:7c09ad6b8b690554d4949a16f2ed73d90d5bbfc40e5d16ce85c6bf9e47244e56",
   "wiring": {
     "install": [
       "go",
