@@ -6,15 +6,16 @@ The ast-grep plugin (contract 3) is the SDK's declarative one over one file of r
   one rule to a YAML document, opened by `---`, each document the rule's JSON object (YAML takes JSON, so the pinned
   ast-grep reads many rules from one file). Edits go in `project.json`.
 - **`project.json` is the project's own rules**, `{"rules": [ ... ]}`. The engine sends it to the merge at the path of the
-  manifest's `merge.file`, `rules.yml`, not at `project.json`; the merge refuses a project file at any other path. The merge (`merge.go`) is the SDK's `Merge` with the list
-  key `/rules` by `id`: a project rule with the id of a preset rule is merged into it where it stands, member by member: the project wins at
-  every value both name, and a member only the preset names stays, so a project's `rule: {kind: ...}` keeps the preset's
-  `pattern` beside it and both must hold (they are ANDed). Any other rule is added after. The plugin writes no merge code of its own; it reads the preset's documents as JSON,
+  manifest's `merge.file`, `rules.yml`, not at `project.json`; the merge refuses a project file at any other path. The
+  merge (`merge.go`) is the SDK's `Merge` with the list key `/rules` by `id`, and a project's rules are added after the
+  preset's. **A rule of the preset is not the project's to change:** a project rule with its id may only repeat it. One
+  that changes a member, or adds one (a `kind`, `ignores`, `files`), is refused by the rule's id. Give the project's
+  rule its own id, and turn a rule off by gragas's exemption or rung. The plugin reads the preset's documents as JSON,
   calls `Merge`, and renders `rules.yml` again, which is a format step.
 - **The tool is pointed at the file by `ruleDirs`** (`setting` in `manifest.json`), or run on it by `--rule`.
 - The pinned ast-grep 0.51.0 reads a JSON rule file, one rule to a file or many to a file as `---` documents; it does not read
   a list of rules as one JSON value. `multidoc_test.go` runs the real tool over the rendered file, through `--rule` and through
-  the `ruleDirs` of an `sgconfig.yml`, and the merged same-id rule is the one that fires. It needs the pinned binary at
+  the `ruleDirs` of an `sgconfig.yml`, and every merged rule fires. It needs the pinned binary at
   `.tools/bin/ast-grep` (`gragas-dev fetch ast-grep -C . --platform <os>/<arch>`).
 
 `manifest.json` holds one delivery, `place`. The plugin's cases are in `3.0.0/testdata/cases/` (`go test -update` writes a
