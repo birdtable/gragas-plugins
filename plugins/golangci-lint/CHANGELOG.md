@@ -15,6 +15,7 @@ Since 2.0.0.
 
 **Added**
 
+- The manifest names the config files the tool runs as code.
 - The `merge` operation joins `project.json` into the preset: objects key by key with the project winning, and a
   list the project writes replaces the preset's whole. A project file sent at another path than `golangci.json` is
   refused.
@@ -24,6 +25,8 @@ Since 2.0.0.
 - A run over named files is one run a folder, sixteen a round and at most 48 folders in one read, since golangci-lint
   takes the files of one folder only. More folders are refused.
 - A run that failed says golangci-lint's own error text.
+- A run holds its config to the refusals of the config read. A run also refuses `output.formats.<format>.path` and
+  gocritic's `ruleguard` settings, which a read still accepts.
 
 **Known limit**
 

@@ -344,3 +344,28 @@ func TestPresetGolden(t *testing.T) {
 		t.Fatalf("the preset differs from the golden\n got: %q\nwant: %q", got.String(), want)
 	}
 }
+
+// TestManifestField: the manifest sets config_loads_code to true. A manifest without the member, and one that says
+// false, must each fail the check.
+func TestManifestField(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
+	}
+	declares := func(m map[string]any) bool { return m["config_loads_code"] == true }
+	if !declares(m) {
+		t.Fatalf("manifest.json does not declare config_loads_code: true")
+	}
+	m["config_loads_code"] = false
+	if declares(m) {
+		t.Fatalf("the check passes a manifest that declares config_loads_code: false")
+	}
+	delete(m, "config_loads_code")
+	if declares(m) {
+		t.Fatalf("the check passes a manifest that does not declare config_loads_code")
+	}
+}

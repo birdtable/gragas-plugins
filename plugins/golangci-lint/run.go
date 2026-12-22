@@ -44,9 +44,36 @@ func notGo(files []string) string {
 	return ""
 }
 
+// judgeRunConfigs holds each config a run gives the tool to the read's refusals and to the run's own, before any step.
+// A config with no bytes is not judged, so it is not passed on.
+func judgeRunConfigs(g wire.Gathered) error {
+	for i, c := range g.Config {
+		data, ok := configData(g, c)
+		if !ok {
+			return plugin.Refusedf(fmt.Sprintf("/config/%d", i), "the bytes of %s were not given, so a run cannot check it", c.Path)
+		}
+		f, why := settingsOf(c.Path, data)
+		if why == "" {
+			why = runOnly(f)
+		}
+		if why == "" {
+			continue
+		}
+		at := fmt.Sprintf("/config/%d", i)
+		if mappingFormat(path.Ext(c.Path)) {
+			at += "/data"
+		}
+		return plugin.Refusedf(at, "%s", why)
+	}
+	return nil
+}
+
 // planRun plans a run over named files: a step a folder, sixteen a round, each the declarative plan of that folder's
 // files. A file that is not .go plans nothing, and the findings say the tool did not run.
 func (p *plug) planRun(req wire.PlanRequest) (wire.PlanResponse, error) {
+	if err := judgeRunConfigs(req.Gathered); err != nil {
+		return wire.PlanResponse{}, err
+	}
 	if len(req.Fixtures) == 0 {
 		return p.Plugin.Plan(req)
 	}
