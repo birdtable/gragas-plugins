@@ -189,3 +189,25 @@ func TestRangeIsTheManifests(t *testing.T) {
 		t.Fatalf("manifest.json carries %v and %v, want %q", m["tool_versions"], g["versions"], toolVersions)
 	}
 }
+
+// TestNoCodeRuns: osv-scanner reads its config and the project as data, so the manifest names no code config, and no
+// run asks for call analysis, which for Rust would run a build script.
+func TestNoCodeRuns(t *testing.T) {
+	if got := manifest(t)["code_configs"]; !reflect.DeepEqual(got, []any{}) {
+		t.Errorf("manifest.json code_configs is %v, want []", got)
+	}
+	runs := false
+	for _, k := range cases() {
+		if k.op != "plan" {
+			continue
+		}
+		got := answer(t, envelope(t, k))
+		runs = runs || bytes.Contains(got, []byte(`"--offline"`))
+		if bytes.Contains(got, []byte("call-analysis")) {
+			t.Errorf("%s: the plan asks for call analysis: %s", k.name, got)
+		}
+	}
+	if !runs {
+		t.Fatal("no plan case holds a run")
+	}
+}
