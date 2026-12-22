@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the plugin reads one config of the project's beside shared.jscpd.json, and .jscpd.json and .jscpd.json are two",
+    "path": "/config/1/path"
+  }
+}

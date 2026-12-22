@@ -1,0 +1,32 @@
+{
+  "body": {
+    "config": [],
+    "fixtures": [
+      "doc01.md",
+      "doc02.md",
+      "doc03.md",
+      "doc04.md",
+      "doc05.md",
+      "doc06.md",
+      "doc07.md",
+      "doc08.md",
+      "doc09.md",
+      "doc10.md",
+      "doc11.md",
+      "doc12.md",
+      "doc13.md",
+      "doc14.md",
+      "doc15.md",
+      "doc16.md"
+    ],
+    "for": "run",
+    "have": [],
+    "round": 0,
+    "scratch": "/scratch",
+    "target": "source",
+    "tool_version": "5.4.3"
+  },
+  "contract": 3,
+  "features": [],
+  "op": "plan"
+}

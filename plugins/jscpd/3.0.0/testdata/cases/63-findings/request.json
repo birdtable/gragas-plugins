@@ -1,0 +1,387 @@
+{
+  "body": {
+    "config": [],
+    "fixtures": [
+      "doc01.md",
+      "doc02.md",
+      "doc03.md",
+      "doc04.md",
+      "doc05.md",
+      "doc06.md",
+      "doc07.md",
+      "doc08.md",
+      "doc09.md",
+      "doc10.md",
+      "doc11.md",
+      "doc12.md",
+      "doc13.md",
+      "doc14.md",
+      "doc15.md",
+      "doc16.md"
+    ],
+    "have": [
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [
+          {
+            "data": {
+              "text": "{\n  \"$schema\": \"https://json.schemastore.org/sarif-2.1.0.json\",\n  \"runs\": [\n    {\n      \"artifacts\": [],\n      \"results\": [],\n      \"tool\": {\n        \"driver\": {\n          \"informationUri\": \"https://github.com/kucherenko/jscpd/\",\n          \"name\": \"jscpd\",\n          \"rules\": [\n            {\n              \"defaultConfiguration\": {\n                \"enabled\": true,\n                \"level\": \"warning\"\n              },\n              \"fullDescription\": {\n                \"text\": \"Duplicate sections of code increase the risk of development errors, especially if fixes are made to one code block but not the other. Duplicates that share the same abstractions should be refactored into reusable helper methods as an application of the Don't Repeat Yourself principle.\"\n              },\n              \"helpUri\": \"https://github.com/kucherenko/jscpd/\",\n              \"id\": \"jscpd/duplicate-code\",\n              \"name\": \"jscpd/duplicate-code\",\n              \"properties\": {\n                \"problem.severity\": \"warning\",\n                \"tags\": [\n                  \"quality\"\n                ]\n              },\n              \"shortDescription\": {\n                \"text\": \"Duplicated code detected\"\n              }\n            }\n          ],\n          \"version\": \"5.4.3\"\n        }\n      }\n    }\n  ],\n  \"version\": \"2.1.0\"\n}"
+            },
+            "path": "gragas-report/jscpd.sarif"
+          }
+        ],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": "Using config from gragas.jscpd.json\n"
+        },
+        "stdout": {
+          "text": "\u001b[1mDuplications detection: Found 0 exact clones with 0(0.00%) duplicated lines in 1 (1 formats) files.\u001b[22m\n\u001b[32mSARIF report saved to gragas-report/jscpd.sarif\u001b[39m\n"
+        },
+        "step": 0
+      },
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [
+          {
+            "data": {
+              "text": "{\"statistics\":{\"total\":{\"sources\":1}}}"
+            },
+            "path": "gragas-count-0/jscpd.json"
+          }
+        ],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": "Using config from gragas.jscpd.json\n"
+        },
+        "stdout": {
+          "text": ""
+        },
+        "step": 1
+      },
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [
+          {
+            "data": {
+              "text": "{\"statistics\":{\"total\":{\"sources\":1}}}"
+            },
+            "path": "gragas-count-1/jscpd.json"
+          }
+        ],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": "Using config from gragas.jscpd.json\n"
+        },
+        "stdout": {
+          "text": ""
+        },
+        "step": 2
+      },
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [
+          {
+            "data": {
+              "text": "{\"statistics\":{\"total\":{\"sources\":1}}}"
+            },
+            "path": "gragas-count-2/jscpd.json"
+          }
+        ],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": "Using config from gragas.jscpd.json\n"
+        },
+        "stdout": {
+          "text": ""
+        },
+        "step": 3
+      },
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [
+          {
+            "data": {
+              "text": "{\"statistics\":{\"total\":{\"sources\":1}}}"
+            },
+            "path": "gragas-count-3/jscpd.json"
+          }
+        ],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": "Using config from gragas.jscpd.json\n"
+        },
+        "stdout": {
+          "text": ""
+        },
+        "step": 4
+      },
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [
+          {
+            "data": {
+              "text": "{\"statistics\":{\"total\":{\"sources\":1}}}"
+            },
+            "path": "gragas-count-4/jscpd.json"
+          }
+        ],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": "Using config from gragas.jscpd.json\n"
+        },
+        "stdout": {
+          "text": ""
+        },
+        "step": 5
+      },
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [
+          {
+            "data": {
+              "text": "{\"statistics\":{\"total\":{\"sources\":1}}}"
+            },
+            "path": "gragas-count-5/jscpd.json"
+          }
+        ],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": "Using config from gragas.jscpd.json\n"
+        },
+        "stdout": {
+          "text": ""
+        },
+        "step": 6
+      },
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [
+          {
+            "data": {
+              "text": "{\"statistics\":{\"total\":{\"sources\":1}}}"
+            },
+            "path": "gragas-count-6/jscpd.json"
+          }
+        ],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": "Using config from gragas.jscpd.json\n"
+        },
+        "stdout": {
+          "text": ""
+        },
+        "step": 7
+      },
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [
+          {
+            "data": {
+              "text": "{\"statistics\":{\"total\":{\"sources\":1}}}"
+            },
+            "path": "gragas-count-7/jscpd.json"
+          }
+        ],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": "Using config from gragas.jscpd.json\n"
+        },
+        "stdout": {
+          "text": ""
+        },
+        "step": 8
+      },
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [
+          {
+            "data": {
+              "text": "{\"statistics\":{\"total\":{\"sources\":1}}}"
+            },
+            "path": "gragas-count-8/jscpd.json"
+          }
+        ],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": "Using config from gragas.jscpd.json\n"
+        },
+        "stdout": {
+          "text": ""
+        },
+        "step": 9
+      },
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [
+          {
+            "data": {
+              "text": "{\"statistics\":{\"total\":{\"sources\":1}}}"
+            },
+            "path": "gragas-count-9/jscpd.json"
+          }
+        ],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": "Using config from gragas.jscpd.json\n"
+        },
+        "stdout": {
+          "text": ""
+        },
+        "step": 10
+      },
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [
+          {
+            "data": {
+              "text": "{\"statistics\":{\"total\":{\"sources\":1}}}"
+            },
+            "path": "gragas-count-10/jscpd.json"
+          }
+        ],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": "Using config from gragas.jscpd.json\n"
+        },
+        "stdout": {
+          "text": ""
+        },
+        "step": 11
+      },
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [
+          {
+            "data": {
+              "text": "{\"statistics\":{\"total\":{\"sources\":1}}}"
+            },
+            "path": "gragas-count-11/jscpd.json"
+          }
+        ],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": "Using config from gragas.jscpd.json\n"
+        },
+        "stdout": {
+          "text": ""
+        },
+        "step": 12
+      },
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [
+          {
+            "data": {
+              "text": "{\"statistics\":{\"total\":{\"sources\":1}}}"
+            },
+            "path": "gragas-count-12/jscpd.json"
+          }
+        ],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": "Using config from gragas.jscpd.json\n"
+        },
+        "stdout": {
+          "text": ""
+        },
+        "step": 13
+      },
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [
+          {
+            "data": {
+              "text": "{\"statistics\":{\"total\":{\"sources\":1}}}"
+            },
+            "path": "gragas-count-13/jscpd.json"
+          }
+        ],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": "Using config from gragas.jscpd.json\n"
+        },
+        "stdout": {
+          "text": ""
+        },
+        "step": 14
+      },
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [
+          {
+            "data": {
+              "text": "{\"statistics\":{\"total\":{\"sources\":1}}}"
+            },
+            "path": "gragas-count-14/jscpd.json"
+          }
+        ],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": "Using config from gragas.jscpd.json\n"
+        },
+        "stdout": {
+          "text": ""
+        },
+        "step": 15
+      },
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [
+          {
+            "data": {
+              "text": "{\"statistics\":{\"total\":{\"sources\":1}}}"
+            },
+            "path": "gragas-count-15/jscpd.json"
+          }
+        ],
+        "kind": "run",
+        "round": 1,
+        "stderr": {
+          "text": "Using config from gragas.jscpd.json\n"
+        },
+        "stdout": {
+          "text": ""
+        },
+        "step": 0
+      }
+    ],
+    "scratch": "/scratch",
+    "tool_version": "5.4.3"
+  },
+  "contract": 3,
+  "features": [],
+  "op": "findings"
+}

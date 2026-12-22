@@ -1,0 +1,36 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "jscpd",
+  "version": "3.0.0",
+  "tool": "jscpd",
+  "tool_versions": ">=5.4.3 <5.4.4",
+  "targets": ["source"],
+  "provides": ["plan", "entries", "findings", "preset"],
+  "delivery": "place",
+  "extends": false,
+  "warning": false,
+  "config_loads_code": false,
+  "code_configs": [],
+  "preset": {"path": "shared.jscpd.json", "inputs": [], "mark": false},
+  "place": ["shared.jscpd.json"],
+  "setting": {"file": "shared.jscpd.json", "argv": ["--config", "{file}"]},
+  "wiring": {
+    "install": ["npm", "install", "--save-dev", "--save-exact", "jscpd@5.4.3"]
+  },
+  "resolve_from": "node_modules",
+  "locate": {"manifest": "package.json", "name": "/name", "version": "/version"},
+  "programs": [
+    {
+      "id": "jscpd",
+      "versions": ">=5.4.3 <5.4.4",
+      "version_argv": ["--version"],
+      "version_pattern": "jscpd ([0-9]+\\.[0-9]+\\.[0-9]+)",
+      "manifest": "node_modules/jscpd/package.json",
+      "script_at": "/bin/jscpd",
+      "interpreter": "node"
+    }
+  ],
+  "wasm": "sha256:3125bd08d8d5cad08b73e8c117e084b18628d5f2ec4218fe150ac5a8ea73f8ed"
+}

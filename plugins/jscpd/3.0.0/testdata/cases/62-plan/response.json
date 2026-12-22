@@ -1,0 +1,36 @@
+{
+  "ok": {
+    "final": true,
+    "steps": [
+      {
+        "argv": [
+          "--config",
+          "gragas.jscpd.json",
+          "--no-gitignore",
+          "--no-tips",
+          "--silent",
+          "--reporters",
+          "json",
+          "--output",
+          "gragas-count-15",
+          "--report-name",
+          "jscpd",
+          "--min-tokens",
+          "0",
+          "--min-lines",
+          "0",
+          "--max-size",
+          "1gb",
+          "--",
+          "doc16.md"
+        ],
+        "collect": [
+          "gragas-count-15/jscpd.json"
+        ],
+        "kind": "run",
+        "level": "isolated",
+        "program": "jscpd"
+      }
+    ]
+  }
+}

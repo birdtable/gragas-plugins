@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "jscpd counts each markdown or component file in a run of its own, and 49 runs are more than one check holds, which is 48",
+    "path": "/body/fixtures"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "jscpd did not load the config: jscpd exited 1 and gave no whole report: config file bad.json line 0: invalid type: string \"x\", expected usize",
+    "path": "/have"
+  }
+}

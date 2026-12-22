@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "a clone is reported as an error, and jscpd/duplicate-code asks \"warning\"",
+    "path": "/entries/0/severity"
+  }
+}

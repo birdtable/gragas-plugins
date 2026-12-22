@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "minToken is a key the plugin does not know",
+    "path": "/config/0/data"
+  }
+}

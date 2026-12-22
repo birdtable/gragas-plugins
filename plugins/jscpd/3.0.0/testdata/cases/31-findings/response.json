@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "jscpd reported a rule the plugin does not know",
+    "findings": []
+  }
+}

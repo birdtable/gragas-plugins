@@ -1,0 +1,11 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "jscpd/duplicate-code",
+        "on": true,
+        "severity": "error"
+      }
+    ]
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "jscpd",
+        "argv": [
+          "--config",
+          ".jscpd.json",
+          "--no-gitignore",
+          "--no-tips",
+          "--silent",
+          "--reporters",
+          "sarif",
+          "--output",
+          "gragas-report",
+          "--report-name",
+          "jscpd",
+          "--max-size",
+          "1gb",
+          "--",
+          "a.js"
+        ],
+        "collect": [
+          "gragas-report/jscpd.sarif"
+        ],
+        "level": "isolated"
+      },
+      {
+        "kind": "run",
+        "program": "jscpd",
+        "argv": [
+          "--config",
+          ".jscpd.json",
+          "--no-gitignore",
+          "--no-tips",
+          "--silent",
+          "--reporters",
+          "json",
+          "--output",
+          "gragas-count-0",
+          "--report-name",
+          "jscpd",
+          "--min-tokens",
+          "0",
+          "--min-lines",
+          "0",
+          "--max-size",
+          "1gb",
+          "--",
+          "a.js"
+        ],
+        "collect": [
+          "gragas-count-0/jscpd.json"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the fixture \"../a.js\" is not a plain relative path inside the project",
+    "path": "/body/fixtures/0"
+  }
+}
