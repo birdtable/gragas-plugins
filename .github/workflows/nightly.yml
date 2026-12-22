@@ -23,7 +23,7 @@ permissions:
   actions: read
 jobs:
   nightly:
-    uses: birdtable/ci/.github/workflows/go-nightly.yml@a344586c0af2a70d58b5697182822d4813c18362 # main
+    uses: birdtable/ci/.github/workflows/go-nightly.yml@main
     with:
       # The modules are those go.work uses: no list here to keep equal to it (birdtable/ci go-nightly modules-from).
       modules-from: go.work
@@ -44,7 +44,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: birdtable/ci/actions/verdict@a344586c0af2a70d58b5697182822d4813c18362 # main
+      - uses: birdtable/ci/actions/verdict@3cd7d4de6010d354fd7f66ea5e2df14bec7444fb # main
         with:
           needs: ${{ toJSON(needs) }}
           proof: true
@@ -57,10 +57,9 @@ jobs:
       issues: write
       actions: write
     steps:
-      # The report writes, so it runs at a full commit, passed again as ref.
-      - uses: birdtable/ci/actions/nightly-report@a344586c0af2a70d58b5697182822d4813c18362 # main
+      # The report writes, so it runs at a full commit.
+      - uses: birdtable/ci/actions/nightly-report@3cd7d4de6010d354fd7f66ea5e2df14bec7444fb # main
         with:
-          ref: a344586c0af2a70d58b5697182822d4813c18362
           result: ${{ needs.nightly.result }}
           moved: ${{ needs.nightly.outputs.moved }}
           vuln: ${{ needs.nightly.outputs.vuln }}

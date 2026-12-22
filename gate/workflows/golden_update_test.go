@@ -44,8 +44,8 @@ func read(t *testing.T, rel string) string {
 }
 
 // TestTheGoldenUpdateWorkflowPushesNothing: golden-update.yml runs by dispatch alone, its token reads the
-// repository and writes nothing to it, and its one job calls birdtable/ci's go-golden-update.yml pinned by a
-// full commit with no step, no secret and no setting of its own beyond the branch, the pattern, the package
+// repository and writes nothing to it, and its one job calls birdtable/ci's go-golden-update.yml at @main
+// with no step, no secret and no setting of its own beyond the branch, the pattern, the package
 // built from the plugin input alone, and the workspace's go.work and own module; it passes -update to go
 // test through that call, and no other workflow passes it, since no gate does. The branch is the caller's
 // input, passed whole to the shared workflow, which refuses a name that is not a plain branch's and checks
@@ -67,7 +67,7 @@ func TestTheGoldenUpdateWorkflowPushesNothing(t *testing.T) {
 		}},
 		{"no update job", func(t *testing.T, w *callerWorkflow) { delete(w.Jobs, "update") }},
 		{"a second job", func(t *testing.T, w *callerWorkflow) { w.Jobs["extra"] = &callerJob{} }},
-		{"the call by its branch", func(t *testing.T, w *callerWorkflow) { job(t, w, "update").Uses = goldenUpdateCall + "main" }},
+		{"the call by another branch", func(t *testing.T, w *callerWorkflow) { job(t, w, "update").Uses = goldenUpdateCall + "dev" }},
 		{"another shared workflow", func(t *testing.T, w *callerWorkflow) {
 			j := job(t, w, "update")
 			j.Uses = strings.Replace(j.Uses, "go-golden-update.yml", "go-lib.yml", 1)
@@ -121,8 +121,8 @@ func goldenUpdateProblems(w callerWorkflow) []string {
 		return append(out, fmt.Sprintf("it holds the jobs %v, not update alone", keys))
 	}
 	j := w.Jobs["update"]
-	if !strings.HasPrefix(j.Uses, goldenUpdateCall) || !pinnedUse.MatchString(j.Uses) {
-		out = append(out, fmt.Sprintf("the update job calls %q, not %s pinned by a full commit", j.Uses, goldenUpdateCall))
+	if j.Uses != goldenUpdateCall+"main" {
+		out = append(out, fmt.Sprintf("the update job calls %q, not %smain", j.Uses, goldenUpdateCall))
 	}
 	if j.If != "" || len(j.Steps) != 0 || len(j.Env) != 0 || j.Secrets != nil {
 		out = append(out, "the update job is a call and nothing else: no if:, no step, no env:, no secret")
