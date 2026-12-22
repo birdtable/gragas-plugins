@@ -90,8 +90,9 @@ plain string: that is a binding's `value`.
 A few rules take several strings, each an option of its own: `no-restricted-disable` of
 `@eslint-community/eslint-comments`, `no-restricted-globals`, and the three rules of the next section. For these a
 binding's `value` or `options` may be a list of two or more strings, written as
-`["error", "event", "name"]`, and a read gives it back as `value`. One string is a string `value`. For any other rule a
-list is refused.
+`["error", "event", "name"]`, and a read gives it back as `value`. A list of one is refused: state that one string as a
+plain string `value`, which is written as `["error", "event"]` and read back as the same string. For any other rule a list
+is refused.
 
 ## Several bans under one rule
 
