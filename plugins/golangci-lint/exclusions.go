@@ -152,6 +152,12 @@ func (l *lists) hidden(preset, theirs *yaml.Node) {
 			l.lost = append(l.lost, "issues."+key+" hides findings of the rulebook's linters: an exemption in gragas is the way")
 		}
 	}
+	// A cap the preset sets is not the project's to change: it can cut findings from a report.
+	for _, key := range []string{"max-issues-per-linter", "max-same-issues", "uniq-by-line"} {
+		if now, was := said("issues", key); was != "" && now != "" && now != was {
+			l.lost = append(l.lost, fmt.Sprintf("issues.%s is %s in the rulebook's file, and the project's file writes it as %s", key, was, now))
+		}
+	}
 	if now, was := said("run", "tests"); now != "" && now != "true" && now != was {
 		l.lost = append(l.lost, "run.tests false hides what the rulebook's linters find in tests: an exemption in gragas is the way")
 	}

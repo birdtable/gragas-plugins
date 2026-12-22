@@ -19,8 +19,8 @@ winning a value. The rulebook's lists hold their entries whatever the project wr
 - A `linters.disable` of an enabled linter, a `deny` or `forbid` row written again with other content, and another
   `allow`, `files` or `list-mode` on a depguard rule of the preset are refused, naming what would be lost.
 
-Only the entries of the preset's lists are held. A project may still add what the preset has no list of, such as
-`linters.exclusions` or a linter's own settings, and the merge takes it.
+Beside its lists, the merge refuses what would switch off or hide what the rulebook holds (see Entries); what else a
+project adds is taken.
 
 Turn a rule off by gragas's exemption or rung. The engine sends `project.json` to the merge at the path of the
 manifest's `merge.file`, `golangci.json`; the merge refuses a project file at any other path (`merge.go`).
@@ -41,6 +41,8 @@ paths, `paths-except`, the tool's `presets`, and another value for a setting of 
 and a `linters.disable` that is no list or a `linters.fast-only` other than false (`lists.go`). So is what hides the
 rulebook's findings, where the rulebook's file says otherwise: `issues.new` and each `new-from-*`, `run.tests` false,
 a disable of a linter on by the tool's default, and `linters.default` `none` or `fast`.
+A disable of `gosimple` or `stylecheck` counts as one of `staticcheck`, and a report cap the rulebook's file sets
+(`max-issues-per-linter`, `max-same-issues`, `uniq-by-line`) is not the project's to change.
 
 ## A run over named files
 

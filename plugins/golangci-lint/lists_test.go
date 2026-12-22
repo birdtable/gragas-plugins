@@ -141,3 +141,29 @@ func TestAProjectDoesNotHideFindingsOrDropADefaultLinter(t *testing.T) {
 		t.Errorf("the preset's own values: refused: %s", why)
 	}
 }
+
+// A cap on the report that the rulebook sets is not the project's to change; one it does not set is.
+func TestACapTheRulebookSetsIsNotChanged(t *testing.T) {
+	const preset = `{"version":"2","linters":{"enable":["errcheck"]},"issues":{"max-issues-per-linter":0,"max-same-issues":0,"uniq-by-line":false}}`
+	for project, names := range map[string]string{
+		`{"issues":{"max-issues-per-linter":1}}`: "issues.max-issues-per-linter",
+		`{"issues.max-same-issues":1}`:           "issues.max-same-issues",
+		`{"Issues":{"Uniq-By-Line":true}}`:       "issues.uniq-by-line",
+	} {
+		if why := mergeRefusal(t, preset, project); !strings.Contains(why, names) {
+			t.Errorf("%s: want a refusal naming %s, got %q", project, names, why)
+		}
+	}
+	if why := mergeRefusal(t, listPreset, `{"issues":{"max-issues-per-linter":1}}`); why != "" {
+		t.Errorf("a cap the preset does not set: refused: %s", why)
+	}
+}
+
+// The tool's schema still lists staticcheck's old names, so a disable of one is a disable of staticcheck.
+func TestAnOldNameOfStaticcheckIsItsDisable(t *testing.T) {
+	for _, name := range []string{"gosimple", "Stylecheck"} {
+		if why := mergeRefusal(t, listPreset, `{"linters":{"disable":["`+name+`"]}}`); !strings.Contains(why, "staticcheck") {
+			t.Errorf("%s: want a refusal naming staticcheck, got %q", name, why)
+		}
+	}
+}

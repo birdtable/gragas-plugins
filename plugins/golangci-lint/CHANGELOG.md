@@ -29,6 +29,7 @@ Since 2.0.0.
   `linters.disable` that is no list and a `linters.fast-only`.
 - The merge refuses `issues.new`, each `issues.new-from-*`, `run.tests` false, a disable of a standard linter the
   rulebook leaves on, and `linters.default` `none` or `fast`, unless the rulebook's file says the same.
+  A report cap the rulebook's file sets is not the project's to change.
 - The placed file sets `run.relative-path-mode` to `gomod`, so a path in it is read from the module's root. A
   `project.json` that sets another mode is refused.
 - A run over named files is one run a folder, sixteen a round and at most 48 folders in one read, since golangci-lint

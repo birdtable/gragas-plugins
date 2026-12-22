@@ -57,8 +57,12 @@ func (l *lists) disabled(preset, theirs *yaml.Node) {
 		return
 	}
 	for _, d := range disable.Content {
-		if slices.ContainsFunc(on, func(name string) bool { return strings.EqualFold(name, d.Value) }) {
-			l.lost = append(l.lost, fmt.Sprintf("linters.disable turns off %s, which the rulebook has on", strings.ToLower(d.Value)))
+		turned := strings.ToLower(d.Value)
+		if turned == "gosimple" || turned == "stylecheck" {
+			turned = "staticcheck"
+		}
+		if slices.ContainsFunc(on, func(name string) bool { return strings.EqualFold(name, turned) }) {
+			l.lost = append(l.lost, fmt.Sprintf("linters.disable turns off %s, which the rulebook has on", turned))
 		}
 	}
 }
