@@ -2,7 +2,6 @@
   "tool": "tsc",
   "version": "6.0.3",
   "calls": [
-    {"op": "findings", "config": ["tsconfig.json"], "fixtures": ["src/a.ts"], "case": 23},
-    {"op": "findings", "config": ["tsconfig.missing.json"], "fixtures": ["src/a.ts"], "case": 24}
+    {"op": "entries", "config": ["tsconfig.json"], "fixtures": ["base.json", "src/a.ts"], "case": 23}
   ]
 }

@@ -1,5 +1,0 @@
-// The base named here is not there.
-{
-  "extends": "./nobase.json",
-  "include": ["src"],
-}
