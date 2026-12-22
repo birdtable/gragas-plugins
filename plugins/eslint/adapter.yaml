@@ -12,8 +12,9 @@
 # more, and a second one is not read.
 #
 # The run prints the JSON formatter's document alone on stdout. It is a list
-# of one result per file with its messages; one fixture file is linted per
-# run, so the findings are the messages of the first result.
+# of one result per file with its messages and its filePath. The output form
+# reads the messages of one result, so the plugin's Findings makes this read
+# once for each result and puts the filePath on its findings.
 format: 3
 tool: eslint
 version: 2.0.1
