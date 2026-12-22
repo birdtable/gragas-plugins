@@ -88,3 +88,38 @@ func TestAFixtureWithNoResultDidNotRun(t *testing.T) {
 		})
 	}
 }
+
+// TestAFixtureInASubfolder holds a finding of a file in a subfolder to the fixture's own name, under a POSIX scratch
+// folder and under a Windows one, where eslint prints backslashes.
+func TestAFixtureInASubfolder(t *testing.T) {
+	for name, run := range map[string]struct{ scratch, file string }{
+		"posix":   {"/s", "/s/src/a.js"},
+		"windows": {`C:\s`, `C:\\s\\src\\a.js`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			req := lint(`[{"filePath":"`+run.file+`","messages":[{"ruleId":"no-debugger","severity":2,"message":"m","line":1,"column":1}]}]`, "src/a.js")
+			req.Scratch = run.scratch
+			got, err := built(t).Findings(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !got.Ran || len(got.Findings) != 1 || got.Findings[0].Path != "src/a.js" {
+				t.Fatalf("got ran %v %q %+v, want one finding on src/a.js", got.Ran, got.Why, got.Findings)
+			}
+		})
+	}
+}
+
+// TestAResolvedScratchNameDidNotRun holds a run whose eslint printed the scratch folder by another name, as macOS
+// does with /private/var for /var, to not run with the reason: the request says nothing that makes the two one folder.
+func TestAResolvedScratchNameDidNotRun(t *testing.T) {
+	req := lint(`[{"filePath":"/private/var/s/a.js","messages":[]}]`, "a.js")
+	req.Scratch = "/var/s"
+	got, err := built(t).Findings(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Ran || !strings.Contains(got.Why, "not under the scratch folder") {
+		t.Fatalf("got ran %v %q, want not run for the folder's name", got.Ran, got.Why)
+	}
+}

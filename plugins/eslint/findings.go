@@ -58,6 +58,7 @@ func (e Eslint) everyFile(req wire.FindingsRequest) (wire.FindingsResponse, erro
 	}
 	all := wire.FindingsResponse{Ran: true, Findings: []wire.Finding{}}
 	linted := map[string]bool{}
+	outside := false
 	for _, f := range files {
 		var path string
 		if json.Unmarshal(f["filePath"], &path) != nil || path == "" {
@@ -74,8 +75,9 @@ func (e Eslint) everyFile(req wire.FindingsRequest) (wire.FindingsResponse, erro
 		if err != nil || !resp.Ran {
 			return resp, err
 		}
-		at := scratch.Path(path, req.Scratch)
+		at := cut(path, req.Scratch)
 		linted[at] = true
+		outside = outside || at == path
 		for _, found := range resp.Findings {
 			found.Path = at
 			all.Findings = append(all.Findings, found)
@@ -83,10 +85,25 @@ func (e Eslint) everyFile(req wire.FindingsRequest) (wire.FindingsResponse, erro
 	}
 	for _, fixture := range req.Fixtures {
 		if !linted[strings.TrimPrefix(fixture, "./")] {
-			return wire.FindingsResponse{Ran: false, Why: "eslint answered for no result of " + fixture + ", so it was not linted", Findings: []wire.Finding{}}, nil
+			why := "eslint answered for no result of " + fixture + ", so it was not linted"
+			if outside {
+				why = "eslint named a file that is not under the scratch folder as the run named it (it may print the folder's resolved name), so " + fixture + " is not known to be linted"
+			}
+			return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
 		}
 	}
 	return all, nil
+}
+
+// cut is path without the scratch folder. Under a Windows folder, one with a drive letter or a share name, what is
+// left has / between its folders, as a fixture is named; scratch.Path keeps the tool's own separators. A path that is
+// not under the folder is as it was.
+func cut(path, dir string) string {
+	at := scratch.Path(path, dir)
+	if at != path && (strings.HasPrefix(dir, `\\`) || len(dir) > 1 && dir[1] == ':') {
+		return strings.ReplaceAll(at, `\`, "/")
+	}
+	return at
 }
 
 // results is where the run stands in have and its output's results, or none where the run did not end as one that
