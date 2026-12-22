@@ -4,8 +4,9 @@ The golangci-lint plugin. It does not extend: it places `golangci.json` (under `
 `golangci-lint run --config <the placed file>`. The tool reads a JSON config (see
 https://golangci-lint.run/docs/configuration/file/, which lists a JSON file, `.golangci.json` by default, beside the YAML, TOML and HCL forms).
 
-**gragas does not read `project.json` yet.** A linter or an exclusion written there does not run: gragas reports the file as
-not used. The merge below is what the plugin answers when gragas asks for it.
+From v0.2.0 gragas reads `project.json`: it hands the file to the plugin's merge, and the placed `golangci.json` holds the
+rulebook's settings with the project's joined to them. A file that the merge refuses is not joined, and the refusal says
+why.
 
 The placed file sets `run.relative-path-mode` to `gomod`, so a path in it is read from the module's root and not from the
 file's own folder below `.gragas/`. A `project.json` that sets another mode is refused.
