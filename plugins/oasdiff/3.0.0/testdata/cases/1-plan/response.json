@@ -34,12 +34,6 @@
             "data": {
               "text": "{}\n"
             }
-          },
-          {
-            "path": "oasdiff-severity-levels.txt",
-            "data": {
-              "text": "response-optional-property-removed err\nrequest-parameter-became-required none\n"
-            }
           }
         ],
         "level": "isolated"
