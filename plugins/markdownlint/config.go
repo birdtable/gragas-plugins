@@ -116,6 +116,13 @@ func readConfig(config []wire.Config) (settings, error) {
 			return s, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "%s is a markdownlint-cli2 file the run would read only as a rules object, which drops its rules: the plugin serves one as the main config alone, named .markdownlint-cli2.jsonc or .yaml at the root", p.path)
 		}
 	}
+	// The tool lays a file it finds by itself over the main, or reads it in the main's place, in its own way: such a file
+	// is served as the main config alone.
+	for i, p := range read {
+		if i != main && slices.Contains(discovered, strings.ToLower(p.path)) {
+			return s, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "%s is a second config that markdownlint finds by itself, so the run would not lay it as extends says: give the file that %s extends another name", p.path, read[main].path)
+		}
+	}
 	m := read[main]
 	s.rules = m.rules
 	if m.extends != "" {

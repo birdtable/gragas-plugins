@@ -9,7 +9,8 @@ unknown one too: among them `customRules`, `markdownItPlugins`, `modulePaths`, `
 `overrides`, `ignores`, `globs` and `frontMatter`. A rules object's key that names no rule is refused. It also
 refuses a JavaScript config, a config below the root that the tool would apply to some files
 alone, an `extends` that leaves the project, and a `.markdownlint-cli2` file that is not the main config under one of
-the two names the tool finds by itself, since `extends` would read it as a rules object and drop its rules. A config of
+the two names the tool finds by itself, since `extends` would read it as a rules object and drop its rules. A second
+config under any name the tool finds by itself is refused too: the tool would not lay it as `extends` says. A config of
 this tool can load code, so the manifest says `config_loads_code`.
 
 Its entries are keyed by MD number. `rules.txt` lists the rules of markdownlint 0.42.0, the library that
