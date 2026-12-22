@@ -23,7 +23,7 @@
           "text": "{\"dependency\":\"a\",\"dependencyGroup\":\"a\",\"dependencyType\":\"prod\",\"package\":\"/scratch/package.json\",\"property\":[\"dependencies\"],\"strategy\":\"VersionsByName\",\"versionGroup\":\"HighestSemver\",\"preferredSemverRange\":null,\"statusCode\":\"IsGhost\",\"statusType\":\"Fixable\",\"severity\":\"fix\",\"actual\":{\"raw\":\"1.0.0\",\"type\":\"exact\"},\"expected\":{\"raw\":\"\",\"type\":\"exact\"}}\n"
         },
         "stderr": {
-          "text": ""
+          "text": "✗ Issues found\n"
         },
         "cut": false,
         "files": []

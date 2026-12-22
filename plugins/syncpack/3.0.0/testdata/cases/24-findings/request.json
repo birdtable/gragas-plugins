@@ -23,7 +23,7 @@
           "text": "Usage: syncpack\n"
         },
         "stderr": {
-          "text": ""
+          "text": "✗ Issues found\n"
         },
         "cut": false,
         "files": []

@@ -20,7 +20,7 @@
         "kind": "run",
         "exit": 1,
         "stdout": {
-          "text": "{\"dependency\":\"lodash\",\"dependencyGroup\":\"lodash\",\"dependencyType\":\"prod\",\"package\":\"/scratch/packages/b/package.json\",\"property\":[\"dependencies\"],\"strategy\":\"VersionsByName\",\"versionGroup\":\"HighestSe"
+          "text": "{\"dependency\":\"lodash\",\"dependencyGroup\":\"lodash\",\"dependencyType\":\"prod\",\"package\":\"/scratch/package.json\",\"property\":[\"dependencies\"],\"strategy\":\"VersionsByName\",\"versionGroup\":\"HighestSemver\",\"pref"
         },
         "stderr": {
           "text": ""

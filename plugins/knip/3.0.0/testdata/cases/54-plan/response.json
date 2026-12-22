@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "package.json is not one JSON object, so a knip member cannot be ruled out: json: cannot unmarshal array into Go value of type map[string]interface {}",
+    "path": "/have"
+  }
+}

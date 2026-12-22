@@ -42,11 +42,6 @@
         "severity": "error"
       },
       {
-        "key": "DiffersToNpmRegistry",
-        "on": true,
-        "severity": "error"
-      },
-      {
         "key": "DiffersToPin",
         "on": true,
         "severity": "error"

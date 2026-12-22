@@ -2,27 +2,10 @@
   "ok": {
     "steps": [
       {
-        "kind": "run",
-        "program": "knip",
-        "argv": [
-          "--config",
-          "{scratch}/knip.json",
-          "--reporter",
-          "json",
-          "--no-progress",
-          "--no-config-hints"
-        ],
-        "place": [
-          {
-            "path": "package.json",
-            "data": {
-              "text": "{\"name\":\"probe\",\"private\":true,\"version\":\"0.0.0\"}\n"
-            }
-          }
-        ],
-        "level": "isolated"
+        "kind": "read",
+        "glob": "package.json"
       }
     ],
-    "final": true
+    "final": false
   }
 }
