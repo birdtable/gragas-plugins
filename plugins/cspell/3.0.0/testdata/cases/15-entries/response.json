@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "cspell did not load the config: cspell exited 1 and gave no whole report",
+    "path": "/have"
+  }
+}

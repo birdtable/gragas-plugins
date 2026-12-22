@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "reporters is no setting the preset writes, which are allowCompoundWords, caseSensitive, dictionaries, flagWords, ignorePaths, ignoreRegExpList, ignoreWords, minWordLength, words",
+    "path": "/entries/0/options"
+  }
+}

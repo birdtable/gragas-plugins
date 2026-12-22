@@ -1,0 +1,42 @@
+{
+  "contract": 3,
+  "needs": ["off-entries"],
+  "kind": "tool",
+  "name": "cspell",
+  "version": "3.0.0",
+  "tool": "cspell",
+  "tool_versions": ">=10.4.0 <11.0.0",
+  "targets": ["source", "prose"],
+  "provides": ["plan", "entries", "findings", "preset"],
+  "delivery": "place",
+  "extends": false,
+  "warning": false,
+  "config_loads_code": true,
+  "preset": {"path": "shared.cspell.jsonc", "inputs": [], "mark": true},
+  "place": ["shared.cspell.jsonc"],
+  "setting": {"file": "shared.cspell.jsonc", "argv": ["--config", "{file}"]},
+  "wiring": {
+    "install": [
+      "npm",
+      "install",
+      "--save-dev",
+      "--save-exact",
+      "cspell@10.4.0",
+      "@cspell/cspell-json-reporter@10.4.0"
+    ]
+  },
+  "resolve_from": "node_modules",
+  "locate": {"manifest": "package.json", "name": "/name", "version": "/version"},
+  "programs": [
+    {
+      "id": "cspell",
+      "versions": ">=10.4.0 <11.0.0",
+      "version_argv": ["--version"],
+      "manifest": "node_modules/cspell/package.json",
+      "script_at": "/bin.mjs",
+      "interpreter": "node"
+    }
+  ],
+  "waive": {"comment": "<!-- cspell:disable-next-line --> <!-- gragas waiver {waiver} -->"},
+  "wasm": "sha256:7ba6738dc74d597363211c2615f594ce5ccccb6b0eaf594175dd80aa125068e1"
+}

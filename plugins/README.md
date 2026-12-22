@@ -36,6 +36,7 @@ Each manifest answers how its tool is wired in, and `answers_test.go` of each pl
 | ast-grep | no | the install line and the suppression comment only (see below) |
 | gitleaks | no | the install line and the suppression comment only (see below) |
 | markdownlint | no | places `shared.markdownlint.jsonc`; the setting is `--config <the placed file>`; a project's config may name it by `extends` |
+| cspell | no | places `shared.cspell.jsonc`; the setting is `--config <the placed file>`; a project's config may name it by `import` |
 
 The npm locator is the manifest's `locate` (`package.json`, `/name`, `/version`), which gragas reads: the one place the
 npm knowledge lives, so a plugin holds no code for it.

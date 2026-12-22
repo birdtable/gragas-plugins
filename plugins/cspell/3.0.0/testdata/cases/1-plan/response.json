@@ -1,0 +1,24 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "cspell",
+        "argv": [
+          "lint",
+          "--reporter",
+          "@cspell/cspell-json-reporter",
+          "--no-progress",
+          "--no-cache",
+          "--no-config-search",
+          "--no-gitignore",
+          "--no-must-find-files",
+          "--dot",
+          "gragas-none-*.md"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

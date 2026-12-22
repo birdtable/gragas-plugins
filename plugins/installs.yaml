@@ -128,3 +128,17 @@ packages:
     clear: "2026-09-27"
     licence: MIT
     source: https://www.npmjs.com/package/markdownlint-cli2-formatter-json/v/0.0.10
+  - plugin: cspell
+    package: cspell
+    version: 10.4.0
+    released: "2026-10-14"
+    clear: "2026-10-21"
+    licence: MIT
+    source: https://www.npmjs.com/package/cspell/v/10.4.0
+  - plugin: cspell
+    package: "@cspell/cspell-json-reporter"
+    version: 10.4.0
+    released: "2026-10-14"
+    clear: "2026-10-21"
+    licence: MIT
+    source: https://www.npmjs.com/package/@cspell/cspell-json-reporter/v/10.4.0
