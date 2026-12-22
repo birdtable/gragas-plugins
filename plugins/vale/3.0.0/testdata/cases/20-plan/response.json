@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "line 3: a comment starts after one space: a tab before # or ;, or both signs on one line, is not read as you would expect",
+    "path": "/config/0/data"
+  }
+}

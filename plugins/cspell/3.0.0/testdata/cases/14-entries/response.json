@@ -1,0 +1,21 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "language",
+        "on": true,
+        "severity": "error",
+        "value": "en-GB",
+        "options": {
+          "import": [
+            "@cspell/dict-de-de/cspell-ext.json"
+          ],
+          "words": [
+            "shared",
+            "own"
+          ]
+        }
+      }
+    ]
+  }
+}

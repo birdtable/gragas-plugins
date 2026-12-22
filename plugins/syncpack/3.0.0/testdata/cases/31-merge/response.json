@@ -1,0 +1,11 @@
+{
+  "ok": {
+    "merged": true,
+    "files": [
+      {
+        "path": "syncpackrc.json",
+        "text": "{\"versionGroups\":[{\"dependencies\":[\"react\"],\"pinVersion\":\"19.0.0\"}]}\n"
+      }
+    ]
+  }
+}

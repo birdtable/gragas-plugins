@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "syncpack exited 1 and printed no report: ✗ Could not load config from cfg.json: Config property 'nope' is not recognised",
+    "findings": []
+  }
+}

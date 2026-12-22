@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config \".syncpackrc.json\" has versionGroups[0].severity.DiffersToHighestOrLowestSemver set to \"warn\", and the plugin takes error, or fix on a code syncpack can repair",
+    "path": "/config/0/data/text"
+  }
+}

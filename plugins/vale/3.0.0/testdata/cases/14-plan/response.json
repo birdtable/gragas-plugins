@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "line 1: StylesPath is \"../styles\", and it must be a folder inside the project, named plainly",
+    "path": "/config/0/data"
+  }
+}

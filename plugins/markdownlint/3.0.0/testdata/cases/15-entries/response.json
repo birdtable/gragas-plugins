@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "markdownlint-cli2 did not load the config: markdownlint-cli2 exited 2 and gave no report: Error: Unable to use configuration file '.markdownlint-cli2.jsonc'; Unable to parse JSONC content, ValueExpected (offset 10, length 0), CloseBraceExpected (offset 10, length 0)",
+    "path": "/have"
+  }
+}

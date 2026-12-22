@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "vale reported a finding at planted.md, which is no fixture",
+    "findings": []
+  }
+}

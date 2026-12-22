@@ -1,0 +1,20 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "agnix",
+        "argv": [
+          "--config",
+          ".agnix.toml",
+          "--format",
+          "json",
+          "planted/SKILL.md",
+          "clean/SKILL.md"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

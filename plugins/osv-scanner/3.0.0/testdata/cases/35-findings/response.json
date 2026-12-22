@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "osv-scanner exited 1, for advisories, and its report lists none for any package, so the report is not read whole",
+    "findings": []
+  }
+}

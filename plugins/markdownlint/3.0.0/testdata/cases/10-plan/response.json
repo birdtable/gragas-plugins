@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "extends names \"../outside.json\", and a path must be relative and stay inside the project",
+    "path": "/config/0/data"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": ".markdownlint.cjs is a JavaScript config: the plugin lists rules from data configs (.jsonc, .json, .yaml) and runs no code to find them",
+    "path": "/config/0/path"
+  }
+}

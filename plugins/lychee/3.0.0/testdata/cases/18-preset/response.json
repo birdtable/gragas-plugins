@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "lychee has no setting that turns its link check off",
+    "path": "/entries/0"
+  }
+}

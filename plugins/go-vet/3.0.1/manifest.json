@@ -1,0 +1,27 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "go-vet",
+  "version": "3.0.1",
+  "tool": "go",
+  "tool_versions": ">=1.24.0 <2.0.0",
+  "targets": ["source"],
+  "provides": ["plan", "findings"],
+  "delivery": "none",
+  "extends": false,
+  "warning": false,
+  "config_loads_code": true,
+  "code_configs": ["go.mod"],
+  "wiring": {
+    "install": ["go", "get", "-tool", "{source}@v{version}"]
+  },
+  "programs": [
+    {
+      "id": "go",
+      "versions": ">=1.24.0 <2.0.0",
+      "version_argv": ["version"]
+    }
+  ],
+  "wasm": "sha256:95e051b7326f3acaa32583a040d838f682dd8660b381b76b0164babab0f317fe"
+}

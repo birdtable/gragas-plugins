@@ -1,0 +1,30 @@
+{
+  "contract": 3,
+  "needs": ["off-entries"],
+  "kind": "tool",
+  "name": "agnix",
+  "version": "3.0.0",
+  "tool": "agnix",
+  "tool_versions": ">=0.62.0 <0.62.1",
+  "targets": ["prose"],
+  "provides": ["plan", "entries", "findings", "preset"],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": false,
+  "code_configs": [],
+  "programs": [
+    {
+      "id": "agnix",
+      "versions": ">=0.62.0 <0.62.1",
+      "version_argv": ["--version"],
+      "version_pattern": "agnix ([0-9]+\\.[0-9]+\\.[0-9]+)",
+      "path": ".tools/bin/agnix"
+    }
+  ],
+  "preset": {"path": "shared.agnix.toml", "inputs": [], "mark": true},
+  "place": ["shared.agnix.toml"],
+  "setting": {"file": "shared.agnix.toml", "argv": ["--config", "{file}"]},
+  "waive": {"comment": "<!-- agnix-disable-next-line {entry} gragas waiver {waiver} -->"},
+  "wasm": "sha256:e6dc8b4ee3ff1d95be4c94d2121476c6695006e232934119967767844933e713"
+}

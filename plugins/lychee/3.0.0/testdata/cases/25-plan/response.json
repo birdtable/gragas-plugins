@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "exclude_file is set, and it names files of exclusions the plugin does not read",
+    "path": "/config/0/data"
+  }
+}

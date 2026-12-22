@@ -1,0 +1,8 @@
+{
+  "name": "record-syncpack",
+  "private": true,
+  "description": "The pin the plugin-record job installs syncpack from: package-lock.json holds each package's address and integrity.",
+  "dependencies": {
+    "syncpack": "15.5.0"
+  }
+}

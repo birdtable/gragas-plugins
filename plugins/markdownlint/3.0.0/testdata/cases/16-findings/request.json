@@ -1,0 +1,37 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "findings",
+  "body": {
+    "tool_version": "0.24.0",
+    "scratch": "/scratch",
+    "config": [],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 1,
+        "stdout": {
+          "text": "markdownlint-cli2 v0.24.0 (markdownlint v0.42.0)\nFinding: :planted.md :clean.md\nLinting: 2 files\nSummary: 4 issues in 1 file\n"
+        },
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": [
+          {
+            "path": "markdownlint-cli2-results.json",
+            "data": {
+              "text": "[\n  {\n    \"fileName\": \"planted.md\",\n    \"lineNumber\": 3,\n    \"ruleNames\": [\n      \"MD024\",\n      \"no-duplicate-heading\"\n    ],\n    \"ruleDescription\": \"Multiple headings with the same content\",\n    \"ruleInformation\": \"https://github.com/DavidAnson/markdownlint/blob/v0.42.0/doc/md024.md\",\n    \"errorDetail\": null,\n    \"errorContext\": \"Title\",\n    \"errorRange\": null,\n    \"fixInfo\": null,\n    \"severity\": \"error\"\n  },\n  {\n    \"fileName\": \"planted.md\",\n    \"lineNumber\": 3,\n    \"ruleNames\": [\n      \"MD025\",\n      \"single-title\",\n      \"single-h1\"\n    ],\n    \"ruleDescription\": \"Multiple top-level headings in the same document\",\n    \"ruleInformation\": \"https://github.com/DavidAnson/markdownlint/blob/v0.42.0/doc/md025.md\",\n    \"errorDetail\": null,\n    \"errorContext\": \"Title\",\n    \"errorRange\": null,\n    \"fixInfo\": null,\n    \"severity\": \"error\"\n  },\n  {\n    \"fileName\": \"planted.md\",\n    \"lineNumber\": 5,\n    \"ruleNames\": [\n      \"MD040\",\n      \"fenced-code-language\"\n    ],\n    \"ruleDescription\": \"Fenced code blocks should have a language specified\",\n    \"ruleInformation\": \"https://github.com/DavidAnson/markdownlint/blob/v0.42.0/doc/md040.md\",\n    \"errorDetail\": null,\n    \"errorContext\": \"```\",\n    \"errorRange\": null,\n    \"fixInfo\": null,\n    \"severity\": \"error\"\n  },\n  {\n    \"fileName\": \"planted.md\",\n    \"lineNumber\": 11,\n    \"ruleNames\": [\n      \"MD051\",\n      \"link-fragments\"\n    ],\n    \"ruleDescription\": \"Link fragments should be valid\",\n    \"ruleInformation\": \"https://github.com/DavidAnson/markdownlint/blob/v0.42.0/doc/md051.md\",\n    \"errorDetail\": null,\n    \"errorContext\": \"[anchor](#no-such)\",\n    \"errorRange\": [\n      23,\n      18\n    ],\n    \"fixInfo\": null,\n    \"severity\": \"error\"\n  }\n]"
+            }
+          }
+        ]
+      }
+    ],
+    "fixtures": [
+      "planted.md",
+      "clean.md"
+    ]
+  }
+}

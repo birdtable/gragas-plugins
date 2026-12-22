@@ -3,3 +3,4 @@
 /.tools/
 /plugins/*/eslint
 /plugins/*/tsc
+/plugins/*/vale

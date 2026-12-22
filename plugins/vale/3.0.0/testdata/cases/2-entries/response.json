@@ -1,0 +1,21 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "House.Must",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "House.Weasel",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "Vale.Spelling",
+        "on": true,
+        "severity": "error"
+      }
+    ]
+  }
+}

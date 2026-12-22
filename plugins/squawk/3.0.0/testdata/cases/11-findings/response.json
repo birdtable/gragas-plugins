@@ -1,0 +1,39 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "prefer-robust-stmts",
+        "message": "missing `if not exists`, the migration can't be rerun if it fails part way through",
+        "path": "planted.sql",
+        "line": 1,
+        "column": 1,
+        "severity": "error"
+      },
+      {
+        "key": "require-concurrent-index-creation",
+        "message": "during normal index creation, table updates are blocked, but reads are still allowed",
+        "path": "planted.sql",
+        "line": 1,
+        "column": 1,
+        "severity": "error"
+      },
+      {
+        "key": "require-lock-timeout",
+        "message": "missing `set lock_timeout` before potentially slow `share` lock operations",
+        "path": "planted.sql",
+        "line": 1,
+        "column": 1,
+        "severity": "error"
+      },
+      {
+        "key": "require-statement-timeout",
+        "message": "missing `set statement_timeout` before potentially slow operations",
+        "path": "planted.sql",
+        "line": 1,
+        "column": 1,
+        "severity": "error"
+      }
+    ]
+  }
+}
