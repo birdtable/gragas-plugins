@@ -136,6 +136,8 @@ func TestAPolicyWithExceptionsIsNotRead(t *testing.T) {
 		"above, backticks":        {toml: "namespace = \"a.b\"\n", files: map[string]string{"policy/a.rego": "package a\nb[`exception`][r] { r := [\"root\"] }\n"}, want: "line 2: a rule that reaches"},
 		"above, after an if":      {toml: "namespace = \"a.b\"\n", files: map[string]string{"policy/a.rego": "package a\nx if true b[\"exception\"] contains [\"root\"] if true\n"}, want: "line 2: a rule that reaches"},
 		"above, after a contains": {toml: "namespace = \"a.b\"\n", files: map[string]string{"policy/a.rego": "package a\ns contains 1 b[\"exception\"] contains [\"root\"]\n"}, want: "line 2: a rule that reaches"},
+		"above, after my_package": {toml: "namespace = \"a.b\"\n", files: map[string]string{"policy/a.rego": "package a\nx := my_package\nb[\"exception\"][r] { r := [\"root\"] }\n"}, want: "line 3: a rule that reaches"},
+		"above, after .package":   {toml: "namespace = \"a.b\"\n", files: map[string]string{"policy/a.rego": "package a\nx := input.package\nb[\"exception\"][r] { r := [\"root\"] }\n"}, want: "line 3: a rule that reaches"},
 		"above, a variable":       {toml: "namespace = \"a.b\"\n", files: map[string]string{"policy/a.rego": "package a\nb[k] contains r if { k := \"exception\"; r := [\"root\"] }\n"}, want: "line 2: a rule that reaches"},
 		"above, a deny":           {toml: "namespace = \"a.b\"\n", files: map[string]string{"policy/a.rego": "package a\nb.deny_x contains m if { m := 1 }\n"}, want: "line 2: a rule that reaches"},
 		"above, a default":        {toml: "namespace = \"a.b.c\"\n", files: map[string]string{"policy/a.rego": "package a\nx := 1\ndefault b.c = 1\n"}, want: "line 3: a rule that reaches"},
@@ -190,5 +192,14 @@ func TestAPackageAboveThatStaysInItsOwnIsRead(t *testing.T) {
 	keys, err := entriesOf(t, "namespace = \"a.b\"\n", map[string]string{"policy/a.rego": above, "policy/b.rego": "package a.b\ndeny_root[msg] { msg := 1 }\n"})
 	if err != nil || !slices.Equal(keys, []string{"a.b.deny_root"}) {
 		t.Errorf("entries %v, %v; want a.b.deny_root", keys, err)
+	}
+}
+
+// TestThePackageLineIsNoRuleOfThePackageBelow: a namespace a.a makes the name
+// on the line "package a" the part that is looked for.
+func TestThePackageLineIsNoRuleOfThePackageBelow(t *testing.T) {
+	keys, err := entriesOf(t, "namespace = \"a.a\"\n", map[string]string{"policy/a.rego": "# a\npackage a\nx := 1\n", "policy/b.rego": "package a.a\ndeny_root[msg] { msg := 1 }\n"})
+	if err != nil || !slices.Equal(keys, []string{"a.a.deny_root"}) {
+		t.Errorf("entries %v, %v; want a.a.deny_root", keys, err)
 	}
 }
