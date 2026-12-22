@@ -5,9 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"flag"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -333,9 +331,6 @@ func TestRulesAreTheReleases(t *testing.T) {
 // TestRecordedEntries replays the entries case the real tool's recording writes: its load check passes.
 func TestRecordedEntries(t *testing.T) {
 	req, err := os.ReadFile(filepath.Join(bundle, "testdata", "cases", "25-entries", "request.json"))
-	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("case 25 of testdata/record.json is not recorded yet")
-	}
 	if err != nil {
 		t.Fatal(err)
 	}

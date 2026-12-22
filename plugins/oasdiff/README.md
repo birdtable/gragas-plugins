@@ -27,4 +27,4 @@ The plugin knows the rules of 1.45.0 and does not ask the binary.
 The preset writes the severity levels file, and gives `none` to every error and warning rule that nothing binds, so no
 other rule runs. It holds no mark, because oasdiff reads no comment in it.
 
-`testdata/record.json` plans the recordings of oasdiff 1.45.0; none is recorded yet.
+`testdata/record.json` plans the recordings of oasdiff 1.45.0, which the record job writes on a hosted runner.
