@@ -16,4 +16,5 @@ rules yet: when a rule binds conftest, it prints
 
 - `gragas plugin record` records a run of the tool.
 - The plugin has no preset. `gragas preset` refuses a rulebook whose rules bind conftest, since nothing writes one,
-  and `gragas prove` never starts the plugin.
+  unless the rulebook lists the tool under `hand_written_presets`, which it may only while no installed plugin serves
+  the tool. `gragas prove` never starts the plugin.
