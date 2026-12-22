@@ -45,19 +45,11 @@ func TestManifestAnswers(t *testing.T) {
 	}
 }
 
-// TestReadbackDefaults holds the manifest's list of the keys knip turns on by itself to the plugin's own.
-func TestReadbackDefaults(t *testing.T) {
-	var want []any
-	on := settings{}.reported()
-	for _, k := range sortedKeys(on) {
-		if on[k] {
-			want = append(want, k)
-		}
-	}
+// TestNoReadbackDefaults holds that the manifest lists no key as on by itself: the preset turns every unbound type off.
+func TestNoReadbackDefaults(t *testing.T) {
 	preset := manifest(t)["preset"].(map[string]any)
-	got := preset["readback"].(map[string]any)["defaults"]
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("manifest.json preset.readback.defaults is %v, want %v", got, want)
+	if got, said := preset["readback"]; said {
+		t.Errorf("manifest.json preset.readback is %v, want none", got)
 	}
 }
 

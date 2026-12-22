@@ -23,26 +23,7 @@
   "preset": {
     "path": "knip.json",
     "inputs": [],
-    "mark": false,
-    "readback": {
-      "defaults": [
-        "binaries",
-        "catalog",
-        "catalogReferences",
-        "dependencies",
-        "devDependencies",
-        "duplicates",
-        "enumMembers",
-        "exports",
-        "files",
-        "namespaceMembers",
-        "optionalPeerDependencies",
-        "subpaths",
-        "types",
-        "unlisted",
-        "unresolved"
-      ]
-    }
+    "mark": false
   },
   "merge": {
     "project": "project.json",
@@ -85,5 +66,5 @@
       "interpreter": "node"
     }
   ],
-  "wasm": "sha256:005eb50f1bfb37c3217546279a1eff36c5187182f2830b98861af7a6076177b8"
+  "wasm": "sha256:da99af3b2fd2374b3914309969bea0de1c4a315cb32116a990b66665486eae3f"
 }

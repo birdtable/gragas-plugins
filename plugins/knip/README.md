@@ -7,6 +7,9 @@ is held to the same allowlist as a config, and a note names each issue type the 
 off or lowers. A preset that would turn on a type knip cannot then report is refused: `devDependencies` or
 `optionalPeerDependencies` while `dependencies` is off, and `subpaths` before 6.45.0.
 
+The preset sets every type knip reports by default and the rulebook does not bind to `off`, so no other type is
+reported; a bound `devDependencies` or `optionalPeerDependencies` therefore needs `dependencies` bound too.
+
 An entry is one of knip's issue types, ranked `error` or `warn` by knip's `rules`. `nsExports`, `nsTypes` and `cycles`
 are off unless `include` names them. `subpaths` is in 6.45.0 and later.
 

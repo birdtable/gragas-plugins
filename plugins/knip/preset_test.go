@@ -29,9 +29,27 @@ func on(key string) wire.PresetEntry {
 
 func off(key string) wire.PresetEntry { return wire.PresetEntry{Key: key, Off: true} }
 
-// An include list replaces knip's default set, so the list a preset writes for cycles still reports subpaths.
+// The preset reports the types its entries turn on and no other.
+func TestPresetReportsOnlyWhatIsBound(t *testing.T) {
+	s, err := knipPreset(t, "6.56.0", on("dependencies"), on("exports"), off("files"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for k, v := range s.reported() {
+		if v {
+			got = append(got, k)
+		}
+	}
+	slices.Sort(got)
+	if want := []string{"dependencies", "exports"}; !slices.Equal(got, want) {
+		t.Errorf("the preset reports %v, want %v: %+v", got, want, s)
+	}
+}
+
+// An include list replaces knip's default set, so the list a preset writes for cycles still reports a bound subpaths.
 func TestPresetKeepsSubpathsBesideCycles(t *testing.T) {
-	for _, entries := range [][]wire.PresetEntry{{on("cycles"), on("subpaths")}, {on("cycles")}} {
+	for _, entries := range [][]wire.PresetEntry{{on("cycles"), on("subpaths")}, {on("subpaths"), on("cycles")}} {
 		s, err := knipPreset(t, "6.56.0", entries...)
 		if err != nil {
 			t.Fatal(err)
@@ -55,6 +73,7 @@ func TestPresetRefusesWhatKnipCannotReport(t *testing.T) {
 		version string
 		entries []wire.PresetEntry
 	}{
+		"devDependencies with dependencies not bound":     {"6.56.0", []wire.PresetEntry{on("devDependencies")}},
 		"devDependencies under dependencies off":          {"6.56.0", []wire.PresetEntry{off("dependencies"), on("devDependencies")}},
 		"optionalPeerDependencies under dependencies off": {"6.56.0", []wire.PresetEntry{on("optionalPeerDependencies"), off("dependencies")}},
 		"subpaths before 6.45.0":                          {"6.44.1", []wire.PresetEntry{on("subpaths")}},

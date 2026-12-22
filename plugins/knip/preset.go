@@ -21,7 +21,8 @@ type presetFile struct {
 	Rules   map[string]string `json:"rules,omitempty"`
 }
 
-// Preset writes knip.json from the entries. It holds no comment and no mark: gragas merges the project's own file into
+// Preset writes knip.json from the entries, with every type knip reports by default and no entry names set to off, so
+// only a bound type is reported. It holds no comment and no mark: gragas merges the project's own file into
 // it, and the merge reads JSON only.
 func (Knip) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	hasSubpaths, err := since(req.ToolVersion, subpathsSince)
@@ -55,6 +56,11 @@ func (Knip) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 			}
 		}
 		rules[e.Key] = rule
+	}
+	for _, t := range issueTypes {
+		if _, named := rules[t]; !named && !slices.Contains(offByDefault, t) && (t != "subpaths" || hasSubpaths) {
+			rules[t] = "off"
+		}
 	}
 	// knip turns the two kinds of dependencies off with it, whatever their own rules and the include list say.
 	for _, kind := range []string{"devDependencies", "optionalPeerDependencies"} {
