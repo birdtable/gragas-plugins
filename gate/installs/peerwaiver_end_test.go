@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// The eslint 3.0.0 peerWaived entries end when eslint-plugin-react declares eslint 10 in its peer range: from then
+// The eslint peerWaived entries end when eslint-plugin-react declares eslint 10 in its peer range: from then
 // a release of it installs under eslint 10 with no --legacy-peer-deps, and the waiver is dropped for the next eslint
 // bundle. Everything here runs offline on every runner. The live registry read is TestTheEslintPeerWaiverHasNotEnded
 // in peerwaiver_live_test.go, under the live build tag, and is red from that release on.

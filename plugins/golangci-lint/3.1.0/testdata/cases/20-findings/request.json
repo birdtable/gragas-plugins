@@ -1,0 +1,51 @@
+{
+  "body": {
+    "config": [
+      {
+        "path": "golangci.json",
+        "data": {
+          "text": "{\"version\": \"2\"}\n"
+        }
+      }
+    ],
+    "fixtures": [
+      "a/good.go",
+      "b/good.go"
+    ],
+    "have": [
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": ""
+        },
+        "stdout": {
+          "text": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"golangci-lint\"}},\"results\":[]}]}\n"
+        },
+        "step": 0
+      },
+      {
+        "cut": false,
+        "exit": 1,
+        "files": [],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": ""
+        },
+        "stdout": {
+          "text": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"golangci-lint\"}},\"results\":[{\"ruleId\":\"typecheck\",\"level\":\"error\",\"message\":{\"text\":\"undefined: Total\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"b/good.go\"},\"region\":{\"startLine\":3}}}]}]}]}\n"
+        },
+        "step": 1
+      }
+    ],
+    "scratch": "/scratch",
+    "tool_version": "2.15.0"
+  },
+  "contract": 3,
+  "features": [],
+  "op": "findings"
+}

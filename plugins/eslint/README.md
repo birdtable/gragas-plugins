@@ -7,7 +7,7 @@ not written any more.
 
 gragas does not start a program inside the project, since any commit could change it. So it needs an ESLint of its own:
 
-1. Install ESLint in a folder of your own outside the project, at a version in the plugin's range (3.0.0:
+1. Install ESLint in a folder of your own outside the project, at a version in the plugin's range (3.1.0:
    `>=10.13.0 <11.0.0`):
 
    ```sh
@@ -77,11 +77,15 @@ Any other key with a dot, and the name of a config object's member (`ignores`, `
 `allowDefaultProject` and the like), is refused by name. These name the project's own folders, so they stay in the
 project's `eslint.config.js`.
 
-A rule's options are written as they are, nested objects included. Options that are a list or a plain string (the
-`"always"` of `eqeqeq`, the lists of `naming-convention`) are not written yet: the plugin refuses them by name,
-in `options`.
-A binding's `value` is refused too, for every rule and by name: the adapter places none, and a read of a config gives
-none. The severity says how loud a rule is, and `options` what it is set to.
+A rule's options are written as they are, nested objects included. A binding's `value` that is a string or a number is
+written as the rule's one option: `["error", "error-handling-correctness-only"]`. A read of a config gives the option
+back as the entry's `value` for `@typescript-eslint/return-await`, the one rule the rulebook binds with a value. For
+every other rule it stays the entry's `options`. For `return-await`, `in-try-catch` is tighter than
+`error-handling-correctness-only`. There is no order for any other value or rule, so another changed value is neither
+tighter nor looser.
+
+A value that is a list, an object or a boolean, and a value beside options, are refused by name. Options that are a
+list or a plain string are refused too: a plain string is a binding's `value`.
 
 ## What a project writes
 
@@ -93,8 +97,12 @@ import preset from "./gragas.eslint.config.js";
 export default [...preset /* , the project's own objects */];
 ```
 
-The preset sets typescript-eslint's parser on `ts`, `mts`, `cts` and `tsx` files and `ecmaFeatures.jsx` on `jsx` and
-`tsx`, so a project adds no parser of its own.
+The preset sets typescript-eslint's parser on every file it lints, as typescript-eslint's own base config does, and
+`ecmaFeatures.jsx` on `jsx` and `tsx`, so a project adds no parser of its own.
+
+Two typescript-eslint rules are written for TypeScript files (`ts`, `mts`, `cts`, `tsx`) only:
+`explicit-module-boundary-types`, which asks for type annotations that a JavaScript file cannot hold, and
+`no-require-imports`, which forbids `require()`, the way a `.cjs` file imports.
 
 A rule that needs type information (`no-floating-promises` is one) is written for TypeScript files only, with
 `projectService: true`. A project needs a `tsconfig.json` that holds the linted files. `typed_rules.json` says which
@@ -104,9 +112,10 @@ than under the project's own settings.
 
 ## Plugins the preset can register
 
-Only a package with a row in `plugins/installs.yaml` that the manifest's install line names. Today (3.0.0) that is
+Only a package with a row in `plugins/installs.yaml` that the manifest's install line names. Today (3.1.0) that is
 `typescript-eslint` (the `@typescript-eslint` prefix) and the plugins of the prefixes `@eslint-community/eslint-comments`,
-`@tanstack/query`, `import-x`, `jsx-a11y-x`, `react`, `react-hooks`, `react-you-might-not-need-an-effect` and `zod`. A rule
+`@tanstack/query`, `check-file`, `i18next`, `import-x`, `jsx-a11y-x`, `react`, `react-hooks`,
+`react-you-might-not-need-an-effect`, `vitest` and `zod`. `@vitest/eslint-plugin` needs Node 22 or later. A rule
 of another plugin is refused, naming the rule, rather than written without its registration.
 
 The install is one `npm install` with `--legacy-peer-deps`: `eslint-plugin-react` 7.37.5 declares no eslint 10 (its peer

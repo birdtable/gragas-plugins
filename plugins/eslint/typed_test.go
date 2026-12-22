@@ -58,3 +58,28 @@ func TestTheRunPlacesATsconfigWhereThereIsNone(t *testing.T) {
 		}
 	}
 }
+
+// TestRulesOfTypeScriptAloneStandOnTypeScriptFiles: a rule that only TypeScript syntax can satisfy, or that forbids
+// what a .cjs file has to do, stands on TypeScript files alone and reads no types; the other rules stand on every file.
+func TestRulesOfTypeScriptAloneStandOnTypeScriptFiles(t *testing.T) {
+	for _, name := range []string{"explicit-module-boundary-types", "no-require-imports"} {
+		key := scopeMark + "typescript-eslint/" + name
+		other := scopeMark + "typescript-eslint/no-array-constructor"
+		text := presetOf(t, presetRequest(entry(key, "error", ""), entry(other, "error", "")))
+		if strings.Contains(text, "projectService") {
+			t.Fatalf("%s turns projectService on:\n%s", key, text)
+		}
+		for _, obj := range strings.Split(text, "\n  },") {
+			if strings.Contains(obj, `"`+key+`"`) && !strings.Contains(obj, `"`+typedGlob+`"`) {
+				t.Errorf("%s stands on JavaScript files:\n%s", key, text)
+			}
+			if strings.Contains(obj, `"`+other+`"`) && !strings.Contains(obj, `"`+flatFiles+`"`) {
+				t.Errorf("%s does not stand on every file:\n%s", other, text)
+			}
+		}
+		// Alone in a preset, it still brings the parser and the plugin's import.
+		if alone := presetOf(t, presetRequest(entry(key, "error", ""))); !strings.Contains(alone, "tseslint.parser") {
+			t.Errorf("%s alone: no parser:\n%s", key, alone)
+		}
+	}
+}
