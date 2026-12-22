@@ -1,0 +1,26 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "osv-scanner",
+  "version": "3.0.0",
+  "tool": "osv-scanner",
+  "tool_versions": ">=2.7.1 <2.8.0",
+  "targets": ["source"],
+  "provides": ["plan", "entries", "findings"],
+  "delivery": "none",
+  "extends": false,
+  "warning": true,
+  "wiring": {
+    "install": ["go", "install", "github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1"]
+  },
+  "programs": [
+    {
+      "id": "osv-scanner",
+      "versions": ">=2.7.1 <2.8.0",
+      "version_argv": ["--version"],
+      "path": ".tools/bin/osv-scanner"
+    }
+  ],
+  "wasm": "sha256:9ec173b3cfe5833ffad67d567d2916e82854d838cb9b06470fc304c6851ef495"
+}
