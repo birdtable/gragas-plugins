@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "A is ignored twice, and osv-scanner uses the first alone",
-    "path": "/config/0/data"
-  }
-}

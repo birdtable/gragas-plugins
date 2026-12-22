@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "the fixture \"OSV-Scanner.toml\" is the config the run names",
-    "path": "/body/fixtures/1"
-  }
-}

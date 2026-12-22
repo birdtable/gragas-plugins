@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "unreadable",
-    "message": "osv-scanner did not load the config: osv-scanner exited 130 and printed no report: failed to load config",
-    "path": "/have"
-  }
-}

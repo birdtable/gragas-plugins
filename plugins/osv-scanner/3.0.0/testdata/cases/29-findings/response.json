@@ -1,7 +1,0 @@
-{
-  "ok": {
-    "ran": false,
-    "why": "osv-scanner reported a source at /elsewhere/go.mod, which is not a fixture, so the scan is not of what was placed",
-    "findings": []
-  }
-}
