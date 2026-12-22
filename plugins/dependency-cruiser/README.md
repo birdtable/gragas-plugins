@@ -13,9 +13,9 @@ a rule with no `from` or no `to`, which dependency-cruiser does not load. Its ca
 read-back of check C23.
 
 A finding is on the file its violation is from. A fixture that is not in the report's module list ends the run as not
-run, with the file's name. The list does not prove that a file was read: a fixture is given by name, so it is listed even
-when excluded, and one whose compiler is missing (`.vue`, `.svelte`, `.coffee`, `.ts`) is parsed loosely and listed too,
-so it can read as clean. It has not been run on macOS, where a tool that prints a folder's resolved name would end the
+run, with the file's name. A file given by name is listed even when the tool has no compiler for it, so
+every run asks `depcruise --info` first, and a fixture whose longest extension that table does not mark as readable ends
+the run as not run. The list does not prove that an excluded fixture was read: it is listed too. It has not been run on macOS, where a tool that prints a folder's resolved name would end the
 run as not run.
 
 ## What works today

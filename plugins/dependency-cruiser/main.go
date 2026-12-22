@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"fmt"
 	"os"
+	"slices"
 
 	"github.com/birdtable/gragas-plugin-sdk/declarative"
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -51,7 +52,24 @@ func (c Cruiser) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 			s.Run.Place = []wire.File{{Path: probe, Data: wire.Bytes{Data: []byte{}}}}
 		}
 	}
+	if req.For == wire.ForRun {
+		resp.Steps = withInfo(resp.Steps)
+	}
 	return resp, nil
+}
+
+// withInfo puts a run of --info before the first run, for the extensions the tool can read there: the cruise stays
+// the last run, which the declarative read takes.
+func withInfo(steps []wire.Step) []wire.Step {
+	for i, s := range steps {
+		if s.Run == nil {
+			continue
+		}
+		info := *s.Run
+		info.Argv = []string{"--info"}
+		return slices.Insert(steps, i, wire.Step{Run: &info})
+	}
+	return steps
 }
 
 // Preset refuses a binding with no options, then is the declarative preset, with each rule written whole in place of

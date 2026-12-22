@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,13 +11,28 @@ import (
 // cruise is the plugin's read of one run's report over the fixtures, the scratch folder being dir.
 func cruise(t *testing.T, dir, report string, fixtures ...string) wire.FindingsResponse {
 	t.Helper()
+	return cruiseAfter(t, info, dir, report, fixtures...)
+}
+
+// info is what `depcruise --info` prints about the extensions, .vue having no compiler here.
+const info = "\n  ✔ transpiler-less\n\n    ✔ extension\n    - ---------\n    ✔ .js\n    \x1b[32m✔\x1b[39m .ts\n    ✔ .d.ts\n    x .vue\n"
+
+// cruiseAfter is cruise with the output of the info run that comes before it, none when empty.
+func cruiseAfter(t *testing.T, told, dir, report string, fixtures ...string) wire.FindingsResponse {
+	t.Helper()
 	p, err := New()
 	if err != nil {
 		t.Fatal(err)
 	}
 	exit, whole := 0, false
 	run := wire.Result{Kind: wire.KindRun, Exit: &exit, Cut: &whole, Stdout: &wire.Bytes{Data: []byte(report)}, Stderr: &wire.Bytes{}, Files: []wire.File{}}
-	got, err := p.Findings(wire.FindingsRequest{Gathered: wire.Gathered{ToolVersion: "18.9.0", Scratch: dir, Config: []wire.Config{}, Have: []wire.Result{run}}, Fixtures: fixtures})
+	have := []wire.Result{run}
+	if told != "" {
+		first := run
+		first.Stdout = &wire.Bytes{Data: []byte(told)}
+		have = []wire.Result{first, run}
+	}
+	got, err := p.Findings(wire.FindingsRequest{Gathered: wire.Gathered{ToolVersion: "18.9.0", Scratch: dir, Config: []wire.Config{}, Have: have}, Fixtures: fixtures})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,5 +92,36 @@ func TestAFixtureThatWasNotCruisedDidNotRun(t *testing.T) {
 		if got.Ran || len(got.Findings) != 0 || !strings.Contains(got.Why, run.why) {
 			t.Errorf("%s: got %+v, want not run: %s", name, got, run.why)
 		}
+	}
+}
+
+// TestAFixtureWithNoCompilerDidNotRun: a file given by name is listed though the tool has no compiler for it, so the
+// info run says which extensions it reads.
+func TestAFixtureWithNoCompilerDidNotRun(t *testing.T) {
+	for name, run := range map[string]struct{ told, fixture, why string }{
+		"no compiler": {info, "a.vue", "no compiler for a.vue"},
+		"no info run": {"", "a.js", "which files it can read"},
+		"no table":    {"ERROR: nothing", "a.js", "which files it can read"},
+	} {
+		got := cruiseAfter(t, run.told, "/s", report(run.fixture, run.fixture), run.fixture)
+		if got.Ran || len(got.Findings) != 0 || !strings.Contains(got.Why, run.why) {
+			t.Errorf("%s: got %+v, want not run: %s", name, got, run.why)
+		}
+	}
+}
+
+// TestTheInfoRunComesBeforeTheCruise: the cruise stays the last run, which the declarative read takes.
+func TestTheInfoRunComesBeforeTheCruise(t *testing.T) {
+	p, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := p.Plan(wire.PlanRequest{For: wire.ForRun, Target: "source", Fixtures: []string{"a.js"}, Gathered: wire.Gathered{ToolVersion: "18.9.0",
+		Config: []wire.Config{{Path: ".dependency-cruiser.json", Data: &wire.Bytes{Data: []byte(`{}`)}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Steps) != 2 || got.Steps[0].Run == nil || !slices.Equal(got.Steps[0].Run.Argv, []string{"--info"}) || got.Steps[0].Run.Level != wire.LevelIsolated {
+		t.Fatalf("got %+v, want the info run first", got.Steps)
 	}
 }

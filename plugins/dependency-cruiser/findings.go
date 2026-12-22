@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"regexp"
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/scratch"
@@ -10,7 +11,8 @@ import (
 
 // Findings is the declarative read, each finding on the module its violation is from, and then a check of the report's
 // module list: a fixture with no read entry there (none listed, a file named otherwise, or only listed for an import)
-// ends the run as not run. One given by name is read though excluded or with no compiler for it: not told apart yet.
+// ends the run as not run. A file given by name is listed
+// though the tool has no compiler for it, so the info run's table is asked too. One excluded is read: not told apart yet.
 func (c Cruiser) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	resp, err := c.Plugin.Findings(req)
 	if err != nil || !resp.Ran {
@@ -30,10 +32,26 @@ func (c Cruiser) Findings(req wire.FindingsRequest) (wire.FindingsResponse, erro
 			MatchesDoNotFollow bool   `json:"matchesDoNotFollow"`
 		} `json:"modules"`
 	}
-	var out []byte
+	var runs [][]byte
 	for _, r := range req.Have {
 		if r.Kind == wire.KindRun {
-			out = r.Stdout.Raw()
+			runs = append(runs, r.Stdout.Raw())
+		}
+	}
+	var out, told []byte
+	if len(runs) > 0 {
+		out = runs[len(runs)-1]
+	}
+	if len(runs) > 1 {
+		told = runs[0]
+	}
+	reads := extensions(told)
+	if len(reads) == 0 {
+		return no("depcruise --info printed no table of extensions, so which files it can read is not known")
+	}
+	for _, fixture := range req.Fixtures {
+		if !readable(reads, fixture) {
+			return no("dependency-cruiser says it has no compiler for " + fixture + ", so it was not cruised")
 		}
 	}
 	if json.Unmarshal(out, &report) != nil {
@@ -59,6 +77,31 @@ func (c Cruiser) Findings(req wire.FindingsRequest) (wire.FindingsResponse, erro
 		return no("dependency-cruiser listed no module for " + fixture + ", so it was not cruised")
 	}
 	return resp, nil
+}
+
+// colour is a terminal's colour sequence, which --info may print around its marks.
+var colour = regexp.MustCompile("\x1b\\[[0-9;]*m")
+
+// extensions is the table of --info: each extension the tool names, and whether it can read it there.
+func extensions(info []byte) map[string]bool {
+	reads := map[string]bool{}
+	for _, line := range strings.Split(colour.ReplaceAllString(string(info), ""), "\n") {
+		if f := strings.Fields(line); len(f) == 2 && strings.HasPrefix(f[1], ".") {
+			reads[f[1]] = f[0] == "✔"
+		}
+	}
+	return reads
+}
+
+// readable is whether the longest extension of the table that ends the file's name is one the tool can read.
+func readable(reads map[string]bool, file string) bool {
+	longest := ""
+	for ext := range reads {
+		if strings.HasSuffix(file, ext) && len(ext) > len(longest) {
+			longest = ext
+		}
+	}
+	return reads[longest]
 }
 
 // cut is path without the scratch folder. Where the folder is a Windows one, with a drive letter or a share name, \ is
