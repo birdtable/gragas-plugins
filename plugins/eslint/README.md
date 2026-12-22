@@ -38,9 +38,9 @@ Two things stop it behind the block, and the refusal names each:
 - `node` has to be on `PATH` and be node's own program, not a version manager's script. Put node's own folder first.
 
 The block works on Linux on amd64 and arm64, with Landlock on and a kernel that has its signal fix: kernel.org's
-6.12.24, 6.13.12 and 6.14.3 or later in those series, and every release from 6.15. It works on macOS too. Reading an
-ESLint 10.16.0 config behind the block was recorded on both at gragas `beea769c`. On any other system, Windows
-included, gragas cannot read an ESLint config.
+6.12.24, 6.13.12 and 6.14.3 or later in those series, and every release from 6.15. It works on macOS too: reading an
+ESLint 10.16.0 config behind the block was recorded on both. On any other system, Windows included, gragas cannot read
+an ESLint config.
 
 ## The preset
 
