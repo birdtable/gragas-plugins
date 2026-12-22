@@ -21,6 +21,11 @@ are taken as the project's layout, held inside the project, and a `project` patt
 config in code is refused. knip loads the config files of the tools a package uses, which are code, so the manifest
 declares `config_loads_code` and every run is isolated.
 
+knip merges a `knip` member of `package.json` under the config it is given, so one is refused: the project's file is
+read for the config, and each run's own is collected. An `entry` pattern that names every file is refused; a narrow
+`project` or a wide `entry` of the project's own still decides which files and exports knip can report. Every run takes
+`--no-gitignore`, so a `.gitignore` above the run cannot take files out of it, and a `.gitignore` fixture is refused.
+
 A run is `knip --reporter json`. Exit 0 and 1 carry the report; anything else is a run that did not happen. So is a
 report that lists suppressed issues, or an issue at a file that is neither a fixture nor one the plan placed. A fixture
 named `.knip-suppressions.json` is refused.

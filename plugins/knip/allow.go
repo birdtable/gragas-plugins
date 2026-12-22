@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -66,10 +67,17 @@ func unknown(key string) string {
 	return fmt.Sprintf("%q, which this plugin does not know to leave the checks as they are", key)
 }
 
+// everything matches a pattern that names every file, or every file of some extensions, at any depth. A leading ! is a
+// negation and is not matched; a trailing one is knip's production mark.
+var everything = regexp.MustCompile(`^(\./)?(\*\*/)*(\*\*|\*\*/\*(\.(\w+|\{[\w,]+\}))?)!?$`)
+
 // patterns holds the entry, project and paths patterns of one mapping inside the project.
 func patterns(m map[string]any, at string) string {
 	for _, key := range layout {
 		for _, s := range texts(m[key]) {
+			if key == "entry" && everything.MatchString(s) {
+				return "makes every file an entry, so no file or export is reported: " + at + key + " names " + strconv.Quote(s)
+			}
 			if leaves(s) {
 				return "reaches beyond the project: " + at + key + " names " + strconv.Quote(s)
 			}

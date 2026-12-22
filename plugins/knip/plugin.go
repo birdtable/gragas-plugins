@@ -35,7 +35,9 @@ func sourceOnly(t wire.Target) error {
 }
 
 // Plan is one run of knip in the scratch folder with the project's config, or an empty one where it has none. A config
-// read places a probe package and nothing else, so it shows the config loads; a proof run is over the fixtures. Every
+// read places a probe package and nothing else, so it shows the config loads, and reads the project's package.json for
+// a knip member; a proof run is over the fixtures and collects the package.json it ran beside. No run heeds a
+// .gitignore: one in the scratch folder or above it would take the placed files out of the run. Every
 // run is at the isolated level: knip loads the config files of the tools a package uses, which are code.
 func (Knip) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err := sourceOnly(req.Target); err != nil {
@@ -72,14 +74,29 @@ func (Knip) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 			if strings.EqualFold(path.Base(f), suppressions) {
 				return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is a list of issues knip hides", f)
 			}
+			if strings.EqualFold(path.Base(f), ".gitignore") {
+				return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is a list of files knip leaves out", f)
+			}
 			placeManifest = placeManifest && !strings.EqualFold(f, manifestName)
 		}
 	}
 	if placeManifest {
 		run.Place = append(run.Place, wire.File{Path: manifestName, Data: wire.Bytes{Data: []byte(probe)}})
 	}
-	run.Argv = []string{"--config", "{scratch}/" + name, "--reporter", "json", "--no-progress", "--no-config-hints"}
-	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+	run.Argv = []string{"--config", "{scratch}/" + name, "--reporter", "json", "--no-progress", "--no-config-hints", "--no-gitignore"}
+	// A release without the flag has no suppressions file either.
+	suppresses, err := since(req.ToolVersion, noSuppressionsSince)
+	if err != nil {
+		return wire.PlanResponse{}, err
+	}
+	if suppresses {
+		run.Argv = append(run.Argv, "--no-suppressions")
+	}
+	if req.For != wire.ForConfig {
+		run.Collect = []string{manifestName}
+		return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+	}
+	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Read: &wire.Read{Glob: manifestName}}, {Run: run}}}, nil
 }
 
 // Entries are one for each issue type of the release, on when knip reports it under the config's rules, include and
@@ -90,6 +107,9 @@ func (Knip) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	}
 	s, err := readConfig(req.Config)
 	if err != nil {
+		return wire.EntriesResponse{}, err
+	}
+	if err := ownMember(req.Have); err != nil {
 		return wire.EntriesResponse{}, err
 	}
 	run := lastRun(req.Have)
@@ -117,6 +137,29 @@ func (Knip) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	}
 	slices.SortFunc(out, func(a, b wire.Entry) int { return strings.Compare(a.Key, b.Key) })
 	return wire.EntriesResponse{Entries: out}, nil
+}
+
+// noSuppressionsSince holds the releases whose source was read and takes --no-suppressions.
+const noSuppressionsSince = ">=6.56.0 <7.0.0"
+
+// ownMember refuses a package.json, read or collected, that holds a knip member: knip merges it under the config the
+// run names, so what it turns off or ignores would not be in the entries.
+func ownMember(have []wire.Result) error {
+	for _, r := range have {
+		for _, f := range r.Files {
+			if f.Path != manifestName {
+				continue
+			}
+			root, err := object(f.Data.Data)
+			if err != nil {
+				return plugin.Refusedf("/have", "%s is not one JSON object, so a knip member cannot be ruled out: %v", manifestName, err)
+			}
+			if _, ok := root["knip"]; ok {
+				return plugin.Refusedf("/have", "%s has a knip member, which knip merges under the config the run names: move it into knip.json", manifestName)
+			}
+		}
+	}
+	return nil
 }
 
 // subpathsSince holds the releases with the subpaths issue type.
@@ -160,6 +203,9 @@ var titles = map[string]string{
 func (Knip) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	s, err := readConfig(req.Config)
 	if err != nil {
+		return wire.FindingsResponse{}, err
+	}
+	if err := ownMember(req.Have); err != nil {
 		return wire.FindingsResponse{}, err
 	}
 	run := lastRun(req.Have)
