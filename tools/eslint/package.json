@@ -1,0 +1,10 @@
+{
+  "name": "record-eslint",
+  "private": true,
+  "description": "The pin the plugin-record job installs ESLint from: package-lock.json holds each package's address and integrity.",
+  "dependencies": {
+    "eslint": "10.16.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  }
+}
