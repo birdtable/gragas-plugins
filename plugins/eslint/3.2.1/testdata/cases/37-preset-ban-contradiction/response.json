@@ -1,0 +1,1 @@
+{"error":{"code":"refused","message":"no-restricted-imports:no-get and no-restricted-imports:only-get contradict: one allows by name an import of store that the other forbids","path":"/entries/0"}}

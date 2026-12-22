@@ -47,7 +47,9 @@ func TestFindingsOfEveryFile(t *testing.T) {
 
 // TestFindingsOfAFileWithNoMessage holds a clean file alone to a run that found nothing.
 func TestFindingsOfAFileWithNoMessage(t *testing.T) {
-	got, err := built(t).Findings(lint(`[{"filePath":"/s/clean.js","messages":[]}]`, "clean.js"))
+	req := lint(`[{"filePath":"/s/clean.js","messages":[]}]`, "clean.js")
+	req.Have[0].Exit = new(int)
+	got, err := built(t).Findings(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,8 +133,31 @@ func TestAResolvedScratchNameDidNotRun(t *testing.T) {
 func TestAFileAtTheTopOfAWindowsFolder(t *testing.T) {
 	req := lint(`[{"filePath":"C:\\s\\a.js","messages":[]}]`, "a.js")
 	req.Scratch = "C:/s"
+	req.Have[0].Exit = new(int)
 	got, err := built(t).Findings(req)
 	if err != nil || !got.Ran {
 		t.Fatalf("got %+v, %v, want a.js linted", got, err)
+	}
+}
+
+// TestARunThatExitedOneWithNothingReadDidNotRun holds an exit that says something was wrong, with no finding in any
+// result, to not run.
+func TestARunThatExitedOneWithNothingReadDidNotRun(t *testing.T) {
+	got, err := built(t).Findings(lint(`[{"filePath":"/s/a.js","messages":[]},{"filePath":"/s/b.js","messages":[]}]`, "a.js", "b.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Ran || !strings.Contains(got.Why, "exited 1") {
+		t.Fatalf("got ran %v %q, want not run for the exit", got.Ran, got.Why)
+	}
+}
+
+// TestAConfigWithoutItsBytesIsRefused holds a run whose config was too large to be sent to a refusal: nothing of it
+// was read.
+func TestAConfigWithoutItsBytesIsRefused(t *testing.T) {
+	_, err := built(t).Plan(wire.PlanRequest{For: wire.ForRun, Target: "source", Fixtures: []string{"a.js"},
+		Gathered: wire.Gathered{ToolVersion: "10.13.0", Config: []wire.Config{{Path: "eslint.config.js"}}}})
+	if msg := refusal(t, err, "/config/0/path"); !strings.Contains(msg, "eslint.config.js") {
+		t.Fatalf("refused as %q", msg)
 	}
 }

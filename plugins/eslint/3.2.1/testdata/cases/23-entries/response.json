@@ -1,0 +1,1 @@
+{"ok":{"entries":[{"key":"@typescript-eslint/no-floating-promises","on":true,"severity":"error"},{"key":"linterOptions.reportUnusedDisableDirectives","on":true,"severity":"error"},{"key":"no-debugger","on":true,"severity":"error"},{"key":"no-var","on":true,"severity":"error"}]}}
