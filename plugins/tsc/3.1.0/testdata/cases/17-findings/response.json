@@ -1,0 +1,1 @@
+{"ok":{"findings":[],"ran":false,"why":"error TS18003: No inputs were found in config file 'fixtures/tsconfig.json'. Specified 'include' paths were '[\"src\"]' and 'exclude' paths were '[]'."}}
