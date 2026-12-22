@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config does not parse, so markdownlint would not load it: unexpected end of JSON input",
+    "path": "/config/0/data"
+  }
+}

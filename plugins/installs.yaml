@@ -114,3 +114,17 @@ packages:
     clear: "2026-04-23"
     licence: Apache-2.0
     source: https://www.npmjs.com/package/typescript/v/6.0.3
+  - plugin: markdownlint
+    package: markdownlint-cli2
+    version: 0.24.0
+    released: "2026-10-21"
+    clear: "2026-10-28"
+    licence: MIT
+    source: https://www.npmjs.com/package/markdownlint-cli2/v/0.24.0
+  - plugin: markdownlint
+    package: markdownlint-cli2-formatter-json
+    version: 0.0.10
+    released: "2026-09-20"
+    clear: "2026-09-27"
+    licence: MIT
+    source: https://www.npmjs.com/package/markdownlint-cli2-formatter-json/v/0.0.10
