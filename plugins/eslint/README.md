@@ -110,6 +110,8 @@ with no such opening is one of the plain key. Refused by name: the plain key bes
 two severities, one selector twice, and `allowImportNames` against `importNames` on one module. A ban that is off is
 not written, and one on trial is not written beside enforced ones, since the rule has one level; a note names each.
 
+A waiver comment disables the whole ESLint rule, so it takes the rule's name, without the ban's.
+
 A read counts a ban as held only when its content is in the printed setting; the message alone does not count.
 
 **A project's own bans.** ESLint replaces a rule's setting where a later config object sets the rule again, and does not
