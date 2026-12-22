@@ -107,11 +107,13 @@ func ownNode(bin string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// The copy keeps the name's ending: some systems start a program by it alone.
+	ending := filepath.Ext(found)
 	if found, err = filepath.EvalSymlinks(found); err != nil {
 		return "", err
 	}
 	dir := filepath.Join(bin, "node")
-	to := filepath.Join(dir, "node")
+	to := filepath.Join(dir, "node"+ending)
 	if _, err := copyFile(found, to); err != nil {
 		return "", err
 	}
