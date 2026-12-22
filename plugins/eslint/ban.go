@@ -101,6 +101,9 @@ func readBan(i int, e wire.PresetEntry) (ban, error) {
 		if text(o, "selector") == "" {
 			return b, refuse("options", "a syntax ban holds a selector")
 		}
+		if text(o, "message") == syntaxDefault(text(o, "selector")) {
+			return b, refuse("options", "its message is the one ESLint writes for this selector, which reads back as none: leave message out")
+		}
 		b.selector = o
 		return b, nil
 	}
