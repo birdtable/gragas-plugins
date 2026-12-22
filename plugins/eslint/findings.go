@@ -130,7 +130,7 @@ func results(req wire.FindingsRequest) (int, []map[string]json.RawMessage) {
 		return at, nil
 	}
 	run := req.Have[at]
-	if run.Exit == nil || *run.Exit > 1 || run.Stdout == nil || (run.Cut != nil && *run.Cut) {
+	if run.Exit == nil || *run.Exit < 0 || *run.Exit > 1 || run.Stdout == nil || (run.Cut != nil && *run.Cut) {
 		return at, nil
 	}
 	var files []map[string]json.RawMessage
@@ -154,7 +154,7 @@ func keyed(req wire.FindingsRequest) (wire.FindingsRequest, string, error) {
 		return req, "", nil
 	}
 	run := req.Have[at]
-	if run.Exit == nil || *run.Exit > 1 || run.Stdout == nil || (run.Cut != nil && *run.Cut) {
+	if run.Exit == nil || *run.Exit < 0 || *run.Exit > 1 || run.Stdout == nil || (run.Cut != nil && *run.Cut) {
 		return req, "", nil
 	}
 	var files []map[string]any

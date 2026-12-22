@@ -161,3 +161,17 @@ func TestAConfigWithoutItsBytesIsRefused(t *testing.T) {
 		t.Fatalf("refused as %q", msg)
 	}
 }
+
+// TestARunEndedByASignalDidNotRun holds a run with a negative exit, as gragas may hand on for a tool that a signal
+// ended, to not run, whole output and finding or not.
+func TestARunEndedByASignalDidNotRun(t *testing.T) {
+	req := lint(`[{"filePath":"/s/a.js","messages":[{"ruleId":"no-debugger","severity":2,"message":"one","line":1,"column":1}]}]`, "a.js")
+	*req.Have[0].Exit = -1
+	got, err := built(t).Findings(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Ran {
+		t.Fatalf("got ran %+v, want not run", got.Findings)
+	}
+}

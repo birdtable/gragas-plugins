@@ -40,7 +40,8 @@ var peerWaived = map[string]string{
 	"plugins/eslint/3.0.0/manifest.json": "eslint-plugin-react 7.37.5 declares no eslint 10 (its peer range stops at ^9.7) and has no later release; ends when one declares eslint 10",
 	"plugins/eslint/3.1.0/manifest.json": "eslint-plugin-react 7.37.5 declares no eslint 10 (its peer range stops at ^9.7) and has no later release; ends when one declares eslint 10",
 	"plugins/eslint/3.2.0/manifest.json": "eslint-plugin-react 7.37.5 declares no eslint 10 (its peer range stops at ^9.7) and has no later release; ends when one declares eslint 10",
-	"plugins/eslint/adapter.yaml":        "the adapter embedded in eslint 3.2.0, which installs what that bundle installs; ends with the manifest's",
+	"plugins/eslint/3.2.1/manifest.json": "eslint-plugin-react 7.37.5 declares no eslint 10 (its peer range stops at ^9.7) and has no later release; ends when one declares eslint 10",
+	"plugins/eslint/adapter.yaml":        "the adapter embedded in eslint 3.2.1, which installs what that bundle installs; ends with the manifest's",
 }
 
 var (
