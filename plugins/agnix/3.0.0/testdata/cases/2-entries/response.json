@@ -23,13 +23,11 @@
       },
       {
         "key": "AGM-008",
-        "on": true,
-        "severity": "warning"
+        "on": false
       },
       {
         "key": "AGM-009",
-        "on": true,
-        "severity": "warning"
+        "on": false
       },
       {
         "key": "AGY-AG-001",
@@ -278,8 +276,7 @@
       },
       {
         "key": "AS-025",
-        "on": true,
-        "severity": "warning"
+        "on": false
       },
       {
         "key": "AS-026",
@@ -3658,8 +3655,7 @@
       },
       {
         "key": "VER-001",
-        "on": true,
-        "severity": "warning"
+        "on": false
       },
       {
         "key": "WS-001",
@@ -3778,18 +3774,15 @@
       },
       {
         "key": "XP-004",
-        "on": true,
-        "severity": "error"
+        "on": false
       },
       {
         "key": "XP-005",
-        "on": true,
-        "severity": "warning"
+        "on": false
       },
       {
         "key": "XP-006",
-        "on": true,
-        "severity": "warning"
+        "on": false
       },
       {
         "key": "XP-008",

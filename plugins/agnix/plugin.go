@@ -69,7 +69,7 @@ func (Agnix) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 }
 
 // Entries are every rule of the release, each keyed by its id, as the config leaves it: all on unless a category or
-// disabled_rules turns one off. agnix must have loaded the config, or the entries are unreadable.
+// disabled_rules turns one off. A rule that needs a walked folder reads off. agnix must have loaded the config, or the entries are unreadable.
 func (Agnix) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err := target(req.Target); err != nil {
 		return wire.EntriesResponse{}, err
@@ -92,7 +92,7 @@ func (Agnix) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	}
 	out := make([]wire.Entry, 0, len(rules))
 	for _, id := range slices.Sorted(maps.Keys(rules)) {
-		e := wire.Entry{Key: id, On: s.enabled(id)}
+		e := wire.Entry{Key: id, On: s.enabled(id) && !wholeFolder[id]}
 		if e.On {
 			level := s.severity[id]
 			if level == "" {
@@ -228,6 +228,9 @@ func (Agnix) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 		}
 		if _, known := rules[e.Key]; !known {
 			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "%s is no rule of agnix 0.62.0", e.Key)
+		}
+		if wholeFolder[e.Key] && !e.Off {
+			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "agnix runs %s only when it walks a folder, and this run names files, so it cannot be turned on", e.Key)
 		}
 		if given(e.Value) || given(e.Options) {
 			return wire.PresetResponse{}, plugin.Refusedf(at+"/value", "an agnix rule takes no value or options, and %s has some", e.Key)

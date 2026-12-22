@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
 const bundle = "3.0.0"
@@ -101,5 +102,40 @@ func TestRules(t *testing.T) {
 	sum := sha256.Sum256([]byte(rulesText))
 	if got := hex.EncodeToString(sum[:]); got != rulesDigest {
 		t.Errorf("rules.txt has digest %s, not %s", got, rulesDigest)
+	}
+}
+
+// TestWholeFolderRules: agnix runs these rules only when it walks a folder, and the plugin's run names files. They
+// read off, and a preset asked to turn one on is refused.
+func TestWholeFolderRules(t *testing.T) {
+	ids := []string{"AGM-008", "AGM-009", "AS-025", "VER-001", "XP-004", "XP-005", "XP-006"}
+	var res struct {
+		Ok struct {
+			Entries []struct {
+				Key string `json:"key"`
+				On  bool   `json:"on"`
+			} `json:"entries"`
+		} `json:"ok"`
+	}
+	got := answer(t, read(t, bundle, "testdata", "cases", "1-entries", "request.json"))
+	if err := json.Unmarshal(got, &res); err != nil {
+		t.Fatal(err)
+	}
+	on := map[string]bool{}
+	for _, e := range res.Ok.Entries {
+		on[e.Key] = e.On
+	}
+	p, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range ids {
+		if was, known := on[id]; !known || was {
+			t.Errorf("%s: listed %t, on %t; want listed and off", id, known, was)
+		}
+		entry := wire.PresetEntry{Key: id, Target: "prose", Severity: wire.SeverityError}
+		if _, err := p.Preset(wire.PresetRequest{ToolVersion: "0.62.0", Entries: []wire.PresetEntry{entry}}); err == nil {
+			t.Errorf("%s: the preset turns on a rule the run cannot report", id)
+		}
 	}
 }

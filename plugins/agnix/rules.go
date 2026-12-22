@@ -31,3 +31,9 @@ var rules = func() map[string]rule {
 	}
 	return out
 }()
+
+// wholeFolder are the rules agnix runs only when it walks a folder. The plugin's run names files, so it cannot report
+// them.
+var wholeFolder = map[string]bool{
+	"AGM-008": true, "AGM-009": true, "AS-025": true, "VER-001": true, "XP-004": true, "XP-005": true, "XP-006": true,
+}

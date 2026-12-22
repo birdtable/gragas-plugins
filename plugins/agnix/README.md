@@ -9,6 +9,9 @@ agnix prints no list of the rules it runs, so `rules.txt` holds those of 0.62.0,
 only. A rule's default level is the highest the release's source can emit it at, which for some rules depends on the
 file or the engine checked. A project's `rules.severity` replaces it. Info is reported as a warning.
 
+agnix runs AGM-008, AGM-009, AS-025, VER-001, XP-004, XP-005 and XP-006 only when it walks a folder. The plugin names
+the files it checks, so these rules read off and the preset refuses to turn one on.
+
 ## What it reads of a config
 
 `.agnix.toml` or `shared.agnix.toml`: in `[rules]` the category keys, `disabled_rules` and `severity`; outside it
