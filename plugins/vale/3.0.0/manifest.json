@@ -1,0 +1,29 @@
+{
+  "contract": 3,
+  "needs": ["off-entries"],
+  "kind": "tool",
+  "name": "vale",
+  "version": "3.0.0",
+  "tool": "vale",
+  "tool_versions": ">=3.31.0 <3.32.0",
+  "targets": ["prose"],
+  "provides": ["plan", "entries", "findings", "preset"],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": true,
+  "code_configs": [],
+  "programs": [
+    {
+      "id": "vale",
+      "versions": ">=3.31.0 <3.32.0",
+      "version_argv": ["--version"],
+      "version_pattern": "vale version ([0-9]+\\.[0-9]+\\.[0-9]+)",
+      "path": ".tools/bin/vale"
+    }
+  ],
+  "preset": {"path": "shared.vale.ini", "inputs": [], "mark": true},
+  "place": ["shared.vale.ini"],
+  "setting": {"file": "shared.vale.ini", "argv": ["--config", "{file}"]},
+  "wasm": "sha256:d04be257d8de838cdde34067a5a13b4fd507ada2b70157ccc98567d19223ed74"
+}

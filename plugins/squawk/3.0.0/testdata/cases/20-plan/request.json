@@ -1,0 +1,21 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "2.75.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".squawk.toml",
+        "data": {
+          "text": "included_rules = [\"require-timeout-settings\"]\nexcluded_rules = [\"prefer-robust-stmts\"]\n"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}

@@ -28,7 +28,9 @@ folder with a `plugin.yaml`; and `TestEveryPluginHasOneReadme` refuses a plugin 
 
 The manifest has one and some `adapter.yaml` files have one, and neither stands for the other. The manifest's says
 whether a config the plugin hands to its tool can load code at all, and gragas sets by it the level that config is read
-at; left out, it reads as true. The adapter's is about linters alone: whether the tool loads linters its config names,
+at; left out, it reads as true. A manifest's `resolve_from` raises that level to sandboxed whatever
+`config_loads_code` says, since the folder it names holds code the tool loads; on a machine without a sandbox such a
+read is refused. The adapter's is about linters alone: whether the tool loads linters its config names,
 so whether a JSON or YAML config is checked for a custom one before the tool reads it.
 
 ## What each plugin answers
@@ -40,8 +42,15 @@ Each manifest answers how its tool is wired in, and `answers_test.go` of each pl
 | eslint | yes | `extends` the package's `presets/eslint/eslint.config.js`; the installed build is read from `package.json` |
 | tsc | yes | `"extends": "<package>/presets/tsc/tsconfig.json"`; the installed build is read from `package.json` |
 | golangci-lint | no | places `golangci.yml`; the setting is `golangci-lint run --config <the placed file>` |
+| syncpack | no | places `syncpackrc.json`; the setting is `syncpack lint --config <the placed file>` |
 | ast-grep | no | the install line and the suppression comment only (see below) |
 | gitleaks | no | the install line and the suppression comment only (see below) |
+| markdownlint | no | places `shared.markdownlint.jsonc`; the setting is `--config <the placed file>`; a project's config may name it by `extends` |
+| cspell | no | places `shared.cspell.jsonc`; the setting is `--config <the placed file>`; a project's config may name it by `import` |
+| lychee | no | places `shared.lychee.toml`; the setting is `--config <the placed file>`; no install command and no suppression comment |
+| vale | no | places `shared.vale.ini`; the setting is `--config <the placed file>`; no install command and no suppression comment |
+| agnix | no | places `shared.agnix.toml`; the setting is `--config <the placed file>`; the suppression comment is `agnix-disable-next-line`; no install command |
+| squawk | no | places `squawk.toml`; the setting is `--config <the placed file>` |
 
 The npm locator is the manifest's `locate` (`package.json`, `/name`, `/version`), which gragas reads: the one place the
 npm knowledge lives, so a plugin holds no code for it.

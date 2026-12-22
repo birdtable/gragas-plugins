@@ -11,6 +11,12 @@ a rule with no `from` or no `to`, which dependency-cruiser does not load. Its ca
 18.9.0, with the scratch folder written `/s`; case 1-entries is the tool's run over the file case 11-preset writes, the
 read-back of check C23.
 
+A finding is on the file its violation is from. A fixture that is not in the report's module list ends the run as not
+run, with the file's name. The list does not prove that a file was read: a fixture is given by name, so it is listed even
+when excluded, and one whose compiler is missing (`.vue`, `.svelte`, `.coffee`, `.ts`) is parsed loosely and listed too,
+so it can read as clean. It has not been run on macOS, where a tool that prints a folder's resolved name would end the
+run as not run.
+
 ## What works today
 
 Installing this plugin does not make `gragas check` use it. check does not compare a project's dependency-cruiser config with its

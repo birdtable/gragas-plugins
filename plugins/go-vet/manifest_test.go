@@ -9,7 +9,7 @@ import (
 )
 
 // bundle is the folder of the bundle this source builds, plugins/go-vet/<bundle>/.
-const bundle = "3.0.0"
+const bundle = "3.0.1"
 
 func manifest(t *testing.T) map[string]any {
 	t.Helper()

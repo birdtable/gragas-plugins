@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "ignore 1 has no id: it would ignore nothing, and a config that says so is a mistake",
+    "path": "/config/0/data"
+  }
+}

@@ -1,0 +1,184 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "action",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": [
+            "**: unknown"
+          ]
+        }
+      },
+      {
+        "key": "credentials",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": [
+            "**: unknown"
+          ]
+        }
+      },
+      {
+        "key": "deprecated-commands",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": [
+            "**: unknown"
+          ]
+        }
+      },
+      {
+        "key": "env-var",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": [
+            "**: unknown"
+          ]
+        }
+      },
+      {
+        "key": "events",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": [
+            "**: unknown"
+          ]
+        }
+      },
+      {
+        "key": "expression",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": [
+            "**: unknown"
+          ]
+        }
+      },
+      {
+        "key": "glob",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": [
+            "**: unknown"
+          ]
+        }
+      },
+      {
+        "key": "id",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": [
+            "**: unknown"
+          ]
+        }
+      },
+      {
+        "key": "if-cond",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": [
+            "**: unknown"
+          ]
+        }
+      },
+      {
+        "key": "job-needs",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": [
+            "**: unknown"
+          ]
+        }
+      },
+      {
+        "key": "matrix",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": [
+            "**: unknown"
+          ]
+        }
+      },
+      {
+        "key": "permissions",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": [
+            "**: unknown"
+          ]
+        }
+      },
+      {
+        "key": "pyflakes",
+        "on": false,
+        "value": {
+          "ignore": [
+            "**: unknown"
+          ]
+        }
+      },
+      {
+        "key": "runner-label",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": [
+            "**: unknown"
+          ]
+        }
+      },
+      {
+        "key": "shell-name",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": [
+            "**: unknown"
+          ]
+        }
+      },
+      {
+        "key": "shellcheck",
+        "on": false,
+        "value": {
+          "ignore": [
+            "**: unknown"
+          ]
+        }
+      },
+      {
+        "key": "syntax-check",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": [
+            "**: unknown"
+          ]
+        }
+      },
+      {
+        "key": "workflow-call",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": [
+            "**: unknown"
+          ]
+        }
+      }
+    ]
+  }
+}

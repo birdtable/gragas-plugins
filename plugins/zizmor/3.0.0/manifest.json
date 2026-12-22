@@ -1,0 +1,25 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "zizmor",
+  "version": "3.0.0",
+  "tool": "zizmor",
+  "tool_versions": ">=1.32.0 <1.33.0",
+  "targets": ["source"],
+  "provides": ["plan", "entries", "findings"],
+  "delivery": "none",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": false,
+  "code_configs": [],
+  "programs": [
+    {
+      "id": "zizmor",
+      "versions": ">=1.32.0 <1.33.0",
+      "version_argv": ["--version"],
+      "path": ".tools/bin/zizmor"
+    }
+  ],
+  "wasm": "sha256:83c60d12044f8386747359a352b21da633b64361027fe0232820a8c10967796f"
+}

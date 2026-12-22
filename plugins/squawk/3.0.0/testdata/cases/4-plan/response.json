@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": ".squawk.toml names excluded_paths, and squawk skips a file they match without saying so: the plugin serves a config without them",
+    "path": "/config/0/data"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "go vet did not analyse a/testdata/a.go: go leaves it out (a build line, its name, a testdata folder or a nested module)",
+    "findings": []
+  }
+}

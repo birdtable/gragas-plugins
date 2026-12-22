@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "two entries of AS-001 differ, and the preset writes one line",
+    "path": "/entries/1/key"
+  }
+}

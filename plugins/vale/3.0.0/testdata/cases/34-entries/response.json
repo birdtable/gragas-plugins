@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "Vale.Terms is turned on and Vale has no such rule here: its own are Repetition and Spelling, and Terms and Avoid where a vocabulary has a word for them",
+    "path": "/config/0/data"
+  }
+}

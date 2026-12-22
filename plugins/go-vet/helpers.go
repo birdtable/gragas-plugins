@@ -33,18 +33,33 @@ func sortedKeys[V any](m map[string]V) []string {
 	return keys
 }
 
+// cut is path without the scratch folder. Where the folder is a Windows one, with a drive letter or a share name, \ is
+// read as / in both before the cut: the request names the folder with / and go prints \. A path that is not under the
+// folder is as it was.
+func cut(path, dir string) string {
+	d := strings.ReplaceAll(dir, `\`, "/")
+	if !strings.HasPrefix(d, "//") && (len(d) < 2 || d[1] != ':') {
+		return scratch.Path(path, dir)
+	}
+	p := strings.ReplaceAll(path, `\`, "/")
+	if at := scratch.Path(p, d); at != p {
+		return at
+	}
+	return path
+}
+
 // position splits a posn of the report, file:line:column with the file in the scratch folder, into the project's path,
 // the line and the column. A posn that does not read has line 0 and keeps its text as the path.
 func position(posn, dir string) (string, int, int) {
 	rest, col, ok := cutLast(posn)
 	if !ok {
-		return scratch.Path(posn, dir), 0, 0
+		return cut(posn, dir), 0, 0
 	}
 	file, line, ok := cutLast(rest)
 	if !ok {
-		return scratch.Path(rest, dir), col, 0
+		return cut(rest, dir), col, 0
 	}
-	return scratch.Path(file, dir), line, col
+	return cut(file, dir), line, col
 }
 
 // cutLast cuts the number after the last colon of s.

@@ -1,0 +1,32 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "squawk",
+        "argv": [
+          "--reporter",
+          "json",
+          "--config",
+          "{scratch}/.squawk.toml",
+          "{scratch}/planted.sql",
+          "{scratch}/clean.sql"
+        ],
+        "place": [
+          {
+            "path": ".squawk.toml",
+            "data": {
+              "text": "# Placed by the plugin: the project names no squawk config, so the run reads squawk's default rules.\n"
+            }
+          }
+        ],
+        "collect": [
+          "planted.sql",
+          "clean.sql"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

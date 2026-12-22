@@ -1,0 +1,19 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "offline",
+        "on": true,
+        "severity": "error",
+        "value": false,
+        "options": {
+          "cache": true,
+          "exclude_path": [
+            "vendor"
+          ],
+          "timeout": 20
+        }
+      }
+    ]
+  }
+}

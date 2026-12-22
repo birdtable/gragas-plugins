@@ -1,0 +1,19 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "agnix",
+        "argv": [
+          "--config",
+          ".agnix.toml",
+          "--format",
+          "json",
+          ".agnix.toml"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

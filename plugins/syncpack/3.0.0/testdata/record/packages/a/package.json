@@ -1,0 +1,8 @@
+{
+  "name": "record-a",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "record-probe": "1.0.0"
+  }
+}
