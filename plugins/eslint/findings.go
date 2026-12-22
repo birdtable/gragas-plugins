@@ -95,15 +95,19 @@ func (e Eslint) everyFile(req wire.FindingsRequest) (wire.FindingsResponse, erro
 	return all, nil
 }
 
-// cut is path without the scratch folder. Under a Windows folder, one with a drive letter or a share name, what is
-// left has / between its folders, as a fixture is named; scratch.Path keeps the tool's own separators. A path that is
-// not under the folder is as it was.
+// cut is path without the scratch folder. Where the folder is a Windows one, with a drive letter or a share name, \ is
+// read as / in both before the cut: the request names the folder with / and eslint prints \. A path that is not under
+// the folder is as it was.
 func cut(path, dir string) string {
-	at := scratch.Path(path, dir)
-	if at != path && (strings.HasPrefix(dir, `\\`) || len(dir) > 1 && dir[1] == ':') {
-		return strings.ReplaceAll(at, `\`, "/")
+	d := strings.ReplaceAll(dir, `\`, "/")
+	if !strings.HasPrefix(d, "//") && (len(d) < 2 || d[1] != ':') {
+		return scratch.Path(path, dir)
 	}
-	return at
+	p := strings.ReplaceAll(path, `\`, "/")
+	if at := scratch.Path(p, d); at != p {
+		return at
+	}
+	return path
 }
 
 // results is where the run stands in have and its output's results, or none where the run did not end as one that

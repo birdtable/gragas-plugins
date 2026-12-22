@@ -95,6 +95,9 @@ func TestAFixtureInASubfolder(t *testing.T) {
 	for name, run := range map[string]struct{ scratch, file string }{
 		"posix":   {"/s", "/s/src/a.js"},
 		"windows": {`C:\s`, `C:\\s\\src\\a.js`},
+		// The request names a Windows folder with /, and eslint prints \.
+		"windows, the folder with slashes": {`C:/s`, `C:\\s\\src\\a.js`},
+		"a share":                          {`//host/s`, `\\\\host\\s\\src\\a.js`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			req := lint(`[{"filePath":"`+run.file+`","messages":[{"ruleId":"no-debugger","severity":2,"message":"m","line":1,"column":1}]}]`, "src/a.js")
@@ -121,5 +124,15 @@ func TestAResolvedScratchNameDidNotRun(t *testing.T) {
 	}
 	if got.Ran || !strings.Contains(got.Why, "not under the scratch folder") {
 		t.Fatalf("got ran %v %q, want not run for the folder's name", got.Ran, got.Why)
+	}
+}
+
+// TestAFileAtTheTopOfAWindowsFolder holds C:/s with C:\s\a.js to the fixture a.js.
+func TestAFileAtTheTopOfAWindowsFolder(t *testing.T) {
+	req := lint(`[{"filePath":"C:\\s\\a.js","messages":[]}]`, "a.js")
+	req.Scratch = "C:/s"
+	got, err := built(t).Findings(req)
+	if err != nil || !got.Ran {
+		t.Fatalf("got %+v, %v, want a.js linted", got, err)
 	}
 }
