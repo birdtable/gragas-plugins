@@ -30,14 +30,16 @@ func countReport(i int) string { return fmt.Sprintf("gragas-count-%d/jscpd.json"
 func counted(s settings, fixtures []string) [][]string {
 	// A config that maps names to formats can give any file blocks, so each is then counted alone.
 	mapped, _ := json.Marshal([]any{s.options["formatsExts"], s.options["formatsNames"]})
-	all := slices.ContainsFunc(blockFormats, func(f string) bool { return strings.Contains(string(mapped), f) })
+	// Case is put aside: jscpd lowers it in places, and a match too many only counts more files alone.
+	text := strings.ToLower(string(mapped))
+	all := slices.ContainsFunc(blockFormats, func(f string) bool { return strings.Contains(text, f) })
 	var together []string
 	var alone [][]string
 	seen := map[string]bool{}
 	for _, f := range fixtures {
 		switch {
 		case seen[f]:
-		case all || slices.Contains(blockFormats, strings.TrimPrefix(path.Ext(f), ".")):
+		case all || slices.Contains(blockFormats, strings.ToLower(strings.TrimPrefix(path.Ext(f), "."))):
 			alone = append(alone, []string{f})
 		default:
 			together = append(together, f)
