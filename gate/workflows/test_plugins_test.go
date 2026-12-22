@@ -21,7 +21,7 @@ var pluginsChecks = []string{"plugins-first", "plugins-second", "plugins-plants"
 const configsSystems = "[ubuntu-latest windows-latest]"
 
 // extraChecks are every extra check test.yml names: the plugins members' and the checks the push left to CI.
-var extraChecks = append(slices.Clone(pluginsChecks), "go-tests", "go-tests-alone", "hosted-forms", "release-plants")
+var extraChecks = append(slices.Clone(pluginsChecks), "go-tests", "go-tests-alone", "hosted-forms", "release-plants", "plugins-load-first", "plugins-load-second")
 
 // pluginsTaskLines is the one command of each member's task: each half of the member without the red/ switch, with the
 // pinned Go and gragas, and its plants.
