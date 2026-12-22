@@ -25,6 +25,21 @@ const typedGlob = "**/*.{ts,mts,cts,tsx}"
 // (meta.docs.requiresTypeChecking) at the version installs.yaml holds: @vitest/eslint-plugin 1.6.28 has this one.
 var typedElsewhere = []string{"vitest/unbound-method"}
 
+// typeScriptOnly is the typescript-eslint rules that need no types and still stand on TypeScript files alone, each with
+// why: on a JavaScript file its finding could only be mended with TypeScript syntax, or it forbids what that file has
+// to do. typescript-eslint's own docs turn the first on for TypeScript files alone.
+var typeScriptOnly = map[string]string{
+	"explicit-module-boundary-types": "it asks for type annotations, which a JavaScript file cannot hold",
+	"no-require-imports":             "it forbids require(), which is how a .cjs file imports",
+}
+
+// typeScriptAlone says whether the rule of this key is one of typeScriptOnly.
+func typeScriptAlone(key string) bool {
+	name, ok := strings.CutPrefix(key, scopeMark+"typescript-eslint/")
+	_, named := typeScriptOnly[name]
+	return ok && named
+}
+
 // needsTypes says whether the rule of this key reads type information. A typescript-eslint rule the data file does not
 // know counts as one that does.
 func needsTypes(key string) (bool, error) {
