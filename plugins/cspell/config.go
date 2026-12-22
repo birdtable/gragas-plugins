@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -26,18 +27,69 @@ type settings struct {
 
 // optionKeys are the settings of the spelling check an entry carries as its options, and the preset writes.
 var optionKeys = []string{
-	"allowCompoundWords", "caseSensitive", "dictionaries", "flagWords", "ignorePaths", "ignoreRegExpList",
-	"ignoreWords", "minWordLength", "words",
+	"allowCompoundWords", "caseSensitive", "dictionaries", "dictionaryDefinitions", "enableFiletypes",
+	"enabledFileTypes", "enabledLanguageIds", "files", "flagWords", "globRoot", "ignorePaths", "ignoreRandomStrings",
+	"ignoreRegExpList", "ignoreWords", "includeRegExpList", "languageId", "loadDefaultConfiguration",
+	"maxDuplicateProblems", "maxFileSize", "maxNumberOfProblems", "minRandomLength", "minWordLength",
+	"noSuggestDictionaries", "patterns", "softWordBreakDefinitions", "softWordBreaks", "substitutionDefinitions",
+	"substitutions", "unknownWords", "useIntlWordSegmentation", "userWords", "vfs", "words",
+}
+
+// The plugin reads a config by an allowlist of the keys of cspell 10.4.0. A key is carried in the entry (language as
+// its value, enabled as whether it is on, optionKeys as its options), is "import", or is one of neutralKeys, or is
+// refused: refusedKeys say why, and a key in none of the lists, one a later cspell adds among them, is refused by
+// name. A refused key that is null or false is not set.
+
+// neutralKeys are the keys that cannot make the check pass a word it would report, and why each cannot.
+var neutralKeys = map[string]string{
+	"$schema":              "it is for editors",
+	"cache":                "the run uses no cache",
+	"description":          "it is a note",
+	"enableGlobDot":        "the run names each file",
+	"engines":              "it states versions",
+	"gitignoreRoot":        "the run reads no .gitignore",
+	"id":                   "it is a label",
+	"name":                 "it is a label",
+	"noConfigSearch":       "the run searches for no config",
+	"numSuggestions":       "it only shapes suggestions",
+	"readonly":             "it guards the config file",
+	"showStatus":           "it only styles the output",
+	"spellCheckDelayMs":    "it is for editors",
+	"suggestWords":         "it only shapes suggestions",
+	"suggestionNumChanges": "it only shapes suggestions",
+	"suggestionsTimeout":   "it only shapes suggestions",
+	"useGitignore":         "the run reads no .gitignore",
+	"validateDirectives":   "it can only report more",
+	"version":              "it states the config's format",
 }
 
 // refusedKeys are the keys the plugin does not serve, and why.
-var refusedKeys = [...]struct{ key, why string }{
-	{"reporters", "a reporter is code, and it replaces the JSON report the plugin reads"},
-	{"usePnP", "it loads a .pnp.cjs file, which is code"},
-	{"pnpFiles", "it names files that are loaded as code"},
-	{"overrides", "it changes the settings file by file, and the plugin reads one setting for every file"},
-	{"languageSettings", "it changes the settings by file type, and the plugin reads one setting for every file"},
-	{"failFast", "it stops at the first file with a finding, so the run would not report the rest"},
+var refusedKeys = map[string]string{
+	"failFast":         "it stops at the first file with a finding, so the run would not report the rest",
+	"features":         "it switches parts of cspell that the plugin does not know",
+	"languageSettings": "it changes the settings by file type, and the plugin reads one setting for every file",
+	"overrides":        "it changes the settings file by file, and the plugin reads one setting for every file",
+	"pnpFiles":         "it names files that are loaded as code",
+	"reporters":        "a reporter is code, and it replaces the JSON report the plugin reads",
+	"usePnP":           "it loads a .pnp.cjs file, which is code",
+}
+
+// namesURL is whether anything in v names a web address, which cspell would fetch.
+func namesURL(v any) bool {
+	switch v := v.(type) {
+	case string:
+		s := strings.ToLower(strings.TrimSpace(v))
+		return strings.HasPrefix(s, "http:") || strings.HasPrefix(s, "https:")
+	case []any:
+		return slices.ContainsFunc(v, namesURL)
+	case map[string]any:
+		for _, x := range v {
+			if namesURL(x) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // parsed is one config file: its keys and the project files it imports.
@@ -141,10 +193,19 @@ func parseConfig(c wire.Config, i int) (parsed, error) {
 		return p, plugin.Refusedf(data, "the config does not parse as a mapping: %v", err)
 	}
 	p.keys = keys
-	for _, r := range refusedKeys {
-		if v, set := keys[r.key]; set && v != nil && v != false {
-			return p, plugin.Refusedf(data, "%s is set, and %s", r.key, r.why)
+	for _, k := range slices.Sorted(maps.Keys(keys)) {
+		if why, refused := refusedKeys[k]; refused {
+			if v := keys[k]; v != nil && v != false {
+				return p, plugin.Refusedf(data, "%s is set, and %s", k, why)
+			}
+			continue
 		}
+		if _, neutral := neutralKeys[k]; !neutral && k != entryKey && k != "enabled" && k != "import" && !slices.Contains(optionKeys, k) {
+			return p, plugin.Refusedf(data, "%s is no key the plugin knows, so it cannot tell what it does to the check", k)
+		}
+	}
+	if namesURL(keys["dictionaryDefinitions"]) || namesURL(keys["vfs"]) {
+		return p, plugin.Refusedf(data, "a dictionary names a web address, and the run reaches no network")
 	}
 	var imports []any
 	switch v := keys["import"].(type) {
