@@ -109,7 +109,7 @@ func cases() []kase {
 		{"12-findings", "findings", found(ran(0, "[]\n", ""))},
 		{"13-findings", "findings", found(ran(1, broken, ""))},
 		{"14-findings", "findings", found(ran(1, "", "Failed to find files for provided patterns\n"))},
-		{"15-preset", "preset", preset(entry("require-timeout-settings", false), entry("require-table-schema", false), entry("prefer-robust-stmts", true))},
+		{"15-preset", "preset", preset(entry("require-lock-timeout", false), entry("require-statement-timeout", false), entry("require-table-schema", false), entry("prefer-robust-stmts", true))},
 		{"16-preset", "preset", preset(entry("nope", false))},
 		{"17-plan", "plan", pl(wire.ForConfig, one("pg_version = \"11\"\n"))},
 		{"18-plan", "plan", pl(wire.ForConfig, one("assume_in_transaction = true\n"))},
@@ -300,11 +300,22 @@ func TestEntries(t *testing.T) {
 	}
 }
 
+// TestPresetRefusesTheAlias holds that a preset names rules that are entries: the alias would read back as its two
+// rules, so the entries of the preset would never be the ones asked for.
+func TestPresetRefusesTheAlias(t *testing.T) {
+	for _, off := range []bool{false, true} {
+		_, err := Squawk{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{{Key: alias, Off: off, Severity: wire.SeverityError}}})
+		if err == nil || !strings.Contains(err.Error(), "require-lock-timeout and require-statement-timeout") {
+			t.Errorf("off %v: %v, want a refusal that names the two rules", off, err)
+		}
+	}
+}
+
 // TestReadBack holds that the config the preset writes turns on the rules its entries turn on, and no other but
 // syntax-error and unused-ignore, which no config sets.
 func TestReadBack(t *testing.T) {
 	resp, err := Squawk{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{
-		{Key: alias, Severity: wire.SeverityError}, {Key: "require-table-schema", Severity: wire.SeverityError}, {Key: "prefer-robust-stmts", Off: true}}})
+		{Key: "require-lock-timeout", Severity: wire.SeverityError}, {Key: "require-statement-timeout", Severity: wire.SeverityError}, {Key: "require-table-schema", Severity: wire.SeverityError}, {Key: "prefer-robust-stmts", Off: true}}})
 	if err != nil {
 		t.Fatal(err)
 	}

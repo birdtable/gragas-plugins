@@ -245,23 +245,22 @@ func (Squawk) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 			return wire.PresetResponse{}, plugin.Refusedf(at, "a squawk rule is on or off, and the plugin writes no value or option of %s", e.Key)
 		case (name == syntaxError || name == unusedIgnore) && !e.Off:
 			continue
+		case name == alias:
+			// The config would read back as the two rules, never as this entry.
+			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "%q is a name for %s, and no finding carries it: name those rules", e.Key, strings.Join(aliased, " and "))
 		case !known(name):
 			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "%q is no rule of squawk 2.75.0 that a config can set", e.Key)
 		}
-		for _, r := range expand(name) {
-			if e.Off {
-				excluded = append(excluded, r)
-			} else if slices.Contains(optInRules, r) {
-				included = append(included, r)
-			}
+		if e.Off {
+			excluded = append(excluded, name)
+		} else if slices.Contains(optInRules, name) {
+			included = append(included, name)
 		}
 	}
 	on := map[string]bool{}
 	for _, e := range req.Entries {
 		if !e.Off {
-			for _, r := range expand(canonical(e.Key)) {
-				on[r] = true
-			}
+			on[canonical(e.Key)] = true
 		}
 	}
 	for _, r := range defaultRules {

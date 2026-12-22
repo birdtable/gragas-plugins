@@ -8,7 +8,16 @@
     "inputs": [],
     "entries": [
       {
-        "key": "require-timeout-settings",
+        "key": "require-lock-timeout",
+        "target": "migration",
+        "severity": "error",
+        "trial": false,
+        "rules": [
+          "r"
+        ]
+      },
+      {
+        "key": "require-statement-timeout",
         "target": "migration",
         "severity": "error",
         "trial": false,
