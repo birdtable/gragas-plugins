@@ -34,7 +34,7 @@ func (e Eslint) printSteps(req wire.PlanRequest) (wire.PlanResponse, error) {
 }
 
 // Entries is the declarative read of the printed rules, with the one setting the preset writes outside them. Where the
-// plan's two prints are both in have they are merged: a rule that needs types is read from the TypeScript print alone,
+// plan's two prints are both in have they are merged: a rule of TypeScript files alone is read from the TypeScript print,
 // and of any other rule the weaker of the two, so that a rule off or lower for one of the files is not hidden.
 func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	var runs []int
@@ -86,7 +86,8 @@ func strength(e wire.Entry) int {
 	}
 }
 
-// merged is the entries of the JavaScript print and of the TypeScript print as one list, sorted by key.
+// merged is the entries of the JavaScript print and of the TypeScript print as one list, sorted by key. A rule the
+// preset writes for TypeScript files alone is read from the TypeScript print alone.
 func merged(js, ts wire.EntriesResponse) (wire.EntriesResponse, error) {
 	byKey := map[string]wire.Entry{}
 	for _, e := range js.Entries {
@@ -94,7 +95,7 @@ func merged(js, ts wire.EntriesResponse) (wire.EntriesResponse, error) {
 		if err != nil {
 			return js, err
 		}
-		if !typed {
+		if !typed && !typeScriptAlone(e.Key) {
 			byKey[e.Key] = e
 		}
 	}
