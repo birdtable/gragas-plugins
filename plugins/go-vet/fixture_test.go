@@ -16,11 +16,12 @@ import (
 // the report over good.go is a clean run.
 func TestFixtureAnalyzersFlagTheBadExampleAndPassTheGoodOne(t *testing.T) {
 	bad := "# example.test/analyzers/vetlint/example\n{\"example.test/analyzers/vetlint/example\": {\"vetlint\": [{\"posn\": \"/scratch/vetlint/example/bad.go:5:15\", \"message\": \"call of bad\"}]}}\n"
-	resp, err := GoVet{}.Findings(wire.FindingsRequest{Gathered: wire.Gathered{Scratch: "/scratch", Config: []wire.Config{}, Have: []wire.Result{ran(0, "", bad)}}, Fixtures: []string{"vetlint/example/bad.go", "vetlint/example/good.go"}})
+	resp, err := GoVet{}.Findings(wire.FindingsRequest{Gathered: wire.Gathered{Scratch: "/scratch", Config: []wire.Config{}, Have: []wire.Result{ran(0, `{"Dir": "/scratch/vetlint/example", "GoFiles": ["bad.go", "good.go"]}`, ""), vetted(ran(0, "", bad))}}, Fixtures: []string{"vetlint/example/bad.go", "vetlint/example/good.go"}})
 	if err != nil || !resp.Ran || len(resp.Findings) != 1 || resp.Findings[0].Path != "vetlint/example/bad.go" || resp.Findings[0].Line != 5 {
 		t.Fatalf("bad example: %+v, %v", resp, err)
 	}
-	if got := findings(ran(0, "", "")); !got.Ran || len(got.Findings) != 0 {
+	list := ran(0, `{"Dir": "/scratch/vetlint/example", "GoFiles": ["bad.go", "good.go"]}`, "")
+	if got := findingsOver(list, ran(0, "", clean), "vetlint/example/good.go"); !got.Ran || len(got.Findings) != 0 {
 		t.Fatalf("good example: %+v", got)
 	}
 }
@@ -28,11 +29,11 @@ func TestFixtureAnalyzersFlagTheBadExampleAndPassTheGoodOne(t *testing.T) {
 // TestFixtureExamplesAreWhatTheReportsSay holds the recorded line to the file: line 5 of bad.go calls bad(), and good.go
 // never does.
 func TestFixtureExamplesAreWhatTheReportsSay(t *testing.T) {
-	bad := read1(t, "3.0.0/testdata/analyzers/vetlint/example/bad.go")
+	bad := read1(t, "3.0.1/testdata/analyzers/vetlint/example/bad.go")
 	if l := strings.Split(bad, "\n"); len(l) < 5 || !strings.Contains(l[4], "bad()") {
 		t.Errorf("bad.go line 5 is not the call of bad()")
 	}
-	if strings.Contains(read1(t, "3.0.0/testdata/analyzers/vetlint/example/good.go"), "bad()") {
+	if strings.Contains(read1(t, "3.0.1/testdata/analyzers/vetlint/example/good.go"), "bad()") {
 		t.Errorf("good.go calls bad()")
 	}
 }

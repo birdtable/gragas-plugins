@@ -1,0 +1,25 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "3.31.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".vale.ini",
+        "data": {
+          "text": "[*.md]\nBasedOnStyles = Vale\nVale.Spelling = error ; a # b\n"
+        }
+      }
+    ],
+    "have": [],
+    "target": "prose",
+    "for": "run",
+    "round": 0,
+    "fixtures": [
+      "planted.md",
+      "clean.md"
+    ]
+  }
+}

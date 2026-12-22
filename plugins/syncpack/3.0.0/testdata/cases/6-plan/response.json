@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config \".syncpackrc\" is not one JSON object",
+    "path": "/config/0/data/text"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "rules.disabled_rules names ZZ-001, which is no rule of agnix 0.62.0",
+    "path": "/config/0/data"
+  }
+}

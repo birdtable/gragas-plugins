@@ -12,6 +12,8 @@
 # The run prints the JSON reporter's document alone on stdout. Each violation names its rule by /rule/name, with the
 # severity the rule gave it. The reporter exits 0 with or without violations (recorded at 18.9.0); a config it
 # refuses exits 1 and prints nothing on stdout, which is not a run.
+# A violation is on the module it is from. The report lists every module it cruised under /modules, and findings.go
+# holds each fixture to that list.
 format: 3
 tool: dependency-cruiser
 version: 2.0.0
@@ -43,6 +45,7 @@ run:
     fields:
       key: /rule/name
       severity: /rule/severity
+      path: /from
 version_argv: [--version]
 # A forbidden rule's severity is one of error, warn, info and ignore
 # (github.com/sverweij/dependency-cruiser/blob/main/doc/rules-reference.md#severity); a rule that names none is a warn.

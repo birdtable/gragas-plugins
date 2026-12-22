@@ -1,0 +1,22 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "0.62.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".agnix.toml",
+        "data": {
+          "text": "severity = \"Warning\"\n\n[rules]\ncursor = false\ndisabled_rules = [\"AS-004\"]\n\n[rules.severity]\n\"AS-020\" = \"Error\"\n"
+        }
+      }
+    ],
+    "have": [],
+    "target": "prose",
+    "for": "config",
+    "round": 0,
+    "fixtures": []
+  }
+}

@@ -253,7 +253,11 @@ func lay(root, work, bundle string, p plan, tool string) error {
 func project(work, bundle string, p plan, tool string) error {
 	from := filepath.Join(bundle, "testdata", "record")
 	for _, f := range p.Inputs {
-		b, err := os.ReadFile(filepath.Join(from, filepath.FromSlash(f)))
+		src := filepath.Join(from, filepath.FromSlash(f))
+		b, err := os.ReadFile(src)
+		if errors.Is(err, fs.ErrNotExist) {
+			b, err = os.ReadFile(src + planted)
+		}
 		if err != nil {
 			return err
 		}

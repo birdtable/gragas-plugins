@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the fixture \"https://example.com/a.md\" is not a plain relative path inside the project",
+    "path": "/body/fixtures/0"
+  }
+}

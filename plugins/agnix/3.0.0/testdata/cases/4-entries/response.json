@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "exclude is set, and it takes files out of the check",
+    "path": "/config/0/data"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "MD024",
+        "message": "Multiple headings with the same content",
+        "path": "planted.md",
+        "line": 3,
+        "severity": "error",
+        "url": "https://github.com/DavidAnson/markdownlint/blob/v0.42.0/doc/md024.md"
+      },
+      {
+        "key": "MD025",
+        "message": "Multiple top-level headings in the same document",
+        "path": "planted.md",
+        "line": 3,
+        "severity": "error",
+        "url": "https://github.com/DavidAnson/markdownlint/blob/v0.42.0/doc/md025.md"
+      },
+      {
+        "key": "MD040",
+        "message": "Fenced code blocks should have a language specified",
+        "path": "planted.md",
+        "line": 5,
+        "severity": "error",
+        "url": "https://github.com/DavidAnson/markdownlint/blob/v0.42.0/doc/md040.md"
+      },
+      {
+        "key": "MD051",
+        "message": "Link fragments should be valid",
+        "path": "planted.md",
+        "line": 11,
+        "column": 23,
+        "severity": "error",
+        "url": "https://github.com/DavidAnson/markdownlint/blob/v0.42.0/doc/md051.md"
+      }
+    ]
+  }
+}
