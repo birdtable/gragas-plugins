@@ -1,0 +1,28 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "agnix",
+        "argv": [
+          "--config",
+          "gragas.agnix.toml",
+          "--format",
+          "json",
+          "planted/SKILL.md",
+          "clean/SKILL.md"
+        ],
+        "place": [
+          {
+            "path": "gragas.agnix.toml",
+            "data": {
+              "text": ""
+            }
+          }
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

@@ -143,6 +143,9 @@ func record(dir, plugin, out string) error {
 	if err != nil {
 		return err
 	}
+	if err := refuseHeld(filepath.Join(root, filepath.FromSlash(p.Bundle), "testdata", "recordings")); err != nil {
+		return err
+	}
 	tmp, err := os.MkdirTemp("", "plugin-record-")
 	if err != nil {
 		return err
@@ -197,7 +200,7 @@ func record(dir, plugin, out string) error {
 	if _, err := run(work, env, gragas, "plugin", "approve", ref, "--digest", digest[1], "--apply"); err != nil {
 		return err
 	}
-	for _, c := range p.Calls.Calls {
+	err = recordCalls(filepath.Join(bundle, "testdata", "recordings"), p.Calls.Calls, func(c call) error {
 		args := []string{"plugin", "record", bundle, "--op", c.Op}
 		if c.Case > 0 {
 			args = append(args, "--case", strconv.Itoa(c.Case))
@@ -208,9 +211,11 @@ func record(dir, plugin, out string) error {
 		for _, f := range c.Fixtures {
 			args = append(args, "--fixture", f)
 		}
-		if _, err := run(work, env, gragas, append(args, "--apply")...); err != nil {
-			return err
-		}
+		_, err := run(work, env, gragas, append(args, "--apply")...)
+		return err
+	})
+	if err != nil {
+		return err
 	}
 	// The plugin's tests run the real tool from .tools/bin, so its row is placed there first.
 	if p.Pin.Row {

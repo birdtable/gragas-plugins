@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "oasdiff did not load the config: oasdiff exited 104 and printed no report: Error: x",
+    "path": "/have"
+  }
+}

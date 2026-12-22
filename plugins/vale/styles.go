@@ -61,10 +61,14 @@ func styleRules(files map[string]wire.File, styles, style string) (map[string]st
 	for _, p := range slices.Sorted(maps.Keys(files)) {
 		rest, ok := strings.CutPrefix(p, dir)
 		ext := path.Ext(p)
-		if !ok || (ext != ".yml" && ext != ".yaml") || strings.HasSuffix(p, ".test"+ext) || rest[0] == '.' || rest[0] == '_' {
+		if !ok || (ext != ".yml" && ext != ".yaml") || strings.HasSuffix(p, ".test"+ext) {
 			continue
 		}
+		// A dot or an underscore leaves out a folder alone: a file of that name is a rule like any other.
 		if strings.Contains(rest, "/") {
+			if rest[0] == '.' || rest[0] == '_' {
+				continue
+			}
 			return nil, plugin.Refusedf("/have", "%s is in a folder below its style: the plugin keys a rule as Style.Rule", p)
 		}
 		key := style + "." + strings.TrimSuffix(rest, ext)
@@ -127,6 +131,9 @@ func unread(s settings, files map[string]wire.File) error {
 	if len(s.vocab) > 0 && s.styles == "" {
 		return plugin.Refusedf("/config/0/data", "a vocabulary is named and no StylesPath says where it is")
 	}
+	if err := spelled(s, files); err != nil {
+		return err
+	}
 	for _, p := range slices.Sorted(maps.Keys(files)) {
 		if rest, ok := strings.CutPrefix(p, path.Join(s.styles, ".vale-config")+"/"); ok && !strings.Contains(rest, "/") {
 			return plugin.Refusedf("/have", "%s is a package's config, which Vale merges into the project's, and the plugin does not read it", p)
@@ -136,6 +143,47 @@ func unread(s settings, files map[string]wire.File) error {
 			if ok && (strings.Contains(rest, "/") || rest == "vocab.yml" || rest == "vocab.yaml") {
 				return plugin.Refusedf("/have", "%s is a word list Vale reads and the plugin does not", p)
 			}
+		}
+	}
+	return nil
+}
+
+// spelled holds the names below StylesPath to one answer on every disk, one that folds case among them: a named
+// vocabulary has a file read at its exact name, no folder or word list of it differs by case alone, and no folder has
+// the name of Vale's own style.
+func spelled(s settings, files map[string]wire.File) error {
+	if s.styles == "" {
+		return nil
+	}
+	vocabularies := path.Join(s.styles, "config", "vocabularies") + "/"
+	read := map[string]bool{}
+	for _, p := range slices.Sorted(maps.Keys(files)) {
+		if rest, ok := strings.CutPrefix(p, vocabularies); ok {
+			folder, _, _ := strings.Cut(rest, "/")
+			for _, v := range s.vocab {
+				if folder != v && strings.EqualFold(folder, v) {
+					return plugin.Refusedf("/have", "%s is in a folder that differs by case alone from the vocabulary %s", p, v)
+				}
+			}
+			name := path.Base(rest)
+			for _, v := range s.vocab {
+				for _, list := range []string{"accept.txt", "reject.txt"} {
+					if rest == v+"/"+name && name != list && strings.EqualFold(name, list) {
+						return plugin.Refusedf("/have", "%s differs by case alone from %s, the name Vale reads", p, list)
+					}
+				}
+			}
+			read[folder] = true
+		}
+		if rest, ok := strings.CutPrefix(p, s.styles+"/"); ok {
+			if folder, _, below := strings.Cut(rest, "/"); below && strings.EqualFold(folder, builtin) {
+				return plugin.Refusedf("/have", "%s is in a folder with the name of Vale's own style", p)
+			}
+		}
+	}
+	for _, v := range s.vocab {
+		if !read[v] {
+			return plugin.Refusedf("/config/0/data", "the vocabulary %s is named and no file of it was read below %s", v, vocabularies)
 		}
 	}
 	return nil
