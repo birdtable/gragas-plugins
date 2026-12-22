@@ -3,7 +3,9 @@
 The knip plugin, for knip 6.44.1 up to 7. knip cannot extend a config, so the plugin places `knip.json` and the setting
 is `knip --config <the placed file>`. The preset is strict JSON with no mark comment, and the project's own
 `project.json` is merged into it (objects key by key, the project winning, a list the project writes its own whole). A
-note names each rule of the preset the project's file weakens or excludes.
+note names each rule of the preset the project's file weakens, excludes or leaves out of its `include` list. A preset
+that would turn on a type knip cannot then report is refused: `devDependencies` or `optionalPeerDependencies` while
+`dependencies` is off, and `subpaths` before 6.45.0.
 
 An entry is one of knip's issue types, ranked `error` or `warn` by knip's `rules`. `nsExports`, `nsTypes` and `cycles`
 are off unless `include` names them. `subpaths` is in 6.45.0 and later.

@@ -124,6 +124,9 @@ func cases() []kase {
 		{"merge-none", "merge", merge(shipped, nil)},
 		{"merge-weakened", "merge", merge(shipped, file(`{"rules":{"exports":"off","types":"error"},"exclude":["files"]}`))},
 		{"merge-refused", "merge", merge(shipped, file(`{"rules":`))},
+		{"preset-cycles-subpaths", "preset", pr(entry("cycles", wire.SeverityError), entry("subpaths", wire.SeverityError))},
+		{"preset-refused-dev-without-dependencies", "preset", pr(wire.PresetEntry{Key: "dependencies", Target: "source", Off: true, Rules: []string{"code.deadcode.1"}}, entry("devDependencies", wire.SeverityError))},
+		{"merge-include", "merge", merge(shipped, file(`{"include":["files"]}`))},
 	}
 }
 

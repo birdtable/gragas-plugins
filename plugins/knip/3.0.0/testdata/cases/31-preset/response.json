@@ -3,7 +3,7 @@
     "files": [
       {
         "path": "knip.json",
-        "text": "{\n  \"include\": [\n    \"binaries\",\n    \"catalog\",\n    \"catalogReferences\",\n    \"cycles\",\n    \"dependencies\",\n    \"devDependencies\",\n    \"duplicates\",\n    \"enumMembers\",\n    \"exports\",\n    \"files\",\n    \"namespaceMembers\",\n    \"nsExports\",\n    \"optionalPeerDependencies\",\n    \"types\",\n    \"unlisted\",\n    \"unresolved\"\n  ],\n  \"rules\": {\n    \"cycles\": \"error\",\n    \"nsExports\": \"warn\"\n  }\n}\n"
+        "text": "{\n  \"include\": [\n    \"binaries\",\n    \"catalog\",\n    \"catalogReferences\",\n    \"cycles\",\n    \"dependencies\",\n    \"devDependencies\",\n    \"duplicates\",\n    \"enumMembers\",\n    \"exports\",\n    \"files\",\n    \"namespaceMembers\",\n    \"nsExports\",\n    \"optionalPeerDependencies\",\n    \"subpaths\",\n    \"types\",\n    \"unlisted\",\n    \"unresolved\"\n  ],\n  \"rules\": {\n    \"cycles\": \"error\",\n    \"nsExports\": \"warn\"\n  }\n}\n"
       }
     ]
   }
