@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config does not parse as TOML, so lychee would not load it: toml: array is incomplete",
+    "path": "/config/0/data"
+  }
+}

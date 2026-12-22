@@ -1,0 +1,20 @@
+# lychee
+
+The lychee plugin is written on the SDK's `plugin` package, for the `source` and `prose` targets. **A run stays off the
+network** unless a config says `offline = false`: the run adds `--offline`, and an online run needs the network.
+
+lychee prints no effective config, so the plugin reads the project's TOML config itself (`lychee.toml`, or a name
+that holds `lychee` and ends in `.toml`), laid over the preset when both are there. It reads keys by an
+allowlist: a key is carried in the entry, or is listed in `config.go` with why it cannot weaken the check, or is
+refused, and so is a key the plugin does not know. The refused ones are `preprocess`, `output`, `files_from`,
+`cookie_jar`, `exclude_file`, `archive`, `suggest`, `dump`, `dump_inputs` and `generate`. A config of this tool can run a command (`preprocess`), so the manifest says
+`config_loads_code`.
+
+lychee has no id for a check, so there is one entry, `offline`, whose value is the run's mode (`true` or `false`)
+and whose options are the settings that shape the check. A finding is one link that failed or timed out, keyed
+`offline`. lychee has no inline ignore comment, so the manifest names none: an exception is an `exclude` in the
+config. The preset op writes `shared.lychee.toml`, which `--config {file}` hands the tool.
+
+lychee is one binary, which a project places at `.tools/bin/lychee`: the manifest has no install command. A file
+named in `.lycheeignore` is read by lychee itself and is not listed in the entry. The recording is the config round
+of lychee 0.24.2 over no file, in the layout `gragas plugin record` writes, with its duration set to zero.

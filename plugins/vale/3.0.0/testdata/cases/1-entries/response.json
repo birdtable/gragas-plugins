@@ -1,0 +1,35 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "House.Hedge",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "House.Must",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "House.Weasel",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "Vale.Repetition",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "Vale.Spelling",
+        "on": false
+      },
+      {
+        "key": "Vale.Terms",
+        "on": true,
+        "severity": "error"
+      }
+    ]
+  }
+}

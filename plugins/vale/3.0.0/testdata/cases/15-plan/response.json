@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "line 4: Vale.Spelling is set twice",
+    "path": "/config/0/data"
+  }
+}

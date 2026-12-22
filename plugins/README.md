@@ -42,6 +42,11 @@ Each manifest answers how its tool is wired in, and `answers_test.go` of each pl
 | golangci-lint | no | places `golangci.yml`; the setting is `golangci-lint run --config <the placed file>` |
 | ast-grep | no | the install line and the suppression comment only (see below) |
 | gitleaks | no | the install line and the suppression comment only (see below) |
+| markdownlint | no | places `shared.markdownlint.jsonc`; the setting is `--config <the placed file>`; a project's config may name it by `extends` |
+| cspell | no | places `shared.cspell.jsonc`; the setting is `--config <the placed file>`; a project's config may name it by `import` |
+| lychee | no | places `shared.lychee.toml`; the setting is `--config <the placed file>`; no install command and no suppression comment |
+| vale | no | places `shared.vale.ini`; the setting is `--config <the placed file>`; no install command and no suppression comment |
+| agnix | no | places `shared.agnix.toml`; the setting is `--config <the placed file>`; the suppression comment is `agnix-disable-next-line`; no install command |
 
 The npm locator is the manifest's `locate` (`package.json`, `/name`, `/version`), which gragas reads: the one place the
 npm knowledge lives, so a plugin holds no code for it.

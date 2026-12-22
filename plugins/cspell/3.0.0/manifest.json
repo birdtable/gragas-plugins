@@ -1,0 +1,43 @@
+{
+  "contract": 3,
+  "needs": ["off-entries"],
+  "kind": "tool",
+  "name": "cspell",
+  "version": "3.0.0",
+  "tool": "cspell",
+  "tool_versions": ">=10.4.0 <11.0.0",
+  "targets": ["source", "prose"],
+  "provides": ["plan", "entries", "findings", "preset"],
+  "delivery": "place",
+  "extends": false,
+  "warning": false,
+  "config_loads_code": true,
+  "code_configs": ["package.json", ".cspell.json", "cspell.json", ".cSpell.json", "cSpell.json", ".cspell.jsonc", "cspell.jsonc", ".cspell.config.json", ".cspell.config.jsonc", ".cspell.config.yaml", ".cspell.config.yml", ".cspell.config.mjs", ".cspell.config.cjs", ".cspell.config.js", ".cspell.config.toml", ".cspell.config.mts", ".cspell.config.ts", ".cspell.config.cts", "cspell.config.json", "cspell.config.jsonc", "cspell.config.yaml", "cspell.config.yml", "cspell.config.mjs", "cspell.config.cjs", "cspell.config.js", "cspell.config.toml", "cspell.config.mts", "cspell.config.ts", "cspell.config.cts", ".cspell.yaml", ".cspell.yml", "cspell.yaml", "cspell.yml", ".pnp.cjs", ".pnp.js"],
+  "preset": {"path": "shared.cspell.jsonc", "inputs": [], "mark": true},
+  "place": ["shared.cspell.jsonc"],
+  "setting": {"file": "shared.cspell.jsonc", "argv": ["--config", "{file}"]},
+  "wiring": {
+    "install": [
+      "npm",
+      "install",
+      "--save-dev",
+      "--save-exact",
+      "cspell@10.4.0",
+      "@cspell/cspell-json-reporter@10.4.0"
+    ]
+  },
+  "resolve_from": "node_modules",
+  "locate": {"manifest": "package.json", "name": "/name", "version": "/version"},
+  "programs": [
+    {
+      "id": "cspell",
+      "versions": ">=10.4.0 <11.0.0",
+      "version_argv": ["--version"],
+      "manifest": "node_modules/cspell/package.json",
+      "script_at": "/bin/cspell",
+      "interpreter": "node"
+    }
+  ],
+  "waive": {"comment": "<!-- cspell:disable-next-line --> <!-- gragas waiver {waiver} -->"},
+  "wasm": "sha256:3463023391e94e465834e69dd912b6389cd817ba4fa6f922f2e5af4c2fad8bcd"
+}

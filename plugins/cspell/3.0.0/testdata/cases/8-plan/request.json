@@ -1,0 +1,21 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "10.4.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": "cspell.json",
+        "data": {
+          "text": "{\"import\":[\"some-package\"]}"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}

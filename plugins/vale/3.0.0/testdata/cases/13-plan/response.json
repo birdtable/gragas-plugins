@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "line 1: [docs/*] is no section the plugin takes: it takes one of [*], [*.md] and [*.{md,markdown}]",
+    "path": "/config/0/data"
+  }
+}

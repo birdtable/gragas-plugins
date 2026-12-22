@@ -1,0 +1,22 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "preset",
+  "body": {
+    "tool_version": "3.31.0",
+    "scratch": "/scratch",
+    "entries": [
+      {
+        "key": "Vale.Spelling",
+        "target": "prose",
+        "trial": true,
+        "rules": [
+          "docs.voice.1"
+        ],
+        "severity": "error"
+      }
+    ],
+    "inputs": [],
+    "mark": "Made by a test."
+  }
+}

@@ -1,0 +1,3821 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "AGM-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AGM-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AGM-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AGM-007",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AGM-008",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AGM-009",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AGY-AG-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AGY-AG-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AGY-CFG-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AGY-CFG-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AGY-CFG-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AGY-CFG-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AGY-CFG-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AGY-HK-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AGY-HK-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AGY-KB-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AGY-MCP-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AGY-MCP-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AGY-PL-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AGY-PL-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AGY-RL-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AGY-RL-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AGY-RL-003",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AGY-RL-004",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AMP-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AMP-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AMP-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AMP-004",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AMP-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AMP-006",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AMP-007",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AMP-008",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AMP-010",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AMP-SK-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AMP-SK-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AMP-SK-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AS-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AS-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AS-003",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AS-004",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AS-005",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AS-006",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AS-008",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AS-009",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AS-011",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AS-012",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AS-013",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AS-015",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AS-016",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AS-017",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "AS-020",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AS-021",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AS-022",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AS-023",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AS-024",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AS-025",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AS-026",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "AS-027",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-AG-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-AG-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-AG-003",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-AG-004",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-AG-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-AG-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-AG-007",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-AG-008",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-AG-009",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-AG-010",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-AG-011",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-AG-012",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-AG-014",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-AG-015",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-AG-017",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-AG-019",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-AG-020",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-AG-021",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-AG-022",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-AG-023",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-AG-024",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-HK-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-HK-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-HK-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-HK-005",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-HK-006",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-HK-007",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-HK-008",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-HK-009",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-HK-010",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-HK-011",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-HK-012",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-HK-013",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-HK-014",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-HK-015",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-HK-016",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-HK-018",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-HK-020",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-HK-021",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-HK-022",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-HK-023",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-HK-024",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-HK-025",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-HK-026",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-HK-027",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-HK-028",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-HK-029",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-HK-030",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-HK-031",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-HK-032",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-HK-033",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-HK-034",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-HK-035",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-MCP-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-MCP-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-MCP-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-MCP-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-MCP-005",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-MEM-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-MEM-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-MEM-003",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-MEM-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-MEM-010",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-MEM-011",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-MEM-012",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-MEM-014",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-MEM-015",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-MEM-016",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-MEM-017",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-MEM-018",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-MEM-019",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-MEM-020",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-MEM-021",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-MP-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-MP-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-MP-003",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-MP-004",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-MP-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-OS-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-OS-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-OS-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-OS-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-OS-006",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-OS-007",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-PL-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-PL-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-PL-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-PL-004",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-PL-005",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-PL-006",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-PL-007",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-PL-008",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-PL-009",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-PL-010",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-PL-011",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-PL-012",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-PL-013",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-PL-014",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-PL-015",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-PL-016",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-PL-017",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-PL-018",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-PL-019",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-PL-020",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-PL-021",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-PL-022",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-PL-023",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-SET-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-SET-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-007",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-008",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-009",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-010",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-011",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-012",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-013",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-016",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-SET-017",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-018",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-019",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-020",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-022",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-023",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-025",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-026",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-027",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-028",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-029",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-030",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-SET-031",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-033",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-034",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-035",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-SET-036",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-037",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-038",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-039",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SET-040",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SK-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-SK-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-SK-004",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-SK-005",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-SK-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SK-007",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SK-008",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-SK-010",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-SK-013",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SK-014",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-SK-015",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-SK-016",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SK-017",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SK-018",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SK-019",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SK-020",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SK-021",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SK-022",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CC-SK-023",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SK-024",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SK-025",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SK-027",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SK-028",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SK-030",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SK-031",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SK-032",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SK-033",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CC-SK-034",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-000",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-005",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-006",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-AG-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-AG-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-AG-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-AG-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-AG-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-AG-008",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-AG-009",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-AG-010",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-APP-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-APP-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-APP-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-CFG-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-CFG-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-CFG-003",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-CFG-004",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-CFG-005",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-CFG-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-CFG-007",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-CFG-008",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-CFG-009",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-CFG-010",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-CFG-011",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-CFG-012",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-CFG-014",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-CFG-015",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-CFG-016",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-CFG-017",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-CFG-018",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-CFG-019",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-CFG-020",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-CFG-021",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-CFG-022",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-CFG-023",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-CFG-024",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-CFG-025",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-CFG-026",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-CFG-027",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-CFG-028",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-CFG-029",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-CFG-030",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-CFG-031",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-CFG-032",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-CFG-033",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-CFG-034",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-CFG-035",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-DEP-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-HK-000",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-HK-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-HK-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-HK-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-HK-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-HK-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-PL-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-PL-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-PL-003",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-PL-004",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-PL-005",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-PL-006",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-PL-007",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-PL-008",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-PL-009",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-PL-010",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-PL-011",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-PL-012",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-PL-013",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-PL-014",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-PL-015",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-PL-016",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-PL-017",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-PL-018",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-PL-019",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-REQ-000",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-REQ-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-REQ-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-REQ-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-REQ-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-RL-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-RL-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-SUB-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CDX-SUB-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CDX-SUB-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CL-SK-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CL-SK-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CLN-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CLN-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CLN-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CLN-004",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CLN-005",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CLN-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CLN-009",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CLN-010",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CLN-011",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CLN-012",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CLN-013",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CLN-014",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CLN-015",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CLN-016",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "COP-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "COP-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "COP-003",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "COP-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "COP-005",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "COP-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "COP-007",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "COP-008",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "COP-009",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "COP-010",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "COP-011",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "COP-012",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "COP-013",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "COP-014",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "COP-015",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "COP-017",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "COP-018",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "COP-019",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "COP-020",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "COP-025",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "COP-027",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "COP-028",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "COP-029",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "COP-030",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "COP-031",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "COP-032",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "COP-033",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "COP-034",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "COP-035",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "COP-036",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "COP-037",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "COP-038",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "COP-039",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CP-SK-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CP-SK-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CR-SK-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CUR-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-003",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CUR-004",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CUR-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-007",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-008",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CUR-009",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-010",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CUR-011",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-012",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CUR-013",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CUR-014",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CUR-015",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-016",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CUR-017",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-018",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-019",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-020",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CUR-021",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-022",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CUR-023",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-024",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-025",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-026",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-027",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-028",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-029",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-030",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CUR-031",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-032",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-033",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-034",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-035",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-036",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-037",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CUR-039",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "CUR-040",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CX-SK-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CX-SK-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CX-SK-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "CX-SK-007",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-005",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GM-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-008",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GM-009",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GM-010",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-011",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-013",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-014",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GM-015",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-016",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-017",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-018",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-019",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-020",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-021",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-022",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-023",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-024",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-025",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-026",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-027",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GM-028",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-AG-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GM-AG-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GM-AG-003",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GM-AG-004",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GM-AG-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-AG-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-CMD-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GM-CMD-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GM-CMD-003",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GRK-AG-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GRK-AG-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GRK-AG-003",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GRK-AG-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GRK-CFG-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GRK-CFG-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GRK-CFG-003",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GRK-CFG-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GRK-CFG-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GRK-CFG-006",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GRK-HK-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GRK-HK-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GRK-HK-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GRK-MCP-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GRK-PL-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GRK-PL-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GRK-SBX-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GRK-SBX-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "GRK-SK-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "GRK-SK-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KIRO-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KIRO-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KIRO-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KIRO-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KIRO-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KIRO-006",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KIRO-007",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KIRO-008",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KIRO-009",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KIRO-010",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KIRO-011",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KIRO-015",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KIRO-016",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KIRO-017",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KIRO-018",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KIRO-026",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-AG-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-AG-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-AG-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-AG-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-AG-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-AG-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-AG-008",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-AG-009",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-AG-010",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-AG-011",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-AG-012",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-AG-013",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-AG-014",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-AG-015",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-AG-016",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-AG-017",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-AG-018",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-AG-019",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-AG-020",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-AG-021",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-AG-022",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-AG-023",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-AG-024",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-AG-025",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-AG-026",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-AG-027",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-AG-028",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-AG-029",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-AG-030",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-HK-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-HK-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-HK-003",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-HK-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-HK-005",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-HK-006",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-HK-009",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-HK-010",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-HK-011",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-HK-012",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-HK-013",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-HK-014",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-HK-015",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-HK-016",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-HK-017",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-HK-018",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-HK-019",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-HK-020",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-HK-021",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-HK-022",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-HK-023",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-HK-024",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-HK-025",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-HK-026",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-HK-027",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-HK-028",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-HK-029",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-HK-030",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-HK-031",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-HK-032",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-HK-033",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-IGN-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-MCP-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-MCP-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-MCP-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-MCP-004",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-MCP-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-MCP-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-MCP-007",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-MCP-008",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-MCP-009",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-MCP-010",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-MCP-011",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-MCP-012",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-MCP-013",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-MCP-014",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-MCP-015",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-PM-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-PM-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-PM-003",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-PM-004",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-PM-005",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-PM-006",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-PM-007",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-PM-008",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-PM-009",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-PM-010",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-PM-011",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-PM-012",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-PW-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-PW-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-PW-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-PW-004",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-PW-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-PW-007",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-PW-008",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-PW-009",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-PW-010",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-PW-011",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-PW-012",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-PW-013",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-PW-014",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-PW-015",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-PW-016",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-PW-017",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-PW-018",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-PW-019",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-SET-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-SET-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-SET-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-SET-004",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-SET-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-SET-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-SET-007",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-SET-008",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-SET-009",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-SET-010",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-SET-011",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-SET-012",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-SET-013",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-SK-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-SK-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-WF-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-WF-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-WF-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "KR-WF-004",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-WF-005",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-WF-006",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-WF-007",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-WF-008",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "KR-WF-009",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "MCP-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MCP-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MCP-003",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MCP-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "MCP-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "MCP-007",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MCP-008",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "MCP-009",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MCP-010",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MCP-011",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MCP-012",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "MCP-013",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "MCP-014",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MCP-015",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MCP-016",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MCP-017",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "MCP-018",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "MCP-019",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "MCP-020",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "MCP-021",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "MCP-022",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MCP-023",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MCP-024",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MCP-027",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "MCP-028",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "MCP-029",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "MCP-030",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "MCP-031",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "MCP-032",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "MCP-033",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-003",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-007",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-008",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-009",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-AG-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-AG-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-AG-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-AG-004",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-AG-005",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-AG-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-AG-007",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-AG-008",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-AG-009",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-AG-010",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-AG-011",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-AGM-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-AGM-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-CFG-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-CFG-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-CFG-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-CFG-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-CFG-006",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-CFG-007",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-CFG-008",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-CFG-009",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-CFG-010",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-CFG-011",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-CFG-012",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-CFG-013",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-CFG-014",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-CFG-015",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-CFG-017",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-CFG-018",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-CFG-019",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-CFG-020",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-CFG-021",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-CFG-022",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-CFG-023",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-CMD-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-CMD-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-CMD-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-DEP-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-DEP-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-DEP-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-DEP-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-DEP-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-DEP-007",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-DEP-008",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-DEP-009",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-LSP-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-LSP-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-PM-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-PM-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-PM-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-PM-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-PM-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-PM-007",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-POL-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-SK-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-SK-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-TOOL-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-TUI-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "OC-TUI-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "OC-TUI-003",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "PE-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "PE-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "PE-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "PE-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "PI-CFG-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "PI-CFG-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "PI-CFG-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "PI-KB-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "PI-MCP-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "PI-MCP-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "PI-MCP-003",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "PI-MCP-004",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "PI-MCP-005",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "PI-MDL-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "PI-MDL-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "PI-PKG-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "PI-PKG-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "PI-PR-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "PI-PR-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "PI-TH-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "PI-TH-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "REF-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "REF-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "REF-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "VER-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "WS-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "WS-002",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "WS-003",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "WS-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "WS-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "WS-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "WS-007",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "WS-008",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "WS-009",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "WS-010",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "WS-011",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "WS-HK-001",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "WS-HK-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "WS-HK-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "WS-HK-004",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "WS-HK-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "WS-SK-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "XML-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "XML-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "XML-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "XP-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "XP-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "XP-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "XP-004",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "XP-005",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "XP-006",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "XP-008",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "XP-SK-001",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "XP-SK-002",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "XP-SK-003",
+        "on": true,
+        "severity": "warning"
+      },
+      {
+        "key": "XP-SK-004",
+        "on": true,
+        "severity": "warning"
+      }
+    ]
+  }
+}
