@@ -1,5 +1,5 @@
-# Every rule of oasdiff v1.45.0 and its default level, from its source at the tag v1.45.0, commit
-# 82e1cf0b8b93a4c8a2c8465cbd925b1f841feb32: checker.GetAllRules() of github.com/oasdiff/oasdiff, one "id level" a line.
+# Every rule of oasdiff v1.45.0 and its default level, one "id level" a line. Printed by checker.GetAllRules() of the
+# module github.com/oasdiff/oasdiff at the tag v1.45.0, commit 82e1cf0b8b93a4c8a2c8465cbd925b1f841feb32.
 api-deprecated-sunset-missing error
 api-deprecated-sunset-parse error
 api-global-security-added info
