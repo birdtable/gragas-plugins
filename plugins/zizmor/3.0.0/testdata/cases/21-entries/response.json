@@ -1,0 +1,336 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "adhoc-packages",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "anonymous-definition",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "archived-uses",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "artipacked",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": [
+            "a.yml:3"
+          ]
+        }
+      },
+      {
+        "key": "bot-conditions",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "cache-poisoning",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "concurrency-limits",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "dangerous-triggers",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "dependabot-cooldown",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "dependabot-execution",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "excessive-permissions",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "forbidden-uses",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "github-app",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "github-env",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "hardcoded-container-credentials",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "impostor-commit",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "insecure-commands",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "insecure-url-scheme",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "known-vulnerable-actions",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "misfeature",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "obfuscation",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "overprovisioned-secrets",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "ref-confusion",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "ref-version-mismatch",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "secrets-inherit",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "secrets-outside-env",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "self-hosted-runner",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "self-repository",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "stale-action-refs",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "superfluous-actions",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "template-injection",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "typosquat-uses",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "undocumented-permissions",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "unpinned-images",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "unpinned-tools",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "unpinned-uses",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "unredacted-secrets",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "unsound-condition",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "unsound-contains",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "unsound-ternary",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      },
+      {
+        "key": "use-trusted-publishing",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "ignore": []
+        }
+      }
+    ]
+  }
+}

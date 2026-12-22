@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "bug",
+    "message": "the argv word \"{{json .}}\" has a { that is not the word {scratch} or {null}, or after a leading {scratch}/, and the engine refuses it",
+    "path": "/steps/0/argv/3"
+  }
+}

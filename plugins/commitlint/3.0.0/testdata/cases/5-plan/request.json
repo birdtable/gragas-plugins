@@ -1,0 +1,24 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "21.3.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".commitlintrc.json",
+        "data": {
+          "text": "{\"rules\":{\"type-empty\":[2,\"never\"]}}"
+        }
+      }
+    ],
+    "have": [],
+    "for": "run",
+    "target": "source",
+    "round": 0,
+    "fixtures": [
+      "../outside"
+    ]
+  }
+}

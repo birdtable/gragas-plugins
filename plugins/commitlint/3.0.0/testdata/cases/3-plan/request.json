@@ -1,0 +1,38 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "21.3.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".commitlintrc.json",
+        "data": {
+          "text": "{\"rules\":{\"type-empty\":[2,\"never\"]}}"
+        }
+      }
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "read",
+        "files": [
+          {
+            "path": "message.txt",
+            "data": {
+              "text": "bad\n"
+            }
+          }
+        ]
+      }
+    ],
+    "for": "run",
+    "target": "source",
+    "round": 1,
+    "fixtures": [
+      "message.txt"
+    ]
+  }
+}

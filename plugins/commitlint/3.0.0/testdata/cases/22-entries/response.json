@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "commitlint did not load the config: commitlint exited 1 without its report",
+    "path": "/have"
+  }
+}

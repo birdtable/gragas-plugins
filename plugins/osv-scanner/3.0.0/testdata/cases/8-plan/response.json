@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "osv-scanner would not load the config: strict mode: fields in the document are missing in the target struct",
+    "path": "/config/0/data"
+  }
+}

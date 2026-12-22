@@ -1,0 +1,36 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "findings",
+  "body": {
+    "tool_version": "21.3.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".commitlintrc.json",
+        "data": {
+          "text": "{\"rules\":{\"type-empty\":[2,\"never\"]}}"
+        }
+      }
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 0,
+        "stdout": {
+          "text": "{\"valid\":true,\"results\":[{\"errors\":[],\"warnings\":[]}]}"
+        },
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": []
+      }
+    ],
+    "fixtures": [
+      "message.txt"
+    ]
+  }
+}
