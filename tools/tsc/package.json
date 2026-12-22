@@ -1,0 +1,8 @@
+{
+  "name": "record-tsc",
+  "private": true,
+  "description": "The pin the plugin-record job installs tsc from: package-lock.json holds the package's address and integrity.",
+  "dependencies": {
+    "typescript": "6.0.3"
+  }
+}

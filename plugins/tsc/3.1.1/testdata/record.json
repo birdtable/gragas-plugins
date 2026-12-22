@@ -1,0 +1,8 @@
+{
+  "tool": "tsc",
+  "version": "6.0.3",
+  "calls": [
+    {"op": "findings", "config": ["placed/tsconfig.json"], "fixtures": ["placed/src/a.ts"], "case": 23},
+    {"op": "findings", "config": ["missing/tsconfig.json"], "fixtures": ["missing/src/a.ts"], "case": 24}
+  ]
+}

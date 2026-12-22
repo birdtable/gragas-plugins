@@ -1,0 +1,5 @@
+// The base is what turns the unused local into a diagnostic.
+{
+  "extends": "./base.json",
+  "include": ["src"],
+}
