@@ -112,33 +112,37 @@ func TestTheReleaseWorkflowTagsOnlyWhatPlanPassed(t *testing.T) {
 		{"no drain's run proves", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "proof").With, "batch-branch") }},
 		{"every pull request's run proves", proofWith("batch-branch", "*")},
 		{"another branch's run proves", proofWith("batch-branch", "drain*")},
-		{"no verdict", func(t *testing.T, w *callerWorkflow) { delete(w.Jobs, "verdict") }},
-		{"the verdict skipped with the tags", func(t *testing.T, w *callerWorkflow) { job(t, w, "verdict").If = "" }},
-		{"the verdict on main alone", func(t *testing.T, w *callerWorkflow) {
-			job(t, w, "verdict").If = "always() && github.ref == 'refs/heads/main'"
+		{"the verdict under the test caller's job name", func(t *testing.T, w *callerWorkflow) {
+			w.Jobs["verdict"] = w.Jobs["release-verdict"]
+			delete(w.Jobs, "release-verdict")
 		}},
-		{"the verdict does not read the tags", func(t *testing.T, w *callerWorkflow) { job(t, w, "verdict").Needs = "proof" }},
-		{"the verdict's red ignored", func(t *testing.T, w *callerWorkflow) { job(t, w, "verdict").COE = true }},
+		{"no verdict", func(t *testing.T, w *callerWorkflow) { delete(w.Jobs, "release-verdict") }},
+		{"the verdict skipped with the tags", func(t *testing.T, w *callerWorkflow) { job(t, w, "release-verdict").If = "" }},
+		{"the verdict on main alone", func(t *testing.T, w *callerWorkflow) {
+			job(t, w, "release-verdict").If = "always() && github.ref == 'refs/heads/main'"
+		}},
+		{"the verdict does not read the tags", func(t *testing.T, w *callerWorkflow) { job(t, w, "release-verdict").Needs = "proof" }},
+		{"the verdict's red ignored", func(t *testing.T, w *callerWorkflow) { job(t, w, "release-verdict").COE = true }},
 		{"the verdict lets the tags be skipped", func(t *testing.T, w *callerWorkflow) {
-			job(t, w, "verdict").Steps[0].With["may-skip"] = `["tags"]`
+			job(t, w, "release-verdict").Steps[0].With["may-skip"] = `["tags"]`
 		}},
 		{"the verdict told the skip was meant", func(t *testing.T, w *callerWorkflow) {
-			job(t, w, "verdict").Steps[0].With["call-skipped"] = true
+			job(t, w, "release-verdict").Steps[0].With["call-skipped"] = true
 		}},
 		{"the verdict reads another list", func(t *testing.T, w *callerWorkflow) {
-			job(t, w, "verdict").Steps[0].With["needs"] = "{}"
+			job(t, w, "release-verdict").Steps[0].With["needs"] = "{}"
 		}},
 		{"the verdict's step skipped by an if", func(t *testing.T, w *callerWorkflow) {
-			job(t, w, "verdict").Steps[0].If = "success()"
+			job(t, w, "release-verdict").Steps[0].If = "success()"
 		}},
 		{"the verdict's step passes whatever", func(t *testing.T, w *callerWorkflow) {
-			job(t, w, "verdict").Steps[0].COE = true
+			job(t, w, "release-verdict").Steps[0].COE = true
 		}},
 		{"another action judges", func(t *testing.T, w *callerWorkflow) {
-			job(t, w, "verdict").Steps[0].Uses = "birdtable/ci/actions/nightly-report@8d904117d48a494267015dec96ef792ecc9946b6"
+			job(t, w, "release-verdict").Steps[0].Uses = "birdtable/ci/actions/nightly-report@main"
 		}},
 		{"the verdict's token writes", func(t *testing.T, w *callerWorkflow) {
-			job(t, w, "verdict").Permissions = map[string]string{"contents": "write"}
+			job(t, w, "release-verdict").Permissions = map[string]string{"contents": "write"}
 		}},
 		{"no proof job", func(t *testing.T, w *callerWorkflow) { delete(w.Jobs, "proof") }},
 		{"a job more", func(t *testing.T, w *callerWorkflow) { w.Jobs["extra"] = &callerJob{} }},
@@ -282,12 +286,12 @@ func releaseProblems(w callerWorkflow, callers []string) []string {
 	if len(w.Permissions) != 1 || w.Permissions["contents"] != "read" {
 		out = append(out, "the workflow's token is not contents: read alone")
 	}
-	if keys := slices.Sorted(maps.Keys(w.Jobs)); !slices.Equal(keys, []string{"proof", "tags", "verdict"}) {
-		return append(out, fmt.Sprintf("holds the jobs %v, not proof, tags and verdict", keys))
+	if keys := slices.Sorted(maps.Keys(w.Jobs)); !slices.Equal(keys, []string{"proof", "release-verdict", "tags"}) {
+		return append(out, fmt.Sprintf("holds the jobs %v, not proof, tags and release-verdict", keys))
 	}
 	out = append(out, releaseProofProblems(w.Jobs["proof"], callers)...)
 	out = append(out, releaseTagsProblems(w.Jobs["tags"])...)
-	return append(out, releaseVerdictProblems(w.Jobs["verdict"])...)
+	return append(out, releaseVerdictProblems(w.Jobs["release-verdict"])...)
 }
 
 // releaseVerdictProblems is what is wrong with the verdict job: it always runs, reads both jobs' results, and

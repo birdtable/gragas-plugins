@@ -16,11 +16,12 @@ import (
 // `files` would apply to every file ESLint meets, so each carries it.
 const flatFiles = "**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"
 
-// parsers are the config objects that let ESLint read the files the preset names: typescript-eslint's parser for
-// TypeScript, and JSX syntax for jsx and tsx. The parser is of the package the registry holds, which the install line
+// parsers are the config objects that let ESLint read the files the preset names: typescript-eslint's parser for every
+// one of them, as typescript-eslint's own base config sets it (its rules ask for the parser's services, and die on a
+// JavaScript file read by another parser), and JSX syntax for jsx and tsx. The parser is of the package the registry holds, which the install line
 // names with typescript.
 var parsers = []string{
-	"  {\n    \"files\": [\n      \"**/*.{ts,mts,cts,tsx}\"\n    ],\n    \"languageOptions\": {\n      \"parser\": tseslint.parser\n    }\n  }",
+	"  {\n    \"files\": [\n      \"" + flatFiles + "\"\n    ],\n    \"languageOptions\": {\n      \"parser\": tseslint.parser\n    }\n  }",
 	"  {\n    \"files\": [\n      \"**/*.{jsx,tsx}\"\n    ],\n    \"languageOptions\": {\n      \"parserOptions\": {\n        \"ecmaFeatures\": {\n          \"jsx\": true\n        }\n      }\n    }\n  }",
 }
 
@@ -123,6 +124,7 @@ func reshape(text string, entries []wire.PresetEntry) (string, error) {
 	}
 	groups := map[string][]string{} // the prefix ("" for core ESLint) to its rule keys
 	typed := map[string][]string{}  // the same, of the rules that need types, which stand on TypeScript files alone
+	alone := map[string][]string{}  // the same, of the rules that stand on TypeScript files alone and need no types
 	var settings []string
 	if written, ok := doc.Rules[directivesKey]; ok {
 		object, err := directivesObject(written)
@@ -149,6 +151,10 @@ func reshape(text string, entries []wire.PresetEntry) (string, error) {
 			typed[prefix] = append(typed[prefix], key)
 			continue
 		}
+		if typeScriptAlone(key) {
+			alone[prefix] = append(alone[prefix], key)
+			continue
+		}
 		groups[prefix] = append(groups[prefix], key)
 	}
 	prefixes := make([]string, 0, len(groups))
@@ -159,7 +165,7 @@ func reshape(text string, entries []wire.PresetEntry) (string, error) {
 
 	var imports []string
 	var objects []string
-	if len(settings)+len(prefixes)+len(typed) > 0 {
+	if len(settings)+len(prefixes)+len(alone)+len(typed) > 0 {
 		ts := registry[scopeMark+"typescript-eslint"]
 		imports = append(imports, "import "+ts.ident+" from "+quote(ts.pkg)+";\n")
 		objects = append(slices.Clone(parsers), settings...)
@@ -193,6 +199,11 @@ func reshape(text string, entries []wire.PresetEntry) (string, error) {
 	}
 	for _, p := range prefixes {
 		if err := object(flatFiles, p, "", groups[p]); err != nil {
+			return "", err
+		}
+	}
+	for _, p := range slices.Sorted(maps.Keys(alone)) {
+		if err := object(typedGlob, p, "", alone[p]); err != nil {
 			return "", err
 		}
 	}
