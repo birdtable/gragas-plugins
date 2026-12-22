@@ -1,0 +1,106 @@
+package main
+
+import (
+	"maps"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const goodCalls = `{"tool":"a-tool","version":"1.2.3","calls":[{"op":"entries","config":["a.toml"]},{"op":"findings","fixtures":["src/x"]}]}`
+
+// tree writes the files of a sound tree, then change's over them.
+func tree(t *testing.T, change map[string]string) string {
+	t.Helper()
+	files := map[string]string{
+		"RELEASES":                               "# released\nother/v3.0.0 abc\n",
+		"tools.yaml":                             "tools:\n  - id: rowed\n    version: 1.0.0\n",
+		"tools/a-tool.mod":                       "module tools\n\ntool example.test/m/v2/cmd/a-tool\n\nrequire (\n\texample.test/m/v2 v1.2.3 // indirect\n)\n",
+		"plugins/a/3.0.0/manifest.json":          `{"tool":"a-tool"}`,
+		"plugins/a/3.0.0/testdata/record.json":   goodCalls,
+		"plugins/a/3.0.0/testdata/record/a.toml": "x",
+		"plugins/a/3.0.0/testdata/record/src/x":  "x",
+	}
+	maps.Copy(files, change)
+	root := t.TempDir()
+	for name, text := range files {
+		p := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root
+}
+
+// TestThePlanTakesOnlyWhatItCanCheck: the record job runs what a branch says, so a name that is no folder,
+// a call that could carry a command line or leave the bundle's inputs, a tool with no pin at the version
+// asked and a released bundle are each refused before anything runs.
+func TestThePlanTakesOnlyWhatItCanCheck(t *testing.T) {
+	t.Parallel()
+	p, err := readPlan(tree(t, nil), "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Bundle != "plugins/a/3.0.0" || p.Pin.Package != "example.test/m/v2/cmd/a-tool" || len(p.Inputs) != 2 {
+		t.Fatalf("the sound tree's plan is %+v", p)
+	}
+	const file = "plugins/a/3.0.0/testdata/record.json"
+	with := func(old, neu string) map[string]string {
+		return map[string]string{file: strings.Replace(goodCalls, old, neu, 1)}
+	}
+	for name, c := range map[string]struct {
+		plugin string
+		change map[string]string
+		want   string
+	}{
+		"no such folder":   {"b", nil, "no folder under plugins/"},
+		"a path as a name": {"a/../a", nil, "no folder under plugins/"},
+		"unknown key":      {"a", with(`"op":"entries",`, `"op":"entries","run":"x",`), "unknown field"},
+		"unknown op":       {"a", with("findings", "plan"), "is not entries or findings"},
+		"no call":          {"a", map[string]string{file: `{"tool":"a-tool","version":"1.2.3","calls":[]}`}, "names no call"},
+		"absolute path":    {"a", with("a.toml", "/etc/passwd"), "no file of testdata/record/"},
+		"dot dot":          {"a", with("a.toml", "../record.json"), "no file of testdata/record/"},
+		"a flag as a file": {"a", map[string]string{file: strings.Replace(goodCalls, "a.toml", "--x", 1), "plugins/a/3.0.0/testdata/record/--x": "x"}, "no file of testdata/record/"},
+		"another tool":     {"a", with(`"tool":"a-tool"`, `"tool":"rowed"`), "is not the manifest's"},
+		"another version":  {"a", with("1.2.3", "1.2.4"), "pins example.test/m/v2 v1.2.3"},
+		"newest":           {"a", with("1.2.3", "latest"), "three numbers"},
+		"no pin":           {"a", map[string]string{"tools/a-tool.mod": "module tools\n"}, "one tool line"},
+		"released":         {"a", map[string]string{"RELEASES": "a/v3.0.0 abc\n"}, "is released"},
+		"two bundles":      {"a", map[string]string{"plugins/a/3.1.0/testdata/record.json": goodCalls}, "one bundle at a time"},
+	} {
+		if _, err := readPlan(tree(t, c.change), c.plugin); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want an error holding %q", name, err, c.want)
+		}
+	}
+}
+
+// TestALinkIsRefused: a symlink in the bundle could name a file outside it.
+func TestALinkIsRefused(t *testing.T) {
+	t.Parallel()
+	root := tree(t, nil)
+	if err := os.Symlink("a.toml", filepath.Join(root, "plugins", "a", "3.0.0", "testdata", "record", "link")); err != nil {
+		t.Skipf("this system makes no symlink here: %v", err)
+	}
+	if _, err := readPlan(root, "a"); err == nil || !strings.Contains(err.Error(), "is a symlink") {
+		t.Fatalf("got %v, want a refusal of the link", err)
+	}
+}
+
+// TestARowOfToolsYAMLIsAPin: a tool with a row is fetched by its sha256, at the row's version alone.
+func TestARowOfToolsYAMLIsAPin(t *testing.T) {
+	t.Parallel()
+	root := tree(t, nil)
+	if p, err := readPin(root, "rowed", "1.0.0"); err != nil || !p.Row {
+		t.Fatalf("got %+v %v, want the row", p, err)
+	}
+	if _, err := readPin(root, "rowed", "1.0.1"); err == nil {
+		t.Fatal("a version off the row is taken")
+	}
+	if _, err := readPin(root, "absent", "1.0.0"); err == nil || !strings.Contains(err.Error(), "no pin of absent") {
+		t.Fatalf("got %v, want no pin", err)
+	}
+}
