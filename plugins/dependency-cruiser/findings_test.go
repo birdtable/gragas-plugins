@@ -1,0 +1,63 @@
+package main
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+// cruise is the plugin's read of one run's report over the fixtures, the scratch folder being dir.
+func cruise(t *testing.T, dir, report string, fixtures ...string) wire.FindingsResponse {
+	t.Helper()
+	p, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	exit, whole := 0, false
+	run := wire.Result{Kind: wire.KindRun, Exit: &exit, Cut: &whole, Stdout: &wire.Bytes{Data: []byte(report)}, Stderr: &wire.Bytes{}, Files: []wire.File{}}
+	got, err := p.Findings(wire.FindingsRequest{Gathered: wire.Gathered{ToolVersion: "18.9.0", Scratch: dir, Config: []wire.Config{}, Have: []wire.Result{run}}, Fixtures: fixtures})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+// report is a report of one violation from a module, over the modules.
+func report(from string, modules ...string) string {
+	var list []string
+	for _, m := range modules {
+		list = append(list, `{"source":"`+m+`"}`)
+	}
+	return `{"modules":[` + strings.Join(list, ",") + `],"summary":{"violations":[{"from":"` + from + `","rule":{"name":"no-circular","severity":"error"}}]}}`
+}
+
+// TestAFindingIsOnItsFile holds a finding to the fixture's own name, in a subfolder too, under a POSIX scratch folder
+// and under a Windows one that the request names with /.
+func TestAFindingIsOnItsFile(t *testing.T) {
+	for name, run := range map[string]struct{ scratch, file string }{
+		"relative":          {"/s", "src/a.js"},
+		"absolute":          {"/s", "/s/src/a.js"},
+		"windows, relative": {"C:/s", `src\\a.js`},
+		"windows, absolute": {"C:/s", `C:\\s\\src\\a.js`},
+	} {
+		got := cruise(t, run.scratch, report(run.file, run.file), "src/a.js")
+		if !got.Ran || len(got.Findings) != 1 || got.Findings[0].Path != "src/a.js" {
+			t.Errorf("%s: got %+v, want one finding on src/a.js", name, got)
+		}
+	}
+}
+
+// TestAFixtureThatWasNotCruisedDidNotRun: a fixture that the module list does not hold is not clean.
+func TestAFixtureThatWasNotCruisedDidNotRun(t *testing.T) {
+	for name, run := range map[string]struct{ scratch, out, why string }{
+		"left out":        {"/s", report("a.js", "a.js"), "listed no module for b.ts"},
+		"no modules":      {"/s", `{"summary":{"violations":[]}}`, "listed no module for a.js"},
+		"a resolved name": {"/var/s", report("/private/var/s/a.js", "/private/var/s/a.js"), "not under the scratch folder"},
+	} {
+		got := cruise(t, run.scratch, run.out, "a.js", "b.ts")
+		if got.Ran || len(got.Findings) != 0 || !strings.Contains(got.Why, run.why) {
+			t.Errorf("%s: got %+v, want not run: %s", name, got, run.why)
+		}
+	}
+}

@@ -3,7 +3,7 @@
   "needs": [],
   "kind": "tool",
   "name": "dependency-cruiser",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "tool": "dependency-cruiser",
   "tool_versions": ">=18.7.2 <19.0.0",
   "targets": [
@@ -57,5 +57,5 @@
       "interpreter": "node"
     }
   ],
-  "wasm": "sha256:07da420fcbdec185a1aa84bdd3b6fa997fce9082932bfd3ac44a11d7105cb4b3"
+  "wasm": "sha256:3c1688d26c2229e0d09a4459729ac3a26de11925f604a3fee1ccfd383edb68f0"
 }

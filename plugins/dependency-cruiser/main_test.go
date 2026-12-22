@@ -19,7 +19,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "3.0.0"
+const bundle = "3.0.1"
 
 var update = flag.Bool("update", false, "write each case's response.json from the plugin's answer; a person reads the diff")
 
@@ -107,7 +107,7 @@ func caseAnswer(t *testing.T, name string) map[string]any {
 func TestTheKeyIsTheRuleName(t *testing.T) {
 	planted, _ := caseAnswer(t, "8-findings")["ok"].(map[string]any)
 	b, _ := json.Marshal(planted)
-	const want = `{"findings":[{"key":"no-circular","message":"no-circular","severity":"error"},{"key":"not-to-unresolvable","message":"not-to-unresolvable","severity":"warning"}],"ran":true}`
+	const want = `{"findings":[{"key":"no-circular","message":"no-circular","path":"bad/a.js","severity":"error"},{"key":"not-to-unresolvable","message":"not-to-unresolvable","path":"bad/b.js","severity":"warning"}],"ran":true}`
 	if string(b) != want {
 		t.Errorf("planted\n%s\nwant\n%s", b, want)
 	}
@@ -266,8 +266,8 @@ func TestToolVersionsAgree(t *testing.T) {
 // Risk: a bundle whose wiring names another file, leaving the project's config extending nothing.
 func TestManifestAnswers(t *testing.T) {
 	m := manifest(t)
-	if m["contract"] != float64(3) || m["kind"] != "tool" || m["name"] != "dependency-cruiser" || m["version"] != "3.0.0" {
-		t.Errorf("manifest.json is not dependency-cruiser 3.0.0 of contract 3: %v %v %v %v", m["contract"], m["kind"], m["name"], m["version"])
+	if m["contract"] != float64(3) || m["kind"] != "tool" || m["name"] != "dependency-cruiser" || m["version"] != "3.0.1" {
+		t.Errorf("manifest.json is not dependency-cruiser 3.0.1 of contract 3: %v %v %v %v", m["contract"], m["kind"], m["name"], m["version"])
 	}
 	if m["delivery"] != "extend" || m["extends"] != true {
 		t.Errorf("dependency-cruiser extends the installed build: delivery %v, extends %v", m["delivery"], m["extends"])

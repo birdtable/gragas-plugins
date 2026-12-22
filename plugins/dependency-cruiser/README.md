@@ -11,6 +11,9 @@ a rule with no `from` or no `to`, which dependency-cruiser does not load. Its ca
 18.9.0, with the scratch folder written `/s`; case 1-entries is the tool's run over the file case 11-preset writes, the
 read-back of check C23.
 
+A finding is on the file its violation is from. dependency-cruiser exits 0 over the files it has when it leaves others
+out, so a fixture that is not in the report's module list ends the run as not run, with the file's name.
+
 ## What works today
 
 Installing this plugin does not make `gragas check` use it. check does not compare a project's dependency-cruiser config with its
