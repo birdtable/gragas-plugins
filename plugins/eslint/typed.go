@@ -21,9 +21,16 @@ var typedRulesFile []byte
 // stops on a JavaScript file that such a rule reaches.
 const typedGlob = "**/*.{ts,mts,cts,tsx}"
 
+// typedElsewhere is the rules of other registered plugins that need types, by their own metadata
+// (meta.docs.requiresTypeChecking) at the version installs.yaml holds: @vitest/eslint-plugin 1.6.28 has this one.
+var typedElsewhere = []string{"vitest/unbound-method"}
+
 // needsTypes says whether the rule of this key reads type information. A typescript-eslint rule the data file does not
 // know counts as one that does.
 func needsTypes(key string) (bool, error) {
+	if slices.Contains(typedElsewhere, key) {
+		return true, nil
+	}
 	name, ok := strings.CutPrefix(key, scopeMark+"typescript-eslint/")
 	if !ok {
 		return false, nil
