@@ -11,6 +11,7 @@
   "delivery": "none",
   "extends": false,
   "warning": true,
+  "config_loads_code": false,
   "code_configs": [],
   "wiring": {
     "install": ["go", "install", "github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1"]
