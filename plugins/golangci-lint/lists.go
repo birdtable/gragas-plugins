@@ -163,7 +163,7 @@ func members(names ...string) func(*yaml.Node) string {
 		var key []string
 		for _, name := range names {
 			v := ""
-			if c := child(n, name); c != nil {
+			if c := valueAt(n, []string{name}); c != nil {
 				v = text(c)
 			}
 			key = append(key, v)

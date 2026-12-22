@@ -96,3 +96,20 @@ func TestAProjectThatTakesAnEntryOfTheRulebookOutIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// The tool ignores the case of a key in a row of a list too: a row is paired by its member however it is cased, and a
+// row that writes one key twice in two cases is not read.
+func TestARowsKeysAreReadWithoutCase(t *testing.T) {
+	const preset = `{"version":"2","linters":{"enable":["errcheck","revive"],"settings":{"revive":{"rules":[{"name":"exported"}]}}}}`
+	for project, names := range map[string]string{
+		`{"linters":{"settings":{"revive":{"rules":[{"Name":"exported","Disabled":true}]}}}}`:      "linters.settings.revive.rules",
+		`{"linters":{"exclusions":{"rules":[{"path":"^a/","Path":".*","linters":["errcheck"]}]}}}`: "path",
+	} {
+		if why := mergeRefusal(t, preset, project); !strings.Contains(why, names) {
+			t.Errorf("%s: want a refusal naming %s, got %q", project, names, why)
+		}
+	}
+	if why := mergeRefusal(t, listPreset, `{"linters":{"settings":{"forbidigo":{"forbid":[{"Pattern":"^print$","msg":"x"}]}}}}`); !strings.Contains(why, "^print$") {
+		t.Errorf("a forbid row: got %q", why)
+	}
+}

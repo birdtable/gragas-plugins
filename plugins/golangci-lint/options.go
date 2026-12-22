@@ -98,7 +98,8 @@ func twoShapes(key string) error {
 	return fmt.Errorf("the key %s is written as a mapping in one place and as another value in another", key)
 }
 
-// read is a value of the config. The keys of a mapping in a list are lower-cased, and not split.
+// read is a value of the config. The keys of a mapping in a list are lower-cased, and not split; two that differ by case
+// alone are one key to the tool, and are refused.
 func read(n *yaml.Node) (any, error) {
 	switch n.Kind {
 	case yaml.SequenceNode:
@@ -118,7 +119,11 @@ func read(n *yaml.Node) (any, error) {
 			if err != nil {
 				return nil, err
 			}
-			out[strings.ToLower(n.Content[i].Value)] = v
+			key := strings.ToLower(n.Content[i].Value)
+			if _, ok := out[key]; ok {
+				return nil, fmt.Errorf("a row writes the key %s twice, and the tool ignores its case", key)
+			}
+			out[key] = v
 		}
 		return out, nil
 	}

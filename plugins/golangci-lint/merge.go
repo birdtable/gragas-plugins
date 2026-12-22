@@ -35,6 +35,10 @@ func (p *plug) Merge(r wire.MergeRequest) (wire.MergeResponse, error) {
 	if err != nil {
 		return wire.MergeResponse{}, plugin.Refusedf("/project/0", "%v", err)
 	}
+	// Read as the tool reads it: a key written twice in two shapes or cases would not be the one the lists are held by.
+	if _, _, err := settingsBlocks(theirs); err != nil {
+		return wire.MergeResponse{}, plugin.Refusedf("/project/0", "%v", err)
+	}
 	if movesPaths(theirs, "") {
 		return wire.MergeResponse{}, plugin.Refusedf("/project/0", "%s is %s in the rulebook's file, so a path is read from the module's root: the project's file cannot say otherwise", pathModeKey, pathMode)
 	}
