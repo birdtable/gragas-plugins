@@ -11,6 +11,8 @@
   "delivery": "none",
   "extends": false,
   "warning": true,
+  "config_loads_code": false,
+  "code_configs": [],
   "programs": [
     {
       "id": "zizmor",

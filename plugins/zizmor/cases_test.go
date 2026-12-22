@@ -159,3 +159,14 @@ func TestRangeIsTheManifests(t *testing.T) {
 		t.Fatalf("manifest.json carries %v and %v, want %q", m["tool_versions"], g["versions"], toolVersions)
 	}
 }
+
+// TestManifestCode: nothing in a zizmor 1.32.0 config names a program or a file it runs, so the manifest says so.
+func TestManifestCode(t *testing.T) {
+	m := manifest(t)
+	if got := m["code_configs"]; !reflect.DeepEqual(got, []any{}) {
+		t.Errorf("manifest.json code_configs is %v, want []", got)
+	}
+	if got := m["config_loads_code"]; got != false {
+		t.Errorf("manifest.json config_loads_code is %v, want false", got)
+	}
+}
