@@ -33,10 +33,10 @@ const (
 // The tags job runs on main, once the proof says proved, and on nothing else.
 var releaseConditions = conditions("github.ref == 'refs/heads/main' && needs.proof.outputs.proved == 'true'")
 
-// releaseBatchBranch is the one glob of a pull request's branch whose run may prove a tree: a drain's, which
-// tests the whole tree. The proof still takes such a run only when it is green and holds the proof of the very
-// tree that is released.
-const releaseBatchBranch = "drain-*"
+// drainBranches is the one glob of a pull request's branch whose run may prove a tree: a drain's, which tests the
+// whole tree. test.yml's call names the tree by it, and release.yml's proof finds the run by it. The proof still
+// takes such a run only when it is green and holds the proof of the very tree that is released.
+const drainBranches = "drain-*"
 
 // releaseVerdict is birdtable/ci's action that is red when a job it needs is red, cancelled or skipped.
 const releaseVerdict = "birdtable/ci/actions/verdict@"
@@ -127,6 +127,12 @@ func TestTheReleaseWorkflowTagsOnlyWhatPlanPassed(t *testing.T) {
 		}},
 		{"the verdict reads another list", func(t *testing.T, w *callerWorkflow) {
 			job(t, w, "verdict").Steps[0].With["needs"] = "{}"
+		}},
+		{"the verdict's step skipped by an if", func(t *testing.T, w *callerWorkflow) {
+			job(t, w, "verdict").Steps[0].If = "success()"
+		}},
+		{"the verdict's step passes whatever", func(t *testing.T, w *callerWorkflow) {
+			job(t, w, "verdict").Steps[0].COE = true
 		}},
 		{"another action judges", func(t *testing.T, w *callerWorkflow) {
 			job(t, w, "verdict").Steps[0].Uses = "birdtable/ci/actions/nightly-report@8d904117d48a494267015dec96ef792ecc9946b6"
@@ -300,6 +306,9 @@ func releaseVerdictProblems(j *callerJob) []string {
 	if len(j.Steps) != 1 || !strings.HasPrefix(j.Steps[0].Uses, releaseVerdict) {
 		return append(out, "the verdict job is not one step of "+releaseVerdict)
 	}
+	if s := j.Steps[0]; s.If != "" || s.COE != nil {
+		out = append(out, "the verdict's step has an if: or continue-on-error:, so its red could be skipped or passed")
+	}
 	if with := j.Steps[0].With; len(with) != 1 || with["needs"] != "${{ toJSON(needs) }}" {
 		out = append(out, fmt.Sprintf("the verdict's settings are %v, not the needs alone: no job of a release may be skipped", with))
 	}
@@ -323,8 +332,8 @@ func releaseProofProblems(j *callerJob, callers []string) []string {
 			out = append(out, "the proof job sets "+k+", which release.yml may not")
 		}
 	}
-	if got := j.With["batch-branch"]; got != releaseBatchBranch {
-		out = append(out, fmt.Sprintf("the proof job's batch-branch is %v, not %s: a drain's run is the one that tests main's whole tree", got, releaseBatchBranch))
+	if got := j.With["batch-branch"]; got != drainBranches {
+		out = append(out, fmt.Sprintf("the proof job's batch-branch is %v, not %s: a drain's run is the one that tests main's whole tree", got, drainBranches))
 	}
 	if paths, err := jsonList(j.With["workflow-paths"]); err != nil {
 		out = append(out, "the proof job's workflow-paths: "+err.Error())
