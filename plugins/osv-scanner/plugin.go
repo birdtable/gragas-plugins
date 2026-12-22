@@ -35,7 +35,7 @@ var snapshot = regexp.MustCompile(`^osv-db/osv-scalibr/[^/]+/all\.zip$`)
 // the database the pair carries, the config named by path, subfolders and ignored files scanned too, the report as JSON on stdout.
 // All call analysis is off: osv-scanner turns Go's on by default, and it runs the project's toolchain.
 func argv(target string, empty bool) []string {
-	a := []string{"scan", "source", "--offline", "--no-call-analysis=all", "--no-ignore", "--recursive", "--format", "json", "--verbosity", "info",
+	a := []string{"scan", "source", "--offline", "--no-call-analysis=all", "--no-ignore", "--recursive", "--format", "json", "--verbosity", "error",
 		"--config", "{scratch}/" + configName, "--local-db-path", "{scratch}/osv-db"}
 	if empty {
 		a = append(a, "--allow-no-lockfiles")

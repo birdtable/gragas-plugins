@@ -14,7 +14,7 @@
           "--format",
           "json",
           "--verbosity",
-          "info",
+          "error",
           "--config",
           "{scratch}/osv-scanner.toml",
           "--local-db-path",
