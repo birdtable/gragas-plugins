@@ -16,6 +16,14 @@ const (
 	recordPlugin = "${{ inputs.plugin || github.ref_name }}"
 )
 
+// This trial branch alone runs each job's steps below: the record, and the script that shows a node tool's
+// stderr.
+var recordRuns = map[string][]string{
+	"node-tools":   {"sh gate/record-stderr.sh tsc", "sh gate/record-stderr.sh dependency-cruiser"},
+	"record":       {recordRun, "sh gate/record-stderr.sh eslint"},
+	"record-macos": {recordRun, "sh gate/record-stderr.sh eslint"},
+}
+
 var readOnly = map[string]string{"contents": "read"}
 
 // pluginRecordProblems: dispatch or a push to record/<plugin> alone, a token that reads the contents and nothing else, no secret, a
@@ -30,12 +38,12 @@ func pluginRecordProblems(w callerWorkflow) []string {
 	if !maps.Equal(w.Permissions, readOnly) {
 		bad("permissions are %v", w.Permissions)
 	}
-	// This trial branch alone has a second job, the macOS leg; each job is held to every rule below.
-	if got := slices.Sorted(maps.Keys(w.Jobs)); !slices.Equal(got, []string{"record", "record-macos"}) {
+	// This trial branch alone has more than one job; each is held to every rule below.
+	if got := slices.Sorted(maps.Keys(w.Jobs)); !slices.Equal(got, []string{"node-tools", "record", "record-macos"}) {
 		bad("the jobs are %v", got)
 	}
 	for name, j := range w.Jobs {
-		runs := 0
+		var runs []string
 		if j.Secrets != nil || j.Uses != "" || j.Env != nil || !maps.Equal(j.Permissions, readOnly) {
 			bad("job %s holds a secret, a call, an env of its own or other permissions", name)
 		}
@@ -52,14 +60,14 @@ func pluginRecordProblems(w callerWorkflow) []string {
 				}
 			}
 			if s.Run != "" {
-				runs++
-				if s.Run != recordRun || s.Env["PLUGIN"] != recordPlugin {
+				runs = append(runs, s.Run)
+				if s.Run == recordRun && s.Env["PLUGIN"] != recordPlugin {
 					bad("a step runs %q with PLUGIN %v", s.Run, s.Env["PLUGIN"])
 				}
 			}
 		}
-		if runs != 1 {
-			bad("job %s has %d run steps, not one", name, runs)
+		if !slices.Equal(runs, recordRuns[name]) {
+			bad("job %s runs %q", name, runs)
 		}
 	}
 	return out
