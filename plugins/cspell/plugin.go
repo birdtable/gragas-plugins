@@ -90,7 +90,8 @@ type report struct {
 	Issues []issue           `json:"issues"`
 	Error  []json.RawMessage `json:"error"`
 	Result *struct {
-		SkippedFiles int `json:"skippedFiles"`
+		Files        *int `json:"files"`
+		SkippedFiles int  `json:"skippedFiles"`
 	} `json:"result"`
 }
 
@@ -172,13 +173,9 @@ func (Cspell) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) 
 	if (exit != 0 && exit != 1) || json.Unmarshal([]byte(run.Stdout.Text()), &r) != nil || r.Issues == nil || len(r.Error) > 0 {
 		return notRun(failure(run, exit, req.Scratch))
 	}
-	// A config the run has passed over is one with the check switched off, which skips every file on purpose.
-	s, err := readConfig(req.Config)
-	if err != nil {
-		return wire.FindingsResponse{}, err
-	}
-	if s.keys["enabled"] != false && (r.Result == nil || r.Result.SkippedFiles > 0) {
-		return notRun("cspell skipped a fixture, which ignorePaths, files or maxFileSize in the config can do")
+	// cspell leaves an ignored path out of its count without calling it skipped, so both numbers are held.
+	if r.Result == nil || r.Result.Files == nil || *r.Result.Files != len(req.Fixtures) || r.Result.SkippedFiles > 0 {
+		return notRun("cspell did not read every fixture: ignorePaths, files, maxFileSize or enabled in the config can do that")
 	}
 	out := []wire.Finding{}
 	for _, is := range r.Issues {
@@ -202,6 +199,15 @@ func (Cspell) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) 
 		}
 		return a.Column - b.Column
 	})
+	if exit == 1 && len(out) == 0 {
+		why := "cspell exited 1 and its report lists no issue"
+		if run.Stderr != nil {
+			if line, _, _ := strings.Cut(strings.TrimSpace(run.Stderr.Text()), "\n"); line != "" {
+				why += ": " + scratch.Text(line, req.Scratch)
+			}
+		}
+		return notRun(why)
+	}
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
 }
 

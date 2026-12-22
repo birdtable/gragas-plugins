@@ -3,7 +3,7 @@
   "needs": [],
   "kind": "tool",
   "name": "tsc",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "tool": "tsc",
   "tool_versions": ">=6.0.3 <7.0.0",
   "targets": ["source"],
@@ -31,5 +31,5 @@
     }
   ],
   "waive": {"comment": "// @ts-expect-error gragas waiver {waiver}"},
-  "wasm": "sha256:6076e2fe523f70a61478010a5e1ca5d7c8fcb8d850ab7ca0df4602907f4ec79b"
+  "wasm": "sha256:c635c17bb06ffe850e5d84c593b578757498cd1afcb6dfb30aef72b0a84a88b3"
 }

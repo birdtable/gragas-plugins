@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "a run compares one file of two documents, and 2 were given",
+    "path": "/body/fixtures"
+  }
+}

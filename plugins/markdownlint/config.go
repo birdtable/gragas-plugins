@@ -39,7 +39,6 @@ var neutralOptions = map[string]string{
 	"gitignore":      "it filters files found by patterns, and the run names each file",
 	"noBanner":       "it only styles the output",
 	"noInlineConfig": "it can only stop a file's comments from turning rules off",
-	"noProgress":     "it only styles the output",
 	"showFound":      "it only adds to the output",
 }
 
@@ -52,6 +51,7 @@ var refusedOptions = map[string]string{
 	"ignores":           "it takes files out of the check",
 	"markdownItPlugins": "a parser plugin is code that changes what the rules read",
 	"modulePaths":       "it names folders code is loaded from",
+	"noProgress":        "it takes away the count of files linted, which the run is held to",
 	"outputFormatters":  "it replaces the JSON report the plugin reads",
 	"overrides":         "it changes the rules file by file, and the entries are one setting for every file",
 }
@@ -114,6 +114,13 @@ func readConfig(config []wire.Config) (settings, error) {
 		cli2 := strings.Contains(strings.ToLower(path.Base(p.path)), ".markdownlint-cli2.")
 		if cli2 && (i != main || !slices.Contains(discovered, p.path)) {
 			return s, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "%s is a markdownlint-cli2 file the run would read only as a rules object, which drops its rules: the plugin serves one as the main config alone, named .markdownlint-cli2.jsonc or .yaml at the root", p.path)
+		}
+	}
+	// The tool lays a file it finds by itself over the main, or reads it in the main's place, in its own way: such a file
+	// is served as the main config alone.
+	for i, p := range read {
+		if i != main && slices.Contains(discovered, strings.ToLower(p.path)) {
+			return s, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "%s is a second config that markdownlint finds by itself, so the run would not lay it as extends says: give the file that %s extends another name", p.path, read[main].path)
 		}
 	}
 	m := read[main]

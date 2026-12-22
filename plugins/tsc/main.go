@@ -42,21 +42,48 @@ func (t Tsc) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	return t.Plugin.Plan(req)
 }
 
-// noFile is a diagnostic tsc prints with no file and position: its project or its options are at fault.
-var noFile = regexp.MustCompile(`(?m)^error TS\d+: [^\r\n]*`)
+// finding is the adapter's pattern, of a line the SDK reads as a finding; a test holds it to adapter.yaml's.
+var finding = regexp.MustCompile(`^(?P<path>.+?)\((?P<line>\d+),(?P<column>\d+)\): (?P<severity>error) (?P<key>TS\d+): (?P<message>.*)$`)
 
-// Findings is the declarative findings, and no run where the last run printed a diagnostic that names no file.
+var (
+	// diagnostic is what every diagnostic tsc prints holds.
+	diagnostic = regexp.MustCompile(`error TS\d+:`)
+	// noFile is a diagnostic tsc prints with no file and position: its project or its options are at fault.
+	noFile = regexp.MustCompile(`^error TS\d+:`)
+)
+
+// longest is the length of a line over which the SDK reads no finding.
+const longest = 64 << 10
+
+// Findings is the declarative findings, and no run where the last run's print was not read whole: a line with a
+// diagnostic that is no finding, or an exit that reports diagnostics with none read.
 func (t Tsc) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	res, err := t.Plugin.Findings(req)
 	if err != nil || !res.Ran {
 		return res, err
 	}
+	notRun := func(why string) (wire.FindingsResponse, error) {
+		return wire.FindingsResponse{Ran: false, Why: strings.ToValidUTF8(scratch.Text(why, req.Scratch), "?"), Findings: []wire.Finding{}}, nil
+	}
 	for i := len(req.Have) - 1; i >= 0; i-- {
-		if req.Have[i].Kind != wire.KindRun {
+		run := req.Have[i]
+		if run.Kind != wire.KindRun {
 			continue
 		}
-		if line := noFile.FindString(string(req.Have[i].Stdout.Raw())); line != "" {
-			return wire.FindingsResponse{Ran: false, Why: strings.ToValidUTF8(scratch.Text(line, req.Scratch), "?"), Findings: []wire.Finding{}}, nil
+		stdout := string(run.Stdout.Raw())
+		for line := range strings.SplitSeq(stdout, "\n") {
+			line = strings.TrimSuffix(line, "\r")
+			if diagnostic.MatchString(line) && (len(line) > longest || noFile.MatchString(line) || !finding.MatchString(line)) {
+				return notRun(line)
+			}
+		}
+		if *run.Exit != 0 && len(res.Findings) == 0 {
+			said := strings.TrimSpace(string(run.Stderr.Raw()))
+			if said == "" {
+				said = strings.TrimSpace(stdout)
+			}
+			first, _, _ := strings.Cut(said, "\n")
+			return notRun(fmt.Sprintf("tsc exited %d with no diagnostic: %s", *run.Exit, strings.TrimSpace(first)))
 		}
 		break
 	}

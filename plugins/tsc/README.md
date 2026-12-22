@@ -6,8 +6,9 @@ from the package's `package.json` through the manifest's `locate`. The manifest'
 
 An entry is a member of `compilerOptions`, keyed by the option's name. The plugin reads the effective options from
 `tsc --showConfig -p <config>`. A run is `tsc -p <fixtures> --pretty false`, and tsc's exit codes 0, 1 and 2 count as a
-run. A finding is a diagnostic line that names a file, a line and a column, `path(line,column): error TSnnnn: message`;
-a diagnostic that names no file is tsc's own failure: the answer is that the tool did not run, with that line.
+run. A finding is a diagnostic line that names a file, a line and a column, `path(line,column): error TSnnnn: message`.
+The answer is that the tool did not run, with the line, where a line holds `error TSnnnn:` and is not read as a finding,
+such as a diagnostic that names no file; and where tsc exits 1 or 2 and no finding is read.
 
 An example project whose own tsconfig leaves one of its files out (`include`, `files` or `exclude`) still counts as run:
 the plugin is given only the folder, so it cannot tell that a file was not read.

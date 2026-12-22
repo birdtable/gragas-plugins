@@ -261,7 +261,10 @@ type message struct {
 
 // Findings reads the JSON of the run: a failure is an error and a warning a warning, each keyed by the rule that
 // raised it (the query of its metadata, data.<package>.<rule>). Conftest exits 1 for findings and for a failure of its
-// own, so a run is told by what is on stdout: a JSON list.
+// own, so a run is told by what is on stdout: a JSON list with a result for every file the run named. Conftest 0.71.1
+// prints null, and exits 0, where --namespace is a pattern that matches no package (runner/test.go); with combine it
+// answers for all the files as one, named Combined (parser/parser.go). An exit of 1 with nothing raised is a failure
+// of its own too.
 func (Conftest) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	var run *wire.Result
 	for i := range req.Have {
@@ -271,6 +274,14 @@ func (Conftest) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 	}
 	if run == nil {
 		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
+	}
+	loc, ok, need := findConfig(req.Config, req.Have)
+	if need {
+		return wire.FindingsResponse{}, plugin.Unreadablef("/have", "%s was named and not read", configFile)
+	}
+	s, err := readSettings(loc, ok)
+	if err != nil {
+		return wire.FindingsResponse{}, err
 	}
 	var results []result
 	exit := -1
@@ -283,6 +294,22 @@ func (Conftest) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 			why += ": " + scratch.Text(line, req.Scratch)
 		}
 		return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
+	}
+	notRun := func(why string) (wire.FindingsResponse, error) {
+		return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
+	}
+	answered := map[string]bool{}
+	for _, r := range results {
+		answered[scratch.Path(r.Filename, req.Scratch)] = true
+	}
+	named := req.Fixtures
+	if s.combine {
+		named = []string{"Combined"}
+	}
+	for _, f := range named {
+		if !answered[f] {
+			return notRun(fmt.Sprintf("conftest exited %d and gave no result for %s", exit, f))
+		}
 	}
 	out := []wire.Finding{}
 	add := func(r result, ms []message, sev wire.Severity, fallback string) {
@@ -297,6 +324,9 @@ func (Conftest) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 	for _, r := range results {
 		add(r, r.Failures, wire.SeverityError, "deny")
 		add(r, r.Warnings, wire.SeverityWarning, "warn")
+	}
+	if exit == 1 && len(out) == 0 {
+		return notRun("conftest exited 1 and raised nothing")
 	}
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
 }

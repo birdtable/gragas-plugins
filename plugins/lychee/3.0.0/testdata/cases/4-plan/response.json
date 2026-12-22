@@ -21,6 +21,10 @@
       {
         "kind": "read",
         "glob": ".lycheeignore"
+      },
+      {
+        "kind": "read",
+        "glob": ".lycheecache"
       }
     ],
     "final": true

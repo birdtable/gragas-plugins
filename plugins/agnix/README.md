@@ -19,7 +19,8 @@ the files it checks, so these rules read off and the preset refuses to turn one 
 refused, because it takes files or rules out of the check, changes what the rules expect, or is a key the plugin does
 not know.
 
-agnix skips a file it does not know by its name. A run that checked fewer files than it was given did not run.
+agnix skips a file it does not know by its name. A run that checked another number of files than it was given did not run. A run
+of a project with no config places an empty one and names it, so that agnix finds no other.
 
 ## The preset
 

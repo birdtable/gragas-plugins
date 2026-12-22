@@ -161,6 +161,9 @@ func (Markdownlint) Findings(req wire.FindingsRequest) (wire.FindingsResponse, e
 	if err := json.Unmarshal(run.Files[i].Data.Data, &issues); err != nil || issues == nil {
 		return notRun("markdownlint-cli2's report is not a JSON list")
 	}
+	if !linted(run, len(req.Fixtures)) {
+		return notRun(fmt.Sprintf("markdownlint-cli2 did not say it linted %d files, the number named", len(req.Fixtures)))
+	}
 	out := []wire.Finding{}
 	for _, is := range issues {
 		if len(is.RuleNames) == 0 || !slices.Contains(req.Fixtures, is.FileName) {
@@ -185,7 +188,28 @@ func (Markdownlint) Findings(req wire.FindingsRequest) (wire.FindingsResponse, e
 		}
 		return strings.Compare(a.Key, b.Key)
 	})
+	if exit == 1 && len(out) == 0 {
+		why := "markdownlint-cli2 exited 1 and its report lists no issue"
+		if run.Stderr != nil {
+			if line, _, _ := strings.Cut(strings.TrimSpace(run.Stderr.Text()), "\n"); line != "" {
+				why += ": " + scratch.Text(line, req.Scratch)
+			}
+		}
+		return notRun(why)
+	}
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
+}
+
+// linted reports whether the run printed that it linted exactly that many files.
+func linted(run *wire.Result, files int) bool {
+	if run.Stdout == nil {
+		return false
+	}
+	want := fmt.Sprintf("Linting: %d files", files)
+	if files == 1 {
+		want = "Linting: 1 file"
+	}
+	return slices.Contains(strings.Split(string(run.Stdout.Data), "\n"), want)
 }
 
 // lastRun is the last run among the results, nil when there is none.

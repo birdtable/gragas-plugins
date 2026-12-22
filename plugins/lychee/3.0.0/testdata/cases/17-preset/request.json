@@ -17,7 +17,7 @@
         "severity": "error",
         "value": false,
         "options": {
-          "cache": true,
+          "cache": false,
           "timeout": 20,
           "exclude_path": [
             "vendor"

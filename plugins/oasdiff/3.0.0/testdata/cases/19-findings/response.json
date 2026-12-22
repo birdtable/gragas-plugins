@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "oasdiff exited 123 and printed no report: Error: failed to load revision spec: encountered disallowed external reference: \"other.yaml#/X\"",
+    "findings": []
+  }
+}

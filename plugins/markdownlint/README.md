@@ -6,10 +6,11 @@ key order, as the library applies it: `default`, then each key by MD number, rul
 the one file it names by `extends`. It reads options by an allowlist: `config` is
 carried as the entries, `config.go` lists the ones that cannot weaken the check, and every other is refused, an
 unknown one too: among them `customRules`, `markdownItPlugins`, `modulePaths`, `outputFormatters`, `fix`,
-`overrides`, `ignores`, `globs` and `frontMatter`. A rules object's key that names no rule is refused. It also
+`overrides`, `ignores`, `globs`, `frontMatter` and `noProgress`. A rules object's key that names no rule is refused. It also
 refuses a JavaScript config, a config below the root that the tool would apply to some files
 alone, an `extends` that leaves the project, and a `.markdownlint-cli2` file that is not the main config under one of
-the two names the tool finds by itself, since `extends` would read it as a rules object and drop its rules. A config of
+the two names the tool finds by itself, since `extends` would read it as a rules object and drop its rules. A second
+config under any name the tool finds by itself is refused too: the tool would not lay it as `extends` says. A config of
 this tool can load code, so the manifest says `config_loads_code`.
 
 Its entries are keyed by MD number. `rules.txt` lists the rules of markdownlint 0.42.0, the library that
@@ -21,5 +22,5 @@ them. A project's own config is read as markdownlint reads it.
 
 A run places `run.gragas.markdownlint-cli2.jsonc`, which turns on the JSON formatter, and names each fixture as a
 literal file with `--no-globs`. A finding is keyed by the first of its `ruleNames`, the MD number. So a project
-installs `markdownlint-cli2-formatter-json` beside the tool. The recording is the config round of
+installs `markdownlint-cli2-formatter-json` beside the tool. A run that does not print that it linted as many files as it was given did not run. The recording is the config round of
 markdownlint-cli2 0.24.0 over no file, in the layout `gragas plugin record` writes.

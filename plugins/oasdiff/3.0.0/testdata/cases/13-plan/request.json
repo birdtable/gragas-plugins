@@ -1,0 +1,25 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "1.45.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": "oasdiff-severity-levels.txt",
+        "data": {
+          "text": "response-optional-property-removed err\nrequest-parameter-became-required none\n"
+        }
+      }
+    ],
+    "have": [],
+    "for": "run",
+    "target": "api-spec",
+    "round": 0,
+    "fixtures": [
+      "a.yaml",
+      "b.yaml"
+    ]
+  }
+}

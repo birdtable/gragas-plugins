@@ -20,6 +20,8 @@ const (
 	program = "agnix"
 	// presetName is the file the preset op writes, the one the manifest places and its setting names.
 	presetName = "shared.agnix.toml"
+	// emptyName is the config a run of a project with none places and names, so that agnix finds no other.
+	emptyName = "gragas.agnix.toml"
 )
 
 func target(t wire.Target) error {
@@ -58,10 +60,17 @@ func (Agnix) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if len(req.Fixtures) == 0 {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a file to check")
 	}
+	if s.name == "" {
+		run.Argv = append(run.Argv, "--config", emptyName)
+		run.Place = []wire.File{{Path: emptyName, Data: wire.Bytes{Data: []byte{}}}}
+	}
 	run.Argv = append(run.Argv, "--format", "json")
 	for i, f := range req.Fixtures {
 		if err := plugin.RefuseUnsafePath(0, f); err != nil || strings.HasPrefix(f, "-") {
 			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/body/fixtures/%d", i), "the fixture %q is not a plain relative path inside the project", f)
+		}
+		if strings.EqualFold(f, emptyName) {
+			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/body/fixtures/%d", i), "the fixture %q has the name of the plugin's config file", f)
 		}
 		run.Argv = append(run.Argv, f)
 	}
@@ -145,6 +154,9 @@ func (Agnix) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	if (exit != 0 && exit != 1) || run.Stdout == nil || json.Unmarshal(run.Stdout.Data, &r) != nil || r.FilesChecked == nil {
 		return notRun(failure(run, exit, req.Scratch))
 	}
+	if *r.FilesChecked > len(req.Fixtures) {
+		return notRun(fmt.Sprintf("agnix checked %d files for %d named: it read a file it was not given", *r.FilesChecked, len(req.Fixtures)))
+	}
 	if *r.FilesChecked < len(req.Fixtures) {
 		return notRun(fmt.Sprintf("agnix checked %d of %d files: it skips a file it does not know by name", *r.FilesChecked, len(req.Fixtures)))
 	}
@@ -177,6 +189,15 @@ func (Agnix) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 		}
 		return strings.Compare(a.Message, b.Message)
 	})
+	if exit == 1 && len(out) == 0 {
+		why := "agnix exited 1 and its report lists no diagnostic"
+		if run.Stderr != nil {
+			if line, _, _ := strings.Cut(strings.TrimSpace(run.Stderr.Text()), "\n"); line != "" {
+				why += ": " + scratch.Text(line, req.Scratch)
+			}
+		}
+		return notRun(why)
+	}
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
 }
 
