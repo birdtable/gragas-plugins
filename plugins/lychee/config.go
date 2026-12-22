@@ -19,12 +19,52 @@ type settings struct {
 	keys  map[string]any
 }
 
-// refusedKeys are the keys the plugin does not serve, and why.
-var refusedKeys = [...]struct{ key, why string }{
-	{"preprocess", "it runs a command over each file, which is code"},
-	{"output", "it writes the report to a file, and the plugin reads it from the tool's output"},
-	{"files_from", "it adds inputs the run did not name"},
+// The plugin reads a config by an allowlist of the keys of lychee 0.24.2. A key is carried in the entry (offline as
+// its value, optionKeys as its options), or is one of neutralKeys, or is refused: refusedKeys say why, and a key in
+// none of the lists, one a later lychee adds among them, is refused by name.
+
+// neutralKeys are the keys that cannot make the check pass a link it would fail, and why each cannot.
+var neutralKeys = map[string]string{
+	"basic_auth":            "it signs a request in",
+	"cache_exclude_status":  "it only keeps results out of the cache",
+	"format":                "the run names its own format",
+	"github_token":          "it signs a request in",
+	"glob_ignore_case":      "the run names files, not patterns",
+	"header":                "it is sent with a request",
+	"hidden":                "the run names files, so none is skipped as hidden",
+	"host_concurrency":      "it only paces requests",
+	"host_request_interval": "it only paces requests",
+	"host_stats":            "it only adds to the report",
+	"hosts":                 "it paces requests and sets their headers, host by host",
+	"max_concurrency":       "it only paces requests",
+	"mode":                  "it only styles the output",
+	"no_ignore":             "the run names files, so none is skipped as ignored",
+	"no_progress":           "it only styles the output",
+	"retry_wait_time":       "it only paces retries",
+	"threads":               "it only paces the run",
+	"user_agent":            "it names the client",
+	"verbose":               "it only adds to the log",
 }
+
+// refusedKeys are the keys the plugin does not serve, and why.
+var refusedKeys = map[string]string{
+	"archive":      "it asks a web archive about links",
+	"cookie_jar":   "it names a file lychee writes",
+	"dump":         "it lists links and checks none",
+	"dump_inputs":  "it lists inputs and checks none",
+	"exclude_file": "it names files of exclusions the plugin does not read",
+	"files_from":   "it adds inputs the run did not name",
+	"generate":     "it prints a generated text and checks nothing",
+	"output":       "it writes the report to a file, and the plugin reads it from the tool's output",
+	"preprocess":   "it runs a command over each file, which is code",
+	"suggest":      "it asks a web archive about links",
+}
+
+// joinedKeys are the lists lychee joins across the configs it is given; every other key the later config replaces.
+var joinedKeys = []string{"exclude", "exclude_path", "fallback_extensions", "include", "remap", "scheme"}
+
+// offline is whether the run stays off the network: it does unless the config says offline = false.
+func (s settings) offline() bool { return s.keys[entryKey] != false }
 
 // readConfig reads the request's config: none, one TOML file, or the preset and one TOML file of the project's own,
 // whose keys lie over the preset's.
@@ -52,9 +92,17 @@ func readConfig(config []wire.Config) (settings, error) {
 		if err := toml.Unmarshal(c.Data.Data, &keys); err != nil {
 			return s, plugin.Refusedf(data, "the config does not parse as TOML, so lychee would not load it: %v", err)
 		}
-		for _, r := range refusedKeys {
-			if _, set := keys[r.key]; set {
-				return s, plugin.Refusedf(data, "%s is set, and %s", r.key, r.why)
+		for _, k := range slices.Sorted(maps.Keys(keys)) {
+			if why, refused := refusedKeys[k]; refused {
+				return s, plugin.Refusedf(data, "%s is set, and %s", k, why)
+			}
+			if _, neutral := neutralKeys[k]; !neutral && k != entryKey && !slices.Contains(optionKeys, k) {
+				return s, plugin.Refusedf(data, "%s is no key the plugin knows, so it cannot tell what it does to the check", k)
+			}
+		}
+		if v, set := keys[entryKey]; set {
+			if _, ok := v.(bool); !ok {
+				return s, plugin.Refusedf(data, "offline is not true or false")
 			}
 		}
 		read[p] = keys
@@ -69,7 +117,14 @@ func readConfig(config []wire.Config) (settings, error) {
 		}
 	}
 	for _, f := range s.files {
-		maps.Copy(s.keys, read[f])
+		for k, v := range read[f] {
+			list, isList := v.([]any)
+			held, heldList := s.keys[k].([]any)
+			if isList && heldList && slices.Contains(joinedKeys, k) {
+				v = append(slices.Clone(held), list...)
+			}
+			s.keys[k] = v
+		}
 	}
 	return s, nil
 }

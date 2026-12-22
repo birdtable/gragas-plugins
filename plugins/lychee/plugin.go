@@ -32,8 +32,11 @@ const (
 
 // optionKeys are the settings of the link check an entry carries as its options, and the preset writes.
 var optionKeys = []string{
-	"accept", "cache", "exclude", "exclude_path", "exclude_private", "include_fragments", "include_mail",
-	"include_verbatim", "max_cache_age", "max_retries", "scheme", "timeout",
+	"accept", "accept_timeouts", "base_url", "cache", "default_extension", "exclude", "exclude_all_private",
+	"exclude_link_local", "exclude_loopback", "exclude_path", "exclude_private", "extensions", "fallback_extensions",
+	"include", "include_fragments", "include_mail", "include_verbatim", "include_wikilinks", "index_files",
+	"insecure", "max_cache_age", "max_redirects", "max_retries", "method", "min_tls", "remap", "require_https",
+	"root_dir", "scheme", "skip_missing", "timeout",
 }
 
 // Plan is one round, for the config and for a run alike:
@@ -59,6 +62,10 @@ func (Lychee) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		run.Argv = append(run.Argv, "--config", emptyName)
 		run.Place = []wire.File{{Path: emptyName, Data: wire.Bytes{Data: []byte{}}}}
 	}
+	// lychee reads a config without the key as online, so the run says offline itself.
+	if s.offline() {
+		run.Argv = append(run.Argv, "--offline")
+	}
 	run.Argv = append(run.Argv, "--")
 	if req.For == wire.ForConfig {
 		run.Argv = append(run.Argv, noFile)
@@ -72,7 +79,7 @@ func (Lychee) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		if err := plugin.RefuseUnsafePath(0, f); err != nil {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is not a plain relative path inside the project", f)
 		}
-		if f == "-" || strings.ContainsAny(f, "*?[{") {
+		if f == "-" || strings.ContainsAny(f, "*?[{") || strings.Contains(f, "://") {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "lychee would read the fixture %q as its input stream or a pattern, not as one file", f)
 		}
 		if strings.EqualFold(f, emptyName) || slices.ContainsFunc(s.files, func(n string) bool { return strings.EqualFold(n, f) }) {
@@ -124,16 +131,8 @@ func (Lychee) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if exit := exitOf(run); exit != 0 {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "lychee did not load the config: %s", failure(run, exit, req.Scratch))
 	}
-	offline := false
-	if v, set := s.keys[entryKey]; set {
-		b, ok := v.(bool)
-		if !ok {
-			return wire.EntriesResponse{}, plugin.Refusedf("/config", "offline is not true or false")
-		}
-		offline = b
-	}
 	e := wire.Entry{Key: entryKey, On: true, Severity: wire.SeverityError}
-	if e.Value, err = json.Marshal(offline); err != nil {
+	if e.Value, err = json.Marshal(s.offline()); err != nil {
 		return wire.EntriesResponse{}, plugin.Bugf("the mode does not marshal: %v", err)
 	}
 	options := map[string]any{}

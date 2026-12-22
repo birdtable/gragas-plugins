@@ -24,5 +24,5 @@
   "preset": {"path": "shared.lychee.toml", "inputs": [], "mark": true},
   "place": ["shared.lychee.toml"],
   "setting": {"file": "shared.lychee.toml", "argv": ["--config", "{file}"]},
-  "wasm": "sha256:f7824425951de5b802e0e31af343869d2aa9b6d18274e035e5c4e34629575eb4"
+  "wasm": "sha256:b5bc428420167797e3764badc952465b82676b3ad4abc35247ff6840c7ec53f5"
 }

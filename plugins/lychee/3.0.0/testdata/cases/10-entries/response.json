@@ -5,7 +5,7 @@
         "key": "offline",
         "on": true,
         "severity": "error",
-        "value": false
+        "value": true
       }
     ]
   }

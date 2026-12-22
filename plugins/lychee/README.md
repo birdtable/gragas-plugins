@@ -1,11 +1,13 @@
 # lychee
 
-The lychee plugin is written on the SDK's `plugin` package, for the `source` and `prose` targets. **An online run
-needs the network**: unless a config says `offline = true`, lychee asks each remote link's server.
+The lychee plugin is written on the SDK's `plugin` package, for the `source` and `prose` targets. **A run stays off the
+network** unless a config says `offline = false`: the run adds `--offline`, and an online run needs the network.
 
 lychee prints no effective config, so the plugin reads the project's TOML config itself (`lychee.toml`, or a name
-that holds `lychee` and ends in `.toml`), laid over the preset when both are there. It refuses `preprocess`,
-`output` and `files_from`. A config of this tool can run a command (`preprocess`), so the manifest says
+that holds `lychee` and ends in `.toml`), laid over the preset when both are there. It reads keys by an
+allowlist: a key is carried in the entry, or is listed in `config.go` with why it cannot weaken the check, or is
+refused, and so is a key the plugin does not know. The refused ones are `preprocess`, `output`, `files_from`,
+`cookie_jar`, `exclude_file`, `archive`, `suggest`, `dump`, `dump_inputs` and `generate`. A config of this tool can run a command (`preprocess`), so the manifest says
 `config_loads_code`.
 
 lychee has no id for a check, so there is one entry, `offline`, whose value is the run's mode (`true` or `false`)

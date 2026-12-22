@@ -10,6 +10,7 @@
           "--no-progress",
           "--config",
           "gragas.lychee.toml",
+          "--offline",
           "--",
           "gragas-none-*.md"
         ],

@@ -1,7 +1,7 @@
 {
   "error": {
     "code": "refused",
-    "message": "preprocess is no setting the preset writes, which are accept, cache, exclude, exclude_path, exclude_private, include_fragments, include_mail, include_verbatim, max_cache_age, max_retries, scheme, timeout",
+    "message": "preprocess is no setting the preset writes, which are accept, accept_timeouts, base_url, cache, default_extension, exclude, exclude_all_private, exclude_link_local, exclude_loopback, exclude_path, exclude_private, extensions, fallback_extensions, include, include_fragments, include_mail, include_verbatim, include_wikilinks, index_files, insecure, max_cache_age, max_redirects, max_retries, method, min_tls, remap, require_https, root_dir, scheme, skip_missing, timeout",
     "path": "/entries/0/options"
   }
 }

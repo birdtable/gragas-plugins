@@ -12,6 +12,7 @@
           "shared.lychee.toml",
           "--config",
           "lychee.toml",
+          "--offline",
           "--",
           "docs/a.md"
         ],
