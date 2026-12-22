@@ -18,9 +18,10 @@
 # C3 holds to that digest, and red when it carries none. A line that names no tag on origin is red in the
 # ledger member, so a line cannot spare a bundle that was never released its build.
 # Env, from the Taskfile: GO_PIN (the Go toolchain) and GRAGAS_PIN (the gragas commit).
-# PLUGINS_SHARD=1 or 2 (set by the Taskfile's plugins-first and plugins-second alone, the two jobs of CI): only every second bundle,
-# in the order the folders list them, is built and tested, the odd ones for 1 and the even ones for 2, so the two cover
-# every bundle once and each fits the ten minutes of a job. Empty: every bundle.
+# PLUGINS_SHARD=<n> (set by the Taskfile's shard tasks alone, a job of CI each): of the bundles, in the order the folders
+# list them, only those of shard n are built and tested (shard_takes). The shards are as many as those tasks
+# (shard_count), so together they cover every bundle once and each fits the ten minutes of a job; one more shard is
+# one more task and its entry in test.yml. Empty: every bundle.
 # PLUGINS_RED=1, set by the Taskfile's plugins-red member alone (no tier runs it now; it is for a hand run on a
 # red/ branch): a bundle with no RELEASES line
 # whose plugin test fails only checks that want what a first push cannot carry is accepted, and says so. A
@@ -77,10 +78,22 @@ env GOTOOLCHAIN="$GO_PIN" GOFLAGS=-mod=mod GOWORK=off GOPRIVATE=github.com/birdt
 mkdir -m 700 "$tmp/state"
 bad=0
 i=0
-case "${PLUGINS_SHARD:-}" in
-  '' | 1 | 2) ;;
-  *) echo "plugins: PLUGINS_SHARD is ${PLUGINS_SHARD}, not 1, 2 or empty" >&2; exit 2 ;;
-esac
+# shard_count <Taskfile>: how many shards CI runs, one per task that sets PLUGINS_SHARD. It is written nowhere else.
+shard_count() {
+  grep -c '^      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=[0-9][0-9]* ' "$1"
+}
+# shard_takes <bundle number> <shard> <shard count>: succeeds when that shard holds the bundle, both counted from 1.
+shard_takes() {
+  [ $(( ($1 - 1) % $3 + 1 )) -eq "$2" ]
+}
+shards=0
+if [ -n "${PLUGINS_SHARD:-}" ]; then
+  shards="$(shard_count "$(dirname "$0")/../Taskfile.yml")" || { echo "plugins: Taskfile.yml has no task that sets PLUGINS_SHARD" >&2; exit 2; }
+  case "$PLUGINS_SHARD" in
+    0* | *[!0-9]*) echo "plugins: PLUGINS_SHARD is ${PLUGINS_SHARD}, not 1 to $shards or empty" >&2; exit 2 ;;
+  esac
+  [ "$PLUGINS_SHARD" -le "$shards" ] || { echo "plugins: PLUGINS_SHARD is ${PLUGINS_SHARD}, not 1 to $shards or empty" >&2; exit 2; }
+fi
 # red_skips <bundle folder> <plugin test --json output>: succeeds, and prints what it accepts, only when
 # every failed check is one PLUGINS_RED allows for this bundle. A check is read as {"n":18,"name":...,"status":
 # "failed"} and is accepted only by its number AND the name the pinned gragas gives that number, so a later pin
@@ -133,7 +146,7 @@ for d in "$root"/plugins/*/; do
     [ -f "$b/manifest.json" ] || continue
     n=$((n+1))
     i=$((i+1))
-    if [ -n "${PLUGINS_SHARD:-}" ] && [ $(( (i - 1) % 2 + 1 )) -ne "$PLUGINS_SHARD" ]; then continue; fi
+    if [ -n "${PLUGINS_SHARD:-}" ] && ! shard_takes "$i" "$PLUGINS_SHARD" "$shards"; then continue; fi
     v="$(basename "$b")"
     ref="plugins/$name/$v"
     mkdir -p "$tmp/$ref"

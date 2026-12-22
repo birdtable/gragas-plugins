@@ -1,9 +1,14 @@
 package workflows
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -11,11 +16,14 @@ import (
 )
 
 // testFile is the workflow that tests every pull request birdtable/ci's test caller runs: it calls go-lib.yml, whose extra check
-// plugins-first, plugins-second (the plugins member in two halves), plugins-plants, plugins-pnpm (the eslint preset run by ESLint in a pnpm project) and ledger are its extra checks, a job each.
+// the shards of the plugins member (plugins-first and on), plugins-plants, plugins-pnpm (the eslint preset run by ESLint in a pnpm project) and ledger are its extra checks, a job each.
 const testFile = ".github/workflows/test.yml"
 
+// shards are the tasks of Taskfile.yml that run a shard of the plugins member, in the order of their numbers.
+var shards = shardTasks()
+
 // pluginsChecks are the extra checks' tasks in Taskfile.yml, in the order test.yml lists them.
-var pluginsChecks = []string{"plugins-first", "plugins-second", "plugins-plants", "plugins-pnpm", "ledger", "plugins-configs"}
+var pluginsChecks = append(slices.Clone(shards), "plugins-plants", "plugins-pnpm", "ledger", "plugins-configs")
 
 // configsSystems are the systems plugins-configs runs on; no other extra check names any.
 const configsSystems = "[ubuntu-latest windows-latest]"
@@ -23,19 +31,51 @@ const configsSystems = "[ubuntu-latest windows-latest]"
 // extraChecks are every extra check test.yml names: the plugins members' and the checks the push left to CI.
 var extraChecks = append(slices.Clone(pluginsChecks), "go-tests", "go-tests-alone", "hosted-forms", "release-plants", "plugins-load-first", "plugins-load-second")
 
-// pluginsTaskLines is the one command of each member's task: each half of the member without the red/ switch, with the
-// pinned Go and gragas, and its plants.
-var pluginsTaskLines = map[string]string{
-	"plugins-first":   "env -u PLUGINS_RED PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .",
-	"plugins-second":  "env -u PLUGINS_RED PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .",
+// pluginsTaskLines is the one command of each member's task: each shard of the member without the red/ switch, with the
+// pinned Go and gragas, numbered from 1 with no gap, and its plants.
+var pluginsTaskLines = withShards(map[string]string{
 	"plugins-plants":  "env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins-plants.sh",
 	"plugins-pnpm":    "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C plugins/eslint test -count=1 ./_pnpm",
 	"plugins-configs": "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -v ./_configs",
+})
+
+// shardTasks reads the shard tasks from Taskfile.yml. With none, or none it can read, it gives one that is not there.
+func shardTasks() []string {
+	var f struct {
+		Tasks map[string]struct {
+			Cmds []any `yaml:"cmds"`
+		} `yaml:"tasks"`
+	}
+	b, err := os.ReadFile(filepath.Join(root, "Taskfile.yml"))
+	if err == nil {
+		err = yaml.Unmarshal(b, &f)
+	}
+	number := map[string]int{}
+	for name, task := range f.Tasks {
+		for _, c := range task.Cmds {
+			m, _ := c.(map[string]any)
+			if got := shardSet.FindStringSubmatch(fmt.Sprint(m["cmd"])); got != nil {
+				number[name], _ = strconv.Atoi(got[1])
+			}
+		}
+	}
+	if err != nil || len(number) == 0 {
+		return []string{"a shard of the plugins member"}
+	}
+	return slices.SortedFunc(maps.Keys(number), func(a, b string) int { return cmp.Or(number[a]-number[b], strings.Compare(a, b)) })
 }
 
-// TestTheSharedWorkflowRunsThePluginsMemberHard: test.yml's call names plugins-first, plugins-second and plugins-plants as extra checks,
+// withShards adds to lines the command of each shard task.
+func withShards(lines map[string]string) map[string]string {
+	for i, name := range shards {
+		lines[name] = fmt.Sprintf("env -u PLUGINS_RED PLUGINS_SHARD=%d GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .", i+1)
+	}
+	return lines
+}
+
+// TestTheSharedWorkflowRunsThePluginsMemberHard: test.yml's call names every shard and plugins-plants as extra checks,
 // each a job of its own under the ten minutes an extra check may take, that every change runs, with the history
-// its checkout needs; the first two run the halves of the plugins member, every bundle once, without PLUGINS_RED; and tools.lock puts the pinned task runner on the job's PATH. So C6, C18
+// its checkout needs; the shards run the plugins member, every bundle once, without PLUGINS_RED; and tools.lock puts the pinned task runner on the job's PATH. So C6, C18
 // and the rest are held to every bundle in the pull request's own checks. Risk: a bundle with no case or no
 // recording, red at the landing, green in the pull request. Planted failures: each is judged unsound.
 func TestTheSharedWorkflowRunsThePluginsMemberHard(t *testing.T) {
@@ -61,7 +101,7 @@ func TestTheSharedWorkflowRunsThePluginsMemberHard(t *testing.T) {
 		{"no extra check", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "extra-checks") }},
 		{"an empty list", checks(`[]`)},
 		{"another task", swap(`"task": "plugins-first"`, `"task": "plugins-red"`)},
-		{"a half left out", swap(entry("plugins-second"), "")},
+		{"a shard left out", swap(entry("plugins-third"), "")},
 		{"the plants left out", swap(entry("plugins-plants"), "")},
 		{"some paths alone", swap(entry("plugins-first"), strings.Replace(entry("plugins-first"), `"**"`, `"plugins/**"`, 1))},
 		{"a system that is not Linux", swap(entry("plugins-first"), strings.Replace(entry("plugins-first"), `"paths"`, `"systems": ["windows-latest"], "paths"`, 1))},
@@ -77,7 +117,7 @@ func TestTheSharedWorkflowRunsThePluginsMemberHard(t *testing.T) {
 	}
 	for name, p := range map[string][2]string{
 		"the member with the red switch": {"env -u PLUGINS_RED PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}}", "env PLUGINS_RED=1 PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}}"},
-		"a half run on the other half":   {"PLUGINS_SHARD=2 GO_PIN", "PLUGINS_SHARD=1 GO_PIN"},
+		"a shard run as another":         {"PLUGINS_SHARD=3 GO_PIN", "PLUGINS_SHARD=1 GO_PIN"},
 		"the member run and ignored":     {"PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .", "PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh . || true"},
 		"a failure ignored":              {"PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .\n        timeout: 20m", "PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .\n        ignore_error: true\n        timeout: 20m"},
 	} {

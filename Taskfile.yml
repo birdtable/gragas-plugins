@@ -355,18 +355,36 @@ tasks:
       - cmd: env -u PLUGINS_RED GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
         timeout: 20m
 
-  # The plugins member in two halves, one job of CI each (every second bundle, see gate/plugins.sh): the whole member
-  # does not fit the ten minutes of one job.
+  # The plugins member in shards, one job of CI each (see gate/plugins.sh): the whole member does not fit the ten
+  # minutes of one job. The shards are as many as these tasks; one more is one more task and its entry in test.yml.
   plugins-first:
-    desc: Every odd bundle of the plugins member, as plugins runs it
+    desc: Shard 1 of the plugins member's bundles, as plugins runs it
     cmds:
       - cmd: env -u PLUGINS_RED PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
         timeout: 20m
 
   plugins-second:
-    desc: Every even bundle of the plugins member, as plugins runs it
+    desc: Shard 2 of the plugins member's bundles, as plugins runs it
     cmds:
       - cmd: env -u PLUGINS_RED PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
+  plugins-third:
+    desc: Shard 3 of the plugins member's bundles, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=3 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
+  plugins-fourth:
+    desc: Shard 4 of the plugins member's bundles, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=4 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
+  plugins-fifth:
+    desc: Shard 5 of the plugins member's bundles, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=5 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
         timeout: 20m
 
   # The plugins member with the red switch (PLUGINS_RED=1): a bundle with no RELEASES line that has no case or no
