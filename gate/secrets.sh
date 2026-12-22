@@ -1,7 +1,8 @@
 #!/bin/sh
-# sh gate/secrets.sh <staged|range> <folder> <config> <private-key config> (task secrets-staged and secrets, with HATCH set
+# sh gate/secrets.sh <staged|range|push> <folder> <config> <private-key config> (task secrets-staged and secrets, with HATCH set
 # to the pinned hatch command): the secret scan, hatch secrets over the stage or over the commits past origin/main, and the
-# only place its command line is written. What a tree could do to turn the scan off is closed in three places:
+# only place its command line is written. push is range under the private-key config alone: the push tier's leak member
+# reads the other config over the pushed commits (hatch leak --secrets-config). What a tree could do to turn the scan off is closed in three places:
 #   - gate/secrets-refuse.sh, run first: a gitleaks config or ignore file, or a path holding gitleaks.toml, anywhere in the
 #     index or in the range. hatch secrets refuses most of these where a scanned commit touches them, and passes one the
 #     base already holds and a root .gitleaks.toml a push adds;
@@ -15,7 +16,7 @@
 # gate/pins.conf). On a finding gitleaks prints the commit's Author and Email; those two lines are a person's, not a
 # finding's, and are dropped.
 set -eu
-mode="${1:?usage: sh gate/secrets.sh <staged|range> <folder> <config> <private-key config>}"
+mode="${1:?usage: sh gate/secrets.sh <staged|range|push> <folder> <config> <private-key config>}"
 dir="${2:?folder}"
 config="${3:?config}"
 private="${4:?the private-key config}"
@@ -29,7 +30,7 @@ done
 range=""
 case "$mode" in
 staged) set -- --staged ;;
-range)
+range | push)
 	if git -C "$dir" rev-parse -q --verify refs/remotes/origin/main >/dev/null; then
 		range=origin/main..HEAD
 		set -- --range "$range"
@@ -38,7 +39,7 @@ range)
 		set -- --ref "$range"
 	fi
 	;;
-*) echo "secrets: the mode is staged or range, not $mode" >&2; exit 2 ;;
+*) echo "secrets: the mode is staged, range or push, not $mode" >&2; exit 2 ;;
 esac
 sh gate/secrets-refuse.sh "$dir" "$range"
 
@@ -51,7 +52,13 @@ go_pin="$(sh gate/read-pins.sh GOTOOLCHAIN)"
 gitleaks="$(env GOTOOLCHAIN="$go_pin" GOWORK=off GOFLAGS=-mod=readonly go -C "$tmp" tool -modfile="$(pwd -P)/tools/gitleaks.mod" -n gitleaks)"
 [ -x "$gitleaks" ] || { echo "secrets: go tool named no gitleaks program from tools/gitleaks.mod" >&2; exit 1; }
 
+if [ "$mode" = push ]; then
+	set -- "$@" --config "$private"
+else
+	set -- "$@" --config "$config" --config "$private"
+fi
+
 rc=0
-$HATCH secrets "$@" --max-target-megabytes 0 --gitleaks "$gitleaks" --config "$config" --config "$private" --dir "$dir" >"$tmp/out" 2>&1 || rc=$?
+$HATCH secrets "$@" --max-target-megabytes 0 --gitleaks "$gitleaks" --dir "$dir" >"$tmp/out" 2>&1 || rc=$?
 grep -v -E '^(Author|Email):' "$tmp/out" || true
 exit "$rc"
