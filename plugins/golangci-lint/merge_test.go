@@ -101,4 +101,16 @@ func TestAProjectFileThatIsNotJSONIsRefused(t *testing.T) {
 	}
 }
 
+// TestAProjectFileAtAnotherPathIsRefused: the engine sends the project's file at the path of the merge's file. At any
+// other path it is refused. Risk: a merge that drops the project's lines and answers the preset alone.
+func TestAProjectFileAtAnotherPathIsRefused(t *testing.T) {
+	resp, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
+		Preset:  []wire.File{file("golangci.json", mergeInput(t, "preset.json"))},
+		Project: []wire.File{file("project.json", mergeInput(t, "project.json"))}})
+	var we *wire.Error
+	if err == nil || !asWire(err, &we) || we.Path != "/project/0" {
+		t.Fatalf("want a refusal at /project/0, got %v and %+v", err, resp)
+	}
+}
+
 func asWire(err error, we **wire.Error) bool { return errors.As(err, we) }
