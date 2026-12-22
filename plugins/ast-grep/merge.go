@@ -245,6 +245,14 @@ func (m merger) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
 			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/fixtures/%d", i), "ast-grep would read the file %s as its sgconfig, whose custom languages are code it loads", f)
 		}
 	}
+	if r.For == wire.ForRun && len(r.Config) == 1 && r.Config[0].Data != nil {
+		read := readExtensions(string(r.Config[0].Data.Data))
+		for i, f := range r.Fixtures {
+			if !read[extension(f)] {
+				return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/fixtures/%d", i), "no rule reads this file's language: %s", f)
+			}
+		}
+	}
 	resp, err := m.Plugin.Plan(r)
 	if err != nil {
 		return resp, err
@@ -255,6 +263,15 @@ func (m merger) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
 		}
 	}
 	return resp, nil
+}
+
+// Findings holds the exit code to what was read (reads.go).
+func (m merger) Findings(r wire.FindingsRequest) (wire.FindingsResponse, error) {
+	resp, err := m.Plugin.Findings(r)
+	if err != nil {
+		return resp, err
+	}
+	return exitAgrees(r.Have, resp), nil
 }
 
 // projectFile is the project config the run places in the scratch folder and names, with the least ast-grep takes. Without
