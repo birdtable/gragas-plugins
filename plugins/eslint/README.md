@@ -96,9 +96,10 @@ is refused.
 
 ## Several bans under one rule
 
-ESLint holds one setting for `no-restricted-imports`, `no-restricted-syntax` and
-`@typescript-eslint/no-restricted-imports`, so each ban is bound under a key of its own, the rule's key with a name of
-lower-case words and hyphens: `no-restricted-syntax:for-in`. Its content is in `options`:
+ESLint holds one setting for `no-restricted-imports` and for `no-restricted-syntax`, so each ban is bound under a key
+of its own, the rule's key with a name of lower-case words and hyphens: `no-restricted-syntax:for-in`.
+`@typescript-eslint/no-restricted-imports` takes no named ban, because it gathers `allowTypeImports` over all its paths
+and patterns, so one ban could lift another for type imports. A ban's content is in `options`:
 
 - imports: an object with `paths`, `patterns` or both, each a list of objects (`{ "name": "lodash" }`,
   `{ "group": ["../../*"] }`);
@@ -129,7 +130,7 @@ export default [
 ];
 ```
 
-For the imports rules, extend the `paths` and `patterns` of the preset's object the same way.
+For `no-restricted-imports`, extend the `paths` and `patterns` of the preset's object the same way.
 
 ## Findings with no rule
 

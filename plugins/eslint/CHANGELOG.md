@@ -8,9 +8,10 @@ Since 3.1.0.
 
 - The preset registers two more plugins: `react-refresh` (`eslint-plugin-react-refresh` 0.5.8) and `storybook`
   (`eslint-plugin-storybook` 11.0.6), and the install line names them.
-- Several bans can stand under `no-restricted-imports`, `no-restricted-syntax` and
-  `@typescript-eslint/no-restricted-imports`, each under a key with a name (`no-restricted-syntax:for-in`). The preset
-  merges them into the one setting ESLint holds, and a finding and a config read name the ban.
+- Several bans can stand under `no-restricted-imports` and `no-restricted-syntax`, each under a key with a name
+  (`no-restricted-syntax:for-in`). The preset merges them into the one setting ESLint holds, and a finding and a config
+  read name the ban. `@typescript-eslint/no-restricted-imports` takes no named ban, because it gathers
+  `allowTypeImports` over all its paths and patterns, so one ban could lift another for type imports.
 - A rule that takes several strings, such as `@eslint-community/eslint-comments/no-restricted-disable`, takes a list of
   them. 3.1.0 refused every list.
 

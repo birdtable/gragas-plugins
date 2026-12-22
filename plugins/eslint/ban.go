@@ -18,8 +18,10 @@ import (
 // their keys, and opens each one's message with the ids of the rules that bind it and its name: "[id/name] ". The
 // read of a config and the findings of a run find a ban again by that mark.
 
-// banRules are the rules a book may bind one ban at a time.
-var banRules = []string{"no-restricted-imports", "no-restricted-syntax", scopeMark + "typescript-eslint/no-restricted-imports"}
+// banRules are the rules a book may bind one ban at a time. The imports rule of typescript-eslint is none of them:
+// it gathers allowTypeImports over all paths of a name and over all patterns, so one member lifts another for type
+// imports. ESLint's own rule keeps it per member.
+var banRules = []string{"no-restricted-imports", "no-restricted-syntax"}
 
 const syntaxRule = "no-restricted-syntax"
 
@@ -28,8 +30,9 @@ var (
 	ruleID  = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 	// banMark is the mark at the start of a ban's message, with the space after it.
 	banMark = regexp.MustCompile(`^\[[A-Za-z0-9._-]+(?:, [A-Za-z0-9._-]+)*/([a-z0-9]+(?:-[a-z0-9]+)*)\](?: |$)`)
-	// foundMark is the mark anywhere in a finding's message: ESLint writes a ban's message after words of its own.
-	foundMark = regexp.MustCompile(`\[[A-Za-z0-9._-]+(?:, [A-Za-z0-9._-]+)*/([a-z0-9]+(?:-[a-z0-9]+)*)\](?: |$)`)
+	// foundMark is the mark in a finding's message: at its start, or after the words ESLint ends its own sentence in
+	// before a ban's message. The import path ESLint names before them can hold brackets of its own.
+	foundMark = regexp.MustCompile(`(?:^|(?:restricted|being used|by a pattern|allowed|allowed from '[^']*')\. )\[[A-Za-z0-9._-]+(?:, [A-Za-z0-9._-]+)*/([a-z0-9]+(?:-[a-z0-9]+)*)\](?: |$)`)
 )
 
 // splitBan is the rule and the name of a key that binds a ban.
