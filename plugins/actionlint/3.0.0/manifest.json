@@ -1,0 +1,40 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "actionlint",
+  "version": "3.0.0",
+  "config_loads_code": false,
+  "code_configs": [],
+  "tool": "actionlint",
+  "tool_versions": ">=1.7.12 <1.7.13",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "plan",
+    "entries",
+    "findings"
+  ],
+  "delivery": "none",
+  "extends": false,
+  "warning": true,
+  "wiring": {
+    "install": [
+      "go",
+      "install",
+      "github.com/rhysd/actionlint/cmd/actionlint@v1.7.12"
+    ]
+  },
+  "programs": [
+    {
+      "id": "actionlint",
+      "versions": ">=1.7.12 <1.7.13",
+      "version_argv": [
+        "-version"
+      ],
+      "path": ".tools/bin/actionlint"
+    }
+  ],
+  "wasm": "sha256:e8944e9440cee7137861aa3a50492f26728cb26b3358a554d481619a429fbe7f"
+}
