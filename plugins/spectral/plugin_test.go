@@ -1,0 +1,389 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"flag"
+	"maps"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+const bundle = "3.0.0"
+
+var update = flag.Bool("update", false, "write the testdata/cases that this package makes; a person reads the diff")
+
+const own = `extends: spectral:oas
+rules:
+  info-contact: off
+  operation-description: error
+  info-license: true
+  paths-kebab-case:
+    message: a path is lower case
+    severity: error
+    given: $.paths[*]~
+    then: {function: pattern, functionOptions: {match: "^[a-z0-9/{}-]+$"}}
+`
+
+// planted is the report of a run over a planted document; spectral counts lines and characters from 0.
+const planted = `[{"code":"paths-kebab-case","path":["paths","/Users"],"message":"a path is lower case","severity":0,` +
+	`"range":{"start":{"line":6,"character":2},"end":{"line":6,"character":8}},"source":"/scratch/planted.yaml"}]`
+
+const warned = `[{"code":"info-description","path":["info"],"message":"planted","severity":1,` +
+	`"range":{"start":{"line":1,"character":0},"end":{"line":1,"character":4}},"source":"/scratch/clean.yaml"}]`
+
+const elsewhere = `[{"code":"oas3-schema","path":[],"message":"planted","severity":0,` +
+	`"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":1}},"source":"/scratch/shared.yaml"}]`
+
+func conf(path, text string) wire.Config {
+	return wire.Config{Path: path, Data: &wire.Bytes{Data: []byte(text)}}
+}
+
+func gathered(config []wire.Config, have ...wire.Result) wire.Gathered {
+	return wire.Gathered{ToolVersion: "6.17.1", Scratch: "/scratch", Config: append([]wire.Config{}, config...), Have: append([]wire.Result{}, have...)}
+}
+
+func ran(exit int, stdout, stderr string) wire.Result {
+	cut := false
+	return wire.Result{Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte(stdout)}, Stderr: &wire.Bytes{Data: []byte(stderr)}, Cut: &cut, Files: []wire.File{}}
+}
+
+type kase struct {
+	name, op string
+	body     any
+}
+
+func cases() []kase {
+	cfg := []wire.Config{conf(".spectral.yaml", own)}
+	fx := []string{"planted.yaml", "clean.yaml"}
+	pl := func(for_ wire.For, c []wire.Config, fixtures ...string) wire.PlanRequest {
+		return wire.PlanRequest{Gathered: gathered(c), For: for_, Target: "source", Fixtures: fixtures}
+	}
+	one := func(name, text string) []wire.Config { return []wire.Config{conf(name, text)} }
+	found := func(r wire.Result) wire.FindingsRequest {
+		return wire.FindingsRequest{Gathered: gathered(cfg, r), Fixtures: fx}
+	}
+	preset := func(entries ...wire.PresetEntry) wire.PresetRequest {
+		return wire.PresetRequest{ToolVersion: "6.17.1", Mark: markGenerated, Inputs: []wire.File{}, Entries: append([]wire.PresetEntry{}, entries...)}
+	}
+	entry := func(key string, off bool, value string) wire.PresetEntry {
+		e := wire.PresetEntry{Key: key, Target: "source", Off: off, Rules: []string{"r"}, Value: wire.Value(value)}
+		if !off {
+			e.Severity = wire.SeverityError
+		}
+		return e
+	}
+	return []kase{
+		{"1-plan", "plan", pl(wire.ForConfig, cfg)},
+		{"2-plan", "plan", pl(wire.ForRun, nil, fx...)},
+		{"3-plan", "plan", pl(wire.ForConfig, one(".spectral.js", "export default {};\n"))},
+		{"4-plan", "plan", pl(wire.ForConfig, one(".spectral.yaml", "extends: ./other.yaml\n"))},
+		{"5-plan", "plan", pl(wire.ForConfig, one(".spectral.yaml", "extends: spectral:oas\nfunctions: [mine]\n"))},
+		{"6-plan", "plan", pl(wire.ForConfig, one(".spectral.yaml", "extends: spectral:oas\nrules:\n  no-such-rule: error\n"))},
+		{"7-plan", "plan", pl(wire.ForRun, cfg, "../outside.yaml")},
+		{"8-plan", "plan", pl(wire.ForRun, cfg, "a(1).yaml")},
+		{"9-plan", "plan", pl(wire.ForRun, cfg)},
+		{"10-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(0, "[]", "")), Target: "source"}},
+		{"11-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(2, "", "Error running Spectral!\n")), Target: "source"}},
+		{"12-findings", "findings", found(ran(1, planted, ""))},
+		{"13-findings", "findings", found(ran(0, "[]", ""))},
+		{"14-findings", "findings", found(ran(0, warned, ""))},
+		{"15-findings", "findings", found(ran(1, elsewhere, ""))},
+		{"16-findings", "findings", found(ran(2, "", "No files found to lint.\n"))},
+		{"17-preset", "preset", preset(entry("operation-description", false, ""), entry("info-contact", true, ""),
+			entry("paths-kebab-case", false, `{"given":"$.paths[*]~","then":{"function":"pattern","functionOptions":{"match":"^[a-z0-9/{}-]+$"}}}`))},
+		{"18-preset", "preset", preset(entry("nope", false, ""))},
+		{"19-preset", "preset", preset(entry(parser, true, ""))},
+	}
+}
+
+func envelope(t *testing.T, k kase) []byte {
+	t.Helper()
+	body, err := json.Marshal(k.body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.MarshalIndent(wire.Request{Contract: 3, Features: []string{}, Op: k.op, Body: body}, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return append(b, '\n')
+}
+
+func answer(t *testing.T, request []byte) []byte {
+	t.Helper()
+	p, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if code := plugin.ServeIO(bytes.NewReader(request), &out, p); code != 0 {
+		t.Fatalf("ServeIO %d", code)
+	}
+	return out.Bytes()
+}
+
+// TestCases serves each request this file makes and holds the plugin's answer to the response beside it; -update writes
+// them, as the hosted record job does.
+func TestCases(t *testing.T) {
+	for _, k := range cases() {
+		t.Run(k.name, func(t *testing.T) {
+			req := envelope(t, k)
+			var pretty bytes.Buffer
+			if err := json.Indent(&pretty, bytes.TrimSpace(answer(t, req)), "", "  "); err != nil {
+				t.Fatal(err)
+			}
+			pretty.WriteByte('\n')
+			dir := filepath.Join(bundle, "testdata", "cases", k.name)
+			if *update {
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for f, b := range map[string][]byte{"request.json": req, "response.json": pretty.Bytes()} {
+				if *update {
+					if err := os.WriteFile(filepath.Join(dir, f), b, 0o644); err != nil {
+						t.Fatal(err)
+					}
+					continue
+				}
+				want, err := os.ReadFile(filepath.Join(dir, f))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !bytes.Equal(want, b) {
+					t.Errorf("%s/%s differs:\n%s\nwant\n%s", k.name, f, b, want)
+				}
+			}
+		})
+	}
+}
+
+// served is the plugin's answer to one of the cases, by name.
+func served(t *testing.T, name string) string {
+	t.Helper()
+	for _, k := range cases() {
+		if k.name == name {
+			return string(answer(t, envelope(t, k)))
+		}
+	}
+	t.Fatalf("no case %s", name)
+	return ""
+}
+
+// TestAnswers holds what each case answers: the planted violation, the clean run, the run that did not happen, and each
+// refusal. Risk: a refused or failed run read as a clean one, or a position off by one.
+func TestAnswers(t *testing.T) {
+	for name, want := range map[string][]string{
+		"1-plan":      {`"{scratch}/.spectral.yaml"`, probeName, `"sandboxed"`},
+		"2-plan":      {`"{scratch}/planted.yaml"`, `"{scratch}/clean.yaml"`, `"place"`},
+		"3-plan":      {`"refused"`, "YAML or JSON"},
+		"4-plan":      {`"refused"`, "no other ruleset"},
+		"5-plan":      {`"refused"`, "functions"},
+		"6-plan":      {`"refused"`, "no-such-rule"},
+		"7-plan":      {`"refused"`},
+		"8-plan":      {`"refused"`, "pattern"},
+		"9-plan":      {`"refused"`},
+		"11-entries":  {"did not load the ruleset"},
+		"12-findings": {`"ran":true`, `paths-kebab-case`, `"line":7`, `"column":3`, `"path":"planted.yaml"`, `"severity":"error"`},
+		"13-findings": {`"ran":true`, `"findings":[]`},
+		"14-findings": {`"ran":true`, `info-description`, `"severity":"warning"`},
+		"15-findings": {`"ran":false`, "no fixture"},
+		"16-findings": {`"ran":false`, "exited 2"},
+		"17-preset":   {`\"info-contact\": \"off\"`, `\"operation-description\": \"error\"`, `\"paths-kebab-case\"`},
+		"18-preset":   {`"refused"`},
+		"19-preset":   {`"refused"`},
+	} {
+		got := served(t, name)
+		for _, w := range want {
+			if !strings.Contains(got, w) {
+				t.Errorf("%s: %s does not hold %s", name, got, w)
+			}
+		}
+	}
+}
+
+func entries(t *testing.T, config string) map[string]wire.Entry {
+	t.Helper()
+	resp, err := Spectral{}.Entries(wire.EntriesRequest{Gathered: gathered([]wire.Config{conf("spectral.yaml", config)}, ran(0, "[]", "")), Target: "source"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]wire.Entry{}
+	for _, e := range resp.Entries {
+		out[e.Key] = e
+	}
+	return out
+}
+
+// TestEntries holds each rule on or off, at its severity, as the ruleset leaves it, under each way of extending.
+func TestEntries(t *testing.T) {
+	got := entries(t, own)
+	for key, want := range map[string]wire.Severity{
+		"info-contact": "", "operation-description": wire.SeverityError, "info-license": wire.SeverityWarning,
+		"license-url": "", "path-params": wire.SeverityError, "paths-kebab-case": wire.SeverityError,
+		parser: wire.SeverityError, unrecognized: wire.SeverityWarning,
+	} {
+		e, ok := got[key]
+		if !ok || e.On != (want != "") || e.Severity != want {
+			t.Errorf("%s: %+v (listed %v), want severity %q", key, e, ok, want)
+		}
+	}
+	if !given(got["paths-kebab-case"].Value) || strings.Contains(string(got["paths-kebab-case"].Value), "severity") {
+		t.Errorf("paths-kebab-case carries %s, want its definition without severity", got["paths-kebab-case"].Value)
+	}
+	if e := entries(t, "extends: [[spectral:oas, all]]\n")["license-url"]; !e.On {
+		t.Error("all leaves license-url off")
+	}
+	if e := entries(t, "extends: [[spectral:oas, off]]\n")["path-params"]; e.On {
+		t.Error("off leaves path-params on")
+	}
+}
+
+// TestReadBack holds that the ruleset the preset writes reads back as the entries it was written from, and that every
+// rule it leaves on beside them is one the manifest names.
+func TestReadBack(t *testing.T) {
+	var req wire.PresetRequest
+	for _, k := range cases() {
+		if k.name == "17-preset" {
+			req = k.body.(wire.PresetRequest)
+		}
+	}
+	resp, err := Spectral{}.Preset(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := entries(t, resp.Files[0].Text)
+	named := map[string]bool{}
+	for _, e := range req.Entries {
+		named[e.Key] = true
+		g := got[e.Key]
+		if g.On == e.Off || g.Severity != e.Severity {
+			t.Errorf("%s: read back %+v, wrote %+v", e.Key, g, e)
+		}
+		if given(e.Value) {
+			var a, b any
+			if json.Unmarshal([]byte(e.Value), &a) != nil || json.Unmarshal([]byte(g.Value), &b) != nil || !reflect.DeepEqual(a, b) {
+				t.Errorf("%s: read back the value %s, wrote %s", e.Key, g.Value, e.Value)
+			}
+		}
+	}
+	defaults := readbackDefaults(t)
+	for key, e := range got {
+		if e.On && !named[key] && !slices.Contains(defaults, key) {
+			t.Errorf("%s reads back on, and the preset does not name it and neither does the manifest", key)
+		}
+	}
+}
+
+func readbackDefaults(t *testing.T) []string {
+	t.Helper()
+	var m struct {
+		Preset struct {
+			Readback struct{ Defaults []string }
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	if err == nil {
+		err = json.Unmarshal(data, &m)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m.Preset.Readback.Defaults
+}
+
+// TestManifest holds the manifest to the code: the version range, the preset the op writes, the rules on by default,
+// and every ruleset name spectral looks for, each of which can load code. The wasm digest is that of the plugin.wasm
+// beside it.
+func TestManifest(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
+	}
+	if m["tool_versions"] != toolVersions {
+		t.Errorf("tool_versions is %v, want %q", m["tool_versions"], toolVersions)
+	}
+	var names []any
+	for _, dot := range []string{".", ""} {
+		for _, ext := range []string{"yaml", "yml", "json", "js", "mjs"} {
+			names = append(names, dot+"spectral."+ext)
+		}
+	}
+	if !reflect.DeepEqual(m["code_configs"], names) || m["config_loads_code"] != true {
+		t.Errorf("code_configs is %v, config_loads_code %v, want %v and true", m["code_configs"], m["config_loads_code"], names)
+	}
+	want := slices.Sorted(maps.Keys(always))
+	for name, b := range oasRules {
+		if b.recommended {
+			want = append(want, name)
+		}
+	}
+	slices.Sort(want)
+	if got := readbackDefaults(t); !slices.Equal(got, want) {
+		t.Errorf("preset.readback.defaults is %v, want %v", got, want)
+	}
+	if !reflect.DeepEqual(m["place"], []any{presetName}) {
+		t.Errorf("place is %v, want %s", m["place"], presetName)
+	}
+	wasm, err := os.ReadFile(filepath.Join(bundle, "plugin.wasm"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(wasm)
+	if want := "sha256:" + hex.EncodeToString(sum[:]); m["wasm"] != want {
+		t.Errorf("manifest.json carries %v, not %q: rebuild plugin.wasm and write its digest", m["wasm"], want)
+	}
+}
+
+// TestNoWeakening holds that a ruleset cannot weaken a rule while its entry still reads on: each way Spectral takes
+// from a ruleset is refused. Risk: a rule that finds nothing, listed as on at error.
+func TestNoWeakening(t *testing.T) {
+	const ext = "extends: spectral:oas\n"
+	for name, c := range map[string]struct{ text, want string }{
+		"given and then over a rule": {ext + "rules:\n  path-params: {given: $.nothing, then: {function: truthy}}\n", "given"},
+		"formats over a rule":        {ext + "rules:\n  path-params: {formats: [oas2]}\n", "formats"},
+		"duplicate keys off":         {ext + "parserOptions: {duplicateKeys: off}\n", "duplicateKeys"},
+		"incompatible values warn":   {ext + "parserOptions: {incompatibleValues: warn}\n", "incompatibleValues"},
+		"another parser option":      {ext + "parserOptions: {other: error}\n", "other"},
+		"parser options no mapping":  {ext + "parserOptions: off\n", "parserOptions"},
+		"formats of the ruleset":     {ext + "formats: [oas2]\n", "formats"},
+	} {
+		if _, err := parse(c.text); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want a refusal naming %s", name, err, c.want)
+		}
+	}
+	for name, text := range map[string]string{
+		"severity alone over a rule": ext + "rules:\n  path-params: {severity: warn}\n",
+		"parser options at error":    ext + "parserOptions: {duplicateKeys: error, incompatibleValues: 0}\n",
+	} {
+		if _, err := parse(text); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// TestPresetAlias holds that the preset refuses a declared rule's given that names an alias, in a string or a list: the
+// entry's value does not hold what the alias points to.
+func TestPresetAlias(t *testing.T) {
+	for _, given := range []string{`"#Name"`, `["$.info","#Name"]`} {
+		_, err := Spectral{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{{Key: "mine", Severity: wire.SeverityError,
+			Value: wire.Value(`{"given":` + given + `,"then":{"function":"truthy"}}`)}}})
+		if err == nil || !strings.Contains(err.Error(), "alias") {
+			t.Errorf("given %s: %v, want a refusal naming the alias", given, err)
+		}
+	}
+}

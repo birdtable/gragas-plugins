@@ -42,6 +42,8 @@ Each manifest answers how its tool is wired in, and `answers_test.go` of each pl
 | golangci-lint | no | places `golangci.yml`; the setting is `golangci-lint run --config <the placed file>` |
 | ast-grep | no | the install line and the suppression comment only (see below) |
 | gitleaks | no | the install line and the suppression comment only (see below) |
+| spectral | no | places `spectral.yaml`; the setting is `--ruleset <the placed file>` |
+| squawk | no | places `squawk.toml`; the setting is `--config <the placed file>` |
 
 The npm locator is the manifest's `locate` (`package.json`, `/name`, `/version`), which gragas reads: the one place the
 npm knowledge lives, so a plugin holds no code for it.

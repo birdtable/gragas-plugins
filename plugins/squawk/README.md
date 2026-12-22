@@ -1,0 +1,13 @@
+# squawk
+
+The Squawk plugin lints SQL migrations, for the `source` target. It takes Squawk 2.75.0 alone: the rules its entries
+list (`rules.go`) are read from that release's source, since Squawk prints no list of them.
+
+Its config is one TOML file, read for `included_rules` and `excluded_rules`. A config that names `excluded_paths` is
+refused, because Squawk would skip a file they match without saying so. Squawk runs no config file as code, so
+`code_configs` is empty. With no config, the plan places an empty one, so the run always names its config.
+
+Entries are keyed by rule name, as a finding carries it, plus `syntax-error` for a file that does not parse.
+`require-timeout-settings` is no entry: a config or a preset may name it, and it stands for `require-lock-timeout` and
+`require-statement-timeout`, which are the names a finding carries. Every finding is an error, since one violation
+fails Squawk's exit status. A fixture whose name Squawk would read as a pattern is refused.

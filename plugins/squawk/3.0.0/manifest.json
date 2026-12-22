@@ -1,0 +1,41 @@
+{
+  "contract": 3,
+  "needs": ["off-entries"],
+  "kind": "tool",
+  "name": "squawk",
+  "version": "3.0.0",
+  "tool": "squawk",
+  "tool_versions": ">=2.75.0 <2.76.0",
+  "targets": ["source"],
+  "provides": ["plan", "entries", "findings", "preset"],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": false,
+  "code_configs": [],
+  "wiring": {"install": ["npm", "install", "--save-dev", "--save-exact", "squawk-cli@2.75.0"]},
+  "resolve_from": "node_modules",
+  "locate": {"manifest": "package.json", "name": "/name", "version": "/version"},
+  "programs": [
+    {
+      "id": "squawk",
+      "versions": ">=2.75.0 <2.76.0",
+      "version_argv": ["--version"],
+      "manifest": "node_modules/squawk-cli/package.json",
+      "script_at": "/bin/squawk",
+      "interpreter": "node"
+    }
+  ],
+  "preset": {
+    "path": "squawk.toml",
+    "inputs": [],
+    "mark": true,
+    "readback": {
+      "defaults": ["adding-field-with-default", "adding-foreign-key-constraint", "adding-not-nullable-field", "adding-required-field", "adding-serial-primary-key-field", "ban-alter-domain-with-add-constraint", "ban-alter-identity", "ban-char-field", "ban-concurrent-index-creation-in-transaction", "ban-create-domain-with-constraint", "ban-drop-column", "ban-drop-constraint", "ban-drop-database", "ban-drop-default", "ban-drop-domain", "ban-drop-extension", "ban-drop-function", "ban-drop-generated-expression", "ban-drop-not-null", "ban-drop-schema", "ban-drop-sequence", "ban-drop-table", "ban-drop-type", "ban-drop-view", "ban-duplicate-column-assignments", "ban-set-schema", "ban-truncate-cascade", "ban-uncommitted-transaction", "changing-column-type", "constraint-missing-not-valid", "disallowed-unique-constraint", "identifier-too-long", "prefer-bigint-over-int", "prefer-bigint-over-smallint", "prefer-identity", "prefer-repack", "prefer-robust-stmts", "prefer-text-field", "prefer-timestamp-tz", "renaming-column", "renaming-object", "renaming-table", "require-concurrent-index-creation", "require-concurrent-index-deletion", "require-concurrent-partition-detach", "require-concurrent-reindex", "require-enum-value-ordering", "require-lock-timeout", "require-statement-timeout", "syntax-error", "transaction-nesting", "unused-ignore"]
+    }
+  },
+  "place": ["squawk.toml"],
+  "setting": {"file": "squawk.toml", "argv": ["--config", "{file}"]},
+  "waive": {"comment": "-- squawk-ignore {entry} -- gragas waiver {waiver}"},
+  "wasm": "sha256:23a108109eeb10d3b8ff75fe7780526b40e87e1766c01db9fa61fcdf4d2a82d5"
+}

@@ -12,5 +12,7 @@ use (
 	./plugins/gitleaks
 	./plugins/go-vet
 	./plugins/golangci-lint
+	./plugins/spectral
+	./plugins/squawk
 	./plugins/tsc
 )

@@ -1,0 +1,280 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"flag"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+const bundle = "3.0.0"
+
+var update = flag.Bool("update", false, "write the testdata/cases that this package makes; a person reads the diff")
+
+const own = "included_rules = [\"require-timeout-settings\"]\nexcluded_rules = [\"prefer-robust-stmts\"]\n"
+
+// planted is the report of a run over a planted migration; squawk counts lines and columns from 0.
+const planted = `[{"file":"/scratch/planted.sql","line":0,"column":0,"level":"Warning","message":"planted",` +
+	`"note":null,"help":null,"rule_name":"require-concurrent-index-creation","column_end":42,"line_end":0}]
+`
+
+const broken = `[{"file":"/scratch/planted.sql","line":0,"column":7,"level":"Error","message":"missing comma",` +
+	`"note":null,"help":null,"rule_name":"syntax-error","column_end":7,"line_end":0}]
+`
+
+func conf(path, text string) wire.Config {
+	return wire.Config{Path: path, Data: &wire.Bytes{Data: []byte(text)}}
+}
+
+func gathered(config []wire.Config, have ...wire.Result) wire.Gathered {
+	return wire.Gathered{ToolVersion: "2.75.0", Scratch: "/scratch", Config: append([]wire.Config{}, config...), Have: append([]wire.Result{}, have...)}
+}
+
+func ran(exit int, stdout, stderr string) wire.Result {
+	cut := false
+	return wire.Result{Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte(stdout)}, Stderr: &wire.Bytes{Data: []byte(stderr)}, Cut: &cut, Files: []wire.File{}}
+}
+
+type kase struct {
+	name, op string
+	body     any
+}
+
+func cases() []kase {
+	cfg := []wire.Config{conf(".squawk.toml", own)}
+	fx := []string{"planted.sql", "clean.sql"}
+	pl := func(for_ wire.For, c []wire.Config, fixtures ...string) wire.PlanRequest {
+		return wire.PlanRequest{Gathered: gathered(c), For: for_, Target: "source", Fixtures: fixtures}
+	}
+	one := func(text string) []wire.Config { return []wire.Config{conf(".squawk.toml", text)} }
+	found := func(r wire.Result) wire.FindingsRequest {
+		return wire.FindingsRequest{Gathered: gathered(cfg, r), Fixtures: fx}
+	}
+	preset := func(entries ...wire.PresetEntry) wire.PresetRequest {
+		return wire.PresetRequest{ToolVersion: "2.75.0", Mark: markGenerated, Inputs: []wire.File{}, Entries: append([]wire.PresetEntry{}, entries...)}
+	}
+	entry := func(key string, off bool) wire.PresetEntry {
+		e := wire.PresetEntry{Key: key, Target: "source", Off: off, Rules: []string{"r"}}
+		if !off {
+			e.Severity = wire.SeverityError
+		}
+		return e
+	}
+	return []kase{
+		{"1-plan", "plan", pl(wire.ForConfig, cfg)},
+		{"2-plan", "plan", pl(wire.ForRun, nil, fx...)},
+		{"3-plan", "plan", pl(wire.ForConfig, one("excluded_rules = [\"no-such-rule\"]\n"))},
+		{"4-plan", "plan", pl(wire.ForConfig, one("excluded_paths = [\"*.sql\"]\n"))},
+		{"5-plan", "plan", pl(wire.ForConfig, one("included_rules = \n"))},
+		{"6-plan", "plan", pl(wire.ForRun, cfg, "../outside.sql")},
+		{"7-plan", "plan", pl(wire.ForRun, cfg, "a[1].sql")},
+		{"8-plan", "plan", pl(wire.ForRun, cfg)},
+		{"9-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(0, "[]\n", "")), Target: "source"}},
+		{"10-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(1, "", "Configuration error: x\n")), Target: "source"}},
+		{"11-findings", "findings", found(ran(1, planted, ""))},
+		{"12-findings", "findings", found(ran(0, "[]\n", ""))},
+		{"13-findings", "findings", found(ran(1, broken, ""))},
+		{"14-findings", "findings", found(ran(1, "", "Failed to find files for provided patterns\n"))},
+		{"15-preset", "preset", preset(entry("require-timeout-settings", false), entry("require-table-schema", false), entry("prefer-robust-stmts", true))},
+		{"16-preset", "preset", preset(entry("nope", false))},
+	}
+}
+
+func envelope(t *testing.T, k kase) []byte {
+	t.Helper()
+	body, err := json.Marshal(k.body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.MarshalIndent(wire.Request{Contract: 3, Features: []string{}, Op: k.op, Body: body}, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return append(b, '\n')
+}
+
+func answer(t *testing.T, request []byte) []byte {
+	t.Helper()
+	p, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if code := plugin.ServeIO(bytes.NewReader(request), &out, p); code != 0 {
+		t.Fatalf("ServeIO %d", code)
+	}
+	return out.Bytes()
+}
+
+// TestCases serves each request this file makes and holds the plugin's answer to the response beside it; -update writes
+// them, as the hosted record job does.
+func TestCases(t *testing.T) {
+	for _, k := range cases() {
+		t.Run(k.name, func(t *testing.T) {
+			req := envelope(t, k)
+			var pretty bytes.Buffer
+			if err := json.Indent(&pretty, bytes.TrimSpace(answer(t, req)), "", "  "); err != nil {
+				t.Fatal(err)
+			}
+			pretty.WriteByte('\n')
+			dir := filepath.Join(bundle, "testdata", "cases", k.name)
+			if *update {
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for f, b := range map[string][]byte{"request.json": req, "response.json": pretty.Bytes()} {
+				if *update {
+					if err := os.WriteFile(filepath.Join(dir, f), b, 0o644); err != nil {
+						t.Fatal(err)
+					}
+					continue
+				}
+				want, err := os.ReadFile(filepath.Join(dir, f))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !bytes.Equal(want, b) {
+					t.Errorf("%s/%s differs:\n%s\nwant\n%s", k.name, f, b, want)
+				}
+			}
+		})
+	}
+}
+
+// served is the plugin's answer to one of the cases, by name.
+func served(t *testing.T, name string) string {
+	t.Helper()
+	for _, k := range cases() {
+		if k.name == name {
+			return string(answer(t, envelope(t, k)))
+		}
+	}
+	t.Fatalf("no case %s", name)
+	return ""
+}
+
+// TestAnswers holds what each case answers: the planted violation, the clean run, the run that did not happen, and each
+// refusal. Risk: a refused or failed run read as a clean one, or a position off by one.
+func TestAnswers(t *testing.T) {
+	for name, want := range map[string][]string{
+		"1-plan":      {`"{scratch}/.squawk.toml"`, `"{null}"`},
+		"2-plan":      {`"{scratch}/planted.sql"`, `"{scratch}/clean.sql"`, `"place"`},
+		"3-plan":      {`"refused"`, "no-such-rule"},
+		"4-plan":      {`"refused"`, "excluded_paths"},
+		"5-plan":      {`"refused"`},
+		"6-plan":      {`"refused"`},
+		"7-plan":      {`"refused"`, "pattern"},
+		"8-plan":      {`"refused"`},
+		"10-entries":  {"did not load the config"},
+		"11-findings": {`"ran":true`, `"key":"require-concurrent-index-creation"`, `"line":1`, `"column":1`, `"path":"planted.sql"`},
+		"12-findings": {`"ran":true`, `"findings":[]`},
+		"13-findings": {`"ran":true`, `"key":"syntax-error"`},
+		"14-findings": {`"ran":false`, "exited 1"},
+		"15-preset":   {`included_rules = [\"require-table-schema\"]`, `excluded_rules = [\"prefer-robust-stmts\"]`},
+		"16-preset":   {`"refused"`},
+	} {
+		got := served(t, name)
+		for _, w := range want {
+			if !strings.Contains(got, w) {
+				t.Errorf("%s: %s does not hold %s", name, got, w)
+			}
+		}
+	}
+}
+
+// TestEntries holds each rule on or off as the config leaves it: the alias turns its two rules on, an exclusion turns
+// a default rule off, and an opt-in rule no list names stays off.
+func TestEntries(t *testing.T) {
+	resp, err := Squawk{}.Entries(wire.EntriesRequest{Gathered: gathered([]wire.Config{conf(".squawk.toml", own)}, ran(0, "[]\n", "")), Target: "source"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	on := map[string]bool{}
+	for _, e := range resp.Entries {
+		if _, twice := on[e.Key]; twice {
+			t.Fatalf("%s twice", e.Key)
+		}
+		on[e.Key] = e.On
+	}
+	for key, want := range map[string]bool{syntaxError: true, "require-lock-timeout": true, "require-statement-timeout": true,
+		"ban-drop-column": true, "prefer-robust-stmts": false, "require-table-schema": false} {
+		if got, ok := on[key]; !ok || got != want {
+			t.Errorf("%s: on %v (listed %v), want %v", key, got, ok, want)
+		}
+	}
+	if _, ok := on[alias]; ok {
+		t.Errorf("%s is an entry, and no finding carries it", alias)
+	}
+}
+
+func manifest(t *testing.T) map[string]any {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// TestManifest holds the manifest to the code: the version range, the preset the op writes, and no config file run as
+// code (squawk reads TOML alone). The wasm digest is that of the plugin.wasm beside it.
+func TestManifest(t *testing.T) {
+	m := manifest(t)
+	if m["tool_versions"] != toolVersions {
+		t.Errorf("tool_versions is %v, want %q", m["tool_versions"], toolVersions)
+	}
+	if got, ok := m["code_configs"].([]any); !ok || len(got) != 0 {
+		t.Errorf("code_configs is %v, want an empty list", m["code_configs"])
+	}
+	if got := m["config_loads_code"]; got != false {
+		t.Errorf("config_loads_code is %v, want false", got)
+	}
+	// script_at is a pointer into squawk-cli's package.json, whose bin names "squawk".
+	programs, _ := m["programs"].([]any)
+	if len(programs) != 1 {
+		t.Fatalf("programs is %v, want one", m["programs"])
+	}
+	if at := programs[0].(map[string]any)["script_at"]; at != "/bin/squawk" {
+		t.Errorf("script_at is %v, want /bin/squawk", at)
+	}
+	want := append([]string{syntaxError}, defaultRules...)
+	slices.Sort(want)
+	var got struct {
+		Preset struct {
+			Readback struct{ Defaults []string }
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	if err == nil {
+		err = json.Unmarshal(data, &got)
+	}
+	if err != nil || !slices.Equal(got.Preset.Readback.Defaults, want) {
+		t.Errorf("preset.readback.defaults is %v (%v), want %v", got.Preset.Readback.Defaults, err, want)
+	}
+	if !reflect.DeepEqual(m["place"], []any{presetName}) {
+		t.Errorf("place is %v, want %s", m["place"], presetName)
+	}
+	wasm, err := os.ReadFile(filepath.Join(bundle, "plugin.wasm"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(wasm)
+	if want := "sha256:" + hex.EncodeToString(sum[:]); m["wasm"] != want {
+		t.Errorf("manifest.json carries %v, not %q: rebuild plugin.wasm and write its digest", m["wasm"], want)
+	}
+}

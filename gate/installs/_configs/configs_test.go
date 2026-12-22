@@ -105,6 +105,14 @@ var projects = []project{
 	{
 		name: "go-vet", plugin: "go-vet", want: noReader, met: "one", missed: "two",
 	},
+	{
+		name: "spectral", plugin: "spectral", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".spectral.yaml": "extends: [\"spectral:oas\"]\n"},
+	},
+	{
+		name: "squawk", plugin: "squawk", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".squawk.toml": "excluded_rules = []\n"},
+	},
 }
 
 // TestEveryPluginHasAProject: a plugin added to the tree without a project here
