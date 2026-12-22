@@ -6,6 +6,7 @@ use (
 	./gate/record
 	./gate/taskfile
 	./gate/workflows
+	./plugins/actionlint
 	./plugins/agnix
 	./plugins/ast-grep
 	./plugins/conftest
@@ -17,6 +18,7 @@ use (
 	./plugins/golangci-lint
 	./plugins/lychee
 	./plugins/markdownlint
+	./plugins/osv-scanner
 	./plugins/tsc
 	./plugins/vale
 )

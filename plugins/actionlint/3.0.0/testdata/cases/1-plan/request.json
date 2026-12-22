@@ -1,0 +1,21 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "1.7.12",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".github/actionlint.yaml",
+        "data": {
+          "text": "paths:\n  '**':\n    ignore: [unknown]\n"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}

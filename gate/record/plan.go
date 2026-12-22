@@ -224,7 +224,12 @@ func readCalls(root, bundle string) (c calls, locked string, _ error) {
 	return c, locked, nil
 }
 
-// readInputs lists the regular files below dir, by their paths from it; anything else is refused.
+// planted is the suffix an input carries in the tree when its own name would be read by the repo's
+// checks: a go.mod is a module of the workspace wherever it lies. The project gets it without the suffix.
+const planted = ".planted"
+
+// readInputs lists the regular files below dir, by their paths from it and by the names the project
+// gets; anything else is refused.
 func readInputs(dir string) ([]string, error) {
 	var out []string
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
@@ -239,7 +244,11 @@ func readInputs(dir string) ([]string, error) {
 			return fmt.Errorf("%s is not a regular file", p)
 		}
 		rel, err := filepath.Rel(dir, p)
-		out = append(out, filepath.ToSlash(rel))
+		name := strings.TrimSuffix(filepath.ToSlash(rel), planted)
+		if slices.Contains(out, name) {
+			return fmt.Errorf("%s is there twice, with and without %s", name, planted)
+		}
+		out = append(out, name)
 		return err
 	})
 	return out, err

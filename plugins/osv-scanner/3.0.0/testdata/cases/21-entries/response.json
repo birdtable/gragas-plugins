@@ -1,0 +1,14 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "vulnerability",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "exemptions": []
+        }
+      }
+    ]
+  }
+}
