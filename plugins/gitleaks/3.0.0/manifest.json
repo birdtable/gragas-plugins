@@ -11,6 +11,7 @@
   "delivery": "place",
   "extends": false,
   "warning": true,
+  "config_loads_code": false,
   "wiring": {
     "install": [
       "go",
