@@ -38,13 +38,13 @@ jobs:
       # Windows comes with the default os-pr; macOS is the night's added system.
       os-extra: '["macos-latest"]'
       race: legs
-  verdict:
+  nightly-verdict:
     if: always()
     needs: nightly
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: birdtable/ci/actions/verdict@8d904117d48a494267015dec96ef792ecc9946b6 # main, 2026-12-22
+      - uses: birdtable/ci/actions/verdict@main
         with:
           needs: ${{ toJSON(needs) }}
           proof: true
@@ -57,8 +57,7 @@ jobs:
       issues: write
       actions: write
     steps:
-      # A full commit: the repository requires one of every action.
-      - uses: birdtable/ci/actions/nightly-report@8d904117d48a494267015dec96ef792ecc9946b6 # main, 2026-12-22
+      - uses: birdtable/ci/actions/nightly-report@main
         with:
           result: ${{ needs.nightly.result }}
           moved: ${{ needs.nightly.outputs.moved }}
