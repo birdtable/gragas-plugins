@@ -44,7 +44,9 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR G
 # The header and footer are spelled in two parts so this file holds no key of its own.
 head='-----BEGIN PRIVATE'' KEY-----'
 foot='-----END PRIVATE'' KEY-----'
-key() { mkdir -p "$(dirname "$1")"; { echo "$head"; head -c 1200 /dev/urandom | base64 | tr -d '\n' | fold -w 64; echo; echo "$foot"; } > "$1"; }
+# The key's body is letters alone: hatch leak's public-text step reads random digits between + or / as a
+# milestone id now and then, and is then red before the step a plant names.
+key() { mkdir -p "$(dirname "$1")"; { echo "$head"; head -c 1200 /dev/urandom | base64 | tr -d '\n0-9+/' | fold -w 64; echo; echo "$foot"; } > "$1"; }
 put() { mkdir -p "$(dirname "$1")"; printf '%s\n' "$2" > "$1"; }
 
 cases=plugins/golangci-lint/2.0.0/testdata/cases/1-entries

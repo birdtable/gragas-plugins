@@ -1,6 +1,6 @@
 #!/bin/sh
-# sh gate/secrets.sh <staged|range|push> <folder> <config> <private-key config> (task secrets-staged and secrets, with HATCH set
-# to the pinned hatch command): the secret scan, hatch secrets over the stage or over the commits past origin/main, and the
+# sh gate/secrets.sh <staged|range|push> <folder> <config> <private-key config> (tasks secrets-staged, secrets-push
+# and secrets, with HATCH set to the pinned hatch command): the secret scan, hatch secrets over the stage or over the commits past origin/main, and the
 # only place its command line is written. push is range under the private-key config alone: the push tier's leak member
 # reads the other config over the pushed commits (hatch leak --secrets-config). What a tree could do to turn the scan off is closed in three places:
 #   - gate/secrets-refuse.sh, run first: a gitleaks config or ignore file, or a path holding gitleaks.toml, anywhere in the

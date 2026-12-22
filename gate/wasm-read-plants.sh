@@ -71,7 +71,7 @@ big_wasm() {
   {
     printf '\000asm\001\000\000\000\n'; yes "a clean line of text" | head -c 12000000; echo
     if [ "${2:-}" = key ]; then
-      echo '-----BEGIN PRIVATE'' KEY-----'; head -c 1200 /dev/urandom | base64 | tr -d '\n' | fold -w 64; echo; echo '-----END PRIVATE'' KEY-----'
+      echo '-----BEGIN PRIVATE'' KEY-----'; head -c 1200 /dev/urandom | base64 | tr -d '\n0-9+/' | fold -w 64; echo; echo '-----END PRIVATE'' KEY-----'
     fi
   } > "$tmp/$1/plugins/alpha/2.0.0/plugin.wasm"
 }
