@@ -53,11 +53,15 @@ func presetNotes(t *testing.T, keys ...string) []string {
 	return resp.Ok.Notes
 }
 
-// TestPrintsProjectService holds the printed line about typed rules: every preset answer carries it, as a note.
+// TestPrintsProjectService holds the printed line about typed rules: a preset with one carries it, as a note, and a
+// preset with none has no notes.
 func TestPrintsProjectService(t *testing.T) {
-	notes := presetNotes(t, "no-var")
-	if len(notes) != 1 || !strings.Contains(notes[0], "projectService: true") {
-		t.Fatalf("the notes are %q, want the one projectService line", notes)
+	notes := presetNotes(t, "@typescript-eslint/no-floating-promises")
+	if len(notes) != 1 || !strings.Contains(notes[0], "tsconfig.json") {
+		t.Fatalf("the notes are %q, want the one tsconfig line", notes)
+	}
+	if none := presetNotes(t, "no-var"); len(none) != 0 {
+		t.Fatalf("a preset with no typed rule has the notes %q", none)
 	}
 }
 
@@ -65,10 +69,7 @@ func TestPrintsProjectService(t *testing.T) {
 // the peer check, and one that does not, says nothing of it.
 func TestReactWaiverNote(t *testing.T) {
 	with := presetNotes(t, "react/jsx-key")
-	if len(with) != 2 || !strings.Contains(with[1], "--legacy-peer-deps") || !strings.Contains(with[1], "eslint-plugin-react") {
-		t.Fatalf("a preset with a react rule has the notes %q, want the waiver note second", with)
-	}
-	if without := presetNotes(t, "no-var"); len(without) != 1 {
-		t.Fatalf("a preset with no react rule has the notes %q, want the one line", without)
+	if len(with) != 1 || !strings.Contains(with[0], "--legacy-peer-deps") || !strings.Contains(with[0], "eslint-plugin-react") {
+		t.Fatalf("a preset with a react rule has the notes %q, want the waiver note", with)
 	}
 }

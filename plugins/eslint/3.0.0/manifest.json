@@ -22,6 +22,7 @@
   "extends": true,
   "warning": true,
   "config_loads_code": true,
+  "code_configs": ["package.json"],
   "preset": {
     "path": "eslint.config.js",
     "inputs": [],
@@ -74,5 +75,5 @@
   "waive": {
     "comment": "// eslint-disable-next-line {entry} -- gragas waiver {waiver}"
   },
-  "wasm": "sha256:cae5d7f892d8a8c06978f069bad897c77de59a7b766ed46a1a35cb83a48cfc92"
+  "wasm": "sha256:988bc133021829b5a75c35c8269730f5e5f371bad9ef92bc84bfbdfa8aa5994f"
 }

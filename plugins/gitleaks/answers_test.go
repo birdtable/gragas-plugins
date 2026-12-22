@@ -30,10 +30,12 @@ func TestGitleaksAnswers(t *testing.T) {
 	want := map[string]any{
 		"delivery": "place",
 		"extends":  false,
-		"place":    []any{"gitleaks.toml"},
-		"setting":  map[string]any{"file": "gitleaks.toml", "argv": []any{"--config", "{file}"}},
-		"preset":   map[string]any{"path": "gitleaks.toml", "inputs": []any{}, "mark": true},
-		"provides": []any{"plan", "entries", "findings", "preset"},
+		// false: gitleaks loads no code from its config.
+		"config_loads_code": false,
+		"place":             []any{"gitleaks.toml"},
+		"setting":           map[string]any{"file": "gitleaks.toml", "argv": []any{"--config", "{file}"}},
+		"preset":            map[string]any{"path": "gitleaks.toml", "inputs": []any{}, "mark": true},
+		"provides":          []any{"plan", "entries", "findings", "preset"},
 		"wiring": map[string]any{"install": []any{"go", "install", "-tags=gore2regex",
 			"-ldflags=-X=github.com/zricethezav/gitleaks/v8/version.Version=8.30.1", "github.com/zricethezav/gitleaks/v8@v8.30.1"}},
 	}

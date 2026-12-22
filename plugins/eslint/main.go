@@ -15,15 +15,11 @@ import (
 //go:embed adapter.yaml
 var adapter []byte
 
-// probe is the one file a config read prints the config for: an empty file the plan places in the scratch folder. A
-// config scoped to other paths prints none of those entries.
-const probe = "probe.js"
-
-// Eslint is the declarative plugin with the two things ESLint adds: the probe file a config read asks for, and the
+// Eslint is the declarative plugin with what ESLint adds: the probe files a config read asks for, and the
 // isolated level, the level of the embedded adapter today.
 type Eslint struct{ *declarative.Plugin }
 
-// Plan is the declarative plan, with the probe placed for a config read and the isolated level on every run.
+// Plan is the declarative plan, with a print for each probe in a config read and the isolated level on every run.
 func (e Eslint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err := refuseUnsafeConfig(req.Config); err != nil {
 		return wire.PlanResponse{}, err
@@ -32,7 +28,7 @@ func (e Eslint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		return wire.PlanResponse{}, err
 	}
 	if req.For == wire.ForConfig {
-		req.Fixtures = []string{probe}
+		return e.printSteps(req)
 	}
 	resp, err := e.Plugin.Plan(req)
 	if err != nil {
@@ -46,8 +42,8 @@ func (e Eslint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		// internal/host/assets/adapters/eslint/1.1.0.yaml: config_loads_code: false). It is raised
 		// once an adapter exists; the sandbox of this build reaches isolated only.
 		s.Run.Level = wire.LevelIsolated
-		if req.For == wire.ForConfig {
-			s.Run.Place = []wire.File{{Path: probe, Data: wire.Bytes{Data: []byte{}}}}
+		if req.For == wire.ForRun {
+			s.Run.Place = append(s.Run.Place, placedTsconfig(req.Config)...)
 		}
 	}
 	return resp, nil

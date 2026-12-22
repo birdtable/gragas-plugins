@@ -1,0 +1,55 @@
+// Command control is the control of the release's plants (gate/release-plants.sh): a plugin of a made-up tool that
+// provides plan and entries on the SDK's Serve. It provides plan because the pinned gragas ends plugin test with exit 0
+// only when every check passed or is for an operation it lets a manifest leave out, and it asks C13 of a plan alone.
+// Its plan is one round of no step, and it refuses any config; its entries are always none. Both serve a tool version in
+// manifest.json's tool_versions (">=10.13.0 <11.0.0") and answer unsupported outside it (check C16).
+package main
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+// control provides plan and entries and nothing else.
+type control struct{ plugin.Unsupported }
+
+// Plan is one round of no step, and refuses a config by its content: the tool has no config file.
+func (control) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
+	if !served(r.ToolVersion) {
+		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin serves fixture >=10.13.0 <11.0.0, and the request is for %q", r.ToolVersion)
+	}
+	if len(r.Config) > 0 {
+		return wire.PlanResponse{}, plugin.Refusedf("/config/0/data", "fixture has no config file")
+	}
+	return wire.PlanResponse{Steps: []wire.Step{}, Final: true}, nil
+}
+
+// Entries is no entry, whatever the tool printed, for a tool version the plugin serves.
+func (control) Entries(r wire.EntriesRequest) (wire.EntriesResponse, error) {
+	if !served(r.ToolVersion) {
+		return wire.EntriesResponse{}, plugin.Unsupportedf("this plugin serves fixture >=10.13.0 <11.0.0, and the request is for %q", r.ToolVersion)
+	}
+	return wire.EntriesResponse{}, nil
+}
+
+// served is whether v, major.minor.patch, is in >=10.13.0 <11.0.0: major 10 and minor 13 or more.
+func served(v string) bool {
+	parts := strings.Split(v, ".")
+	if len(parts) != 3 {
+		return false
+	}
+	var n [3]int
+	for i, p := range parts {
+		x, err := strconv.Atoi(p)
+		if err != nil || x < 0 || strconv.Itoa(x) != p {
+			return false
+		}
+		n[i] = x
+	}
+	return n[0] == 10 && n[1] >= 13
+}
+
+func main() { plugin.Serve(control{}) }
