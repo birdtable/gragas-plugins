@@ -29,7 +29,7 @@ var pushMembers = []string{"secrets-push", "leak"}
 var formMembers = []string{"pins", "no-python", "gragas-state", "no-replace", "no-replace-plants", "go-work-exact", "secrets-plants", "leak-plants", "go-env", "env-plants", "tools-plants", "workflows", "gitleaks-pair", "gitleaks-pair-plants", "wasm-read-plants", "hatch-staged-plants"}
 
 // hostedMembers are the members that each have an entry of their own in test.yml's extra-checks.
-var hostedMembers = []string{"go-tests", "go-tests-alone", "hosted-forms", "release-plants", "plugins-first", "plugins-second", "plugins-plants", "plugins-pnpm", "ledger"}
+var hostedMembers = []string{"go-tests", "go-tests-alone", "hosted-forms", "release-plants", "plugins-first", "plugins-second", "plugins-plants", "plugins-pnpm", "ledger", "plugins-load-first", "plugins-load-second"}
 
 // The hook's routing lines, each written once and in this order: the tier starts red, each ref the
 // push names reads its remote name, and one that is not a branch under red/ makes the tier pre-push,
