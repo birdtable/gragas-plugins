@@ -75,6 +75,15 @@ func flatFault(text string) string {
 	return ""
 }
 
+// without is text with the last occurrence of part taken out, which is in a config object that holds rules.
+func without(text, part string) string {
+	i := strings.LastIndex(text, part)
+	if i < 0 {
+		return text
+	}
+	return text[:i] + text[i+len(part):]
+}
+
 // TestPresetIsAFlatConfig: the presets of cases 8 and 17 hold the shape, and each plant (the registration taken out,
 // `files` taken out, the import taken out, the old bare object) is refused by the same check.
 func TestPresetIsAFlatConfig(t *testing.T) {
@@ -89,7 +98,7 @@ func TestPresetIsAFlatConfig(t *testing.T) {
 	}
 	plants := map[string]string{
 		"the registration taken out": regexp.MustCompile(`(?s)    "plugins": \{.*?\n    \},\n`).ReplaceAllString(good, ""),
-		"files taken out":            strings.Replace(good, "    \"files\": [\n      \""+flatFiles+"\"\n    ],\n", "", 1),
+		"files taken out":            without(good, "    \"files\": [\n      \""+flatFiles+"\"\n    ],\n"),
 		"the import taken out":       strings.Replace(good, "import tseslint from \"typescript-eslint\";\n", "", 1),
 		"the old bare object":        strings.Replace(strings.Replace(good, "export default [", "export default {", 1), "\n];\n", "\n};\n", 1),
 	}
@@ -129,13 +138,14 @@ func TestEveryRegisteredPluginHasAnInstallRow(t *testing.T) {
 }
 
 // TestThePresetSetsTheParsers: a preset with core rules alone parses TypeScript and JSX, so a .ts file and a .tsx file
-// are linted and not refused as syntax: typescript-eslint's parser on the TypeScript files, and ecmaFeatures.jsx on jsx
+// are linted and not refused as syntax: typescript-eslint's parser on every file the preset lints, as typescript-eslint's
+// own base config does, since its rules ask for the parser's services on JavaScript files too, and ecmaFeatures.jsx on jsx
 // and tsx.
 func TestThePresetSetsTheParsers(t *testing.T) {
 	text := presetOf(t, presetRequest(entry("no-var", "error", "")))
 	for _, want := range []string{
 		"\nimport tseslint from \"typescript-eslint\";\n",
-		"  {\n    \"files\": [\n      \"**/*.{ts,mts,cts,tsx}\"\n    ],\n    \"languageOptions\": {\n      \"parser\": tseslint.parser\n    }\n  }",
+		"  {\n    \"files\": [\n      \"**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}\"\n    ],\n    \"languageOptions\": {\n      \"parser\": tseslint.parser\n    }\n  }",
 		"  {\n    \"files\": [\n      \"**/*.{jsx,tsx}\"\n    ],\n    \"languageOptions\": {\n      \"parserOptions\": {\n        \"ecmaFeatures\": {\n          \"jsx\": true\n        }\n      }\n    }\n  }",
 	} {
 		if !strings.Contains(text, want) {

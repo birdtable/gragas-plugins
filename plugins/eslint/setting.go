@@ -25,8 +25,17 @@ var noRule = []string{
 // refuseNoPlace refuses, by name, an entry the preset has no place for: a key with a dot that is not the setting, the
 // name of a config object's member, and options or a value on the setting, which takes a severity alone. A rule's value
 // is its one option: it is a string or a number, and stands alone, not beside options.
+// An entry that is on has to have a severity ESLint has a level for, or it is a trial's, which is written as warn:
+// ESLint refuses the whole file for an entry written with none.
 func refuseNoPlace(entries []wire.PresetEntry) error {
 	for i, e := range entries {
+		if !e.Off && !e.Trial && e.Severity != wire.SeverityError && e.Severity != wire.SeverityWarning {
+			at := fmt.Sprintf("/entries/%d/severity", i)
+			if e.Severity == "" {
+				return plugin.Refusedf(at, "%s has no severity, and ESLint takes no entry without one", e.Key)
+			}
+			return plugin.Refusedf(at, "%s has the severity %s, and ESLint has error and warn alone", e.Key, e.Severity)
+		}
 		if v := string(e.Value); v != "" && v != "null" {
 			at := fmt.Sprintf("/entries/%d/value", i)
 			switch {
