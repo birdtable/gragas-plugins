@@ -11,9 +11,6 @@
   "delivery": "none",
   "extends": false,
   "warning": true,
-  "wiring": {
-    "install": ["cargo", "install", "--locked", "--version", "1.32.0", "--root", ".tools", "zizmor"]
-  },
   "programs": [
     {
       "id": "zizmor",
