@@ -155,7 +155,7 @@ func (Knip) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		if t == "subpaths" && !hasSubpaths {
 			continue
 		}
-		e := wire.Entry{Key: t, On: reported[t]}
+		e := wire.Entry{Key: t, On: reported[t], Options: s.narrows}
 		if e.On {
 			e.Severity = s.severity(t)
 		}
@@ -263,7 +263,26 @@ func (Knip) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 		}
 		out = append(out, wire.Finding{Key: f.kind, Message: msg, Path: f.file, Line: max(f.item.Line, 0), Column: max(f.item.Col, 0), Severity: s.severity(f.kind)})
 	}
+	// The report names the files with issues, not the files read. A fixture that knip does not read by itself, and has
+	// no issue, was not shown to be read, so it is never read as clean.
+	for _, f := range req.Fixtures {
+		if !readsByItself(f) && !slices.ContainsFunc(issues, func(i found) bool { return i.file == f }) {
+			return notRun(fmt.Sprintf("knip does not read the fixture %q by itself, and its report does not say which files it read", f))
+		}
+	}
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
+}
+
+// sourceExtensions are the files knip reads with no compiler of another tool: its DEFAULT_EXTENSIONS.
+var sourceExtensions = []string{".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".mts", ".cts"}
+
+// readsByItself is whether knip reads a file of the project on its own: a source file or a package.json, outside
+// node_modules.
+func readsByItself(f string) bool {
+	if slices.Contains(strings.Split(f, "/"), "node_modules") {
+		return false
+	}
+	return path.Base(f) == manifestName || slices.Contains(sourceExtensions, path.Ext(f))
 }
 
 // lastRun is the last run among the results, nil when there is none.

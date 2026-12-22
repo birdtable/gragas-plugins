@@ -33,6 +33,9 @@ type settings struct {
 	Rules   map[string]string `json:"rules"`
 	Include []string          `json:"include"`
 	Exclude []string          `json:"exclude"`
+	// narrows is each entry's options: the keys of the config that say which files knip reads and how, so that a rule
+	// never reads as on over the whole project while the config points it at a part. Empty when the config sets none.
+	narrows wire.Value
 }
 
 // readConfig is the one config of a request: its index in the request is 0, its content is JSON, and it names nothing
@@ -83,6 +86,19 @@ func read(at, name string, data []byte) (settings, error) {
 		if !slices.Contains(issueTypes, t) {
 			return s, plugin.Refusedf(at, "the config %q includes or excludes %q, which is no issue type of knip", name, t)
 		}
+	}
+	by := map[string]any{}
+	for key, v := range root {
+		if !slices.Contains(additive, key) && !slices.Contains(rootOnly, key) {
+			by[key] = v
+		}
+	}
+	if len(by) > 0 {
+		b, err := json.Marshal(map[string]any{"narrowed_by": by})
+		if err != nil {
+			return s, plugin.Bugf("the options of the config %q do not encode: %v", name, err)
+		}
+		s.narrows = b
 	}
 	return s, nil
 }
