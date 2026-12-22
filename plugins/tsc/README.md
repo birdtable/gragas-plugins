@@ -16,6 +16,7 @@ the plugin is given only the folder, so it cannot tell that a file was not read.
 It refuses:
 
 - a config path that is not a plain relative path inside the project, and a config file that is not JSON;
+- a config file sent without its bytes, as one of more than 1 MiB is;
 - a config, or a base, that is not a JSON object once comments and trailing commas are read past (a run reads no
   base, and refuses a config it cannot read too), and a key that stands twice at the top of one;
 - an `extends` of an absolute path as tsc takes one (a first `/` or `\`, or a drive such as `C:`), a package name

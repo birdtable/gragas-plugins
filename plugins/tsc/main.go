@@ -43,6 +43,12 @@ func (t Tsc) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		}
 		return t.Plugin.Plan(req)
 	}
+	// The SDK refuses a config without its bytes too, but only after the reads this would ask for.
+	for i, c := range req.Config {
+		if c.Data == nil {
+			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "%s was sent without its bytes, as a config of more than 1 MiB is, so the plan is refused", c.Path)
+		}
+	}
 	if len(req.Config) > 0 {
 		steps, err := closure(req.Config[0], req.Round, req.Have)
 		if err != nil || len(steps) > 0 {
