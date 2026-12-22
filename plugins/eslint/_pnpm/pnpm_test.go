@@ -121,9 +121,9 @@ func TestPresetRunsUnderPnpmIsolated(t *testing.T) {
 			t.Fatalf("eslint on %s exited %d, and wants 1 with no-var named:\n%s", f, code, out)
 		}
 	}
-	// A rule switched off: ESLint loads the preset of case 25 of the 3.1.0 bundle and reports nothing for the file no-var
+	// A rule switched off: ESLint loads the preset of case 25 of the 3.2.0 bundle and reports nothing for the file no-var
 	// fails above. The control is the same text with the word the plugin wrote before, for which ESLint refuses the file.
-	off := presetOfCase(t, "3.1.0", "25-preset")
+	off := presetOfCase(t, "3.2.0", "25-preset")
 	write(off)
 	if code, out := pnpm(t, project, home, "exec", "eslint", "--max-warnings", "0", "var.ts"); code != 0 {
 		t.Fatalf("eslint with no-var off exited %d:\n%s", code, out)

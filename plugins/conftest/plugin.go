@@ -169,9 +169,9 @@ func (Conftest) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	in := map[string]bool{}
-	for _, n := range s.namespaces {
-		in[n] = true
+	j := judged{all: s.allNamespaces, namespaces: s.namespaces}
+	if j.all {
+		j.namespaces = packagesIn(req.Have)
 	}
 	byKey := map[string]wire.Severity{}
 	for _, r := range req.Have {
@@ -179,11 +179,14 @@ func (Conftest) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 			continue
 		}
 		for _, f := range r.Files {
-			if !strings.HasSuffix(f.Path, ".rego") || strings.HasSuffix(f.Path, "_test.rego") {
+			if !strings.HasSuffix(f.Path, ".rego") {
 				continue
 			}
-			pkg, rules := regoRules(f.Data.Text())
-			if pkg == "" || (!s.allNamespaces && !in[pkg]) {
+			pkg, rules, err := readPolicy(f.Path, f.Data.Text(), j)
+			if err != nil {
+				return wire.EntriesResponse{}, err
+			}
+			if !j.has(pkg) || strings.HasSuffix(f.Path, "_test.rego") {
 				continue
 			}
 			for _, rule := range rules {
@@ -200,6 +203,45 @@ func (Conftest) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		out = append(out, wire.Entry{Key: key, On: true, Severity: sev})
 	}
 	return wire.EntriesResponse{Entries: out}, nil
+}
+
+// packagesIn is the package of each policy file that was read. A file that cannot be read gives none, and readPolicy
+// refuses it.
+func packagesIn(have []wire.Result) []string {
+	var out []string
+	for _, r := range have {
+		for _, f := range r.Files {
+			if r.Kind == wire.KindRead && strings.HasSuffix(f.Path, ".rego") {
+				pkg, _ := regoRules(f.Data.Text())
+				out = append(out, pkg)
+			}
+		}
+	}
+	return out
+}
+
+// readPolicy is the package and the rules of the policy file at name. It refuses a file that keeps the plugin from
+// saying which rules fire: Conftest takes a rule's failures out where an exception rule of its namespace names it
+// (policy/engine.go), so a rule of a policy with exceptions may never fire. A test file is held to this too.
+func readPolicy(name, text string, j judged) (string, []rule, error) {
+	blanked, line, why := blank(text)
+	if why != "" {
+		return "", nil, plugin.Refusedf("/have", "%s line %d: %s", name, line, why)
+	}
+	pkg := regoPackage(blanked)
+	switch {
+	case pkg == "":
+		return "", nil, plugin.Refusedf("/have", "%s: its package line is not read", name)
+	case j.isException(pkg):
+		return "", nil, plugin.Refusedf("/have", "%s: its package %s holds exceptions, and a rule they name never fires", name, pkg)
+	}
+	if n := wordLine(blanked); n > 0 && j.has(pkg) {
+		return "", nil, plugin.Refusedf("/have", "%s line %d: a policy with exceptions is not read, since a rule may never fire", name, n)
+	}
+	if n, part := partLine(withoutPackage(blanked), j.below(pkg)); n > 0 {
+		return "", nil, plugin.Refusedf("/have", "%s line %d: a rule that reaches into the package below, %s.%s, is not read, since a rule there may never fire", name, n, pkg, part)
+	}
+	return pkg, heads(blanked), nil
 }
 
 // result is one file's result in the JSON `conftest test --output json` prints.
