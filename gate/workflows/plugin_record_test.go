@@ -12,8 +12,9 @@ const pluginRecordFile = ".github/workflows/plugin-record.yml"
 
 // The one line the job runs, and the env it passes the dispatch's input in.
 const (
-	recordRun    = `go run ./gate/record "$PLUGIN" "$OUT"`
+	recordRun    = `go run ./gate/record "$PLUGIN" "$OUT" "$BEFORE"`
 	recordPlugin = "${{ inputs.plugin || github.ref_name }}"
+	recordBefore = "${{ inputs.before }}"
 )
 
 var readOnly = map[string]string{"contents": "read"}
@@ -46,14 +47,14 @@ func pluginRecordProblems(w callerWorkflow) []string {
 				bad("the checkout keeps its credential")
 			}
 			for k, v := range s.Env {
-				if k != "PLUGIN" && k != "OUT" || strings.Contains(fmt.Sprint(v), "secrets.") || strings.Contains(fmt.Sprint(v), "github.token") {
+				if k != "PLUGIN" && k != "OUT" && k != "BEFORE" || strings.Contains(fmt.Sprint(v), "secrets.") || strings.Contains(fmt.Sprint(v), "github.token") {
 					bad("a step's env holds %s: %v", k, v)
 				}
 			}
 			if s.Run != "" {
 				runs++
-				if s.Run != recordRun || s.Env["PLUGIN"] != recordPlugin {
-					bad("a step runs %q with PLUGIN %v", s.Run, s.Env["PLUGIN"])
+				if s.Run != recordRun || s.Env["PLUGIN"] != recordPlugin || s.Env["BEFORE"] != recordBefore {
+					bad("a step runs %q with PLUGIN %v and BEFORE %v", s.Run, s.Env["PLUGIN"], s.Env["BEFORE"])
 				}
 			}
 		}
@@ -89,6 +90,7 @@ func TestTheRecordWorkflowReadsAndNothingElse(t *testing.T) {
 		{"the input in the script", func(t *testing.T, w *callerWorkflow) {
 			step(t, w, ran).Run = `go run ./gate/record ${{ inputs.plugin }} "$OUT"`
 		}},
+		{"a cut-off the workflow chooses", func(t *testing.T, w *callerWorkflow) { step(t, w, ran).Env["BEFORE"] = "2099-01-01T00:00:00Z" }},
 		{"a kept credential", func(t *testing.T, w *callerWorkflow) { delete(step(t, w, checkout).With, "persist-credentials") }},
 		{"an action at a tag", func(t *testing.T, w *callerWorkflow) { step(t, w, checkout).Uses = "actions/checkout@v7" }},
 	})
