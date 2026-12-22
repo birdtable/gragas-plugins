@@ -78,6 +78,8 @@ func cases() []kase {
 		{"11-plan", "plan", pl(wire.ForRun, gathered(nil), db, "../outside")},
 		{"12-plan", "plan", pl(wire.ForRun, gathered(nil), db, "OSV-Scanner.toml")},
 		{"13-plan", "plan", wire.PlanRequest{Gathered: gathered(nil), For: wire.ForConfig, Target: "config"}},
+		// A lockfile below the top folder, which only a recursing run reads.
+		{"14-plan", "plan", pl(wire.ForRun, gathered(nil), "services/api/go.mod", db)},
 		{"21-entries", "entries", en(gathered(nil, ran(0, "{\"results\": []}\n", "", false)))},
 		{"22-entries", "entries", en(gathered(cfg, ran(0, "{\"results\": null}\n", "", false)))},
 		{"23-entries", "entries", en(gathered(cfg, ran(130, "", "failed to load config\n", false)))},

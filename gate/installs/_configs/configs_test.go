@@ -69,6 +69,10 @@ var projects = []project{
 	golangci("golangci-lint json", ".golangci.json", `{"version":"2","linters":{"enable":["misspell"]}}`+"\n", read),
 	golangci("golangci-lint toml", ".golangci.toml", "version = \"2\"\n[linters]\nenable = [\"misspell\"]\n", refused),
 	{
+		name: "osv-scanner", plugin: "osv-scanner", want: noReader, met: "one", missed: "two",
+		files: map[string]string{"osv-scanner.toml": "IgnoredVulns = []\n"},
+	},
+	{
 		name: "tsc", plugin: "tsc", want: refused, met: "strict", missed: "noImplicitAny",
 		files: map[string]string{
 			"tsconfig.json":      `{"compilerOptions":{"strict":true}}` + "\n",

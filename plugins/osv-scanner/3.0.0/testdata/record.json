@@ -1,4 +1,4 @@
 {"tool":"osv-scanner","version":"2.7.1","calls":[
-  {"op":"entries","config":["osv-scanner.toml"]},
-  {"op":"findings","config":["osv-scanner.toml"],"fixtures":["src/go.mod","osv-db/osv-scalibr/Go/all.zip"]}
+  {"op":"entries"},
+  {"op":"findings","fixtures":["src/go.mod","osv-db/osv-scalibr/Go/all.zip"]}
 ]}
