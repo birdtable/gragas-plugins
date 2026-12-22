@@ -20,6 +20,8 @@ const (
 	// manifestName is the file knip cannot run without, and probe the one the plan places where no fixture is it.
 	manifestName = "package.json"
 	probe        = "{\"name\":\"probe\",\"private\":true,\"version\":\"0.0.0\"}\n"
+	// suppressions is the file of hidden issues knip reads by default.
+	suppressions = ".knip-suppressions.json"
 )
 
 // Knip is the plugin: a config read and a proof run of knip's JSON report.
@@ -65,6 +67,10 @@ func (Knip) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 			// In any case: on a file system that folds case, the fixture and the config would be one file.
 			if strings.EqualFold(f, name) {
 				return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is the config the run names", f)
+			}
+			// knip reads this file from the folder it runs in and hides the issues it lists.
+			if strings.EqualFold(path.Base(f), suppressions) {
+				return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is a list of issues knip hides", f)
 			}
 			placeManifest = placeManifest && !strings.EqualFold(f, manifestName)
 		}
@@ -229,10 +235,15 @@ func report(run *wire.Result, dir string) ([]found, string) {
 // duplicate or a cycle is a list of names, reported once, at its first.
 func parse(data []byte) ([]found, string) {
 	var doc struct {
-		Issues *[]map[string]json.RawMessage `json:"issues"`
+		Issues     *[]map[string]json.RawMessage `json:"issues"`
+		Suppressed []json.RawMessage             `json:"suppressed"`
 	}
 	if err := json.Unmarshal(data, &doc); err != nil || doc.Issues == nil {
 		return nil, "printed no report"
+	}
+	// A report with hidden issues must never read as clean.
+	if len(doc.Suppressed) > 0 {
+		return nil, fmt.Sprintf("its report hides issues of %d files as suppressed, so it is not the whole run", len(doc.Suppressed))
 	}
 	var out []found
 	for _, issue := range *doc.Issues {

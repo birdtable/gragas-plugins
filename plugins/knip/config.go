@@ -7,7 +7,6 @@ import (
 	"io"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -56,25 +55,33 @@ func readConfig(config []wire.Config) (settings, error) {
 	if c.Data == nil {
 		return s, plugin.Refusedf("/config/0", "the file %s was not given", c.Path)
 	}
-	at := "/config/0/data/text"
-	root, err := object(c.Data.Raw())
+	return read("/config/0/data/text", c.Path, c.Data.Raw())
+}
+
+// read is one config file's content against the allowlist, the refusal pointing at at.
+func read(at, name string, data []byte) (settings, error) {
+	var s settings
+	root, err := object(data)
 	if err != nil {
-		return s, plugin.Refusedf(at, "the config %q is not one JSON object: %v", c.Path, err)
+		return s, plugin.Refusedf(at, "the config %q is not one JSON object: %v", name, err)
 	}
-	if why := reaches(root); why != "" {
-		return s, plugin.Refusedf(at, "the config %q reaches beyond its one file: %s", c.Path, why)
+	if why := loads(root); why != "" {
+		return s, plugin.Refusedf(at, "the config %q reaches beyond its one file: %s", name, why)
 	}
-	if err := json.Unmarshal(c.Data.Raw(), &s); err != nil {
-		return s, plugin.Refusedf(at, "the config %q says its rules, include or exclude in a shape knip does not take: %v", c.Path, err)
+	if why := allowed(root); why != "" {
+		return s, plugin.Refusedf(at, "the config %q %s", name, why)
 	}
-	for _, name := range sortedKeys(s.Rules) {
-		if !slices.Contains(issueTypes, name) || !slices.Contains([]string{"error", "warn", "off"}, s.Rules[name]) {
-			return s, plugin.Refusedf(at, "the config %q has the rule %q set to %q: a rule is an issue type set to error, warn or off", c.Path, name, s.Rules[name])
+	if err := json.Unmarshal(data, &s); err != nil {
+		return s, plugin.Refusedf(at, "the config %q says its rules, include or exclude in a shape knip does not take: %v", name, err)
+	}
+	for _, t := range sortedKeys(s.Rules) {
+		if !slices.Contains(issueTypes, t) || !slices.Contains([]string{"error", "warn", "off"}, s.Rules[t]) {
+			return s, plugin.Refusedf(at, "the config %q has the rule %q set to %q: a rule is an issue type set to error, warn or off", name, t, s.Rules[t])
 		}
 	}
-	for _, name := range slices.Concat(s.Include, s.Exclude) {
-		if !slices.Contains(issueTypes, name) {
-			return s, plugin.Refusedf(at, "the config %q includes or excludes %q, which is no issue type of knip", c.Path, name)
+	for _, t := range slices.Concat(s.Include, s.Exclude) {
+		if !slices.Contains(issueTypes, t) {
+			return s, plugin.Refusedf(at, "the config %q includes or excludes %q, which is no issue type of knip", name, t)
 		}
 	}
 	return s, nil
@@ -96,35 +103,12 @@ func object(data []byte) (map[string]any, error) {
 	return root, nil
 }
 
-// reaches is why a config names code or a file outside the project, "" when it does not: a preprocessor or a custom
-// reporter is a module knip loads, and a pattern that is absolute or climbs out leaves the folder knip runs in.
-func reaches(root map[string]any) string {
+// loads is why a config names code of its own, "" when it does not: a preprocessor or a custom reporter is a module
+// knip loads.
+func loads(root map[string]any) string {
 	for _, key := range []string{"preprocessor", "reporter", "tsConfig"} {
 		if _, ok := root[key]; ok {
 			return "it sets " + key + ", a file knip loads that the plan does not place"
-		}
-	}
-	if why := outside(root, ""); why != "" {
-		return why
-	}
-	workspaces, _ := root["workspaces"].(map[string]any)
-	for _, name := range sortedKeys(workspaces) {
-		w, _ := workspaces[name].(map[string]any)
-		if why := outside(w, "workspaces."+name+"."); why != "" {
-			return why
-		}
-	}
-	return ""
-}
-
-// outside is why an entry, project or paths pattern of one mapping leaves the project.
-func outside(m map[string]any, at string) string {
-	for _, key := range []string{"entry", "project", "paths"} {
-		for _, s := range texts(m[key]) {
-			p := strings.TrimPrefix(s, "!")
-			if strings.HasPrefix(p, "/") || slices.Contains(strings.Split(p, "/"), "..") {
-				return at + key + " names " + strconv.Quote(s) + ", which is outside the project"
-			}
 		}
 	}
 	return ""

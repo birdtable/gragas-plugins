@@ -8,8 +8,8 @@
       }
     ],
     "notes": [
-      "the project's file sets the rule exports to off, weaker than the preset's error",
-      "the project's file excludes files, which the preset reports"
+      "the project's file turns off files, which the preset reports",
+      "the project's file turns off exports, which the preset reports"
     ]
   }
 }

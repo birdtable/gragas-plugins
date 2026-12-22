@@ -120,13 +120,22 @@ func cases() []kase {
 		{"preset-refused-severity", "preset", pr(entry("files", wire.SeverityInfo))},
 		{"preset-refused-value", "preset", pr(valued)},
 		{"preset-refused-options", "preset", pr(optioned)},
-		{"merge", "merge", merge(shipped, file(`{"entry":["src/main.tsx"],"ignore":["dist/**"]}`))},
+		{"merge", "merge", merge(shipped, file(`{"entry":["src/main.tsx"],"project":["src/**"]}`))},
 		{"merge-none", "merge", merge(shipped, nil)},
 		{"merge-weakened", "merge", merge(shipped, file(`{"rules":{"exports":"off","types":"error"},"exclude":["files"]}`))},
 		{"merge-refused", "merge", merge(shipped, file(`{"rules":`))},
 		{"preset-cycles-subpaths", "preset", pr(entry("cycles", wire.SeverityError), entry("subpaths", wire.SeverityError))},
 		{"preset-refused-dev-without-dependencies", "preset", pr(wire.PresetEntry{Key: "dependencies", Target: "source", Off: true, Rules: []string{"code.deadcode.1"}}, entry("devDependencies", wire.SeverityError))},
 		{"merge-include", "merge", merge(shipped, file(`{"include":["files"]}`))},
+		// The allowlist: one key the plugin does not know, then keys and patterns that weaken a check.
+		{"plan-refused-unknown-key", "plan", one("knip.json", `{"skipFiles":["src/**"]}`)},
+		{"plan-refused-ignore", "plan", one("knip.json", `{"ignoreDependencies":["left-pad"]}`)},
+		{"plan-refused-workspace-ignore", "plan", one("knip.json", `{"workspaces":{"web":{"ignore":["**"]}}}`)},
+		{"plan-refused-negated-project", "plan", one("knip.json", `{"project":["src/**","!src/legacy/**"]}`)},
+		{"plan-refused-backslash", "plan", one("knip.json", `{"entry":["..\\other\\index.ts"]}`)},
+		{"plan-refused-suppressions", "plan", pl(wire.ForRun, gathered(cfg), "web/.Knip-Suppressions.json")},
+		{"findings-suppressed", "findings", fi(ran(0, `{"issues":[],"suppressed":[{"file":"src/used.ts","exports":[{"name":"spare","line":2,"col":14}]}]}`, "", false))},
+		{"merge-refused-ignore", "merge", merge(shipped, file(`{"ignore":["dist/**"]}`))},
 	}
 }
 
