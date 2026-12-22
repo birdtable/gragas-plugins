@@ -1,0 +1,42 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "oasdiff",
+        "argv": [
+          "breaking",
+          "{scratch}/oasdiff-base.yaml",
+          "{scratch}/oasdiff-revision.yaml",
+          "--config",
+          "{scratch}/oasdiff-plugin.yaml",
+          "--format",
+          "json",
+          "--allow-external-refs=false"
+        ],
+        "place": [
+          {
+            "path": "oasdiff-base.yaml",
+            "data": {
+              "text": "openapi: 3.0.3\ninfo: {title: t, version: \"1\"}\npaths:\n  /a:\n    get:\n      responses:\n        \"200\": {description: ok}\n"
+            }
+          },
+          {
+            "path": "oasdiff-revision.yaml",
+            "data": {
+              "text": "openapi: 3.0.3\ninfo: {title: t, version: \"1\"}\npaths:\n  /b:\n    get:\n      responses:\n        \"200\": {description: ok}\n"
+            }
+          },
+          {
+            "path": "oasdiff-plugin.yaml",
+            "data": {
+              "text": "{}\n"
+            }
+          }
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}
