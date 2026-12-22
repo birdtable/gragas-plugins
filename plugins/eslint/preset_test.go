@@ -48,10 +48,10 @@ func flatFault(text string) string {
 	}
 	_, body, _ := strings.Cut(text, "\nexport default [")
 	for _, obj := range strings.Split(body, "\n  },") {
-		if !strings.Contains(obj, `"rules": {`) {
+		if !strings.Contains(obj, `"rules": {`) && !strings.Contains(obj, `"linterOptions": {`) {
 			continue
 		}
-		if !strings.Contains(obj, "\"files\": [\n      \""+flatFiles+"\"\n    ],\n") {
+		if !strings.Contains(obj, "\"files\": [\n      \""+flatFiles+"\"\n    ],\n") && !strings.Contains(obj, "\"files\": [\n      \""+typedGlob+"\"\n    ],\n") {
 			return "a config object has no files"
 		}
 		for _, m := range ruleLine.FindAllStringSubmatch(obj, -1) {
@@ -124,6 +124,22 @@ func TestEveryRegisteredPluginHasAnInstallRow(t *testing.T) {
 		}
 		if !slices.Contains(install, r.pkg+"@"+row[1]) {
 			t.Fatalf("%s: manifest.json's install does not name %s@%s", prefix, r.pkg, row[1])
+		}
+	}
+}
+
+// TestThePresetSetsTheParsers: a preset with core rules alone parses TypeScript and JSX, so a .ts file and a .tsx file
+// are linted and not refused as syntax: typescript-eslint's parser on the TypeScript files, and ecmaFeatures.jsx on jsx
+// and tsx.
+func TestThePresetSetsTheParsers(t *testing.T) {
+	text := presetOf(t, presetRequest(entry("no-var", "error", "")))
+	for _, want := range []string{
+		"\nimport tseslint from \"typescript-eslint\";\n",
+		"  {\n    \"files\": [\n      \"**/*.{ts,mts,cts,tsx}\"\n    ],\n    \"languageOptions\": {\n      \"parser\": tseslint.parser\n    }\n  }",
+		"  {\n    \"files\": [\n      \"**/*.{jsx,tsx}\"\n    ],\n    \"languageOptions\": {\n      \"parserOptions\": {\n        \"ecmaFeatures\": {\n          \"jsx\": true\n        }\n      }\n    }\n  }",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the preset lacks %q:\n%s", want, text)
 		}
 	}
 }

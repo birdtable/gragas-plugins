@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"flag"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -15,6 +16,8 @@ import (
 )
 
 const bundle = "3.0.0"
+
+var update = flag.Bool("update", false, "write each case's response.json from the plugin's answer; a person reads the diff")
 
 // answer is what the plugin says to one request: the same ServeIO the wasm module runs on its stdin and stdout.
 func answer(t *testing.T, request []byte) []byte {
@@ -55,6 +58,12 @@ func TestCases(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := answer(t, req)
+			if *update && !reflect.DeepEqual(decode(t, got), decode(t, want)) {
+				if err := os.WriteFile(filepath.Join(d, "response.json"), got, 0o644); err != nil {
+					t.Fatal(err)
+				}
+				want = got
+			}
 			if !reflect.DeepEqual(decode(t, got), decode(t, want)) {
 				t.Fatalf("response differs\n got: %s\nwant: %s", got, want)
 			}
@@ -92,7 +101,7 @@ func TestManifestDigest(t *testing.T) {
 
 // TestPresetGolden: the preset answer of case 8, written as gragas prints a preset, is byte for byte the golden taken
 // from gragas on release-1 (internal/core/api/testdata/presets/eslint.golden), less the line gragas adds for the install
-// hint, which is not the plugin's, and with the projectService note this plugin adds at contract 3.
+// hint, which is not the plugin's, and with what this plugin adds at contract 3: the parsers.
 func TestPresetGolden(t *testing.T) {
 	req, err := os.ReadFile(filepath.Join(bundle, "testdata", "cases", "8-preset", "request.json"))
 	if err != nil {
