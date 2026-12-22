@@ -6,7 +6,7 @@
 # path that holds the text gitleaks.toml, unanchored (config/gitleaks.toml of 8.30.1, kept by useDefault). So a
 # tracked path that matches gitleaks\.toml (any depth, any case; the scan's own config is named otherwise for that), and a
 # .gitleaksignore at any depth, is red, and so is a .gitleaksignore in the folder or in the folder the member runs
-# in. Git's index holds the commit's tree on a push (the export) and the lander's squash at landing; a range's
+# in. Git's index holds the commit's tree on a push (the export) and the staged change at a commit; a range's
 # commits are read too, so a file added and removed past origin/main is red as well.
 set -eu
 dir="${1:?usage: sh gate/secrets-refuse.sh <folder> [<range>]}"
