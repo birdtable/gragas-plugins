@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the fixture \"a{b}.css\" holds a brace, which no word of a command may hold",
+    "path": "/body/fixtures/0"
+  }
+}

@@ -5,7 +5,7 @@ The plugin for [Stylelint](https://stylelint.io) 18, from 18.2.0.
 - `entries` reads `stylelint --print-config` for one `.css` probe file. A rule's key is its name, as a report's
   `warnings[].rule` carries it (`color-no-hex`). A rule set to `null` is an entry that is off.
 - `findings` reads the JSON formatter's report, written with `--output-file`. A file Stylelint ignored, a rule
-  option it refused and a fixture the report does not name each end the run as not run.
+  option it refused, a parse error and a fixture the report does not name each end the run as not run.
 - `preset` writes `stylelint.config.mjs`, which a project's config takes with `extends`.
 
 A Stylelint config may be JavaScript, so the manifest says `config_loads_code`.
@@ -40,5 +40,6 @@ own properties, and it names its rule ids.
 - `entries` refuses `quiet`, `fix`, `configurationComment`, `languageOptions`, `referenceFiles` and a top key it does not
   know: each changes what is reported and stands in no entry. `customSyntax` and the `report*` keys pass: the latter only
   add findings, about disable comments.
+- A fixture whose name holds a brace is refused, and so is the key `__proto__` anywhere in what `preset` writes.
 - A config that imports a file by a relative or absolute path is refused.
 - A rule of a Stylelint plugin (`scope/name`) is not written into the preset.

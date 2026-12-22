@@ -109,6 +109,9 @@ func (Stylelint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		if strings.EqualFold(f, name) || strings.EqualFold(f, reportName) {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is a file of the run's own", f)
 		}
+		if strings.ContainsAny(f, "{}") {
+			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q holds a brace, which no word of a command may hold", f)
+		}
 		run.Argv = append(run.Argv, "{scratch}/"+f)
 	}
 	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
@@ -221,6 +224,7 @@ type result struct {
 	Source                string            `json:"source"`
 	Ignored               bool              `json:"ignored"`
 	InvalidOptionWarnings []json.RawMessage `json:"invalidOptionWarnings"`
+	ParseErrors           []json.RawMessage `json:"parseErrors"`
 	Warnings              []struct {
 		Line     int    `json:"line"`
 		Column   int    `json:"column"`
@@ -230,8 +234,8 @@ type result struct {
 	} `json:"warnings"`
 }
 
-// Findings reads the report file. Every fixture must be in it, checked, and with no option of the config refused: a
-// rule with a refused option reports nothing, so its silence would read as a clean file.
+// Findings reads the report file. Every fixture must be in it, checked, with no parse error and no option of the
+// config refused: a rule that did not run reports nothing, so its silence would read as a clean file.
 func (Stylelint) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	if _, err := configPath(req.Config); err != nil {
 		return wire.FindingsResponse{}, err
@@ -263,6 +267,9 @@ func (Stylelint) Findings(req wire.FindingsRequest) (wire.FindingsResponse, erro
 		}
 		if len(r.InvalidOptionWarnings) > 0 {
 			return notRun("Stylelint refused an option of the config, so that rule did not run"), nil
+		}
+		if len(r.ParseErrors) > 0 {
+			return notRun(fmt.Sprintf("Stylelint reported a parse error, so part of %s was not checked", p)), nil
 		}
 		seen[p] = true
 		for _, w := range r.Warnings {
@@ -373,11 +380,41 @@ func (Stylelint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	if err != nil {
 		return wire.PresetResponse{}, plugin.Refusedf("/entries", "an entry's value is no JSON: %v", err)
 	}
+	if err := refuseProto(body); err != nil {
+		return wire.PresetResponse{}, err
+	}
 	head := ""
 	if req.Mark != "" {
 		head = "// " + req.Mark + "\n"
 	}
 	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: head + "export default " + string(body) + ";\n"}}, Notes: notes}, nil
+}
+
+// refuseProto refuses the key __proto__ anywhere in the config to write: in a JavaScript object literal it sets the
+// object's prototype and is no key.
+func refuseProto(body []byte) error {
+	var v any
+	if err := json.Unmarshal(body, &v); err != nil {
+		return plugin.Bugf("the config to write did not decode: %v", err)
+	}
+	if hasProto(v) {
+		return plugin.Refusedf("/entries", "no key may be __proto__: the written JavaScript would read it as the object's prototype")
+	}
+	return nil
+}
+
+func hasProto(v any) bool {
+	switch t := v.(type) {
+	case map[string]any:
+		for k, x := range t {
+			if k == "__proto__" || hasProto(x) {
+				return true
+			}
+		}
+	case []any:
+		return slices.ContainsFunc(t, hasProto)
+	}
+	return false
 }
 
 func notRun(why string) wire.FindingsResponse {
