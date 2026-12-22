@@ -15,8 +15,9 @@ against (`en-GB`) and whose options are the settings that shape the check. A fin
 The preset op writes `shared.cspell.jsonc`, which `--config {file}` hands the tool and a project's own config names
 by `import`, adding its own words.
 
-A run names each fixture by `--file`, so a file the config ignores is skipped. cspell exits 0 then, so a run that skipped a
-fixture while the check is on did not run. The report is that of
+A run names each fixture by `--file`, so a file the config ignores is passed over. cspell exits 0 then, so a run whose
+report does not count every fixture as read, or calls one skipped, did not run. A dictionary package a config imports
+(`@cspell/dict-*/cspell-ext.json`) is not read by the plugin. The report is that of
 `@cspell/cspell-json-reporter`, which cspell depends on. cspell looks a reporter's package up from the working folder
 first, so a run places `gragas-reporter.mjs` and names that: it takes the package from the running cspell's own install,
 never from the folder that is checked. The recording is the config round of cspell 10.4.0 over no file, in
