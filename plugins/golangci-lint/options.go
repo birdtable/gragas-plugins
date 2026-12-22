@@ -15,7 +15,7 @@ import (
 // and a row one of them lost is a difference. A block that is null has no options.
 // A key written as a mapping in one place and as another value in another is refused.
 //
-// The second answer is the exclusions that are entries of their own, by their keys: their rows.
+// The second answer is the exclusions that are entries of their own, by their keys: their rows, and generated.
 func settingsBlocks(root *yaml.Node) (blocks, exclusions map[string]wire.Value, err error) {
 	tree := map[string]any{}
 	if err := readInto(tree, root); err != nil {
@@ -25,7 +25,7 @@ func settingsBlocks(root *yaml.Node) (blocks, exclusions map[string]wire.Value, 
 	settings, _ := linters["settings"].(map[string]any)
 	out, excluded := map[string]wire.Value{}, map[string]wire.Value{}
 	rows, _ := linters["exclusions"].(map[string]any)
-	for _, name := range []string{"paths", "rules"} {
+	for _, name := range []string{"generated", "paths", "rules"} {
 		if rows[name] == nil {
 			continue
 		}

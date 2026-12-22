@@ -31,8 +31,10 @@ func joinLists(preset, theirs, merged *yaml.Node) lists {
 	if f, err := fold(preset); err == nil {
 		l.excluded(preset, theirs, rulebookLinters(preset, f))
 	}
-	if had := valueAt(preset, []string{"linters", "settings"}); had != nil && had.Kind == yaml.MappingNode {
-		l.held(had, theirs, []string{"linters", "settings"})
+	for _, at := range [][]string{{"issues"}, {"linters", "exclusions"}, {"linters", "settings"}} {
+		if had := valueAt(preset, at); had != nil && had.Kind == yaml.MappingNode {
+			l.held(had, theirs, at)
+		}
 	}
 	l.walk(preset, theirs, merged, nil)
 	return l

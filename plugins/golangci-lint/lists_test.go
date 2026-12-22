@@ -167,3 +167,25 @@ func TestAnOldNameOfStaticcheckIsItsDisable(t *testing.T) {
 		}
 	}
 }
+
+// A generated header silences no linter where the rulebook says so: its value is held. Where the rulebook says nothing,
+// the project's is taken and shows as an entry. A null is a value too, and what hides nothing is taken.
+func TestWhatTheRulebookSaysOfIssuesAndExclusionsIsHeld(t *testing.T) {
+	const preset = `{"version":"2","linters":{"enable":["errcheck"],"exclusions":{"generated":"disable"}},"issues":{"uniq-by-line":false}}`
+	for project, names := range map[string]string{
+		`{"linters":{"exclusions":{"generated":"lax"}}}`: "linters.exclusions.generated",
+		`{"Linters.Exclusions.Generated":"strict"}`:      "linters.exclusions.generated",
+		`{"issues":{"uniq-by-line":null}}`:               "issues.uniq-by-line",
+	} {
+		if why := mergeRefusal(t, preset, project); !strings.Contains(why, names) {
+			t.Errorf("%s: want a refusal naming %s, got %q", project, names, why)
+		}
+	}
+	const project = `{"linters":{"exclusions":{"generated":"lax"}},"issues":{"new":false,"new-from-rev":""}}`
+	if why := mergeRefusal(t, listPreset, project); why != "" {
+		t.Fatalf("refused: %s", why)
+	}
+	if got := shown(t, nil, string(merged(t, []byte(listPreset), []byte(project)))); !strings.Contains(got, `linters.exclusions.generated=on "lax"`) {
+		t.Errorf("entries\n%s\nwant the generated one", got)
+	}
+}
