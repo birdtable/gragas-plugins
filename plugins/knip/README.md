@@ -24,9 +24,15 @@ declares `config_loads_code` and every run is isolated.
 knip merges a `knip` member of `package.json` under the config it is given, so one is refused: the project's file is
 read for the config, and each run's own is collected. A config read sees the tracked file only, so an untracked
 `package.json` and its `knip` member are not seen. An `entry` pattern that names every file is refused; `src/**`,
-`**/*.*` or a narrow `project` still leaves `files` and `exports` with nothing to report. Every run takes
+`**/*.*` or a narrow `project` still leaves `files` and `exports` with nothing to report. So each entry says in its
+`options`, under `narrowed_by`, the config's `entry`, `project`, `paths` and `workspaces` as written. Every run takes
 `--no-gitignore`, so a `.gitignore` above the run cannot take files out of it, and a `.gitignore` fixture is refused.
 
 A run is `knip --reporter json`. Exit 0 and 1 carry the report; anything else is a run that did not happen. So is a
 report that lists suppressed issues, or an issue at a file that is neither a fixture nor one the plan placed. A fixture
 named `.knip-suppressions.json` is refused.
+
+The report names the files with issues, not the files knip read. A fixture with no issue that knip does not read by
+itself (anything but JavaScript, TypeScript and `package.json`, or a file under `node_modules`) makes the run one that
+did not happen, also where a compiler in the project would have read it. A source fixture that `project` leaves out
+cannot be told from a clean one.

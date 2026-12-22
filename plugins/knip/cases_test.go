@@ -146,6 +146,8 @@ func cases() []kase {
 		{"plan-config-probe", "plan", second(manifestRead())},
 		{"plan-config-refused-member", "plan", second(manifestRead(weakening))},
 		{"plan-config-refused-not-object", "plan", second(manifestRead("[]"))},
+		// A fixture knip does not read by itself, with no issue, is not a clean one.
+		{"findings-unread-fixture", "findings", wire.FindingsRequest{Gathered: gathered(cfg, ok), Fixtures: append([]string{"src/page.vue"}, fx...)}},
 	}
 }
 
