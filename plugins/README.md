@@ -43,6 +43,7 @@ Each manifest answers how its tool is wired in, and `answers_test.go` of each pl
 | ast-grep | no | the install line and the suppression comment only (see below) |
 | gitleaks | no | the install line and the suppression comment only (see below) |
 | stylelint | yes | `"extends": ["<the placed stylelint.config.mjs>"]` in the Stylelint config |
+| html-validate | yes | `"extends": ["<the placed .htmlvalidate.mjs>"]` in the html-validate config |
 
 The npm locator is the manifest's `locate` (`package.json`, `/name`, `/version`), which gragas reads: the one place the
 npm knowledge lives, so a plugin holds no code for it.

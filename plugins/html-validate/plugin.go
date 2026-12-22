@@ -1,0 +1,301 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/scratch"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+// HTMLValidate provides plan, entries, findings and preset. It has no rank: a rule's options name no scale.
+type HTMLValidate struct{ plugin.Unsupported }
+
+// configNames are the files of a project root html-validate reads a config from and this plugin takes. A flat config
+// (html-validate.config.*) is another format, and is not taken.
+var configNames = []string{".htmlvalidate.json", ".htmlvalidate.js", ".htmlvalidate.mjs", ".htmlvalidate.cjs"}
+
+const (
+	probeName  = "gragas-probe.html"
+	presetName = ".htmlvalidate.mjs"
+)
+
+// beyond matches an import or a require of a file by a relative or absolute specifier. The plan places the one config,
+// so such a specifier names a file that is not there.
+var beyond = regexp.MustCompile(`(?:\bfrom|\bimport|\brequire)\s*\(?\s*["']((?:\.{1,2}/|/)[^"']*)["']`)
+
+// configPath is the path of the one config of the request, "" where it has none. A package.json beside it is placed
+// for Node's reading of the config's module type and is no config of html-validate's.
+func configPath(config []wire.Config) (string, error) {
+	if err := plugin.RefuseUnsafePaths(config); err != nil {
+		return "", err
+	}
+	name := ""
+	for i, c := range config {
+		at := fmt.Sprintf("/config/%d/path", i)
+		switch {
+		case c.Path == "package.json":
+			continue
+		case !slices.Contains(configNames, c.Path):
+			return "", plugin.Refusedf(at, "this plugin does not read %s as html-validate's config", c.Path)
+		case name != "":
+			return "", plugin.Refusedf(at, "this plugin reads one config, and %s is a second", c.Path)
+		case c.Data == nil:
+			return "", plugin.Refusedf(at, "%s came with no bytes (a file over 1 MiB)", c.Path)
+		}
+		if m := beyond.FindStringSubmatch(c.Data.Text()); m != nil {
+			return "", plugin.Refusedf(fmt.Sprintf("/config/%d/data", i), "the config %s imports %q, and the plan places only the config", c.Path, m[1])
+		}
+		name = c.Path
+	}
+	return name, nil
+}
+
+func source(target wire.Target) error {
+	if target != "source" {
+		return plugin.Unsupportedf("this plugin serves the source target, not %s", target)
+	}
+	return nil
+}
+
+// Plan is one round: the printed config of a probe file, or the JSON report of the fixtures. With no config the run
+// names none, and html-validate applies its recommended preset.
+func (HTMLValidate) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
+	if err := source(req.Target); err != nil {
+		return wire.PlanResponse{}, err
+	}
+	name, err := configPath(req.Config)
+	if err != nil {
+		return wire.PlanResponse{}, err
+	}
+	if req.Round != 0 {
+		return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round 0", req.Round)
+	}
+	run := &wire.Run{Program: "html-validate", Level: wire.LevelIsolated, Argv: []string{}}
+	if name != "" {
+		run.Argv = append(run.Argv, "--config", "{scratch}/"+name)
+	}
+	if req.For == wire.ForConfig {
+		run.Place = []wire.File{{Path: probeName, Data: wire.Bytes{Data: []byte{}}}}
+		run.Argv = append(run.Argv, "--print-config", "{scratch}/"+probeName)
+		return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+	}
+	if len(req.Fixtures) == 0 {
+		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs an HTML file to check")
+	}
+	run.Argv = append(run.Argv, "--formatter", "json")
+	for i, f := range req.Fixtures {
+		at := fmt.Sprintf("/body/fixtures/%d", i)
+		if err := plugin.RefuseUnsafePath(0, f); err != nil {
+			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is not a plain relative path inside the project", f)
+		}
+		if strings.EqualFold(f, name) {
+			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is the config the run names", f)
+		}
+		run.Argv = append(run.Argv, "{scratch}/"+f)
+	}
+	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+}
+
+// Entries is one entry for each rule of the printed config: its severity, and its options where it has them.
+func (HTMLValidate) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
+	if err := source(req.Target); err != nil {
+		return wire.EntriesResponse{}, err
+	}
+	if _, err := configPath(req.Config); err != nil {
+		return wire.EntriesResponse{}, err
+	}
+	run := lastRun(req.Have)
+	if run == nil {
+		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "no run of html-validate in what was gathered")
+	}
+	if run.Exit == nil || *run.Exit != 0 || run.Stdout == nil || (run.Cut != nil && *run.Cut) {
+		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "html-validate did not print the config: %s", said(run, req.Scratch))
+	}
+	var doc struct {
+		Rules map[string]json.RawMessage `json:"rules"`
+	}
+	if err := json.Unmarshal(run.Stdout.Raw(), &doc); err != nil || doc.Rules == nil {
+		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "html-validate printed no config with rules")
+	}
+	out := wire.EntriesResponse{Entries: []wire.Entry{}}
+	for _, key := range slices.Sorted(maps.Keys(doc.Rules)) {
+		e, err := entry(key, doc.Rules[key])
+		if err != nil {
+			return wire.EntriesResponse{}, err
+		}
+		out.Entries = append(out.Entries, e)
+	}
+	return out, nil
+}
+
+// entry is one rule of the printed config, which holds it as its severity alone or as a list of the severity and its
+// options.
+func entry(key string, raw json.RawMessage) (wire.Entry, error) {
+	var setting []json.RawMessage
+	if err := json.Unmarshal(raw, &setting); err != nil {
+		setting = []json.RawMessage{raw}
+	}
+	if len(setting) == 0 || len(setting) > 2 {
+		return wire.Entry{}, plugin.Unreadablef("/have", "the setting of %s is not a severity with its options", key)
+	}
+	e := wire.Entry{Key: key, On: true}
+	switch string(setting[0]) {
+	case `0`, `"off"`:
+		e.On = false
+	case `1`, `"warn"`:
+		e.Severity = wire.SeverityWarning
+	case `2`, `"error"`:
+		e.Severity = wire.SeverityError
+	default:
+		return wire.Entry{}, plugin.Unreadablef("/have", "the severity %s of %s is none of html-validate's", setting[0], key)
+	}
+	if len(setting) == 2 {
+		e.Options = setting[1]
+	}
+	return e, nil
+}
+
+// result is one file's object of the JSON formatter, which names only the files it has a message for.
+type result struct {
+	FilePath string `json:"filePath"`
+	Messages []struct {
+		RuleID   string `json:"ruleId"`
+		Severity int    `json:"severity"`
+		Message  string `json:"message"`
+		Line     int    `json:"line"`
+		Column   int    `json:"column"`
+		RuleURL  string `json:"ruleUrl"`
+	} `json:"messages"`
+}
+
+// Findings reads the report on stdout. A clean run prints an empty list.
+func (HTMLValidate) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
+	if _, err := configPath(req.Config); err != nil {
+		return wire.FindingsResponse{}, err
+	}
+	run := lastRun(req.Have)
+	if run == nil {
+		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
+	}
+	// 1 is a run with errors and also one that failed: the report tells them apart.
+	if run.Exit == nil || (*run.Exit != 0 && *run.Exit != 1) {
+		return notRun("html-validate did not check: " + said(run, req.Scratch)), nil
+	}
+	if run.Cut != nil && *run.Cut {
+		return notRun("html-validate's report was cut short, so it is not the whole check"), nil
+	}
+	var results []result
+	if run.Stdout == nil || json.Unmarshal(run.Stdout.Raw(), &results) != nil || results == nil {
+		return notRun("html-validate printed no report: " + said(run, req.Scratch)), nil
+	}
+	out := []wire.Finding{}
+	for _, r := range results {
+		p, ok := relative(r.FilePath, req.Scratch)
+		if !ok || !slices.Contains(req.Fixtures, p) {
+			return notRun(fmt.Sprintf("html-validate reported %s, which is not a fixture", scratch.Text(r.FilePath, req.Scratch))), nil
+		}
+		for _, m := range r.Messages {
+			severity := wire.SeverityError
+			if m.Severity == 1 {
+				severity = wire.SeverityWarning
+			}
+			out = append(out, wire.Finding{Key: m.RuleID, Message: m.Message, Path: p, Line: m.Line, Column: m.Column, URL: m.RuleURL, Severity: severity})
+		}
+	}
+	if *run.Exit == 1 && len(out) == 0 {
+		return notRun("html-validate failed and reported nothing: " + said(run, req.Scratch)), nil
+	}
+	return wire.FindingsResponse{Ran: true, Findings: out}, nil
+}
+
+// Preset writes .htmlvalidate.mjs: a rule off is "off", and a rule on is its severity, with its options where the
+// entry has them. html-validate's rules take no value beside them.
+func (HTMLValidate) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
+	if strings.ContainsAny(req.Mark, "\r\n\u2028\u2029") {
+		return wire.PresetResponse{}, plugin.Refusedf("/body/mark", "the mark is one line")
+	}
+	rules := map[string]any{}
+	for i, e := range req.Entries {
+		at := fmt.Sprintf("/entries/%d", i)
+		if err := source(e.Target); err != nil {
+			return wire.PresetResponse{}, err
+		}
+		if _, twice := rules[e.Key]; twice {
+			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "the rule %q is set twice", e.Key)
+		}
+		if e.Off {
+			rules[e.Key] = "off"
+			continue
+		}
+		if len(e.Value) > 0 {
+			return wire.PresetResponse{}, plugin.Refusedf(at+"/value", "html-validate's rules take options and no value, and %s has one", e.Key)
+		}
+		severity := "error"
+		switch e.Severity {
+		case "", wire.SeverityError:
+		case wire.SeverityWarning:
+			severity = "warn"
+		default:
+			return wire.PresetResponse{}, plugin.Refusedf(at+"/severity", "html-validate has no severity %q", e.Severity)
+		}
+		if len(e.Options) == 0 {
+			rules[e.Key] = severity
+		} else {
+			rules[e.Key] = []any{severity, e.Options}
+		}
+	}
+	body, err := json.MarshalIndent(map[string]any{"rules": rules}, "", "  ")
+	if err != nil {
+		return wire.PresetResponse{}, plugin.Refusedf("/entries", "an entry's options are no JSON: %v", err)
+	}
+	head := ""
+	if req.Mark != "" {
+		head = "// " + req.Mark + "\n"
+	}
+	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: head + "export default " + string(body) + ";\n"}}}, nil
+}
+
+func notRun(why string) wire.FindingsResponse {
+	return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}
+}
+
+// said is how a run ended: its exit code and the first line it wrote to stderr.
+func said(run *wire.Result, dir string) string {
+	why := "no exit code"
+	if run.Exit != nil {
+		why = fmt.Sprintf("exit %d", *run.Exit)
+	}
+	if run.Stderr != nil {
+		if line, _, _ := strings.Cut(strings.TrimSpace(run.Stderr.Text()), "\n"); line != "" {
+			why += ": " + scratch.Text(line, dir)
+		}
+	}
+	return why
+}
+
+// relative is a reported path relative to the scratch folder, and false for one that leaves it.
+func relative(file, dir string) (string, bool) {
+	f := strings.ReplaceAll(file, `\`, "/")
+	d := strings.TrimRight(strings.ReplaceAll(dir, `\`, "/"), "/")
+	if rest, ok := strings.CutPrefix(f, d+"/"); ok && d != "" {
+		f = rest
+	}
+	f = path.Clean(f)
+	return f, !path.IsAbs(f) && f != "." && f != ".." && !strings.HasPrefix(f, "../")
+}
+
+func lastRun(have []wire.Result) *wire.Result {
+	for i := len(have) - 1; i >= 0; i-- {
+		if have[i].Kind == wire.KindRun {
+			return &have[i]
+		}
+	}
+	return nil
+}
