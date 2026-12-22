@@ -8,8 +8,9 @@ carried as the entries, `config.go` lists the ones that cannot weaken the check,
 unknown one too: among them `customRules`, `markdownItPlugins`, `modulePaths`, `outputFormatters`, `fix`,
 `overrides`, `ignores`, `globs` and `frontMatter`. A rules object's key that names no rule is refused. It also
 refuses a JavaScript config, a config below the root that the tool would apply to some files
-alone, and an `extends` that leaves the project. A config of this tool can load code, so the manifest says
-`config_loads_code`.
+alone, an `extends` that leaves the project, and a `.markdownlint-cli2` file that is not the main config under one of
+the two names the tool finds by itself, since `extends` would read it as a rules object and drop its rules. A config of
+this tool can load code, so the manifest says `config_loads_code`.
 
 Its entries are keyed by MD number. `rules.txt` lists the rules of markdownlint 0.42.0, the library that
 markdownlint-cli2 0.24.0 runs, so the bundle takes that release alone; a test holds the list's digest. The preset op
