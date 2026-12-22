@@ -4,6 +4,7 @@
   "kind": "tool",
   "name": "actionlint",
   "version": "3.0.0",
+  "code_configs": [],
   "tool": "actionlint",
   "tool_versions": ">=1.7.12 <1.7.13",
   "targets": [

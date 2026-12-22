@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"os"
 	"slices"
 	"testing"
 
@@ -62,5 +64,22 @@ func TestFindings(t *testing.T) {
 				t.Fatalf("got %+v", got)
 			}
 		})
+	}
+}
+
+// TestManifestCodeConfigs: actionlint reads its config as data, so the manifest names no code config.
+func TestManifestCodeConfigs(t *testing.T) {
+	b, err := os.ReadFile("3.0.0/manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		CodeConfigs json.RawMessage `json:"code_configs"`
+	}
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	if string(m.CodeConfigs) != "[]" {
+		t.Errorf("manifest.json code_configs is %q, want []", m.CodeConfigs)
 	}
 }
