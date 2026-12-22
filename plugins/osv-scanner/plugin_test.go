@@ -1,8 +1,8 @@
 package main
 
 import (
-	"strings"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
