@@ -34,6 +34,19 @@ func TestGritIsReadAndPlaced(t *testing.T) {
 	}
 }
 
+// TestGritNamedTwice holds that two spellings of one file are one read and one placed file.
+func TestGritNamedTwice(t *testing.T) {
+	config := conf("biome.json", `{"plugins":["x.grit","./x.grit"]}`)
+	first, err := gritPlan(t, config, 0, sheet)
+	if err != nil || len(first.Steps) != 1 {
+		t.Fatalf("round 0: %+v, %v", first, err)
+	}
+	second, err := gritPlan(t, config, 1, sheet, read("x.grit", "`a`"))
+	if err != nil || len(second.Steps) != 1 || second.Steps[0].Run == nil || len(second.Steps[0].Run.Place) != 1 {
+		t.Fatalf("round 1: %+v, %v", second, err)
+	}
+}
+
 // TestGritRefused holds the plugin entries the plan does not take.
 func TestGritRefused(t *testing.T) {
 	for name, entry := range map[string]string{

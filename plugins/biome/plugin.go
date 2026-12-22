@@ -243,11 +243,14 @@ func (c *configs) walk(name string, stack []string) error {
 		if err != nil {
 			return err
 		}
+		list := &c.used
 		if _, ok := c.files[grit]; !ok {
-			c.missing = append(c.missing, grit)
-			continue
+			list = &c.missing
 		}
-		c.used = append(c.used, grit)
+		// One file may be named in two spellings: it is read and placed once.
+		if !slices.Contains(*list, grit) {
+			*list = append(*list, grit)
+		}
 	}
 	var extends []string
 	if len(doc.extends) > 0 && json.Unmarshal(doc.extends, &extends) != nil {
