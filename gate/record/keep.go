@@ -29,7 +29,7 @@ func recordCalls(recordings string, all []call, record func(call) error) error {
 }
 
 // keep moves the raw files directly below each tool version's folder into its folder called name. A file
-// that written already holds is an error, and the first one stays. One left by an earlier run is replaced.
+// that written already holds is an error, and the first one stays.
 func keep(recordings, name string, written map[string]bool) error {
 	versions, err := os.ReadDir(recordings)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -59,13 +59,26 @@ func keep(recordings, name string, written map[string]bool) error {
 			if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
 				return err
 			}
-			if err := os.RemoveAll(to); err != nil {
-				return err
-			}
 			if err := os.Rename(filepath.Join(version, e.Name()), to); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
+}
+
+// refuseHeld refuses a bundle that already holds a recording file, flat or in a call folder. A flat one
+// would be moved and then missing for collect; a call folder of another list of calls would stay and
+// look like one of today.
+func refuseHeld(recordings string) error {
+	err := filepath.WalkDir(recordings, func(file string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		return fmt.Errorf("%s is a recording of an earlier run: remove the old recordings in the branch's commit first", file)
+	})
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
 }

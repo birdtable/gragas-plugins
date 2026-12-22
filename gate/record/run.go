@@ -143,6 +143,9 @@ func record(dir, plugin, out string) error {
 	if err != nil {
 		return err
 	}
+	if err := refuseHeld(filepath.Join(root, filepath.FromSlash(p.Bundle), "testdata", "recordings")); err != nil {
+		return err
+	}
 	tmp, err := os.MkdirTemp("", "plugin-record-")
 	if err != nil {
 		return err

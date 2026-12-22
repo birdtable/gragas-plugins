@@ -26,7 +26,7 @@ A new bundle's cases and recordings are written by `gate/record`, in a `plugin-r
 
     {"tool":"<tool>","version":"1.2.3","calls":[{"op":"entries","config":["tool.toml"]},{"op":"findings","fixtures":["src/a.txt"]}]}
 
-The tool is the one a pin names, a row of `tools.yaml`, the npm lock `tools/<tool>/package-lock.json` or `tools/<tool>.mod` with its sum. A call may name its case's number with `"case"`. Read the files of the run's artifact before committing them.
+The tool is the one a pin names, a row of `tools.yaml`, the npm lock `tools/<tool>/package-lock.json` or `tools/<tool>.mod` with its sum. A call may name its case's number with `"case"`. Read the files of the run's artifact before committing them. Each call's raw output is kept in `testdata/recordings/<tool version>/call-<n>-<op>/`, and a bundle that already holds a recording is refused: remove the old ones in the branch's commit first.
 
 A tool's npm lock is made by the same workflow. It cannot be dispatched while `main` does not have it, so the `record/` branch's copy sets `PLUGIN` to the tool's folder under `tools/`, holding its `package.json`, and `BEFORE` to an RFC 3339 time at least 7 days old. It then records nothing and uploads `package.json` with the `package-lock.json` npm resolves as of that time, running no package's script.
 
