@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/declarative"
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
+	"go.yaml.in/yaml/v3"
 )
 
 // noConfig is the config that is the tool's defaults: its version alone. The tool answers the same linter set for it
@@ -24,7 +25,7 @@ const noConfig = "{\"version\": \"2\"}\n"
 const presetStem = "golangci"
 
 // plug is the declarative plugin of the adapter with the knowledge of the tool that is code: the refusals of a config
-// that loads code or is not read as the tool reads it, and the entries of the settings blocks of the file.
+// that loads code or is not read as the tool reads it, and the settings blocks of the file in the entries.
 type plug struct {
 	*declarative.Plugin
 }
@@ -197,8 +198,9 @@ func customLinters(f folded) string {
 	return "the config has a " + at + " that is not an empty mapping"
 }
 
-// Entries are one for each linter the tool prints, on or off, and one for each settings block of the file under
-// linters.settings, on, by its lower-case name. A linter and a settings block of one name are two entries, and the entries of a config with no run follow the same rule.
+// Entries are one for each linter the tool prints, on or off, and one, on, for each settings block of the file that is
+// no linter's. An entry holds its settings block in its options, and the entries of a config with no run follow the
+// same rule.
 func (p *plug) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	var out wire.EntriesResponse
 	var printed []byte
@@ -228,18 +230,33 @@ func (p *plug) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if why != "" {
 		return out, plugin.Unreadablef("/config/0", "%s", why)
 	}
-	// A settings block that is a linter's own is that linter's entry already: the key stands once, and the
-	// verdict is the linter's (on or off), as today's audit holds a key that is no linter by its block.
-	linter := make(map[string]bool, len(lin))
-	for _, e := range lin {
+	root, err := document(data)
+	if err != nil {
+		return out, plugin.Unreadablef("/config/0", "%v", err)
+	}
+	if out.Entries, err = withSettings(lin, root, f); err != nil {
+		return out, plugin.Unreadablef("/config/0", "%v", err)
+	}
+	return out, nil
+}
+
+// withSettings gives each entry its linter's settings block, and adds an entry, on, for a block that has none.
+func withSettings(entries []wire.Entry, root *yaml.Node, f folded) ([]wire.Entry, error) {
+	blocks, err := settingsBlocks(root)
+	if err != nil {
+		return nil, err
+	}
+	linter := map[string]bool{}
+	for i, e := range entries {
 		linter[e.Key] = true
+		entries[i].Options = blocks[e.Key]
 	}
 	for _, name := range f.under("linters.settings") {
 		if !linter[name] {
-			out.Entries = append(out.Entries, wire.Entry{Key: name, On: true})
+			entries = append(entries, wire.Entry{Key: name, On: true, Options: blocks[name]})
 		}
 	}
-	return out, nil
+	return entries, nil
 }
 
 // lintersOf reads what `golangci-lint linters --json` printed: one JSON document with nothing after it, an Enabled
@@ -287,7 +304,12 @@ func (p *plug) staticEntries(req wire.EntriesRequest) (wire.EntriesResponse, err
 	if why != "" {
 		return out, plugin.Unreadablef("/config/0", "%s", why)
 	}
-	root, _ := document(data)
-	out.Entries = staticEntries(root, f)
+	root, err := document(data)
+	if err != nil {
+		return out, plugin.Unreadablef("/config/0", "%v", err)
+	}
+	if out.Entries, err = withSettings(staticEntries(root, f), root, f); err != nil {
+		return out, plugin.Unreadablef("/config/0", "%v", err)
+	}
 	return out, nil
 }

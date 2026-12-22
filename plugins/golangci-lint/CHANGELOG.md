@@ -22,6 +22,8 @@ Since 2.0.0.
 
 **Changed**
 
+- `entries` answers one entry for each linter, with its settings block in `options`, for a config read with a run or
+  with none. A linter and its block were two entries of one key in a config read with no run.
 - The placed file sets `run.relative-path-mode` to `gomod`, so a path in it is read from the module's root. A
   `project.json` that sets another mode is refused.
 - A run over named files is one run a folder, sixteen a round and at most 48 folders in one read, since golangci-lint

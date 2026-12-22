@@ -28,6 +28,13 @@ Its standard rule set is `standard.yaml`, folded into the project's entries by `
 held by `answers_test.go`, its cases by `cases_test.go`, and the merge by `merge_test.go`, `lists_test.go` and the
 goldens of `3.0.0/testdata/golden`.
 
+## Entries
+
+One entry for each linter, on or off, with its `linters.settings` block in `options`, and one, on, for each block that
+is no linter's. The block is written as the tool reads it, keys lower-cased and a dotted key as the nested one
+(`options.go`), so a lost `deny` or `forbid` row is a difference of the linter's entry. `linters.exclusions` is in no
+entry: contract 3 has no place for it.
+
 ## A run over named files
 
 golangci-lint takes named files of one folder only, and only `.go` files, so the plan runs it once a folder
