@@ -20,7 +20,7 @@ It refuses:
 - a config, or a base, that is not a JSON object once comments and trailing commas are read past (a run reads no
   base, and refuses a config it cannot read too), and a key that stands twice at the top of one;
 - an `extends` of an absolute path as tsc takes one (a first `/` or `\`, or a drive such as `C:`), a package name
-  with `..` in it, an `extends` of a file above the config's folder or of a glob, a file more than two bases
+  with `..` in it, an `extends` that holds a `:` (a URL form), an `extends` of a file above the config's folder or of a glob, a file more than two bases
   behind the config, and a base that is not a tracked file. A base beside the config or in a folder below it (`./`,
   `../` back into the folder) is read with the config, and is held to these refusals too. An `extends` of a package
   name is let through. That tsc finds the bases so placed is not shown yet: no hosted run has done it;

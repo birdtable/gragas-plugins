@@ -64,6 +64,8 @@ func extendedPaths(at, name string, data []byte) ([]string, error) {
 		switch {
 		case rootedPath(s):
 			return nil, plugin.Refusedf(at, "the config file %q reaches beyond its folder: it extends the absolute path %q", name, e)
+		case strings.Contains(s, ":"):
+			return nil, plugin.Refusedf(at, "the config file %q is refused: it extends %q, a URL form, and no package name holds a ':'", name, e)
 		case strings.HasPrefix(s, "."):
 			paths = append(paths, e)
 		case slices.Contains(strings.Split(s, "/"), ".."):

@@ -165,6 +165,21 @@ func TestARootedExtendsIsRefusedAsAbsolute(t *testing.T) {
 	}
 }
 
+// TestAnExtendsWithAColonIsRefused: no package name holds one, and tsc takes a URL form to its package lookup.
+func TestAnExtendsWithAColonIsRefused(t *testing.T) {
+	for _, to := range []string{`file:///etc/base.json`, `https://host.invalid/base.json`, `./a:b.json`} {
+		text := `{"extends":"` + to + `"}`
+		_, err := configRead(t, text, 0)
+		if msg := refusal(t, err, "/config/0/data/text"); !strings.Contains(msg, "URL") {
+			t.Errorf("%s: a config read refused as %q", to, msg)
+		}
+		err = refuseReachingConfig([]wire.Config{cfg("tsconfig.json", text)})
+		if msg := refusal(t, err, "/config/0/data/text"); !strings.Contains(msg, "URL") {
+			t.Errorf("%s: a run refused as %q", to, msg)
+		}
+	}
+}
+
 // TestKeysAreReadByTheirExactNames: tsc knows no "Extends", so it does not stand in for "extends", and of two keys of
 // one name nothing says which tsc takes.
 func TestKeysAreReadByTheirExactNames(t *testing.T) {
