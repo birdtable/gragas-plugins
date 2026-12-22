@@ -48,7 +48,7 @@ func flatFault(text string) string {
 	}
 	_, body, _ := strings.Cut(text, "\nexport default [")
 	for _, obj := range strings.Split(body, "\n  },") {
-		if !strings.Contains(obj, `"rules": {`) {
+		if !strings.Contains(obj, `"rules": {`) && !strings.Contains(obj, `"linterOptions": {`) {
 			continue
 		}
 		if !strings.Contains(obj, "\"files\": [\n      \""+flatFiles+"\"\n    ],\n") && !strings.Contains(obj, "\"files\": [\n      \""+typedGlob+"\"\n    ],\n") {

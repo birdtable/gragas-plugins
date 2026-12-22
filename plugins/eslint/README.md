@@ -32,8 +32,7 @@ the package must be a dependency of the project itself. The manifest's install l
 
 One key is a setting and not a rule: `linterOptions.reportUnusedDisableDirectives`. The preset writes it under
 `linterOptions`, in an object of its own, with the entry's severity, and a read of the printed config reports it. It
-takes no options. ESLint prints it in every config (`warn` unless the project says otherwise), so every read holds it,
-and the manifest names it under `preset.readback.defaults`: a preset that does not set it is still read back as itself.
+takes no options. ESLint prints it in every config (`warn` unless the project says otherwise), so every read holds it.
 
 Any other key with a dot, and the name of a config object's member (`ignores`, `languageOptions`, `globals`,
 `allowDefaultProject` and the like), is refused by name. These name the project's own folders, so they stay in the
