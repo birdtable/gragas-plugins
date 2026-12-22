@@ -1,0 +1,546 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/scratch"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+// Biome provides plan, entries, findings and preset. It has no rank: a rule's options name no scale.
+type Biome struct{ plugin.Unsupported }
+
+const (
+	presetName = "gragas.jsonc"
+	// maxRounds bounds the reads of an extends chain: each round reads one level of it.
+	maxRounds = 8
+)
+
+// linted matches the fixtures Biome lints. It counts any other file as checked and says nothing of it.
+var linted = regexp.MustCompile(`(?i)\.(?:js|jsx|mjs|cjs|ts|tsx|mts|cts|json|jsonc|css|graphql|gql)$`)
+
+// ruleName is a rule as this plugin keys it: its group and its name, as in suspicious/noDebugger.
+var ruleName = regexp.MustCompile(`^[a-z0-9]+/[A-Za-z0-9]+$`)
+
+func source(target wire.Target) error {
+	if target != "source" {
+		return plugin.Unsupportedf("this plugin serves the source target, not %s", target)
+	}
+	return nil
+}
+
+func isRootName(p string) bool { return p == "biome.json" || p == "biome.jsonc" }
+
+// setting is one rule as the config files write it.
+type setting struct {
+	level   string
+	options json.RawMessage
+}
+
+// configs is the config of a request: the root file and every file its extends chain reaches.
+type configs struct {
+	// files are the bytes known, from the request and from what was read.
+	files map[string]wire.File
+	// sent are the paths the request itself brought, which the engine places.
+	sent    map[string]bool
+	root    string
+	used    []string
+	missing []string
+	rules   map[string]setting
+	// off is linter.enabled false.
+	off bool
+}
+
+// gather reads the closure of the root config. A file of the chain that is not known yet is listed in missing, and the
+// settings are whole only when missing is empty.
+func gather(g wire.Gathered) (*configs, error) {
+	if err := plugin.RefuseUnsafePaths(g.Config); err != nil {
+		return nil, err
+	}
+	c := &configs{files: map[string]wire.File{}, sent: map[string]bool{}, rules: map[string]setting{}}
+	for i, f := range g.Config {
+		at := fmt.Sprintf("/config/%d/path", i)
+		if isRootName(f.Path) {
+			if c.root != "" {
+				return nil, plugin.Refusedf(at, "Biome reads one config, and %s is a second", f.Path)
+			}
+			c.root = f.Path
+		} else if isRootName(path.Base(f.Path)) {
+			return nil, plugin.Refusedf(at, "this plugin does not read the nested config %s", f.Path)
+		}
+		if f.Data == nil {
+			return nil, plugin.Refusedf(at, "%s came with no bytes (a file over 1 MiB)", f.Path)
+		}
+		c.files[f.Path] = wire.File{Path: f.Path, Data: *f.Data}
+		c.sent[f.Path] = true
+	}
+	for _, r := range g.Have {
+		if r.Kind != wire.KindRead {
+			continue
+		}
+		for _, f := range r.Files {
+			c.files[f.Path] = f
+		}
+	}
+	if c.root == "" {
+		if len(g.Config) > 0 {
+			return nil, plugin.Refusedf("/config/0/path", "no biome.json or biome.jsonc among the config files")
+		}
+		return c, nil
+	}
+	if err := c.walk(c.root, nil); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+// document is the part of a config this plugin reads.
+type document struct {
+	Extends json.RawMessage   `json:"extends"`
+	Plugins []json.RawMessage `json:"plugins"`
+	Linter  struct {
+		Enabled *bool                      `json:"enabled"`
+		Rules   map[string]json.RawMessage `json:"rules"`
+	} `json:"linter"`
+}
+
+// walk applies one file after the files it extends, in their order: a later setting of a rule wins, and one that is a
+// level alone keeps the options set before it, as Biome merges them.
+func (c *configs) walk(name string, stack []string) error {
+	at := "/body/config"
+	if slices.Contains(stack, name) {
+		return plugin.Refusedf(at, "%s extends itself", name)
+	}
+	f, ok := c.files[name]
+	if !ok {
+		if !slices.Contains(c.missing, name) {
+			c.missing = append(c.missing, name)
+		}
+		return nil
+	}
+	if !slices.Contains(c.used, name) {
+		c.used = append(c.used, name)
+	}
+	var doc document
+	if err := json.Unmarshal(plain(f.Data.Data), &doc); err != nil {
+		return plugin.Refusedf(at, "%s is not a config this plugin reads: %v", name, err)
+	}
+	if len(doc.Plugins) > 0 {
+		return plugin.Refusedf(at, "%s loads Biome plugins, and the plan places only config files", name)
+	}
+	var extends []string
+	if len(doc.Extends) > 0 && json.Unmarshal(doc.Extends, &extends) != nil {
+		return plugin.Refusedf(at, "the extends of %s is not a list of files", name)
+	}
+	for _, e := range extends {
+		isFile := strings.HasPrefix(e, ".") || strings.HasSuffix(e, ".json") || strings.HasSuffix(e, ".jsonc")
+		if !isFile || strings.HasPrefix(e, "@") || path.IsAbs(e) || strings.ContainsAny(e, `*?[]{}\`) {
+			return plugin.Refusedf(at, "%s extends %q: this plugin follows relative paths, not packages", name, e)
+		}
+		next := path.Join(path.Dir(name), e)
+		if next == ".." || strings.HasPrefix(next, "../") || isRootName(path.Base(next)) {
+			return plugin.Refusedf(at, "%s extends %q, which leaves the project or is a config of Biome's own name", name, e)
+		}
+		if err := c.walk(next, append(stack, name)); err != nil {
+			return err
+		}
+	}
+	if doc.Linter.Enabled != nil {
+		c.off = !*doc.Linter.Enabled
+	}
+	for group, raw := range doc.Linter.Rules {
+		var rules map[string]json.RawMessage
+		if json.Unmarshal(raw, &rules) != nil {
+			continue // "recommended", "preset" and the like are words, not groups.
+		}
+		for rule, value := range rules {
+			if rule == "recommended" || rule == "all" || rule == "preset" {
+				continue
+			}
+			key := group + "/" + rule
+			s := c.rules[key]
+			if json.Unmarshal(value, &s.level) != nil {
+				var long struct {
+					Level   string          `json:"level"`
+					Options json.RawMessage `json:"options"`
+				}
+				if err := json.Unmarshal(value, &long); err != nil {
+					return plugin.Refusedf(at, "%s sets %s to neither a level nor an object", name, key)
+				}
+				s.level = long.Level
+				if len(long.Options) > 0 {
+					s.options = long.Options
+				}
+			}
+			c.rules[key] = s
+		}
+	}
+	return nil
+}
+
+// plain is JSONC as JSON: comments and trailing commas taken out, strings untouched.
+func plain(in []byte) []byte {
+	out := make([]byte, 0, len(in))
+	comma := -1 // where out holds a comma that only space and comments have followed.
+	for i := 0; i < len(in); i++ {
+		b := in[i]
+		switch {
+		case b == '"':
+			j := i + 1
+			for ; j < len(in) && in[j] != '"'; j++ {
+				if in[j] == '\\' {
+					j++
+				}
+			}
+			end := min(j+1, len(in))
+			out = append(out, in[i:end]...)
+			i, comma = end-1, -1
+		case b == '/' && i+1 < len(in) && in[i+1] == '/':
+			for i+1 < len(in) && in[i+1] != '\n' {
+				i++
+			}
+		case b == '/' && i+1 < len(in) && in[i+1] == '*':
+			for i += 2; i+1 < len(in) && (in[i] != '*' || in[i+1] != '/'); i++ {
+			}
+			i++
+			out = append(out, ' ')
+		default:
+			if (b == '}' || b == ']') && comma >= 0 {
+				out[comma] = ' '
+			}
+			if b == ',' {
+				comma = len(out)
+			} else if b != ' ' && b != '\t' && b != '\r' && b != '\n' {
+				comma = -1
+			}
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
+// place is what a run needs beside the files the engine places: the files read, or an empty config where the project
+// has none, so that Biome takes its own defaults from the scratch folder and looks no further.
+func (c *configs) place() []wire.File {
+	if c.root == "" {
+		return []wire.File{{Path: "biome.json", Data: wire.Bytes{Data: []byte("{}\n")}}}
+	}
+	var files []wire.File
+	for _, name := range c.used {
+		if !c.sent[name] {
+			files = append(files, c.files[name])
+		}
+	}
+	return files
+}
+
+// Plan reads one level of the extends chain a round, and then runs: `rage --linter` for the rules that are on, or
+// `lint` over the fixtures.
+func (Biome) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
+	if err := source(req.Target); err != nil {
+		return wire.PlanResponse{}, err
+	}
+	c, err := gather(req.Gathered)
+	if err != nil {
+		return wire.PlanResponse{}, err
+	}
+	if len(c.missing) > 0 {
+		empty := slices.ContainsFunc(req.Have, func(r wire.Result) bool { return r.Kind == wire.KindRead && len(r.Files) == 0 })
+		if empty || req.Round >= maxRounds {
+			return wire.PlanResponse{}, plugin.Refusedf("/body/config", "extends names %s, which was not found", c.missing[0])
+		}
+		steps := []wire.Step{}
+		for _, name := range c.missing {
+			steps = append(steps, wire.Step{Read: &wire.Read{Glob: name}})
+		}
+		return wire.PlanResponse{Steps: steps}, nil
+	}
+	run := &wire.Run{Program: "biome", Level: wire.LevelIsolated, Place: c.place()}
+	if req.For == wire.ForConfig {
+		run.Argv = []string{"rage", "--linter", "--config-path", "{scratch}"}
+		return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+	}
+	if len(req.Fixtures) == 0 {
+		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a file to lint")
+	}
+	run.Argv = []string{"lint", "--config-path", "{scratch}", "--vcs-enabled=false", "--colors=off", "--reporter=json", "--max-diagnostics=none"}
+	for i, f := range req.Fixtures {
+		at := fmt.Sprintf("/body/fixtures/%d", i)
+		if err := plugin.RefuseUnsafePath(0, f); err != nil {
+			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is not a plain relative path inside the project", f)
+		}
+		if isRootName(path.Base(f)) || slices.Contains(c.used, f) {
+			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is a config file of the run's own", f)
+		}
+		if !linted.MatchString(f) {
+			return wire.PlanResponse{}, plugin.Refusedf(at, "Biome does not lint %q", f)
+		}
+		run.Argv = append(run.Argv, "{scratch}/"+f)
+	}
+	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+}
+
+// Entries is one entry for each rule `rage` lists as on, with the level and options the config files set for it, and
+// one for each rule they switch off. A rule a preset alone switches on has no severity: Biome prints none.
+func (Biome) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
+	if err := source(req.Target); err != nil {
+		return wire.EntriesResponse{}, err
+	}
+	c, err := gather(req.Gathered)
+	if err != nil {
+		return wire.EntriesResponse{}, err
+	}
+	if len(c.missing) > 0 {
+		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "the file %s of the extends chain was not read", c.missing[0])
+	}
+	run := lastRun(req.Have)
+	if run == nil {
+		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "no run of Biome in what was gathered")
+	}
+	if run.Exit == nil || *run.Exit != 0 || run.Stdout == nil || (run.Cut != nil && *run.Cut) {
+		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "Biome did not report its rules: %s", said(run, req.Scratch))
+	}
+	enabled, err := rage(run.Stdout.Text(), req.Scratch)
+	if err != nil {
+		return wire.EntriesResponse{}, err
+	}
+	entries := map[string]wire.Entry{}
+	if !c.off {
+		for _, key := range enabled {
+			entries[key] = wire.Entry{Key: key, On: true}
+		}
+	}
+	for key, s := range c.rules {
+		e, on := entries[key]
+		switch {
+		case s.level == "off" || c.off:
+			e = wire.Entry{Key: key}
+		case !on:
+			return wire.EntriesResponse{}, plugin.Unreadablef("/have", "the config sets %s to %q and Biome does not list it as on", key, s.level)
+		default:
+			switch s.level {
+			case "error":
+				e.Severity = wire.SeverityError
+			case "warn":
+				e.Severity = wire.SeverityWarning
+			case "info":
+				e.Severity = wire.SeverityInfo
+			case "on", "":
+			default:
+				return wire.EntriesResponse{}, plugin.Unreadablef("/have", "the level %q of %s is not one of Biome's", s.level, key)
+			}
+			e.Options = wire.Value(s.options)
+		}
+		entries[key] = e
+	}
+	out := wire.EntriesResponse{Entries: []wire.Entry{}}
+	for _, key := range slices.Sorted(maps.Keys(entries)) {
+		out.Entries = append(out.Entries, entries[key])
+	}
+	return out, nil
+}
+
+// rage is the list under "Enabled rules:" of `rage --linter`, which exits 0 also for a config it could not load.
+func rage(text, dir string) ([]string, error) {
+	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	loaded := slices.ContainsFunc(lines, func(l string) bool {
+		rest, ok := strings.CutPrefix(strings.TrimSpace(l), "Status:")
+		return ok && strings.TrimSpace(rest) == "Loaded successfully."
+	})
+	if !loaded {
+		why := "it names no status"
+		for _, l := range lines {
+			if rest, ok := strings.CutPrefix(strings.TrimSpace(l), "Error:"); ok {
+				why = scratch.Text(strings.TrimSpace(rest), dir)
+				break
+			}
+		}
+		return nil, plugin.Unreadablef("/have", "Biome did not load the config: %s", why)
+	}
+	start := slices.IndexFunc(lines, func(l string) bool { return strings.TrimSpace(l) == "Enabled rules:" })
+	if start < 0 {
+		return nil, plugin.Unreadablef("/have", "Biome listed no enabled rules")
+	}
+	var rules []string
+	for _, l := range lines[start+1:] {
+		name := strings.TrimSpace(l)
+		if !ruleName.MatchString(name) {
+			break
+		}
+		rules = append(rules, name)
+	}
+	return rules, nil
+}
+
+// report is what `--reporter=json` prints.
+type report struct {
+	Summary *struct {
+		Changed    int `json:"changed"`
+		Unchanged  int `json:"unchanged"`
+		Skipped    int `json:"skipped"`
+		NotPrinted int `json:"diagnosticsNotPrinted"`
+	} `json:"summary"`
+	Diagnostics []struct {
+		Severity string `json:"severity"`
+		Message  string `json:"message"`
+		Category string `json:"category"`
+		Location struct {
+			Path  string `json:"path"`
+			Start struct {
+				Line   int `json:"line"`
+				Column int `json:"column"`
+			} `json:"start"`
+		} `json:"location"`
+	} `json:"diagnostics"`
+}
+
+// Findings reads the report on stdout. Every fixture must have been linted: an ignored file is left out of the
+// summary's count, and its silence would read as a clean file.
+func (Biome) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
+	if _, err := gather(req.Gathered); err != nil {
+		return wire.FindingsResponse{}, err
+	}
+	run := lastRun(req.Have)
+	if run == nil {
+		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
+	}
+	// 1 is a run with errors and a run that did not check alike: the report tells them apart.
+	if run.Exit == nil || (*run.Exit != 0 && *run.Exit != 1) || run.Stdout == nil {
+		return notRun("Biome did not check: " + said(run, req.Scratch)), nil
+	}
+	if run.Cut != nil && *run.Cut {
+		return notRun("Biome's report was cut short, so it is not the whole check"), nil
+	}
+	var doc report
+	if json.Unmarshal(run.Stdout.Raw(), &doc) != nil || doc.Summary == nil {
+		return notRun("Biome printed no report: " + said(run, req.Scratch)), nil
+	}
+	s := doc.Summary
+	if s.Changed+s.Unchanged != len(req.Fixtures) || s.Skipped != 0 || s.NotPrinted != 0 {
+		return notRun(fmt.Sprintf("Biome linted %d of %d fixtures: the config may ignore one", s.Changed+s.Unchanged-s.Skipped, len(req.Fixtures))), nil
+	}
+	out := []wire.Finding{}
+	for _, d := range doc.Diagnostics {
+		p, ok := relative(d.Location.Path, req.Scratch)
+		if !ok || !slices.Contains(req.Fixtures, p) {
+			return notRun(fmt.Sprintf("Biome reported %s, which is not a fixture: %s", scratch.Text(d.Location.Path, req.Scratch), scratch.Text(d.Message, req.Scratch))), nil
+		}
+		severity := wire.SeverityError
+		switch d.Severity {
+		case "warning":
+			severity = wire.SeverityWarning
+		case "information", "info", "hint":
+			severity = wire.SeverityInfo
+		}
+		out = append(out, wire.Finding{Key: strings.TrimPrefix(d.Category, "lint/"), Message: d.Message, Path: p,
+			Line: d.Location.Start.Line, Column: d.Location.Start.Column, Severity: severity})
+	}
+	return wire.FindingsResponse{Ran: true, Findings: out}, nil
+}
+
+// Preset writes gragas.jsonc, which the project's config extends: no preset of Biome's, and each entry's rule under its group.
+func (Biome) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
+	if strings.ContainsAny(req.Mark, "\r\n\u2028\u2029") {
+		return wire.PresetResponse{}, plugin.Refusedf("/body/mark", "the mark is one line")
+	}
+	rules := map[string]any{"preset": "none"}
+	seen := map[string]bool{}
+	for i, e := range req.Entries {
+		at := fmt.Sprintf("/entries/%d", i)
+		if err := source(e.Target); err != nil {
+			return wire.PresetResponse{}, err
+		}
+		if !ruleName.MatchString(e.Key) {
+			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "%q is not a rule as group/name", e.Key)
+		}
+		if seen[e.Key] {
+			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "the rule %q is set twice", e.Key)
+		}
+		seen[e.Key] = true
+		if len(e.Value) > 0 && string(e.Value) != "true" {
+			return wire.PresetResponse{}, plugin.Refusedf(at+"/value", "a Biome rule takes options and no value")
+		}
+		level := "off"
+		if !e.Off {
+			switch e.Severity {
+			case "":
+				level = "on"
+			case wire.SeverityError:
+				level = "error"
+			case wire.SeverityWarning:
+				level = "warn"
+			case wire.SeverityInfo:
+				level = "info"
+			default:
+				return wire.PresetResponse{}, plugin.Refusedf(at+"/severity", "Biome has no severity %q", e.Severity)
+			}
+		}
+		group, rule, _ := strings.Cut(e.Key, "/")
+		if rules[group] == nil {
+			rules[group] = map[string]any{}
+		}
+		in, ok := rules[group].(map[string]any)
+		if !ok {
+			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "%q is no group of Biome's", group)
+		}
+		if e.Off || len(e.Options) == 0 {
+			in[rule] = level
+		} else {
+			in[rule] = map[string]any{"level": level, "options": json.RawMessage(e.Options)}
+		}
+	}
+	body, err := json.MarshalIndent(map[string]any{"linter": map[string]any{"rules": rules}}, "", "  ")
+	if err != nil {
+		return wire.PresetResponse{}, plugin.Refusedf("/entries", "an entry's options are no JSON: %v", err)
+	}
+	head := ""
+	if req.Mark != "" {
+		head = "// " + req.Mark + "\n"
+	}
+	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: head + string(body) + "\n"}}}, nil
+}
+
+func notRun(why string) wire.FindingsResponse {
+	return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}
+}
+
+// said is how a run ended: its exit code and the first line it wrote to stderr.
+func said(run *wire.Result, dir string) string {
+	why := "no exit code"
+	if run.Exit != nil {
+		why = fmt.Sprintf("exit %d", *run.Exit)
+	}
+	if run.Stderr != nil {
+		if line, _, _ := strings.Cut(strings.TrimSpace(run.Stderr.Text()), "\n"); line != "" {
+			why += ": " + scratch.Text(line, dir)
+		}
+	}
+	return why
+}
+
+// relative is a reported path relative to the scratch folder, and false for one that leaves it.
+func relative(file, dir string) (string, bool) {
+	f := strings.ReplaceAll(file, `\`, "/")
+	d := strings.TrimRight(strings.ReplaceAll(dir, `\`, "/"), "/")
+	if rest, ok := strings.CutPrefix(f, d+"/"); ok && d != "" {
+		f = rest
+	}
+	f = path.Clean(f)
+	return f, !path.IsAbs(f) && f != "." && f != ".." && !strings.HasPrefix(f, "../")
+}
+
+func lastRun(have []wire.Result) *wire.Result {
+	for i := len(have) - 1; i >= 0; i-- {
+		if have[i].Kind == wire.KindRun {
+			return &have[i]
+		}
+	}
+	return nil
+}

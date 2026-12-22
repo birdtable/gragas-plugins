@@ -91,6 +91,10 @@ var projects = []project{
 		files: map[string]string{".gitleaks.toml": "[extend]\nuseDefault = true\n"},
 	},
 	{
+		name: "biome", plugin: "biome", want: noReader, met: "one", missed: "two",
+		files: map[string]string{"biome.json": "{\"linter\":{\"rules\":{\"suspicious\":{\"noDebugger\":\"error\"}}}}\n"},
+	},
+	{
 		name: "ast-grep", plugin: "ast-grep", want: noReader, met: "one", missed: "two",
 		files: map[string]string{"sgconfig.yml": "ruleDirs: [rules]\n"},
 	},

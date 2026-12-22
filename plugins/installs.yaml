@@ -16,6 +16,13 @@ packages:
     clear: "2026-10-22"
     licence: MIT
     source: https://www.npmjs.com/package/@ast-grep/cli/v/0.51.0
+  - plugin: biome
+    package: "@biomejs/biome"
+    version: 2.6.11
+    released: "2026-12-12"
+    clear: "2026-12-19"
+    licence: MIT OR Apache-2.0
+    source: https://www.npmjs.com/package/@biomejs/biome/v/2.6.11
   - plugin: dependency-cruiser
     package: dependency-cruiser
     version: 18.9.0

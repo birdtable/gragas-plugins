@@ -9,6 +9,7 @@ use (
 	./plugins/actionlint
 	./plugins/agnix
 	./plugins/ast-grep
+	./plugins/biome
 	./plugins/conftest
 	./plugins/cspell
 	./plugins/dependency-cruiser
