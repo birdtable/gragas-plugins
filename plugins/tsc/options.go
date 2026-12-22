@@ -1,0 +1,53 @@
+package main
+
+import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+// optionsList is the compiler options the pinned TypeScript accepts in a tsconfig: the names in its
+// optionDeclarations that are not limited to the command line, under a first line naming the version.
+//
+//go:embed options.txt
+var optionsList string
+
+// pinned is the TypeScript version the list is read from, and known the names on it.
+var pinned, known = readOptions(optionsList)
+
+func readOptions(list string) (string, map[string]bool) {
+	head, names, _ := strings.Cut(list, "\n")
+	version, _, _ := strings.Cut(strings.TrimPrefix(head, "# version "), ",")
+	set := map[string]bool{}
+	for _, n := range strings.Fields(names) {
+		set[n] = true
+	}
+	return version, set
+}
+
+// refuseUnknownOptions refuses an entry whose key is no compiler option of the pinned TypeScript, and an entry
+// that carries options of its own: a compiler option is its value, and the preset has no place for anything more,
+// so both would otherwise be written for tsc to fail on, or left out without a word. Options that are not an object
+// are left to the preset writer, which refuses them.
+func refuseUnknownOptions(entries []wire.PresetEntry) error {
+	for i, e := range entries {
+		if !known[e.Key] {
+			return plugin.Refusedf(fmt.Sprintf("/entries/%d/key", i), "TypeScript %s has no compiler option %q that a tsconfig can set: it is misspelled, limited to the command line, or added by a newer TypeScript than this plugin knows", pinned, e.Key)
+		}
+		var options map[string]json.RawMessage
+		if json.Unmarshal(e.Options, &options) != nil {
+			continue
+		}
+		if len(options) > 0 {
+			name := slices.Min(slices.Collect(maps.Keys(options)))
+			return plugin.Refusedf(fmt.Sprintf("/entries/%d/options", i), "the entry for %q has the option %q: a compiler option is its value alone, and tsc has no place for it", e.Key, name)
+		}
+	}
+	return nil
+}
