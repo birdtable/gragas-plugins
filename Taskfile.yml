@@ -12,12 +12,10 @@ vars:
   # would build the member with its Go. A pins file the reader refuses stops the run first.
   GO_PIN:
     sh: sh gate/read-pins.sh GOTOOLCHAIN
-  # The tools' pins are read the same way, never as the shell's ${GITLEAKS_PIN}: a caller's
-  # GITLEAKS_PIN would win over the dotenv and run another gitleaks, or its value split into a
-  # flag (--exit-code=0) that greens a leak. A file var is set over the caller's
+  # The tools' pins are read the same way, never as the shell's ${HATCH_PIN}: a caller's
+  # HATCH_PIN would win over the dotenv and run another hatch, or its value split into a
+  # flag that greens a leak. A file var is set over the caller's
   # environment, and the reader holds each value to a version or a full commit.
-  GITLEAKS_PIN:
-    sh: sh gate/read-pins.sh GITLEAKS_PIN
   GRAGAS_PIN:
     sh: sh gate/read-pins.sh GRAGAS_PIN
   HATCH_PIN:
@@ -75,7 +73,7 @@ tasks:
         silent: true
 
   gitleaks-pair:
-    desc: gate/pins.conf's GITLEAKS_PIN and tools/gitleaks.mod are one gitleaks version, tools/gitleaks.sum holds it, and tools/gitleaks.mod holds no replace (gate/gitleaks-pair.sh) - hatch leak builds the gitleaks of the base ref's tools/gitleaks.mod
+    desc: gate/pins.conf's GITLEAKS_PIN and tools/gitleaks.mod are one gitleaks version, tools/gitleaks.sum holds it, and tools/gitleaks.mod holds no replace (gate/gitleaks-pair.sh) - the secrets members build the gitleaks of this tree's tools/gitleaks.mod, and hatch leak the base ref's
     cmds:
       - cmd: sh gate/gitleaks-pair.sh
         silent: true
@@ -214,34 +212,36 @@ tasks:
           done
         silent: true
 
-  # secrets-staged is in the pre-commit tier and in the push tier too: the lander's tree is a squash
-  # staged on a detached HEAD at the base, where origin/main..HEAD holds no commit, so secrets reads nothing there
-  # and the stage is what the landing lands. A push leaves the stage empty, and it scans nothing.
+  # secrets-staged is what a commit is held to, and secrets what a push is: a change lands as a commit past
+  # origin/main, a drain's squash included, so the range reads it at its push. The push tier runs both; a push's
+  # export has an empty stage, where secrets-staged scans nothing.
   # SECRETS_DIR is the folder the scan reads, "." here; secrets-plants names a throwaway repository.
   #
-  # Both members run gate/secrets.sh, the one place the command line is written: it names the config,
-  # gate/leaks-plugins.toml, by absolute path ({{.ROOT_DIR}}), so a tree never supplies one, and it is red on a tracked
-  # .gitleaks.toml or .gitleaksignore (gate/secrets-refuse.sh). There is no .gitleaksignore here.
+  # Both members run gate/secrets.sh, the one place hatch secrets' command line is written. The configs are this tree's by
+  # absolute path ({{.ROOT_DIR}}), and hatch reads each as the base holds it (origin/main for the range, HEAD for the stage), so
+  # an allow-list row lands before the push that needs it, as in the leak member. A tracked .gitleaks.toml or
+  # .gitleaksignore is red (gate/secrets-refuse.sh). There is no .gitleaksignore here.
   secrets-staged:
-    desc: gitleaks over the staged change, under gate/leaks-plugins.toml
+    desc: hatch secrets at the pinned HATCH_PIN over the staged change, under gate/leaks-plugins.toml and gate/gitleaks-private-key.toml
     cmds:
-      - cmd: env GITLEAKS='{{.GO_RUN}} github.com/zricethezav/gitleaks/v8@{{.GITLEAKS_PIN}}' sh gate/secrets.sh staged '{{.SECRETS_DIR}}' '{{.ROOT_DIR}}/gate/leaks-plugins.toml' '{{.ROOT_DIR}}/gate/gitleaks-private-key.toml'
+      - cmd: env HATCH='{{.HATCH}}' sh gate/secrets.sh staged '{{.SECRETS_DIR}}' '{{.ROOT_DIR}}/gate/leaks-plugins.toml' '{{.ROOT_DIR}}/gate/gitleaks-private-key.toml'
         timeout: 5m
 
   secrets:
-    desc: gitleaks over the commits past origin/main, under gate/leaks-plugins.toml
+    desc: hatch secrets at the pinned HATCH_PIN over the commits past origin/main, under gate/leaks-plugins.toml and gate/gitleaks-private-key.toml
     cmds:
-      - cmd: env GITLEAKS='{{.GO_RUN}} github.com/zricethezav/gitleaks/v8@{{.GITLEAKS_PIN}}' sh gate/secrets.sh range '{{.SECRETS_DIR}}' '{{.ROOT_DIR}}/gate/leaks-plugins.toml' '{{.ROOT_DIR}}/gate/gitleaks-private-key.toml'
+      - cmd: env HATCH='{{.HATCH}}' sh gate/secrets.sh range '{{.SECRETS_DIR}}' '{{.ROOT_DIR}}/gate/leaks-plugins.toml' '{{.ROOT_DIR}}/gate/gitleaks-private-key.toml'
         timeout: 5m
 
   # hatch leak is what gragas's push runs: its hooks, public-text, names and secrets steps over the pushed head, and a
-  # binary is read raw by its blob (hatch v0.19.7 by its pinned commit), up to 60 MiB a file: a binary past that is refused by
-  # its place and size, never passed unread (hatch's internal/leak/binary.go:15, binaryCap = 60 << 20, at 132d3d345). So a
+  # binary is read raw by its blob (hatch v0.22.1 by its pinned commit), up to 60 MiB a file: a binary past that is refused by
+  # its place and size, never passed unread (hatch's internal/leak/binary.go:13, binaryCap = 60 << 20, at f59e326a). So a
   # plugin.wasm a push adds or changes that carries a name is refused, with no .hatch-exempt line. The secrets step's rules
   # are the copy of gate/leaks-plugins.toml (--secrets-config) at the clone's refs/remotes/origin/main, hatch's default base
   # ref, since no --base-ref is passed: a stale fetch reads a stale allow-list. The names list is private: hatch is handed the NAME of the
   # variable that holds its absolute path (--names-list-env), prints nothing of it, and is never given the list itself.
   # Without the setting the member is red, never skipped: a push that cannot read the names has not been read.
+  # --max-target-megabytes 0 is no size cap on the secrets step: hatch's default, 10, leaves a larger file unread.
   # gate/clean-env.sh keeps GRAGAS_NAMES_FILE for this member alone to read.
   leak:
     desc: hatch leak at the pinned HATCH_PIN over the pushed head, under the names list GRAGAS_NAMES_FILE holds the path of; red when the setting is unset or unreadable
@@ -252,12 +252,12 @@ tasks:
             *) echo "leak: GRAGAS_NAMES_FILE is unset or not an absolute path, so the names read cannot run: this member is red without it, never skipped" >&2; exit 1 ;;
           esac
           [ -f "$GRAGAS_NAMES_FILE" ] && [ -r "$GRAGAS_NAMES_FILE" ] || { echo "leak: the file GRAGAS_NAMES_FILE names is not a readable file: this member is red without it, never skipped" >&2; exit 1; }
-          {{.GO_RUN}} github.com/birdtable/hatch/cmd/hatch@{{.HATCH_PIN}} leak --names-list-env GRAGAS_NAMES_FILE --secrets-config gate/leaks-plugins.toml
+          {{.GO_RUN}} github.com/birdtable/hatch/cmd/hatch@{{.HATCH_PIN}} leak --names-list-env GRAGAS_NAMES_FILE --secrets-config gate/leaks-plugins.toml --max-target-megabytes 0
         silent: true
         timeout: 30m
 
   leak-plants:
-    desc: hatch leak on throwaway repos with a made-up word on a test names list - a clean bundle is green; a bundle with the word, one dirty bundle of two, the setting unset and a names file that is not there are each red (gate/leak-plants.sh)
+    desc: hatch leak on throwaway repos with a made-up word on a test names list - a clean bundle is green; a bundle with the word, one dirty bundle of two, a key in a bundle of 12 MB, the setting unset and a names file that is not there are each red (gate/leak-plants.sh)
     cmds:
       - cmd: sh gate/leak-plants.sh
         silent: true
@@ -275,14 +275,14 @@ tasks:
         timeout: 30m
 
   wasm-read-plants:
-    desc: A tracked plugin.wasm carrying a made-up word, already on main, is red with its path named and the word not printed; a clean one is green; the setting unset and a names file that is not there are red (gate/wasm-read-plants.sh)
+    desc: A tracked plugin.wasm carrying a made-up word, already on main, is red with its path named and the word not printed; a clean one is green; a key in one of 12 MB, the setting unset and a names file that is not there are red (gate/wasm-read-plants.sh)
     cmds:
       - cmd: sh gate/wasm-read-plants.sh
         silent: true
         timeout: 30m
 
   secrets-plants:
-    desc: A squash staged on a detached HEAD at the base, as the lander stages it, is red in secrets-staged when it holds a planted key and green when it does not; the range secrets reads none of it (gate/secrets-plants.sh)
+    desc: A staged change that holds a planted key is red in secrets-staged and a committed one in secrets, each naming the file, whatever the tree does to hide it, and the clean controls are green (gate/secrets-plants.sh)
     cmds:
       - cmd: env TASK_CMD='{{.GO_RUN}} github.com/go-task/task/v3/cmd/task@{{.TASK_PIN}}' sh gate/secrets-plants.sh
         timeout: 10m
