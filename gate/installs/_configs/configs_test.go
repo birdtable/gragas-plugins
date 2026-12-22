@@ -105,6 +105,10 @@ var projects = []project{
 	{
 		name: "go-vet", plugin: "go-vet", want: noReader, met: "one", missed: "two",
 	},
+	{
+		name: "oasdiff", plugin: "oasdiff", want: noReader, met: "one", missed: "two",
+		files: map[string]string{"oasdiff-severity-levels.txt": "api-removed-without-deprecation err\n"},
+	},
 }
 
 // TestEveryPluginHasAProject: a plugin added to the tree without a project here
