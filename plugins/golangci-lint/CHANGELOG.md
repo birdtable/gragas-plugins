@@ -24,6 +24,8 @@ Since 2.0.0.
 - A run over named files is one run a folder, sixteen a round and at most 48 folders in one read, since golangci-lint
   takes the files of one folder only. More folders are refused.
 - A run that failed says golangci-lint's own error text.
+- A run holds its config to the refusals of the config read. A run also refuses `output.formats.<format>.path` and
+  gocritic's `ruleguard` settings, which a read still accepts.
 
 **Known limit**
 
