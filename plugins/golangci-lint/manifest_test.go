@@ -66,7 +66,8 @@ func TestManifestIsTheSchemasShape(t *testing.T) {
 		}
 	}
 	for k := range m {
-		// The pinned gragas knows code_configs; the SDK's schema at the version go.mod requires does not yet.
+		// The pinned gragas knows code_configs; the SDK's schema does not yet. This exception stays until go.mod
+		// requires an SDK version whose schema has the key, and goes in the change that requires it.
 		if _, ok := schema.Properties[k]; !ok && k != "code_configs" {
 			t.Errorf("manifest.json has the key %s, which the manifest schema does not know", k)
 		}
