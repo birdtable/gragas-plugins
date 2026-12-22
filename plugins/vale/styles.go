@@ -149,8 +149,8 @@ func unread(s settings, files map[string]wire.File) error {
 }
 
 // spelled holds the names below StylesPath to one answer on every disk, one that folds case among them: a named
-// vocabulary has a file read at its exact name and no folder that differs by case alone, and no folder has the name of
-// Vale's own style.
+// vocabulary has a file read at its exact name, no folder or word list of it differs by case alone, and no folder has
+// the name of Vale's own style.
 func spelled(s settings, files map[string]wire.File) error {
 	if s.styles == "" {
 		return nil
@@ -163,6 +163,14 @@ func spelled(s settings, files map[string]wire.File) error {
 			for _, v := range s.vocab {
 				if folder != v && strings.EqualFold(folder, v) {
 					return plugin.Refusedf("/have", "%s is in a folder that differs by case alone from the vocabulary %s", p, v)
+				}
+			}
+			name := path.Base(rest)
+			for _, v := range s.vocab {
+				for _, list := range []string{"accept.txt", "reject.txt"} {
+					if rest == v+"/"+name && name != list && strings.EqualFold(name, list) {
+						return plugin.Refusedf("/have", "%s differs by case alone from %s, the name Vale reads", p, list)
+					}
 				}
 			}
 			read[folder] = true

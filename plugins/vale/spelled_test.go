@@ -18,6 +18,8 @@ func TestSpelledNames(t *testing.T) {
 		"another case":           {[]string{"styles/config/vocabularies/Base/accept.txt"}, true},
 		"both cases":             {[]string{"styles/config/vocabularies/base/accept.txt", "styles/config/vocabularies/Base/accept.txt"}, true},
 		"no file of it":          {nil, true},
+		"accept by case":         {[]string{"styles/config/vocabularies/base/Accept.txt"}, true},
+		"reject by case":         {[]string{"styles/config/vocabularies/base/accept.txt", "styles/config/vocabularies/base/reject.TXT"}, true},
 		"a folder of Vale's own": {[]string{"styles/config/vocabularies/base/accept.txt", "styles/Vale/X.yml"}, true},
 	} {
 		files := map[string]wire.File{}
