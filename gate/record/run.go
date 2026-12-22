@@ -92,6 +92,25 @@ func npmInstall(root, dir, tool string) error {
 	return err
 }
 
+// ownNode copies the node on the PATH, the one the job set up, into a folder of this run and returns that
+// folder. gragas leaves out of a run's PATH every folder another account could write to, silently, and a
+// hosted runner's tool folders are such folders.
+func ownNode(bin string) (string, error) {
+	found, err := exec.LookPath("node")
+	if err != nil {
+		return "", err
+	}
+	if found, err = filepath.EvalSymlinks(found); err != nil {
+		return "", err
+	}
+	dir := filepath.Join(bin, "node")
+	to := filepath.Join(dir, "node")
+	if _, err := copyFile(found, to); err != nil {
+		return "", err
+	}
+	return dir, os.Chmod(to, 0o700)
+}
+
 // record runs the whole of it: the plan, the pinned tool and gragas, a throwaway project, the record
 // calls, the cases, and the answers copied to out.
 func record(dir, plugin, out string) error {
@@ -133,6 +152,13 @@ func record(dir, plugin, out string) error {
 		"GRAGAS_CONFIG=" + filepath.Join(work, "settings.yaml"), "XDG_STATE_HOME=" + state,
 		"GIT_AUTHOR_NAME=plugin-record", "GIT_AUTHOR_EMAIL=plugin-record@users.noreply.github.com",
 		"GIT_COMMITTER_NAME=plugin-record", "GIT_COMMITTER_EMAIL=plugin-record@users.noreply.github.com",
+	}
+	if p.Pin.Npm {
+		path, err := ownNode(bin)
+		if err != nil {
+			return err
+		}
+		env = append(env, "PATH="+path+string(os.PathListSeparator)+os.Getenv("PATH"))
 	}
 	if _, err := run(work, env, "git", "init", "-q"); err != nil {
 		return err

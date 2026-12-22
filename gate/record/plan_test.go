@@ -161,3 +161,22 @@ func TestAnNpmLockIsAPin(t *testing.T) {
 		}
 	}
 }
+
+// TestNodeIsCopiedToTheRunsOwnFolder: a script tool runs as node, and the node gragas is given must lie in a
+// folder of the run's own.
+func TestNodeIsCopiedToTheRunsOwnFolder(t *testing.T) {
+	src := tree(t, map[string]string{"bin/node": "a program"})
+	if err := os.Chmod(filepath.Join(src, "bin", "node"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", filepath.Join(src, "bin"))
+	bin := t.TempDir()
+	dir, err := ownNode(bin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Lstat(filepath.Join(dir, "node"))
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o100 == 0 || filepath.Dir(dir) != bin {
+		t.Fatalf("got %v %v in %s, want a program of the run's own", info, err, dir)
+	}
+}
