@@ -33,6 +33,7 @@ func TestManifestAnswers(t *testing.T) {
 		all = append(all, c)
 	}
 	want := map[string]any{
+		"code_configs":      []any{},
 		"config_loads_code": true,
 		"delivery":          "place",
 		"extends":           false,
