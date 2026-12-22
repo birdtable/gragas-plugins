@@ -52,7 +52,8 @@ func TestAPlainConfigRunsAndARuleguardConfigIsRead(t *testing.T) {
 	req := runRequest([]string{"a/bad.go"}, 0)
 	req.Config = []wire.Config{cfg("golangci.yml", "version: \"2\"\nlinters:\n  enable: [gocritic]\n  settings:\n    gocritic:\n      settings:\n        hugeParam: {sizeThreshold: 80}\n")}
 	resp, err := p.Plan(req)
-	if err != nil || len(resp.Steps) != 1 {
+	// The read of the named file, and the run.
+	if err != nil || len(resp.Steps) != 2 || resp.Steps[1].Run == nil {
 		t.Fatalf("a plain config: got %d steps and %v, want one run", len(resp.Steps), err)
 	}
 	if _, err := planConfig(p, cfg("golangci.yml", "linters:\n  settings:\n    gocritic:\n      settings:\n        ruleguard:\n          rules: rules.go\n")); err != nil {

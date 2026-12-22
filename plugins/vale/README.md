@@ -15,14 +15,16 @@ Everything else is refused, because it would take text out of the check (`BlockI
 not read (`Packages`), give some files other rules, or is a key the plugin does not know. A line is refused too where
 it holds a tab before `#` or `;`, or both signs, as Vale does not read it as it looks. So is a rule that extends
 another rule, any file directly in `.vale-config`, and in a vocabulary's folder a `vocab.yml`, a `vocab.yaml` or a
-file in a folder below it.
+file in a folder below it. A vocabulary the config names needs a file read at its exact name. No folder beside it, and no
+`accept.txt` or `reject.txt` in it, may differ by case alone. A folder named as Vale's own style is refused.
 
 A rule that a line turns on has to exist, because Vale passes over one it cannot find without a word. A rule of a
 style other than `Vale` needs its file, which is read whether or not the line gives a level, and `Vale` has only
 `Repetition`, `Spelling`, and `Terms` and `Avoid` where a vocabulary has a word for them.
 
 The styles have to be in the project: the plugin lists a style's rules from its `.yml` files, so a style that is only
-in the user's own folder cannot be listed. Vale runs with `--no-global`, so the user's config is never read.
+in the user's own folder cannot be listed. Vale runs with `--no-global`, so the user's config is never read. Vale's report has no
+count of the files it read.
 
 A `suggestion` is reported as a warning.
 

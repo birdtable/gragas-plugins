@@ -3,7 +3,8 @@
 The Conftest plugin does not use `declarative`: its config is `conftest.toml` and its entries are the
 `deny`, `violation` and `warn` rules of the Rego files that config names, which an adapter's data cannot say. It is
 written on the SDK's `plugin` package (`plugins/conftest`): the config round reads the policy folders, the run places
-their files, and the findings come from `conftest test --output json`. Its keys are read in lower case, as
+their files, and the findings come from `conftest test --output json`. A run that gives no result for a file it
+named (with `combine`, no `Combined` result), or that exits 1 and raises nothing, did not run. Its keys are read in lower case, as
 Conftest reads them. A policy path that holds `*`, `?`, a bracket, a brace or a colon is refused: the plan reads
 its files by a glob, which takes these as signs where Conftest does not. A
 policy path or a namespace that holds a comma, a quote or a line break is refused too: Conftest splits a value there.

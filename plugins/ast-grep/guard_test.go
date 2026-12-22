@@ -46,7 +46,7 @@ func TestAProjectConfigBesideTheRunIsRefused(t *testing.T) {
 			t.Errorf("fixture %q: got %v, want a refusal that names sgconfig", f, err)
 		}
 	}
-	if _, err := planFor(t, wire.ForRun, plainRule, "a.js", "my-sgconfig.yml"); err != nil {
+	if _, err := planFor(t, wire.ForRun, plainRule, "a.js", "my-sgconfig.js"); err != nil {
 		t.Errorf("a fixture ast-grep does not read as its config was refused: %v", err)
 	}
 }

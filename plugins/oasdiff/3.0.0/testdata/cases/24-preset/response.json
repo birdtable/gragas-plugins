@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "\"nope\" is no rule of oasdiff 1.45.0",
+    "path": "/entries/0/key"
+  }
+}

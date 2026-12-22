@@ -1,0 +1,1 @@
+{"ok":{"findings":[{"column":7,"key":"TS2322","line":1,"message":"no","path":"app/(shop)/page.ts","severity":"error"}],"ran":true}}

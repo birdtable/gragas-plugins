@@ -37,7 +37,9 @@ run:
     format: lines
     only_form: true
     ran_codes: [0, 1, 2]
-    pattern: '^(?P<path>[^\n(]+)\((?P<line>\d+),(?P<column>\d+)\): (?P<severity>error) (?P<key>TS\d+): (?P<message>.*)$'
+    # The path is lazy: the place is the first "(line,column): error TSnnnn:" on the line, so a path may hold "(" and a
+    # message may quote such a place.
+    pattern: '^(?P<path>.+?)\((?P<line>\d+),(?P<column>\d+)\): (?P<severity>error) (?P<key>TS\d+): (?P<message>.*)$'
 version_argv: [--version]
 # An option's direction is its own: the strict family is tighter
 # on and skipLibCheck tighter off. Read from the compiler's option reference;

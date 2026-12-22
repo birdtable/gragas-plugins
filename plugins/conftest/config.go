@@ -31,6 +31,7 @@ type settings struct {
 	policy        []string
 	namespaces    []string
 	allNamespaces bool
+	combine       bool
 }
 
 // located is where the config's text came from, as a JSON pointer to its text in the request.
@@ -87,6 +88,12 @@ func readSettings(loc located, ok bool) (settings, error) {
 				return s, plugin.Refusedf(loc.pointer, "%s: all-namespaces is %v, and it is true or false", configFile, v)
 			}
 			s.allNamespaces = b
+		case "combine":
+			b, isBool := v.(bool)
+			if !isBool {
+				return s, plugin.Refusedf(loc.pointer, "%s: combine is %v, and it is true or false", configFile, v)
+			}
+			s.combine = b
 		}
 	}
 	for _, name := range []string{"update", "data"} {

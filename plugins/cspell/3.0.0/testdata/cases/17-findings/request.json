@@ -13,7 +13,7 @@
         "kind": "run",
         "exit": 0,
         "stdout": {
-          "text": "{\n    \"issues\": [],\n    \"info\": [],\n    \"debug\": [],\n    \"error\": [],\n    \"progress\": [],\n    \"result\": {\n        \"files\": 1,\n        \"filesWithIssues\": [],\n        \"issues\": 0,\n        \"errors\": 0,\n        \"cachedFiles\": 0,\n        \"skippedFiles\": 0\n    }\n}\n"
+          "text": "{\n    \"issues\": [],\n    \"info\": [],\n    \"debug\": [],\n    \"error\": [],\n    \"progress\": [],\n    \"result\": {\n        \"files\": 2,\n        \"filesWithIssues\": [],\n        \"issues\": 0,\n        \"errors\": 0,\n        \"cachedFiles\": 0,\n        \"skippedFiles\": 0\n    }\n}\n"
         },
         "stderr": {
           "text": ""

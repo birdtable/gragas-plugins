@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "oasdiff exited 123 and printed no report: Error: encountered disallowed external reference",
+    "findings": []
+  }
+}

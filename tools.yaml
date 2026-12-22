@@ -115,3 +115,17 @@ tools:
         archive: 1a5b7824c5925ac34257f806488e54860817cefd855fd308d13df7550d068908
         member: ast-grep.exe
         sha256: 8ac5d5e90484e727c6ca53114c77c93b26e63a42bf9db07efda5008a5a4165a3
+  # Recording only: the OpenAPI diff the oasdiff plugin drives, on the system the record job runs on.
+  - id: oasdiff
+    why: the OpenAPI diff the oasdiff plugin drives, run by the record job
+    version: 1.45.0
+    released: "2026-12-14"
+    from: release
+    run: [--version]
+    says: "oasdiff version 1.45.0"
+    platforms:
+      linux/amd64:
+        url: https://github.com/oasdiff/oasdiff/releases/download/v1.45.0/oasdiff_1.45.0_linux_amd64.tar.gz
+        archive: faf630348c2618d855cefa27ecb3b35dd72e3cc4b8d938b9bc3a6cc2689c7d38
+        member: oasdiff
+        sha256: 611d92dbf3ac25685ad019fdc8b7c639edfa308719cb74f1db6a7609df025286

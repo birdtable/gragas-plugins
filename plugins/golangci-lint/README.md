@@ -86,6 +86,8 @@ paths, `paths-except`, the tool's `presets`, and another value for a setting of 
 and a `linters.disable` that is no list or a `linters.fast-only` other than false (`lists.go`). So is what hides the
 rulebook's findings, where the rulebook's file says otherwise: `issues.new` and each `new-from-*`, `run.tests` false,
 a disable of a linter on by the tool's default, and `linters.default` `none` or `fast`.
+The preset refuses an entry under a linter's name from golangci-lint 1 (`plugin.go` lists them), and names the one to
+use, since golangci-lint refuses a file that enables one.
 A disable of `gosimple` or `stylecheck` counts as one of `staticcheck`, and what the rulebook's file sets under `issues`
 or `linters.exclusions` is not the project's to change: its report caps and `generated` among them. `issues.new` false
 and an empty `new-from` key hide nothing and are taken.
@@ -99,7 +101,15 @@ A config that names a custom linter is refused, in a read and in a run (`plugin.
 ## A run over named files
 
 golangci-lint takes named files of one folder only, and only `.go` files, so the plan runs it once a folder
-(`run.go`): sixteen steps a round, three rounds, at most 48 folders, and more are refused. The findings answer holds one
+(`run.go`): sixteen steps a round, three rounds, the first of them a read of the named files, so at most 47 folders and
+256 files, and more are refused.
+
+The tool does not read a file its build leaves out, and says nothing of it. So a run is "did not run", with the file's
+name, unless the file's name and build lines put it in the build (`build.go`). A tag of `run.build-tags` counts as set
+and any other tag of your own as unset. The run's system and Go version are not known to the plugin, so a line or a file
+name that turns on them is "did not run" too, as is a `_test.go` file where `run.tests` is false.
+A file with `//go:build go1.22` is such a file, though most Go versions build it. The findings answer
+holds one
 `ran` for all the runs. It is false where a named file is not `.go`, where a run failed (the answer then says the tool's
 own error text), and where a folder has `typecheck` findings alone, since the tool runs no other linter over code it
 cannot type-check. A run over the whole project names no file and is one run.

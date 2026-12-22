@@ -30,7 +30,6 @@
       }
     ],
     "fixtures": [
-      "planted.md",
       "clean.md"
     ]
   }

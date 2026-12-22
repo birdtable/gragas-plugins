@@ -94,6 +94,30 @@ func TestAnEntryWithNoRuleIsRefused(t *testing.T) {
 	}
 }
 
+// A linter's name from golangci-lint 1 is refused and its name now is said, whether the entry is on or off. Risk: a
+// preset that golangci-lint refuses whole as an unknown linter.
+func TestAnOldLinterNameIsRefused(t *testing.T) {
+	for old, now := range map[string]string{
+		"gosimple": "staticcheck", "stylecheck": "staticcheck", "Stylecheck": "staticcheck", "megacheck": "staticcheck",
+		"gas": "gosec", "goerr113": "err113", "gomnd": "mnd", "logrlint": "loggercheck", "vet": "govet", "vetshadow": "govet",
+	} {
+		for _, off := range []bool{false, true} {
+			entry := wire.PresetEntry{Key: old, Target: "source", Off: off, Rules: []string{"go.style.1"}}
+			if !off {
+				entry.Severity = wire.SeverityError
+			}
+			_, err := preset(t,
+				wire.PresetEntry{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1", "go.err.3"}},
+				entry,
+			)
+			var we *wire.Error
+			if !errors.As(err, &we) || we.Code != wire.CodeRefused || we.Path != "/entries/1/key" || !strings.Contains(err.Error(), "name "+now) {
+				t.Errorf("%s (off %v): want a refusal at /entries/1/key that names %s, got %v", old, off, now, err)
+			}
+		}
+	}
+}
+
 func TestEntryOfTurnsACopysPointerBack(t *testing.T) {
 	from := []int{0, 0, 0, 1, 1}
 	for at, want := range map[string]string{

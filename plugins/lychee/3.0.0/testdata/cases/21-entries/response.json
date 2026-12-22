@@ -7,7 +7,7 @@
         "severity": "error",
         "value": false,
         "options": {
-          "cache": true,
+          "cache": false,
           "exclude_path": [
             "vendor"
           ],
