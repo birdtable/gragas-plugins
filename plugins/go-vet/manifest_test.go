@@ -79,3 +79,11 @@ func TestToolVersionsAreTheGuards(t *testing.T) {
 		t.Errorf("the grant %v is not the tool %v at %s", g, m["tool"], toolVersions)
 	}
 }
+
+// TestTheFileThatNamesTheBuildIsACodeConfig holds code_configs to go.mod: the field takes a file's name alone, and the
+// tools/go.mod the plugin hands to go names the module that is built and run.
+func TestTheFileThatNamesTheBuildIsACodeConfig(t *testing.T) {
+	if v := manifest(t)["code_configs"]; !reflect.DeepEqual(v, []any{"go.mod"}) {
+		t.Errorf("manifest.json code_configs is %v, want [go.mod]", v)
+	}
+}

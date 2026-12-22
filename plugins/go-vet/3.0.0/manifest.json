@@ -12,7 +12,7 @@
   "extends": false,
   "warning": false,
   "config_loads_code": true,
-  "code_configs": [],
+  "code_configs": ["go.mod"],
   "wiring": {
     "install": ["go", "get", "-tool", "{source}@v{version}"]
   },
