@@ -83,16 +83,16 @@ export GRAGAS_CONFIG="$work/settings.yaml" XDG_STATE_HOME="$state"
 export GIT_AUTHOR_NAME=plugin-record GIT_AUTHOR_EMAIL=plugin-record@users.noreply.github.com
 export GIT_COMMITTER_NAME=plugin-record GIT_COMMITTER_EMAIL=plugin-record@users.noreply.github.com
 cd "$work" || exit 1
-"$bin/gragas" plugin add "$bundle" --apply || die "plugin add"
-"$bin/gragas" plugin approve eslint@3.0.0 > "$tmp/shown" 2>&1
+env XDG_STATE_HOME="$state" "$bin/gragas" plugin add "$bundle" --apply || die "plugin add"
+env XDG_STATE_HOME="$state" "$bin/gragas" plugin approve eslint@3.0.0 > "$tmp/shown" 2>&1
 digest="$(sed -n -E 's/.*--digest (sha256:[0-9a-f]{64}) --apply.*/\1/p' "$tmp/shown" | head -n 1)"
 [ -n "$digest" ] || die "no digest"
-"$bin/gragas" plugin approve eslint@3.0.0 --digest "$digest" --apply || die "plugin approve"
+env XDG_STATE_HOME="$state" "$bin/gragas" plugin approve eslint@3.0.0 --digest "$digest" --apply || die "plugin approve"
 
 # traced <trace>: the record under strace.
 traced() {
   strace -f -v -s 65536 -e trace=%file,%network,%process,write,writev -o "$1" \
-    "$bin/gragas" plugin record "$bundle" --op entries --case 100 --config eslint.config.mjs --apply
+    env XDG_STATE_HOME="$state" "$bin/gragas" plugin record "$bundle" --op entries --case 100 --config eslint.config.mjs --apply
   echo "record-why: the record: exit $?"
 }
 read_trace() { node "$root/gate/record-why.mjs" "$1" "$2" "$work" "$bundle/testdata/record/eslint.config.mjs"; }
@@ -137,5 +137,5 @@ read_trace behind "$tmp/trace5"
 
 echo "=== the record without strace, since strace itself can change what the sandbox does"
 cp "$tmp/eslint.js" "$script"
-"$bin/gragas" plugin record "$bundle" --op entries --case 100 --config eslint.config.mjs --apply
+env XDG_STATE_HOME="$state" "$bin/gragas" plugin record "$bundle" --op entries --case 100 --config eslint.config.mjs --apply
 echo "record-why: the record: exit $?"
