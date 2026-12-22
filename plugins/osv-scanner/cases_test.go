@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -190,8 +191,9 @@ func TestRangeIsTheManifests(t *testing.T) {
 	}
 }
 
-// TestNoCodeRuns: osv-scanner reads its config and the project as data, so the manifest names no code config, and no
-// run asks for call analysis, which for Rust would run a build script.
+// TestNoCodeRuns: osv-scanner reads its config and the project as data, so the manifest names no code config. Call
+// analysis runs the project's toolchain (on by default for Go, and for Rust it runs a build script), so every run
+// switches all of it off and none asks for it.
 func TestNoCodeRuns(t *testing.T) {
 	if got := manifest(t)["code_configs"]; !reflect.DeepEqual(got, []any{}) {
 		t.Errorf("manifest.json code_configs is %v, want []", got)
@@ -205,9 +207,31 @@ func TestNoCodeRuns(t *testing.T) {
 			continue
 		}
 		got := answer(t, envelope(t, k))
-		runs = runs || bytes.Contains(got, []byte(`"--offline"`))
-		if bytes.Contains(got, []byte("call-analysis")) {
-			t.Errorf("%s: the plan asks for call analysis: %s", k.name, got)
+		var res wire.Response
+		if err := json.Unmarshal(got, &res); err != nil {
+			t.Fatal(err)
+		}
+		if res.Error != nil {
+			continue // a refused plan runs nothing
+		}
+		var planned wire.PlanResponse
+		if err := json.Unmarshal(res.OK, &planned); err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range planned.Steps {
+			if s.Run == nil {
+				continue
+			}
+			runs = true
+			var flags []string
+			for _, a := range s.Run.Argv {
+				if strings.Contains(a, "call-analysis") {
+					flags = append(flags, a)
+				}
+			}
+			if !slices.Equal(flags, []string{"--no-call-analysis=all"}) {
+				t.Errorf("%s: the run's call analysis flags are %q, want --no-call-analysis=all alone", k.name, flags)
+			}
 		}
 	}
 	if !runs {

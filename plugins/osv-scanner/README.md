@@ -9,3 +9,6 @@ ignored twice, are refused.
 
 A run is offline alone, over a database the project carries at `osv-db/osv-scalibr/<Ecosystem>/all.zip`. The plugin
 never downloads one, and reads no licences.
+
+Every run passes `--no-call-analysis=all`: osv-scanner turns call analysis for Go on by default, and call analysis runs
+the project's toolchain.
