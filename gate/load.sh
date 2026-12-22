@@ -1,5 +1,5 @@
 #!/bin/sh
-# sh gate/load.sh: does each real tool load the preset gragas writes from the rule book with this change's
+# sh gate/load.sh <plugin>...: does each real tool load the preset gragas writes from the rule book with this change's
 # plugin? For each plugin the change touches (gate/load-plan.sh): the bundle is built, gragas adds it to the
 # book and writes the preset anew, the old file taken away first, and the real tool loads that file
 # untouched, reports a planted fault, and refuses a broken copy.
@@ -24,9 +24,14 @@ base=$(git merge-base origin/main HEAD)
 changed=$(git diff --name-only --no-renames "$base" HEAD)
 plan=$(printf '%s\n' "$changed" | sh gate/load-plan.sh)
 printf '%s\n' "$plan" | sed -n 's/^none \(.*\)/load: \1 is touched, and this job loads no preset of it/p'
-names=$(printf '%s\n' "$plan" | sed -n 's/^load //p' | tr '\n' ' ')
+# The arguments name the plugins this run loads, when touched: the Taskfile's two tasks share the four
+# between them, so that each ends within an extra check's ten minutes.
+names=
+for name in $(printf '%s\n' "$plan" | sed -n 's/^load //p'); do
+  case " $* " in *" $name "*) names="$names$name " ;; esac
+done
 if [ -z "$names" ]; then
-  echo "load: no plugin with a preset to load is touched since $base"
+  echo "load: none of $* is touched since $base"
   exit 0
 fi
 echo "load: $names(changed since $base), with the rule book at $book_sha"
@@ -35,6 +40,9 @@ w=$(mktemp -d)
 mkdir -p "$w/src" "$w/book" "$w/added" "$w/bundle" "$w/bin"
 printf 'version: 1\nprograms:\n  git: %s\n' "$(command -v git)" >"$w/settings.yaml"
 export GRAGAS_CONFIG="$w/settings.yaml"
+# A state folder of this run's own: the approvals below end with it.
+XDG_STATE_HOME="$w/state"
+export XDG_STATE_HOME
 
 fetch() {
   git init -q "$1"
@@ -43,7 +51,7 @@ fetch() {
 }
 fetch "$w/src" https://github.com/birdtable/gragas "$GRAGAS_PIN"
 # The version given here and GRAGAS_PIN move together: the pinned commit has no tag of its own.
-env GOTOOLCHAIN="$GO_PIN" GOFLAGS=-mod=readonly GOWORK=off CGO_ENABLED=1 go -C "$w/src" build -trimpath -buildvcs=true \
+env GOTOOLCHAIN="$GO_PIN" GOFLAGS=-mod=readonly GOWORK=off GOPRIVATE=github.com/birdtable CGO_ENABLED=1 go -C "$w/src" build -trimpath -buildvcs=true \
   -ldflags "-X main.version=v0.2.0 -X main.commit=$GRAGAS_PIN" -o "$w/gragas" ./cmd/gragas
 fetch "$w/book" https://github.com/birdtable/rulebook "$book_sha"
 gragas="$w/gragas"
