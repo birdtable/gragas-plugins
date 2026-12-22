@@ -113,6 +113,10 @@ var projects = []project{
 		name: "actionlint", plugin: "actionlint", want: noReader, met: "one", missed: "two",
 		files: map[string]string{".github/actionlint.yaml": "self-hosted-runner:\n  labels: []\n"},
 	},
+	{
+		name: "osv-scanner", plugin: "osv-scanner", want: noReader, met: "one", missed: "two",
+		files: map[string]string{"osv-scanner.toml": "IgnoredVulns = []\n"},
+	},
 }
 
 // TestEveryPluginHasAProject: a plugin added to the tree without a project here

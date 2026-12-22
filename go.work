@@ -14,6 +14,7 @@ use (
 	./plugins/gitleaks
 	./plugins/go-vet
 	./plugins/golangci-lint
+	./plugins/osv-scanner
 	./plugins/tsc
 	./plugins/zizmor
 )
