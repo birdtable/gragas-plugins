@@ -197,14 +197,21 @@ func TestHidden(t *testing.T) {
 		t.Errorf("keys that hide nothing: %v", err)
 	}
 	for name, c := range map[string]struct{ file, text, want string }{
-		"a rule set":          {json, `{"overrides":[{"files":["*.scss"],"rules":{"color-no-hex":null}}]}`, "color-no-hex"},
-		"a rule set, in YAML": {".stylelintrc.yaml", "overrides:\n  - files: ['*.scss']\n    rules:\n      color-no-hex: true\n", "color-no-hex"},
-		"a rule set, no ext":  {".stylelintrc", "overrides:\n  - files: a\n    rules: {block-no-empty: null}\n", "block-no-empty"},
-		"an extends":          {json, `{"overrides":[{"files":["*.scss"],"extends":"stylelint-config-x"}]}`, "extends"},
-		"another key":         {json, `{"overrides":[{"files":["*.scss"],"quiet":true}]}`, "quiet"},
-		"no list":             {json, `{"overrides":{"rules":{}}}`, "overrides"},
-		"rules in JavaScript": {"stylelint.config.mjs", `export default {overrides:[{files:["a"],rules:{}}]}`, "overrides"},
-		"rules before them":   {"stylelint.config.cjs", `const o = [{rules: {}}]; module.exports = {rules: {}, overrides: o}`, "overrides"},
+		"a rule set":            {json, `{"overrides":[{"files":["*.scss"],"rules":{"color-no-hex":null}}]}`, "color-no-hex"},
+		"a rule set, in YAML":   {".stylelintrc.yaml", "overrides:\n  - files: ['*.scss']\n    rules:\n      color-no-hex: true\n", "color-no-hex"},
+		"a rule set, no ext":    {".stylelintrc", "overrides:\n  - files: a\n    rules: {block-no-empty: null}\n", "block-no-empty"},
+		"an extends":            {json, `{"overrides":[{"files":["*.scss"],"extends":"stylelint-config-x"}]}`, "extends"},
+		"another key":           {json, `{"overrides":[{"files":["*.scss"],"quiet":true}]}`, "quiet"},
+		"no list":               {json, `{"overrides":{"rules":{}}}`, "overrides"},
+		"rules in JavaScript":   {"stylelint.config.mjs", `export default {overrides:[{files:["a"],rules:{}}]}`, "overrides"},
+		"rules before them":     {"stylelint.config.cjs", `const o = [{rules: {}}]; module.exports = {rules: {}, overrides: o}`, "overrides"},
+		"rules by a name":       {"stylelint.config.mjs", `const rules = {"color-no-hex": null}; const scss = {files: ["*.scss"], rules}; export default {rules: {}, overrides: [scss]}`, "overrides"},
+		"extends by a name":     {"stylelint.config.mjs", `const scss = {files: ["*.scss"], extends: "stylelint-config-x"}; export default {rules: {}, overrides: [scss]}`, "overrides"},
+		"an imported override":  {"stylelint.config.mjs", `import scss from "some-package"; export default {rules: {}, overrides: [scss]}`, "overrides"},
+		"quiet in JavaScript":   {"stylelint.config.mjs", `export default {rules: {}, overrides: [{files: ["*.scss"], quiet: true}]}`, "overrides"},
+		"a list added to":       {"stylelint.config.mjs", `export default {overrides: [{files: ["a"]}].concat(more)}`, "overrides"},
+		"a list changed later":  {"stylelint.config.mjs", `const c = {overrides: [{files: ["a"]}]}; c.overrides[0].quiet = true; export default c`, "overrides"},
+		"another case of a key": {json, `{"overrides":[{"files":["*.scss"],"rules":{"color-no-hex":null}}],"Overrides":[]}`, "color-no-hex"},
 	} {
 		if err := read(c.file, c.text, plain); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: want %s, got %v", name, c.want, err)
@@ -214,6 +221,7 @@ func TestHidden(t *testing.T) {
 		json:                   `{"rules":{},"overrides":[{"name":"vue","files":["*.vue"],"customSyntax":"postcss-html"}]}`,
 		".stylelintrc.yml":     "overrides:\n  - files: ['*.scss']\n    customSyntax: postcss-scss\n",
 		"stylelint.config.mjs": `export default {rules: {}, overrides: [{files: ["*.vue"], customSyntax: "postcss-html"}]}`,
+		"stylelint.config.cjs": "module.exports = {\n  overrides: [\n    // Vue\n    {name: 'vue', 'files': ['*.vue', `*.svelte`], customSyntax: \"postcss-html\",}, /* and */\n    {files: \"*.scss\", customSyntax: 'postcss-scss'},\n  ],\n};\n",
 	} {
 		if err := read(file, text, plain); err != nil {
 			t.Errorf("an override that only gives a syntax, %s: %v", file, err)

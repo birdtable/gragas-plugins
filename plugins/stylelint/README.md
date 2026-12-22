@@ -29,8 +29,12 @@ own properties, and it names its rule ids.
 ## Not covered
 
 - An override of the project's config that sets or switches off a rule is refused, naming the rule; one that only gives a
-  `customSyntax` passes. A JavaScript config is read as text, so it is refused where rules could stand in an override.
-  Overrides of a shared config it extends are read as they apply to the `.css` probe alone.
+  `customSyntax` passes. A JavaScript config is read as text: wherever the word `overrides` stands in it, a comment
+  too, what follows must be a list written in place, whose objects give `files`, `name` and `customSyntax` as literal
+  text, or the config is refused.
+- A JavaScript config that spreads, or builds itself from a package, with no word `overrides` in its own text, is not
+  seen: what that package overrides is read as it applies to the `.css` probe alone.
+- Overrides of a shared config it extends are read as they apply to the `.css` probe alone.
 - `entries` refuses `quiet`, `fix`, `configurationComment`, `languageOptions`, `referenceFiles` and a top key it does not
   know: each changes what is reported and stands in no entry. `customSyntax` and the `report*` keys pass: the latter only
   add findings, about disable comments.

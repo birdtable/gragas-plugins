@@ -41,35 +41,46 @@ func hiding(printed []byte, at string) error {
 	return nil
 }
 
-var (
-	overridesWord = regexp.MustCompile(`\boverrides\b`)
-	rulesKey      = regexp.MustCompile(`\brules\b["']?\s*:`)
-	setsRules     = regexp.MustCompile(`\b(?:rules|extends)\b`)
+// The text of a JavaScript config is not run, so what follows the word overrides is taken in one form alone: a list
+// written in place, of objects that hold files, name and customSyntax, each a literal text or a list of them.
+const (
+	jsGap    = `(?:\s|//[^\n\r\x{2028}\x{2029}]*|/\*(?:[^*]|\*+[^*/])*\*+/)*`
+	jsText   = `(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\x60(?:[^\x60\\$]|\\.)*\x60)`
+	jsTexts  = `\[` + jsGap + `(?:` + jsText + `(?:` + jsGap + `,` + jsGap + jsText + `)*(?:` + jsGap + `,)?` + jsGap + `)?\]`
+	jsKey    = `(?:files|name|customSyntax|"(?:files|name|customSyntax)"|'(?:files|name|customSyntax)')`
+	jsProp   = jsKey + jsGap + `:` + jsGap + `(?:` + jsText + `|` + jsTexts + `)`
+	jsObject = `\{` + jsGap + `(?:` + jsProp + `(?:` + jsGap + `,` + jsGap + jsProp + `)*(?:` + jsGap + `,)?` + jsGap + `)?\}`
+	jsList   = `\[` + jsGap + `(?:` + jsObject + `(?:` + jsGap + `,` + jsGap + jsObject + `)*(?:` + jsGap + `,)?` + jsGap + `)?\]`
 )
 
-// overridden refuses an override of the project's own config that sets rules: --print-config reads them as they apply
-// to the .css probe and drops the rest. An override that only gives a syntax passes. JSON and YAML are read; of a
-// JavaScript config only the text is, so it is refused where rules could stand in an override.
+var (
+	overridesWord = regexp.MustCompile(`\boverrides\b`)
+	syntaxAlone   = regexp.MustCompile(`^["']?` + jsGap + `:` + jsGap + jsList + jsGap + `[,}]`)
+)
+
+// overridden refuses an override of the project's own config that sets more than a syntax: --print-config reads the
+// rules as they apply to the .css probe and drops the rest. JSON and YAML are read; of a JavaScript config only the
+// text is, so every place the word overrides stands must give a list that sets no more.
 func overridden(name, text, at string) error {
 	if ext := path.Ext(name); ext == ".js" || ext == ".mjs" || ext == ".cjs" {
-		found := overridesWord.FindStringIndex(text)
-		if found != nil && (setsRules.MatchString(text[found[1]:]) || len(rulesKey.FindAllString(text, 2)) > 1) {
-			return plugin.Refusedf(at, "%s has overrides, and what they set cannot be read from JavaScript: only an override that gives a customSyntax is taken", name)
+		for _, found := range overridesWord.FindAllStringIndex(text, -1) {
+			if !syntaxAlone.MatchString(text[found[1]:]) {
+				return plugin.Refusedf(at, "%s has overrides that cannot be read from JavaScript: only a list written in place is taken, of objects that give files, name and customSyntax as literal text", name)
+			}
 		}
 		return nil
 	}
-	var doc struct {
-		Overrides any `json:"overrides" yaml:"overrides"`
-	}
+	// A map keeps a key's case: a struct would take "Overrides" for "overrides".
+	var doc map[string]any
 	if json.Unmarshal([]byte(text), &doc) != nil {
 		if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
 			return plugin.Refusedf(at, "%s is neither JSON nor YAML, so its overrides cannot be read", name)
 		}
 	}
-	if doc.Overrides == nil {
+	if doc["overrides"] == nil {
 		return nil
 	}
-	list, ok := doc.Overrides.([]any)
+	list, ok := doc["overrides"].([]any)
 	if !ok {
 		return plugin.Refusedf(at, "the overrides of %s are no list", name)
 	}
