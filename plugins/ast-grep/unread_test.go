@@ -113,20 +113,24 @@ func TestAConfigSentWithoutItsBytesIsRefused(t *testing.T) {
 	}
 }
 
-// TestARunWithOtherThanOneConfigIsRefused: the plan runs one config, so the checks must have read that one and no other.
-func TestARunWithOtherThanOneConfigIsRefused(t *testing.T) {
+// TestARunTakesNoMoreThanOneConfig: the plan runs the first config, so the checks must have read no other. A proof run
+// may have none to give, and there is then nothing to run.
+func TestARunTakesNoMoreThanOneConfig(t *testing.T) {
 	p, err := New()
 	if err != nil {
 		t.Fatal(err)
 	}
 	one := wire.Config{Path: rulesFile, Data: &wire.Bytes{Data: []byte("id: a\nlanguage: JavaScript\n")}}
-	for _, configs := range [][]wire.Config{{}, {one, one}} {
-		_, err = p.Plan(wire.PlanRequest{
+	plan := func(configs ...wire.Config) (wire.PlanResponse, error) {
+		return p.Plan(wire.PlanRequest{
 			Gathered: wire.Gathered{ToolVersion: "0.51.0", Scratch: "{scratch}", Have: []wire.Result{}, Config: configs},
 			For:      wire.ForRun, Target: "source", Fixtures: []string{"a.js"},
 		})
-		if err == nil || !strings.Contains(err.Error(), "a run takes one rules.yml") {
-			t.Errorf("%d configs: got %v, want a refusal that says a run takes one", len(configs), err)
-		}
+	}
+	if resp, err := plan(); err != nil || len(resp.Steps) != 0 {
+		t.Errorf("no config: got %d steps, %v, want none", len(resp.Steps), err)
+	}
+	if _, err := plan(one, one); err == nil || !strings.Contains(err.Error(), "a run takes one rules.yml") {
+		t.Errorf("two configs: got %v, want a refusal that says a run takes one", err)
 	}
 }

@@ -220,7 +220,7 @@ func nodeJSON(b *bytes.Buffer, n *yaml.Node) error {
 // read it as a rule or as nothing. It also refuses what names code ast-grep would load: customLanguages in the config,
 // and a fixture that ast-grep would read as its project config.
 func (m merger) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
-	if r.For == wire.ForRun && len(r.Config) != 1 {
+	if r.For == wire.ForRun && len(r.Config) > 1 {
 		return wire.PlanResponse{}, plugin.Refusedf("/config", "a run takes one %s, and was given %d config files", rulesFile, len(r.Config))
 	}
 	for i, c := range r.Config {
@@ -251,7 +251,7 @@ func (m merger) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
 			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/fixtures/%d", i), "ast-grep would read the file %s as its sgconfig, whose custom languages are code it loads", f)
 		}
 	}
-	if r.For == wire.ForRun {
+	if r.For == wire.ForRun && len(r.Config) == 1 {
 		read := readExtensions(string(r.Config[0].Data.Data))
 		for i, f := range r.Fixtures {
 			if !read[extension(f)] {
