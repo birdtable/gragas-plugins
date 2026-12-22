@@ -13,19 +13,19 @@ const pluginRecordFile = ".github/workflows/plugin-record.yml"
 // The one line the job runs, and the env it passes the dispatch's input in.
 const (
 	recordRun    = `go run ./gate/record "$PLUGIN" "$OUT"`
-	recordPlugin = "${{ inputs.plugin }}"
+	recordPlugin = "${{ inputs.plugin || github.ref_name }}"
 )
 
 var readOnly = map[string]string{"contents": "read"}
 
-// pluginRecordProblems: dispatch alone, a token that reads the contents and nothing else, no secret, a
+// pluginRecordProblems: dispatch or a push to record/<plugin> alone, a token that reads the contents and nothing else, no secret, a
 // checkout that keeps no credential, every action at a full commit, one run step that is gate/record's, and
 // the input passed to it in the environment, never written into a script.
 func pluginRecordProblems(w callerWorkflow) []string {
 	var out []string
 	bad := func(format string, a ...any) { out = append(out, fmt.Sprintf(format, a...)) }
-	if got := slices.Sorted(maps.Keys(w.On)); !slices.Equal(got, []string{"workflow_dispatch"}) {
-		bad("runs on %v, not by dispatch alone", got)
+	if got := slices.Sorted(maps.Keys(w.On)); !slices.Equal(got, []string{"push", "workflow_dispatch"}) || fmt.Sprint(w.On["push"]) != "map[branches:[record/*]]" {
+		bad("runs on %v with push %v, not by dispatch and record/* alone", got, w.On["push"])
 	}
 	if !maps.Equal(w.Permissions, readOnly) {
 		bad("permissions are %v", w.Permissions)
@@ -80,7 +80,8 @@ func TestTheRecordWorkflowReadsAndNothingElse(t *testing.T) {
 	ran := func(s callerStep) bool { return s.Run != "" }
 	checkout := func(s callerStep) bool { return strings.HasPrefix(s.Uses, "actions/checkout@") }
 	holdsCaller(t, pluginRecordFile, pluginRecordProblems, []callerPlant{
-		{"a push trigger", func(_ *testing.T, w *callerWorkflow) { w.On["push"] = nil }},
+		{"a push to any branch", func(_ *testing.T, w *callerWorkflow) { w.On["push"] = nil }},
+		{"a pull request", func(_ *testing.T, w *callerWorkflow) { w.On["pull_request"] = nil }},
 		{"a writing token", func(t *testing.T, w *callerWorkflow) {
 			job(t, w, "record").Permissions = map[string]string{"contents": "write"}
 		}},

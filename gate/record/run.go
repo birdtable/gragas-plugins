@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -42,6 +43,14 @@ func pinOf(root, name string) (string, error) {
 // in, since gragas refuses a tool found below it.
 func install(root, bin string, p plan) (string, error) {
 	program := filepath.Join(bin, p.Calls.Tool)
+	if p.Pin.Npm {
+		// The settings name the program in a folder outside the project.
+		dir := filepath.Join(bin, "npm")
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return "", err
+		}
+		return filepath.Join(dir, "node_modules", ".bin", p.Calls.Tool), npmInstall(root, dir, p.Calls.Tool)
+	}
 	if !p.Pin.Row {
 		mod := filepath.Join(root, "tools", p.Calls.Tool+".mod")
 		// -modfile names another file in place of a go.mod that must be there, so the build has a folder of
@@ -69,6 +78,18 @@ func install(root, bin string, p plan) (string, error) {
 		"github.com/birdtable/hatch/cmd/hatch@"+hatch, "tools", "fetch", "-C", ".", "--pins", "tools.yaml",
 		"--bin", bin, "--platform", strings.Join(strings.Fields(goenv), "/"), p.Calls.Tool)
 	return program, err
+}
+
+// npmInstall installs tools/<tool>/'s lock into dir: exactly its packages, each held to its integrity, and
+// no install script run.
+func npmInstall(root, dir, tool string) error {
+	for _, f := range []string{"package.json", "package-lock.json"} {
+		if _, err := copyFile(filepath.Join(root, "tools", tool, f), filepath.Join(dir, f)); err != nil {
+			return err
+		}
+	}
+	_, err := run(dir, nil, "npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund", "--registry="+registry)
+	return err
 }
 
 // record runs the whole of it: the plan, the pinned tool and gragas, a throwaway project, the record
@@ -116,6 +137,12 @@ func record(dir, plugin, out string) error {
 	if _, err := run(work, env, "git", "init", "-q"); err != nil {
 		return err
 	}
+	// A config that loads code (ESLint's) imports from the project's own node_modules.
+	if p.Pin.Npm {
+		if err := npmInstall(root, work, p.Calls.Tool); err != nil {
+			return err
+		}
+	}
 	ref := p.Name + "@" + p.Version
 	if _, err := run(work, env, gragas, "plugin", "add", bundle, "--apply"); err != nil {
 		return err
@@ -131,6 +158,9 @@ func record(dir, plugin, out string) error {
 	}
 	for _, c := range p.Calls.Calls {
 		args := []string{"plugin", "record", bundle, "--op", c.Op}
+		if c.Case > 0 {
+			args = append(args, "--case", strconv.Itoa(c.Case))
+		}
 		for _, f := range c.Config {
 			args = append(args, "--config", f)
 		}

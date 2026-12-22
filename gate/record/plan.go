@@ -21,6 +21,7 @@ type call struct {
 	Op       string   `json:"op"`
 	Config   []string `json:"config"`
 	Fixtures []string `json:"fixtures"`
+	Case     int      `json:"case"` // the case's number; none takes the next free one
 }
 
 // calls is a bundle's testdata/record.json.
@@ -30,9 +31,11 @@ type calls struct {
 	Calls   []call `json:"calls"`
 }
 
-// pin is where the pinned tool comes from: a row of tools.yaml, or the main package of tools/<tool>.mod.
+// pin is where the pinned tool comes from: a row of tools.yaml, the npm lock of tools/<tool>/, or the main
+// package of tools/<tool>.mod.
 type pin struct {
 	Row     bool
+	Npm     bool
 	Package string
 }
 
@@ -102,8 +105,18 @@ func readPlan(root, plugin string) (plan, error) {
 			}
 		}
 	}
-	p.Pin, err = readPin(root, p.Calls.Tool, p.Calls.Version)
-	return p, err
+	if p.Pin, err = readPin(root, p.Calls.Tool, p.Calls.Version); err != nil {
+		return p, err
+	}
+	if p.Pin.Npm {
+		for _, f := range p.Inputs {
+			// npm ci takes these from tools/<tool>/ alone: an input could name another registry or package.
+			if top, _, _ := strings.Cut(f, "/"); top == "node_modules" || slices.Contains([]string{"package.json", "package-lock.json", ".npmrc"}, top) {
+				return p, fmt.Errorf("testdata/record/%s would stand where the pinned install does", f)
+			}
+		}
+	}
+	return p, nil
 }
 
 // released refuses a bundle RELEASES names: a released bundle never changes.
@@ -175,6 +188,9 @@ func readCalls(root, bundle string) (calls, error) {
 		if one.Op != "entries" && one.Op != "findings" {
 			return c, fmt.Errorf("record.json's op %q is not entries or findings", one.Op)
 		}
+		if one.Case < 0 || one.Case > 999 {
+			return c, fmt.Errorf("record.json's case %d is not from 1 to 999", one.Case)
+		}
 	}
 	return c, nil
 }
@@ -201,7 +217,7 @@ func readInputs(dir string) ([]string, error) {
 }
 
 // readPin is the tool's pin at the version asked. A tools.yaml row holds the archive's and the program's
-// sha256; tools/<tool>.mod holds the module's version and tools/<tool>.sum its digests. No pin, or a
+// sha256; tools/<tool>/package-lock.json holds each npm package's digest; tools/<tool>.mod holds the module's version and tools/<tool>.sum its digests. No pin, or a
 // pin of another version, is refused by name.
 func readPin(root, tool, version string) (pin, error) {
 	b, err := os.ReadFile(filepath.Join(root, "tools.yaml"))
@@ -226,14 +242,54 @@ func readPin(root, tool, version string) (pin, error) {
 		}
 		return pin{Row: true}, nil
 	}
+	lock, err := os.ReadFile(filepath.Join(root, "tools", tool, "package-lock.json"))
+	if err == nil {
+		return npmPin(lock, tool, version)
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
+		return pin{}, err
+	}
 	mod, err := os.ReadFile(filepath.Join(root, "tools", tool+".mod"))
 	if errors.Is(err, fs.ErrNotExist) {
-		return pin{}, fmt.Errorf("no pin of %s: neither a row of tools.yaml nor tools/%s.mod", tool, tool)
+		return pin{}, fmt.Errorf("no pin of %s: no row of tools.yaml, no tools/%s/package-lock.json and no tools/%s.mod", tool, tool, tool)
 	}
 	if err != nil {
 		return pin{}, err
 	}
 	return modPin(string(mod), tool, version)
+}
+
+// registry is where every package of a lock comes from.
+const registry = "https://registry.npmjs.org/"
+
+// npmPin holds tools/<tool>/package-lock.json to what npm ci can check: every package from the registry
+// with its digest, no link to a folder, and the tool at the version asked.
+func npmPin(lock []byte, tool, version string) (pin, error) {
+	var l struct {
+		Version  int `json:"lockfileVersion"`
+		Packages map[string]struct {
+			Version   string `json:"version"`
+			Resolved  string `json:"resolved"`
+			Integrity string `json:"integrity"`
+			Link      bool   `json:"link"`
+		} `json:"packages"`
+	}
+	file := "tools/" + tool + "/package-lock.json"
+	if err := json.Unmarshal(lock, &l); err != nil {
+		return pin{}, fmt.Errorf("%s: %w", file, err)
+	}
+	if l.Version != 3 {
+		return pin{}, fmt.Errorf("%s has lockfileVersion %d, not 3", file, l.Version)
+	}
+	for name, p := range l.Packages {
+		if name != "" && (p.Link || !strings.HasPrefix(p.Resolved, registry) || !strings.HasPrefix(p.Integrity, "sha512-")) {
+			return pin{}, fmt.Errorf("%s: %s is not a package of %s with a sha512 integrity", file, name, registry)
+		}
+	}
+	if got := l.Packages["node_modules/"+tool].Version; got != version {
+		return pin{}, fmt.Errorf("%s pins %s %q, and record.json asks %s", file, tool, got, version)
+	}
+	return pin{Npm: true}, nil
 }
 
 // modPin reads tools/<tool>.mod: its one tool line names the main package, and the require of the module

@@ -1,8 +1,11 @@
-# .github/workflows/plugin-record.yml: write the recordings and the cases of one new plugin bundle, by hand.
+# .github/workflows/plugin-record.yml: write the recordings and the cases of one new plugin bundle, by hand:
+# dispatched with the plugin's name, or by a push to the branch record/<plugin>, which works before this file
+# is on main.
 # A builder may run neither the real tool nor -update on their own machine, so this job does: gate/record
 # checks the plugin's name against the folders under plugins/, reads the bundle's testdata/record.json (op,
 # config files and fixtures, each a file of testdata/record/, and no command line), takes the tool at the
-# version and sum a pin of this repository names (a row of tools.yaml, or tools/<tool>.mod), builds the
+# version and sum a pin of this repository names (a row of tools.yaml, the npm lock of tools/<tool>/,
+# installed by npm ci with no script run, or tools/<tool>.mod), builds the
 # gragas of gate/pins.conf, records, and runs the plugin's tests with -update. It uploads the changed
 # testdata/cases and testdata/recordings with their sha256 and pushes nothing: the builder reads the files
 # before committing them, and the plugins job proves them. It runs the branch's code, so its token reads
@@ -10,6 +13,8 @@
 name: plugin-record
 
 on:
+  push:
+    branches: ['record/*']
   workflow_dispatch:
     inputs:
       plugin:
@@ -39,9 +44,13 @@ jobs:
           # The repository is a workspace of one module per plugin, with no root go.mod.
           go-version-file: go.work
           cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.4
+          package-manager-cache: false
       - name: record and write the answers
         env:
-          PLUGIN: ${{ inputs.plugin }}
+          PLUGIN: ${{ inputs.plugin || github.ref_name }}
           OUT: ${{ runner.temp }}/answers
         run: go run ./gate/record "$PLUGIN" "$OUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
