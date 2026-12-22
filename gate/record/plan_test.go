@@ -3,6 +3,7 @@ package main
 import (
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -170,6 +171,9 @@ func TestNodeIsCopiedToTheRunsOwnFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", filepath.Join(src, "bin"))
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skipf("this system finds no program in a file named node: %v", err)
+	}
 	bin := t.TempDir()
 	dir, err := ownNode(bin)
 	if err != nil {
