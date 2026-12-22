@@ -13,18 +13,18 @@ func file(path, text string) wire.File {
 
 const presetRules = "# gragas:preset\nid: a\nlanguage: JavaScript\nseverity: warning\nrule:\n  pattern: a($X)\n---\nid: b\nlanguage: JavaScript\nseverity: warning\nrule:\n  pattern: b($X)\n"
 
-// TestMergeReplacesById: a project rule with a preset rule's id is merged into it in place, its values winning, any other is added after, the
-// mark stays the first line, and each document is one JSON object.
-func TestMergeReplacesById(t *testing.T) {
+// TestMergeAddsByID: a project rule of its own id is added after the preset's rules, the mark stays the first line, and each
+// document is one JSON object.
+func TestMergeAddsByID(t *testing.T) {
 	m := merger{}
-	project := `{"rules":[{"id":"b","language":"JavaScript","severity":"error","rule":{"pattern":"b2($X)"}},{"id":"c","language":"JavaScript","severity":"hint","rule":{"pattern":"c()"}}]}`
+	project := `{"rules":[{"id":"c","language":"JavaScript","severity":"hint","rule":{"pattern":"c()"}}]}`
 	got, err := m.Merge(wire.MergeRequest{Preset: []wire.File{file("rules.yml", presetRules)}, Project: []wire.File{file("rules.yml", project)}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := "# gragas:preset\n" +
 		`{"id":"a","language":"JavaScript","severity":"warning","rule":{"pattern":"a($X)"}}` + "\n---\n" +
-		`{"id":"b","language":"JavaScript","severity":"error","rule":{"pattern":"b2($X)"}}` + "\n---\n" +
+		`{"id":"b","language":"JavaScript","severity":"warning","rule":{"pattern":"b($X)"}}` + "\n---\n" +
 		`{"id":"c","language":"JavaScript","severity":"hint","rule":{"pattern":"c()"}}` + "\n"
 	if !got.Merged || len(got.Files) != 1 || got.Files[0].Path != "rules.yml" || got.Files[0].Text != want {
 		t.Fatalf("got %+v\nwant %q", got, want)

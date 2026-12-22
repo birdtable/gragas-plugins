@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -50,6 +51,9 @@ var registry = map[string]registered{
 	"react-hooks":                                  {ident: "reactHooks", pkg: "eslint-plugin-react-hooks", ref: "reactHooks"},
 	"react-you-might-not-need-an-effect":           {ident: "reactEffect", pkg: "eslint-plugin-react-you-might-not-need-an-effect", ref: "reactEffect"},
 	"zod":                                          {ident: "zod", pkg: "eslint-plugin-zod", ref: "zod"},
+	"vitest":                                       {ident: "vitest", pkg: scopeMark + "vitest/eslint-plugin", ref: "vitest"},
+	"check-file":                                   {ident: "checkFile", pkg: "eslint-plugin-check-file", ref: "checkFile"},
+	"i18next":                                      {ident: "i18next", pkg: "eslint-plugin-i18next", ref: "i18next"},
 }
 
 // Preset writes the flat config array. The SDK's declarative writer decides every rule's severity and options (the
@@ -118,7 +122,7 @@ func reshape(text string, entries []wire.PresetEntry) (string, error) {
 		return "", plugin.Bugf("preset: the declarative preset is not the object this plugin reshapes: %v", err)
 	}
 	groups := map[string][]string{} // the prefix ("" for core ESLint) to its rule keys
-	var typed []string              // the rules that need types, which stand on TypeScript files alone
+	typed := map[string][]string{}  // the same, of the rules that need types, which stand on TypeScript files alone
 	var settings []string
 	if written, ok := doc.Rules[directivesKey]; ok {
 		object, err := directivesObject(written)
@@ -142,7 +146,7 @@ func reshape(text string, entries []wire.PresetEntry) (string, error) {
 			return "", plugin.Bugf("preset: %v", err)
 		}
 		if needs {
-			typed = append(typed, key)
+			typed[prefix] = append(typed[prefix], key)
 			continue
 		}
 		groups[prefix] = append(groups[prefix], key)
@@ -192,8 +196,8 @@ func reshape(text string, entries []wire.PresetEntry) (string, error) {
 			return "", err
 		}
 	}
-	if len(typed) > 0 {
-		if err := object(typedGlob, scopeMark+"typescript-eslint", projectService, typed); err != nil {
+	for _, p := range slices.Sorted(maps.Keys(typed)) {
+		if err := object(typedGlob, p, projectService, typed[p]); err != nil {
 			return "", err
 		}
 	}

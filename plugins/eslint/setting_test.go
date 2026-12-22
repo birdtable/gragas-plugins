@@ -85,30 +85,92 @@ func TestTheConfigReadReportsTheDisableDirectivesSetting(t *testing.T) {
 	t.Fatalf("the printed setting is not read: %s", out)
 }
 
-// TestAValueIsRefusedByNameForEveryRule: the adapter places no value, so one in a binding would be lost without a word.
-// It is refused for core rules and the registered plugins' alike, the severity's own number and word included.
-func TestAValueIsRefusedByNameForEveryRule(t *testing.T) {
-	for key, value := range map[string]string{
-		"eqeqeq":      `"always"`,
-		"max-params":  `2`,
-		"no-var":      `"error"`,
-		directivesKey: `2`,
-		scopeMark + "typescript-eslint/return-await": `"in-try-catch"`,
-		"react/jsx-boolean-value":                    `["always"]`,
-		"react/jsx-indent":                           `2`,
+// TestAStringOrNumberValueIsTheRulesOneOption: a value that is a string or a number is written after the severity.
+func TestAStringOrNumberValueIsTheRulesOneOption(t *testing.T) {
+	text := presetOf(t, presetRequest(
+		entry(scopeMark+"typescript-eslint/return-await", "error", `,"value":"error-handling-correctness-only"`),
+		entry("max-depth", "error", `,"value":0`),
+	))
+	for _, want := range []string{
+		"return-await\": [\n        \"error\",\n        \"error-handling-correctness-only\"\n      ]",
+		"\"max-depth\": [\n        \"error\",\n        0\n      ]",
 	} {
-		out := string(answer(t, presetRequest(entry(key, "error", `,"value":`+value))))
-		if !strings.Contains(out, `"code":"refused"`) || !strings.Contains(out, key) || !strings.Contains(out, `"path":"/entries/0/value"`) {
-			t.Errorf("%s with value %s: %s, want it refused by name", key, value, out)
+		if !strings.Contains(text, want) {
+			t.Errorf("the value is not the rule's one option, want %q:\n%s", want, text)
 		}
 	}
 }
 
-// TestTheConfigReadGivesNoValue: the severity is read as the severity alone, so what a read gives the preset takes.
-func TestTheConfigReadGivesNoValue(t *testing.T) {
-	for _, name := range []string{"3-entries", "23-entries"} {
-		if out := string(answer(t, caseRequest(t, name))); strings.Contains(out, `"value"`) || !strings.Contains(out, `"entries"`) {
-			t.Errorf("%s: %s, want entries with no value", name, out)
+// TestAValueWithNoPlaceIsRefusedByName: a list, an object or a boolean as the value, a value beside options, and a
+// value on the setting are each refused.
+func TestAValueWithNoPlaceIsRefusedByName(t *testing.T) {
+	cases := []struct{ key, rest string }{
+		{"eqeqeq", `,"value":["always"]`},
+		{"eqeqeq", `,"value":{"a":1}`},
+		{"eqeqeq", `,"value":true`},
+		{"eqeqeq", `,"value":"always","options":{"null":"ignore"}`},
+		{directivesKey, `,"value":2`},
+	}
+	for _, c := range cases {
+		out := string(answer(t, presetRequest(entry(c.key, "error", c.rest))))
+		if !strings.Contains(out, `"code":"refused"`) || !strings.Contains(out, c.key) || !strings.Contains(out, `"path":"/entries/0/value"`) {
+			t.Errorf("%s with %s: %s, want it refused by name", c.key, c.rest, out)
 		}
+	}
+}
+
+// readRules is the entries response of a config that prints these rules.
+func readRules(t *testing.T, rules string) string {
+	t.Helper()
+	printed, err := json.Marshal(`{"rules":{` + rules + `}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	have := `{"cut":false,"exit":0,"files":[],"kind":"run","round":0,"stderr":{"text":""},"stdout":{"text":` + string(printed) + `},"step":0}`
+	return string(answer(t, []byte(`{"body":{"config":[],"have":[`+have+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"entries"}`)))
+}
+
+func wantEntries(t *testing.T, out string, want ...string) {
+	t.Helper()
+	for _, w := range want {
+		if !strings.Contains(out, w) {
+			t.Errorf("want %s in %s", w, out)
+		}
+	}
+}
+
+// TestTheConfigReadGivesTheValueBack: the option of a rule the book binds with a value is read as the entry's value, as
+// the preset took it. Any other rule's string or number stays its options: read as a value, it would stand as set
+// against a preset entry that states none.
+func TestTheConfigReadGivesTheValueBack(t *testing.T) {
+	ra := scopeMark + "typescript-eslint/return-await"
+	wantEntries(t, readRules(t, `"`+ra+`":[2,"never"],"eqeqeq":[2,"smart"],"max-depth":[2,0],"a":[2,{"b":1}],"c":[2]`),
+		`{"key":"`+ra+`","on":true,"severity":"error","value":"never"}`,
+		`{"key":"a","on":true,"severity":"error","options":{"b":1}}`,
+		`{"key":"c","on":true,"severity":"error"}`,
+		`{"key":"eqeqeq","on":true,"severity":"error","options":"smart"}`,
+		`{"key":"max-depth","on":true,"severity":"error","options":0}`,
+	)
+}
+
+// TestARuleTurnedDownReadsLower: a rule turned from error to warn or off is read so, with a value and without.
+func TestARuleTurnedDownReadsLower(t *testing.T) {
+	ra := scopeMark + "typescript-eslint/return-await"
+	wantEntries(t, readRules(t, `"`+ra+`":[1,"error-handling-correctness-only"],"no-var":[1]`),
+		`{"key":"`+ra+`","on":true,"severity":"warning","value":"error-handling-correctness-only"}`,
+		`{"key":"no-var","on":true,"severity":"warning"}`,
+	)
+	wantEntries(t, readRules(t, `"`+ra+`":[0,"error-handling-correctness-only"],"no-var":[0]`),
+		`{"key":"`+ra+`","on":false,"value":"error-handling-correctness-only"}`,
+		`{"key":"no-var","on":false}`,
+	)
+}
+
+// TestAChangedValueIsRankedForReturnAwaitAlone: in-try-catch asks what error-handling-correctness-only asks and also
+// forbids await elsewhere, so the two are ordered. No order holds for any other value or rule: unknown.
+func TestAChangedValueIsRankedForReturnAwaitAlone(t *testing.T) {
+	want := `"words":["tighter","weaker","same","unknown","unknown"]`
+	if out := string(answer(t, caseRequest(t, "11-rank"))); !strings.Contains(out, want) {
+		t.Errorf("%s, want %s", out, want)
 	}
 }

@@ -1,0 +1,1 @@
+{"error":{"code":"refused","message":"rules.yml is not one rule to a YAML document: document 1 is not one rule, a mapping","path":"/config/0/data/text"}}

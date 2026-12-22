@@ -1,0 +1,12 @@
+# Changelog of the ast-grep plugin
+
+## 3.1.0
+
+Since 3.0.0.
+
+**Changed**
+
+- The merge refuses a project rule that changes a rule of the preset: a rule with a preset rule's id may only repeat
+  it. One that changes a member, or adds one (`kind`, `ignores`, `files`), is refused by the rule's id. 3.0.0 joined
+  it over the preset's rule. A project that did this gives its rule an id of its own, and turns a preset rule off by
+  gragas's exemption or rung.

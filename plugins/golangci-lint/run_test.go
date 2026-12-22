@@ -137,3 +137,31 @@ func TestAFailedRunSaysTheToolsOwnError(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 }
+
+// The tool keeps 50 findings of a linter and 3 alike unless it is told 0, and the flags win over the config, so a run
+// reports every finding whatever the project's file says.
+func TestARunReportsEveryFinding(t *testing.T) {
+	for _, files := range [][]string{nil, {"a/x.go", "b/y.go"}} {
+		p, err := newTest(t).Plan(runRequest(files, 0))
+		if err != nil || len(p.Steps) == 0 {
+			t.Fatalf("%+v %v", p, err)
+		}
+		for _, s := range p.Steps {
+			for _, flag := range []string{"--max-issues-per-linter=0", "--max-same-issues=0", "--uniq-by-line=false"} {
+				if !slices.Contains(s.Run.Argv, flag) {
+					t.Errorf("%q: no %s in %q", files, flag, s.Run.Argv)
+				}
+			}
+		}
+	}
+	var results [][2]string
+	for i := range 60 {
+		results = append(results, [2]string{"errcheck", fmt.Sprintf("a/%d.go", i)})
+	}
+	for range 5 {
+		results = append(results, [2]string{"revive", "a/x.go"})
+	}
+	if r := findingsOf(t, nil, ran(0, 1, "", results...)); len(r.Findings) != 65 {
+		t.Errorf("%d findings, want 65", len(r.Findings))
+	}
+}
