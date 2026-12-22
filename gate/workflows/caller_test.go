@@ -46,15 +46,15 @@ var mainCalls = []string{
 	"birdtable/ci/.github/workflows/go-lib.yml",
 	"birdtable/ci/.github/workflows/go-nightly.yml",
 	"birdtable/ci/.github/workflows/go-release-proof.yml",
+	"birdtable/ci/.github/workflows/public-text.yml",
+	"birdtable/ci/.github/workflows/tag-push.yml",
 }
 
-// commitCalls are the uses of birdtable/ci that stay at a full commit, as every other owner's do: birdtable/ci's
-// own check and actions refuse them at a branch, since each writes or takes a secret, or judges the run.
+// commitCalls are birdtable/ci's actions, which stay at a full commit as every other owner's uses do: the
+// repository's setting that requires a full commit refuses an action at a branch, and not a reusable workflow.
 var commitCalls = []string{
 	"birdtable/ci/actions/nightly-report",
 	"birdtable/ci/actions/verdict",
-	"birdtable/ci/.github/workflows/public-text.yml",
-	"birdtable/ci/.github/workflows/tag-push.yml",
 }
 
 // soundUse is true for a mainCalls workflow at @main, and for anything else pinned by a full commit.

@@ -6,7 +6,9 @@
 #
 # The bundles to release are those a person has landed on main and the ledger has no line for: every
 # plugins/<name>/<version>/ folder whose tag <name>/v<version> is neither a line of RELEASES nor a tag origin
-# holds (one pushed whose line has not landed yet is not released again). With a <name> (the
+# holds (one pushed whose line has not landed yet is not released again). A folder that holds no manifest.json
+# and whose name does not begin with a digit is no version (a plugin's test packages, as eslint's _pnpm) and is
+# passed by; a version folder without its manifest still reaches the plan, which is red. With a <name> (the
 # PLUGIN of the release, empty for all) only that plugin's folders are looked at, for a re-run after a run made
 # some tags and not others. For each, in order, gate/release.sh
 # plan builds the bundle twice and prints its digest line; one red plan stops the run before any tag is made.
@@ -35,6 +37,10 @@ for dir in plugins/*/*/; do
   dir="${dir%/}"
   version="${dir##*/}"; name="${dir#plugins/}"; name="${name%/*}"
   [ -z "$only" ] || [ "$name" = "$only" ] || continue
+  case "$version" in
+    [0-9]*) ;;
+    *) [ -f "$dir/manifest.json" ] || continue ;;
+  esac
   tag="$name/v$version"
   if awk -v t="$tag" '$1 == t { found = 1 } END { exit !found }' RELEASES; then continue; fi
   seen="$(git ls-remote origin "refs/tags/$tag" </dev/null)" || red "origin could not be read"
