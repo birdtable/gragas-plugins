@@ -52,14 +52,18 @@ func TestPlanReadsToolsGoMod(t *testing.T) {
 	}
 }
 
-// TestPlanAsksGoToolForTheBuild: round 1 runs `go tool -n <name>` with the two files placed, the name the last element
+// TestPlanAsksGoToolForTheBuild: round 1 asks go list for the files go analyses, then runs `go tool -n <name>` with the two files placed, the name the last element
 // of the one tool line.
 func TestPlanAsksGoToolForTheBuild(t *testing.T) {
 	got, err := GoVet{}.Plan(plan(1, read(file("tools/go.mod", mod), file("tools/go.sum", "example.test/analyzers v1.2.3 h1:abc=\n"))))
-	if err != nil || got.Final || len(got.Steps) != 1 {
+	if err != nil || got.Final || len(got.Steps) != 2 {
 		t.Fatalf("round 1 is %+v, %v", got, err)
 	}
-	run := got.Steps[0].Run
+	list := got.Steps[0].Run
+	if want := "go list -json=Dir,GoFiles,CgoFiles,TestGoFiles,XTestGoFiles ./..."; list.Program+" "+strings.Join(list.Argv, " ") != want || len(list.Place) != 2 || list.Level != wire.LevelIsolated {
+		t.Fatalf("round 1 first runs %s %v at %s, placing %d files; want %s, as the vet", list.Program, list.Argv, list.Level, len(list.Place), want)
+	}
+	run := got.Steps[1].Run
 	if want := "go tool -modfile=tools/go.mod -n vetlint"; run.Program+" "+strings.Join(run.Argv, " ") != want || len(run.Place) != 2 {
 		t.Fatalf("round 1 runs %s %v, placing %d files; want %s and two", run.Program, run.Argv, len(run.Place), want)
 	}
@@ -127,13 +131,20 @@ const report = `# example.test/p
 }
 `
 
-func findings(have wire.Result) wire.FindingsResponse {
-	resp, err := GoVet{}.Findings(wire.FindingsRequest{Gathered: wire.Gathered{Scratch: "/scratch", Config: []wire.Config{}, Have: []wire.Result{have}}, Fixtures: []string{"a/a.go"}})
+// listed is go list's answer, at round 1: the package a, with a.go.
+func listed() wire.Result { return ran(0, `{"Dir": "/scratch/a", "GoFiles": ["a.go"]}`, "") }
+
+// findingsOver is the answer to a run of go list and then of go vet over the fixtures.
+func findingsOver(list, vet wire.Result, fixtures ...string) wire.FindingsResponse {
+	vet.Round = 2
+	resp, err := GoVet{}.Findings(wire.FindingsRequest{Gathered: wire.Gathered{Scratch: "/scratch", Config: []wire.Config{}, Have: []wire.Result{list, vet}}, Fixtures: fixtures})
 	if err != nil {
 		panic(err)
 	}
 	return resp
 }
+
+func findings(vet wire.Result) wire.FindingsResponse { return findingsOver(listed(), vet, "a/a.go") }
 
 // TestFindingsReadTheReport: a diagnostic is an error keyed by its analyzer, at its project path, line and column.
 func TestFindingsReadTheReport(t *testing.T) {
@@ -237,5 +248,46 @@ func TestToolLineIsReadAsGoReadsIt(t *testing.T) {
 	}
 	if got, err := toolName("module x\ntool (\n"); err == nil {
 		t.Errorf("an unclosed block was read as %q", got)
+	}
+}
+
+// TestAFileGoLeftOutDidNotRun: go vet exits 0 over the files it has left, so a .go fixture go list does not name ends
+// the run as not run, naming the file, beside a good file that was analysed. These are what go leaves out of ./...: a
+// build line, a _GOOS name, a leading underscore, a testdata folder and a nested module.
+func TestAFileGoLeftOutDidNotRun(t *testing.T) {
+	for name, left := range map[string]string{
+		"a build line":      "a/tagged.go",
+		"a _GOOS name":      "a/a_windows.go",
+		"an underscore":     "a/_a.go",
+		"a testdata folder": "a/testdata/a.go",
+		"a nested module":   "nested/a.go",
+	} {
+		got := findingsOver(listed(), ran(0, "", ""), "a/a.go", left)
+		if got.Ran || len(got.Findings) != 0 || !strings.Contains(got.Why, "did not analyse "+left) {
+			t.Errorf("%s: a file go left out read as clean: %+v", name, got)
+		}
+	}
+}
+
+// TestEveryKindOfGoFileListedIsAnalysed: a test file of either package and a cgo file that go list names are read, and a
+// fixture that is not Go is not asked for.
+func TestEveryKindOfGoFileListedIsAnalysed(t *testing.T) {
+	list := ran(0, `{"Dir": "/scratch/a", "GoFiles": ["a.go"], "CgoFiles": ["c.go"], "TestGoFiles": ["a_test.go"]}`+
+		"\n"+`{"Dir": "/scratch/b", "XTestGoFiles": ["x_test.go"]}`, "")
+	got := findingsOver(list, ran(0, "", ""), "a/a.go", "./a/c.go", "a/a_test.go", "b/x_test.go", "go.mod")
+	if !got.Ran {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+// TestAListThatCannotBeReadDidNotRun: without go list's whole answer the files go vet read are not known.
+func TestAListThatCannotBeReadDidNotRun(t *testing.T) {
+	cut := listed()
+	yes := true
+	cut.Cut = &yes
+	for name, list := range map[string]wire.Result{"failed": ran(1, "", "go: broken\n"), "cut": cut, "not JSON": ran(0, "{", "")} {
+		if got := findingsOver(list, ran(0, "", ""), "a/a.go"); got.Ran || !strings.Contains(got.Why, "go list") {
+			t.Errorf("%s: got %+v", name, got)
+		}
 	}
 }

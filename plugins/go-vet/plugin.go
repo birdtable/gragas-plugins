@@ -26,7 +26,8 @@ const (
 // Plan is three rounds, all for a run:
 //
 //	0: read the project's tools/go.mod and tools/go.sum
-//	1: `go tool -modfile=tools/go.mod -n <name>`, the path of the installed build, with the two files placed
+//	1: `go list` over ./..., the files go analyses, then `go tool -modfile=tools/go.mod -n <name>`, the path of the
+//	   installed build, with the two files placed
 //	2: `go vet -json -vettool=<that path> ./...` over the fixtures
 //
 // The name is the last element of the one `tool` line of tools/go.mod. A go.mod with none, or with several, is
@@ -68,9 +69,13 @@ func (GoVet) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		if err != nil {
 			return wire.PlanResponse{}, plugin.Refusedf("/body/have", "%s", err)
 		}
+		// The list is asked with the vet's environment and level, so it names the files the vet of round 2 reads; the
+		// tool line comes last, so the run before round 2 is the one that names the build.
+		list := &wire.Run{Program: program, Level: wire.LevelIsolated, Place: files,
+			Argv: []string{"list", "-json=Dir,GoFiles,CgoFiles,TestGoFiles,XTestGoFiles", "./..."}}
 		run := &wire.Run{Program: program, Level: wire.LevelIsolated, Place: files,
 			Argv: []string{"tool", "-modfile=" + modPath, "-n", name}}
-		return wire.PlanResponse{Steps: []wire.Step{{Run: run}}}, nil
+		return wire.PlanResponse{Steps: []wire.Step{{Run: list}, {Run: run}}}, nil
 	case 2:
 		files, _ := modules(req.Have)
 		exe, why := installed(req.Have, req.Scratch)
@@ -180,8 +185,58 @@ type diag struct {
 	Message string `json:"message"`
 }
 
+// pkg is one package of `go list -json`, with the files of it that go vet reads.
+type pkg struct {
+	Dir          string
+	GoFiles      []string
+	CgoFiles     []string
+	TestGoFiles  []string
+	XTestGoFiles []string
+}
+
+// unread is why the run does not stand for every .go fixture: go list did not finish, or names none of a fixture,
+// which a build line, the file's name (`_GOOS`, a leading `_` or `.`), a testdata folder or a nested module leaves
+// out. go vet exits 0 over the files left, so the list is go's own answer and no build line is read here.
+func unread(have []wire.Result, fixtures []string, dir string) (string, error) {
+	var list *wire.Result
+	for i := range have {
+		if have[i].Kind == wire.KindRun && have[i].Round == 1 && have[i].Step == 0 {
+			list = &have[i]
+		}
+	}
+	if list == nil {
+		return "", plugin.Unreadablef("/body/have", "no run of go list in what was gathered")
+	}
+	if list.Cut != nil && *list.Cut {
+		return "go list's answer was cut short, so the files go vet read are not known", nil
+	}
+	if list.Exit == nil || *list.Exit != 0 || list.Stdout == nil {
+		return "go list did not finish, so the files go vet read are not known: " + scratch.Text(firstLine(strings.TrimSpace(list.Stderr.Text())), dir), nil
+	}
+	analysed := map[string]bool{}
+	dec := json.NewDecoder(strings.NewReader(list.Stdout.Text()))
+	for dec.More() {
+		var p pkg
+		if err := dec.Decode(&p); err != nil {
+			return "go list's answer is not JSON: " + err.Error(), nil
+		}
+		for _, files := range [][]string{p.GoFiles, p.CgoFiles, p.TestGoFiles, p.XTestGoFiles} {
+			for _, f := range files {
+				analysed[scratch.Path(p.Dir+"/"+f, dir)] = true
+			}
+		}
+	}
+	for _, f := range fixtures {
+		if strings.HasSuffix(f, ".go") && !analysed[path.Clean(f)] {
+			return "go vet did not analyse " + f + ": go leaves it out (a build line, its name, a testdata folder or a nested module)", nil
+		}
+	}
+	return "", nil
+}
+
 // Findings reads the run's report: each diagnostic, keyed by its analyzer, an error at its line and column. A run that
 // did not exit 0 with its report read did not run: go vet exits 0 with -json whatever it found, and 1 for a failure.
+// Neither did one that left a .go fixture unread.
 func (GoVet) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	var run *wire.Result
 	for i := len(req.Have) - 1; i >= 0 && run == nil; i-- {
@@ -200,6 +255,13 @@ func (GoVet) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	}
 	if run.Exit == nil || *run.Exit != 0 {
 		return no("go vet did not finish: " + scratch.Text(firstLine(strings.TrimSpace(run.Stderr.Text())), req.Scratch))
+	}
+	why, err := unread(req.Have, req.Fixtures, req.Scratch)
+	if err != nil {
+		return wire.FindingsResponse{}, err
+	}
+	if why != "" {
+		return no(why)
 	}
 	// go vet -json prints, on stderr, one `# <package>` line and then one JSON object, per package; a package with
 	// nothing to say prints a bare object or none. The stream is read value by value.

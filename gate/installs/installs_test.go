@@ -445,7 +445,7 @@ func TestOneBundleBesideABundleLessAdapterIsGreen(t *testing.T) {
 func TestEachPlantIsRefused(t *testing.T) {
 	bundle, adapter, table := "plugins/eslint/1.0.3/manifest.json", "plugins/eslint/adapter.yaml", "plugins/installs.yaml"
 	golang := "plugins/golangci-lint/1.0.3/manifest.json"
-	goVet := "plugins/go-vet/3.0.0/manifest.json"
+	goVet := "plugins/go-vet/3.0.1/manifest.json"
 	plants := []struct {
 		name string
 		tree func(t *testing.T) fstest.MapFS

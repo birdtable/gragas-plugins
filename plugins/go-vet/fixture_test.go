@@ -28,11 +28,11 @@ func TestFixtureAnalyzersFlagTheBadExampleAndPassTheGoodOne(t *testing.T) {
 // TestFixtureExamplesAreWhatTheReportsSay holds the recorded line to the file: line 5 of bad.go calls bad(), and good.go
 // never does.
 func TestFixtureExamplesAreWhatTheReportsSay(t *testing.T) {
-	bad := read1(t, "3.0.0/testdata/analyzers/vetlint/example/bad.go")
+	bad := read1(t, "3.0.1/testdata/analyzers/vetlint/example/bad.go")
 	if l := strings.Split(bad, "\n"); len(l) < 5 || !strings.Contains(l[4], "bad()") {
 		t.Errorf("bad.go line 5 is not the call of bad()")
 	}
-	if strings.Contains(read1(t, "3.0.0/testdata/analyzers/vetlint/example/good.go"), "bad()") {
+	if strings.Contains(read1(t, "3.0.1/testdata/analyzers/vetlint/example/good.go"), "bad()") {
 		t.Errorf("good.go calls bad()")
 	}
 }

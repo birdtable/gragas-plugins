@@ -28,6 +28,13 @@ func cases() []kase {
 	tools := read(file("tools/go.mod", mod), file("tools/go.sum", "example.test/analyzers v1.2.3 h1:abc=\n"))
 	built := ran(0, "/cache/vetlint\n", "")
 	fx := []string{"a/a.go", "a/clean.go"}
+	both := `{"Dir": "/scratch/a", "GoFiles": ["a.go", "clean.go"]}`
+	// ran2 is the two runs a findings call reads: go list's answer at round 1 and go vet's at round 2.
+	ran2 := func(list string, vet wire.Result) wire.Gathered {
+		l := ran(0, list, "")
+		l.Round, vet.Round = 1, 2
+		return gathered(l, vet)
+	}
 	pl := func(round int, g wire.Gathered, fixtures ...string) wire.PlanRequest {
 		return wire.PlanRequest{Gathered: g, For: wire.ForRun, Target: "source", Round: round, Fixtures: fixtures}
 	}
@@ -43,11 +50,16 @@ func cases() []kase {
 		{"9-plan", "plan", wire.PlanRequest{Gathered: gathered(), For: wire.ForConfig, Target: "source"}},
 		{"14-plan", "plan", wire.PlanRequest{Gathered: wire.Gathered{ToolVersion: "1.27.5", Scratch: "/scratch", Have: []wire.Result{}, Config: []wire.Config{{Path: "vet.cfg", Data: &wire.Bytes{Data: []byte("a\n")}}}}, For: wire.ForConfig, Target: "source"}},
 		{"10-plan", "plan", wire.PlanRequest{Gathered: gathered(), For: wire.ForRun, Target: "config", Fixtures: fx}},
-		{"11-findings", "findings", wire.FindingsRequest{Gathered: gathered(ran(0, "", report)), Fixtures: fx}},
-		{"12-findings", "findings", wire.FindingsRequest{Gathered: gathered(ran(0, "", "")), Fixtures: fx}},
+		{"11-findings", "findings", wire.FindingsRequest{Gathered: ran2(both, ran(0, "", report)), Fixtures: fx}},
+		{"12-findings", "findings", wire.FindingsRequest{Gathered: ran2(both, ran(0, "", "")), Fixtures: fx}},
 		{"13-findings", "findings", wire.FindingsRequest{Gathered: gathered(ran(1, "", "vet: cannot load\n")), Fixtures: fx}},
 		{"15-findings", "findings", wire.FindingsRequest{Gathered: gathered(ran(1, "", "")), Fixtures: fx}},
-		{"16-findings", "findings", wire.FindingsRequest{Gathered: gathered(ran(0, "", "# example.test/p\n{\"example.test/p\": {\"vetlint\": {\"error\": \"boom\"}}}\n")), Fixtures: fx}},
+		{"16-findings", "findings", wire.FindingsRequest{Gathered: ran2(both, ran(0, "", "# example.test/p\n{\"example.test/p\": {\"vetlint\": {\"error\": \"boom\"}}}\n")), Fixtures: fx}},
+		{"18-findings-build-line", "findings", wire.FindingsRequest{Gathered: ran2(both, ran(0, "", "")), Fixtures: []string{"a/a.go", "a/tagged.go"}}},
+		{"19-findings-goos-name", "findings", wire.FindingsRequest{Gathered: ran2(both, ran(0, "", "")), Fixtures: []string{"a/a.go", "a/a_windows.go"}}},
+		{"20-findings-underscore-name", "findings", wire.FindingsRequest{Gathered: ran2(both, ran(0, "", "")), Fixtures: []string{"a/a.go", "a/_a.go"}}},
+		{"21-findings-testdata", "findings", wire.FindingsRequest{Gathered: ran2(both, ran(0, "", "")), Fixtures: []string{"a/a.go", "a/testdata/a.go"}}},
+		{"22-findings-nested-module", "findings", wire.FindingsRequest{Gathered: ran2(both, ran(0, "", "")), Fixtures: []string{"a/a.go", "nested/a.go"}}},
 		{"17-plan", "plan", pl(1, gathered(read(file("tools/go.mod", mod), file("tools/go.sum", "not a sum line\n"))), fx...)},
 	}
 }
