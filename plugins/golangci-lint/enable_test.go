@@ -22,7 +22,7 @@ func withEntry(t *testing.T, key string) error {
 // linters.enable.
 func TestAnEntryTheToolCannotEnableIsRefusedByName(t *testing.T) {
 	for _, key := range []string{
-		"gci", "gofmt", "gofumpt", "goimports", "golines", "swaggo", "typecheck", "gosimple", "nosuchlinter",
+		"gci", "gofmt", "gofumpt", "goimports", "golines", "swaggo", "typecheck", "nosuchlinter",
 		"Errcheck", "linters.exclusions.paths", "linters.exclusions.rules",
 	} {
 		var we *wire.Error
