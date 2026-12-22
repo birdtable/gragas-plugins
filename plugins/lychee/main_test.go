@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -86,5 +87,46 @@ func TestManifest(t *testing.T) {
 	}
 	if !m.ConfigLoadsCode {
 		t.Error("manifest.json does not declare config_loads_code: true")
+	}
+}
+
+// TestLeftOutFixture: lychee passes over a named file that exclude_path matches and exits 0, so such a run did not
+// run, with or without the warning it prints.
+func TestLeftOutFixture(t *testing.T) {
+	base := string(read(t, bundle, "testdata", "cases", "14-findings", "request.json"))
+	config := func(toml string) string {
+		b, err := json.Marshal([]map[string]any{{"path": "lychee.toml", "data": map[string]string{"text": toml}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Replace(base, `"config": []`, `"config": `+string(b), 1)
+	}
+	warned := strings.Replace(base, `"stderr": {
+          "text": ""`, `"stderr": {
+          "text": "[WARN] docs/clean.md: No files found for this input source\n"`, 1)
+	for name, c := range map[string]struct {
+		req string
+		ran bool
+	}{
+		"a pattern that matches a fixture": {config("exclude_path = ['^docs/']\n"), false},
+		"a pattern that matches none":      {config("exclude_path = ['vendor']\n"), true},
+		"lychee's own warning":             {warned, false},
+	} {
+		var res struct {
+			Ok *struct {
+				Ran bool `json:"ran"`
+			} `json:"ok"`
+		}
+		got := answer(t, []byte(c.req))
+		if err := json.Unmarshal(got, &res); err != nil || res.Ok == nil {
+			t.Fatalf("%s: no findings response (%v): %s", name, err, got)
+		}
+		if res.Ok.Ran != c.ran {
+			t.Errorf("%s: ran %t, want %t: %s", name, res.Ok.Ran, c.ran, got)
+		}
+	}
+	// A pattern the plugin cannot read is one it cannot answer for.
+	if got := answer(t, []byte(config("exclude_path = ['(?=a)']\n"))); !strings.Contains(string(got), "exclude_path") {
+		t.Errorf("a pattern that does not compile passes: %s", got)
 	}
 }

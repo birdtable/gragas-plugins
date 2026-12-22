@@ -1,9 +1,11 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -17,6 +19,8 @@ import (
 type settings struct {
 	files []string
 	keys  map[string]any
+	// leftOut are the patterns of exclude_path: lychee passes over a named file one of them matches.
+	leftOut []*regexp.Regexp
 }
 
 // The plugin reads a config by an allowlist of the keys of lychee 0.24.2. A key is carried in the entry (offline as
@@ -105,6 +109,13 @@ func readConfig(config []wire.Config) (settings, error) {
 				return s, plugin.Refusedf(data, "offline is not true or false")
 			}
 		}
+		if v, set := keys["exclude_path"]; set {
+			patterns, err := compiled(v)
+			if err != nil {
+				return s, plugin.Refusedf(data, "exclude_path cannot be read, so the plugin cannot tell which files it leaves out: %v", err)
+			}
+			s.leftOut = append(s.leftOut, patterns...)
+		}
 		read[p] = keys
 		s.files = append(s.files, p)
 	}
@@ -127,4 +138,25 @@ func readConfig(config []wire.Config) (settings, error) {
 		}
 	}
 	return s, nil
+}
+
+// compiled is a list of patterns, matched anywhere in a path as lychee matches them.
+func compiled(v any) ([]*regexp.Regexp, error) {
+	list, ok := v.([]any)
+	if !ok {
+		return nil, errors.New("it is not a list")
+	}
+	var out []*regexp.Regexp
+	for _, x := range list {
+		text, ok := x.(string)
+		if !ok {
+			return nil, errors.New("it holds something that is not text")
+		}
+		re, err := regexp.Compile(text)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, re)
+	}
+	return out, nil
 }

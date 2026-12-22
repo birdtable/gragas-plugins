@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -190,6 +191,19 @@ func (Lychee) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) 
 	}
 	if run.Cut != nil && *run.Cut {
 		return notRun("lychee's output was cut short, so it is not the whole run")
+	}
+	s, err := readConfig(req.Config)
+	if err != nil {
+		return wire.FindingsResponse{}, err
+	}
+	for _, f := range req.Fixtures {
+		if slices.ContainsFunc(s.leftOut, func(re *regexp.Regexp) bool { return re.MatchString(f) }) {
+			return notRun(fmt.Sprintf("exclude_path leaves out the fixture %s, so lychee did not read it", f))
+		}
+	}
+	// lychee says so for any input it passed over.
+	if strings.Contains(run.Stderr.Text(), "No files found for this input source") {
+		return notRun("lychee found no file to read for one of the fixtures")
 	}
 	exit := exitOf(run)
 	r, ok := readReport(run)

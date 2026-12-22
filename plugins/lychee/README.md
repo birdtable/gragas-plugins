@@ -12,7 +12,10 @@ refused, and so is a key the plugin does not know. The refused ones are `preproc
 
 lychee has no id for a check, so there is one entry, `offline`, whose value is the run's mode (`true` or `false`)
 and whose options are the settings that shape the check. A finding is one link that failed or timed out, keyed
-`offline`. lychee has no inline ignore comment, so the manifest names none: an exception is an `exclude` in the
+`offline`. A fixture that `exclude_path` matches is not read and lychee exits 0, so such a run did not happen. A pattern the plugin
+cannot compile is refused.
+
+lychee has no inline ignore comment, so the manifest names none: an exception is an `exclude` in the
 config. The preset op writes `shared.lychee.toml`, which `--config {file}` hands the tool.
 
 lychee is one binary, which a project places at `.tools/bin/lychee`: the manifest has no install command. lychee also reads
