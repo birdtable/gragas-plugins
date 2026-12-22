@@ -1,0 +1,4 @@
+{
+  "plugins": ["./named.grit"],
+  "linter": { "rules": { "preset": "none" } }
+}

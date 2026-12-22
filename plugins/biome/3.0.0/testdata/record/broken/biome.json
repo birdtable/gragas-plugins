@@ -1,0 +1,4 @@
+{
+  "plugins": ["./broken.grit"],
+  "linter": { "rules": { "preset": "none" } }
+}

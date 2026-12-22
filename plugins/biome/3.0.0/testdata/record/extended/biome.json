@@ -1,0 +1,4 @@
+{
+  "extends": ["./shared/base.json"],
+  "linter": { "rules": { "preset": "none" } }
+}
