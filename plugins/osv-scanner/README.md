@@ -12,3 +12,10 @@ never downloads one, and reads no licences.
 
 Every run passes `--no-call-analysis=all`: osv-scanner turns call analysis for Go on by default, and call analysis runs
 the project's toolchain.
+
+The value also shows `GoVersionOverride` and `ScanGoModVersion` when the config sets them: both change which Go standard
+library advisories a `go.mod` matches.
+
+A run needs a snapshot for every ecosystem among its lockfiles. osv-scanner fails a clean scan that lacks one, but
+when another ecosystem has advisories it exits 1 with a report that leaves the missing one out, so the plugin takes a
+report beside any error as a run that did not happen.

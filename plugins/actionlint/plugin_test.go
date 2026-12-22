@@ -87,3 +87,25 @@ func TestManifestCodeConfigs(t *testing.T) {
 		t.Errorf("manifest.json config_loads_code is %q, want false", m.LoadsCode)
 	}
 }
+
+// TestShownSettings: the runner labels and the config variables change what two kinds report, so those two entries
+// show them. An empty list of variables allows none, which is not the same as no list.
+func TestShownSettings(t *testing.T) {
+	for _, c := range []struct{ config, label, expression string }{
+		{"self-hosted-runner:\n  labels: [gpu]\nconfig-variables: [REGION]\n", `{"ignore":[],"labels":["gpu"]}`, `{"ignore":[],"config_variables":["REGION"]}`},
+		{"config-variables: []\n", `{"ignore":[]}`, `{"ignore":[],"config_variables":[]}`},
+		{"config-variables: null\n", `{"ignore":[]}`, `{"ignore":[]}`},
+	} {
+		got, err := Actionlint{}.Entries(wire.EntriesRequest{Gathered: wire.Gathered{Scratch: "/s", Config: conf(c.config), Have: ran(0, "[]")}, Target: "source"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		values := map[string]string{}
+		for _, e := range got.Entries {
+			values[e.Key] = string(e.Value)
+		}
+		if values["runner-label"] != c.label || values["expression"] != c.expression || values["glob"] != `{"ignore":[]}` {
+			t.Errorf("%q: runner-label %s, expression %s, glob %s", c.config, values["runner-label"], values["expression"], values["glob"])
+		}
+	}
+}

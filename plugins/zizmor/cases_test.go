@@ -48,6 +48,7 @@ func cases() []kase {
 		{"4-plan", "plan", pl(wire.ForRun, gathered(nil), "../outside")},
 		{"21-entries", "entries", en(ran(0, "[]")[0])},
 		{"22-entries", "entries", en(ran(1, "")[0])},
+		{"23-entries", "entries", wire.EntriesRequest{Gathered: gathered(conf("rules:\n  unpinned-uses:\n    config:\n      policies: {\"*\": any}\n  forbidden-uses:\n    config:\n      deny: [actions/*]\n"), ran(0, "[]")[0]), Target: "source"}},
 		{"25-findings", "findings", fd(ran(0, "[]")[0])},
 		{"26-findings", "findings", fd(ran(13, row)[0])},
 		{"27-findings", "findings", fd(ran(1, "")[0])},

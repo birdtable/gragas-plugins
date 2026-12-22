@@ -17,3 +17,5 @@ file holding one commit message, given to commitlint on stdin.
   in `plugin.wasm`, so the bundle's digest covers them. It is tied to the report form of 21.x, which is why the tool
   range stops below 22. Output that is not that report fails the check with the tool's own text.
 - A message's `#` comment lines are linted as text: git's own stripping of them is not applied.
+- **Some messages are linted by no rule.** commitlint's `defaultIgnores` is on unless the config says `false`, and it
+  passes messages such as merge and revert commits without running a rule, so such a fixture comes back clean.

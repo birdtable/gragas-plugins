@@ -71,3 +71,45 @@ func TestFindings(t *testing.T) {
 		})
 	}
 }
+
+func entriesOf(t *testing.T, config string) map[string]wire.Entry {
+	t.Helper()
+	got, err := Zizmor{}.Entries(wire.EntriesRequest{Gathered: wire.Gathered{Scratch: "/s", Config: conf(config), Have: ran(0, "[]")}, Target: "source"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byKey := map[string]wire.Entry{}
+	for _, e := range got.Entries {
+		byKey[e.Key] = e
+	}
+	return byKey
+}
+
+// TestAuditsThatCannotReport: offline and under the default persona these audits report nothing, and forbidden-uses
+// nothing until the config names what is allowed or denied. Risk: a rule read as enforced by an audit that never speaks.
+func TestAuditsThatCannotReport(t *testing.T) {
+	got := entriesOf(t, "rules: {}\n")
+	for _, id := range []string{"impostor-commit", "known-vulnerable-actions", "ref-confusion", "stale-action-refs", "secrets-outside-env",
+		"self-hosted-runner", "anonymous-definition", "concurrency-limits", "undocumented-permissions", "forbidden-uses"} {
+		if got[id].On {
+			t.Errorf("%s is on, and cannot report", id)
+		}
+	}
+	if !got["artipacked"].On || !got["template-injection"].On {
+		t.Error("an audit that reports is off")
+	}
+	for _, list := range []string{"allow", "deny"} {
+		cfg := "rules:\n  forbidden-uses:\n    config:\n      " + list + ": [actions/*]\n"
+		if !entriesOf(t, cfg)["forbidden-uses"].On {
+			t.Errorf("forbidden-uses with %s is off", list)
+		}
+	}
+}
+
+// TestConfigIsInTheValue: an audit's config can switch it off in effect, so the entry's value shows it.
+func TestConfigIsInTheValue(t *testing.T) {
+	got := entriesOf(t, "rules:\n  unpinned-uses:\n    config:\n      policies: {\"*\": any}\n")
+	if v := string(got["unpinned-uses"].Value); v != `{"ignore":[],"config":{"policies":{"*":"any"}}}` {
+		t.Errorf("the value is %s", v)
+	}
+}

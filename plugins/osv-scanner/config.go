@@ -62,51 +62,59 @@ type exemption struct {
 	Until       string `json:"until,omitempty"`
 }
 
+// shown is what the entry's value says of the config: what it exempts, and the two settings that change which Go
+// standard library advisories a go.mod matches.
+type shown struct {
+	Exemptions        []exemption `json:"exemptions"`
+	GoVersionOverride string      `json:"goVersionOverride,omitempty"`
+	ScanGoModVersion  bool        `json:"scanGoModVersion,omitempty"`
+}
+
 // readConfig finds the one config of the request and reads it. No config is none: nothing is exempt. A path the plan
 // could not place, a name other than osv-scanner.toml, a second config, and a config osv-scanner would not load, or
 // that exempts without saying why, are refused.
-func readConfig(config []wire.Config) ([]exemption, error) {
+func readConfig(config []wire.Config) (shown, error) {
 	if err := plugin.RefuseUnsafePaths(config); err != nil {
-		return nil, err
+		return shown{}, err
 	}
 	at := -1
 	for i, c := range config {
 		switch {
 		case path.Base(c.Path) != configName || path.Dir(c.Path) != ".":
-			return nil, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "osv-scanner reads %s at the root, and %s is not it", configName, c.Path)
+			return shown{}, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "osv-scanner reads %s at the root, and %s is not it", configName, c.Path)
 		case at >= 0:
-			return nil, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "osv-scanner reads one config, and %s is a second", c.Path)
+			return shown{}, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "osv-scanner reads one config, and %s is a second", c.Path)
 		}
 		at = i
 	}
 	if at < 0 {
-		return []exemption{}, nil
+		return shown{Exemptions: []exemption{}}, nil
 	}
 	c := config[at]
 	if c.Data == nil {
-		return nil, plugin.Refusedf(fmt.Sprintf("/config/%d/path", at), "%s came with no bytes (a file over 1 MiB): the plugin reads a config the engine gives it", c.Path)
+		return shown{}, plugin.Refusedf(fmt.Sprintf("/config/%d/path", at), "%s came with no bytes (a file over 1 MiB): the plugin reads a config the engine gives it", c.Path)
 	}
 	return parse(c.Data.Text(), fmt.Sprintf("/config/%d/data", at))
 }
 
-// parse reads a config's text and lists its exemptions: each ignored advisory id, then each package override that
+// parse reads a config's text into what the value shows: each ignored advisory id, then each package override that
 // ignores the package or its advisories.
-func parse(text, at string) ([]exemption, error) {
+func parse(text, at string) (shown, error) {
 	var f file
 	dec := toml.NewDecoder(strings.NewReader(text)).DisallowUnknownFields()
 	if err := dec.Decode(&f); err != nil {
-		return nil, plugin.Refusedf(at, "osv-scanner would not load the config: %s", firstLine(err.Error()))
+		return shown{}, plugin.Refusedf(at, "osv-scanner would not load the config: %s", firstLine(err.Error()))
 	}
 	out := []exemption{}
 	seen := map[string]bool{}
 	for i, v := range f.IgnoredVulns {
 		switch {
 		case v.ID == "":
-			return nil, plugin.Refusedf(at, "ignore %d has no id: it would ignore nothing, and a config that says so is a mistake", i+1)
+			return shown{}, plugin.Refusedf(at, "ignore %d has no id: it would ignore nothing, and a config that says so is a mistake", i+1)
 		case strings.TrimSpace(v.Reason) == "":
-			return nil, plugin.Refusedf(at, "the ignore of %s has no reason: an exemption says why", v.ID)
+			return shown{}, plugin.Refusedf(at, "the ignore of %s has no reason: an exemption says why", v.ID)
 		case seen[v.ID]:
-			return nil, plugin.Refusedf(at, "%s is ignored twice, and osv-scanner uses the first alone", v.ID)
+			return shown{}, plugin.Refusedf(at, "%s is ignored twice, and osv-scanner uses the first alone", v.ID)
 		}
 		seen[v.ID] = true
 		until, err := when(v.EffectiveUntil)
@@ -114,28 +122,28 @@ func parse(text, at string) ([]exemption, error) {
 			until, err = when(v.IgnoreUntil)
 		}
 		if err != nil {
-			return nil, plugin.Refusedf(at, "the ignore of %s: %s", v.ID, err)
+			return shown{}, plugin.Refusedf(at, "the ignore of %s: %s", v.ID, err)
 		}
 		out = append(out, exemption{Kind: "ignoredVuln", ID: v.ID, Reason: v.Reason, Until: until})
 	}
 	for i, o := range f.PackageOverrides {
 		if len(o.License) > 0 {
-			return nil, plugin.Refusedf(at, "package override %d sets a licence, and the plugin does not read licences", i+1)
+			return shown{}, plugin.Refusedf(at, "package override %d sets a licence, and the plugin does not read licences", i+1)
 		}
 		if !o.Ignore && !o.Vulnerability.Ignore {
 			continue
 		}
 		if strings.TrimSpace(o.Reason) == "" {
-			return nil, plugin.Refusedf(at, "package override %d ignores advisories with no reason: an exemption says why", i+1)
+			return shown{}, plugin.Refusedf(at, "package override %d ignores advisories with no reason: an exemption says why", i+1)
 		}
 		until, err := when(o.EffectiveUntil)
 		if err != nil {
-			return nil, plugin.Refusedf(at, "package override %d: %s", i+1, err)
+			return shown{}, plugin.Refusedf(at, "package override %d: %s", i+1, err)
 		}
 		out = append(out, exemption{Kind: "packageOverride", Name: o.Name, NameIsRegex: o.NameIsRegex, Version: o.Version,
 			Ecosystem: o.Ecosystem, Group: o.Group, Reason: o.Reason, Until: until})
 	}
-	return out, nil
+	return shown{Exemptions: out, GoVersionOverride: f.GoVersionOverride, ScanGoModVersion: f.ScanGoModVersion}, nil
 }
 
 // when writes a TOML date or date-time as it was written, "" for none.

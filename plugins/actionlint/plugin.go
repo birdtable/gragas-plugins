@@ -46,40 +46,46 @@ type file struct {
 	} `yaml:"paths"`
 }
 
-// readConfig finds the one config of the request and reads the ignores it holds, each as "<glob>: <pattern>".
+// shown is what of a config the entries show: the ignores, each as "<glob>: <pattern>", the labels of self-hosted
+// runners, and the config variables, nil when the config lists none (an empty list allows none).
+type shown struct {
+	ignores, labels, variables []string
+}
+
+// readConfig finds the one config of the request and reads what the entries show of it.
 // No config is the empty one, with path "".
-func readConfig(config []wire.Config) (string, []string, error) {
+func readConfig(config []wire.Config) (string, shown, error) {
 	ignores := []string{}
 	if err := plugin.RefuseUnsafePaths(config); err != nil {
-		return "", nil, err
+		return "", shown{}, err
 	}
 	for i, c := range config {
 		at := fmt.Sprintf("/config/%d/path", i)
 		switch {
 		case !slices.Contains(configNames, c.Path):
-			return "", nil, plugin.Refusedf(at, "actionlint does not read %s as its config", c.Path)
+			return "", shown{}, plugin.Refusedf(at, "actionlint does not read %s as its config", c.Path)
 		case i > 0:
-			return "", nil, plugin.Refusedf(at, "actionlint reads one config, and %s is a second", c.Path)
+			return "", shown{}, plugin.Refusedf(at, "actionlint reads one config, and %s is a second", c.Path)
 		case c.Data == nil:
-			return "", nil, plugin.Refusedf(at, "%s came with no bytes (a file over 1 MiB)", c.Path)
+			return "", shown{}, plugin.Refusedf(at, "%s came with no bytes (a file over 1 MiB)", c.Path)
 		}
 	}
 	if len(config) == 0 {
-		return "", ignores, nil
+		return "", shown{ignores: ignores}, nil
 	}
 	var f file
 	dec := yaml.NewDecoder(strings.NewReader(config[0].Data.Text()))
 	dec.KnownFields(true)
 	if err := dec.Decode(&f); err != nil && !errors.Is(err, io.EOF) {
 		line, _, _ := strings.Cut(err.Error(), "\n")
-		return "", nil, plugin.Refusedf("/config/0/data", "actionlint would not load the config: %s", line)
+		return "", shown{}, plugin.Refusedf("/config/0/data", "actionlint would not load the config: %s", line)
 	}
 	for _, glob := range slices.Sorted(maps.Keys(f.Paths)) {
 		for _, p := range f.Paths[glob].Ignore {
 			ignores = append(ignores, glob+": "+p)
 		}
 	}
-	return config[0].Path, ignores, nil
+	return config[0].Path, shown{ignores, f.SelfHostedRunner.Labels, f.ConfigVariables}, nil
 }
 
 // Plan is one round: actionlint with its two external programs off and the config named by path, over the fixtures,
@@ -123,12 +129,13 @@ func (Actionlint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 }
 
 // Entries is one entry for each kind: an error, on but for the two external programs' kinds, its value the ignore
-// patterns the config holds, which apply to a message of any kind.
+// patterns the config holds, which apply to a message of any kind. runner-label shows the runner labels too, and
+// expression the config variables, since each changes what its kind reports.
 func (Actionlint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if req.Target != "source" {
 		return wire.EntriesResponse{}, plugin.Unsupportedf("this plugin serves the source target, not %s", req.Target)
 	}
-	_, ignores, err := readConfig(req.Config)
+	_, s, err := readConfig(req.Config)
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
@@ -139,14 +146,23 @@ func (Actionlint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error)
 	if _, why := report(run, req.Scratch); why != "" {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "actionlint did not load the config: %s", why)
 	}
-	value, err := json.Marshal(struct {
-		Ignore []string `json:"ignore"`
-	}{ignores})
-	if err != nil {
-		return wire.EntriesResponse{}, plugin.Bugf("the ignores did not encode: %v", err)
-	}
 	out := make([]wire.Entry, 0, len(kinds))
 	for _, k := range kinds {
+		v := struct {
+			Ignore    []string  `json:"ignore"`
+			Labels    []string  `json:"labels,omitempty"`
+			Variables *[]string `json:"config_variables,omitempty"`
+		}{Ignore: s.ignores}
+		if k == "runner-label" {
+			v.Labels = s.labels
+		}
+		if k == "expression" && s.variables != nil {
+			v.Variables = &s.variables
+		}
+		value, err := json.Marshal(v)
+		if err != nil {
+			return wire.EntriesResponse{}, plugin.Bugf("the value of %s did not encode: %v", k, err)
+		}
 		e := wire.Entry{Key: k, On: !slices.Contains(external, k), Value: value}
 		if e.On {
 			e.Severity = wire.SeverityError

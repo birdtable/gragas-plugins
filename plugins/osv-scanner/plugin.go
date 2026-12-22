@@ -89,7 +89,7 @@ func (OSV) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
 }
 
-// Entries is the one entry, `vulnerability`: always on, an error, and its value the exemptions the config lists. The
+// Entries is the one entry, `vulnerability`: always on, an error, and its value what the config exempts and sets. The
 // config round's run must have loaded the config, or the exemptions are unreadable.
 func (OSV) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if req.Target != "source" {
@@ -106,11 +106,9 @@ func (OSV) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if _, why := report(run, req.Scratch); why != "" {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "osv-scanner did not load the config: %s", why)
 	}
-	value, err := json.Marshal(struct {
-		Exemptions []exemption `json:"exemptions"`
-	}{ex})
+	value, err := json.Marshal(ex)
 	if err != nil {
-		return wire.EntriesResponse{}, plugin.Bugf("the exemptions did not encode: %v", err)
+		return wire.EntriesResponse{}, plugin.Bugf("the config's settings did not encode: %v", err)
 	}
 	return wire.EntriesResponse{Entries: []wire.Entry{{Key: entryKey, On: true, Severity: wire.SeverityError, Value: value}}}, nil
 }
@@ -226,6 +224,15 @@ func report(run *wire.Result, dir string) (results, string) {
 	var res results
 	if run.Cut != nil && *run.Cut {
 		return res, "osv-scanner's report was cut short, so it is not the whole scan"
+	}
+	// An error beside advisories: a clean scan that logs one exits 127, but exit 1 wins over it, and the report says
+	// nothing of what was left out, such as an ecosystem whose database did not load.
+	stderr := ""
+	if run.Stderr != nil {
+		stderr = strings.TrimSpace(run.Stderr.Text())
+	}
+	if exit == 1 && stderr != "" {
+		return res, "osv-scanner reported an error beside its advisories, so it is not the whole scan: " + scratch.Text(firstLine(stderr), dir)
 	}
 	if (exit == 0 || exit == 1) && run.Stdout != nil {
 		// A clean scan may print "results": null, so the key is what shows the report is whole.

@@ -24,6 +24,23 @@ stale-action-refs superfluous-actions template-injection typosquat-uses undocume
 unpinned-tools unpinned-uses unredacted-secrets unsound-condition unsound-contains unsound-ternary
 use-trusted-publishing`)
 
+// silent are the audits of 1.32.0 that report nothing in this run: the first four need the network, which --offline
+// shuts off, and every finding of the other five takes a persona the run does not pass.
+var silent = map[string]bool{
+	"impostor-commit": true, "known-vulnerable-actions": true, "ref-confusion": true, "stale-action-refs": true,
+	"anonymous-definition": true, "concurrency-limits": true, "secrets-outside-env": true, "self-hosted-runner": true,
+	"undocumented-permissions": true,
+}
+
+// reports is whether an audit can report with its rule of the config. forbidden-uses does nothing until the config
+// names what is allowed or what is denied.
+func reports(id string, r rule) bool {
+	if id == "forbidden-uses" {
+		return r.Config["allow"] != nil || r.Config["deny"] != nil
+	}
+	return !silent[id]
+}
+
 // configNames are the files zizmor reads as its config.
 var configNames = []string{"zizmor.yml", "zizmor.yaml", ".github/zizmor.yml", ".github/zizmor.yaml"}
 

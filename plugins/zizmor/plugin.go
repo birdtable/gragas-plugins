@@ -66,8 +66,9 @@ func (Zizmor) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
 }
 
-// Entries is one entry for each audit: on unless disabled, an error unless remapped, its value the ignores the config
-// lists. The config round's run must have loaded the config.
+// Entries is one entry for each audit: on unless disabled or unable to report in this run, an error unless remapped,
+// its value the ignores and the audit's own config, as the config lists them. The config round's run must have loaded
+// the config.
 func (Zizmor) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if req.Target != "source" {
 		return wire.EntriesResponse{}, plugin.Unsupportedf("this plugin serves the source target, not %s", req.Target)
@@ -91,12 +92,14 @@ func (Zizmor) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 			ignore = []string{}
 		}
 		value, err := json.Marshal(struct {
-			Ignore []string `json:"ignore"`
-		}{ignore})
+			Ignore []string       `json:"ignore"`
+			Config map[string]any `json:"config,omitempty"`
+		}{ignore, r.Config})
 		if err != nil {
-			return wire.EntriesResponse{}, plugin.Bugf("the ignores did not encode: %v", err)
+			// YAML takes a key that is no string, and JSON does not.
+			return wire.EntriesResponse{}, plugin.Refusedf("/config/0/data", "%s: its config cannot be shown in the entry: %v", id, err)
 		}
-		e := wire.Entry{Key: id, On: !r.Disable, Value: value}
+		e := wire.Entry{Key: id, On: !r.Disable && reports(id, r), Value: value}
 		if e.On {
 			e.Severity = wire.SeverityError
 			if s, ok := severities[r.Remap.Severity]; ok {
