@@ -155,6 +155,9 @@ func TestSettingsRefusedAtThePreset(t *testing.T) {
 		{"a dotted block", `{"linters.settings.errcheck":{"check-blank":true}}`, "linters.settings.errcheck"},
 		{"ruleguard rules", `{"linters":{"settings":{"gocritic":{"settings":{"ruleguard":{"rules":"rules.go"}}}}}}`, "ruleguard"},
 		{"a format's path", `{"output":{"formats":{"json":{"path":"out.json"}}}}`, "output.formats.json.path"},
+		{"fixes applied", `{"issues":{"fix":true}}`, "issues.fix"},
+		{"fixes applied, another case", `{"issues":{"Fix":true}}`, "issues.fix"},
+		{"go.mod written", `{"run":{"modules-download-mode":"mod"}}`, "run.modules-download-mode"},
 	} {
 		_, err := newTest(t).Preset(wire.PresetRequest{ToolVersion: "2.15.0", Inputs: settingsOfText(k.text), Entries: []wire.PresetEntry{
 			{Key: "gocritic", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.2"}}}})

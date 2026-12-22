@@ -152,7 +152,7 @@ func (s settings) runnable(placed string) error {
 	if err != nil {
 		return s.refusef("%v", err)
 	}
-	if why := runOnly(f); why != "" {
+	if why := runOnly(root, f); why != "" {
 		return s.refusef("%s", why)
 	}
 	return nil

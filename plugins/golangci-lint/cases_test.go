@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -141,13 +143,27 @@ func TestRecordedCases(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			saved, err := os.ReadFile(filepath.Join(dir, "response.json"))
-			if err != nil {
-				t.Fatal(err)
-			}
 			var out bytes.Buffer
 			if code := plugin.ServeIO(bytes.NewReader(req), &out, newTest(t)); code != 0 {
 				t.Fatalf("ServeIO %d", code)
+			}
+			answer := filepath.Join(dir, "response.json")
+			saved, err := os.ReadFile(answer)
+			// A case that cases() does not build holds its request alone at first: -update writes its answer once, and
+			// never over one that is there.
+			if errors.Is(err, fs.ErrNotExist) && *update {
+				var pretty bytes.Buffer
+				if err := json.Indent(&pretty, bytes.TrimSpace(out.Bytes()), "", "  "); err != nil {
+					t.Fatal(err)
+				}
+				pretty.WriteByte('\n')
+				if err := os.WriteFile(answer, pretty.Bytes(), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
 			}
 			if got, want := canonical(t, out.Bytes()), canonical(t, saved); got != want {
 				g, w := strings.Split(got, "\n"), strings.Split(want, "\n")

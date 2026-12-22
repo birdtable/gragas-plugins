@@ -17,6 +17,12 @@ func TestARunRefusesAConfigBeforeAnyStep(t *testing.T) {
 		{"a format's path", "output:\n  formats:\n    json:\n      path: out.json\n", "output.formats.json.path"},
 		{"a format's path, folded", "Output.Formats.HTML.Path: out.html\n", "output.formats.html.path"},
 		{"formats as a list", "output:\n  formats:\n    - json: {path: out.json}\n", "output.formats"},
+		{"fixes applied", "issues:\n  fix: true\n", "issues.fix"},
+		{"fixes applied, folded", "Issues.Fix: true\n", "issues.fix"},
+		{"fix as a string", "issues:\n  fix: \"false\"\n", "issues.fix"},
+		{"issues as a list", "issues:\n  - fix: true\n", "issues"},
+		{"go.mod written", "run:\n  modules-download-mode: mod\n", "run.modules-download-mode"},
+		{"go.mod written, folded", "Run.Modules-Download-Mode: mod\n", "run.modules-download-mode"},
 		{"ruleguard rules", "linters:\n  settings:\n    gocritic:\n      settings:\n        ruleguard:\n          rules: rules.go\n", "ruleguard"},
 		{"gocritic's settings as a list", "linters:\n  settings:\n    gocritic:\n      settings:\n        - ruleguard: {rules: rules.go}\n", "gocritic.settings"},
 	} {
@@ -46,7 +52,24 @@ func TestARunJudgesEveryConfig(t *testing.T) {
 	}
 }
 
-// An ordinary config still runs, and ruleguard's rules are still read, since a read runs no linter.
+// A config that says a run writes nothing, or reads modules without writing go.mod, still runs.
+func TestARunTakesAConfigThatWritesNothing(t *testing.T) {
+	for _, config := range []string{
+		"issues:\n  fix: false\n",
+		"issues:\n  fix: null\n",
+		"run:\n  modules-download-mode: readonly\n",
+		"run:\n  modules-download-mode: vendor\n",
+		"run:\n  modules-download-mode: \"\"\n",
+	} {
+		req := runRequest([]string{"a/bad.go"}, 0)
+		req.Config = []wire.Config{cfg("golangci.yml", config)}
+		if _, err := newTest(t).Plan(req); err != nil {
+			t.Errorf("%q: %v", config, err)
+		}
+	}
+}
+
+// An ordinary config still runs,and ruleguard's rules are still read, since a read runs no linter.
 func TestAPlainConfigRunsAndARuleguardConfigIsRead(t *testing.T) {
 	p := newTest(t)
 	req := runRequest([]string{"a/bad.go"}, 0)

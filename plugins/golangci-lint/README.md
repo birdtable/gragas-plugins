@@ -98,6 +98,10 @@ A config that names a custom linter is refused, in a read and in a run (`plugin.
 `output.formats.<format>.path` and gocritic's `ruleguard` settings, which a read accepts (`runOnly`). The manifest's
 `config_loads_code: false` rests on these, so read the tool's loader again when `tool_versions` grows.
 
+A run, the preset and the merge refuse `issues.fix` other than false, which rewrites the sources and drops what it
+fixed from the report, and `run.modules-download-mode` other than `readonly` or `vendor`, which lets a run write
+`go.mod` and `go.sum` (`writes`).
+
 ## A run over named files
 
 golangci-lint takes named files of one folder only, and only `.go` files, so the plan runs it once a folder

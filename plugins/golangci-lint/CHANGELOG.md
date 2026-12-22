@@ -12,6 +12,8 @@ Since 3.1.1. A major version: it refuses a rulebook that has no `presets/golangc
 - What `settings.json` sets is the rulebook's: the merge holds `project.json` to it.
 - A row the project adds to `linters.exclusions.rules` needs a bounded `path` and names its linters; for depguard,
   forbidigo, revive and gomodguard_v2, where the rulebook sets them, a `text` or `source` too.
+- The preset, the merge and a run refuse `issues.fix` other than false and `run.modules-download-mode` other than
+  `readonly` or `vendor`, which 3.x took: with them a run writes the project's files.
 
 **Added**
 

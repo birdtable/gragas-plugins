@@ -66,7 +66,7 @@ severities:
 # The preset. golangci-lint v2 reads a JSON config (.golangci.json by default; the placed file is golangci.json; golangci-lint.run/docs/configuration/file/), with
 # the enabled linters in the list linters.enable and the severity overrides in severity.rules. The file is strict JSON
 # and holds no mark comment, since gragas merges the project's own project.json into it and the merge reads JSON only.
-# The tool's own settings are that project.json, so the preset holds no settings input. The config page states no way
+# The config page states no way
 # for one config to extend another, so extends is false and there is no import. Install is the Go module's own, from
 # golangci-lint.run/docs/welcome/install/local/ (that page recommends its binary script; the script is a pipe to sh,
 # which an argv cannot hold). The file starts with version: "2" (the same page: the v2 file's first key), and

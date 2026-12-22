@@ -167,6 +167,8 @@ func (l *lists) hidden(preset, theirs *yaml.Node) {
 	if now, was := said("run", "tests"); now != "" && now != "true" && now != was {
 		l.lost = append(l.lost, "run.tests false hides what the rulebook's linters find in tests: an exemption in gragas is the way")
 	}
+	// The preset never says either (settings.runnable), so there is no "the same as the preset" here.
+	l.lost = append(l.lost, writes(theirs)...)
 	now, was := said("linters", "default")
 	now, was = strings.ToLower(now), strings.ToLower(was)
 	if was == "" {
