@@ -36,6 +36,9 @@ run:
     - -c
     - "{config}"
     - --show-stats=false
+    # A report keeps 50 findings of a linter and 3 alike unless told 0, and a flag wins over the config's key.
+    - --max-issues-per-linter=0
+    - --max-same-issues=0
     - --output.text.path
     - /dev/null
     - --output.sarif.path
