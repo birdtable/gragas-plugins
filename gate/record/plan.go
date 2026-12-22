@@ -90,7 +90,8 @@ func readPlan(root, plugin string) (plan, error) {
 	if err := noLink(filepath.Join(root, filepath.FromSlash(p.Bundle))); err != nil {
 		return p, err
 	}
-	if p.Calls, err = readCalls(root, p.Bundle); err != nil {
+	var locked string
+	if p.Calls, locked, err = readCalls(root, p.Bundle); err != nil {
 		return p, err
 	}
 	if p.Inputs, err = readInputs(filepath.Join(root, filepath.FromSlash(p.Bundle), "testdata", "record")); err != nil {
@@ -105,14 +106,15 @@ func readPlan(root, plugin string) (plan, error) {
 			}
 		}
 	}
-	if p.Pin, err = readPin(root, p.Calls.Tool, p.Calls.Version); err != nil {
+	if p.Pin, err = readPin(root, p.Calls.Tool, p.Calls.Version, locked); err != nil {
 		return p, err
 	}
 	if p.Pin.Npm {
 		for _, f := range p.Inputs {
-			// npm ci takes these from tools/<tool>/ alone: an input could name another registry or package, and
-			// npm ci takes a shrinkwrap before the checked lock.
-			if top, _, _ := strings.Cut(f, "/"); top == "node_modules" || slices.Contains([]string{"package.json", "package-lock.json", "npm-shrinkwrap.json", ".npmrc"}, top) {
+			// The inputs are written after npm ci, so a package.json among them is a fixture like any other.
+			// What was installed stays, and no lock or registry of a branch's stands where a later npm would
+			// read it.
+			if top, _, _ := strings.Cut(f, "/"); top == "node_modules" || slices.Contains([]string{"package-lock.json", "npm-shrinkwrap.json", ".npmrc"}, top) {
 				return p, fmt.Errorf("testdata/record/%s would stand where the pinned install does", f)
 			}
 		}
@@ -150,50 +152,60 @@ func noLink(dir string) error {
 	})
 }
 
-// readCalls reads record.json strictly and holds it to the bundle's manifest.
-func readCalls(root, bundle string) (calls, error) {
-	var c calls
+// readCalls reads record.json strictly and holds it to the bundle's manifest. locked is the folder below
+// node_modules/ that the manifest's program of the tool lies in, as a lock names its package; it is empty
+// when the manifest names none.
+func readCalls(root, bundle string) (c calls, locked string, _ error) {
 	dir := filepath.Join(root, filepath.FromSlash(bundle))
 	b, err := os.ReadFile(filepath.Join(dir, "testdata", "record.json"))
 	if err != nil {
-		return c, err
+		return c, "", err
 	}
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.DisallowUnknownFields()
 	if err := d.Decode(&c); err != nil {
-		return c, fmt.Errorf("record.json: %w", err)
+		return c, "", fmt.Errorf("record.json: %w", err)
 	}
 	if d.More() {
-		return c, errors.New("record.json holds more than one value")
+		return c, "", errors.New("record.json holds more than one value")
 	}
 	var manifest struct {
-		Tool string `json:"tool"`
+		Tool     string `json:"tool"`
+		Programs []struct {
+			ID       string `json:"id"`
+			Manifest string `json:"manifest"`
+		} `json:"programs"`
 	}
 	m, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
 	if err != nil {
-		return c, err
+		return c, "", err
 	}
 	if err := json.Unmarshal(m, &manifest); err != nil {
-		return c, fmt.Errorf("manifest.json: %w", err)
+		return c, "", fmt.Errorf("manifest.json: %w", err)
 	}
 	if !toolName.MatchString(c.Tool) || c.Tool != manifest.Tool {
-		return c, fmt.Errorf("record.json's tool %q is not the manifest's %q", c.Tool, manifest.Tool)
+		return c, "", fmt.Errorf("record.json's tool %q is not the manifest's %q", c.Tool, manifest.Tool)
 	}
 	if !toolVersion.MatchString(c.Version) {
-		return c, fmt.Errorf("record.json's version %q is not a release's three numbers", c.Version)
+		return c, "", fmt.Errorf("record.json's version %q is not a release's three numbers", c.Version)
 	}
 	if len(c.Calls) == 0 {
-		return c, errors.New("record.json names no call")
+		return c, "", errors.New("record.json names no call")
 	}
 	for _, one := range c.Calls {
 		if one.Op != "entries" && one.Op != "findings" {
-			return c, fmt.Errorf("record.json's op %q is not entries or findings", one.Op)
+			return c, "", fmt.Errorf("record.json's op %q is not entries or findings", one.Op)
 		}
 		if one.Case < 0 || one.Case > 999 {
-			return c, fmt.Errorf("record.json's case %d is not from 1 to 999", one.Case)
+			return c, "", fmt.Errorf("record.json's case %d is not from 1 to 999", one.Case)
 		}
 	}
-	return c, nil
+	for _, one := range manifest.Programs {
+		if dir, ok := strings.CutSuffix(one.Manifest, "/package.json"); ok && one.ID == c.Tool && strings.HasPrefix(dir, "node_modules/") {
+			locked = dir
+		}
+	}
+	return c, locked, nil
 }
 
 // readInputs lists the regular files below dir, by their paths from it; anything else is refused.
@@ -220,7 +232,7 @@ func readInputs(dir string) ([]string, error) {
 // readPin is the tool's pin at the version asked. A tools.yaml row holds the archive's and the program's
 // sha256; tools/<tool>/package-lock.json holds each npm package's digest; tools/<tool>.mod holds the module's version and tools/<tool>.sum its digests. No pin, or a
 // pin of another version, is refused by name.
-func readPin(root, tool, version string) (pin, error) {
+func readPin(root, tool, version, locked string) (pin, error) {
 	b, err := os.ReadFile(filepath.Join(root, "tools.yaml"))
 	if err != nil {
 		return pin{}, err
@@ -245,7 +257,7 @@ func readPin(root, tool, version string) (pin, error) {
 	}
 	lock, err := os.ReadFile(filepath.Join(root, "tools", tool, "package-lock.json"))
 	if err == nil {
-		return npmPin(lock, tool, version)
+		return npmPin(lock, locked, tool, version)
 	}
 	if !errors.Is(err, fs.ErrNotExist) {
 		return pin{}, err
@@ -264,8 +276,9 @@ func readPin(root, tool, version string) (pin, error) {
 const registry = "https://registry.npmjs.org/"
 
 // npmPin holds tools/<tool>/package-lock.json to what npm ci can check: every package from the registry
-// with its digest, no link to a folder, and the tool at the version asked.
-func npmPin(lock []byte, tool, version string) (pin, error) {
+// with its digest, no link to a folder, and the package in locked at the version asked. A tool's name is not
+// its package's (spectral is @stoplight/spectral-cli), so the folder comes from the bundle's manifest.
+func npmPin(lock []byte, locked, tool, version string) (pin, error) {
 	var l struct {
 		Version  int `json:"lockfileVersion"`
 		Packages map[string]struct {
@@ -287,8 +300,11 @@ func npmPin(lock []byte, tool, version string) (pin, error) {
 			return pin{}, fmt.Errorf("%s: %s is not a package of %s with a sha512 integrity", file, name, registry)
 		}
 	}
-	if got := l.Packages["node_modules/"+tool].Version; got != version {
-		return pin{}, fmt.Errorf("%s pins %s %q, and record.json asks %s", file, tool, got, version)
+	if locked == "" {
+		return pin{}, fmt.Errorf("manifest.json names no program %s with its package.json below node_modules/, so %s cannot be held to a version", tool, file)
+	}
+	if got := l.Packages[locked].Version; got != version {
+		return pin{}, fmt.Errorf("%s pins %s %q, and record.json asks %s", file, locked, got, version)
 	}
 	return pin{Npm: true}, nil
 }

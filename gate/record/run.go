@@ -145,7 +145,7 @@ func record(dir, plugin, out string) error {
 		return err
 	}
 	bundle := filepath.Join(root, filepath.FromSlash(p.Bundle))
-	if err := project(work, bundle, p, tool); err != nil {
+	if err := lay(root, work, bundle, p, tool); err != nil {
 		return err
 	}
 	env := []string{
@@ -162,12 +162,6 @@ func record(dir, plugin, out string) error {
 	}
 	if _, err := run(work, env, "git", "init", "-q"); err != nil {
 		return err
-	}
-	// A config that loads code (ESLint's) imports from the project's own node_modules.
-	if p.Pin.Npm {
-		if err := npmInstall(root, work, p.Calls.Tool); err != nil {
-			return err
-		}
 	}
 	ref := p.Name + "@" + p.Version
 	if _, err := run(work, env, gragas, "plugin", "add", bundle, "--apply"); err != nil {
@@ -213,6 +207,18 @@ func buildGragas(root, bin string) (string, error) {
 	_, err = run(root, []string{"GOWORK=off", "GOFLAGS=-mod=mod", "GOPRIVATE=github.com/birdtable", "GOBIN=" + bin},
 		"go", "install", "github.com/birdtable/gragas/cmd/gragas@"+commit)
 	return filepath.Join(bin, "gragas"), err
+}
+
+// lay fills work: first the tool's packages, since a config that loads code (ESLint's) imports from the
+// project's own node_modules, then the project's files, so an input package.json stands over the one npm ci
+// read.
+func lay(root, work, bundle string, p plan, tool string) error {
+	if p.Pin.Npm {
+		if err := npmInstall(root, work, p.Calls.Tool); err != nil {
+			return err
+		}
+	}
+	return project(work, bundle, p, tool)
 }
 
 // project makes work the throwaway project: the inputs, the bundle's config and fixtures, and the
