@@ -15,15 +15,19 @@ import (
 const testFile = ".github/workflows/test.yml"
 
 // pluginsChecks are the extra checks' tasks in Taskfile.yml, in the order test.yml lists them.
-var pluginsChecks = []string{"plugins-first", "plugins-second", "plugins-plants", "plugins-pnpm", "ledger"}
+var pluginsChecks = []string{"plugins-first", "plugins-second", "plugins-plants", "plugins-pnpm", "ledger", "plugins-configs"}
+
+// configsSystems are the systems plugins-configs runs on; no other extra check names any.
+const configsSystems = "[ubuntu-latest windows-latest]"
 
 // pluginsTaskLines is the one command of each member's task: each half of the member without the red/ switch, with the
 // pinned Go and gragas, and its plants.
 var pluginsTaskLines = map[string]string{
-	"plugins-first":  "env -u PLUGINS_RED PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .",
-	"plugins-second": "env -u PLUGINS_RED PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .",
-	"plugins-plants": "env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins-plants.sh",
-	"plugins-pnpm":   "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C plugins/eslint test -count=1 ./_pnpm",
+	"plugins-first":   "env -u PLUGINS_RED PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .",
+	"plugins-second":  "env -u PLUGINS_RED PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .",
+	"plugins-plants":  "env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins-plants.sh",
+	"plugins-pnpm":    "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C plugins/eslint test -count=1 ./_pnpm",
+	"plugins-configs": "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -v ./_configs",
 }
 
 // TestTheSharedWorkflowRunsThePluginsMemberHard: test.yml's call names plugins-first, plugins-second and plugins-plants as extra checks,
@@ -39,12 +43,17 @@ func TestTheSharedWorkflowRunsThePluginsMemberHard(t *testing.T) {
 	holdsCaller(t, testFile, extraCheckProblems, []callerPlant{
 		{"no extra check", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "extra-checks") }},
 		{"an empty list", checks(`[]`)},
-		{"another task", checks(`[{"task": "plugins-red", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}]`)},
-		{"a half left out", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}]`)},
-		{"the plants left out", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}]`)},
-		{"some paths alone", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["plugins/**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}]`)},
-		{"a system that is not Linux", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"], "systems": ["windows-latest"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}]`)},
-		{"the pnpm check left out", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "ledger", "timeout": 5, "paths": ["**"]}]`)},
+		{"another task", checks(`[{"task": "plugins-red", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}, {"task": "plugins-configs", "timeout": 10, "systems": ["ubuntu-latest", "windows-latest"], "paths": ["**"]}]`)},
+		{"a half left out", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}, {"task": "plugins-configs", "timeout": 10, "systems": ["ubuntu-latest", "windows-latest"], "paths": ["**"]}]`)},
+		{"the plants left out", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-configs", "timeout": 10, "systems": ["ubuntu-latest", "windows-latest"], "paths": ["**"]}]`)},
+		{"some paths alone", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["plugins/**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}, {"task": "plugins-configs", "timeout": 10, "systems": ["ubuntu-latest", "windows-latest"], "paths": ["**"]}]`)},
+		{"a system that is not Linux", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"], "systems": ["windows-latest"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}, {"task": "plugins-configs", "timeout": 10, "systems": ["ubuntu-latest", "windows-latest"], "paths": ["**"]}]`)},
+		{"the pnpm check left out", checks(`[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "ledger", "timeout": 5, "paths": ["**"]}, {"task": "plugins-configs", "timeout": 10, "systems": ["ubuntu-latest", "windows-latest"], "paths": ["**"]}]`)},
+		{"the configs check on Linux alone", func(t *testing.T, w *callerWorkflow) {
+			c := job(t, w, "ci")
+			list, _ := c.With["extra-checks"].(string)
+			c.With["extra-checks"] = strings.Replace(list, `, "systems": ["ubuntu-latest", "windows-latest"]`, "", 1)
+		}},
 		{"a shallow checkout", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "fetch-depth") }},
 	})
 
@@ -100,7 +109,11 @@ func extraCheckProblems(w callerWorkflow) []string {
 		if fmt.Sprint(e["timeout"]) != want {
 			out = append(out, fmt.Sprintf("the timeout of %v is %v, not %s", e["task"], e["timeout"], want))
 		}
-		if _, ok := e["systems"]; ok {
+		if e["task"] == "plugins-configs" {
+			if fmt.Sprint(e["systems"]) != configsSystems {
+				out = append(out, fmt.Sprintf("the systems of %v are %v, not %s", e["task"], e["systems"], configsSystems))
+			}
+		} else if _, ok := e["systems"]; ok {
 			out = append(out, fmt.Sprint("an extra check names systems, not the Linux default: ", e["systems"]))
 		}
 	}

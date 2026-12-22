@@ -41,8 +41,10 @@ jobs:
       macos: label
       api: false
       build-targets: '[]'
+      # An extra check may name only a system listed here: plugins-configs runs on Windows too.
+      checks-os: '["ubuntu-latest", "windows-latest"]'
       # The plugins member and its plants, which hold every bundle: on every run, so no path leaves them out.
-      extra-checks: '[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}, {"task": "ledger", "timeout": 5, "paths": ["**"]}]'
+      extra-checks: '[{"task": "plugins-first", "timeout": 10, "paths": ["**"]}, {"task": "plugins-second", "timeout": 10, "paths": ["**"]}, {"task": "plugins-plants", "timeout": 10, "paths": ["**"]}, {"task": "plugins-pnpm", "timeout": 10, "paths": ["**"]}, {"task": "ledger", "timeout": 5, "paths": ["**"]}, {"task": "plugins-configs", "timeout": 10, "systems": ["ubuntu-latest", "windows-latest"], "paths": ["**"]}]'
   verdict:
     if: ${{ !github.event.repository.private && always() && github.event_name != 'push' }}
     needs: [ci]

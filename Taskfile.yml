@@ -366,6 +366,12 @@ tasks:
       - cmd: env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C plugins/eslint test -count=1 ./_pnpm
         timeout: 10m
 
+  plugins-configs:
+    desc: What gragas check does with an ordinary config of each tool, at the pinned gragas (gate/installs/_configs), on Linux and Windows; it builds real tools, so go-tests leaves it out
+    cmds:
+      - cmd: env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -v ./_configs
+        timeout: 10m
+
   release-plan:
     desc: "The step before a release tag, on the landed commit: task release-plan -- <name>/v<version> builds the bundle twice from the commit's tree with the commit's pins and prints the line the annotated tag's message carries (gate/release.sh)"
     cmds:
