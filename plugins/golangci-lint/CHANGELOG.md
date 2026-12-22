@@ -41,8 +41,8 @@ Since 2.0.0.
 
 **Known limit**
 
-- gragas does not call `merge` yet, so until it does, the lines of `project.json` do not reach the placed
-  `golangci.json`.
+- gragas has the `merge` call since a901d3f03, but no gragas command makes it yet, so until one does, the lines of
+  `project.json` do not reach the placed `golangci.json`.
 - One answer covers all the folders of a read, so the whole answer is "did not run" where one named file is not
   `.go`, or one folder has type errors alone.
 
