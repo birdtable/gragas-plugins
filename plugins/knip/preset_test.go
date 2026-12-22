@@ -1,0 +1,81 @@
+package main
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+// knipPreset is the config the preset op writes for entries, as knip would read it, and the op's error.
+func knipPreset(t *testing.T, version string, entries ...wire.PresetEntry) (settings, error) {
+	t.Helper()
+	var s settings
+	resp, err := Knip{}.Preset(wire.PresetRequest{ToolVersion: version, Entries: entries})
+	if err != nil {
+		return s, err
+	}
+	if err := json.Unmarshal([]byte(resp.Files[0].Text), &s); err != nil {
+		t.Fatal(err)
+	}
+	return s, nil
+}
+
+func on(key string) wire.PresetEntry {
+	return wire.PresetEntry{Key: key, Severity: wire.SeverityError}
+}
+
+func off(key string) wire.PresetEntry { return wire.PresetEntry{Key: key, Off: true} }
+
+// An include list replaces knip's default set, so the list a preset writes for cycles still reports subpaths.
+func TestPresetKeepsSubpathsBesideCycles(t *testing.T) {
+	for _, entries := range [][]wire.PresetEntry{{on("cycles"), on("subpaths")}, {on("cycles")}} {
+		s, err := knipPreset(t, "6.56.0", entries...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !s.reported()["subpaths"] {
+			t.Errorf("entries %v: the preset does not report subpaths: include %v", entries, s.Include)
+		}
+	}
+	s, err := knipPreset(t, "6.44.1", on("cycles"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.reported()["subpaths"] {
+		t.Errorf("6.44.1 has no subpaths, and the include list names it: %v", s.Include)
+	}
+}
+
+// A preset never turns a type on that knip would not report: it is refused.
+func TestPresetRefusesWhatKnipCannotReport(t *testing.T) {
+	for name, c := range map[string]struct {
+		version string
+		entries []wire.PresetEntry
+	}{
+		"devDependencies under dependencies off":          {"6.56.0", []wire.PresetEntry{off("dependencies"), on("devDependencies")}},
+		"optionalPeerDependencies under dependencies off": {"6.56.0", []wire.PresetEntry{on("optionalPeerDependencies"), off("dependencies")}},
+		"subpaths before 6.45.0":                          {"6.44.1", []wire.PresetEntry{on("subpaths")}},
+	} {
+		if s, err := knipPreset(t, c.version, c.entries...); err == nil {
+			t.Errorf("%s: the preset was written: %+v", name, s)
+		}
+	}
+	if _, err := knipPreset(t, "6.56.0", off("dependencies"), off("devDependencies")); err != nil {
+		t.Errorf("both off is refused: %v", err)
+	}
+}
+
+// Each weakening by the project's file is noted, an include list of its own among them.
+func TestMergeNotesAnIncludeThatDropsATypeOfThePreset(t *testing.T) {
+	file := func(text string) []wire.File {
+		return []wire.File{{Path: "knip.json", Data: wire.Bytes{Data: []byte(text)}}}
+	}
+	resp, err := Knip{}.Merge(wire.MergeRequest{ToolVersion: "6.56.0", Preset: file(`{"rules":{"exports":"error","files":"error"}}`), Project: file(`{"include":["files"]}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Notes) != 1 {
+		t.Errorf("want one note, for exports: %q", resp.Notes)
+	}
+}

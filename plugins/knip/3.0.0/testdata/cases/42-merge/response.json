@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "merged": true,
+    "files": [
+      {
+        "path": "knip.json",
+        "text": "{\"rules\":{\"exports\":\"error\",\"files\":\"error\",\"types\":\"warn\"},\"include\":[\"files\"]}\n"
+      }
+    ],
+    "notes": [
+      "the project's include list leaves out exports, which the preset reports",
+      "the project's include list leaves out types, which the preset reports"
+    ]
+  }
+}

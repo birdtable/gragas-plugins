@@ -24,23 +24,31 @@ type presetFile struct {
 // Preset writes knip.json from the entries. It holds no comment and no mark: gragas merges the project's own file into
 // it, and the merge reads JSON only.
 func (Knip) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
+	hasSubpaths, err := since(req.ToolVersion, subpathsSince)
+	if err != nil {
+		return wire.PresetResponse{}, err
+	}
 	rules := map[string]string{}
+	at := map[string]string{}
 	var added []string
 	for i, e := range req.Entries {
-		at := fmt.Sprintf("/entries/%d", i)
+		at[e.Key] = fmt.Sprintf("/entries/%d", i)
 		switch {
 		case !slices.Contains(issueTypes, e.Key):
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "%q is no issue type of knip", e.Key)
+			return wire.PresetResponse{}, plugin.Refusedf(at[e.Key]+"/key", "%q is no issue type of knip", e.Key)
 		case given(e.Options):
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/options", "knip has no options for an issue type, and the plugin writes none of %s", e.Key)
+			return wire.PresetResponse{}, plugin.Refusedf(at[e.Key]+"/options", "knip has no options for an issue type, and the plugin writes none of %s", e.Key)
 		case given(e.Value):
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/value", "knip has no value for an issue type, and the plugin writes none of %s", e.Key)
+			return wire.PresetResponse{}, plugin.Refusedf(at[e.Key]+"/value", "knip has no value for an issue type, and the plugin writes none of %s", e.Key)
+		}
+		if !e.Off && e.Key == "subpaths" && !hasSubpaths {
+			return wire.PresetResponse{}, plugin.Refusedf(at[e.Key]+"/key", "knip %s has no subpaths issue type: it is in 6.45.0 and later", req.ToolVersion)
 		}
 		rule := "off"
 		if !e.Off {
 			var ok bool
 			if rule, ok = ruleOf[e.Severity]; !ok {
-				return wire.PresetResponse{}, plugin.Refusedf(at+"/severity", "knip ranks an issue type error or warn, not %q", e.Severity)
+				return wire.PresetResponse{}, plugin.Refusedf(at[e.Key]+"/severity", "knip ranks an issue type error or warn, not %q", e.Severity)
 			}
 			if slices.Contains(offByDefault, e.Key) {
 				added = append(added, e.Key)
@@ -48,10 +56,16 @@ func (Knip) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 		}
 		rules[e.Key] = rule
 	}
+	// knip turns the two kinds of dependencies off with it, whatever their own rules and the include list say.
+	for _, kind := range []string{"devDependencies", "optionalPeerDependencies"} {
+		if rule, said := rules[kind]; said && rule != "off" && rules["dependencies"] == "off" {
+			return wire.PresetResponse{}, plugin.Refusedf(at[kind]+"/key", "knip turns %s off with dependencies, so it cannot report %s while dependencies is off", kind, kind)
+		}
+	}
 	// cycles in an include list replaces the default set, so the list then names the whole of it.
 	if slices.Contains(added, "cycles") {
 		for _, t := range issueTypes {
-			if !slices.Contains(offByDefault, t) && t != "subpaths" {
+			if !slices.Contains(offByDefault, t) && (t != "subpaths" || hasSubpaths) {
 				added = append(added, t)
 			}
 		}
@@ -83,6 +97,16 @@ func (Knip) Merge(req wire.MergeRequest) (wire.MergeResponse, error) {
 		}
 		if rank[was] > 0 && slices.Contains(project.Exclude, name) {
 			resp.Notes = append(resp.Notes, fmt.Sprintf("the project's file excludes %s, which the preset reports", name))
+		}
+	}
+	// An include list of the project's own replaces the preset's, or the default set.
+	if len(project.Include) > 0 {
+		before, after := preset.reported(), settings{Rules: preset.Rules, Include: project.Include}.reported()
+		for _, t := range issueTypes {
+			_, ruled := preset.Rules[t]
+			if ruled && before[t] && !after[t] {
+				resp.Notes = append(resp.Notes, fmt.Sprintf("the project's include list leaves out %s, which the preset reports", t))
+			}
 		}
 	}
 	return resp, nil
