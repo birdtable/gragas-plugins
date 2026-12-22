@@ -18,9 +18,10 @@ check waits for a tags field on the plan request.
 
 ## What works today
 
-Installing this plugin does not make `gragas check` use it. check does not compare a project's analyzers with its
-rules yet: when a rule binds go, it prints
-`go: no reader is held for this tool, so its rules were not checked`.
+Installing this plugin does not make `gragas check` use it. go vet takes no config file, so check compares nothing
+for it: when a rule binds go, it says
+`go rules were not checked: it takes no config file, so there is nothing to compare them with; the flags it is run with are not read`.
+A gragas up to v0.2.0 says instead that no reader is held for this tool.
 
 - `gragas plugin record --op findings` records a run of the tool.
 - The plugin has no preset. `gragas preset` refuses a rulebook whose rules bind go, since nothing writes one,
