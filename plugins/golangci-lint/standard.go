@@ -2,6 +2,8 @@ package main
 
 import (
 	_ "embed"
+	"maps"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -29,7 +31,7 @@ func standardLinters() []string {
 // staticEntries are the entries of a config read with no run: a preset is asked what it holds without the tool being
 // started. linters.default of all, none or fast names no list here: only standard does, so those give the enable list
 // alone (a choice, held by TestOtherDefaultsGiveNoList). A linter is on when the config enables it in linters.enable, or when linters.default is standard and it is
-// one of the standard five; a block under linters.settings is on too.
+// one of the standard five, and off when linters.disable names it and it has a settings block.
 func staticEntries(root *yaml.Node, f folded) []wire.Entry {
 	var out []wire.Entry
 	seen := map[string]bool{}
@@ -65,11 +67,13 @@ func staticEntries(root *yaml.Node, f folded) []wire.Entry {
 				kept = append(kept, e)
 			}
 		}
+		// A disabled linter with settings keeps its entry, off, so its rows can still be seen.
+		for _, name := range slices.Sorted(maps.Keys(off)) {
+			if slices.Contains(f.under("linters.settings"), name) {
+				kept = append(kept, wire.Entry{Key: name, On: false})
+			}
+		}
 		out = kept
-	}
-	// A settings block is its own entry, as in the run form: a linter and a block of one name are two entries.
-	for _, name := range f.under("linters.settings") {
-		out = append(out, wire.Entry{Key: name, On: true})
 	}
 	return out
 }

@@ -1,0 +1,14 @@
+{
+  "tool": "eslint",
+  "version": "10.16.0",
+  "calls": [
+    {
+      "op": "entries",
+      "config": [
+        "eslint.config.mjs"
+      ],
+      "fixtures": [],
+      "case": 100
+    }
+  ]
+}

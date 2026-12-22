@@ -4,15 +4,16 @@
 #
 # Effective config is read from `golangci-lint linters --json`, which prints
 # the linters the config enables as JSON (arch.ports.20). The tool has no
-# print of its settings, so a linter's setting by dotted key and a severity
-# rule are not entries here; the direct read of the config file was
-# rejected.
+# print of its settings, so a linter's settings block is read from the file into
+# its entry's options (options.go), and a severity
+# rule is not an entry here; the direct read of the config file was
+# rejected for the list of linters.
 #
 # The run prints SARIF alone on stdout: the text printer goes to /dev/null and
 # the statistics are off, so stdout holds one document.
 format: 3
 tool: golangci-lint
-version: 3.0.0
+version: 3.1.0
 tool_versions: ">=2.15.0 <3.0.0"
 targets: [source]
 extends: false
@@ -35,6 +36,11 @@ run:
     - -c
     - "{config}"
     - --show-stats=false
+    # A report keeps 50 findings of a linter, 3 alike and one a line unless told otherwise, and a flag wins over the
+    # config's key.
+    - --max-issues-per-linter=0
+    - --max-same-issues=0
+    - --uniq-by-line=false
     - --output.text.path
     - /dev/null
     - --output.sarif.path

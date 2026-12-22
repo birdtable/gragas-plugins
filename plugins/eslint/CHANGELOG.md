@@ -1,0 +1,23 @@
+# Changelog of the eslint plugin
+
+## 3.1.0
+
+Since 3.0.0.
+
+**Added**
+
+- The preset registers three more plugins: `vitest` (`@vitest/eslint-plugin` 1.6.28), `check-file`
+  (`eslint-plugin-check-file` 3.3.2) and `i18next` (`eslint-plugin-i18next` 6.1.5), and the install line names them.
+  3.0.0 refused a rule of any of the three.
+- `vitest/unbound-method` needs types, so it is written for TypeScript files with `projectService`.
+
+**Changed**
+
+- The install line also names `@typescript-eslint/scope-manager` and `@typescript-eslint/utils` at 8.74.0, so the
+  tree holds the one version of typescript-eslint the line pins, and not a newer one the three new packages would take.
+- The install line takes `@vitest/eslint-plugin`, which needs Node 22 or later.
+- A binding's `value` that is a string or a number is written as the rule's one option. 3.0.0 refused every value.
+- A config read gives the option of `@typescript-eslint/return-await` as the entry's `value`, not as `options`.
+- Rank orders one pair of values: for `@typescript-eslint/return-await`, `in-try-catch` is tighter than
+  `error-handling-correctness-only`. There is no order for any other value or rule. 3.0.0 ordered 0, 1 and 2, which says
+  nothing about an option.

@@ -1,5 +1,48 @@
 # Changelog of the golangci-lint plugin
 
+## 3.1.0
+
+Since 3.0.0. It mends what let a project switch a rule of the rulebook off: in 3.0.0 a list the project wrote replaced
+the preset's whole.
+
+**Added**
+
+- `linters.enable`, depguard's `deny` and forbidigo's `forbid` of `project.json` are joined with the preset's. What
+  would take an entry of the preset's lists out, or contradict one, is refused by name.
+
+**Changed**
+
+- `entries` answers one entry for each linter, with its settings block in `options`, for a config read with a run or
+  with none. A linter and its block were two entries of one key in a config read with no run.
+- `linters.exclusions.rules` and `linters.exclusions.paths` are entries. The merge refuses an exclusion that covers
+  every path of a linter of the rulebook, and another value for a setting the rulebook holds, a
+  `linters.disable` that is no list and a `linters.fast-only`.
+- The merge refuses `issues.new`, each `issues.new-from-*`, `run.tests` false, a disable of a standard linter the
+  rulebook leaves on, and `linters.default` `none` or `fast`, unless the rulebook's file says the same.
+  What the rulebook's file sets under `issues` or `linters.exclusions`, such as a report cap or `generated`, is not
+  the project's to change.
+- A run reports every finding: it passes `--max-issues-per-linter=0`, `--max-same-issues=0` and
+  `--uniq-by-line=false`, where the tool's defaults keep 50 findings of a linter, 3 alike and one a line.
+- The placed file sets `issues.max-issues-per-linter` and `issues.max-same-issues` to 0 and `issues.uniq-by-line` to
+  false, so a run of that file outside gragas shows every finding too.
+- The placed file sets `run.relative-path-mode` to `gomod`, so a path in it is read from the module's root. A
+  `project.json` that sets another mode is refused.
+
+**Severity**
+
+- The placed file always sets `severity.default` to `error`. golangci-lint refuses a file with `severity.rules` and no
+  default, so it refuses the file 3.0.0 writes once a rule is a warning. A linter that sets a level of its own, as
+  `revive` does, is reported at `error` where the rulebook binds it as one.
+- The merge refuses another `severity.default` in `project.json`, a `severity` that is no mapping, and a severity row
+  that names no linter or one the rulebook has on, unless the rulebook's file holds that row.
+
+**Known limit**
+
+- One answer covers all the folders of a read, so the whole answer is "did not run" where one named file is not
+  `.go`, or one folder has type errors alone.
+
+The golangci-lint versions it serves are unchanged: `>=2.15.0 <3.0.0`.
+
 ## 3.0.0
 
 Since 2.0.0.

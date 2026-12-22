@@ -75,6 +75,7 @@ preset:
   placement:
     shape: object
     each: /rules
+    value: /1
     options: /1
     severity: /0
   wiring:
@@ -99,12 +100,15 @@ preset:
       - eslint-plugin-react-hooks@7.1.1
       - eslint-plugin-react-you-might-not-need-an-effect@1.4.0
       - eslint-plugin-zod@5.4.0
+      - "@vitest/eslint-plugin@1.6.28"
+      - eslint-plugin-check-file@3.3.2
+      - eslint-plugin-i18next@6.1.5
+      - "@typescript-eslint/scope-manager@8.74.0"
+      - "@typescript-eslint/utils@8.74.0"
 resolve_from: node_modules
 paths:
   - ecosystem: node
     package: eslint
     bin: eslint
-# A rule's value is the severity ESLint prints: 0 is off, 1 warns and 2 errors, each tighter than the last.
-values:
-  off_values: [0]
-  order: [1, 2]
+# A rule's value is its one option, a string or a number, written and read at /1. The adapter names no scale of values
+# (the SDK's keys take no scoped name): the one order, return-await's, is Rank in setting.go.
