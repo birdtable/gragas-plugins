@@ -49,6 +49,14 @@ func TestNothingToPlaceNothingToExtend(t *testing.T) {
 	}
 }
 
+// TestTheConfigLoadsCode holds config_loads_code to true: the tools/go.mod the plugin hands to go names the module
+// that is built and run as the vet tool.
+func TestTheConfigLoadsCode(t *testing.T) {
+	if v := manifest(t)["config_loads_code"]; v != true {
+		t.Errorf("manifest.json config_loads_code is %v, want true", v)
+	}
+}
+
 // TestNoSuppressionComment holds that go vet has none: no waive in the manifest, so gragas waive prints no comment.
 func TestNoSuppressionComment(t *testing.T) {
 	m := manifest(t)
@@ -69,5 +77,13 @@ func TestToolVersionsAreTheGuards(t *testing.T) {
 	}
 	if g := programs[0].(map[string]any); g["id"] != m["tool"] || g["versions"] != toolVersions {
 		t.Errorf("the grant %v is not the tool %v at %s", g, m["tool"], toolVersions)
+	}
+}
+
+// TestTheFileThatNamesTheBuildIsACodeConfig holds code_configs to go.mod: the field takes a file's name alone, and the
+// tools/go.mod the plugin hands to go names the module that is built and run.
+func TestTheFileThatNamesTheBuildIsACodeConfig(t *testing.T) {
+	if v := manifest(t)["code_configs"]; !reflect.DeepEqual(v, []any{"go.mod"}) {
+		t.Errorf("manifest.json code_configs is %v, want [go.mod]", v)
 	}
 }

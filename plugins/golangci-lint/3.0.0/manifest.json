@@ -20,6 +20,8 @@
   "delivery": "place",
   "extends": false,
   "warning": true,
+  "config_loads_code": false,
+  "code_configs": [],
   "preset": {
     "path": "golangci.json",
     "inputs": [],
@@ -69,5 +71,5 @@
   "waive": {
     "comment": "//nolint:{entry} // gragas waiver {waiver}"
   },
-  "wasm": "sha256:8e3ba7e8b3e4996990a26f0177dde678ec5398995e661f6249b5e80068e0f917"
+  "wasm": "sha256:bce2489256b9b84fb18fe0eb49bd4be1b9bebaee02fe6ed8581cfedae53d64f3"
 }
