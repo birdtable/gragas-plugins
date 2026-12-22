@@ -6,6 +6,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -116,4 +117,52 @@ func TestCases(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Every recorded case is replayed here as `gragas plugin test` replays it: TestCases builds only some of them, and a
+// change of an answer in another one is otherwise seen first by the hosted run.
+func TestRecordedCases(t *testing.T) {
+	dirs, err := os.ReadDir(filepath.Join(bundle, "testdata", "cases"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range dirs {
+		t.Run(d.Name(), func(t *testing.T) {
+			dir := filepath.Join(bundle, "testdata", "cases", d.Name())
+			req, err := os.ReadFile(filepath.Join(dir, "request.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved, err := os.ReadFile(filepath.Join(dir, "response.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out bytes.Buffer
+			if code := plugin.ServeIO(bytes.NewReader(req), &out, newTest(t)); code != 0 {
+				t.Fatalf("ServeIO %d", code)
+			}
+			if got, want := canonical(t, out.Bytes()), canonical(t, saved); got != want {
+				g, w := strings.Split(got, "\n"), strings.Split(want, "\n")
+				i := 0
+				for i < len(g)-1 && i < len(w)-1 && g[i] == w[i] {
+					i++
+				}
+				t.Errorf("the answer differs at line %d:\n%s\nwant\n%s", i+1,
+					strings.Join(g[max(i-6, 0):min(i+12, len(g))], "\n"), strings.Join(w[max(i-6, 0):min(i+12, len(w))], "\n"))
+			}
+		})
+	}
+}
+
+func canonical(t *testing.T, doc []byte) string {
+	t.Helper()
+	var v any
+	if err := json.Unmarshal(doc, &v); err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.MarshalIndent(v, "", " ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
