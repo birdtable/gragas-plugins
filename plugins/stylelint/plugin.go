@@ -119,6 +119,7 @@ func (Stylelint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 type printed struct {
 	Rules           map[string]json.RawMessage `json:"rules"`
 	DefaultSeverity string                     `json:"defaultSeverity"`
+	Directives      json.RawMessage            `json:"reportDescriptionlessDisables"`
 }
 
 // Entries is one entry for each rule the printed config names: off where it is null, and otherwise its primary option
@@ -148,6 +149,17 @@ func (Stylelint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) 
 	}
 	for _, key := range slices.Sorted(maps.Keys(doc.Rules)) {
 		e, err := entry(key, doc.Rules[key], doc.DefaultSeverity)
+		if err != nil {
+			return wire.EntriesResponse{}, err
+		}
+		parts, err := split(e)
+		if err != nil {
+			return wire.EntriesResponse{}, err
+		}
+		out.Entries = append(out.Entries, parts...)
+	}
+	if len(doc.Directives) > 0 {
+		e, err := directiveEntry(doc.Directives, doc.DefaultSeverity)
 		if err != nil {
 			return wire.EntriesResponse{}, err
 		}
@@ -251,7 +263,9 @@ func (Stylelint) Findings(req wire.FindingsRequest) (wire.FindingsResponse, erro
 			if w.Severity == "warning" {
 				severity = wire.SeverityWarning
 			}
-			out = append(out, wire.Finding{Key: w.Rule, Message: w.Text, Path: p, Line: w.Line, Column: w.Column, Severity: severity})
+			for _, key := range keys(w.Rule, w.Text) {
+				out = append(out, wire.Finding{Key: key, Message: w.Text, Path: p, Line: w.Line, Column: w.Column, Severity: severity})
+			}
 		}
 	}
 	for _, f := range req.Fixtures {
@@ -269,6 +283,10 @@ func (Stylelint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 		return wire.PresetResponse{}, plugin.Refusedf("/body/mark", "the mark is one line")
 	}
 	rules := map[string]any{}
+	config := map[string]any{"rules": rules}
+	shared := map[string][]part{}
+	plain := map[string]bool{}
+	seen := map[string]bool{}
 	for i, e := range req.Entries {
 		at := fmt.Sprintf("/entries/%d", i)
 		if err := source(e.Target); err != nil {
@@ -277,9 +295,30 @@ func (Stylelint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 		if strings.Contains(e.Key, "/") {
 			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "the rule %q is a Stylelint plugin's, and the preset loads none", e.Key)
 		}
-		if _, twice := rules[e.Key]; twice {
+		if seen[e.Key] {
 			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "the rule %q is set twice", e.Key)
 		}
+		seen[e.Key] = true
+		if e.Key == directives {
+			setting, err := writeDirectives(i, e)
+			if err != nil {
+				return wire.PresetResponse{}, err
+			}
+			config[directives] = setting
+			continue
+		}
+		if rule, _, ok := splitPart(e.Key); ok {
+			p, err := readPart(i, e)
+			if err != nil {
+				return wire.PresetResponse{}, err
+			}
+			shared[rule] = append(shared[rule], p)
+			continue
+		}
+		if strings.Contains(e.Key, ":") {
+			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "%q takes no name: the rules set one part at a time are %v", e.Key, slices.Sorted(maps.Keys(sharedRules)))
+		}
+		plain[e.Key] = true
 		if e.Off {
 			rules[e.Key] = nil
 			continue
@@ -313,7 +352,17 @@ func (Stylelint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 			rules[e.Key] = []any{value, secondary}
 		}
 	}
-	body, err := json.MarshalIndent(map[string]any{"rules": rules}, "", "  ")
+	settings, notes, err := writeShared(shared)
+	if err != nil {
+		return wire.PresetResponse{}, err
+	}
+	for _, rule := range slices.Sorted(maps.Keys(settings)) {
+		if plain[rule] {
+			return wire.PresetResponse{}, plugin.Refusedf("/entries", "%s is set whole and by named parts, and one setting cannot be both", rule)
+		}
+		rules[rule] = settings[rule]
+	}
+	body, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
 		return wire.PresetResponse{}, plugin.Refusedf("/entries", "an entry's value is no JSON: %v", err)
 	}
@@ -321,7 +370,7 @@ func (Stylelint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	if req.Mark != "" {
 		head = "// " + req.Mark + "\n"
 	}
-	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: head + "export default " + string(body) + ";\n"}}}, nil
+	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: head + "export default " + string(body) + ";\n"}}, Notes: notes}, nil
 }
 
 func notRun(why string) wire.FindingsResponse {

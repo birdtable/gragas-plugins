@@ -22,15 +22,18 @@ func answered(t *testing.T, name string) string {
 // TestAnswers holds the answer of each case by what it must and must not say.
 func TestAnswers(t *testing.T) {
 	for name, want := range map[string][]string{
-		"1-plan":      {`"--print-config","{scratch}/gragas-probe.css"`, `"level":"isolated"`},
-		"2-plan":      {`"--output-file","{scratch}/gragas-report.json","{scratch}/a.css"`, `"collect":["gragas-report.json"]`},
-		"3-plan":      {`no config to run with`},
-		"11-entries":  {`"key":"block-no-empty","on":false`, `"key":"color-no-hex","on":true,"severity":"error","value":true`, `"severity":"warning","value":{"outline":["none"]},"options":{"message":"m"}`},
-		"12-entries":  {`did not print the config: exit 78: bad config`},
-		"21-findings": {`"ran":true`, `"key":"color-no-hex"`, `"path":"a.css"`, `"line":2`},
-		"22-findings": {`"ran":true,"findings":[]`},
-		"23-findings": {`"ran":false`, `bad config`},
-		"31-preset":   {`\"block-no-empty\": null`, `\"severity\": \"warning\"`, `export default`},
+		"1-plan":               {`"--print-config","{scratch}/gragas-probe.css"`, `"level":"isolated"`},
+		"2-plan":               {`"--output-file","{scratch}/gragas-report.json","{scratch}/a.css"`, `"collect":["gragas-report.json"]`},
+		"3-plan":               {`no config to run with`},
+		"11-entries":           {`"key":"declaration-property-value-allowed-list:stacking","on":true,"severity":"warning","value":{"z-index":["1"]}}`, `"key":"declaration-property-value-disallowed-list:named-color","on":true,"severity":"error","value":{"/color$/":["red"]}}`, `"key":"declaration-property-value-disallowed-list:negative"`, `"key":"reportDescriptionlessDisables","on":true,"severity":"error"}`},
+		"24-findings":          {`"key":"declaration-property-value-disallowed-list:negative"`, `"key":"declaration-property-value-disallowed-list:named-color"`, `"key":"reportDescriptionlessDisables"`},
+		"13-entries":           {`"key":"block-no-empty","on":false`, `"key":"color-no-hex","on":true,"severity":"error","value":true`, `"severity":"warning","value":{"outline":["none"]},"options":{"message":"m"}`},
+		"12-entries":           {`did not print the config: exit 78: bad config`},
+		"21-findings":          {`"ran":true`, `"key":"color-no-hex"`, `"path":"a.css"`, `"line":2`},
+		"22-findings":          {`"ran":true,"findings":[]`},
+		"23-findings":          {`"ran":false`, `bad config`},
+		"32-preset-two-values": {`with two values`, `"path":"/entries/1/value"`},
+		"31-preset":            {`[r.1/named-color: /color$/; r.1/negative: margin]`, `\"block-no-empty\": null`, `\"severity\": \"warning\"`, `export default`},
 	} {
 		got := answered(t, name)
 		for _, w := range want {
@@ -83,13 +86,86 @@ func TestRefusals(t *testing.T) {
 		}
 	}
 	for name, e := range map[string]wire.PresetEntry{
-		"a plugin's rule": {Key: "scss/x", Target: "source"},
-		"info":            {Key: "a", Target: "source", Severity: wire.SeverityInfo},
-		"a null value":    {Key: "a", Target: "source", Value: wire.Value("null")},
-		"a list":          {Key: "a", Target: "source", Options: wire.Value("[1]")},
+		"a plugin's rule":                  {Key: "scss/x", Target: "source"},
+		"info":                             {Key: "a", Target: "source", Severity: wire.SeverityInfo},
+		"a null value":                     {Key: "a", Target: "source", Value: wire.Value("null")},
+		"a list":                           {Key: "a", Target: "source", Options: wire.Value("[1]")},
+		"a name on a rule that takes none": {Key: "color-no-hex:x", Target: "source", Rules: []string{"r.1"}},
+		"a part of no rule":                {Key: disallowed + ":a", Target: "source", Value: wire.Value(`{"margin":["x"]}`)},
+		"a part with options":              {Key: disallowed + ":a", Target: "source", Rules: []string{"r.1"}, Value: wire.Value(`{"margin":["x"]}`), Options: wire.Value(`{"message":"m"}`)},
+		"a part that is no object":         {Key: disallowed + ":a", Target: "source", Rules: []string{"r.1"}, Value: wire.Value(`["x"]`)},
+		"a part with no name":              {Key: disallowed + ":", Target: "source", Rules: []string{"r.1"}, Value: wire.Value(`{"margin":["x"]}`)},
+		"a directive entry with a value":   {Key: directives, Target: "source", Value: wire.Value("true")},
 	} {
 		if _, err := (Stylelint{}).Preset(wire.PresetRequest{Entries: []wire.PresetEntry{e}}); err == nil {
 			t.Errorf("%s is written", name)
+		}
+	}
+}
+
+const disallowed = "declaration-property-value-disallowed-list"
+
+// TestParts holds how the named parts of one setting become it, and which of them are refused together.
+func TestParts(t *testing.T) {
+	part := func(name, value string, severity wire.Severity) wire.PresetEntry {
+		return wire.PresetEntry{Key: disallowed + ":" + name, Target: "source", Severity: severity, Rules: []string{"r." + name}, Value: wire.Value(value)}
+	}
+	off := part("gone", `{"top":["0"]}`, "")
+	off.Off = true
+	trial := part("new", `{"left":["0"]}`, "")
+	trial.Trial = true
+	preset := func(entries ...wire.PresetEntry) (wire.PresetResponse, error) {
+		return Stylelint{}.Preset(wire.PresetRequest{Entries: entries})
+	}
+
+	got, err := preset(part("a", `{"margin":["x"]}`, ""), part("b", `{"margin":["x"],"color":"red"}`, ""), off, trial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := got.Files[0].Text
+	for _, want := range []string{`[r.a/a: margin; r.b/b: color, margin]`, `"severity": "error"`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no %s in %s", want, text)
+		}
+	}
+	if strings.Contains(text, "top") || strings.Contains(text, "left") || len(got.Notes) != 2 {
+		t.Errorf("a part that is off or on trial is written, or has no note: %v\n%s", got.Notes, text)
+	}
+	if got, err = preset(trial); err != nil || !strings.Contains(got.Files[0].Text, `"severity": "warning"`) {
+		t.Errorf("a part on trial alone: %v, %v", got.Files, err)
+	}
+	if got, err = preset(off); err != nil || !strings.Contains(got.Files[0].Text, `"`+disallowed+`": null`) {
+		t.Errorf("a part that is off alone: %v, %v", got.Files, err)
+	}
+
+	whole := wire.PresetEntry{Key: disallowed, Target: "source", Value: wire.Value(`{"top":["0"]}`)}
+	for want, entries := range map[string][]wire.PresetEntry{
+		`state "margin" with two values`: {part("a", `{"margin":["x"]}`, ""), part("b", `{"margin":["y"]}`, "")},
+		"state two severities":           {part("a", `{"margin":["x"]}`, ""), part("b", `{"color":["y"]}`, wire.SeverityWarning)},
+		"cannot be both":                 {part("a", `{"margin":["x"]}`, ""), whole},
+		"is set twice":                   {part("a", `{"margin":["x"]}`, ""), part("a", `{"color":["y"]}`, "")},
+	} {
+		if _, err := preset(entries...); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("want %q, got %v", want, err)
+		}
+	}
+}
+
+// TestShared holds what a read and a report answer where the mark does not cover everything.
+func TestShared(t *testing.T) {
+	value := `{"margin":["x"],"top":["0"]}`
+	printed := `{"rules":{"` + disallowed + `":[` + value + `,{"message":"Disallowed \"%s: %s\" [r.1/a: margin]","severity":"error"}]}}`
+	got, err := Stylelint{}.Entries(wire.EntriesRequest{Gathered: gathered(conf(".stylelintrc.json", rc), ran(0, printed, "", "")), Target: "source"})
+	if err != nil || len(got.Entries) != 2 || got.Entries[0].Key != disallowed+":a" || got.Entries[1].Key != disallowed || string(got.Entries[1].Value) != `{"top":["0"]}` {
+		t.Errorf("a property no name lists stays under the rule: %+v, %v", got.Entries, err)
+	}
+	for text, want := range map[string]string{
+		`Disallowed "margin: x" [r.1/a: margin] (x-list)`:  disallowed + ":a",
+		`Disallowed "top: 0" [r.1/a: margin] (x-list)`:     disallowed,
+		`Disallowed value "0" for property "top" (x-list)`: disallowed,
+	} {
+		if k := keys(disallowed, text); len(k) != 1 || k[0] != want {
+			t.Errorf("%s belongs to %v, want %s", text, k, want)
 		}
 	}
 }

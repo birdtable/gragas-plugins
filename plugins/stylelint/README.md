@@ -10,6 +10,22 @@ The plugin for [Stylelint](https://stylelint.io) 18, from 18.2.0.
 
 A Stylelint config may be JavaScript, so the manifest says `config_loads_code`.
 
+## One setting, several rules of a book
+
+`declaration-property-value-disallowed-list` and `declaration-property-value-allowed-list` are each one object of
+properties and their values. An entry with a key `<rule>:<name>` owns a part of it: its `value` is that object with its
+own properties, and it names its rule ids.
+
+- The preset merges the parts into the one setting and writes the setting's `message`, which lists each name, its rule
+  ids and its properties. A finding carries that message and goes to the names that list its property.
+- A read gives the named entries back from the message. A property that no name lists stays under the rule's own key.
+- One property stated with two values is refused, naming both entries, and so are parts with two severities, a part
+  beside the rule set whole, and a part with options.
+- A part that is off is left out, and so is a part on trial beside an enforced one, each with a note.
+- A waiver comment disables the whole Stylelint rule, so it takes the rule's name, without the part's.
+
+`reportDescriptionlessDisables` is an entry too: it has no value, and reports a disable comment with no description.
+
 ## Not covered
 
 - `overrides` are read as they apply to the `.css` probe alone.
