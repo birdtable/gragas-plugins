@@ -11,8 +11,7 @@
       },
       {
         "key": "anonymous-definition",
-        "on": true,
-        "severity": "error",
+        "on": false,
         "value": {
           "ignore": []
         }
@@ -53,8 +52,7 @@
       },
       {
         "key": "concurrency-limits",
-        "on": true,
-        "severity": "error",
+        "on": false,
         "value": {
           "ignore": []
         }
@@ -93,8 +91,7 @@
       },
       {
         "key": "forbidden-uses",
-        "on": true,
-        "severity": "error",
+        "on": false,
         "value": {
           "ignore": []
         }
@@ -125,8 +122,7 @@
       },
       {
         "key": "impostor-commit",
-        "on": true,
-        "severity": "error",
+        "on": false,
         "value": {
           "ignore": []
         }
@@ -149,8 +145,7 @@
       },
       {
         "key": "known-vulnerable-actions",
-        "on": true,
-        "severity": "error",
+        "on": false,
         "value": {
           "ignore": []
         }
@@ -181,8 +176,7 @@
       },
       {
         "key": "ref-confusion",
-        "on": true,
-        "severity": "error",
+        "on": false,
         "value": {
           "ignore": []
         }
@@ -205,16 +199,14 @@
       },
       {
         "key": "secrets-outside-env",
-        "on": true,
-        "severity": "error",
+        "on": false,
         "value": {
           "ignore": []
         }
       },
       {
         "key": "self-hosted-runner",
-        "on": true,
-        "severity": "error",
+        "on": false,
         "value": {
           "ignore": []
         }
@@ -229,8 +221,7 @@
       },
       {
         "key": "stale-action-refs",
-        "on": true,
-        "severity": "error",
+        "on": false,
         "value": {
           "ignore": []
         }
@@ -261,8 +252,7 @@
       },
       {
         "key": "undocumented-permissions",
-        "on": true,
-        "severity": "error",
+        "on": false,
         "value": {
           "ignore": []
         }
