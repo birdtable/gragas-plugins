@@ -19,7 +19,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "2.0.0"
+const bundle = "3.0.0"
 
 var update = flag.Bool("update", false, "write each case's response.json from the plugin's answer; a person reads the diff")
 
@@ -226,6 +226,20 @@ func TestAPresetRuleWithNoFromIsRefused(t *testing.T) {
 	}
 }
 
+// manifest is the manifest.json of the bundle, read as JSON.
+func manifest(t *testing.T) map[string]any {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatalf("manifest.json is not JSON: %v", err)
+	}
+	return m
+}
+
 // TestToolVersionsAgree holds the range in main.go to the adapter's and the manifest's.
 func TestToolVersionsAgree(t *testing.T) {
 	var a struct {
@@ -234,23 +248,45 @@ func TestToolVersionsAgree(t *testing.T) {
 	if err := yaml.Unmarshal(adapter, &a); err != nil {
 		t.Fatal(err)
 	}
-	man, err := os.ReadFile(filepath.Join(bundle, "plugin.yaml"))
-	if err != nil {
-		t.Fatal(err)
+	m := manifest(t)
+	programs, _ := m["programs"].([]any)
+	if len(programs) != 1 {
+		t.Fatalf("manifest.json grants %d programs, want the one dependency-cruiser", len(programs))
 	}
-	var m struct {
-		ToolVersions string `yaml:"tool_versions"`
-		Programs     []struct {
-			Versions string `yaml:"versions"`
-		} `yaml:"programs"`
-	}
-	if err := yaml.Unmarshal(man, &m); err != nil {
-		t.Fatal(err)
-	}
-	for what, v := range map[string]string{"adapter.yaml": a.ToolVersions, "plugin.yaml": m.ToolVersions, "plugin.yaml's program": m.Programs[0].Versions} {
+	grant, _ := programs[0].(map[string]any)
+	for what, v := range map[string]any{"adapter.yaml": a.ToolVersions, "manifest.json": m["tool_versions"], "manifest.json's program": grant["versions"]} {
 		if v != toolVersions {
 			t.Errorf("%s names %q, main.go %q", what, v, toolVersions)
 		}
+	}
+}
+
+// TestManifestAnswers holds what the manifest answers for dependency-cruiser: it extends the installed package's
+// preset, says where the installed build and its version are, and installs the one package at one exact release.
+// Risk: a bundle whose wiring names another file, leaving the project's config extending nothing.
+func TestManifestAnswers(t *testing.T) {
+	m := manifest(t)
+	if m["contract"] != float64(3) || m["kind"] != "tool" || m["name"] != "dependency-cruiser" || m["version"] != "3.0.0" {
+		t.Errorf("manifest.json is not dependency-cruiser 3.0.0 of contract 3: %v %v %v %v", m["contract"], m["kind"], m["name"], m["version"])
+	}
+	if m["delivery"] != "extend" || m["extends"] != true {
+		t.Errorf("dependency-cruiser extends the installed build: delivery %v, extends %v", m["delivery"], m["extends"])
+	}
+	if _, placed := m["place"]; placed {
+		t.Errorf("dependency-cruiser places nothing, and manifest.json holds place")
+	}
+	wiring, _ := m["wiring"].(map[string]any)
+	wantImport := map[string]any{"at": "/extends", "form": "list", "target": "{build}/presets/dependency-cruiser/.dependency-cruiser.json"}
+	if !reflect.DeepEqual(wiring["import"], wantImport) {
+		t.Errorf("the import is %v, want %v", wiring["import"], wantImport)
+	}
+	wantInstall := []any{"npm", "install", "--save-dev", "--save-exact", "dependency-cruiser@18.9.0"}
+	if !reflect.DeepEqual(wiring["install"], wantInstall) {
+		t.Errorf("the install line is %v, want %v", wiring["install"], wantInstall)
+	}
+	wantLocate := map[string]any{"manifest": "package.json", "name": "/name", "version": "/version"}
+	if !reflect.DeepEqual(m["locate"], wantLocate) {
+		t.Errorf("the locator is %v, want %v", m["locate"], wantLocate)
 	}
 }
 
@@ -261,13 +297,8 @@ func TestManifestDigest(t *testing.T) {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(wasm)
-	want := "wasm: sha256:" + hex.EncodeToString(sum[:])
-	man, err := os.ReadFile(filepath.Join(bundle, "plugin.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(man), "\n"+want+"\n") {
-		t.Fatalf("plugin.yaml does not carry %q: rebuild plugin.wasm (see plugins/README.md) and write its digest", want)
+	if got, want := manifest(t)["wasm"], "sha256:"+hex.EncodeToString(sum[:]); got != want {
+		t.Fatalf("manifest.json carries wasm %v, want %q: rebuild plugin.wasm (see plugins/README.md) and write its digest", got, want)
 	}
 }
 

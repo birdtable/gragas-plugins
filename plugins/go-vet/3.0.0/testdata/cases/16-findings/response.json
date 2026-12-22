@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "the analyzer vetlint failed on example.test/p: {\"error\": \"boom\"}",
+    "findings": []
+  }
+}

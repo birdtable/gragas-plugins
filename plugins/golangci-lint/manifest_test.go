@@ -15,18 +15,18 @@ import (
 // bundle is the version of the bundle this source builds, plugins/golangci-lint/<bundle>/: the newest folder. A
 // released folder never changes (gate/ledger.sh), so a change to the plugin is the next version's folder, and the
 // tests of the module read that one.
-const bundle = "2.0.0"
+const bundle = "3.0.0"
 
 // TestTheAdapterAndTheManifestAreTheBundlesVersion: the adapter the plugin embeds and the manifest beside the .wasm both
 // say the version of the folder. Risk: a folder whose plugin calls itself another version.
 func TestTheAdapterAndTheManifestAreTheBundlesVersion(t *testing.T) {
-	for _, f := range []string{"adapter.yaml", filepath.Join(bundle, "plugin.yaml")} {
+	for _, f := range []string{"adapter.yaml", filepath.Join(bundle, "manifest.json")} {
 		data, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
 		}
 		var m struct {
-			Version string `yaml:"version"`
+			Version string `yaml:"version" json:"version"`
 		}
 		if err := yaml.Unmarshal(data, &m); err != nil {
 			t.Fatal(err)
@@ -37,35 +37,40 @@ func TestTheAdapterAndTheManifestAreTheBundlesVersion(t *testing.T) {
 	}
 }
 
-// TestManifestIsTheSchemasShape holds plugin.yaml to the manifest schema's own top level: every required key is there
+// TestManifestIsTheSchemasShape holds manifest.json to the manifest schema's tool shape: every required key is there
 // and no other key is (the schema is strict). The full check of the file is `gragas plugin test`'s.
 func TestManifestIsTheSchemasShape(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join(bundle, "plugin.yaml"))
+	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var m map[string]any
-	if err := yaml.Unmarshal(data, &m); err != nil {
+	if err := json.Unmarshal(data, &m); err != nil {
 		t.Fatal(err)
 	}
-	var schema struct {
-		Required   []string       `json:"required"`
-		Properties map[string]any `json:"properties"`
+	var doc struct {
+		Defs struct {
+			Tool struct {
+				Required   []string       `json:"required"`
+				Properties map[string]any `json:"properties"`
+			} `json:"tool"`
+		} `json:"$defs"`
 	}
-	if err := json.Unmarshal(contract.Manifest(), &schema); err != nil {
+	if err := json.Unmarshal(contract.Manifest(), &doc); err != nil {
 		t.Fatal(err)
 	}
+	schema := doc.Defs.Tool
 	for _, k := range schema.Required {
 		if _, ok := m[k]; !ok {
-			t.Errorf("plugin.yaml has no %s", k)
+			t.Errorf("manifest.json has no %s", k)
 		}
 	}
 	for k := range m {
 		if _, ok := schema.Properties[k]; !ok {
-			t.Errorf("plugin.yaml has the key %s, which the manifest schema does not know", k)
+			t.Errorf("manifest.json has the key %s, which the manifest schema does not know", k)
 		}
 	}
-	if m["tool"] != "golangci-lint" || !slices.Equal(toStrings(m["provides"]), []string{"plan", "entries", "findings", "rank", "preset"}) {
+	if m["tool"] != "golangci-lint" || !slices.Equal(toStrings(m["provides"]), []string{"plan", "entries", "findings", "rank", "preset", "merge"}) {
 		t.Errorf("tool or provides: %v %v", m["tool"], m["provides"])
 	}
 }

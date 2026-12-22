@@ -53,9 +53,14 @@ which is the install and extends change's, not this preset's.
 
 ## Plugins the preset can register
 
-Only a package with a row in `plugins/installs.yaml` that the manifest's install line names. Today that is
-`typescript-eslint` (the `@typescript-eslint` prefix). A rule of another plugin is refused, naming the rule, rather than
-written without its registration.
+Only a package with a row in `plugins/installs.yaml` that the manifest's install line names. Today (3.0.0) that is
+`typescript-eslint` (the `@typescript-eslint` prefix) and the plugins of the prefixes `@eslint-community/eslint-comments`,
+`@tanstack/query`, `import-x`, `jsx-a11y-x`, `react`, `react-hooks`, `react-you-might-not-need-an-effect` and `zod`. A rule
+of another plugin is refused, naming the rule, rather than written without its registration.
+
+The install is one `npm install` with `--legacy-peer-deps`: `eslint-plugin-react` 7.37.5 declares no eslint 10 (its peer
+range stops at `^9.7`), and npm takes the flag for the whole install. The waiver comes out when the react rules move to a
+plugin that declares eslint 10.
 
 ## The test that runs ESLint
 
@@ -65,3 +70,6 @@ hoisting, `packageManager` pinned, lockfile frozen), takes the preset that case 
 holds that file to the plugin's own answer), and runs ESLint with `--max-warnings 0`: the good JavaScript and TypeScript
 files pass, the bad ones fail with the plugin's rule, and the same project without the preset's registration fails
 because the plugin is not found. It needs `corepack` and `node` on the PATH and the npm registry.
+
+The ESLint plugin wraps the SDK's plan: the config round runs `--print-config` on the plugin's own `probe.js` at the
+sandboxed level, since an ESLint config is code.

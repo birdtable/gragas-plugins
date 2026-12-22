@@ -25,12 +25,15 @@ permissions:
 jobs:
   ci:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
-    uses: birdtable/ci/.github/workflows/go-lib.yml@377ede2829b010987cf331dc7c4fa18b5e8605d9 # main
+    uses: birdtable/ci/.github/workflows/go-lib.yml@a344586c0af2a70d58b5697182822d4813c18362 # main
     with:
-      modules: '["gate/hooks", "gate/installs", "gate/taskfile", "gate/workflows", "plugins/ast-grep", "plugins/conftest", "plugins/dependency-cruiser", "plugins/eslint", "plugins/gitleaks", "plugins/golangci-lint", "plugins/tsc"]'
+      # The modules are those go.work uses: no list here to keep equal to it (birdtable/ci go-lib modules-from).
+      modules-from: go.work
       prepare: gate/ci-prepare.sh
       # The gate's tests read the history: the secrets range and the ledger.
       fetch-depth: 0
+      # The leak scan's rules are this repository's own, read at the base: a pull request cannot loosen them.
+      secrets-config: gate/leaks-plugins.toml
       # A pull request runs Linux and Windows, and macOS when it is labelled ci:os. A push runs nothing.
       os-pr: '["ubuntu-latest", "windows-latest"]'
       macos: label
@@ -45,7 +48,7 @@ jobs:
     timeout-minutes: 5
     steps:
       # A commit of birdtable/ci's main, which Dependabot moves on.
-      - uses: birdtable/ci/actions/verdict@377ede2829b010987cf331dc7c4fa18b5e8605d9 # main
+      - uses: birdtable/ci/actions/verdict@a344586c0af2a70d58b5697182822d4813c18362 # main
         with:
           needs: ${{ toJSON(needs) }}
           # True exactly where the call is meant to skip: a builder's pull request without ci:full and a draft drain. There a

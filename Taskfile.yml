@@ -20,11 +20,18 @@ vars:
     sh: sh gate/read-pins.sh GITLEAKS_PIN
   GRAGAS_PIN:
     sh: sh gate/read-pins.sh GRAGAS_PIN
+  HATCH_PIN:
+    sh: sh gate/read-pins.sh HATCH_PIN
   TASK_PIN:
     sh: sh gate/read-pins.sh TASK_PIN
   # Every member's Go command is made here: GO for go itself, GO_RUN for a pinned tool.
   GO: env GOTOOLCHAIN={{.GO_PIN}} go
   GO_RUN: env GOTOOLCHAIN={{.GO_PIN}} GOFLAGS=-mod=mod GOWORK=off GOPRIVATE=github.com/birdtable go run
+  # The pinned hatch, as the leak members run it. TOOLS_FETCH is how a member fetches a release program: hatch tools
+  # reads this repository's tools.yaml rows, holds the archive and the program to their sha256 pins before it opens or
+  # places either, and leaves one already in .tools/bin at its sum.
+  HATCH: '{{.GO_RUN}} github.com/birdtable/hatch/cmd/hatch@{{.HATCH_PIN}}'
+  TOOLS_FETCH: '{{.HATCH}} tools fetch -C . --pins tools.yaml --bin .tools/bin --platform {{OS}}/{{ARCH}}'
   # The folder the secret members read; secrets-plants gives its own.
   SECRETS_DIR: "."
 
@@ -37,20 +44,23 @@ tasks:
     desc: The check-only members, as the pre-commit hook runs them
     deps: [pins, no-python, secrets-staged]
 
+  # The plugins member and its plants are not in this tier: the member's task timeout is 20 minutes against the push's
+  # 10 seconds, its plants take over a minute, and its wasm calls run under wall-clock limits that trip on a loaded
+  # machine. CI runs them as plugins-first, plugins-second and plugins-plants, on every pull request.
   pre-push:
     desc: What a push must pass
-    deps: [pins, no-python, gragas-state, no-replace, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, plugins, plugins-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, workflows]
+    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, leak, leak-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read, wasm-read-plants]
 
   # The pre-push hook runs this tier when every ref of a push is a branch under red/: a red branch carries
   # a planted break to show it red on CI (in its pull request's checks), and the two Go members would
   # stop it at the push. It is pre-push less go-tests and go-tests-alone and nothing else, so every leak
   # and form member holds. gate/hooks/red_test.go holds the two lists to that.
   pre-push-red:
-    desc: What a push to red/ branches alone must pass - pre-push less go-tests and go-tests-alone, which CI runs, with plugins-red for plugins
-    deps: [pins, no-python, gragas-state, no-replace, go-work-exact, secrets, secrets-staged, secrets-plants, plugins-red, plugins-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, workflows]
+    desc: What a push to red/ branches alone must pass - pre-push less go-tests and go-tests-alone, which CI runs
+    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets, secrets-staged, secrets-plants, leak, leak-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read, wasm-read-plants]
 
   landing:
-    desc: The lander's check on the merged tree (the push tier today; the members that wait are in README.md)
+    desc: The lander's check on the merged tree (the push tier today, which leaves the plugins member and its plants to the drain's CI; the members that wait are in README.md)
     cmds:
       # The lander runs `task landing` from its own shell, so this member re-runs the tier in an
       # allowlisted environment (gate/clean-env.sh): a task or Go switch the caller set
@@ -64,10 +74,29 @@ tasks:
       - cmd: env GO_PIN={{.GO_PIN}} sh gate/go-env.sh
         silent: true
 
+  gitleaks-pair:
+    desc: gate/pins.conf's GITLEAKS_PIN and tools/gitleaks.mod are one gitleaks version, tools/gitleaks.sum holds it, and tools/gitleaks.mod holds no replace (gate/gitleaks-pair.sh) - hatch leak builds the gitleaks of the base ref's tools/gitleaks.mod
+    cmds:
+      - cmd: sh gate/gitleaks-pair.sh
+        silent: true
+
+  gitleaks-pair-plants:
+    desc: The pair is green; a pin that moved alone, a mod that moved alone, a mod with no gitleaks, a sum without the version, a replace and a missing mod are each red with their own line (gate/gitleaks-pair-plants.sh)
+    cmds:
+      - cmd: sh gate/gitleaks-pair-plants.sh
+        silent: true
+
   env-plants:
     desc: Each task, Go and git switch planted in the caller's environment reaches a child without gate/clean-env.sh and none reaches it through the cleaner, which keeps the allowlisted names with their values
     cmds:
       - cmd: sh gate/env-plants.sh
+        silent: true
+
+  tools-plants:
+    desc: A tools.yaml fetched as it is places zizmor, and one with every archive sum or every program sum one digit off is refused by the pinned hatch with no program placed (gate/tools-plants.sh)
+    cmds:
+      - cmd: sh gate/tools-plants.sh
+        timeout: 10m
         silent: true
 
   hooks:
@@ -105,9 +134,11 @@ tasks:
         silent: true
 
   pins:
-    desc: gate/pins.conf is comments, blanks and the four pins (Go, the runner, gitleaks, gragas), each once in its form, and no other line
+    desc: gate/pins.conf is comments, blanks and the five pins (Go, the runner, gitleaks, hatch, gragas), each once in its form, and no other line; HATCH_PIN as a tag or a short commit is red (gate/pins-plants.sh)
     cmds:
       - cmd: sh gate/read-pins.sh
+        silent: true
+      - cmd: sh gate/pins-plants.sh
         silent: true
 
   no-python:
@@ -127,11 +158,15 @@ tasks:
         silent: true
 
   no-replace:
-    desc: No replace directive in any go.mod or in any go.work, at any depth
+    desc: No replace directive in any go.mod or in any go.work, at any depth, nor in a modfile of tools/ (gate/no-replace.sh)
     cmds:
-      - cmd: |
-          found="$(git ls-files -- 'go.mod' '**/go.mod' 'go.work' '**/go.work' | while read -r f; do grep -Hn -E '^[[:space:]]*replace([[:space:]]|\()' "$f" || true; done)"
-          [ -z "$found" ] || { echo "no-replace: a replace is refused, file and line: $found" >&2; exit 1; }
+      - cmd: sh gate/no-replace.sh
+        silent: true
+
+  no-replace-plants:
+    desc: A replace in go.mod, go.work, a nested go.mod, tools/actionlint.mod and tools/gitleaks.mod is red naming its file, and clean files are green (gate/no-replace-plants.sh)
+    cmds:
+      - cmd: sh gate/no-replace-plants.sh
         silent: true
 
   go-work-exact:
@@ -158,7 +193,7 @@ tasks:
   go-tests:
     desc: "Every module's vet, its vet as the 32-bit target linux/386, named in full so it means the same on every host (an int constant past 32 bits does not compile there), and its tests, in the workspace; the pinned ast-grep is fetched into .tools/bin first, for the test that runs it"
     cmds:
-      - cmd: '{{.GO_RUN}} github.com/birdtable/gragas/cmd/gragas-dev@{{.GRAGAS_PIN}} fetch ast-grep -C . --platform {{OS}}/{{ARCH}}'
+      - cmd: '{{.TOOLS_FETCH}} ast-grep'
         timeout: 10m
       - cmd: |
           for f in $(git ls-files -- 'go.mod' '**/go.mod'); do
@@ -170,7 +205,7 @@ tasks:
   go-tests-alone:
     desc: Every module's tests with the workspace off, as a user gets it; the pinned ast-grep is fetched into .tools/bin first, for the test that runs it
     cmds:
-      - cmd: '{{.GO_RUN}} github.com/birdtable/gragas/cmd/gragas-dev@{{.GRAGAS_PIN}} fetch ast-grep -C . --platform {{OS}}/{{ARCH}}'
+      - cmd: '{{.TOOLS_FETCH}} ast-grep'
         timeout: 10m
       - cmd: |
           for f in $(git ls-files -- 'go.mod' '**/go.mod'); do
@@ -199,6 +234,53 @@ tasks:
       - cmd: env GITLEAKS='{{.GO_RUN}} github.com/zricethezav/gitleaks/v8@{{.GITLEAKS_PIN}}' sh gate/secrets.sh range '{{.SECRETS_DIR}}' '{{.ROOT_DIR}}/gate/leaks-plugins.toml' '{{.ROOT_DIR}}/gate/gitleaks-private-key.toml'
         timeout: 5m
 
+  # hatch leak is what gragas's push runs: its hooks, public-text, names and secrets steps over the pushed head, and a
+  # binary is read raw by its blob (hatch v0.19.7 by its pinned commit), up to 60 MiB a file: a binary past that is refused by
+  # its place and size, never passed unread (hatch's internal/leak/binary.go:15, binaryCap = 60 << 20, at 132d3d345). So a
+  # plugin.wasm a push adds or changes that carries a name is refused, with no .hatch-exempt line. The secrets step's rules
+  # are the copy of gate/leaks-plugins.toml (--secrets-config) at the clone's refs/remotes/origin/main, hatch's default base
+  # ref, since no --base-ref is passed: a stale fetch reads a stale allow-list. The names list is private: hatch is handed the NAME of the
+  # variable that holds its absolute path (--names-list-env), prints nothing of it, and is never given the list itself.
+  # Without the setting the member is red, never skipped: a push that cannot read the names has not been read.
+  # gate/clean-env.sh keeps GRAGAS_NAMES_FILE for this member alone to read.
+  leak:
+    desc: hatch leak at the pinned HATCH_PIN over the pushed head, under the names list GRAGAS_NAMES_FILE holds the path of; red when the setting is unset or unreadable
+    cmds:
+      - cmd: |
+          case "${GRAGAS_NAMES_FILE:-}" in
+            /*) ;;
+            *) echo "leak: GRAGAS_NAMES_FILE is unset or not an absolute path, so the names read cannot run: this member is red without it, never skipped" >&2; exit 1 ;;
+          esac
+          [ -f "$GRAGAS_NAMES_FILE" ] && [ -r "$GRAGAS_NAMES_FILE" ] || { echo "leak: the file GRAGAS_NAMES_FILE names is not a readable file: this member is red without it, never skipped" >&2; exit 1; }
+          {{.GO_RUN}} github.com/birdtable/hatch/cmd/hatch@{{.HATCH_PIN}} leak --names-list-env GRAGAS_NAMES_FILE --secrets-config gate/leaks-plugins.toml
+        silent: true
+        timeout: 30m
+
+  leak-plants:
+    desc: hatch leak on throwaway repos with a made-up word on a test names list - a clean bundle is green; a bundle with the word, one dirty bundle of two, the setting unset and a names file that is not there are each red (gate/leak-plants.sh)
+    cmds:
+      - cmd: sh gate/leak-plants.sh
+        silent: true
+        timeout: 30m
+
+  # hatch leak reads the pushed range alone, so a plugin.wasm already on main was never read by it. This member reads
+  # every plugin.wasm the HEAD commit tracks (plugins issue 54: every built plugin.wasm is read before push and release),
+  # by hatch's leak at the pinned HATCH_PIN under the same names setting, and release.sh releases only a tracked wasm.
+  # Red without the setting, never skipped. Both tiers run it.
+  wasm-read:
+    desc: hatch leak at the pinned HATCH_PIN over every plugin.wasm the HEAD commit tracks, not only the pushed range, under the names list GRAGAS_NAMES_FILE holds the path of (gate/wasm-read.sh); red when the setting is unset or unreadable
+    cmds:
+      - cmd: sh gate/wasm-read.sh
+        silent: true
+        timeout: 30m
+
+  wasm-read-plants:
+    desc: A tracked plugin.wasm carrying a made-up word, already on main, is red with its path named and the word not printed; a clean one is green; the setting unset and a names file that is not there are red (gate/wasm-read-plants.sh)
+    cmds:
+      - cmd: sh gate/wasm-read-plants.sh
+        silent: true
+        timeout: 30m
+
   secrets-plants:
     desc: A squash staged on a detached HEAD at the base, as the lander stages it, is red in secrets-staged when it holds a planted key and green when it does not; the range secrets reads none of it (gate/secrets-plants.sh)
     cmds:
@@ -212,12 +294,12 @@ tasks:
   # writes the same one-line locator, .tools/actionlint/go.mod, every run (.tools is ignored, so no
   # member sees a module there), and runs from it: the pin is the -modfile, never the locator.
   # GOFLAGS=-mod=readonly over the hooks' -mod=mod, so the sum is held, never rewritten. actionlint walks
-  # up from there to .github/workflows. zizmor is fetched first into .tools/bin by the pinned gragas-dev,
+  # up from there to .github/workflows. zizmor is fetched first into .tools/bin by the pinned hatch,
   # from tools.yaml's row, by the sha256 of the archive and of the program; one already there at its sum is left.
   workflows:
     desc: The pinned actionlint by go tool (tools/actionlint.mod), then the pinned zizmor with no network (-o), over .github/workflows; zizmor is fetched into .tools/bin from tools.yaml by its sha256 first
     cmds:
-      - cmd: '{{.GO_RUN}} github.com/birdtable/gragas/cmd/gragas-dev@{{.GRAGAS_PIN}} fetch zizmor -C . --platform {{OS}}/{{ARCH}}'
+      - cmd: '{{.TOOLS_FETCH}} zizmor'
         timeout: 10m
       - cmd: mkdir -p .tools/actionlint
       - cmd: printf 'module tools\n' > .tools/actionlint/go.mod
@@ -229,10 +311,15 @@ tasks:
   # By hand, as gragas's scan-names is: no tier runs it, because the hashed list is private and
   # a machine without GRAGAS_NAMES_HASHES must not fail a push for it. Run it before you ask for review.
   names:
-    desc: The hashed-names scan (GRAGAS_NAMES_HASHES) over every tracked file and path, the branch and each commit past origin/main, by the pinned gragas
+    desc: The hashed-names scan (GRAGAS_NAMES_HASHES) over every tracked file and path, the branch and each commit past origin/main, by the pinned hatch, with each commit's addresses held to GitHub's no-reply ones, as gragas's scan-names does
     cmds:
-      - cmd: '{{.GO_RUN}} github.com/birdtable/gragas/cmd/gragas-dev@{{.GRAGAS_PIN}} scan names -C .'
+      - cmd: '{{.HATCH}} names --list "$GRAGAS_NAMES_HASHES" --tree --branch --base origin/main --addresses "(?:[0-9]+\+)?[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\[bot\])?@users\.noreply\.github\.com|noreply@github\.com" --dir "{{.ROOT_DIR}}"'
         timeout: 10m
+
+  wasm:
+    desc: "task wasm -- <module folder> <absolute out file>: builds a plugin's plugin.wasm with the pinned Go, as gate/build-wasm.sh does (the digest a manifest's wasm: line holds)"
+    cmds:
+      - cmd: env GO_PIN={{.GO_PIN}} sh gate/build-wasm.sh {{.CLI_ARGS}}
 
   plugins:
     desc: For each plugin folder (plugins/<name>/<version>/), build its .wasm with the pinned Go and run gragas plugin test on it from the pinned gragas, or, for a bundle RELEASES records, run it on the plugin.wasm the folder carries; with no plugin folder yet it passes and says so
@@ -254,9 +341,10 @@ tasks:
       - cmd: env -u PLUGINS_RED PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
         timeout: 20m
 
-  # The plugins member as a push to a red/ branch runs it (pre-push-red alone): a bundle with no RELEASES line that has
-  # no case or no recording yet is accepted, so it can reach origin. No workflow writes them there now (red-bundle.yml is gone); a person adds them.
-  # The branch's name is read once, in hooks/pre-push, which picks this tier; the member reads no branch name.
+  # The plugins member with the red switch (PLUGINS_RED=1): a bundle with no RELEASES line that has no case or no
+  # recording yet is accepted, so it can reach origin. No tier runs it now (the push tiers leave the plugins member to CI),
+  # and no workflow does; it is kept for a hand run on a red/ branch. No workflow writes the cases there (red-bundle.yml is gone); a person adds them.
+  # gate/hooks/red_test.go holds it out of both tiers: the red tier is the push tier less the two Go members, and plugins-red is not a member of either.
   plugins-red:
     desc: The plugins member for a push to red/ branches - plugins, except that a bundle no RELEASES line names that holds no case or no recording passes without the checks that want them (C6, C18 to C23)
     cmds:
@@ -264,7 +352,7 @@ tasks:
         timeout: 20m
 
   plugins-plants:
-    desc: Each plant under gate/testdata/plugins (a bundle that fails a check that runs, a .wasm that does not build, a released bundle that carries no .wasm, a bundle RELEASES does not name whose source has changed, an unreleased bundle whose committed plugin.wasm is not the pinned build, a symlink anywhere under plugins/, at a bundle's plugin.wasm, its plugin.yaml, a file under its testdata, the bundle folder, a module's source, the plugin folder, or the plugins folder itself) is red in the plugins member, with its own line, and each control (the clean control, a released bundle tested with the .wasm it carries, an unreleased bundle that carries its own build) passes
+    desc: Each plant under gate/testdata/plugins (a bundle that fails a check that runs, a .wasm that does not build, a released bundle that carries no .wasm, a bundle RELEASES does not name whose source has changed, an unreleased bundle whose committed plugin.wasm is not the pinned build, a symlink anywhere under plugins/, at a bundle's plugin.wasm, its manifest.json, a file under its testdata, the bundle folder, a module's source, the plugin folder, or the plugins folder itself) is red in the plugins member, with its own line, and each control (the clean control, a released bundle tested with the .wasm it carries, an unreleased bundle that carries its own build) passes
     cmds:
       - cmd: env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins-plants.sh
         timeout: 20m

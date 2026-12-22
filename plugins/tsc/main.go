@@ -1,4 +1,4 @@
-// Command tsc is the TypeScript compiler plugin of plugin contract 2: tsc's adapter, a flat list of compiler options,
+// Command tsc is the TypeScript compiler plugin of plugin contract 3: tsc's adapter, a flat list of compiler options,
 // served by the SDK's declarative package. Built for wasip1 it is plugins/tsc/<version>/plugin.wasm.
 package main
 
@@ -29,7 +29,7 @@ func (t Tsc) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	return t.Plugin.Plan(req)
 }
 
-// toolVersions is plugin.yaml's tool_versions: a request for a tool version outside it answers unsupported (check
+// toolVersions is manifest.json's tool_versions: a request for a tool version outside it answers unsupported (check
 // C16). A test holds it to the adapter's and the manifest's.
 const toolVersions = ">=6.0.3 <7.0.0"
 

@@ -1,19 +1,27 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
-	"strings"
+	"path/filepath"
 	"testing"
 )
 
 // TestWaiveComment holds the suppression comment gragas waive prints for golangci-lint: the tool's own form, citing the waiver.
 func TestWaiveComment(t *testing.T) {
-	data, err := os.ReadFile("2.0.0/plugin.yaml")
+	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = "  comment: \"//nolint:{entry} // gragas waiver {waiver}\"\n"
-	if !strings.Contains(string(data), "\nwaive:\n"+want) {
-		t.Fatalf("plugin.yaml does not hold the waive comment %q", want)
+	var m struct {
+		Waive struct {
+			Comment string `json:"comment"`
+		} `json:"waive"`
+	}
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
+	}
+	if want := "//nolint:{entry} // gragas waiver {waiver}"; m.Waive.Comment != want {
+		t.Fatalf("manifest.json waives with %q, want %q", m.Waive.Comment, want)
 	}
 }

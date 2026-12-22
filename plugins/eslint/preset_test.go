@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -110,17 +111,19 @@ func TestEveryRegisteredPluginHasAnInstallRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	man, err := os.ReadFile(filepath.Join(bundle, "plugin.yaml"))
-	if err != nil {
-		t.Fatal(err)
+	var install []string
+	wiring, _ := manifest(t)["wiring"].(map[string]any)
+	words, _ := wiring["install"].([]any)
+	for _, w := range words {
+		install = append(install, w.(string))
 	}
 	for prefix, r := range registry {
-		row := regexp.MustCompile(`(?m)^  - plugin: eslint\n    package: ` + regexp.QuoteMeta(r.pkg) + `\n    version: (\S+)\n`).FindStringSubmatch(string(rows))
+		row := regexp.MustCompile(`(?m)^  - plugin: eslint\n    package: "?` + regexp.QuoteMeta(r.pkg) + `"?\n    version: (\S+)\n`).FindStringSubmatch(string(rows))
 		if row == nil {
 			t.Fatalf("%s: plugins/installs.yaml has no eslint row for %s", prefix, r.pkg)
 		}
-		if !strings.Contains(string(man), r.pkg+"@"+row[1]) {
-			t.Fatalf("%s: plugin.yaml's install does not name %s@%s", prefix, r.pkg, row[1])
+		if !slices.Contains(install, r.pkg+"@"+row[1]) {
+			t.Fatalf("%s: manifest.json's install does not name %s@%s", prefix, r.pkg, row[1])
 		}
 	}
 }

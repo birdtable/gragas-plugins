@@ -38,8 +38,10 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: birdtable/ci/.github/workflows/go-release-proof.yml@377ede2829b010987cf331dc7c4fa18b5e8605d9 # main
+    uses: birdtable/ci/.github/workflows/go-release-proof.yml@a344586c0af2a70d58b5697182822d4813c18362 # main
     with:
+      # The modules are those go.work uses (birdtable/ci go-release-proof modules-from).
+      modules-from: go.work
       workflow-paths: '[".github/workflows/test.yml"]'
       os-proof: report
       api: false
@@ -51,7 +53,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: birdtable/ci/.github/workflows/tag-push.yml@377ede2829b010987cf331dc7c4fa18b5e8605d9 # main
+    uses: birdtable/ci/.github/workflows/tag-push.yml@a344586c0af2a70d58b5697182822d4813c18362 # main
     with:
       tasks: |
         release-tags

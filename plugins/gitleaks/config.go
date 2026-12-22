@@ -35,6 +35,9 @@ type settings struct {
 	useDefault bool
 	disabled   map[string]bool
 	rules      []rule
+	// extendPath is [extend] path as written; base is the file the path names, when its rules were merged in.
+	extendPath string
+	base       string
 }
 
 // rule is one [[rules]] table of the config: its id, and whether it is reported at all (skipReport, for a rule another
@@ -44,14 +47,17 @@ type rule struct {
 	skip bool
 }
 
-// readConfig finds the one TOML config of the request and reads it. No config is gitleaks's default, which the plan
-// then places. A path the plan could not place, a second config, a file that is not TOML, an ignore file, and a config
-// that reaches beyond its one file are refused.
+// cwdLine is the working folder the plugin states for the run, and what a relative [extend] path resolves against.
+const cwdLine = "gitleaks runs with the scratch folder as its working folder, the one that holds the placed preset and the project's config: a relative [extend] path resolves against it, and a path that is absolute or leaves it is refused"
+
+// readConfig finds the TOML config of the request and reads it. No config is gitleaks's default, which the plan then
+// places. A path the plan could not place, a file that is not TOML, an ignore file, and a config that reaches beyond
+// its files are refused. A second TOML file is read only as the file the first one names by [extend] path.
 func readConfig(config []wire.Config) (settings, error) {
 	if err := plugin.RefuseUnsafePaths(config); err != nil {
 		return settings{}, err
 	}
-	at := -1
+	var at []int
 	for i, c := range config {
 		base := path.Base(c.Path)
 		switch {
@@ -59,21 +65,95 @@ func readConfig(config []wire.Config) (settings, error) {
 			return settings{}, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "%s is an ignore file, which lifts findings by fingerprint: the plugin serves none, so a run reports what the project's own scan would not", c.Path)
 		case !strings.EqualFold(path.Ext(base), ".toml"):
 			return settings{}, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "gitleaks reads one TOML config, and %s is not one", c.Path)
-		case at >= 0:
-			return settings{}, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "gitleaks reads one config, and %s is a second beside %s", c.Path, config[at].Path)
+		case len(at) >= 2:
+			return settings{}, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "gitleaks reads one config, and %s is a third beside %s and %s", c.Path, config[at[0]].Path, config[at[1]].Path)
 		}
-		at = i
+		at = append(at, i)
 	}
-	if at < 0 {
+	if len(at) == 0 {
 		return settings{name: defaultName, text: defaultText, useDefault: true, disabled: map[string]bool{}}, nil
 	}
-	c := config[at]
-	if c.Data == nil {
-		return settings{}, plugin.Refusedf(fmt.Sprintf("/config/%d/path", at), "%s came with no bytes (a file over 1 MiB): the plugin reads a config the engine gives it, and a gitleaks config is not that long", c.Path)
+	read := make([]settings, len(at))
+	for k, i := range at {
+		c := config[i]
+		if c.Data == nil {
+			return settings{}, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "%s came with no bytes (a file over 1 MiB): the plugin reads a config the engine gives it, and a gitleaks config is not that long", c.Path)
+		}
+		s, err := parse(c.Data.Text(), fmt.Sprintf("/config/%d/data", i))
+		if err != nil {
+			return s, err
+		}
+		s.name = c.Path
+		read[k] = s
 	}
-	s, err := parse(c.Data.Text(), fmt.Sprintf("/config/%d/data", at))
-	s.name = c.Path
-	return s, err
+	main := 0
+	if len(at) == 2 {
+		main = -1
+		for k := range read {
+			if read[k].extendPath == "" {
+				continue
+			}
+			if p, err := resolveExtend(read[k].extendPath, fmt.Sprintf("/config/%d/data", at[k])); err != nil {
+				return settings{}, err
+			} else if p == path.Clean(read[1-k].name) {
+				main = k
+			}
+		}
+		if main < 0 {
+			return settings{}, plugin.Refusedf(fmt.Sprintf("/config/%d/path", at[1]), "gitleaks reads one config, and %s is a second beside %s that the first does not name by [extend] path", config[at[1]].Path, config[at[0]].Path)
+		}
+	}
+	s := read[main]
+	if s.extendPath == "" {
+		return s, nil
+	}
+	where := fmt.Sprintf("/config/%d/data", at[main])
+	p, err := resolveExtend(s.extendPath, where)
+	if err != nil {
+		return settings{}, err
+	}
+	if len(at) == 1 {
+		return settings{}, plugin.Refusedf(where, "[extend] path '%s' resolves to %s in the working folder, and the project's config set does not hold that file, so the rules there would not be read", s.extendPath, p)
+	}
+	base := read[1-main]
+	if base.extendPath != "" {
+		return settings{}, plugin.Refusedf(fmt.Sprintf("/config/%d/data", at[1-main]), "%s is extended by %s and itself extends another file: the plugin reads one level", base.name, s.name)
+	}
+	merged := make([]rule, 0, len(base.rules)+len(s.rules))
+	for _, r := range base.rules {
+		if !s.disabled[r.id] {
+			merged = append(merged, r)
+		}
+	}
+	s.rules = append(merged, s.rules...)
+	// The base is loaded as a config of its own, so its useDefault brings the default rules in and its disabledRules
+	// takes them out: both carry into the listing beside the main file's.
+	s.useDefault = s.useDefault || base.useDefault
+	disabled := map[string]bool{}
+	for id := range base.disabled {
+		disabled[id] = true
+	}
+	for id := range s.disabled {
+		disabled[id] = true
+	}
+	s.disabled = disabled
+	s.base = base.name
+	return s, nil
+}
+
+// resolveExtend is the file an [extend] path names, in the folder the run works in: a relative path is cleaned and
+// resolved against the working folder (cwdLine). A path that is absolute, or that leaves the folder, is refused, naming
+// the path and the rule. A link out of the folder cannot be seen in text; the engine places plain files only.
+func resolveExtend(raw, at string) (string, error) {
+	p := strings.ReplaceAll(raw, `\`, "/")
+	if strings.HasPrefix(p, "/") || (len(p) >= 2 && p[1] == ':') {
+		return "", plugin.Refusedf(at, "[extend] path '%s' is absolute, and a path must stay inside the working folder (%s)", raw, cwdLine)
+	}
+	c := path.Clean(p)
+	if c == ".." || strings.HasPrefix(c, "../") {
+		return "", plugin.Refusedf(at, "[extend] path '%s' leaves the working folder, and a path must stay inside it (%s)", raw, cwdLine)
+	}
+	return c, nil
 }
 
 // parse reads a config's text. gitleaks reads it through viper, which folds every key to lower case at every level, so
@@ -110,8 +190,9 @@ func parse(text, at string) (settings, error) {
 	return s, nil
 }
 
-// readExtend reads [extend]. A path or a url names rules in another file, which the plugin never reads: they would
-// be entries it cannot list (and gitleaks 8.30 reads no url at all, so those rules are not in a scan either).
+// readExtend reads [extend]. A url names rules in another file, which the plugin never reads: they would be entries it
+// cannot list (and gitleaks 8.30 reads no url at all, so those rules are not in a scan either). A path is kept, for
+// readConfig to resolve under the working folder.
 func (s *settings) readExtend(v any, at string) error {
 	table, ok := v.(map[string]any)
 	if !ok {
@@ -121,10 +202,15 @@ func (s *settings) readExtend(v any, at string) error {
 	if err != nil {
 		return err
 	}
-	for _, key := range []string{"path", "url"} {
-		if v, set := ext[key]; set && v != "" {
-			return plugin.Refusedf(at, "[extend] names a %s (%v): the rules of another file are not read by the plugin, so they would not be entries", key, v)
+	if v, set := ext["url"]; set && v != "" {
+		return plugin.Refusedf(at, "[extend] names a url (%v): the rules of another file are not read by the plugin, so they would not be entries", v)
+	}
+	if v, set := ext["path"]; set && v != "" {
+		p, ok := v.(string)
+		if !ok {
+			return plugin.Refusedf(at, "[extend] path is %s, and it is text", kind(v))
 		}
+		s.extendPath = p
 	}
 	if v, set := ext["usedefault"]; set {
 		b, ok := v.(bool)

@@ -14,7 +14,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
-const bundle = "2.0.0"
+const bundle = "3.0.0"
 
 // answer is what the plugin says to one request: the same ServeIO the wasm module runs on its stdin and stdout.
 func answer(t *testing.T, request []byte) []byte {
@@ -84,13 +84,9 @@ func TestManifestDigest(t *testing.T) {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(wasm)
-	want := "wasm: sha256:" + hex.EncodeToString(sum[:])
-	man, err := os.ReadFile(filepath.Join(bundle, "plugin.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(man), "\n"+want+"\n") {
-		t.Fatalf("plugin.yaml does not carry %q: rebuild plugin.wasm (see README.md) and write its digest", want)
+	want := "sha256:" + hex.EncodeToString(sum[:])
+	if got := manifest(t)["wasm"]; got != want {
+		t.Fatalf("manifest.json carries %v, not %q: rebuild plugin.wasm (see README.md) and write its digest", got, want)
 	}
 }
 

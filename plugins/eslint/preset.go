@@ -30,8 +30,18 @@ type registered struct {
 // email address to the public-text scan of the committed binary.
 var scopeMark = string([]byte{64})
 
+// Each package's default export is the plugin object (it holds `rules`), checked by importing every package at its
+// installs.yaml version under eslint 10.16.0; typescript-eslint's is its `plugin` member.
 var registry = map[string]registered{
-	scopeMark + "typescript-eslint": {ident: "tseslint", pkg: "typescript-eslint", ref: "tseslint.plugin"},
+	scopeMark + "typescript-eslint":                {ident: "tseslint", pkg: "typescript-eslint", ref: "tseslint.plugin"},
+	scopeMark + "eslint-community/eslint-comments": {ident: "eslintComments", pkg: scopeMark + "eslint-community/eslint-plugin-eslint-comments", ref: "eslintComments"},
+	scopeMark + "tanstack/query":                   {ident: "tanstackQuery", pkg: scopeMark + "tanstack/eslint-plugin-query", ref: "tanstackQuery"},
+	"import-x":                                     {ident: "importX", pkg: "eslint-plugin-import-x", ref: "importX"},
+	"jsx-a11y-x":                                   {ident: "jsxA11yX", pkg: "eslint-plugin-jsx-a11y-x", ref: "jsxA11yX"},
+	"react":                                        {ident: "react", pkg: "eslint-plugin-react", ref: "react"},
+	"react-hooks":                                  {ident: "reactHooks", pkg: "eslint-plugin-react-hooks", ref: "reactHooks"},
+	"react-you-might-not-need-an-effect":           {ident: "reactEffect", pkg: "eslint-plugin-react-you-might-not-need-an-effect", ref: "reactEffect"},
+	"zod":                                          {ident: "zod", pkg: "eslint-plugin-zod", ref: "zod"},
 }
 
 // Preset writes the flat config array. The SDK's declarative writer decides every rule's severity and options (the
@@ -51,7 +61,29 @@ func (e Eslint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 		}
 		resp.Files[i].Text = text
 	}
+	resp.Notes = append(resp.Notes, notesOf(resp.Files)...)
 	return resp, nil
+}
+
+// projectServiceNote is the line a person reads about typed rules: the preset's typescript-eslint rules that need type
+// information read it from the project's tsconfig only where the project's own config sets projectService.
+const projectServiceNote = "typed rules need parserOptions: { projectService: true } in the project's own eslint.config.js"
+
+// reactWaiverNote says why the install line carries --legacy-peer-deps: eslint-plugin-react 7.37.5 declares no
+// eslint 10 in its peer range (it stops at ^9.7) and has no later release, so npm's peer check is waived for the
+// install, and its rules run under eslint 10.
+const reactWaiverNote = "the install line waives npm's peer check (--legacy-peer-deps) for eslint-plugin-react 7.37.5, whose peer range stops at eslint ^9.7; its rules run under eslint 10"
+
+// notesOf is the notes of a preset: the projectService line always, and the react waiver when the file imports
+// eslint-plugin-react, display only.
+func notesOf(files []wire.PresetFile) []string {
+	notes := []string{projectServiceNote}
+	for _, f := range files {
+		if strings.Contains(f.Text, "from \"eslint-plugin-react\";") {
+			return append(notes, reactWaiverNote)
+		}
+	}
+	return notes
 }
 
 // reshape reads the declarative writer's file, `export default { "rules": {...} };` under its comment lines, and

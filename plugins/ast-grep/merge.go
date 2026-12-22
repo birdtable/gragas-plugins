@@ -1,0 +1,187 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/birdtable/gragas-plugin-sdk/declarative"
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+	"go.yaml.in/yaml/v3"
+)
+
+// rulesFile is the file of the merge: the file ast-grep reads, rendered and never edited by hand. The project's own rules
+// are sent at this same path (the manifest's merge.file), not at the path of merge.project; a person edits them in
+// project.json, and the engine sends that file under this name.
+const rulesFile = "rules.yml"
+
+// listKeys makes the merge of the rules a merge by id: a project's rule with the id of a preset rule is merged
+// into it member by member, so the project's value wins where both name a member, and a member only the preset names
+// stays (a project's rule:{kind} beside the preset's rule:{pattern} makes both hold, they are ANDed); any other rule is
+// added.
+var listKeys = map[string]string{"/rules": "id"}
+
+// merger is the plugin with its own merge: the preset's rules.yml and the project's own rules, sent at the same path, are each a list of
+// rules, merged by the SDK's Merge on id, and rules.yml is rendered again, one JSON object to a YAML document.
+type merger struct{ plugin.Plugin }
+
+// Merge answers the rendered rules.yml. The rendering is a format step: the merge itself is declarative.Merge.
+func (m merger) Merge(r wire.MergeRequest) (wire.MergeResponse, error) {
+	preset := -1
+	for i, f := range r.Preset {
+		if f.Path != rulesFile {
+			continue
+		}
+		if preset >= 0 {
+			return wire.MergeResponse{}, plugin.Refusedf(fmt.Sprintf("/preset/%d", i), "the preset holds %s twice", rulesFile)
+		}
+		preset = i
+	}
+	if preset < 0 {
+		return wire.MergeResponse{}, plugin.Refusedf("/preset", "the preset holds no %s", rulesFile)
+	}
+	theirs := []byte(`{"rules":[]}`)
+	for i, f := range r.Project {
+		if f.Path != rulesFile {
+			return wire.MergeResponse{}, plugin.Refusedf(fmt.Sprintf("/project/%d", i), "the project's file is sent at %s, the path of the merge's file, not at %s", rulesFile, f.Path)
+		}
+		if i > 0 {
+			return wire.MergeResponse{}, plugin.Refusedf(fmt.Sprintf("/project/%d", i), "the project holds %s twice", rulesFile)
+		}
+		theirs = f.Data.Data
+	}
+	base := r.Preset[preset].Data.Data
+	head, rules, err := readDocuments(string(base))
+	if err != nil {
+		return wire.MergeResponse{}, plugin.Refusedf(fmt.Sprintf("/preset/%d", preset), "%v", err)
+	}
+	merged, err := declarative.Merge(rules, theirs, listKeys)
+	if err != nil {
+		return wire.MergeResponse{}, plugin.Refusedf("/project/0", "%v", err)
+	}
+	var out struct {
+		Rules []json.RawMessage `json:"rules"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(merged))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&out); err != nil {
+		return wire.MergeResponse{}, plugin.Refusedf("/project/0", "the project's rules hold only the member rules: %v", err)
+	}
+	var b strings.Builder
+	b.WriteString(head)
+	for i, rule := range out.Rules {
+		if i > 0 {
+			b.WriteString("---\n")
+		}
+		b.Write(rule)
+		b.WriteString("\n")
+	}
+	return wire.MergeResponse{Merged: true, Files: []wire.PresetFile{{Path: rulesFile, Text: b.String()}}}, nil
+}
+
+// readDocuments reads the preset's rules.yml: the comment lines that open it (the mark), kept as they are, and the
+// rules, each document one mapping, as {"rules":[...]} in JSON with each mapping's keys in the file's order.
+func readDocuments(text string) (head string, rules []byte, err error) {
+	lines := strings.SplitAfter(text, "\n")
+	n := 0
+	for n < len(lines) && strings.HasPrefix(lines[n], "#") {
+		n++
+	}
+	head = strings.Join(lines[:n], "")
+	dec := yaml.NewDecoder(strings.NewReader(strings.Join(lines[n:], "")))
+	var b bytes.Buffer
+	b.WriteString(`{"rules":[`)
+	for i := 0; ; {
+		var doc yaml.Node
+		if err := dec.Decode(&doc); errors.Is(err, io.EOF) {
+			break
+		} else if err != nil {
+			return "", nil, fmt.Errorf("document %d is not YAML: %w", i+1, err)
+		}
+		if len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
+			return "", nil, fmt.Errorf("document %d is not one rule, a mapping", i+1)
+		}
+		if i > 0 {
+			b.WriteString(",")
+		}
+		if err := nodeJSON(&b, doc.Content[0]); err != nil {
+			return "", nil, fmt.Errorf("document %d: %w", i+1, err)
+		}
+		i++
+	}
+	b.WriteString("]}")
+	return head, b.Bytes(), nil
+}
+
+// nodeJSON writes a YAML node as JSON, a mapping's keys in the file's order. An alias, a key that is not a string
+// and a value JSON cannot hold are refused.
+func nodeJSON(b *bytes.Buffer, n *yaml.Node) error {
+	switch n.Kind {
+	case yaml.MappingNode:
+		b.WriteString("{")
+		for i := 0; i < len(n.Content); i += 2 {
+			k := n.Content[i]
+			if k.Kind != yaml.ScalarNode || k.Tag != "!!str" {
+				return fmt.Errorf("line %d: a key is not a string", k.Line)
+			}
+			if i > 0 {
+				b.WriteString(",")
+			}
+			kb, _ := json.Marshal(k.Value)
+			b.Write(kb)
+			b.WriteString(":")
+			if err := nodeJSON(b, n.Content[i+1]); err != nil {
+				return err
+			}
+		}
+		b.WriteString("}")
+	case yaml.SequenceNode:
+		b.WriteString("[")
+		for i, c := range n.Content {
+			if i > 0 {
+				b.WriteString(",")
+			}
+			if err := nodeJSON(b, c); err != nil {
+				return err
+			}
+		}
+		b.WriteString("]")
+	case yaml.ScalarNode:
+		var v any
+		if err := n.Decode(&v); err != nil {
+			return fmt.Errorf("line %d: %w", n.Line, err)
+		}
+		vb, err := json.Marshal(v)
+		if err != nil {
+			return fmt.Errorf("line %d: a value JSON cannot hold: %w", n.Line, err)
+		}
+		b.Write(vb)
+	default:
+		return fmt.Errorf("line %d: an alias or anchor, which a rule file does not use", n.Line)
+	}
+	return nil
+}
+
+// Plan refuses a config this plugin does not write, before the SDK's plan reads it: the one config file is rules.yml, and
+// it is one rule to a YAML document. Anything else is not what the preset places or the merge renders, and ast-grep would
+// read it as a rule or as nothing.
+func (m merger) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
+	for i, c := range r.Config {
+		at := fmt.Sprintf("/config/%d", i)
+		if c.Path != rulesFile {
+			return wire.PlanResponse{}, plugin.Refusedf(at+"/path", "the config file %q is not %s, the one file this plugin places and merges", c.Path, rulesFile)
+		}
+		var text string
+		if c.Data != nil {
+			text = string(c.Data.Data)
+		}
+		if _, _, err := readDocuments(text); err != nil {
+			return wire.PlanResponse{}, plugin.Refusedf(at+"/data/text", "%s is not one rule to a YAML document: %v", rulesFile, err)
+		}
+	}
+	return m.Plugin.Plan(r)
+}

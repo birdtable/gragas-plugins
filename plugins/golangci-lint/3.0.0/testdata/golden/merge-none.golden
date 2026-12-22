@@ -1,0 +1,1 @@
+{"version":"2","linters":{"enable":["depguard","errcheck","gocritic"]},"severity":{"rules":[{"linters":["gocritic"],"severity":"warning"}]}}

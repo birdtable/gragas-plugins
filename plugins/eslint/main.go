@@ -1,4 +1,4 @@
-// Command eslint is the ESLint plugin of plugin contract 2: ESLint's adapter, a flat list of rules, served by the
+// Command eslint is the ESLint plugin of plugin contract 3: ESLint's adapter, a flat list of rules, served by the
 // SDK's declarative package. Built for wasip1 it is plugins/eslint/<version>/plugin.wasm.
 package main
 
@@ -53,7 +53,7 @@ func (e Eslint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	return resp, nil
 }
 
-// toolVersions is plugin.yaml's tool_versions: a request for a tool version outside it answers unsupported (check
+// toolVersions is manifest.json's tool_versions: a request for a tool version outside it answers unsupported (check
 // C16). A test holds it to the adapter's and the manifest's.
 const toolVersions = ">=10.13.0 <11.0.0"
 

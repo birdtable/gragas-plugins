@@ -9,14 +9,16 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas-plugin-sdk/contract"
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "2.0.0"
+const bundle = "3.0.0"
 
 var update = flag.Bool("update", false, "write the testdata/cases that this file makes from the plugin's answers; a person reads the diff")
 
@@ -112,7 +114,7 @@ func envelope(t *testing.T, k kase) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := json.MarshalIndent(wire.Request{Contract: 2, Features: []string{}, Op: k.op, Body: body}, "", "  ")
+	b, err := json.MarshalIndent(wire.Request{Contract: contract.Version, Features: []string{}, Op: k.op, Body: body}, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,35 +219,68 @@ func TestRecordedCases(t *testing.T) {
 	}
 }
 
-// TestManifestDigest holds plugin.yaml's wasm to the plugin.wasm beside it (README.md of plugins/ gives the build).
+// manifest is the manifest.json of the bundle, read as JSON.
+func manifest(t *testing.T) map[string]any {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatalf("manifest.json is not JSON: %v", err)
+	}
+	return m
+}
+
+// TestManifestDigest holds manifest.json's wasm to the plugin.wasm beside it (README.md of plugins/ gives the build).
 func TestManifestDigest(t *testing.T) {
 	wasm, err := os.ReadFile(filepath.Join(bundle, "plugin.wasm"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(wasm)
-	want := "wasm: sha256:" + hex.EncodeToString(sum[:])
-	man, err := os.ReadFile(filepath.Join(bundle, "plugin.yaml"))
-	if err != nil {
-		t.Fatal(err)
+	if got, want := manifest(t)["wasm"], "sha256:"+hex.EncodeToString(sum[:]); got != want {
+		t.Fatalf("manifest.json carries wasm %v, want %q: rebuild plugin.wasm and write its digest", got, want)
 	}
-	if !strings.Contains(string(man), "\n"+want+"\n") {
-		t.Fatalf("plugin.yaml does not carry %q: rebuild plugin.wasm and write its digest", want)
+}
+
+// TestManifestAnswers holds what the manifest answers for conftest: there is nothing to place and nothing to extend,
+// so it says delivery none, with no place list, no setting and no preset. Risk: a bundle that claims a place list or a
+// preset the plugin never writes, which gragas would then ask it for.
+func TestManifestAnswers(t *testing.T) {
+	m := manifest(t)
+	if m["contract"] != float64(3) || m["kind"] != "tool" || m["name"] != "conftest" || m["version"] != "3.0.0" {
+		t.Errorf("manifest.json is not conftest 3.0.0 of contract 3: %v %v %v %v", m["contract"], m["kind"], m["name"], m["version"])
+	}
+	if m["delivery"] != "none" || m["extends"] != false {
+		t.Errorf("conftest places nothing and extends nothing: delivery %v, extends %v", m["delivery"], m["extends"])
+	}
+	for _, key := range []string{"place", "setting", "preset"} {
+		if _, ok := m[key]; ok {
+			t.Errorf("manifest.json holds %q, which a delivery of none does not", key)
+		}
+	}
+	if want := []any{"plan", "entries", "findings"}; !reflect.DeepEqual(m["provides"], want) {
+		t.Errorf("provides %v, want %v", m["provides"], want)
+	}
+	if want := []any{"config"}; !reflect.DeepEqual(m["targets"], want) {
+		t.Errorf("targets %v, want %v", m["targets"], want)
 	}
 }
 
 // TestRangeIsTheManifests holds the guard's range to the manifest's tool_versions and its program grant.
 func TestRangeIsTheManifests(t *testing.T) {
-	man, err := os.ReadFile(filepath.Join(bundle, "plugin.yaml"))
-	if err != nil {
-		t.Fatal(err)
+	m := manifest(t)
+	if m["tool_versions"] != toolVersions {
+		t.Errorf("manifest.json has tool_versions %v, want %q", m["tool_versions"], toolVersions)
 	}
-	want := "tool_versions: \"" + toolVersions + "\"\n"
-	if !strings.Contains(string(man), "\n"+want) {
-		t.Errorf("plugin.yaml has no %q", want)
+	programs, _ := m["programs"].([]any)
+	if len(programs) != 1 {
+		t.Fatalf("manifest.json grants %d programs, want the one conftest", len(programs))
 	}
-	if !strings.Contains(string(man), "    versions: \""+toolVersions+"\"\n") {
-		t.Errorf("the conftest grant does not carry versions %q", toolVersions)
+	if grant, _ := programs[0].(map[string]any); grant["id"] != "conftest" || grant["versions"] != toolVersions {
+		t.Errorf("the conftest grant is %v, want versions %q", programs[0], toolVersions)
 	}
 }
 
@@ -254,7 +289,7 @@ func TestOutsideTheRange(t *testing.T) {
 	for _, v := range []string{"0.71.0", "0.72.0", "1.0.0"} {
 		for _, op := range []string{"plan", "entries", "findings"} {
 			body := `{"tool_version":"` + v + `","config":[],"have":[],"for":"config","target":"config","round":0,"fixtures":[]}`
-			got := string(answer(t, []byte(`{"contract":2,"features":[],"op":"`+op+`","body":`+body+`}`)))
+			got := string(answer(t, []byte(`{"contract":`+strconv.Itoa(contract.Version)+`,"features":[],"op":"`+op+`","body":`+body+`}`)))
 			if !strings.Contains(got, `"code":"unsupported"`) {
 				t.Errorf("%s at %s: %s, want unsupported", op, v, got)
 			}

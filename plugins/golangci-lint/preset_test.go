@@ -9,32 +9,39 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const presetSettings = "version: \"2\"\nlinters:\n  default: standard\n  enable:\n    # generated:linters:begin\n    # generated:linters:end\n"
-
 func preset(t *testing.T, entries ...wire.PresetEntry) (wire.PresetResponse, error) {
 	t.Helper()
-	return newTest(t).Preset(wire.PresetRequest{ToolVersion: "2.15.0", Mark: "gragas:generated", Inputs: []wire.File{settings(presetSettings)}, Entries: entries})
+	return newTest(t).Preset(wire.PresetRequest{ToolVersion: "2.15.0", Mark: "", Inputs: []wire.File{}, Entries: entries})
 }
 
-// listOf is the lines of the preset's generated list, between the markers.
+// parsed is the preset's one file as strict JSON: it fails where the file holds anything the merge would refuse.
+func parsed(t *testing.T, r wire.PresetResponse) map[string]any {
+	t.Helper()
+	if len(r.Files) != 1 || r.Files[0].Path != "golangci.json" {
+		t.Fatalf("files %v, want golangci.json alone", r.Files)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(r.Files[0].Text), &doc); err != nil {
+		t.Fatalf("the preset is not strict JSON: %v\n%s", err, r.Files[0].Text)
+	}
+	return doc
+}
+
+// listOf is the linters of the preset's linters.enable, in order.
 func listOf(t *testing.T, r wire.PresetResponse) []string {
 	t.Helper()
-	if len(r.Files) != 1 {
-		t.Fatalf("files %d, want 1", len(r.Files))
-	}
-	_, after, _ := strings.Cut(r.Files[0].Text, "# generated:linters:begin\n")
-	list, _, _ := strings.Cut(after, "    # generated:linters:end")
+	enable := parsed(t, r)["linters"].(map[string]any)["enable"].([]any)
 	var out []string
-	for _, l := range strings.Split(strings.TrimSpace(list), "\n") {
-		out = append(out, strings.TrimSpace(l))
+	for _, e := range enable {
+		out = append(out, e.(string))
 	}
 	return out
 }
 
-// A linter bound by several rules names every one of them, in the SDK's order, whether they come in one entry or in
-// two. The six are depguard's in gragas's committed .golangci.yml. Risk: the trace comment of
-// depguard naming one rule of six, so a reader of the preset, and the file it is held to, lose the other five.
-func TestALinterNamesEveryRuleThatBindsIt(t *testing.T) {
+// A linter bound by several rules is listed once, in the SDK's order, whether its rules come in one entry or in two.
+// The six are depguard's in gragas's committed .golangci.yml. Risk: depguard listed once for each rule, or the
+// file carrying a comment the merge refuses.
+func TestALinterIsListedOnceWhateverBindsIt(t *testing.T) {
 	r, err := preset(t,
 		wire.PresetEntry{Key: "depguard", Target: "source", Severity: wire.SeverityError, Rules: []string{"tests.doubles.2", "arch.shared.7", "go.style.5", "arch.ports.11"}},
 		wire.PresetEntry{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1"}},
@@ -43,10 +50,8 @@ func TestALinterNamesEveryRuleThatBindsIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := strings.Join(listOf(t, r), "\n")
-	want := "- depguard # arch.ports.11, arch.ports.24, arch.shared.7, cli.look.1, go.style.5, tests.doubles.2\n- errcheck # go.err.1"
-	if got != want {
-		t.Errorf("list\n%s\nwant\n%s", got, want)
+	if got, want := strings.Join(listOf(t, r), ","), "depguard,errcheck"; got != want {
+		t.Errorf("list %s, want %s", got, want)
 	}
 }
 

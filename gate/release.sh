@@ -4,7 +4,7 @@
 #   sh gate/release.sh plan <name>/v<version>
 #   sh gate/release.sh tagged <name>/v<version> [<out folder>]
 #
-# A bundle is plugins/<name>/<version>/ (plugin.yaml, plugin.wasm, testdata/), and its tag is
+# A bundle is plugins/<name>/<version>/ (manifest.json, plugin.wasm, testdata/), and its tag is
 # <name>/v<version>, annotated, on a commit of main. The tag's message carries the bundle's digest as
 # one line, `bundle: sha256:<64 hex>`. The digest is gragas's own (pluginbundle.Digest, every file of
 # the folder): the pinned gragas writes it into a lock with `plugin add --apply` in a throwaway root,
@@ -128,7 +128,7 @@ trap 'exit 1' HUP INT TERM
 for side in a b; do
   sh gate/export.sh "$commit" "$tmp/$side" || red "the tree of $commit could not be exported"
 done
-[ -f "$tmp/a/$bundle/plugin.yaml" ] || red "the tag $tag names $bundle/, and the tree of $commit holds no $bundle/plugin.yaml"
+[ -f "$tmp/a/$bundle/manifest.json" ] || red "the tag $tag names $bundle/, and the tree of $commit holds no $bundle/manifest.json"
 [ -f "$tmp/a/plugins/$name/go.mod" ] || red "the tree of $commit holds no plugins/$name/go.mod: a plugin is a Go module"
 [ -f "$tmp/a/gate/build-wasm.sh" ] || red "the tree of $commit has no gate/build-wasm.sh: it predates the release of a bundle"
 go_pin="$(cd "$tmp/a" && sh gate/read-pins.sh GOTOOLCHAIN)" || red "the pins of $commit are refused"
@@ -154,20 +154,26 @@ digest_of() {
   if ! said="$(cd "$root" && XDG_STATE_HOME="$tmp/state" GRAGAS_CONFIG="$tmp/cfg/settings.yaml" "$tmp/bin/gragas" plugin add "$2" --apply 2>&1)"; then
     echo "$said" >&2; red "the pinned gragas refused the bundle $bundle of $commit (above)"
   fi
-  # The lock alone: `plugin list` would read the caller's approvals record too, and a record a newer
-  # gragas wrote is one the pinned gragas refuses, so the release would hang on who runs it.
-  [ -f "$root/plugins/lock.yaml" ] || red "the pinned gragas wrote no lock for $bundle"
-  locked="$(sed -n -E 's/^[[:space:]]*digest: "(sha256:[0-9a-f]{64})"$/\1/p' "$root/plugins/lock.yaml")"
+  # The pinned gragas prints the bundle's digest itself: `plugin list` in the same throwaway root, whose
+  # state folder holds no approvals record but the one this release made, so no caller's record is read.
+  # Off a terminal gragas draws its table to an exported COLUMNS and drops the digest column first, so the
+  # call runs with COLUMNS unset.
+  if ! listed="$(cd "$root" && env -u COLUMNS XDG_STATE_HOME="$tmp/state" GRAGAS_CONFIG="$tmp/cfg/settings.yaml" "$tmp/bin/gragas" plugin list 2>&1)"; then
+    echo "$listed" >&2; red "the pinned gragas could not list the bundle $bundle of $commit (above)"
+  fi
+  locked="$(printf '%s\n' "$listed" | grep -o -E 'sha256:[0-9a-f]{64}')"
   [ -n "$locked" ] && [ "$(printf '%s\n' "$locked" | wc -l | tr -d ' ')" = 1 ] ||
-    red "the lock the pinned gragas wrote for $bundle does not hold one digest"
+    red "the pinned gragas lists no single digest for $bundle"
   printf '%s\n' "$locked"
 }
 
 # The first build, with the caller's build cache.
 (cd "$tmp/a" && GO_PIN="$go_pin" sh gate/build-wasm.sh "plugins/$name" "$tmp/wasm-a") || red "the .wasm of $bundle does not build from the tree of $commit"
-if [ -f "$tmp/a/$bundle/plugin.wasm" ]; then
-  cmp -s "$tmp/wasm-a" "$tmp/a/$bundle/plugin.wasm" || red "the plugin.wasm $bundle carries is not what $go_pin builds from the tree of $commit: rebuild it with the pin and commit it"
-fi
+# A bundle is released with the plugin.wasm its tree carries: the push's leak member read those committed bytes for names,
+# so the release reads nothing new and needs no names list. A tree without one is refused, and the one it carries is held
+# byte for byte to the build.
+[ -f "$tmp/a/$bundle/plugin.wasm" ] || red "the tree of $commit carries no $bundle/plugin.wasm: build it with the pin and commit it, so the push's names read has read the bytes released"
+cmp -s "$tmp/wasm-a" "$tmp/a/$bundle/plugin.wasm" || red "the plugin.wasm $bundle carries is not what $go_pin builds from the tree of $commit: rebuild it with the pin and commit it"
 cp "$tmp/wasm-a" "$tmp/a/$bundle/plugin.wasm"
 sum_a="$(digest_of a "$tmp/a/$bundle")"
 if [ "$mode" = tagged ] && [ "$sum_a" != "$recorded" ]; then
