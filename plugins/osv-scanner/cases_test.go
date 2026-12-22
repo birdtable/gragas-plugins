@@ -83,6 +83,10 @@ func cases() []kase {
 		{"21-entries", "entries", en(gathered(nil, ran(0, "{\"results\": []}\n", "", false)))},
 		{"22-entries", "entries", en(gathered(cfg, ran(0, "{\"results\": null}\n", "", false)))},
 		{"23-entries", "entries", en(gathered(cfg, ran(130, "", "failed to load config\n", false)))},
+		// An exit 1 that yields no finding, or a report with an advisory no finding is made of, is not a scan read whole.
+		{"33-findings", "findings", fd(ran(1, "{\"results\":[{\"source\":{\"path\":\"/scratch/src/go.mod\",\"type\":\"lockfile\"},\"packages\":[{\"package\":{\"name\":\"example.test/lib\",\"version\":\"1.2.0\",\"ecosystem\":\"Go\"},\"vulnerabilities\":[{\"id\":\"GO-2099-0002\"}],\"groups\":[{\"ids\":[]}]}]}]}\n", "", false))},
+		{"34-findings", "findings", fd(ran(1, "{\"results\":[{\"source\":{\"path\":\"/scratch/src/go.mod\",\"type\":\"lockfile\"},\"packages\":[{\"package\":{\"name\":\"example.test/lib\",\"version\":\"1.2.0\",\"ecosystem\":\"Go\"},\"vulnerabilities\":[{\"id\":\"GO-2099-0002\"},{\"id\":\"GO-2099-0003\"}],\"groups\":[{\"ids\":[\"GO-2099-0002\"]}]}]}]}\n", "", false))},
+		{"35-findings", "findings", fd(ran(1, "{\"results\":[]}\n", "", false))},
 		{"25-findings", "findings", fd(ran(0, "{\"results\": []}\n", "", false))},
 		{"26-findings", "findings", fd(ran(1, planted, "", false))},
 		{"27-findings", "findings", fd(ran(127, "", "no offline database\n", false))},

@@ -145,7 +145,8 @@ type results struct {
 // Findings reads the run's report: each group of advisories one package matches is an error keyed `vulnerability`, at
 // the manifest or lockfile the package was read from, with the package, its version and ecosystem, the group's ids and
 // aliases and a summary for its message, and the osv.dev page of the group's first id for its url. A source that is not
-// a fixture is never dropped: the run did not scan what the plan placed, so it did not run. A run that finished exits
+// a fixture is never dropped: the run did not scan what the plan placed, so it did not run. Nor is an advisory: a
+// report with a group of no id, an advisory in no group, or exit 1 and no finding did not run. A run that finished exits
 // 0 (clean) or 1 (advisories found) with a JSON report on stdout; any other exit did not run.
 func (OSV) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	if _, err := readConfig(req.Config); err != nil {
@@ -162,6 +163,9 @@ func (OSV) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 		}
 		return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
 	}
+	notRead := func(format string, args ...any) wire.FindingsResponse {
+		return wire.FindingsResponse{Ran: false, Why: fmt.Sprintf(format, args...) + ", so the report is not read whole", Findings: []wire.Finding{}}
+	}
 	out := []wire.Finding{}
 	for _, src := range res.Results {
 		p, in := inScratch(src.Source.Path, req.Scratch)
@@ -173,9 +177,13 @@ func (OSV) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 			for _, v := range pkg.Vulnerabilities {
 				summary[v.ID] = v.Summary
 			}
+			grouped := map[string]bool{}
 			for _, g := range pkg.Groups {
 				if len(g.IDs) == 0 {
-					continue
+					return notRead("osv-scanner's report has a group of advisories with no id for %s", scratch.Text(pkg.Package.Name, req.Scratch)), nil
+				}
+				for _, id := range g.IDs {
+					grouped[id] = true
 				}
 				names := slices.Clone(g.IDs)
 				for _, a := range slices.Sorted(slices.Values(g.Aliases)) {
@@ -189,7 +197,15 @@ func (OSV) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 				}
 				out = append(out, wire.Finding{Key: entryKey, Message: msg, Path: p, Severity: wire.SeverityError, URL: "https://osv.dev/" + g.IDs[0]})
 			}
+			for _, v := range pkg.Vulnerabilities {
+				if !grouped[v.ID] {
+					return notRead("osv-scanner's report lists advisory %s for %s in no group", scratch.Text(v.ID, req.Scratch), scratch.Text(pkg.Package.Name, req.Scratch)), nil
+				}
+			}
 		}
+	}
+	if run.Exit != nil && *run.Exit == 1 && len(out) == 0 {
+		return notRead("osv-scanner exited 1, for advisories, and its report lists none for any package"), nil
 	}
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
 }

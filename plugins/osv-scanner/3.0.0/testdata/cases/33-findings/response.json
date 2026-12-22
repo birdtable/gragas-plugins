@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "osv-scanner's report has a group of advisories with no id for example.test/lib, so the report is not read whole",
+    "findings": []
+  }
+}

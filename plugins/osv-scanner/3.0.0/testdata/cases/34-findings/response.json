@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "osv-scanner's report lists advisory GO-2099-0003 for example.test/lib in no group, so the report is not read whole",
+    "findings": []
+  }
+}
