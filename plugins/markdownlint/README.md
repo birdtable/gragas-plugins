@@ -22,5 +22,5 @@ them. A project's own config is read as markdownlint reads it.
 
 A run places `run.gragas.markdownlint-cli2.jsonc`, which turns on the JSON formatter, and names each fixture as a
 literal file with `--no-globs`. A finding is keyed by the first of its `ruleNames`, the MD number. So a project
-installs `markdownlint-cli2-formatter-json` beside the tool. The recording is the config round of
+installs `markdownlint-cli2-formatter-json` beside the tool. A run that does not print that it linted as many files as it was given did not run. The recording is the config round of
 markdownlint-cli2 0.24.0 over no file, in the layout `gragas plugin record` writes.
