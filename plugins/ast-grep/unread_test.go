@@ -94,3 +94,39 @@ func TestExitOneWithNoErrorMatchDidNotRun(t *testing.T) {
 		}
 	}
 }
+
+// TestAConfigSentWithoutItsBytesIsRefused: the engine sends a config file of more than 1 MiB without them, and no
+// check of its text could then be made.
+func TestAConfigSentWithoutItsBytesIsRefused(t *testing.T) {
+	p, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, use := range []wire.For{wire.ForRun} {
+		_, err = p.Plan(wire.PlanRequest{
+			Gathered: wire.Gathered{ToolVersion: "0.51.0", Scratch: "{scratch}", Have: []wire.Result{}, Config: []wire.Config{{Path: rulesFile}}},
+			For:      use, Target: "source", Fixtures: []string{"a.py"},
+		})
+		if err == nil || !strings.Contains(err.Error(), "rules.yml was sent without its bytes") {
+			t.Errorf("for %s: got %v, want a refusal that names the missing bytes", use, err)
+		}
+	}
+}
+
+// TestARunWithOtherThanOneConfigIsRefused: the plan runs one config, so the checks must have read that one and no other.
+func TestARunWithOtherThanOneConfigIsRefused(t *testing.T) {
+	p, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	one := wire.Config{Path: rulesFile, Data: &wire.Bytes{Data: []byte("id: a\nlanguage: JavaScript\n")}}
+	for _, configs := range [][]wire.Config{{}, {one, one}} {
+		_, err = p.Plan(wire.PlanRequest{
+			Gathered: wire.Gathered{ToolVersion: "0.51.0", Scratch: "{scratch}", Have: []wire.Result{}, Config: configs},
+			For:      wire.ForRun, Target: "source", Fixtures: []string{"a.js"},
+		})
+		if err == nil || !strings.Contains(err.Error(), "a run takes one rules.yml") {
+			t.Errorf("%d configs: got %v, want a refusal that says a run takes one", len(configs), err)
+		}
+	}
+}

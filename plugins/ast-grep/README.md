@@ -24,7 +24,9 @@ ast-grep searches for none above that folder. Every fixture is a file, named by 
 
 ast-grep passes over a file of a language no rule names, without a word, so such a file, and one whose extension it
 does not know, is refused by name before the run (`reads.go`). It exits 1 when a rule of severity `error` matched, so
-an exit of 1 with no such match read is a run that did not run.
+an exit of 1 with no such match read is a run that did not run. A rule's own `files` and `ignores` globs can still take
+it away from a file whose language it names. A `rules.yml` of more than 1 MiB is refused: the engine sends it without
+its bytes.
 
 `manifest.json` holds one delivery, `place`. The plugin's cases are in `3.1.1/testdata/cases/` (`go test -update` writes a
 response from the plugin's own answer, to be read before it is committed). They hold plan, entries, findings (planted, clean, tool failure) and preset, with a golden and a recording of the real tool; the merge is held by `merge_test.go` and `multidoc_test.go`, since the pinned `gragas plugin test` reads no merge case. The wasm is built with:
