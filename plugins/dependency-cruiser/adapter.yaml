@@ -18,9 +18,6 @@ version: 2.0.0
 tool_versions: ">=18.7.2 <19.0.0"
 targets: [source]
 extends: true
-# Not the manifest's field of the same name. This one is about linters alone: whether the tool loads linters its
-# config names, so whether a JSON or YAML config is checked for a custom one before the tool reads it. The manifest's
-# says whether a config handed to the tool can load any code at all, and sets the level it is read at.
 config_loads_code: false
 config:
   - target: source
