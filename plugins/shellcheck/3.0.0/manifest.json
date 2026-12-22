@@ -32,5 +32,5 @@
   "place": [".shellcheckrc"],
   "setting": {"file": ".shellcheckrc", "argv": ["--rcfile", "{file}"]},
   "waive": {"comment": "# shellcheck disable={entry} # gragas waiver {waiver}"},
-  "wasm": "sha256:b2ca92ab6837b451a6f4ad927197e924600db86564ed5496cb898990270d3b7e"
+  "wasm": "sha256:d64653ed89dde913a372464e601b9b09a823b067d086758d0b8cf4d2f31cc5ca"
 }

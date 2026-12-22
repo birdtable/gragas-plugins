@@ -6,8 +6,12 @@ entries list (`codes.go`) are read from that release's source, since ShellCheck 
 
 Its config is one `.shellcheckrc`. A directive that would make the run check less than the entries say
 (`extended-analysis`) or read files that are not placed (`external-sources=true`) is refused, and so is a key the
-plugin does not read. `source`, `source-path` and `shell` pass. ShellCheck runs no config file as code, so
-`code_configs` is empty. With no config, the plan places an empty one, so the run always names its config.
+plugin does not read. `source`, `source-path` and `shell` pass with a value, and an empty one is refused.
+ShellCheck runs no config file as code, so `code_configs` is empty. With no config, the plan places an empty one, so
+the run always names its config.
+
+A `.shellcheckrc` with CRLF line ends (a Windows checkout with `autocrlf`) is refused, since ShellCheck itself stops
+on it with SC1017. Give the file `eol=lf` in `.gitattributes`.
 
 ShellCheck also reads `shellcheck.*` keys of `.editorconfig` files. The run does not see the project's: the plan places
 an `.editorconfig` that ends the search. A project that sets them there moves them to its `.shellcheckrc`.

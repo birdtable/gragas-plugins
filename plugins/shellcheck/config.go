@@ -208,6 +208,9 @@ func readConfig(config []wire.Config) (settings, error) {
 					s.enabled[name] = true
 				}
 			case "shell", "source", "source-path":
+				if value == "" {
+					return refuse("%s has no value", key)
+				}
 			case "external-sources":
 				if value != "false" {
 					return refuse("external-sources would have shellcheck read files that are not placed for the run")

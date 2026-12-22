@@ -106,6 +106,9 @@ func cases() []kase {
 		{"29-plan", "plan", pl(wire.ForConfig, one("extended-analysis=none\n"))},
 		{"30-findings", "findings", found(cutShort(ran(1, planted, "")))},
 		{"31-findings", "findings", found(ran(1, strings.Replace(planted, `"level":"style"`, `"level":"fatal"`, 1), ""))},
+		{"32-plan", "plan", pl(wire.ForConfig, one("source=\n"))},
+		{"33-plan", "plan", pl(wire.ForConfig, one("source-path= enable=all\n"))},
+		{"34-plan", "plan", pl(wire.ForConfig, one("shell=\"\"\n"))},
 	}
 }
 
@@ -223,6 +226,9 @@ func TestAnswers(t *testing.T) {
 		"29-plan":     {`"refused"`, "less than the entries say"},
 		"30-findings": {`"ran":false`, "cut short"},
 		"31-findings": {`"ran":false`, "does not know"},
+		"32-plan":     {`"refused"`, "source has no value"},
+		"33-plan":     {`"refused"`, "source-path has no value"},
+		"34-plan":     {`"refused"`, "shell has no value"},
 	} {
 		got := served(t, name)
 		for _, w := range want {
