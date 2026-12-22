@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "squawk did not load the config: squawk exited 1 and printed no report that goes with it: Configuration error: x",
+    "path": "/have"
+  }
+}

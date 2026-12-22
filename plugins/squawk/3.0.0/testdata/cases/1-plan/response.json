@@ -1,0 +1,19 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "squawk",
+        "argv": [
+          "--reporter",
+          "json",
+          "--config",
+          "{scratch}/.squawk.toml",
+          "{null}"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

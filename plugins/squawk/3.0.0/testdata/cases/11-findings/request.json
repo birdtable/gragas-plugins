@@ -1,0 +1,37 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "findings",
+  "body": {
+    "tool_version": "2.75.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".squawk.toml",
+        "data": {
+          "text": "included_rules = [\"require-timeout-settings\"]\nexcluded_rules = [\"prefer-robust-stmts\"]\n"
+        }
+      }
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 1,
+        "stdout": {
+          "text": "[{\"file\":\"/scratch/planted.sql\",\"line\":0,\"column\":0,\"level\":\"Warning\",\"message\":\"planted\",\"note\":null,\"help\":null,\"rule_name\":\"require-concurrent-index-creation\",\"column_end\":42,\"line_end\":0}]\n"
+        },
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": []
+      }
+    ],
+    "fixtures": [
+      "planted.sql",
+      "clean.sql"
+    ]
+  }
+}
