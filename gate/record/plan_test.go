@@ -104,3 +104,28 @@ func TestARowOfToolsYAMLIsAPin(t *testing.T) {
 		t.Fatalf("got %v, want no pin", err)
 	}
 }
+
+// TestAToolIsBuiltFromItsModFile: the build runs where only tools/<tool>.mod says what to build. The
+// module here is a folder, so nothing is fetched.
+func TestAToolIsBuiltFromItsModFile(t *testing.T) {
+	t.Parallel()
+	src := filepath.ToSlash(tree(t, map[string]string{
+		"src/go.mod":             "module example.test/m\n\ngo 1.27\n",
+		"src/cmd/a-tool/main.go": "package main\n\nfunc main() {}\n",
+	})) + "/src"
+	root := tree(t, map[string]string{
+		"tools/a-tool.mod": "module tools\n\ngo 1.27\n\ntool example.test/m/cmd/a-tool\n\nrequire example.test/m v1.2.3\n\n" +
+			"replace example.test/m v1.2.3 => " + src + "\n",
+	})
+	bin := filepath.Join(t.TempDir(), "bin")
+	if err := os.Mkdir(bin, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	program, err := install(root, bin, plan{Calls: calls{Tool: "a-tool"}, Pin: pin{Package: "example.test/m/cmd/a-tool"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(program); err != nil {
+		t.Fatal(err)
+	}
+}

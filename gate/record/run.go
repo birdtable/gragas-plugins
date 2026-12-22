@@ -44,8 +44,17 @@ func install(root, bin string, p plan) (string, error) {
 	program := filepath.Join(bin, p.Calls.Tool)
 	if !p.Pin.Row {
 		mod := filepath.Join(root, "tools", p.Calls.Tool+".mod")
+		// -modfile names another file in place of a go.mod that must be there, so the build has a folder of
+		// its own with one.
+		build := filepath.Join(bin, "..", "build")
+		if err := os.MkdirAll(build, 0o700); err != nil {
+			return "", err
+		}
+		if err := os.WriteFile(filepath.Join(build, "go.mod"), []byte("module tools\n"), 0o600); err != nil {
+			return "", err
+		}
 		// -mod=readonly holds the sum file as the digest: a module off it is refused, never rewritten.
-		_, err := run(filepath.Dir(bin), []string{"GOWORK=off", "GOFLAGS=-mod=readonly"}, "go", "build", "-modfile="+mod, "-o", program, p.Pin.Package)
+		_, err := run(build, []string{"GOWORK=off", "GOFLAGS=-mod=readonly"}, "go", "build", "-modfile="+mod, "-o", program, p.Pin.Package)
 		return program, err
 	}
 	hatch, err := pinOf(root, "HATCH_PIN")
