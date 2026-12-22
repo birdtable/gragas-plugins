@@ -20,10 +20,16 @@ that did not happen. The preset op writes `shared.jscpd.json`, which `--config {
 JSON and carries no mark.
 
 **Files jscpd does not read.** It leaves a file out without a word when it knows no format for it, when the file is
-not UTF-8, is a symlink, is matched by `ignore`, or is too short to hold a clone (`minLines`, `minTokens`). The run
-passes `--max-size 1gb`, so size leaves none out. A run that read no file is one that did not happen. A run that read
-some of the files does not say which it left out. `jscpd:ignore-start` and `jscpd:ignore-end` comments hide what they
-enclose.
+not UTF-8, is a symlink or is matched by `ignore`. So the check is followed by counting runs over the same files and
+config, with `--min-tokens 0 --min-lines 0`, where jscpd counts each file it can read. Fewer counted than given is a
+check that did not run, "read N of M"; it does not name the files. A file `ignore` matches is one of these: give jscpd
+no file that the config leaves out. A file too short to hold a clone (`minLines`, `minTokens`) is read and clean.
+An empty markdown file is not counted, so it too reads as not read.
+
+A markdown or component file (`.md`, `.markdown`, `.mkd`, `.vue`, `.svelte`, `.astro`) is counted in a run of its own,
+and so is every file where `formatsExts` or `formatsNames` names one of those formats. A check holds 48 runs: the check
+itself, one for all other files and one for each of these, and more are refused. The run passes `--max-size 1gb`, so
+size leaves none out. `jscpd:ignore-start` and `jscpd:ignore-end` comments hide what they enclose.
 
 **The launcher.** The `jscpd` package's script only starts a native binary from a platform package (such as
 `jscpd-linux-x64-gnu`), each pinned to the same version by that `package.json`.

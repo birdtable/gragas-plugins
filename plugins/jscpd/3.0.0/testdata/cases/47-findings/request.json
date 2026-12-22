@@ -27,6 +27,27 @@
           }
         ],
         "cut": false
+      },
+      {
+        "round": 0,
+        "step": 1,
+        "kind": "run",
+        "exit": 0,
+        "stdout": {
+          "text": "\u001b[1mDuplications detection: Found 0 exact clones with 0(0.00%) duplicated lines in 2 (1 formats) files.\u001b[22m\n\u001b[32mJSON report saved to gragas-count-0/jscpd.json\u001b[39m\n"
+        },
+        "stderr": {
+          "text": "Using config from gragas.jscpd.json\n"
+        },
+        "cut": false,
+        "files": [
+          {
+            "path": "gragas-count-0/jscpd.json",
+            "data": {
+              "text": "{\n  \"duplicates\": [],\n  \"statistics\": {\n    \"detectionDate\": \"2026-12-22T16:40:00.248Z\",\n    \"formats\": {\n      \"javascript\": {\n        \"clones\": 0,\n        \"duplicatedLines\": 0,\n        \"duplicatedTokens\": 0,\n        \"lines\": 2,\n        \"newClones\": 0,\n        \"newDuplicatedLines\": 0,\n        \"percentage\": 0.0,\n        \"percentageTokens\": 0.0,\n        \"sources\": 2,\n        \"tokens\": 8\n      }\n    },\n    \"total\": {\n      \"clones\": 0,\n      \"duplicatedLines\": 0,\n      \"duplicatedTokens\": 0,\n      \"lines\": 2,\n      \"newClones\": 0,\n      \"newDuplicatedLines\": 0,\n      \"percentage\": 0.0,\n      \"percentageTokens\": 0.0,\n      \"sources\": 2,\n      \"tokens\": 8\n    }\n  }\n}"
+            }
+          }
+        ]
       }
     ],
     "target": "source",

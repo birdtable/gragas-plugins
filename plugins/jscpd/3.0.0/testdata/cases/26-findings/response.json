@@ -1,7 +1,6 @@
 {
   "ok": {
-    "ran": false,
-    "why": "jscpd read none of the files: none has a format it knows, is UTF-8 and is long enough to hold a clone",
+    "ran": true,
     "findings": []
   }
 }

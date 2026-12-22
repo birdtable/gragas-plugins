@@ -28,14 +28,13 @@ const (
 	reportPath = reportDir + "/jscpd.sarif"
 	// maxSize is over any source file: jscpd leaves a file past its own limit of 1 MiB out without a word.
 	maxSize = "1gb"
-	// readNone is what jscpd says of a run that read no file, where it exits 0.
-	readNone = "jscpd analyzed no files"
 )
 
-// Plan is one round:
+// Plan is:
 //
 //	config: jscpd prints the config it merged and checks no file, so a config it will not load is told apart
-//	run:    jscpd over the fixtures, with its SARIF report in a file
+//	run:    jscpd over the fixtures, with its SARIF report in a file, then the counting runs, in as many rounds as
+//	        they need
 func (Jscpd) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.Target != "source" {
 		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin serves the source target, not %s", req.Target)
@@ -44,7 +43,7 @@ func (Jscpd) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err != nil {
 		return wire.PlanResponse{}, err
 	}
-	if req.Round != 0 {
+	if req.For == wire.ForConfig && req.Round != 0 {
 		return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round 0", req.Round)
 	}
 	run := &wire.Run{Program: program, Level: wire.LevelIsolated, Argv: []string{"--config", s.name}}
@@ -65,7 +64,7 @@ func (Jscpd) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	}
 	run.Argv = append(run.Argv, "--no-gitignore", "--no-tips", "--silent", "--reporters", "sarif",
 		"--output", reportDir, "--report-name", "jscpd",
-		"--fail-on-empty", "--max-size", maxSize, "--")
+		"--max-size", maxSize, "--")
 	run.Collect = []string{reportPath}
 	for i, f := range req.Fixtures {
 		at := fmt.Sprintf("/body/fixtures/%d", i)
@@ -75,12 +74,25 @@ func (Jscpd) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		if strings.ContainsAny(f, "*?[{") {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "jscpd would read the fixture %q as a pattern, not as one file", f)
 		}
-		if strings.EqualFold(f, emptyName) || strings.EqualFold(f, s.name) || strings.EqualFold(f, reportPath) {
+		if strings.EqualFold(f, emptyName) || strings.EqualFold(f, s.name) || strings.EqualFold(f, reportPath) ||
+			strings.HasPrefix(strings.ToLower(f), "gragas-count-") {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q has the name of a file of the run", f)
 		}
 		run.Argv = append(run.Argv, f)
 	}
-	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+	steps := []wire.Step{{Run: run}}
+	for i, files := range counted(s, req.Fixtures) {
+		steps = append(steps, wire.Step{Run: countRun(i, run.Argv[1], files)})
+	}
+	if len(steps) > rounds*roundSteps {
+		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "jscpd counts each markdown or component file in a run of its own, and %d runs are more than one check holds, which is %d", len(steps), rounds*roundSteps)
+	}
+	from := req.Round * roundSteps
+	if from >= len(steps) {
+		return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round %d", req.Round, (len(steps)-1)/roundSteps)
+	}
+	to := min(from+roundSteps, len(steps))
+	return wire.PlanResponse{Final: to == len(steps), Steps: steps[from:to]}, nil
 }
 
 // Entries is the one rule, with the settings that shape what counts as a clone. The config round's run must have
@@ -109,13 +121,24 @@ func (Jscpd) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	return wire.EntriesResponse{Entries: []wire.Entry{e}}, nil
 }
 
-// Findings reads the run's SARIF report: each clone is a finding at its first place. A run that did not exit 0 with a
-// report did not run, and neither did one that reports a file that is no fixture.
+// Findings reads the check's SARIF report: each clone is a finding at its first place. A check that did not exit 0 with
+// a report did not run, neither did one that reports a file that is no fixture, and neither did one whose counting runs
+// do not show that every file was read.
 func (Jscpd) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
-	run := lastRun(req.Have)
-	if run == nil {
+	var runs []wire.Result
+	for _, r := range req.Have {
+		if r.Kind == wire.KindRun {
+			runs = append(runs, r)
+		}
+	}
+	if len(runs) == 0 {
 		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
 	}
+	s, err := readConfig(req.Config)
+	if err != nil {
+		return wire.FindingsResponse{}, err
+	}
+	run := &runs[0]
 	notRun := func(why string) (wire.FindingsResponse, error) {
 		return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
 	}
@@ -126,9 +149,6 @@ func (Jscpd) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	i := slices.IndexFunc(run.Files, func(f wire.File) bool { return f.Path == reportPath })
 	if exit != 0 || i < 0 {
 		return notRun(failure(run, exit, req.Scratch))
-	}
-	if strings.Contains(run.Stderr.Text(), readNone) {
-		return notRun("jscpd read none of the files: none has a format it knows, is UTF-8 and is long enough to hold a clone")
 	}
 	log, err := sarif.Parse(anchored(run.Files[i].Data.Data))
 	if err != nil {
@@ -146,6 +166,9 @@ func (Jscpd) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 			return notRun(fmt.Sprintf("jscpd reported a finding at %s, which is no fixture", scratch.Text(out[i].Path, req.Scratch)))
 		}
 		out[i].Severity = wire.SeverityError
+	}
+	if why := unreadFiles(s, req.Fixtures, runs[1:], req.Scratch); why != "" {
+		return notRun(why)
 	}
 	if out == nil {
 		out = []wire.Finding{}

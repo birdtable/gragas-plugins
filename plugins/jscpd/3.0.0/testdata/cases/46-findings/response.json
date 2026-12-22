@@ -1,7 +1,6 @@
 {
   "ok": {
-    "ran": false,
-    "why": "jscpd exited 1 and gave no whole report: ERROR: jscpd analyzed no files (--fail-on-empty): check the paths and the --format, --ignore and --pattern filters",
+    "ran": true,
     "findings": []
   }
 }
