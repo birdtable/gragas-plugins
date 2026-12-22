@@ -1,0 +1,1 @@
+{"ok":{"entries":[{"key":"linterOptions.reportUnusedDisableDirectives","on":true,"severity":"warning"},{"key":"no-var","on":true,"severity":"error"}]}}

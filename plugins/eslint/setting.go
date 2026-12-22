@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -22,12 +23,20 @@ var noRule = []string{
 }
 
 // refuseNoPlace refuses, by name, an entry the preset has no place for: a key with a dot that is not the setting, the
-// name of a config object's member, options on the setting, which takes a severity alone, and any value: the adapter
-// places none, so it would be lost without a word. A rule's severity says how loud it is, and options what it is set to.
+// name of a config object's member, and options or a value on the setting, which takes a severity alone. A rule's value
+// is its one option: it is a string or a number, and stands alone, not beside options.
 func refuseNoPlace(entries []wire.PresetEntry) error {
 	for i, e := range entries {
 		if v := string(e.Value); v != "" && v != "null" {
-			return plugin.Refusedf(fmt.Sprintf("/entries/%d/value", i), "the value %s of %s is not written by this plugin: it writes a severity and options that are an object, and no value", v, e.Key)
+			at := fmt.Sprintf("/entries/%d/value", i)
+			switch {
+			case e.Key == directivesKey:
+				return plugin.Refusedf(at, "%s takes a severity and no value", e.Key)
+			case !isScalar(e.Value):
+				return plugin.Refusedf(at, "the value %s of %s is not written by this plugin: a value is a string or a number", v, e.Key)
+			case len(e.Options) > 0 && string(e.Options) != "null":
+				return plugin.Refusedf(at, "%s has a value and options, and a rule's value is its one option", e.Key)
+			}
 		}
 		switch {
 		case e.Key == directivesKey:
@@ -39,6 +48,28 @@ func refuseNoPlace(entries []wire.PresetEntry) error {
 		}
 	}
 	return nil
+}
+
+// isScalar is whether the JSON is a string or a number.
+func isScalar(v json.RawMessage) bool {
+	t := bytes.TrimSpace(v)
+	return len(t) > 0 && (t[0] == '"' || t[0] == '-' || (t[0] >= '0' && t[0] <= '9'))
+}
+
+// valueRules are the rules the rulebook binds with a value. The read of a config cannot see the preset, and an entry
+// read with a value stands as set against a preset entry that states none, so no other rule's option is read as one:
+// it stays the entry's options, which differ from a preset that states none. A rule bound with a value is added here.
+var valueRules = []string{scopeMark + "typescript-eslint/return-await"}
+
+// asValues gives back as its value the string or number option of a rule of valueRules: the preset writes a binding's
+// value there.
+func asValues(resp wire.EntriesResponse) wire.EntriesResponse {
+	for i, e := range resp.Entries {
+		if slices.Contains(valueRules, e.Key) && isScalar(e.Options) {
+			resp.Entries[i].Value, resp.Entries[i].Options = e.Options, nil
+		}
+	}
+	return resp
 }
 
 // directivesObject is the config object that holds the setting, from what the declarative writer made of its entry:
