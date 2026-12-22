@@ -56,7 +56,6 @@ func TestConfigRefused(t *testing.T) {
 		"a package":       conf("biome.json", `{"extends":["@acme/shared"]}`),
 		"the root marker": conf("biome.json", `{"extends":"//"}`),
 		"above the root":  conf("biome.json", `{"extends":["../x.json"]}`),
-		"a GritQL plugin": conf("biome.json", `{"plugins":["./x.grit"]}`),
 		"not JSON":        conf("biome.json", `{`),
 	} {
 		if _, err := gather(gathered(config)); err == nil {

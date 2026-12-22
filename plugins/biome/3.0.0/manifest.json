@@ -62,5 +62,5 @@
   "waive": {
     "comment": "// biome-ignore lint/{entry}: gragas waiver {waiver}"
   },
-  "wasm": "sha256:df465dd9fd5543783251fef76316084713cfae411a03ed849660512a5b5cf58b"
+  "wasm": "sha256:f9114922a264af42ded43aa00685dc658c91d7bb1558d7c1fd22f67c509ee2b9"
 }

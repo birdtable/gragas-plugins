@@ -27,7 +27,12 @@ The plugin for [Biome](https://biomejs.dev) 2.6, from 2.6.11.
 
 ## Not covered
 
-- An `extends` that names a package, and a config that loads Biome (GritQL) plugins, are refused.
+- An `extends` that names a package is refused.
+- Of Biome's `plugins`, only a `.grit` file named by the root config with a relative path is taken: it is read, placed
+  beside the config and run with it. A JavaScript plugin, a folder, a package, an object, a path with `..` or a glob,
+  and a plugin named by an extended file are refused. A `.grit` finding is reported under Biome's plugin category,
+  never as a built-in rule's. A GritQL pattern only matches. No Biome version that lets one import or call other code
+  may enter the version range while the plugin takes these files.
 - A nested `biome.json` is refused.
 - A config with `overrides` is refused, as is one with a key written twice.
 - Biome calls its JSON reporter experimental, so the version range stops before 2.7.

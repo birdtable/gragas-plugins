@@ -21,7 +21,7 @@ type Biome struct{ plugin.Unsupported }
 
 const (
 	presetName = "gragas.jsonc"
-	// maxRounds bounds the reads of an extends chain: each round reads one level of it.
+	// maxRounds bounds the reads of a config's files: each round reads one level of the extends chain.
 	maxRounds = 8
 )
 
@@ -234,8 +234,20 @@ func (c *configs) walk(name string, stack []string) error {
 	if err != nil {
 		return plugin.Refusedf(at, "%s is not a config this plugin reads: %v", name, err)
 	}
-	if len(doc.plugins) > 0 {
-		return plugin.Refusedf(at, "%s loads Biome plugins, and the plan places only config files", name)
+	// Which folder Biome resolves an extended file's plugin from is in no recorded case, so only the root's is placed.
+	if len(doc.plugins) > 0 && len(stack) > 0 {
+		return plugin.Refusedf(at, "%s loads a Biome plugin: this plugin takes plugins from the root config alone", name)
+	}
+	for _, entry := range doc.plugins {
+		grit, err := gritFile(name, entry)
+		if err != nil {
+			return err
+		}
+		if _, ok := c.files[grit]; !ok {
+			c.missing = append(c.missing, grit)
+			continue
+		}
+		c.used = append(c.used, grit)
 	}
 	var extends []string
 	if len(doc.extends) > 0 && json.Unmarshal(doc.extends, &extends) != nil {
@@ -306,6 +318,19 @@ func (c *configs) walk(name string, stack []string) error {
 		}
 	}
 	return nil
+}
+
+// gritFile is the path of the GritQL file an entry of "plugins" names. A GritQL pattern only matches: no Biome version
+// that lets one import or call other code may be pinned while this plugin places it. Every other kind of plugin is
+// code, or a folder of files the plan does not know.
+func gritFile(name string, entry json.RawMessage) (string, error) {
+	var p string
+	// null unmarshals into a string without an error, and leaves it empty.
+	if json.Unmarshal(entry, &p) != nil || !strings.HasSuffix(p, ".grit") || path.Base(p) == ".grit" || path.IsAbs(p) ||
+		strings.ContainsAny(p, `*?[]{}\`) || slices.Contains(strings.Split(p, "/"), "..") {
+		return "", plugin.Refusedf("/body/config", "%s loads the plugin %s: this plugin takes a relative path to a .grit file, with no .. and no glob", name, entry)
+	}
+	return path.Join(path.Dir(name), p), nil
 }
 
 // everything is whether a list of includes plainly leaves no file out: unset, or "**" with no negated pattern.
@@ -383,7 +408,7 @@ func (Biome) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if len(c.missing) > 0 {
 		empty := slices.ContainsFunc(req.Have, func(r wire.Result) bool { return r.Kind == wire.KindRead && len(r.Files) == 0 })
 		if empty || req.Round >= maxRounds {
-			return wire.PlanResponse{}, plugin.Refusedf("/body/config", "extends names %s, which was not found", c.missing[0])
+			return wire.PlanResponse{}, plugin.Refusedf("/body/config", "the config names %s, which was not found", c.missing[0])
 		}
 		steps := []wire.Step{}
 		for _, name := range c.missing {
@@ -501,7 +526,7 @@ func (Biome) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		return wire.EntriesResponse{}, err
 	}
 	if len(c.missing) > 0 {
-		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "the file %s of the extends chain was not read", c.missing[0])
+		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "the config's file %s was not read", c.missing[0])
 	}
 	// A rule that is on for some files only is not held: Biome says nothing of which files it lints.
 	if !c.off && c.narrow != "" {
