@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -126,6 +127,28 @@ func TestEntryOfEverythingIsRefused(t *testing.T) {
 	} {
 		if _, err := readConfig([]wire.Config{conf("knip.json", text)}); (err != nil) != refused {
 			t.Errorf("%s: %v", text, err)
+		}
+	}
+}
+
+// knip exits 1 for an issue, so an exit 1 with a report that lists none failed for another reason, and is never
+// read as clean.
+func TestExitOneWithNoIssueDidNotRun(t *testing.T) {
+	cfg := []wire.Config{conf("knip.json", own)}
+	got, err := Knip{}.Findings(wire.FindingsRequest{Gathered: gathered(cfg, held(wire.KindRead, probe), ran(1, `{"issues":[]}`, "hints are errors\nmore\n", false)), Fixtures: []string{"src/index.ts"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Ran || !strings.Contains(got.Why, "hints are errors") || strings.Contains(got.Why, "more") {
+		t.Errorf("ran %v (%s), want not run, with the first line of stderr", got.Ran, got.Why)
+	}
+}
+
+// knip does not look below .yarn, so a source file there with no issue was not shown to be read.
+func TestSourceBelowYarnIsNotReadByItself(t *testing.T) {
+	for f, want := range map[string]bool{".yarn/patches/a.ts": false, "a/.yarn/b.js": false, "src/yarn/b.js": true} {
+		if got := readsByItself(f); got != want {
+			t.Errorf("%s: %v, want %v", f, got, want)
 		}
 	}
 }

@@ -245,6 +245,10 @@ func (Knip) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	if why != "" {
 		return notRun(why)
 	}
+	// An issue is what exit 1 is for: with none listed, knip failed for another reason.
+	if len(issues) == 0 && run.Exit != nil && *run.Exit == 1 {
+		return notRun("knip exited 1 and its report lists no issue" + said(run, req.Scratch))
+	}
 	placed := []string{presetName, manifestName}
 	if len(req.Config) > 0 {
 		placed = append(placed, req.Config[0].Path)
@@ -277,9 +281,10 @@ func (Knip) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 var sourceExtensions = []string{".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".mts", ".cts"}
 
 // readsByItself is whether knip reads a file of the project on its own: a source file or a package.json, outside
-// node_modules.
+// node_modules and .yarn, which it does not look below.
 func readsByItself(f string) bool {
-	if slices.Contains(strings.Split(f, "/"), "node_modules") {
+	parts := strings.Split(f, "/")
+	if slices.Contains(parts, "node_modules") || slices.Contains(parts, ".yarn") {
 		return false
 	}
 	return path.Base(f) == manifestName || slices.Contains(sourceExtensions, path.Ext(f))
@@ -312,14 +317,19 @@ func report(run *wire.Result, dir string) ([]found, string) {
 		}
 		return issues, ""
 	}
-	why := fmt.Sprintf("knip exited %d and printed no report", exit)
-	if run.Stderr != nil {
-		line, _, _ := strings.Cut(strings.TrimSpace(run.Stderr.Text()), "\n")
-		if line != "" {
-			why += ": " + scratch.Text(line, dir)
-		}
+	return nil, fmt.Sprintf("knip exited %d and printed no report", exit) + said(run, dir)
+}
+
+// said is the first line of a run's stderr, to follow a reason; nothing when it printed none.
+func said(run *wire.Result, dir string) string {
+	if run.Stderr == nil {
+		return ""
 	}
-	return nil, why
+	line, _, _ := strings.Cut(strings.TrimSpace(run.Stderr.Text()), "\n")
+	if line == "" {
+		return ""
+	}
+	return ": " + scratch.Text(line, dir)
 }
 
 // parse reads knip's JSON report: a list of issues by file, each with one member per issue type holding a list. A

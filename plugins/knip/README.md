@@ -28,11 +28,14 @@ read for the config, and each run's own is collected. A config read sees the tra
 `options`, under `narrowed_by`, the config's `entry`, `project`, `paths` and `workspaces` as written. Every run takes
 `--no-gitignore`, so a `.gitignore` above the run cannot take files out of it, and a `.gitignore` fixture is refused.
 
-A run is `knip --reporter json`. Exit 0 and 1 carry the report; anything else is a run that did not happen. So is a
-report that lists suppressed issues, or an issue at a file that is neither a fixture nor one the plan placed. A fixture
+A run is `knip --reporter json`. Exit 0 and 1 carry the report; anything else is a run that did not happen. So is
+exit 1 with a report that lists no issue, a report that lists suppressed issues, or an issue at a file that is neither a fixture nor one the plan placed. A fixture
 named `.knip-suppressions.json` is refused.
 
 The report names the files with issues, not the files knip read. A fixture with no issue that knip does not read by
-itself (anything but JavaScript, TypeScript and `package.json`, or a file under `node_modules`) makes the run one that
-did not happen, also where a compiler in the project would have read it. A source fixture that `project` leaves out
-cannot be told from a clean one.
+itself (anything but JavaScript, TypeScript and `package.json`, or a file under `node_modules` or `.yarn`) makes the run
+one that did not happen, also where a compiler in the project would have read it. A source fixture that `project` leaves
+out cannot be told from a clean one; each entry's `narrowed_by` shows the `project` it was run with.
+
+knip reads tags in the source, such as `@public` on an export, which takes it out of the report: gragas does not see
+such a tag as a waiver.
