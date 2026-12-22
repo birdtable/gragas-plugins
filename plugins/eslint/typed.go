@@ -21,9 +21,10 @@ var typedRulesFile []byte
 // stops on a JavaScript file that such a rule reaches.
 const typedGlob = "**/*.{ts,mts,cts,tsx}"
 
-// typedElsewhere is the rules of other registered plugins that need types, by their own metadata
-// (meta.docs.requiresTypeChecking) at the version installs.yaml holds: @vitest/eslint-plugin 1.6.28 has this one.
-var typedElsewhere = []string{"vitest/unbound-method"}
+// typedElsewhere is the rules of other registered plugins that need types, at the version installs.yaml holds.
+// @vitest/eslint-plugin 1.6.28 says it of the first (meta.docs.requiresTypeChecking). @tanstack/eslint-plugin-query
+// 5.108.6 says nothing of the second, which asks the type checker and reports nothing where there is none.
+var typedElsewhere = []string{"vitest/unbound-method", scopeMark + "tanstack/query/no-void-query-fn"}
 
 // typeScriptOnly is the typescript-eslint rules that need no types and still stand on TypeScript files alone, each with
 // why: on a JavaScript file its finding could only be mended with TypeScript syntax, or it forbids what that file has
@@ -43,6 +44,7 @@ func typeScriptAlone(key string) bool {
 // needsTypes says whether the rule of this key reads type information. A typescript-eslint rule the data file does not
 // know counts as one that does.
 func needsTypes(key string) (bool, error) {
+	key, _, _ = splitBan(key) // a ban is of its rule
 	if slices.Contains(typedElsewhere, key) {
 		return true, nil
 	}

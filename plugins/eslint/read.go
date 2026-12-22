@@ -71,7 +71,10 @@ func (e Eslint) printed(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err != nil {
 		return resp, err
 	}
-	return withDirectives(asValues(resp), req.Have)
+	if resp, err = readArgs(asValues(resp), req.Have); err != nil {
+		return resp, err
+	}
+	return withDirectives(resp, req.Have)
 }
 
 // strength orders an entry: off, then warning, then error.
@@ -104,6 +107,7 @@ func merged(js, ts wire.EntriesResponse) (wire.EntriesResponse, error) {
 			byKey[e.Key] = e
 		}
 	}
+	sameRule(byKey, js.Entries, ts.Entries)
 	out := wire.EntriesResponse{Entries: []wire.Entry{}}
 	for _, e := range byKey {
 		out.Entries = append(out.Entries, e)

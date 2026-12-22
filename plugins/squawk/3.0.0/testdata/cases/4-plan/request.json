@@ -1,0 +1,21 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "2.75.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".squawk.toml",
+        "data": {
+          "text": "excluded_paths = [\"*.sql\"]\n"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "migration",
+    "round": 0
+  }
+}

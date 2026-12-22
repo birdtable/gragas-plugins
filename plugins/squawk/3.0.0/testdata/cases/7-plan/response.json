@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the fixture \"a[1].sql\" holds one of *?[]{}, which squawk reads as a pattern",
+    "path": "/body/fixtures/0"
+  }
+}

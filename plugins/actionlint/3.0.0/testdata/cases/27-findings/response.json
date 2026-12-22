@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "actionlint exited 3 and printed no report",
+    "findings": []
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "zizmor would not load the config: yaml: unmarshal errors:",
+    "path": "/config/0/data"
+  }
+}

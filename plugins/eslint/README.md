@@ -7,7 +7,7 @@ not written any more.
 
 gragas does not start a program inside the project, since any commit could change it. So it needs an ESLint of its own:
 
-1. Install ESLint in a folder of your own outside the project, at a version in the plugin's range (3.1.0:
+1. Install ESLint in a folder of your own outside the project, at a version in the plugin's range (3.2.0:
    `>=10.13.0 <11.0.0`):
 
    ```sh
@@ -84,8 +84,59 @@ every other rule it stays the entry's `options`. For `return-await`, `in-try-cat
 `error-handling-correctness-only`. There is no order for any other value or rule, so another changed value is neither
 tighter nor looser.
 
-A value that is a list, an object or a boolean, and a value beside options, are refused by name. Options that are a
-list or a plain string are refused too: a plain string is a binding's `value`.
+A value that is an object or a boolean, and a value beside options, are refused by name. So are options that are a
+plain string: that is a binding's `value`.
+
+A few rules take several strings, each an option of its own: `no-restricted-disable` of
+`@eslint-community/eslint-comments`, `no-restricted-globals`, and the three rules of the next section. For these a
+binding's `value` or `options` may be a list of two or more strings, written as
+`["error", "event", "name"]`, and a read gives it back as `value`. A list of one is refused: state that one string as a
+plain string `value`, which is written as `["error", "event"]` and read back as the same string. For any other rule a list
+is refused.
+
+## Several bans under one rule
+
+ESLint holds one setting for `no-restricted-imports` and for `no-restricted-syntax`, so each ban is bound under a key
+of its own, the rule's key with a name of lower-case words and hyphens: `no-restricted-syntax:for-in`.
+`@typescript-eslint/no-restricted-imports` takes no named ban, because it gathers `allowTypeImports` over all its paths
+and patterns, so one ban could lift another for type imports. A ban's content is in `options`:
+
+- imports: an object with `paths`, `patterns` or both, each a list of objects (`{ "name": "lodash" }`,
+  `{ "group": ["../../*"] }`);
+- syntax: `{ "selector": "ForInStatement", "message": "..." }`, the message optional.
+
+The preset merges them into the rule's one setting, in the order of the keys. Every message opens with the ids of the
+rulebook rules behind it and the name, `[ts.imports.1/lodash] ...`, so a finding says which ban it breaks. A finding
+with no such opening is one of the plain key. Refused by name: the plain key beside named ones, two bans of one rule at
+two severities, one selector twice, and `allowImportNames` against `importNames` on one module. A ban that is off is
+not written, and one on trial is not written beside enforced ones, since the rule has one level; a note names each.
+
+A waiver comment disables the whole ESLint rule, so it takes the rule's name, without the ban's.
+
+A read counts a ban as held only when its content is in the printed setting; the message alone does not count.
+
+**A project's own bans.** ESLint replaces a rule's setting where a later config object sets the rule again, and does not
+merge the two. A project that sets `no-restricted-imports` after the preset therefore loses every ban of the preset,
+and a read reports each one missing. To add bans and keep the preset's, take the preset's setting and extend it:
+
+```js
+import preset from "./gragas.eslint.config.js";
+
+const held = preset.findLast((c) => c.rules?.["no-restricted-syntax"]).rules["no-restricted-syntax"];
+
+export default [
+  ...preset,
+  { files: ["**/*.{js,ts}"], rules: { "no-restricted-syntax": [...held, { selector: "WithStatement" }] } },
+];
+```
+
+For `no-restricted-imports`, extend the `paths` and `patterns` of the preset's object the same way.
+
+## Findings with no rule
+
+ESLint prints some messages with no rule id. An unused `eslint-disable` or `eslint-enable` directive is a finding of
+`linterOptions.reportUnusedDisableDirectives`, at ESLint's severity. A file ESLint cannot parse, and any other message
+of no rule, make the run one that did not happen, with ESLint's words: the file was not linted.
 
 ## What a project writes
 
@@ -112,10 +163,10 @@ than under the project's own settings.
 
 ## Plugins the preset can register
 
-Only a package with a row in `plugins/installs.yaml` that the manifest's install line names. Today (3.1.0) that is
+Only a package with a row in `plugins/installs.yaml` that the manifest's install line names. Today (3.2.0) that is
 `typescript-eslint` (the `@typescript-eslint` prefix) and the plugins of the prefixes `@eslint-community/eslint-comments`,
-`@tanstack/query`, `check-file`, `i18next`, `import-x`, `jsx-a11y-x`, `react`, `react-hooks`,
-`react-you-might-not-need-an-effect`, `vitest` and `zod`. `@vitest/eslint-plugin` needs Node 22 or later. A rule
+`@tanstack/query`, `check-file`, `i18next`, `import-x`, `jsx-a11y-x`, `react`, `react-hooks`, `react-refresh`,
+`react-you-might-not-need-an-effect`, `storybook`, `vitest` and `zod`. `@vitest/eslint-plugin` needs Node 22 or later. A rule
 of another plugin is refused, naming the rule, rather than written without its registration.
 
 The install is one `npm install` with `--legacy-peer-deps`: `eslint-plugin-react` 7.37.5 declares no eslint 10 (its peer

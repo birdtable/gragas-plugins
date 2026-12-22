@@ -1,0 +1,21 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "1.32.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": "zizmor.yml",
+        "data": {
+          "text": "rules:\n  artipacked:\n    ignore: [a.yml:3]\n"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}

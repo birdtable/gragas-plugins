@@ -1,0 +1,28 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "zizmor",
+        "argv": [
+          "--offline",
+          "--no-progress",
+          "--format=json",
+          "--config",
+          "{scratch}/zizmor.yml",
+          "{scratch}/.github/workflows/a.yml"
+        ],
+        "place": [
+          {
+            "path": "zizmor.yml",
+            "data": {
+              "text": "rules: {}\n"
+            }
+          }
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}
