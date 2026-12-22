@@ -5,7 +5,7 @@
   "name": "jscpd",
   "version": "3.0.0",
   "tool": "jscpd",
-  "tool_versions": ">=5.4.3 <5.5.0",
+  "tool_versions": ">=5.4.3 <5.4.4",
   "targets": ["source"],
   "provides": ["plan", "entries", "findings", "preset"],
   "delivery": "place",
@@ -24,7 +24,7 @@
   "programs": [
     {
       "id": "jscpd",
-      "versions": ">=5.4.3 <5.5.0",
+      "versions": ">=5.4.3 <5.4.4",
       "version_argv": ["--version"],
       "version_pattern": "jscpd ([0-9]+\\.[0-9]+\\.[0-9]+)",
       "manifest": "node_modules/jscpd/package.json",
@@ -32,5 +32,5 @@
       "interpreter": "node"
     }
   ],
-  "wasm": "sha256:32d159574cfc88461a3ed73d090b6c37b0100f8bdfb5f4e00371487f8253e0d5"
+  "wasm": "sha256:d304486e71640ae07d20a03ead1632afa21f7a268e2bf2236db0d0023a1c0a73"
 }

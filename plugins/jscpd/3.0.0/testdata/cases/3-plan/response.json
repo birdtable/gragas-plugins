@@ -16,6 +16,9 @@
           "gragas-report",
           "--report-name",
           "jscpd",
+          "--fail-on-empty",
+          "--max-size",
+          "1gb",
           "--",
           "a.js"
         ],

@@ -18,10 +18,13 @@ var configNames = []string{".jscpd.json", presetName}
 // optionKeys are the settings that shape what counts as a clone. The entry carries them as its options and the preset
 // writes them.
 var optionKeys = []string{
-	"crossFormats", "followSymlinks", "format", "formatsExts", "formatsNames", "ignore", "ignoreAnnotations",
-	"ignoreCase", "ignoreIdentifiers", "ignoreLiterals", "ignorePattern", "kind", "maxGapLines", "maxLines",
-	"maxSize", "minLines", "minNodes", "minTokens", "mode", "similarity", "skipIsolated", "skipLocal",
+	"crossFormats", "followSymlinks", "formatsExts", "formatsNames", "ignore", "ignoreAnnotations",
+	"ignoreCase", "ignoreIdentifiers", "ignoreLiterals", "ignorePattern", "kind", "maxGapLines",
+	"minLines", "minNodes", "minTokens", "mode", "similarity", "skipIsolated", "skipLocal",
 }
+
+// unread is why a setting that leaves a file unread is refused: jscpd says nothing of the file, so it would pass.
+const unread = "it takes files out of the check without a word"
 
 // outputKeys say only how jscpd reports. The run sets its own reporter and folder over them.
 var outputKeys = []string{"absolute", "noColors", "noTips", "output", "reportName", "reporters", "silent"}
@@ -35,6 +38,7 @@ var refusedKeys = map[string]string{
 	"exitCode": "gragas decides what fails", "threshold": "gragas decides what fails",
 	"failOnNewClones": "gragas decides what fails", "failOnEmpty": "gragas decides what fails",
 	"blame": "it runs git", "semantic": "it sends code to a model, or downloads one",
+	"format": unread, "maxLines": unread, "maxSize": unread,
 }
 
 // settings is what the plugin reads of the project's config.

@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "jscpd exited 1 and gave no whole report: jscpd: no prebuilt binary for this platform: freebsd x64",
+    "findings": []
+  }
+}

@@ -11,7 +11,7 @@ import (
 )
 
 // toolVersions is the manifest's tool_versions. A test holds it to the manifest's.
-const toolVersions = ">=5.4.3 <5.5.0"
+const toolVersions = ">=5.4.3 <5.4.4"
 
 // New is the plugin: jscpd, behind the guard of the tool version range.
 func New() (plugin.Plugin, error) {

@@ -26,6 +26,10 @@ const (
 	presetName = "shared.jscpd.json"
 	reportDir  = "gragas-report"
 	reportPath = reportDir + "/jscpd.sarif"
+	// maxSize is over any source file: jscpd leaves a file past its own limit of 1 MiB out without a word.
+	maxSize = "1gb"
+	// readNone is what jscpd says of a run that read no file, where it exits 0.
+	readNone = "jscpd analyzed no files"
 )
 
 // Plan is one round:
@@ -60,7 +64,8 @@ func (Jscpd) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a file to check")
 	}
 	run.Argv = append(run.Argv, "--no-gitignore", "--no-tips", "--silent", "--reporters", "sarif",
-		"--output", reportDir, "--report-name", "jscpd", "--")
+		"--output", reportDir, "--report-name", "jscpd",
+		"--fail-on-empty", "--max-size", maxSize, "--")
 	run.Collect = []string{reportPath}
 	for i, f := range req.Fixtures {
 		at := fmt.Sprintf("/body/fixtures/%d", i)
@@ -122,7 +127,10 @@ func (Jscpd) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	if exit != 0 || i < 0 {
 		return notRun(failure(run, exit, req.Scratch))
 	}
-	log, err := sarif.Parse(run.Files[i].Data.Data)
+	if strings.Contains(run.Stderr.Text(), readNone) {
+		return notRun("jscpd read none of the files: none has a format it knows, is UTF-8 and is long enough to hold a clone")
+	}
+	log, err := sarif.Parse(anchored(run.Files[i].Data.Data))
 	if err != nil {
 		return notRun("jscpd's report is not SARIF")
 	}
@@ -162,12 +170,16 @@ func exitOf(run *wire.Result) int {
 	return *run.Exit
 }
 
-// failure says why a run is not one that finished, with the last line it printed on stderr, where jscpd puts the
-// error.
+// failure says why a run is not one that finished, with a line it printed on stderr: the first of the launcher's,
+// which names the package it could not run, else the last, where jscpd puts its error.
 func failure(run *wire.Result, exit int, dir string) string {
 	why := fmt.Sprintf("jscpd exited %d and gave no whole report", exit)
 	lines := strings.Split(strings.TrimSpace(run.Stderr.Text()), "\n")
-	if line := lines[len(lines)-1]; line != "" {
+	line := lines[len(lines)-1]
+	if i := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, "jscpd: ") }); i >= 0 {
+		line = lines[i]
+	}
+	if line != "" {
 		why += ": " + scratch.Text(line, dir)
 	}
 	return why
