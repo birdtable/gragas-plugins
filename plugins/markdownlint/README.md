@@ -15,7 +15,9 @@ this tool can load code, so the manifest says `config_loads_code`.
 Its entries are keyed by MD number. `rules.txt` lists the rules of markdownlint 0.42.0, the library that
 markdownlint-cli2 0.24.0 runs, so the bundle takes that release alone; a test holds the list's digest. The preset op
 writes `shared.markdownlint.jsonc`, which `--config {file}` hands the tool and a project's own config names by
-`extends`, holding its own changes alone.
+`extends`, holding its own changes alone. That file says `"default": false` and then the bound entries: it turns on
+the rules an entry names and no other, so a project gets no rule of the library under no rule id, line length among
+them. A project's own config is read as markdownlint reads it.
 
 A run places `run.gragas.markdownlint-cli2.jsonc`, which turns on the JSON formatter, and names each fixture as a
 literal file with `--no-globs`. A finding is keyed by the first of its `ruleNames`, the MD number. So a project
