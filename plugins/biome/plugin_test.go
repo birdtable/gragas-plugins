@@ -130,7 +130,8 @@ func TestReviewed(t *testing.T) {
 		"javascript off":              {`{"javascript":{"linter":{"enabled":false}}}`, "a.ts"},
 		"css off":                     {`{"css":{"linter":{"enabled":false}}}`, "a.css"},
 		"left out by name":            {`{"linter":{"includes":["**","!a.ts"]}}`, "a.ts"},
-		"not among the included":      {`{"linter":{"includes":["b.ts"]}}`, "a.ts"},
+		"its folder left out":         {`{"linter":{"includes":["**","!src"]}}`, "src/a.ts"},
+		"its folder, other case":      {`{"linter":{"includes":["**","!./SRC"]}}`, "src/a.ts"},
 		"overrides":                   {`{"overrides":[]}`, "a.ts"},
 		"a key twice":                 {`{"linter":{"enabled":false},"linter":{}}`, "a.ts"},
 	} {
@@ -142,6 +143,8 @@ func TestReviewed(t *testing.T) {
 		"a key in another case": `{"Linter":{"enabled":false}}`,
 		"json off, a ts file":   `{"json":{"linter":{"enabled":false}}}`,
 		"all included":          `{"linter":{"includes":["**"]}}`,
+		"included from here":    `{"linter":{"includes":["./a.ts"]}}`,
+		"another folder out":    `{"linter":{"includes":["**","!a"]}}`,
 	} {
 		if err := plan(config, "a.ts"); err != nil {
 			t.Errorf("%s: %v", name, err)
@@ -151,6 +154,20 @@ func TestReviewed(t *testing.T) {
 	got, err := Biome{}.Findings(wire.FindingsRequest{Gathered: gathered(conf("biome.json", `{"linter":{"includes":["src/**"]}}`), ran(0, clean, "")), Fixtures: []string{sheet}})
 	if err != nil || got.Ran {
 		t.Errorf("a glob in linter.includes: ran %v, %v", got.Ran, err)
+	}
+	// Neither taken nor left out in so many words: the run is made and says it did not run.
+	for _, c := range [][2]string{
+		{`["A.ts"]`, "a.ts"}, {`["x/../a.ts"]`, "a.ts"}, {`["b.ts"]`, "a.ts"}, {`["src"]`, "src/a.ts"},
+		{`["**","!src/"]`, "src/a.ts"}, {`["**","!x/../a.ts"]`, "a.ts"},
+	} {
+		config := conf("biome.json", `{"linter":{"includes":`+c[0]+`}}`)
+		if err := plan(`{"linter":{"includes":`+c[0]+`}}`, c[1]); err != nil {
+			t.Errorf("linter.includes %s: %v", c[0], err)
+		}
+		got, err := Biome{}.Findings(wire.FindingsRequest{Gathered: gathered(config, ran(0, clean, "")), Fixtures: []string{c[1]}})
+		if err != nil || got.Ran {
+			t.Errorf("linter.includes %s: ran %v, %v", c[0], got.Ran, err)
+		}
 	}
 	entries := func(config, stdout string) (wire.EntriesResponse, error) {
 		return Biome{}.Entries(wire.EntriesRequest{Gathered: gathered(conf("biome.json", config), ran(0, stdout, "")), Target: "source"})

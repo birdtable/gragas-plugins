@@ -15,8 +15,10 @@ The plugin for [Biome](https://biomejs.dev) 2.6, from 2.6.11.
 ## Switched off
 
 - A fixture is refused when the config plainly keeps the linter off it: `linter.enabled`, the language's own
-  `linter.enabled`, or a `linter.includes` of paths, `**` and negated paths that leaves it out.
-- A `linter.includes` with a glob ends a run as not run: the plugin does not match globs.
+  `linter.enabled`, or a negated path in `linter.includes`.
+- `linter.includes` is read as `**`, a path that equals the fixture as written, and a negated path, which leaves
+  out a file or a folder in any case of letters. A glob, or a fixture no pattern names in those words, ends a run
+  as not run.
 - `entries` is unreadable while a language's linter is off, since Biome lists rules with no language, and when a
   config sets off a rule that Biome lists as on.
 

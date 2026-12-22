@@ -424,25 +424,41 @@ func (c *configs) unlinted(fixture string) string {
 }
 
 // included is whether linter.includes takes a fixture, and whether its patterns are ones this plugin reads: "**", a
-// path, and "!" before a path. Of a list with a glob it says nothing.
+// path, and "!" before a path. Of a list with a glob, or with a negated path not written plainly, it says nothing.
+// Biome's globs keep case, so a path takes a fixture only byte for byte; a negated path leaves out a folder's files
+// too, and in any case of letters, which errs on the side of running nothing. A fixture that no pattern takes or
+// leaves out in these words is one it says nothing of.
 func (c *configs) included(fixture string) (included, plain bool) {
 	if c.includes == nil {
 		return true, true
 	}
 	for _, pattern := range c.includes {
-		name, not := strings.CutPrefix(pattern, "!")
-		if name == "**" && !not {
-			included = true
+		if pattern == "**" {
+			included, plain = true, true
 			continue
 		}
-		if strings.ContainsAny(name, `*?[{\!`) {
+		name, not := strings.CutPrefix(pattern, "!")
+		name = strings.TrimPrefix(name, "./")
+		if strings.ContainsAny(name, `*?[{\!`) || not && name != path.Clean(name) {
 			return false, false
 		}
-		if strings.EqualFold(path.Clean(name), fixture) {
-			included = !not
+		switch {
+		case not && under(fixture, name):
+			included, plain = false, true
+		case !not && name == fixture:
+			included, plain = true, true
 		}
 	}
-	return included, true
+	return included, plain
+}
+
+// under is whether a fixture is the path name or lies below it, in any case of letters.
+func under(fixture, name string) bool {
+	head := fixture
+	for head != "." && !strings.EqualFold(head, name) {
+		head = path.Dir(head)
+	}
+	return head != "."
 }
 
 // severities are Biome's levels that name a severity.
