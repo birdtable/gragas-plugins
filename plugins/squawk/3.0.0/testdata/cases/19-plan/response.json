@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "db{1}.toml holds a brace, which the run's argument cannot carry: rename the config",
+    "path": "/config/0/path"
+  }
+}

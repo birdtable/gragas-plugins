@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": ".squawk.toml: excluded_rules[0] names \"no-such-rule\", which is no rule of squawk 2.75.0",
+    "path": "/config/0/data"
+  }
+}
