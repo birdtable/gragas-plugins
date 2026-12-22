@@ -166,11 +166,11 @@ func TestARuleTurnedDownReadsLower(t *testing.T) {
 	)
 }
 
-// TestAChangedValueIsNotRanked: no order holds for a rule's option, so a value that differs is unknown, as differing
-// options are, and never tighter or weaker.
-func TestAChangedValueIsNotRanked(t *testing.T) {
-	out := string(answer(t, []byte(`{"body":{"pairs":[{"aspect":"value","found":2,"key":"max-depth","preset":1},{"aspect":"value","found":"never","key":"eqeqeq","preset":"always"},{"aspect":"value","found":2,"key":"max-depth","preset":2}],"tool_version":"10.16.0"},"contract":3,"features":[],"op":"rank"}`)))
-	if !strings.Contains(out, `"words":["unknown","unknown","same"]`) {
-		t.Errorf("%s, want unknown, unknown, same", out)
+// TestAChangedValueIsRankedForReturnAwaitAlone: in-try-catch asks what error-handling-correctness-only asks and also
+// forbids await elsewhere, so the two are ordered. No order holds for any other value or rule: unknown.
+func TestAChangedValueIsRankedForReturnAwaitAlone(t *testing.T) {
+	want := `"words":["tighter","weaker","same","unknown","unknown"]`
+	if out := string(answer(t, caseRequest(t, "11-rank"))); !strings.Contains(out, want) {
+		t.Errorf("%s, want %s", out, want)
 	}
 }

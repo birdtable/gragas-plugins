@@ -110,5 +110,5 @@ paths:
   - ecosystem: node
     package: eslint
     bin: eslint
-# A rule's value is its one option, a string or a number, written and read at /1. No order holds for it, so the
-# adapter names no scale of values: a value that differs is unknown, as differing options are.
+# A rule's value is its one option, a string or a number, written and read at /1. The adapter names no scale of values
+# (the SDK's keys take no scoped name): the one order, return-await's, is Rank in setting.go.

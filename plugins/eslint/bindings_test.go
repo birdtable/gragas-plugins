@@ -2,17 +2,21 @@ package main
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// TestTheBindingsGiveAWholePreset: every eslint entry of the rulebook's bindings, with its options and value (case 25,
+// TestTheBindingsGiveAWholePreset: every eslint entry of the rulebook's bindings, with its options and value (testdata/bindings,
 // rule ids made up), gives a preset that holds each one, under a flat config that registers each plugin. Risk: a plugin
 // the book binds and the registry lacks, or a value the plugin does not write, which refuses the whole preset.
 func TestTheBindingsGiveAWholePreset(t *testing.T) {
-	request := caseRequest(t, "25-preset")
+	// Not a case of testdata/cases: gragas reads each preset case back from the first recorded run of its tool
+	// version, which holds two entries.
+	request := bindingsFile(t, "request.json")
 	var req struct {
 		Body struct {
 			Entries []struct {
@@ -25,7 +29,17 @@ func TestTheBindingsGiveAWholePreset(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(req.Body.Entries) != 167 {
-		t.Fatalf("case 25 holds %d entries, want the book's 167", len(req.Body.Entries))
+		t.Fatalf("the request holds %d entries, want the book's 167", len(req.Body.Entries))
+	}
+	var got, golden any
+	if err := json.Unmarshal(answer(t, request), &got); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(bindingsFile(t, "response.json"), &golden); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, golden) {
+		t.Error("the preset is not testdata/bindings/response.json")
 	}
 	text := presetOf(t, request)
 	if why := flatFault(text); why != "" {
@@ -62,6 +76,15 @@ func TestTheBindingsGiveAWholePreset(t *testing.T) {
 			t.Errorf("%s is written as %v, want its option %s", e.Key, written, want)
 		}
 	}
+}
+
+func bindingsFile(t *testing.T, name string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(bundle, "testdata", "bindings", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }
 
 // TestATypedRuleOfAnotherPluginReadsTypes: a rule of a plugin other than typescript-eslint that needs types is written

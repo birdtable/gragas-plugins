@@ -59,7 +59,35 @@ func isScalar(v json.RawMessage) bool {
 // valueRules are the rules the rulebook binds with a value. The read of a config cannot see the preset, and an entry
 // read with a value stands as set against a preset entry that states none, so no other rule's option is read as one:
 // it stays the entry's options, which differ from a preset that states none. A rule bound with a value is added here.
-var valueRules = []string{scopeMark + "typescript-eslint/return-await"}
+var valueRules = []string{returnAwait}
+
+var returnAwait = scopeMark + "typescript-eslint/return-await"
+
+// returnAwaitOrder is the one order of values this plugin holds, loosest first. Both options require await where it
+// changes error handling, and in-try-catch also forbids it elsewhere. always and never are not in it.
+var returnAwaitOrder = []string{`"error-handling-correctness-only"`, `"in-try-catch"`}
+
+// Rank is the declarative rank, with return-await's two ordered values answered tighter or weaker.
+func (e Eslint) Rank(req wire.RankRequest) (wire.RankResponse, error) {
+	resp, err := e.Plugin.Rank(req)
+	if err != nil {
+		return resp, err
+	}
+	for i, p := range req.Pairs {
+		if p.Key != returnAwait || p.Aspect != wire.AspectValue {
+			continue
+		}
+		want, got := slices.Index(returnAwaitOrder, string(p.Preset)), slices.Index(returnAwaitOrder, string(p.Found))
+		switch {
+		case want < 0 || got < 0:
+		case got > want:
+			resp.Words[i] = wire.Tighter
+		case got < want:
+			resp.Words[i] = wire.Weaker
+		}
+	}
+	return resp, nil
+}
 
 // asValues gives back as its value the string or number option of a rule of valueRules: the preset writes a binding's
 // value there.

@@ -18,5 +18,6 @@ Since 3.0.0.
 - The install line takes `@vitest/eslint-plugin`, which needs Node 22 or later.
 - A binding's `value` that is a string or a number is written as the rule's one option. 3.0.0 refused every value.
 - A config read gives the option of `@typescript-eslint/return-await` as the entry's `value`, not as `options`.
-- Rank answers `unknown` for every pair of values that differ. 3.0.0 ordered 0, 1 and 2, which says nothing about an
-  option.
+- Rank orders one pair of values: for `@typescript-eslint/return-await`, `in-try-catch` is tighter than
+  `error-handling-correctness-only`. There is no order for any other value or rule. 3.0.0 ordered 0, 1 and 2, which says
+  nothing about an option.

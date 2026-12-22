@@ -80,7 +80,9 @@ project's `eslint.config.js`.
 A rule's options are written as they are, nested objects included. A binding's `value` that is a string or a number is
 written as the rule's one option: `["error", "error-handling-correctness-only"]`. A read of a config gives the option
 back as the entry's `value` for `@typescript-eslint/return-await`, the one rule the rulebook binds with a value. For
-every other rule it stays the entry's `options`. No order holds for it, so a changed value is neither tighter nor looser.
+every other rule it stays the entry's `options`. For `return-await`, `in-try-catch` is tighter than
+`error-handling-correctness-only`. There is no order for any other value or rule, so another changed value is neither
+tighter nor looser.
 
 A value that is a list, an object or a boolean, and a value beside options, are refused by name. Options that are a
 list or a plain string are refused too: a plain string is a binding's `value`.
