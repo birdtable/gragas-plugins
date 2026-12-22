@@ -143,3 +143,77 @@ func TestOnlyCommentsAndTrailingCommasAreStripped(t *testing.T) {
 		}
 	}
 }
+
+// rooted is each form of an extends that tsc takes for a path from the root, in which it turns \ into / first.
+var rooted = []string{`/etc/base.json`, `\\etc\\base.json`, `C:/base.json`, `C:\\base.json`, `c:`}
+
+func TestARootedExtendsIsRefusedAsAbsolute(t *testing.T) {
+	for _, to := range rooted {
+		text := `{"extends":["` + to + `"]}`
+		_, err := configRead(t, text, 0)
+		if msg := refusal(t, err, "/config/0/data/text"); !strings.Contains(msg, "absolute") {
+			t.Errorf("%s: a config read refused as %q", to, msg)
+		}
+		_, err = configRead(t, `{"extends":"./base.json"}`, 1, given(0, 0, "base.json", text))
+		if msg := refusal(t, err, "/config/0/data/text"); !strings.Contains(msg, "absolute") {
+			t.Errorf("%s: in a base refused as %q", to, msg)
+		}
+		err = refuseReachingConfig([]wire.Config{cfg("tsconfig.json", text)})
+		if msg := refusal(t, err, "/config/0/data/text"); !strings.Contains(msg, "absolute") {
+			t.Errorf("%s: a run refused as %q", to, msg)
+		}
+	}
+}
+
+// TestKeysAreReadByTheirExactNames: tsc knows no "Extends", so it does not stand in for "extends", and of two keys of
+// one name nothing says which tsc takes.
+func TestKeysAreReadByTheirExactNames(t *testing.T) {
+	_, err := configRead(t, `{"extends":"/etc/base.json","Extends":"x"}`, 0)
+	refusal(t, err, "/config/0/data/text")
+	for _, text := range []string{`{"Extends":"/etc/base.json"}`, `{"References":[1]}`, `{"compilerOptions":{"Plugins":[1]}}`} {
+		if err := refuseReachingConfig([]wire.Config{cfg("tsconfig.json", text)}); err != nil {
+			t.Errorf("%s: %v", text, err)
+		}
+	}
+	for _, text := range []string{`{"extends":"/etc/base.json","extends":"x"}`, `{"files":[],"files":[]}`} {
+		_, err := configRead(t, text, 0)
+		if msg := refusal(t, err, "/config/0/data/text"); !strings.Contains(msg, "twice") {
+			t.Errorf("%s: a config read refused as %q", text, msg)
+		}
+		err = refuseReachingConfig([]wire.Config{cfg("tsconfig.json", text)})
+		refusal(t, err, "/config/0/data/text")
+	}
+}
+
+func TestAConfigReadRefusesWhatItCannotRead(t *testing.T) {
+	for _, text := range []string{`{'extends':'/etc/base.json'}`, `{extends:"/etc/base.json"}`, `[]`, `{} {}`, `{"a":1`} {
+		_, err := configRead(t, text, 0)
+		if msg := refusal(t, err, "/config/0/data/text"); !strings.Contains(msg, `"tsconfig.json"`) {
+			t.Errorf("%s: refused as %q", text, msg)
+		}
+		_, err = configRead(t, `{"extends":"./base.json"}`, 1, given(0, 0, "base.json", text))
+		if msg := refusal(t, err, "/config/0/data/text"); !strings.Contains(msg, `"base.json"`) {
+			t.Errorf("%s: in a base refused as %q", text, msg)
+		}
+	}
+}
+
+// TestALineCommentEndsWhereTscEndsIt: U+2028 and U+2029 end a line to tsc, so what follows one is read.
+func TestALineCommentEndsWhereTscEndsIt(t *testing.T) {
+	for _, end := range []string{"\u2028", "\u2029"} {
+		_, err := configRead(t, "{ // c"+end+"\"extends\":\"/etc/base.json\"\n}", 0)
+		if msg := refusal(t, err, "/config/0/data/text"); !strings.Contains(msg, "absolute") {
+			t.Errorf("%q: refused as %q", end, msg)
+		}
+	}
+}
+
+// TestAPackageNameThatClimbsIsRefused: tsc joins the name to node_modules and reads what the joined path names.
+func TestAPackageNameThatClimbsIsRefused(t *testing.T) {
+	for _, to := range []string{`pkg/../../base.json`, `@a/b\\..\\..\\..\\base.json`, `pkg/..`} {
+		err := refuseReachingConfig([]wire.Config{cfg("tsconfig.json", `{"extends":"`+to+`"}`)})
+		refusal(t, err, "/config/0/data/text")
+		_, err = configRead(t, `{"extends":"`+to+`"}`, 0)
+		refusal(t, err, "/config/0/data/text")
+	}
+}

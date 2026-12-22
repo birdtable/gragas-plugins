@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"unicode/utf8"
 )
 
 // plain is a tsconfig's text as strict JSON where comments and trailing commas are all that kept it from being so: a
@@ -25,12 +26,17 @@ func plain(text []byte) []byte {
 			out = append(out, text[i:end]...)
 			i, comma = end-1, -1
 		case bytes.HasPrefix(text[i:], []byte("//")):
-			n := bytes.IndexAny(text[i:], "\r\n")
+			// tsc ends a line at U+2028 and U+2029 too, which JSON does not take for a blank: each is written as a newline.
+			n := bytes.IndexFunc(text[i:], func(r rune) bool { return r == '\r' || r == '\n' || r == '\u2028' || r == '\u2029' })
 			if n < 0 {
 				n = len(text) - i
 			}
 			out = append(out, ' ')
 			i += n - 1
+			if r, size := utf8.DecodeRune(text[i+1:]); r == '\u2028' || r == '\u2029' {
+				out = append(out, '\n')
+				i += size
+			}
 		case bytes.HasPrefix(text[i:], []byte("/*")):
 			n := bytes.Index(text[i+2:], []byte("*/"))
 			if n < 0 {

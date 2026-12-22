@@ -17,11 +17,11 @@ const depth = 2
 // folder that it extends, and that those extend, which no round has given yet. The engine places each file a read step
 // matches where the config finds it. A base above the config's folder is refused: nothing places a file there.
 func closure(config wire.Config, round int, have []wire.Result) ([]wire.Step, error) {
-	given := map[string][]byte{}
+	found := map[string][]byte{}
 	for _, r := range have {
 		if r.Kind == wire.KindRead {
 			for _, f := range r.Files {
-				given[f.Path] = f.Data.Data
+				found[f.Path] = f.Data.Data
 			}
 		}
 	}
@@ -29,7 +29,7 @@ func closure(config wire.Config, round int, have []wire.Result) ([]wire.Step, er
 	seen := map[string]bool{}
 	var follow func(name string, data []byte, at int) error
 	follow = func(name string, data []byte, at int) error {
-		paths, err := extendedPaths(refusedAt, name, data)
+		paths, err := extendedPaths(refusedAt, name, data, true)
 		if err != nil {
 			return err
 		}
@@ -47,10 +47,10 @@ func closure(config wire.Config, round int, have []wire.Result) ([]wire.Step, er
 			if !strings.HasSuffix(target, ".json") {
 				names = append(names, target+".json")
 			}
-			i := slices.IndexFunc(names, func(n string) bool { _, ok := given[n]; return ok })
+			i := slices.IndexFunc(names, func(n string) bool { _, ok := found[n]; return ok })
 			switch {
 			case i >= 0:
-				if err := follow(names[i], given[names[i]], at+1); err != nil {
+				if err := follow(names[i], found[names[i]], at+1); err != nil {
 					return err
 				}
 			case round > at:
