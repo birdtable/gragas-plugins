@@ -27,11 +27,14 @@ func line(dependency, file, code, status, severity, actual, expected string) str
 // planted and clean are the report over two packages that disagree on lodash and on a local package, and over one that
 // agrees; suspect is a pinned group syncpack will not apply to a local package.
 var (
-	clean   = line("lodash", "packages/b/package.json", "IsHighestOrLowestSemver", "Valid", "none", "4.17.21", "4.17.21")
+	// Each report has a line of each fixture: a file with none was not read.
+	clean = line("lodash", "package.json", "IsHighestOrLowestSemver", "Valid", "none", "4.17.21", "4.17.21") +
+		line("lodash", "packages/a/package.json", "IsHighestOrLowestSemver", "Valid", "none", "4.17.21", "4.17.21") +
+		line("lodash", "packages/b/package.json", "IsHighestOrLowestSemver", "Valid", "none", "4.17.21", "4.17.21")
 	planted = clean +
 		line("a", "packages/b/package.json", "DiffersToLocal", "Fixable", "fix", "^0.9.0", "1.0.0") +
 		line("lodash", "packages/a/package.json", "DiffersToHighestOrLowestSemver", "Fixable", "fix", "4.17.20", "4.17.21")
-	suspect = line("a", "packages/a/package.json", "RefuseToPinLocal", "Suspect", "warn", "1.0.0", "2.0.0")
+	suspect = clean + line("a", "packages/a/package.json", "RefuseToPinLocal", "Suspect", "warn", "1.0.0", "2.0.0")
 )
 
 // probed is what syncpack 15.5.0 printed for the probe package a config read places.
@@ -112,9 +115,9 @@ func cases() []kase {
 		{"findings-clean", "findings", fi(ok)},
 		{"findings-failed", "findings", fi(ran(1, "", refused, false))},
 		{"findings-cut", "findings", fi(ran(1, planted[:200], "", true))},
-		{"findings-outside", "findings", fi(ran(1, line("a", "packages/c/package.json", "IsBanned", "Fixable", "fix", "1.0.0", ""), "", false))},
-		{"findings-unknown-code", "findings", fi(ran(1, line("a", "package.json", "IsGhost", "Fixable", "fix", "1.0.0", ""), "", false))},
-		{"findings-not-a-report", "findings", fi(ran(1, "Usage: syncpack\n", "", false))},
+		{"findings-outside", "findings", fi(ran(1, line("a", "packages/c/package.json", "IsBanned", "Fixable", "fix", "1.0.0", ""), "✗ Issues found\n", false))},
+		{"findings-unknown-code", "findings", fi(ran(1, line("a", "package.json", "IsGhost", "Fixable", "fix", "1.0.0", ""), "✗ Issues found\n", false))},
+		{"findings-not-a-report", "findings", fi(ran(1, "Usage: syncpack\n", "✗ Issues found\n", false))},
 		{"preset", "preset", pr(entry("DiffersToLocal", wire.SeverityError), entry("IsBanned", wire.SeverityError))},
 		{"preset-refused-key", "preset", pr(entry("IsLocalAndValid", wire.SeverityError))},
 		{"preset-refused-severity", "preset", pr(entry("IsBanned", wire.SeverityWarning))},

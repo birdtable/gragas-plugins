@@ -24,10 +24,11 @@ const (
 
 // codes are syncpack's status codes of an instance that is not valid, in byte order: the entries of this plugin.
 // syncpack has no switch for one code, so each is always on.
+// DiffersToNpmRegistry is not one: only `syncpack update` asks a registry, so no run here reports it.
 var codes = sorted(
 	"CannotInferCatalogFile", "DependsOnInvalidLocalPackage", "DependsOnMissingCatalogDefinition",
 	"DependsOnMissingSnapTarget", "DiffersToCatalog", "DiffersToHighestOrLowestSemver",
-	"DiffersToHighestOrLowestSemverMinor", "DiffersToLocal", "DiffersToNpmRegistry", "DiffersToPin",
+	"DiffersToHighestOrLowestSemverMinor", "DiffersToLocal", "DiffersToPin",
 	"DiffersToSnapTarget", "InvalidLocalVersion", "IsBanned", "MatchConflictsWithHighestOrLowestSemver",
 	"MatchConflictsWithLocal", "MatchConflictsWithSnapTarget", "MismatchConflictsWithHighestOrLowestSemver",
 	"MismatchConflictsWithLocal", "MismatchConflictsWithSnapTarget", "MissingFromCatalog",
@@ -113,8 +114,13 @@ func (Syncpack) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if run == nil {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "no run of syncpack with the config in what was gathered")
 	}
-	if _, why := report(run, req.Scratch); why != "" {
+	instances, why := report(run, req.Scratch)
+	if why != "" {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "syncpack did not load the config: %s", why)
+	}
+	// syncpack reports valid instances too, so a run that read the probe has its line.
+	if !slices.ContainsFunc(instances, func(in instance) bool { file, under := placed(in, req.Scratch); return under && file == manifestName }) {
+		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "syncpack reported nothing of %s, so it did not read what the run placed", manifestName)
 	}
 	out := make([]wire.Entry, len(codes))
 	for i, c := range codes {
@@ -156,9 +162,11 @@ func (Syncpack) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 	if why != "" {
 		return notRun(why)
 	}
-	root := strings.TrimSuffix(slashed(req.Scratch), "/") + "/"
+	read := map[string]bool{}
 	out := []wire.Finding{}
 	for _, in := range instances {
+		file, under := placed(in, req.Scratch)
+		read[file] = read[file] || under
 		if in.StatusType == "Valid" {
 			continue
 		}
@@ -166,8 +174,6 @@ func (Syncpack) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 		if !known || !slices.Contains(codes, in.StatusCode) {
 			return notRun(fmt.Sprintf("syncpack reported %q at severity %q, which this plugin does not know", in.StatusCode, in.Severity))
 		}
-		file, under := strings.CutPrefix(slashed(in.Package), root)
-		file = path.Clean(file)
 		if !under || !slices.Contains(req.Fixtures, file) {
 			if under && file == manifestName {
 				continue
@@ -180,10 +186,22 @@ func (Syncpack) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 		}
 		out = append(out, wire.Finding{Key: in.StatusCode, Message: msg, Path: file, Severity: severity})
 	}
+	// A file that syncpack left out, by the config's source or an ignore file above the run, reads as clean.
+	for _, f := range req.Fixtures {
+		if !read[f] {
+			return notRun(fmt.Sprintf("syncpack reported nothing of %s, so it did not read it", f))
+		}
+	}
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
 }
 
 func slashed(p string) string { return strings.ReplaceAll(p, `\`, "/") }
+
+// placed is an instance's file as a path in the scratch folder, and whether it is under it.
+func placed(in instance, dir string) (string, bool) {
+	file, under := strings.CutPrefix(slashed(in.Package), strings.TrimSuffix(slashed(dir), "/")+"/")
+	return path.Clean(file), under
+}
 
 // lastRun is the last run among the results, nil when there is none.
 func lastRun(have []wire.Result) *wire.Result {
@@ -196,7 +214,8 @@ func lastRun(have []wire.Result) *wire.Result {
 }
 
 // report reads a run: its instances, or why it is not a run that finished. syncpack exits 0 or 1 with one JSON object a
-// line on stdout, and 1 with nothing there when it cannot do its work, a config it cannot load among them.
+// line on stdout, and 1 with nothing there when it cannot do its work, a config it cannot load among them. A run that
+// exits 1 for what it found says so on stderr; the npm launcher also exits 1 for a binary that a signal killed.
 func report(run *wire.Result, dir string) ([]instance, string) {
 	exit := -1
 	if run.Exit != nil {
@@ -209,8 +228,12 @@ func report(run *wire.Result, dir string) ([]instance, string) {
 	if run.Stdout != nil {
 		text = strings.TrimSpace(run.Stdout.Text())
 	}
-	// A run that exits 0 may have no package.json to report; one that exits 1 reports what failed it.
-	if exit == 0 || exit == 1 && text != "" {
+	said := ""
+	if run.Stderr != nil {
+		said = strings.Join(strings.Fields(run.Stderr.Text()), " ")
+	}
+	// A run that exits 0 may print no line; one that exits 1 reports what failed it.
+	if exit == 0 || exit == 1 && text != "" && strings.Contains(said, "Issues found") {
 		var out []instance
 		for line := range strings.SplitSeq(text, "\n") {
 			if line == "" {
@@ -225,11 +248,11 @@ func report(run *wire.Result, dir string) ([]instance, string) {
 		return out, ""
 	}
 	why := fmt.Sprintf("syncpack exited %d and printed no report", exit)
-	if run.Stderr != nil {
-		said := strings.Join(strings.Fields(run.Stderr.Text()), " ")
-		if said != "" {
-			why += ": " + scratch.Text(said, dir)
-		}
+	if exit == 1 && text != "" {
+		why = "syncpack exited 1 and never said it had finished, so its report may be part of one"
+	}
+	if said != "" {
+		why += ": " + scratch.Text(said, dir)
 	}
 	return nil, why
 }

@@ -35,7 +35,6 @@
         "DiffersToHighestOrLowestSemver",
         "DiffersToHighestOrLowestSemverMinor",
         "DiffersToLocal",
-        "DiffersToNpmRegistry",
         "DiffersToPin",
         "DiffersToSnapTarget",
         "InvalidLocalVersion",
@@ -108,5 +107,5 @@
       "interpreter": "node"
     }
   ],
-  "wasm": "sha256:f875ad0212b4a1d82ffeb38a1fa8f4bd6e6ae41b03c7b558d1c4722c0804e08f"
+  "wasm": "sha256:a68dc973cbd025727426ae3776cee2d2a12afbf75e3ff2b9af5a302d7c95e303"
 }

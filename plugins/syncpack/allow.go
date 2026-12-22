@@ -130,7 +130,10 @@ func (s *settings) versionGroups(raw json.RawMessage) string {
 			case slices.Contains(selectors, key):
 				return fmt.Sprintf("has %s%s, which splits the instances of a dependency between groups, and a group compares only its own", at, key)
 			// Each holds the claimed instances to one version, or to none of the dependency at all.
-			case key == "isBanned" || key == "pinVersion" || key == "preferVersion" || key == "snapTo":
+			case key == "isBanned" || key == "pinVersion" || key == "preferVersion":
+			// snapTo compares nothing where no snap target holds the dependency, and syncpack only warns of that.
+			case key == "snapTo":
+				return fmt.Sprintf("has %s%s, which compares nothing where no snap target holds the dependency", at, key)
 			// catalog asks for one version and for it to be named in the catalog. sameRange, sameMinor and
 			// semverRangeOnly let versions differ, and no entry carries that.
 			case key == "policy" && v == `"catalog"`:
