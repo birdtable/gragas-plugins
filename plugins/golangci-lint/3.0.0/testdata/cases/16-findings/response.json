@@ -1,1 +1,1 @@
-{"ok":{"findings":[],"ran":false,"why":"the tool exited 3, which is none of the codes that mean it ran"}}
+{"ok":{"findings":[],"ran":false,"why":"exit 3: unknown linters: 'nosuchlinter', run 'golangci-lint help linters' to see the list of supported linters"}}
