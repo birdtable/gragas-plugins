@@ -43,7 +43,8 @@ func (Zizmor) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		name = placedName
 		run.Place = append(run.Place, wire.File{Path: placedName, Data: wire.Bytes{Data: []byte(placed)}})
 	}
-	run.Argv = []string{"--offline", "--no-progress", "--format=json", "--config", "{scratch}/" + name}
+	// Without --strict-collection zizmor only warns on a file it cannot parse, and that file reads as clean.
+	run.Argv = []string{"--offline", "--no-progress", "--strict-collection", "--format=json", "--config", "{scratch}/" + name}
 	if req.For == wire.ForConfig {
 		run.Place = append(run.Place, wire.File{Path: probeName, Data: wire.Bytes{Data: []byte(probe)}})
 		run.Argv = append(run.Argv, "{scratch}/"+probeName)

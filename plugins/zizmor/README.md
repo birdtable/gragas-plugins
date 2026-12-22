@@ -2,7 +2,7 @@
 
 The zizmor plugin of plugin contract 3, for zizmor 1.32.0. One entry for each of the 41 audits of that release; an entry's
 value lists the ignores the config holds for it, and the audit's own `config` where the config sets one. The run is
-offline and takes the default persona.
+offline, takes the default persona, and fails on a file it cannot parse, so that such a file never reads as clean.
 
 An audit that cannot report in that run has its entry off: `impostor-commit`, `known-vulnerable-actions`,
 `ref-confusion` and `stale-action-refs` need the network, and `anonymous-definition`, `concurrency-limits`,
