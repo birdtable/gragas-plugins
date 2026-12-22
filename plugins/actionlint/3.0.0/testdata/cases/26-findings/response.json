@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "expression",
+        "message": "m",
+        "path": ".github/workflows/a.yml",
+        "line": 5,
+        "column": 3,
+        "severity": "error"
+      }
+    ]
+  }
+}
