@@ -29,4 +29,5 @@ A run is `syncpack json`, one JSON object a line for each instance, valid ones t
 exit 1 with a report that ends in syncpack saying it found issues, are runs; anything else is a run that did not
 happen. A finding names its `package.json`; the report gives no line. syncpack leaves out a file that `source` does not
 name or that an ignore file above the run covers, and says nothing of it. So a run must report something of each file
-it was given, and a config read something of the root `package.json`: a `source` that leaves the root out is not read.
+it was given, and a config read something of the root `package.json`: a `source` that leaves the root out is not read,
+so add `"package.json"` to `source`.

@@ -1,1 +1,1 @@
-{"source":["packages/*/package.json"]}
+{"source":["package.json","packages/*/package.json"]}
