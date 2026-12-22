@@ -6,7 +6,8 @@
 # config files and fixtures, each a file of testdata/record/, and no command line), takes the tool at the
 # version and sum a pin of this repository names (a row of tools.yaml, the npm lock of tools/<tool>/,
 # installed by npm ci with no script run, or tools/<tool>.mod), builds the
-# gragas of gate/pins.conf, records, and runs the plugin's tests with -update. It uploads the changed
+# gragas of gate/pins.conf, records, places a tools.yaml tool in .tools/bin by gate/ci-prepare.sh for the
+# tests that run it, and runs the plugin's tests with -update. It uploads the changed
 # testdata/cases and testdata/recordings with their sha256 and pushes nothing: the builder reads the files
 # before committing them, and the plugins job proves them. It runs the branch's code, so its token reads
 # the repository and nothing else, and it holds no secret. gate/workflows/plugin_record_test.go holds this.

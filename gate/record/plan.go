@@ -109,6 +109,12 @@ func readPlan(root, plugin string) (plan, error) {
 	if p.Pin, err = readPin(root, p.Calls.Tool, p.Calls.Version, locked); err != nil {
 		return p, err
 	}
+	// A plugin's tool_test.go runs the real tool, which the job places from its row before the tests.
+	if !p.Pin.Row {
+		if _, err := os.Lstat(filepath.Join(root, "plugins", p.Name, "tool_test.go")); !errors.Is(err, fs.ErrNotExist) {
+			return p, fmt.Errorf("plugins/%s has a tool_test.go, which runs a tool of a tools.yaml row, and %s has none (%v)", p.Name, p.Calls.Tool, err)
+		}
+	}
 	if p.Pin.Npm {
 		for _, f := range p.Inputs {
 			// The inputs are written after npm ci, so a package.json among them is a fixture like any other.

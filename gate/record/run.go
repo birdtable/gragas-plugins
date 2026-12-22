@@ -80,6 +80,13 @@ func install(root, bin string, p plan) (string, error) {
 	return program, err
 }
 
+// placeForTests places a tool's row in root's .tools/bin, where the plugin's tests look for it, the way CI
+// does before them: by the sha256 of the archive and of the program.
+func placeForTests(root, tool string) error {
+	_, err := run(root, nil, "sh", "gate/ci-prepare.sh", tool)
+	return err
+}
+
 // npmInstall installs tools/<tool>/'s lock into dir: exactly its packages, each held to its integrity, and
 // no install script run.
 func npmInstall(root, dir, tool string) error {
@@ -192,6 +199,12 @@ func record(dir, plugin, out string) error {
 			args = append(args, "--fixture", f)
 		}
 		if _, err := run(work, env, gragas, append(args, "--apply")...); err != nil {
+			return err
+		}
+	}
+	// The plugin's tests run the real tool from .tools/bin, so its row is placed there first.
+	if p.Pin.Row {
+		if err := placeForTests(root, p.Calls.Tool); err != nil {
 			return err
 		}
 	}
