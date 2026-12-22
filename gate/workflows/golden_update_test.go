@@ -16,8 +16,7 @@ var root = filepath.Join("..", "..")
 
 // goldenUpdateFile is the one workflow that names -update: a person dispatches it, and
 // it calls birdtable/ci's go-golden-update.yml, which writes the case answers of one plugin's tests and uploads
-// them for that person to read and commit. plugin-record.yml, dispatched or pushed to record/, writes a new bundle's
-// first cases through gate/record; plugin_record_test.go holds it.
+// them for that person to read and commit.
 const goldenUpdateFile = ".github/workflows/golden-update.yml"
 
 // goldenUpdateCall is the shared workflow golden-update.yml calls. What its steps do (refuse a branch that is

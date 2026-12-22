@@ -1,5 +1,5 @@
 // Command record writes the recordings and the cases of one new plugin bundle, for the plugin-record
-// workflow. The plugin is its folder's name, or record/<name>.
+// workflow that a record/<plugin> branch carries. The plugin is its folder's name, or record/<name>.
 // It runs from the repository's top as `go run ./gate/record <plugin> <out folder>`.
 //
 // With a third argument, a time, it records nothing: the first names a folder of tools/, and it writes that
