@@ -3,8 +3,11 @@
 The markdownlint-cli2 plugin is written on the SDK's `plugin` package, for the `source` target. markdownlint prints
 no effective config, so the plugin reads the project's data config itself (`.jsonc`, `.json`, `.yaml`, `.yml`), in
 key order, as the library applies it: `default`, then each key by MD number, rule name or tag. It reads one config and
-the one file it names by `extends`. It refuses a JavaScript config, a `customRules`, `markdownItPlugins`,
-`modulePaths`, `outputFormatters` or `fix` option, a config below the root that the tool would apply to some files
+the one file it names by `extends`. It reads options by an allowlist: `config` is
+carried as the entries, `config.go` lists the ones that cannot weaken the check, and every other is refused, an
+unknown one too: among them `customRules`, `markdownItPlugins`, `modulePaths`, `outputFormatters`, `fix`,
+`overrides`, `ignores`, `globs` and `frontMatter`. A rules object's key that names no rule is refused. It also
+refuses a JavaScript config, a config below the root that the tool would apply to some files
 alone, and an `extends` that leaves the project. A config of this tool can load code, so the manifest says
 `config_loads_code`.
 

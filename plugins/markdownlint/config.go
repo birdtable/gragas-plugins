@@ -28,13 +28,44 @@ var discovered = []string{
 	".markdownlint.mjs",
 }
 
-// refusedOptions are the options of a markdownlint-cli2 file the plugin does not serve, and why.
-var refusedOptions = [...]struct{ key, why string }{
-	{"customRules", "a custom rule is code the plugin cannot list as an entry"},
-	{"markdownItPlugins", "a parser plugin is code that changes what the rules read"},
-	{"modulePaths", "it names folders code is loaded from"},
-	{"outputFormatters", "it replaces the JSON report the plugin reads"},
-	{"fix", "it rewrites the files under check, so the run would report only what is left"},
+// The plugin reads a config by an allowlist. Of a markdownlint-cli2 0.24.0 file, "config" is carried as the entries,
+// neutralOptions cannot weaken the check, and every other option is refused: refusedOptions say why, and one in
+// neither list, one a later version adds among them, is refused by name. Of a rules object, a key is "default",
+// "extends", "$schema" or a rule's number, name or tag.
+
+// neutralOptions are the options that cannot make the check pass what it would fail, and why each cannot.
+var neutralOptions = map[string]string{
+	"$schema":        "it is for editors",
+	"gitignore":      "it filters files found by patterns, and the run names each file",
+	"noBanner":       "it only styles the output",
+	"noInlineConfig": "it can only stop a file's comments from turning rules off",
+	"noProgress":     "it only styles the output",
+	"showFound":      "it only adds to the output",
+}
+
+// refusedOptions are the options the plugin does not serve, and why.
+var refusedOptions = map[string]string{
+	"customRules":       "a custom rule is code the plugin cannot list as an entry",
+	"fix":               "it rewrites the files under check, so the run would report only what is left",
+	"frontMatter":       "it chooses text that no rule reads",
+	"globs":             "a pattern that starts with ! takes files out of the run",
+	"ignores":           "it takes files out of the check",
+	"markdownItPlugins": "a parser plugin is code that changes what the rules read",
+	"modulePaths":       "it names folders code is loaded from",
+	"outputFormatters":  "it replaces the JSON report the plugin reads",
+	"overrides":         "it changes the rules file by file, and the entries are one setting for every file",
+}
+
+// refuseUnknownRules refuses a key of a rules object that names no rule.
+func refuseUnknownRules(rules *object, data string) error {
+	_, aliases := ruleTable()
+	for _, k := range rules.keys {
+		if k == "extends" || k == "$schema" || strings.EqualFold(k, "default") || aliases[strings.ToUpper(k)] != nil {
+			continue
+		}
+		return plugin.Refusedf(data, "%s is no rule of markdownlint 0.42.0 the plugin knows, so it cannot tell what it does to the check", k)
+	}
+	return nil
 }
 
 // parsed is one config file: its rules object and what it extends.
@@ -140,15 +171,21 @@ func parseConfig(c wire.Config, i int) (parsed, error) {
 		return p, plugin.Refusedf(data, "the config is not a mapping")
 	}
 	if cli2 {
-		for _, o := range refusedOptions {
-			if _, set := top.vals[o.key]; set {
-				return p, plugin.Refusedf(data, "%s is set, and %s", o.key, o.why)
+		for _, k := range top.keys {
+			if why, refused := refusedOptions[k]; refused {
+				return p, plugin.Refusedf(data, "%s is set, and %s", k, why)
+			}
+			if _, neutral := neutralOptions[k]; !neutral && k != "config" {
+				return p, plugin.Refusedf(data, "%s is no option the plugin knows, so it cannot tell what it does to the check", k)
 			}
 		}
 		top, ok = optional(top.vals["config"])
 		if !ok {
 			return p, plugin.Refusedf(data, "config is not a mapping")
 		}
+	}
+	if err := refuseUnknownRules(top, data); err != nil {
+		return p, err
 	}
 	p.rules = top
 	if e, set := top.vals["extends"]; set && e != nil && e != "" {

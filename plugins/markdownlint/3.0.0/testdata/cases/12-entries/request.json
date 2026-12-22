@@ -9,7 +9,7 @@
       {
         "path": ".markdownlint-cli2.jsonc",
         "data": {
-          "text": "{\n  // the project's own rules\n  \"config\": {\n    \"default\": true,\n    \"headings\": false,\n    \"MD024\": {\"siblings_only\": true},\n    \"line-length\": false,\n    \"MD040\": \"warning\",\n    \"single-h1\": true,\n  },\n  \"ignores\": [\"vendor/**\"]\n}\n"
+          "text": "{\n  // the project's own rules\n  \"config\": {\n    \"default\": true,\n    \"headings\": false,\n    \"MD024\": {\"siblings_only\": true},\n    \"line-length\": false,\n    \"MD040\": \"warning\",\n    \"single-h1\": true,\n  }\n}\n"
         }
       }
     ],
