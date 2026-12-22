@@ -18,7 +18,10 @@ The plugin for [Biome](https://biomejs.dev) 2.6, from 2.6.11.
   `linter.enabled`, or a negated path in `linter.includes`.
 - `linter.includes` is read as `**`, a path that equals the fixture as written, and a negated path, which leaves
   out a file or a folder in any case of letters. A glob, or a fixture no pattern names in those words, ends a run
-  as not run.
+  as not run. So does a list that takes a file again below a folder it left out.
+- `entries` is unreadable where `linter.includes` or `files.includes`, in any file read, is anything but unset or `**`
+  with no negated pattern: a rule that is on for some files only is not told as on.
+- A run that fails and reports no finding is not run.
 - `entries` is unreadable while a language's linter is off, since Biome lists rules with no language, and when a
   config sets off a rule that Biome lists as on.
 

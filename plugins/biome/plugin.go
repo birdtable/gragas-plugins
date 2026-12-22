@@ -64,6 +64,8 @@ type configs struct {
 	langOff map[string]bool
 	// includes is linter.includes, nil when no file sets it.
 	includes []string
+	// narrow is the first list of includes that may leave files out, by its key.
+	narrow string
 }
 
 // languages are the four languages with a linter switch of their own, each by its key in a config, its name in
@@ -127,6 +129,7 @@ type document struct {
 	plugins  []json.RawMessage
 	enabled  *bool
 	includes []string
+	files    []string
 	rules    map[string]json.RawMessage
 	langs    map[string]bool
 }
@@ -137,7 +140,7 @@ func decode(data []byte) (document, error) {
 	if err := once(data); err != nil {
 		return d, err
 	}
-	var top, linter map[string]json.RawMessage
+	var top, linter, files map[string]json.RawMessage
 	if err := json.Unmarshal(data, &top); err != nil {
 		return d, err
 	}
@@ -147,6 +150,7 @@ func decode(data []byte) (document, error) {
 	d.extends = top["extends"]
 	err := errors.Join(into(top, "plugins", &d.plugins), into(top, "linter", &linter))
 	err = errors.Join(err, into(linter, "enabled", &d.enabled), into(linter, "includes", &d.includes), into(linter, "rules", &d.rules))
+	err = errors.Join(err, into(top, "files", &files), into(files, "includes", &d.files))
 	for _, l := range languages {
 		var lang, own map[string]json.RawMessage
 		var enabled *bool
@@ -259,6 +263,13 @@ func (c *configs) walk(name string, stack []string) error {
 	if doc.includes != nil {
 		c.includes = doc.includes
 	}
+	// Any file of the chain counts: how Biome merges two lists is not read here.
+	if c.narrow == "" && !everything(doc.includes) {
+		c.narrow = "linter.includes"
+	}
+	if c.narrow == "" && !everything(doc.files) {
+		c.narrow = "files.includes"
+	}
 	for group, raw := range doc.rules {
 		var rules map[string]json.RawMessage
 		if group == "recommended" || group == "all" || group == "preset" {
@@ -295,6 +306,12 @@ func (c *configs) walk(name string, stack []string) error {
 		}
 	}
 	return nil
+}
+
+// everything is whether a list of includes plainly leaves no file out: unset, or "**" with no negated pattern.
+func everything(list []string) bool {
+	negated := func(p string) bool { return strings.HasPrefix(p, "!") }
+	return list == nil || slices.Contains(list, "**") && !slices.ContainsFunc(list, negated)
 }
 
 // plain is JSONC as JSON: comments and trailing commas taken out, strings untouched.
@@ -424,7 +441,8 @@ func (c *configs) unlinted(fixture string) string {
 }
 
 // included is whether linter.includes takes a fixture, and whether its patterns are ones this plugin reads: "**", a
-// path, and "!" before a path. Of a list with a glob, or with a negated path not written plainly, it says nothing.
+// path, and "!" before a path. Of a list with a glob, with a negated path not written plainly, or that takes a file
+// again below a folder it left out, it says nothing.
 // Biome's globs keep case, so a path takes a fixture only byte for byte; a negated path leaves out a folder's files
 // too, and in any case of letters, which errs on the side of running nothing. A fixture that no pattern takes or
 // leaves out in these words is one it says nothing of.
@@ -432,20 +450,28 @@ func (c *configs) included(fixture string) (included, plain bool) {
 	if c.includes == nil {
 		return true, true
 	}
+	folder := false // a folder above the fixture is left out
 	for _, pattern := range c.includes {
 		if pattern == "**" {
+			if folder {
+				return false, false
+			}
 			included, plain = true, true
 			continue
 		}
 		name, not := strings.CutPrefix(pattern, "!")
 		name = strings.TrimPrefix(name, "./")
-		if strings.ContainsAny(name, `*?[{\!`) || not && name != path.Clean(name) {
+		if strings.ContainsAny(name, `*?[{\!`) || not && (name != path.Clean(name) || name == "." || strings.HasPrefix(name, "/")) {
 			return false, false
 		}
 		switch {
 		case not && under(fixture, name):
 			included, plain = false, true
+			folder = folder || !strings.EqualFold(name, fixture)
 		case !not && name == fixture:
+			if folder {
+				return false, false
+			}
 			included, plain = true, true
 		}
 	}
@@ -476,6 +502,10 @@ func (Biome) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	}
 	if len(c.missing) > 0 {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "the file %s of the extends chain was not read", c.missing[0])
+	}
+	// A rule that is on for some files only is not held: Biome says nothing of which files it lints.
+	if !c.off && c.narrow != "" {
+		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "the config's %s may leave files out, so no rule is told as on", c.narrow)
 	}
 	run := lastRun(req.Have)
 	if run == nil {
@@ -650,6 +680,9 @@ func (Biome) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 		}
 		out = append(out, wire.Finding{Key: strings.TrimPrefix(d.Category, "lint/"), Message: d.Message, Path: p,
 			Line: d.Location.Start.Line, Column: d.Location.Start.Column, Severity: severity})
+	}
+	if *run.Exit != 0 && len(out) == 0 {
+		return notRun("Biome failed and its report lists no finding: " + said(run, req.Scratch)), nil
 	}
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
 }
