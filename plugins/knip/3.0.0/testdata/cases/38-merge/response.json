@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "merged": true,
+    "files": [
+      {
+        "path": "knip.json",
+        "text": "{\"rules\":{\"exports\":\"off\",\"files\":\"error\",\"types\":\"error\"},\"exclude\":[\"files\"]}\n"
+      }
+    ],
+    "notes": [
+      "the project's file sets the rule exports to off, weaker than the preset's error",
+      "the project's file excludes files, which the preset reports"
+    ]
+  }
+}

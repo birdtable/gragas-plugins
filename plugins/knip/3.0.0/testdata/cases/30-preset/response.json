@@ -1,0 +1,10 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "knip.json",
+        "text": "{\n  \"rules\": {\n    \"exports\": \"error\",\n    \"files\": \"error\",\n    \"types\": \"warn\"\n  }\n}\n"
+      }
+    ]
+  }
+}

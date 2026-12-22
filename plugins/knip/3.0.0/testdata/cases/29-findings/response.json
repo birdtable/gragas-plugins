@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "duplicates",
+        "message": "Duplicate exports: a, b",
+        "path": "src/used.ts",
+        "line": 4,
+        "column": 14,
+        "severity": "error"
+      }
+    ]
+  }
+}

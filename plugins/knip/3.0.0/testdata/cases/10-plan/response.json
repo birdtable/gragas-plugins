@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config \"knip.json\" has the rule \"export\" set to \"off\": a rule is an issue type set to error, warn or off",
+    "path": "/config/0/data/text"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "preset",
+  "body": {
+    "tool_version": "6.56.0",
+    "inputs": [],
+    "entries": [
+      {
+        "key": "cycles",
+        "target": "source",
+        "severity": "error",
+        "trial": false,
+        "rules": [
+          "code.deadcode.1"
+        ]
+      },
+      {
+        "key": "nsExports",
+        "target": "source",
+        "severity": "warning",
+        "trial": false,
+        "rules": [
+          "code.deadcode.1"
+        ]
+      }
+    ]
+  }
+}

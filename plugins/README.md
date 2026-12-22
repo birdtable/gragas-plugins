@@ -33,6 +33,7 @@ Each manifest answers how its tool is wired in, and `answers_test.go` of each pl
 | eslint | yes | `extends` the package's `presets/eslint/eslint.config.js`; the installed build is read from `package.json` |
 | tsc | yes | `"extends": "<package>/presets/tsc/tsconfig.json"`; the installed build is read from `package.json` |
 | golangci-lint | no | places `golangci.yml`; the setting is `golangci-lint run --config <the placed file>` |
+| knip | no | places `knip.json`; the setting is `knip --config <the placed file>` |
 | ast-grep | no | the install line and the suppression comment only (see below) |
 | gitleaks | no | the install line and the suppression comment only (see below) |
 

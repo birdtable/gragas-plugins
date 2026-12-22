@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config \"knip.json\" reaches beyond its one file: workspaces.web.entry names \"../../other/index.ts\", which is outside the project",
+    "path": "/config/0/data/text"
+  }
+}
