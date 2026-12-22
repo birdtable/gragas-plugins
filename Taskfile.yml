@@ -49,7 +49,7 @@ tasks:
   # machine. CI runs them as plugins-first, plugins-second and plugins-plants, on every pull request.
   pre-push:
     desc: What a push must pass
-    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, leak, leak-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read, wasm-read-plants]
+    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, go-tests, go-tests-alone, secrets, secrets-staged, secrets-plants, leak, leak-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read, wasm-read-plants, home-paths, home-paths-plants]
 
   # The pre-push hook runs this tier when every ref of a push is a branch under red/: a red branch carries
   # a planted break to show it red on CI (in its pull request's checks), and the two Go members would
@@ -57,7 +57,7 @@ tasks:
   # and form member holds. gate/hooks/red_test.go holds the two lists to that.
   pre-push-red:
     desc: What a push to red/ branches alone must pass - pre-push less go-tests and go-tests-alone, which CI runs
-    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets, secrets-staged, secrets-plants, leak, leak-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read, wasm-read-plants]
+    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets, secrets-staged, secrets-plants, leak, leak-plants, plugins-pnpm, release-plants, ledger, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read, wasm-read-plants, home-paths, home-paths-plants]
 
   landing:
     desc: The lander's check on the merged tree (the push tier today, which leaves the plugins member and its plants to the drain's CI; the members that wait are in README.md)
@@ -167,6 +167,18 @@ tasks:
     desc: A replace in go.mod, go.work, a nested go.mod, tools/actionlint.mod and tools/gitleaks.mod is red naming its file, and clean files are green (gate/no-replace-plants.sh)
     cmds:
       - cmd: sh gate/no-replace-plants.sh
+        silent: true
+
+  home-paths:
+    desc: No commit past origin/main adds a home path with an account name, in a line or a message (gate/home-paths.sh; made-up names in gate/home-paths.allow)
+    cmds:
+      - cmd: sh gate/home-paths.sh . gate/home-paths.allow
+        silent: true
+
+  home-paths-plants:
+    desc: Each form of a home path, in a line later removed and in a commit message too, is red without the name in the refusal, and a listed name is green (gate/home-paths-plants.sh)
+    cmds:
+      - cmd: sh gate/home-paths-plants.sh
         silent: true
 
   go-work-exact:

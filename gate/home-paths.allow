@@ -1,0 +1,6 @@
+# The made-up account names that gate/home-paths.sh lets a home path hold, one to a line. A name goes
+# here only when it is nobody's account.
+me
+someone
+test
+x
