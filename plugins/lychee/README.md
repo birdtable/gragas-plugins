@@ -1,7 +1,8 @@
 # lychee
 
 The lychee plugin is written on the SDK's `plugin` package, for the `source` and `prose` targets. **A run stays off the
-network** unless a config says `offline = false`: the run adds `--offline`, and an online run needs the network.
+network** unless a config says `offline = false`: the run adds `--offline`. An online run needs the network, and
+the run is planned `isolated` also then.
 
 lychee prints no effective config, so the plugin reads the project's TOML config itself (`lychee.toml`, or a name
 that holds `lychee` and ends in `.toml`), laid over the preset when both are there. It reads keys by an
@@ -20,5 +21,7 @@ config. The preset op writes `shared.lychee.toml`, which `--config {file}` hands
 
 lychee is one binary, which a project places at `.tools/bin/lychee`: the manifest has no install command. lychee also reads
 `.lycheeignore` by itself and checks no link it matches, so one that is not empty is refused: the config is then
-unreadable and a run one that did not happen. Its lines belong in `exclude`. The recording is the config round
+unreadable and a run one that did not happen. Its lines belong in `exclude`. With `cache = true` lychee takes the
+links in `.lycheecache` as answered, so that setting is refused, and so is a `.lycheecache` that is not empty. A run
+that warns about a fixture, or about content that is not UTF-8, did not happen; no recording shows that warning yet. The recording is the config round
 of lychee 0.24.2 over no file, in the layout `gragas plugin record` writes, with its duration set to zero.

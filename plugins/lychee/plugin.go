@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -29,6 +30,8 @@ const (
 	presetName = "shared.lychee.toml"
 	// ignoreName is the file of exclusions lychee reads by itself from the folder it runs in.
 	ignoreName = ".lycheeignore"
+	// cacheName is the file of answers lychee reads by itself from the folder it runs in where the cache is on.
+	cacheName = ".lycheecache"
 	// noFile is a glob that matches nothing, for the round that only loads the config.
 	noFile = "gragas-none-*.md"
 )
@@ -47,8 +50,8 @@ var optionKeys = []string{
 //	config: lychee over no file, so a config the tool will not load is told apart
 //	run:    lychee over each fixture, with its JSON report on stdout
 //
-// Both read .lycheeignore, which lychee obeys and the plugin does not serve. The read stands after the run, which so
-// keeps its place in a recording.
+// Both read .lycheeignore and .lycheecache, which lychee obeys and the plugin does not serve. The reads stand after
+// the run, which so keeps its place in a recording.
 func (Lychee) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.Target != "source" && req.Target != "prose" {
 		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin serves the source and prose targets, not %s", req.Target)
@@ -96,18 +99,40 @@ func (Lychee) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	return planned(run), nil
 }
 
-// planned is the one round: the run, and the read of the ignore file.
+// planned is the one round: the run, and the reads of the two files lychee finds by itself.
 func planned(run *wire.Run) wire.PlanResponse {
-	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}, {Read: &wire.Read{Glob: ignoreName}}}}
+	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}, {Read: &wire.Read{Glob: ignoreName}}, {Read: &wire.Read{Glob: cacheName}}}}
 }
 
-// ignoring says why what was gathered cannot be answered for: an ignore file with anything in it takes links out of
-// the check, and neither the entry nor the preset says which. It is "" where there is none, or an empty one.
+// ignoring says why what was gathered cannot be answered for: an ignore or cache file with anything in it takes links
+// out of the check, and neither the entry nor the preset says which. It is "" where there is none, or an empty one.
 func ignoring(have []wire.Result) string {
 	for _, r := range have {
 		for _, f := range r.Files {
+			if r.Kind == wire.KindRead && f.Path == cacheName && len(f.Data.Data) > 0 {
+				return cacheName + " is not empty: lychee takes a link it holds as answered and does not check it, so remove the file"
+			}
 			if r.Kind == wire.KindRead && f.Path == ignoreName && len(f.Data.Data) > 0 {
 				return ignoreName + " is not empty: lychee reads it by itself and checks no link it matches, and the plugin does not read it, so move what it holds to exclude in the config"
+			}
+		}
+	}
+	return ""
+}
+
+// passedOver says why a warning on stderr tells of a file lychee did not read: the report has no count of them. It is
+// "" where no warning names a fixture or an unreadable content.
+func passedOver(stderr string, fixtures []string) string {
+	for line := range strings.Lines(stderr) {
+		if strings.Contains(line, "invalid UTF-8") {
+			return "lychee passed over a file that is not valid UTF-8"
+		}
+		if !strings.Contains(line, "WARN") {
+			continue
+		}
+		for _, f := range fixtures {
+			if strings.Contains(line, f) {
+				return "lychee warns about the fixture " + f + ", so it may not have read it"
 			}
 		}
 	}
@@ -197,13 +222,17 @@ func (Lychee) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) 
 		return wire.FindingsResponse{}, err
 	}
 	for _, f := range req.Fixtures {
-		if slices.ContainsFunc(s.leftOut, func(re *regexp.Regexp) bool { return re.MatchString(f) }) {
+		full := path.Join(req.Scratch, f)
+		if slices.ContainsFunc(s.leftOut, func(re *regexp.Regexp) bool { return re.MatchString(f) || re.MatchString(full) }) {
 			return notRun(fmt.Sprintf("exclude_path leaves out the fixture %s, so lychee did not read it", f))
 		}
 	}
 	// lychee says so for any input it passed over.
 	if strings.Contains(run.Stderr.Text(), "No files found for this input source") {
 		return notRun("lychee found no file to read for one of the fixtures")
+	}
+	if why := passedOver(run.Stderr.Text(), req.Fixtures); why != "" {
+		return notRun(why)
 	}
 	exit := exitOf(run)
 	r, ok := readReport(run)
@@ -344,6 +373,9 @@ func (Lychee) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 			value, ok := tomlValue(v)
 			if !ok {
 				return wire.PresetResponse{}, plugin.Refusedf(at+"/options", "%s has a value the preset does not write", k)
+			}
+			if k == "cache" && value == true {
+				return wire.PresetResponse{}, plugin.Refusedf(at+"/options", "cache = true is not written: the plugin refuses a config that holds it")
 			}
 			keys[k] = value
 		}
