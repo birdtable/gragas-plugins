@@ -1,0 +1,23 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "fixture",
+  "version": "0.0.1",
+  "tool": "fixture",
+  "tool_versions": ">=10.13.0 <11.0.0",
+  "targets": ["source"],
+  "provides": ["plan", "entries"],
+  "delivery": "none",
+  "extends": false,
+  "warning": false,
+  "programs": [
+    {
+      "id": "fixture",
+      "path": "bin/fixture",
+      "version_argv": ["--version"],
+      "versions": ">=10.13.0 <11.0.0"
+    }
+  ],
+  "wasm": "sha256:d2b8985ce13ad15a15ac06cc7297f515a7e4bacdcdcae8b197228afdb32ec122"
+}

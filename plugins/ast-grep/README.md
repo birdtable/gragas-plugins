@@ -23,3 +23,14 @@ response from the plugin's own answer, to be read before it is committed). They 
     GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-buildid= -s -w" -o 3.0.0/plugin.wasm .
 
 and its sha256 is the `wasm` line of the manifest.
+
+## What works today
+
+Installing this plugin does not make `gragas check` use it. check does not compare a project's ast-grep rules with its
+rules yet: when a rule binds ast-grep, it prints
+`ast-grep: no reader is held for this tool, so its rules were not checked`.
+
+- `gragas preset` writes `rules.yml` from the rulebook's bindings.
+- `gragas prove` runs the rules' example pairs with that preset. If it says that it leaves the tool out, name the
+  level with `--level`.
+- `gragas plugin record` records a run of the tool.

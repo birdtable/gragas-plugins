@@ -7,3 +7,14 @@ their files, and the findings come from `conftest test --output json`. Its keys 
 Conftest reads them. The run names `conftest.toml` with `--config-file` when the project has one, and with none it
 refuses a `conftest.<ext>` at the root that Conftest would find for itself. Its recordings are made against Conftest 0.71.1
 (`gragas plugin record`, with the policy file brought in as a config file, so a recording's policy sits at the root).
+
+## What works today
+
+Installing this plugin does not make `gragas check` use it. check does not compare a project's Rego policies with its
+rules yet: when a rule binds conftest, it prints
+`conftest: no reader is held for this tool, so its rules were not checked`.
+
+- `gragas plugin record` records a run of the tool.
+- The plugin has no preset. `gragas preset` refuses a rulebook whose rules bind conftest, since nothing writes one,
+  unless the rulebook lists the tool under `hand_written_presets`, which it may only while no installed plugin serves
+  the tool. `gragas prove` never starts the plugin.

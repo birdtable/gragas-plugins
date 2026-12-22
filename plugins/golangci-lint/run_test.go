@@ -1,0 +1,139 @@
+package main
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+func folderFiles(n int) []string {
+	var out []string
+	for i := range n {
+		out = append(out, fmt.Sprintf("pairs/%d/bad.go", i))
+	}
+	return out
+}
+
+func runRequest(files []string, round int) wire.PlanRequest {
+	return wire.PlanRequest{
+		Gathered: wire.Gathered{ToolVersion: "2.15.0", Config: []wire.Config{cfg("golangci.json", noConfig)}},
+		For:      wire.ForRun, Target: "source", Round: round, Fixtures: files,
+	}
+}
+
+// TestARunIsOneFolderAStep: the tool takes named files of one folder, so each step names one folder's, sixteen steps a
+// round, until every folder has its run.
+func TestARunIsOneFolderAStep(t *testing.T) {
+	p := newTest(t)
+	for _, c := range []struct {
+		folders int
+		rounds  []int
+	}{{1, []int{1}}, {16, []int{16}}, {17, []int{16, 1}}, {48, []int{16, 16, 16}}} {
+		files := append(folderFiles(c.folders), "pairs/0/helper.go")
+		var named []string
+		for round, want := range c.rounds {
+			r, err := p.Plan(runRequest(files, round))
+			if err != nil {
+				t.Fatalf("%d folders, round %d: %v", c.folders, round, err)
+			}
+			if len(r.Steps) != want || r.Final != (round == len(c.rounds)-1) {
+				t.Fatalf("%d folders, round %d: %d steps, final %t", c.folders, round, len(r.Steps), r.Final)
+			}
+			for _, s := range r.Steps {
+				var of []string
+				for _, a := range s.Run.Argv {
+					if strings.HasSuffix(a, ".go") {
+						of = append(of, strings.TrimPrefix(a, "{scratch}/"))
+					}
+				}
+				if len(foldersOf(of)) != 1 {
+					t.Fatalf("a step names more than one folder: %q", of)
+				}
+				named = append(named, of...)
+			}
+		}
+		slices.Sort(named)
+		slices.Sort(files)
+		if !slices.Equal(named, files) {
+			t.Fatalf("%d folders: the steps name %q, not %q", c.folders, named, files)
+		}
+	}
+}
+
+// TestMoreFoldersThanAReadHoldsAreRefused: none is left out in silence.
+func TestMoreFoldersThanAReadHoldsAreRefused(t *testing.T) {
+	for _, n := range []int{49, 63} {
+		if _, err := newTest(t).Plan(runRequest(folderFiles(n), 0)); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("%d folders", n)) {
+			t.Fatalf("%d folders: %v", n, err)
+		}
+	}
+}
+
+func ran(step, exit int, stderr string, results ...[2]string) wire.Result {
+	var all []string
+	for _, r := range results {
+		all = append(all, fmt.Sprintf(`{"ruleId":%q,"level":"error","message":{"text":"m"},"locations":[{"physicalLocation":{"artifactLocation":{"uri":%q},"region":{"startLine":1}}}]}`, r[0], r[1]))
+	}
+	cut := false
+	return wire.Result{
+		Step: step, Kind: wire.KindRun, Exit: &exit, Cut: &cut, Files: []wire.File{},
+		Stderr: &wire.Bytes{Data: []byte(stderr)},
+		Stdout: &wire.Bytes{Data: []byte(`{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"golangci-lint"}},"results":[` + strings.Join(all, ",") + `]}]}`)},
+	}
+}
+
+func findingsOf(t *testing.T, files []string, have ...wire.Result) wire.FindingsResponse {
+	t.Helper()
+	r, err := newTest(t).Findings(wire.FindingsRequest{Gathered: wire.Gathered{ToolVersion: "2.15.0", Scratch: "/scratch", Have: have}, Fixtures: files})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func TestFindingsAreEveryRuns(t *testing.T) {
+	r := findingsOf(t, []string{"a/bad.go", "b/bad.go"},
+		ran(0, 1, "", [2]string{"errcheck", "a/bad.go"}),
+		ran(1, 1, "", [2]string{"typecheck", "b/bad.go"}, [2]string{"revive", "b/bad.go"}))
+	if !r.Ran || len(r.Findings) != 3 || r.Findings[0].Path != "a/bad.go" || r.Findings[2].Key != "revive" {
+		t.Fatalf("%+v", r)
+	}
+}
+
+// TestAFolderThatDoesNotCompileIsNotClean: the tool runs no other linter over it, so it was not linted.
+func TestAFolderThatDoesNotCompileIsNotClean(t *testing.T) {
+	r := findingsOf(t, []string{"a/good.go", "b/good.go"},
+		ran(0, 0, ""),
+		ran(1, 1, "", [2]string{"typecheck", "b/good.go"}))
+	if r.Ran || len(r.Findings) != 0 || r.Why != "typecheck: m (b/good.go)" {
+		t.Fatalf("%+v", r)
+	}
+	// A run over the whole project names no file, and reports the type errors as findings.
+	if r := findingsOf(t, nil, ran(0, 1, "", [2]string{"typecheck", "b/good.go"})); !r.Ran || len(r.Findings) != 1 {
+		t.Fatalf("%+v", r)
+	}
+}
+
+// TestAFileThatIsNotGoDidNotRun: the tool cannot be given it by name, so nothing is run and the answer names it.
+func TestAFileThatIsNotGoDidNotRun(t *testing.T) {
+	files := []string{"a/bad.go", "b/bad.mod"}
+	p, err := newTest(t).Plan(runRequest(files, 0))
+	if err != nil || len(p.Steps) != 0 || !p.Final {
+		t.Fatalf("%+v %v", p, err)
+	}
+	if r := findingsOf(t, files); r.Ran || !strings.HasPrefix(r.Why, "b/bad.mod: not a .go file") {
+		t.Fatalf("%+v", r)
+	}
+}
+
+func TestAFailedRunSaysTheToolsOwnError(t *testing.T) {
+	stderr := "level=warning msg=\"[config_reader] a warning\"\n" +
+		"level=error msg=\"Running error: context loading failed: named files must be .go files: ./b/bad.mod\"\n"
+	r := findingsOf(t, []string{"a/bad.go", "b/bad.go"}, ran(0, 0, ""), ran(1, 3, stderr))
+	if r.Ran || r.Why != "exit 3: context loading failed: named files must be .go files: ./b/bad.mod" {
+		t.Fatalf("%+v", r)
+	}
+}

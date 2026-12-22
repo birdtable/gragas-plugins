@@ -6,17 +6,16 @@
 # path that holds the text gitleaks.toml, unanchored (config/gitleaks.toml of 8.30.1, kept by useDefault). So a
 # tracked path that matches gitleaks\.toml (any depth, any case; the scan's own config is named otherwise for that), and a
 # .gitleaksignore at any depth, is red, and so is a .gitleaksignore in the folder or in the folder the member runs
-# in. Git's index holds the commit's tree on a push (the export) and the lander's squash at landing; a range's
+# in. Git's index holds the commit's tree on a push (the export) and the staged change at a commit; a range's
 # commits are read too, so a file added and removed past origin/main is red as well.
 set -eu
 dir="${1:?usage: sh gate/secrets-refuse.sh <folder> [<range>]}"
 range="${2:-}"
 bad=0
 pattern='gitleaks\.toml|(^|/)\.gitleaksignore$'
-found="$(git -C "$dir" -c core.quotePath=false ls-files --cached -- | grep -i -E "$pattern" | grep -v -x 'gate/gitleaks.toml' || true)"
+found="$(git -C "$dir" -c core.quotePath=false ls-files --cached -- | grep -i -E "$pattern" || true)"
 if [ -n "$range" ]; then
-	# gate/gitleaks.toml was this scan's config until it was renamed: a range that holds its commits is not red for it.
-	past="$(git -C "$dir" -c core.quotePath=false log --format= --name-only --no-renames --diff-merges=first-parent --diff-filter=d $range -- | grep -i -E "$pattern" | grep -v -x 'gate/gitleaks.toml' || true)"
+	past="$(git -C "$dir" -c core.quotePath=false log --format= --name-only --no-renames --diff-merges=first-parent --diff-filter=d $range -- | grep -i -E "$pattern" || true)"
 	found="$(printf '%s\n%s\n' "$found" "$past" | grep -v '^$' | sort -u || true)"
 fi
 if [ -n "$found" ]; then
