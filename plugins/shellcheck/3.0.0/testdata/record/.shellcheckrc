@@ -1,0 +1,2 @@
+enable=quote-safe-variables
+disable=SC2164

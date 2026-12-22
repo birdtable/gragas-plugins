@@ -105,6 +105,10 @@ var projects = []project{
 	{
 		name: "go-vet", plugin: "go-vet", want: noReader, met: "one", missed: "two",
 	},
+	{
+		name: "shellcheck", plugin: "shellcheck", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".shellcheckrc": "enable=check-unassigned-uppercase\n"},
+	},
 }
 
 // TestEveryPluginHasAProject: a plugin added to the tree without a project here
