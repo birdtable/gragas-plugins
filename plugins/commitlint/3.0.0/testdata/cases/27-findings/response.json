@@ -1,7 +1,0 @@
-{
-  "ok": {
-    "ran": false,
-    "why": "commitlint exited 1 without its report: not the report",
-    "findings": []
-  }
-}

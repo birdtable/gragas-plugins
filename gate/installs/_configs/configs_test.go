@@ -113,10 +113,6 @@ var projects = []project{
 		name: "zizmor", plugin: "zizmor", want: noReader, met: "one", missed: "two",
 		files: map[string]string{"zizmor.yml": "rules: {}\n"},
 	},
-	{
-		name: "commitlint", plugin: "commitlint", want: noReader, met: "one", missed: "two",
-		files: map[string]string{".commitlintrc.json": `{"rules":{}}` + "\n"},
-	},
 }
 
 // TestEveryPluginHasAProject: a plugin added to the tree without a project here

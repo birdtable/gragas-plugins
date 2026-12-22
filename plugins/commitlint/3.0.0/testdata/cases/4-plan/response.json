@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "extends is refused: it makes commitlint load code and run it",
-    "path": "/config/0/data"
-  }
-}

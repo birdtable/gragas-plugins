@@ -6,7 +6,6 @@ use (
 	./gate/taskfile
 	./gate/workflows
 	./plugins/ast-grep
-	./plugins/commitlint
 	./plugins/conftest
 	./plugins/dependency-cruiser
 	./plugins/eslint
