@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "require-concurrent-index-creation",
+        "message": "planted",
+        "path": "planted.sql",
+        "line": 1,
+        "column": 1,
+        "severity": "error"
+      }
+    ]
+  }
+}
