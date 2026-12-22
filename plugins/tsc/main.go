@@ -15,8 +15,17 @@ import (
 //go:embed adapter.yaml
 var adapter []byte
 
-// Tsc is the declarative plugin with one thing added: a plan refuses a config path that is not a plain relative path.
+// Tsc is the declarative plugin with two refusals added: a plan refuses a config that is unsafe or reaches beyond its
+// one file, and a preset refuses an entry the pinned TypeScript does not know.
 type Tsc struct{ *declarative.Plugin }
+
+// Preset refuses an unknown option, then is the declarative preset.
+func (t Tsc) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
+	if err := refuseUnknownOptions(req.Entries); err != nil {
+		return wire.PresetResponse{}, err
+	}
+	return t.Plugin.Preset(req)
+}
 
 // Plan refuses an unsafe config path, then is the declarative plan.
 func (t Tsc) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
