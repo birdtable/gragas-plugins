@@ -1,5 +1,29 @@
 # Changelog of the golangci-lint plugin
 
+## 4.0.0
+
+Since 3.1.0. A major version: it refuses a rulebook that has no `presets/golangci-lint/settings.json`.
+
+**Changed**
+
+- The preset is the rulebook's `settings.json` (`preset.inputs`), with `linters.enable` and the severities from the
+  bindings and the fixed keys. The keys the bindings and the plugin decide are refused in it by name. A settings block
+  of a linter that does not run is left out, with a note.
+- What `settings.json` sets is the rulebook's: the merge holds `project.json` to it.
+- A row the project adds to `linters.exclusions.rules` needs a bounded `path` and names its linters; for depguard,
+  forbidigo, revive and gomodguard_v2, where the rulebook sets them, a `text` or `source` too.
+
+**Added**
+
+- The merge joins `linters.exclusions.rules` and gomodguard_v2's `blocked` with the preset's.
+
+**Fixed**
+
+- The preset refuses an entry the tool cannot enable, such as a formatter, `typecheck` or an unknown name. The tool
+  refused the whole file for one.
+
+To move from 3.x, write `presets/golangci-lint/settings.json` first, `{}` for no settings, then add 4.0.0.
+
 ## 3.1.0
 
 Since 3.0.0. It mends what let a project switch a rule of the rulebook off: in 3.0.0 a list the project wrote replaced

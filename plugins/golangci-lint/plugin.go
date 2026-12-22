@@ -100,14 +100,28 @@ func (p *plug) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 			from = append(from, i)
 		}
 	}
+	if err := refuseUnknown(req.Entries); err != nil {
+		return wire.PresetResponse{}, err
+	}
+	s, err := readSettings(req.Inputs)
+	if err != nil {
+		return wire.PresetResponse{}, err
+	}
 	resp, err := p.Plugin.Preset(each)
 	var we *wire.Error
 	if errors.As(err, &we) {
 		we.Path = entryOf(we.Path, from)
 	}
 	for i := range resp.Files {
-		var werr error
-		if resp.Files[i].Text, werr = withFixedKeys(withoutMark(resp.Files[i].Text)); werr != nil {
+		joined, notes, werr := s.joined(withoutMark(resp.Files[i].Text))
+		if werr != nil {
+			return wire.PresetResponse{}, werr
+		}
+		resp.Notes = append(resp.Notes, notes...)
+		if werr = s.runnable(joined); werr != nil {
+			return wire.PresetResponse{}, werr
+		}
+		if resp.Files[i].Text, werr = withFixedKeys(joined); werr != nil {
 			return wire.PresetResponse{}, werr
 		}
 	}

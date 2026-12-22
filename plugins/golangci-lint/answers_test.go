@@ -53,8 +53,8 @@ func TestGolangciLintAnswers(t *testing.T) {
 	if m.Merge.Project != "project.json" || m.Merge.File != "golangci.json" {
 		t.Errorf("merge is %v, want the project's project.json merged into golangci.json", m.Merge)
 	}
-	if m.Preset.Path != "golangci.json" || len(m.Preset.Inputs) != 0 || m.Preset.Mark {
-		t.Errorf("preset is %v, want golangci.json with no input and no mark", m.Preset)
+	if m.Preset.Path != "golangci.json" || !reflect.DeepEqual(m.Preset.Inputs, []string{"settings.json"}) || m.Preset.Mark {
+		t.Errorf("preset is %v, want golangci.json with the input settings.json and no mark", m.Preset)
 	}
 	want := []string{"go", "install", "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0"}
 	if !reflect.DeepEqual(m.Wiring.Install, want) {

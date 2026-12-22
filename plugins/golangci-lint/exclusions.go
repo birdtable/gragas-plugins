@@ -18,7 +18,10 @@ import (
 var probes = []string{"a.go", "Z/9.go", "cmd/tool/main.go", "internal/x/y_test.go"}
 
 // bounded is whether n is a regexp that does not match every path.
-func bounded(n *yaml.Node) bool {
+func bounded(n *yaml.Node) bool { return narrows(n, probes) }
+
+// narrows is whether n is a regexp that misses one of the probes.
+func narrows(n *yaml.Node, probes []string) bool {
 	if n == nil || n.Kind != yaml.ScalarNode || n.Tag != "!!str" {
 		return false
 	}
@@ -83,24 +86,32 @@ func (l *lists) excluded(preset, theirs *yaml.Node, rulebook []string) {
 			l.lost = append(l.lost, "linters.exclusions.rules holds a row that is no mapping: "+text(row))
 			continue
 		}
-		if bounded(valueAt(row, []string{"path"})) {
-			continue
-		}
 		named := valueAt(row, []string{"linters"})
 		if named != nil && named.Kind != yaml.SequenceNode {
 			l.lost = append(l.lost, "linters.exclusions.rules holds a row whose linters is no list: "+text(row))
 			continue
 		}
+		none := named == nil || len(named.Content) == 0
+		if bounded(valueAt(row, []string{"path"})) {
+			if none {
+				l.lost = append(l.lost, "linters.exclusions.rules holds a row that names no linter: name in linters each one it spares ("+text(row)+")")
+			} else {
+				l.named(preset, row, named)
+			}
+			continue
+		}
 		var off []string
 		for _, name := range rulebook {
 			// A row that names no linter holds for every one.
-			if named == nil || len(named.Content) == 0 || slices.ContainsFunc(named.Content, func(n *yaml.Node) bool { return linterName(n.Value) == strings.ToLower(name) }) {
+			if none || slices.ContainsFunc(named.Content, func(n *yaml.Node) bool { return linterName(n.Value) == strings.ToLower(name) }) {
 				off = append(off, name)
 			}
 		}
-		if len(off) > 0 {
-			l.lost = append(l.lost, fmt.Sprintf("linters.exclusions.rules excludes %s on every path: give the row a path that does not match everything (%s)", strings.Join(off, ", "), text(row)))
+		if len(off) == 0 {
+			l.lost = append(l.lost, "linters.exclusions.rules holds a row with no path, or one that matches every path: "+text(row))
+			continue
 		}
+		l.lost = append(l.lost, fmt.Sprintf("linters.exclusions.rules excludes %s on every path: give the row a path that does not match everything (%s)", strings.Join(off, ", "), text(row)))
 	}
 	for _, row := range l.added(preset, theirs, "linters.exclusions.paths") {
 		if !bounded(row) {
@@ -163,5 +174,30 @@ func (l *lists) hidden(preset, theirs *yaml.Node) {
 	}
 	if (now == `"none"` || now == `"fast"`) && now != was {
 		l.lost = append(l.lost, fmt.Sprintf("linters.default %s turns off linters the rulebook has on", now))
+	}
+}
+
+// severalKinds are the linters that hold rules of several kinds in one settings block, so a row that names one by the
+// linter alone would spare them all.
+var severalKinds = []string{"depguard", "forbidigo", "gomodguard_v2", "revive"}
+
+// lines are unlike messages and lines of code: a regexp that matches all of them is taken to match every finding.
+var lines = []string{"}", "x := 1", "import 'os' is not allowed from list 'a': b", "Z9"}
+
+// named refuses a row of the project's, over a bounded path, that spares all a linter of severalKinds finds there.
+func (l *lists) named(preset, row, linters *yaml.Node) {
+	if narrows(valueAt(row, []string{"text"}), lines) || narrows(valueAt(row, []string{"source"}), lines) {
+		return
+	}
+	for _, n := range linters.Content {
+		name := linterName(n.Value)
+		if !slices.Contains(severalKinds, name) || valueAt(preset, []string{"linters", "settings", name}) == nil {
+			continue
+		}
+		message := "a part of the finding's message"
+		if name == "depguard" {
+			message = "from list 'cli-flags'"
+		}
+		l.lost = append(l.lost, fmt.Sprintf(`linters.exclusions.rules spares every rule of %s under a path: give the row a text or source that names the finding, as in {"path":"^cmd/tool/","linters":["%s"],"text":"%s"} (%s)`, name, name, message, text(row)))
 	}
 }

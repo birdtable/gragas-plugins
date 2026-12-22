@@ -11,7 +11,7 @@ import (
 
 func preset(t *testing.T, entries ...wire.PresetEntry) (wire.PresetResponse, error) {
 	t.Helper()
-	return newTest(t).Preset(wire.PresetRequest{ToolVersion: "2.15.0", Mark: "", Inputs: []wire.File{}, Entries: entries})
+	return newTest(t).Preset(wire.PresetRequest{ToolVersion: "2.15.0", Mark: "", Inputs: noSettings(), Entries: entries})
 }
 
 // parsed is the preset's one file as strict JSON: it fails where the file holds anything the merge would refuse.
@@ -111,6 +111,31 @@ func TestEntryOfTurnsACopysPointerBack(t *testing.T) {
 	} {
 		if got := entryOf(at, from); got != want {
 			t.Errorf("entryOf(%q) = %q, want %q", at, got, want)
+		}
+	}
+}
+
+// noSettings is the input of a rulebook that sets nothing by hand.
+func noSettings() []wire.File { return settingsOfText("{}\n") }
+
+// settingsOfText is the input of a rulebook whose settings.json holds text.
+func settingsOfText(text string) []wire.File {
+	return []wire.File{{Path: "settings.json", Data: wire.Bytes{Data: []byte(text)}}}
+}
+
+// A settings.json that no run would be given, or that writes a key as one dotted name, is refused when the preset is
+// written.
+func TestSettingsRefusedAtThePreset(t *testing.T) {
+	for _, k := range []struct{ name, text, said string }{
+		{"a dotted severity", `{"severity.default":"info"}`, "severity.default"},
+		{"a dotted block", `{"linters.settings.errcheck":{"check-blank":true}}`, "linters.settings.errcheck"},
+		{"ruleguard rules", `{"linters":{"settings":{"gocritic":{"settings":{"ruleguard":{"rules":"rules.go"}}}}}}`, "ruleguard"},
+		{"a format's path", `{"output":{"formats":{"json":{"path":"out.json"}}}}`, "output.formats.json.path"},
+	} {
+		_, err := newTest(t).Preset(wire.PresetRequest{ToolVersion: "2.15.0", Inputs: settingsOfText(k.text), Entries: []wire.PresetEntry{
+			{Key: "gocritic", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.2"}}}})
+		if err == nil || !strings.Contains(err.Error(), k.said) {
+			t.Errorf("%s: %v, want a refusal that names %s", k.name, err, k.said)
 		}
 	}
 }

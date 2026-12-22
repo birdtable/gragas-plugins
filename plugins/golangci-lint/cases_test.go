@@ -43,22 +43,30 @@ func cases() []kase {
 		{"8-plan", "plan", pl(0, gathered(nil, wire.Config{Path: ".golangci.yml"}))},
 		{"9-entries", "entries", wire.EntriesRequest{Gathered: gathered([]wire.Result{run}, cfg(".golangci.yml", "linters:\n  settings:\n    Revive:\n      rules: []\n")), Target: "source"}},
 		{"10-entries", "entries", wire.EntriesRequest{Gathered: gathered(nil, cfg(".golangci.yml", "linters:\n  default: standard\n  enable: [revive]\n")), Target: "source"}},
-		{"12-preset", "preset", wire.PresetRequest{ToolVersion: "2.15.0", Mark: "", Inputs: []wire.File{}, Entries: []wire.PresetEntry{
+		{"12-preset", "preset", wire.PresetRequest{ToolVersion: "2.15.0", Mark: "", Inputs: noSettings(), Entries: []wire.PresetEntry{
 			{Key: "govet", Target: "source", Severity: wire.SeverityError, Value: json.RawMessage(`true`), Options: json.RawMessage(`[1]`), Rules: []string{"go.govet.1"}}}}},
-		{"11-preset", "preset", wire.PresetRequest{ToolVersion: "2.15.0", Mark: "", Inputs: []wire.File{}, Entries: []wire.PresetEntry{
+		{"11-preset", "preset", wire.PresetRequest{ToolVersion: "2.15.0", Mark: "", Inputs: noSettings(), Entries: []wire.PresetEntry{
 			{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1"}},
-			{Key: "gocritic", Target: "source", Severity: wire.SeverityWarning, Trial: true, Rules: []string{"go.err.2"}}}}},
+			{Key: "gocritic", Target: "source", Severity: wire.SeverityWarning, Trial: true, Rules: []string{"go.err.2"}},
+			{Key: "depguard", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.deps.1"}}}}},
 		// A linter bound by several rules, in the one entry the engine sends for it: its comment
 		// names all six, the ids depguard carries in gragas's committed .golangci.yml. The linter is gocritic, which the
 		// recorded run has on, as C23 reads a preset back through that run and matches an entry by its key alone
 		// (depguard's own case, and a key in two entries, are preset_test.go's).
-		{"17-preset", "preset", wire.PresetRequest{ToolVersion: "2.15.0", Mark: "", Inputs: []wire.File{}, Entries: []wire.PresetEntry{
+		{"17-preset", "preset", wire.PresetRequest{ToolVersion: "2.15.0", Mark: "", Inputs: noSettings(), Entries: []wire.PresetEntry{
 			{Key: "gocritic", Target: "source", Severity: wire.SeverityError, Rules: []string{"tests.doubles.2", "arch.shared.7", "go.style.5", "arch.ports.11", "cli.look.1", "arch.ports.24"}},
-			{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1"}}}}},
+			{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1"}},
+			{Key: "depguard", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.deps.1"}}}}},
 		// The project's own lines merged into the preset as shipped: both are JSON, and its linter joins the preset's.
 		{"18-merge", "merge", wire.MergeRequest{ToolVersion: "2.15.0",
 			Preset:  []wire.File{{Path: "golangci.json", Data: wire.Bytes{Data: []byte("{\"version\":\"2\",\"linters\":{\"enable\":[\"errcheck\",\"govet\"]}}\n")}}},
 			Project: []wire.File{{Path: "golangci.json", Data: wire.Bytes{Data: []byte("{\"run\":{\"timeout\":\"5m\"},\"linters\":{\"enable\":[\"gocritic\"]}}\n")}}}}},
+		// The rulebook's settings.json joined with the bindings, and one that says what the bindings decide.
+		{"21-preset", "preset", wire.PresetRequest{ToolVersion: "2.15.0", Mark: "", Inputs: settingsOfText(`{"linters":{"settings":{"depguard":{"rules":{"main":{"deny":[{"pkg":"os/exec","desc":"no"}]}}}}}}`), Entries: []wire.PresetEntry{
+			{Key: "depguard", Target: "source", Severity: wire.SeverityError, Options: json.RawMessage(`{"rules":{"main":{"deny":[{"desc":"no","pkg":"os/exec"}]}}}`), Rules: []string{"go.deps.1"}},
+			{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1"}},
+			{Key: "gocritic", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.2"}}}}},
+		{"22-preset", "preset", wire.PresetRequest{ToolVersion: "2.15.0", Mark: "", Inputs: settingsOfText(`{"linters":{"enable":["govet"]}}`), Entries: []wire.PresetEntry{}}},
 		{"13-rank", "rank", wire.RankRequest{ToolVersion: "2.15.0", Pairs: []wire.Pair{
 			{Key: "govet", Aspect: wire.AspectValue, Preset: json.RawMessage(`true`), Found: json.RawMessage(`false`)},
 			{Key: "govet", Aspect: wire.AspectValue, Preset: json.RawMessage(`false`), Found: json.RawMessage(`true`)},
