@@ -26,7 +26,7 @@ const (
 var pushMembers = []string{"secrets", "leak"}
 
 // formMembers are the members task forms runs, which left the push for the hosted-forms job.
-var formMembers = []string{"pins", "no-python", "gragas-state", "no-replace", "no-replace-plants", "go-work-exact", "secrets-plants", "leak-plants", "go-env", "env-plants", "tools-plants", "workflows", "gitleaks-pair", "gitleaks-pair-plants", "wasm-read-plants"}
+var formMembers = []string{"pins", "no-python", "gragas-state", "no-replace", "no-replace-plants", "go-work-exact", "go-work-plants", "secrets-plants", "leak-plants", "go-env", "env-plants", "tools-plants", "workflows", "gitleaks-pair", "gitleaks-pair-plants", "wasm-read-plants"}
 
 // hostedMembers are the members that each have an entry of their own in test.yml's extra-checks.
 var hostedMembers = []string{"go-tests", "go-tests-alone", "hosted-forms", "release-plants", "plugins-first", "plugins-second", "plugins-plants", "plugins-pnpm", "ledger"}
@@ -259,7 +259,7 @@ func TestThePushTierReadsAndNothingElse(t *testing.T) {
 		"leak dropped":           {pushTier, "  pre-push:\n    desc: What a push must pass - the reading of secrets, listed names and private text over the pushed commits\n    deps: [secrets]", "pre-push does not run leak"},
 		"go-tests in the push":   {pushTier, "  pre-push:\n    desc: What a push must pass - the reading of secrets, listed names and private text over the pushed commits\n    deps: [secrets, leak, go-tests]", "pre-push runs go-tests"},
 		"the red tier gone":      {"  pre-push-red:\n", "  pre-push-light:\n", "task pre-push-red:"},
-		"a form member dropped":  {"go-work-exact, secrets-plants", "secrets-plants", "forms does not run go-work-exact"},
+		"a form member dropped":  {"go-work-exact, go-work-plants", "go-work-plants", "forms does not run go-work-exact"},
 		"landing without a read": {" pre-push secrets-staged wasm-read", " pre-push secrets-staged", "landing does not run"},
 		"no push tier":           {"  pre-push:\n", "  pre-push-light:\n", "task pre-push:"},
 	})

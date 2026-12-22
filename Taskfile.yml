@@ -60,7 +60,7 @@ tasks:
   # The form members and their plants, which read the tree and throwaway repositories.
   forms:
     desc: The form checks of the tree and their plants (CI runs them as hosted-forms)
-    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets-plants, leak-plants, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read-plants]
+    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, go-work-plants, secrets-plants, leak-plants, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, wasm-read-plants]
 
   hosted-forms:
     desc: task forms in the environment a push had (gate/clean-env.sh), the hosted job of those members
@@ -180,19 +180,15 @@ tasks:
         silent: true
 
   go-work-exact:
-    desc: If go.work exists, its use lines are every folder that holds a go.mod, and nothing else; go.work.sum is committed
+    desc: go.work's use lines are every folder that holds a go.mod, less a recording's inputs (gate/go-modules.sh), and go.work.sum is committed (gate/go-work-exact.sh)
     cmds:
-      - cmd: |
-          nested="$(git ls-files -- '**/go.work')"
-          [ -z "$nested" ] || { echo "go-work-exact: a go.work below the root is taken by go for its folder and seen by no member: $nested" >&2; exit 1; }
-          mods="$(git ls-files -- 'go.mod' '**/go.mod' | while read -r f; do d="$(dirname "$f")"; echo "./$d" | sed 's|^\./\.$|.|'; done | sort)"
-          if [ ! -f go.work ]; then
-            [ -z "$mods" ] || { echo "go-work-exact: modules exist but go.work is missing: $mods" >&2; exit 1; }
-            exit 0
-          fi
-          git ls-files --error-unmatch go.work go.work.sum >/dev/null 2>&1 || { echo "go-work-exact: go.work and go.work.sum must both be committed" >&2; exit 1; }
-          uses="$(awk '/^use[[:space:]]*\(/{b=1;next} b&&/^\)/{b=0} b{print $1;next} /^use[[:space:]]+[^(]/{print $2}' go.work | sed 's|/$||' | sort)"
-          [ "$uses" = "$mods" ] || { echo "go-work-exact: go.work's use lines are not exactly the folders with a go.mod" >&2; echo "use: $uses" >&2; echo "go.mod folders: $mods" >&2; exit 1; }
+      - cmd: sh gate/go-work-exact.sh
+        silent: true
+
+  go-work-plants:
+    desc: A go.mod that go.work lacks is red, and one of a bundle's testdata/record/ is green and counted (gate/go-work-plants.sh)
+    cmds:
+      - cmd: sh gate/go-work-plants.sh
         silent: true
 
   # The two Go members (go-tests, go-tests-alone) run by GO, the pinned Go, as every member does, so a
@@ -206,8 +202,8 @@ tasks:
       - cmd: '{{.TOOLS_FETCH}} ast-grep'
         timeout: 10m
       - cmd: |
-          for f in $(git ls-files -- 'go.mod' '**/go.mod'); do
-            d="$(dirname "$f")"
+          mods="$(sh gate/go-modules.sh go-tests)" || exit 1
+          for d in $mods; do
             (cd "$d" && env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} vet ./... && env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable GOOS=linux GOARCH=386 {{.GO}} vet ./... && env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} test -count=1 ./...) || { echo "go-tests: $d is red in the workspace (vet, vet as the 32-bit target linux/386, or test)" >&2; exit 1; }
           done
         silent: true
@@ -218,8 +214,8 @@ tasks:
       - cmd: '{{.TOOLS_FETCH}} ast-grep'
         timeout: 10m
       - cmd: |
-          for f in $(git ls-files -- 'go.mod' '**/go.mod'); do
-            d="$(dirname "$f")"
+          mods="$(sh gate/go-modules.sh go-tests-alone)" || exit 1
+          for d in $mods; do
             (cd "$d" && env -u GOFLAGS GOWORK=off GOPRIVATE=github.com/birdtable {{.GO}} test -count=1 ./...) || { echo "go-tests-alone: $d is red with the workspace off" >&2; exit 1; }
           done
         silent: true
