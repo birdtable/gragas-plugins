@@ -11,6 +11,12 @@ manifest's `merge.file`, `golangci.json`; the merge refuses a project file at an
 entries by `fold.go`. The manifest's answer is held by `answers_test.go`, its cases by `cases_test.go`, and the merge
 by `merge_test.go` and the goldens of `3.0.0/testdata/golden`.
 
+## Refused configs
+
+A config that names a custom linter is refused, in a read and in a run (`plugin.go`). A run also refuses
+`output.formats.<format>.path` and gocritic's `ruleguard` settings, which a read accepts (`runOnly`). The manifest's
+`config_loads_code: false` rests on these, so read the tool's loader again when `tool_versions` grows.
+
 ## A run over named files
 
 golangci-lint takes named files of one folder only, and only `.go` files, so the plan runs it once a folder

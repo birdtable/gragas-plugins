@@ -30,6 +30,8 @@ func TestTscAnswers(t *testing.T) {
 	want := map[string]any{
 		"delivery": "extend",
 		"extends":  true,
+		// false: tsc loads no code from its config, and a config that names compiler plugins is refused.
+		"config_loads_code": false,
 		"wiring": map[string]any{
 			"import":  map[string]any{"at": "/extends", "form": "string", "target": "{build}/presets/tsc/tsconfig.json"},
 			"install": []any{"npm", "install", "--save-dev", "--save-exact", "typescript@6.0.3"},

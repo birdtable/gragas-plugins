@@ -1,1 +1,1 @@
-{"ok":{"entries":[{"key":"eqeqeq","on":true,"options":"always","severity":"warning","value":1},{"key":"no-debugger","on":true,"severity":"error","value":2},{"key":"no-var","on":false,"value":0}]}}
+{"ok":{"entries":[{"key":"eqeqeq","on":true,"severity":"warning","options":"always"},{"key":"linterOptions.reportUnusedDisableDirectives","on":true,"severity":"warning"},{"key":"no-debugger","on":true,"severity":"error"},{"key":"no-var","on":false}]}}

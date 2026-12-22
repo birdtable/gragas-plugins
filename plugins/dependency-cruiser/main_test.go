@@ -345,10 +345,9 @@ func TestPresetGolden(t *testing.T) {
 	}
 }
 
-// TestManifestDeclaresConfigLoadsCode: a dependency-cruiser config can load code (options.webpackConfig.fileName names
-// a module it runs), so the manifest says so and the engine reads every config of the tool sandboxed. A manifest
-// without the member, and one that says false, must each fail the check.
-func TestManifestDeclaresConfigLoadsCode(t *testing.T) {
+// TestManifestField: the manifest sets config_loads_code to true. A manifest without the member, and one that says
+// false, must each fail the check.
+func TestManifestField(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
 	if err != nil {
 		t.Fatal(err)
