@@ -1,0 +1,69 @@
+# .github/workflows/plugin-record.yml: write the recordings and the cases of one new plugin bundle, by hand:
+# dispatched with the plugin's name, or by a push to the branch record/<plugin>, which works before this file
+# is on main.
+# A builder may run neither the real tool nor -update on their own machine, so this job does: gate/record
+# checks the plugin's name against the folders under plugins/, reads the bundle's testdata/record.json (op,
+# config files and fixtures, each a file of testdata/record/, and no command line), takes the tool at the
+# version and sum a pin of this repository names (a row of tools.yaml, the npm lock of tools/<tool>/,
+# installed by npm ci with no script run, or tools/<tool>.mod), builds the
+# gragas of gate/pins.conf, records, places a tools.yaml tool in .tools/bin by gate/ci-prepare.sh for the
+# tests that run it, and runs the plugin's tests with -update. It uploads the changed
+# testdata/cases and testdata/recordings with their sha256 and pushes nothing: the builder reads the files
+# before committing them, and the plugins job proves them. It runs the branch's code, so its token reads
+# the repository and nothing else, and it holds no secret. gate/workflows/plugin_record_test.go holds this.
+# Dispatched with before, it records nothing: it writes tools/<name>/package.json's npm lock as the registry
+# stood then, running no package's code (--package-lock-only --ignore-scripts), and uploads the two files.
+name: plugin-record
+
+on:
+  push:
+    branches: ['record/*']
+  workflow_dispatch:
+    inputs:
+      plugin:
+        description: the plugin, as its folder under plugins/; with before, the folder under tools/
+        required: true
+        type: string
+      before:
+        description: write tools/<name>'s npm lock as of this time (RFC 3339, 7 days old or more); record nothing
+        required: false
+        type: string
+
+concurrency:
+  group: plugin-record-${{ github.ref }}-${{ inputs.plugin }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          # The repository is a workspace of one module per plugin, with no root go.mod.
+          go-version-file: go.work
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.4
+          package-manager-cache: false
+      - name: record and write the answers
+        env:
+          PLUGIN: ${{ inputs.plugin || 'eslint' }}
+          OUT: ${{ runner.temp }}/answers
+          BEFORE: ${{ inputs.before || '2026-12-15T00:00:00Z' }}
+        run: go run ./gate/record "$PLUGIN" "$OUT" "$BEFORE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: answers-${{ github.run_id }}
+          path: ${{ runner.temp }}/answers
+          if-no-files-found: error
+          retention-days: 7
