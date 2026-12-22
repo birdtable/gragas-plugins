@@ -53,7 +53,7 @@ func presetOfCase(t *testing.T, bundle, name string) string {
 	return resp.Ok.Files[0].Text
 }
 
-// TestPresetRunsUnderPnpmIsolated:the preset the plugin writes is spread by a project's eslint.config in a pnpm project
+// TestPresetRunsUnderPnpmIsolated: the preset the plugin writes is spread by a project's eslint.config in a pnpm project
 // that links each package apart (isolated, no hoisting), with the lockfile frozen. ESLint passes the good file, and
 // fails the bad one with the rule of the registered plugin. The control is the same project with the preset's
 // registration taken out: ESLint cannot find the plugin.
