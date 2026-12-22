@@ -24,6 +24,11 @@ const (
 	// placed is the config the plan places when the project names none, so the run always names its config. A
 	// project's own is in the scratch folder already, so the plan places nothing over it.
 	placed = "# Placed by the plugin: the project names no osv-scanner config.\n"
+	// noSources is what osv-scanner 2.7 says when its walk found no lockfile.
+	noSources = "No package sources found"
+	// sandboxLimit is added to that for a project with a config: the config takes the run to the sandboxed level, and
+	// osv-scanner walks from the root folder, which that level does not let it open. It drops the refusal silently.
+	sandboxLimit = " (with an " + configName + " the run is sandboxed, where osv-scanner cannot open the root folder it walks from, so such a project is not scanned)"
 	// makeSnapshot is the command that makes the offline database a run needs, named when a run has none.
 	makeSnapshot = "osv-scanner scan source --offline-vulnerabilities --download-offline-databases --local-db-path osv-db <project>"
 )
@@ -152,6 +157,9 @@ func (OSV) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	}
 	res, why := report(run, req.Scratch)
 	if why != "" {
+		if len(req.Config) > 0 && strings.Contains(why, noSources) {
+			why += sandboxLimit
+		}
 		return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
 	}
 	out := []wire.Finding{}
@@ -243,7 +251,7 @@ func report(run *wire.Result, dir string) (results, string) {
 		}
 	}
 	why := fmt.Sprintf("osv-scanner exited %d and printed no report", exit)
-	if line := firstLine(strings.TrimSpace(run.Stderr.Text())); line != "" {
+	if line := firstLine(stderr); line != "" {
 		why += ": " + scratch.Text(line, dir)
 	}
 	return res, why

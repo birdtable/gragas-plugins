@@ -48,3 +48,19 @@ func TestARunReadsSubfolders(t *testing.T) {
 		t.Errorf("the run does not recurse: %q", argv)
 	}
 }
+
+// TestANoSourceRunNamesTheSandbox holds that a scan that found no lockfile, for a project with a config, says the
+// sandboxed level may be why: the config takes the run to that level, where osv-scanner 2.7 cannot open the root
+// folder it walks from. A project with no config is told nothing of it.
+func TestANoSourceRunNamesTheSandbox(t *testing.T) {
+	const none = "No package sources found, --help for usage information.\n"
+	for name, cfg := range map[string][]wire.Config{"with": {conf(configName, exempting)}, "without": nil} {
+		resp, err := OSV{}.Findings(wire.FindingsRequest{Gathered: gathered(cfg, ran(128, "", none, false)), Fixtures: []string{"src/go.mod", db}})
+		if err != nil || resp.Ran {
+			t.Fatalf("%s: ran %v, %v", name, resp.Ran, err)
+		}
+		if got := strings.Contains(resp.Why, "sandboxed"); got != (cfg != nil) {
+			t.Errorf("%s a config, the reason is %q", name, resp.Why)
+		}
+	}
+}
