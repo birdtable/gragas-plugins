@@ -25,7 +25,8 @@ Since 2.0.0.
 - `entries` answers one entry for each linter, with its settings block in `options`, for a config read with a run or
   with none. A linter and its block were two entries of one key in a config read with no run.
 - `linters.exclusions.rules` and `linters.exclusions.paths` are entries. The merge refuses an exclusion that covers
-  every path of a linter of the rulebook, and another value for a setting the rulebook holds.
+  every path of a linter of the rulebook, and another value for a setting the rulebook holds, a
+  `linters.disable` that is no list and a `linters.fast-only`.
 - The placed file sets `run.relative-path-mode` to `gomod`, so a path in it is read from the module's root. A
   `project.json` that sets another mode is refused.
 - A run over named files is one run a folder, sixteen a round and at most 48 folders in one read, since golangci-lint

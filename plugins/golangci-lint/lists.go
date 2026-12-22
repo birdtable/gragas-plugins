@@ -37,10 +37,18 @@ func joinLists(preset, theirs, merged *yaml.Node) lists {
 	return l
 }
 
-// disabled refuses a linter the rulebook enables and the project disables, under any spelling the tool takes.
+// disabled refuses what takes a linter the rulebook enables out of the set: a disable of it under any spelling the tool
+// takes, a disable that is no list, since the tool splits a string on the comma, and fast-only, which drops each slow
+// linter.
 func (l *lists) disabled(preset, theirs *yaml.Node) {
 	enable := valueAt(preset, []string{"linters", "enable"})
 	disable := valueAt(theirs, []string{"linters", "disable"})
+	if fast := valueAt(theirs, []string{"linters", "fast-only"}); fast != nil && text(fast) != "false" {
+		l.lost = append(l.lost, "linters.fast-only drops the slow linters the rulebook enables")
+	}
+	if disable != nil && disable.Kind != yaml.SequenceNode && disable.Tag != "!!null" {
+		l.lost = append(l.lost, "linters.disable is no list, and the tool reads a string as the linters it names")
+	}
 	if enable == nil || disable == nil {
 		return
 	}

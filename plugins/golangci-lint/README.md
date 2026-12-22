@@ -37,7 +37,8 @@ is no linter's. The block is written as the tool reads it, keys lower-cased and 
 
 The project's file may exclude a linter of the rulebook by a path that is not every path, and may set what the
 rulebook's file does not hold. Refused by name: a row with no `path`, or one whose regexp matches all of four probe
-paths, `paths-except`, the tool's `presets`, and another value for a setting of the rulebook's (`exclusions.go`).
+paths, `paths-except`, the tool's `presets`, and another value for a setting of the rulebook's (`exclusions.go`),
+and a `linters.disable` that is no list or a `linters.fast-only` other than false (`lists.go`).
 
 ## A run over named files
 

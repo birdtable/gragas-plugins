@@ -102,3 +102,23 @@ func TestAReviveRuleOfTheRulebookIsNotReplaced(t *testing.T) {
 		t.Errorf("another rule: refused: %s", why)
 	}
 }
+
+// The tool splits a disable written as a string on the comma, and fast-only drops each slow linter from the set.
+func TestALinterIsNotTurnedOffBesideTheLists(t *testing.T) {
+	for project, names := range map[string]string{
+		`{"linters":{"disable":"errcheck"}}`:                                       "linters.disable",
+		`{"Linters.Disable":"govet,errcheck"}`:                                     "linters.disable",
+		`{"linters":{"fast-only":true}}`:                                           "linters.fast-only",
+		`{"linters.fast-only":true}`:                                               "linters.fast-only",
+		`{"linters":{"Fast-Only":"true"}}`:                                         "linters.fast-only",
+		`{"linters":{"settings":{"depguard":{"rules":{"main.files":["!$all"]}}}}}`: "depguard.rules.main.files",
+		`{"linters.settings.depguard.rules.main.allow":["io/ioutil"]}`:             "depguard.rules.main.allow",
+	} {
+		if why := mergeRefusal(t, listPreset, project); !strings.Contains(why, names) {
+			t.Errorf("%s: want a refusal naming %s, got %q", project, names, why)
+		}
+	}
+	if why := mergeRefusal(t, listPreset, `{"linters":{"fast-only":false,"disable":["govet"]}}`); why != "" {
+		t.Errorf("refused: %s", why)
+	}
+}
