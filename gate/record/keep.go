@@ -75,7 +75,7 @@ func refuseHeld(recordings string) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		return fmt.Errorf("%s is a recording of an earlier run: remove the old recordings in the branch's commit first", file)
+		return fmt.Errorf("%s is a recording of an earlier run: remove the old recordings in the branch's commit first", filepath.ToSlash(file))
 	})
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
