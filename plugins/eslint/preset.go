@@ -55,6 +55,8 @@ var registry = map[string]registered{
 	"vitest":                                       {ident: "vitest", pkg: scopeMark + "vitest/eslint-plugin", ref: "vitest"},
 	"check-file":                                   {ident: "checkFile", pkg: "eslint-plugin-check-file", ref: "checkFile"},
 	"i18next":                                      {ident: "i18next", pkg: "eslint-plugin-i18next", ref: "i18next"},
+	"react-refresh":                                {ident: "reactRefresh", pkg: "eslint-plugin-react-refresh", ref: "reactRefresh"},
+	"storybook":                                    {ident: "storybook", pkg: "eslint-plugin-storybook", ref: "storybook"},
 }
 
 // Preset writes the flat config array. The SDK's declarative writer decides every rule's severity and options (the
@@ -66,18 +68,39 @@ func (e Eslint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	if err := refuseNoPlace(req.Entries); err != nil {
 		return wire.PresetResponse{}, err
 	}
-	resp, err := e.Plugin.Preset(req)
+	bans, err := readBans(req.Entries)
+	if err != nil {
+		return wire.PresetResponse{}, err
+	}
+	merged, banNotes, err := writeBans(bans)
+	if err != nil {
+		return wire.PresetResponse{}, err
+	}
+	// the declarative writer is given neither the bans, which are merged here, nor a list, which it would write as one
+	// option
+	declared := req
+	declared.Entries = []wire.PresetEntry{}
+	for _, entry := range req.Entries {
+		if _, _, ok := splitBan(entry.Key); ok {
+			continue
+		}
+		if _, _, ok := listOf(entry); ok {
+			entry.Value, entry.Options = nil, nil
+		}
+		declared.Entries = append(declared.Entries, entry)
+	}
+	resp, err := e.Plugin.Preset(declared)
 	if err != nil {
 		return resp, err
 	}
 	for i := range resp.Files {
-		text, err := reshape(resp.Files[i].Text, req.Entries)
+		text, err := reshape(resp.Files[i].Text, req.Entries, merged)
 		if err != nil {
 			return wire.PresetResponse{}, err
 		}
 		resp.Files[i].Text = text
 	}
-	resp.Notes = append(resp.Notes, notesOf(resp.Files)...)
+	resp.Notes = append(resp.Notes, append(banNotes, notesOf(resp.Files)...)...)
 	return resp, nil
 }
 
@@ -108,8 +131,8 @@ func notesOf(files []wire.PresetFile) []string {
 }
 
 // reshape reads the declarative writer's file, `export default { "rules": {...} };` under its comment lines, and
-// writes the flat config from it.
-func reshape(text string, entries []wire.PresetEntry) (string, error) {
+// writes the flat config from it, with the merged bans and each list in place.
+func reshape(text string, entries []wire.PresetEntry, merged map[string]json.RawMessage) (string, error) {
 	head, body, ok := strings.Cut(text, "export default ")
 	if !ok {
 		return "", plugin.Bugf("preset: the declarative preset has no default export to reshape")
@@ -122,6 +145,19 @@ func reshape(text string, entries []wire.PresetEntry) (string, error) {
 	if err := dec.Decode(&doc); err != nil {
 		return "", plugin.Bugf("preset: the declarative preset is not the object this plugin reshapes: %v", err)
 	}
+	if doc.Rules == nil {
+		doc.Rules = map[string]json.RawMessage{}
+	}
+	for _, entry := range entries {
+		if list, _, ok := listOf(entry); ok && doc.Rules[entry.Key] != nil {
+			written, err := appendList(doc.Rules[entry.Key], list)
+			if err != nil {
+				return "", err
+			}
+			doc.Rules[entry.Key] = written
+		}
+	}
+	maps.Copy(doc.Rules, merged)
 	groups := map[string][]string{} // the prefix ("" for core ESLint) to its rule keys
 	typed := map[string][]string{}  // the same, of the rules that need types, which stand on TypeScript files alone
 	alone := map[string][]string{}  // the same, of the rules that stand on TypeScript files alone and need no types

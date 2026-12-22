@@ -1,0 +1,1 @@
+{"error":{"code":"refused","message":"no-restricted-syntax:again and no-restricted-syntax:for-in contradict: both state the selector ForInStatement, and ESLint keeps one message for it","path":"/entries/0"}}
