@@ -38,6 +38,16 @@ func joinLists(preset, theirs, merged *yaml.Node) lists {
 	return l
 }
 
+// linterName is a linter's name as the tool resolves it: lower-cased, and staticcheck for its old names.
+func linterName(written string) string {
+	switch name := strings.ToLower(written); name {
+	case "gosimple", "stylecheck":
+		return "staticcheck"
+	default:
+		return name
+	}
+}
+
 // disabled refuses what takes a linter the rulebook has on out of the set: a disable of it under any spelling the tool
 // takes, a disable that is no list, since the tool splits a string on the comma, and fast-only, which drops each slow
 // linter.
@@ -57,10 +67,7 @@ func (l *lists) disabled(preset, theirs *yaml.Node) {
 		return
 	}
 	for _, d := range disable.Content {
-		turned := strings.ToLower(d.Value)
-		if turned == "gosimple" || turned == "stylecheck" {
-			turned = "staticcheck"
-		}
+		turned := linterName(d.Value)
 		if slices.ContainsFunc(on, func(name string) bool { return strings.EqualFold(name, turned) }) {
 			l.lost = append(l.lost, fmt.Sprintf("linters.disable turns off %s, which the rulebook has on", turned))
 		}

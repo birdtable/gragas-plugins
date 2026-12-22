@@ -167,3 +167,10 @@ func TestAnOldNameOfStaticcheckIsItsDisable(t *testing.T) {
 		}
 	}
 }
+
+// An exclusion row that names staticcheck by an old name excludes staticcheck.
+func TestAnExclusionByAnOldNameOfStaticcheckIsItsOwn(t *testing.T) {
+	if why := mergeRefusal(t, listPreset, `{"linters":{"exclusions":{"rules":[{"linters":["gosimple"]}]}}}`); !strings.Contains(why, "staticcheck") {
+		t.Errorf("want a refusal naming staticcheck, got %q", why)
+	}
+}

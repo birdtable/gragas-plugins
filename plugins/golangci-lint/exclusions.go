@@ -94,7 +94,7 @@ func (l *lists) excluded(preset, theirs *yaml.Node, rulebook []string) {
 		var off []string
 		for _, name := range rulebook {
 			// A row that names no linter holds for every one.
-			if named == nil || len(named.Content) == 0 || slices.ContainsFunc(named.Content, func(n *yaml.Node) bool { return strings.EqualFold(n.Value, name) }) {
+			if named == nil || len(named.Content) == 0 || slices.ContainsFunc(named.Content, func(n *yaml.Node) bool { return linterName(n.Value) == strings.ToLower(name) }) {
 				off = append(off, name)
 			}
 		}
