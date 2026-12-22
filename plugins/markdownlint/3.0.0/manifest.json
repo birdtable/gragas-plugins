@@ -39,5 +39,5 @@
     }
   ],
   "waive": {"comment": "<!-- markdownlint-disable-next-line {entry} --> <!-- gragas waiver {waiver} -->"},
-  "wasm": "sha256:e6e35578992be3c037823f2d501431500b573a71c91a7cb1c0463ccf4f1a8ca2"
+  "wasm": "sha256:17b06c645c39931e8dba3d0957b25b603b1408240cddcece4c2ce5d9be7063f9"
 }

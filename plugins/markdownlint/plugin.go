@@ -248,6 +248,10 @@ func (Markdownlint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) 
 				}
 			}
 		}
+		// A trial entry reports and does not block.
+		if e.Trial && e.Severity == wire.SeverityError {
+			e.Severity = wire.SeverityWarning
+		}
 		switch {
 		case e.Off:
 			rules[e.Key] = false

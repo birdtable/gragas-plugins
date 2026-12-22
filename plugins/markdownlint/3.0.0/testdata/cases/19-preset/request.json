@@ -54,6 +54,15 @@
           "docs.markdown.1"
         ],
         "off": true
+      },
+      {
+        "key": "MD047",
+        "target": "source",
+        "trial": true,
+        "rules": [
+          "docs.markdown.1"
+        ],
+        "severity": "error"
       }
     ]
   }
