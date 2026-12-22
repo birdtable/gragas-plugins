@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "jscpd would read the fixture \"a*.js\" as a pattern, not as one file",
+    "path": "/body/fixtures/0"
+  }
+}

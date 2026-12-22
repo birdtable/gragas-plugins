@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "clones is no key of jscpd: the one key is jscpd/duplicate-code",
+    "path": "/entries/0/key"
+  }
+}

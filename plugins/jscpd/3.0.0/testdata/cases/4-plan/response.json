@@ -1,0 +1,17 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "jscpd",
+        "argv": [
+          "--config",
+          ".jscpd.json",
+          "--debug"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

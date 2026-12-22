@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "threshold is refused: gragas decides what fails",
+    "path": "/config/0/data"
+  }
+}

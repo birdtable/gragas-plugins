@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "jscpd.yaml is not a jscpd config the plugin reads: [.jscpd.json shared.jscpd.json]",
+    "path": "/config/0/path"
+  }
+}

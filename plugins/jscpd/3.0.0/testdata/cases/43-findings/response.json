@@ -1,0 +1,16 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "jscpd/duplicate-code",
+        "message": "Duplicated code block (480000 tokens), duplicated at [b.js:1](0)",
+        "path": "a.js",
+        "line": 1,
+        "column": 1,
+        "severity": "error",
+        "url": "https://github.com/kucherenko/jscpd/"
+      }
+    ]
+  }
+}

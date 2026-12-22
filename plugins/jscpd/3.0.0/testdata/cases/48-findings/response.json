@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "jscpd exited 1 and gave no whole report: jscpd: Platform package \"jscpd-linux-x64-gnu\" not installed. Install it with: npm install jscpd-linux-x64-gnu",
+    "findings": []
+  }
+}

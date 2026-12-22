@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the fixture \"gragas.jscpd.json\" has the name of a file of the run",
+    "path": "/body/fixtures/0"
+  }
+}

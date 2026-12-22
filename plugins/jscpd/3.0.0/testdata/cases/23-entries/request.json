@@ -1,0 +1,35 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "entries",
+  "body": {
+    "tool_version": "5.4.3",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".jscpd.json",
+        "data": {
+          "text": "{\"minTokens\": \"x\"}"
+        }
+      }
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 1,
+        "stdout": {
+          "text": ""
+        },
+        "stderr": {
+          "text": "Using config from bad.json\nconfig file bad.json line 0: invalid type: string \"x\", expected usize\n"
+        },
+        "cut": false
+      }
+    ],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}

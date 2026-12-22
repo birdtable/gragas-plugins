@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "jscpd's output was cut short, so it is not the whole run",
+    "findings": []
+  }
+}

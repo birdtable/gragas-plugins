@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "jscpd/duplicate-code takes no value: its settings are its options",
+    "path": "/entries/0/value"
+  }
+}

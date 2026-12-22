@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "maxLines is refused: it takes files out of the check without a word",
+    "path": "/config/0/data"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "jscpd exited 0 and gave no whole report: Using config from gragas.jscpd.json",
+    "findings": []
+  }
+}
