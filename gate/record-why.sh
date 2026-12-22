@@ -40,6 +40,40 @@ node "$script" --version
 uname -r
 ls -l /etc/ssl/openssl.cnf
 
+# First, with no gragas in it: go-proc's netblock sets the block that gragas's held run sets, and passes
+# the program's stderr on as it is. a: node alone behind it. b: the same with OPENSSL_CONF naming a file
+# in the run's own home where none is. Then ESLint's line, without that variable and with it.
+echo "=== first: behind go-proc's netblock"
+env CGO_ENABLED=0 GOWORK=off GOFLAGS=-mod=mod GOBIN="$bin" go install github.com/birdtable/go-proc/sandbox/cmd/netblock@v0.41.0
+base="$tmp/why"
+mkdir -p "$base/work" "$base/home"
+cp "$bundle/testdata/record/eslint.config.mjs" "$base/work/"
+printf 'export {};\n' > "$base/work/probe.js"
+ln -s "$tool/node_modules" "$base/work/node_modules"
+# held <OPENSSL_CONF or -> <argument of node>...: node behind the block, in an environment of its own.
+held() {
+  conf="$1"
+  shift
+  set -- "$bin/netblock" --read-write "$base/work" --read-write "$base/home" --read-only "$bin/node" --read-only "$tool/node_modules" -- "$bin/node/node" "$@"
+  [ "$conf" = - ] || set -- "OPENSSL_CONF=$conf" "$@"
+  (cd "$base/work" && env -i PATH="$bin/node" HOME="$base/home" "$@") > "$tmp/out" 2> "$tmp/err"
+  rc=$?
+  echo "record-why: exit $rc, stdout $(wc -c < "$tmp/out") bytes, stderr $(wc -c < "$tmp/err") bytes"
+  head -c 6000 "$tmp/err"
+}
+none="$base/home/no-openssl.cnf"
+echo "--- a: node -e"
+held - -e 'console.log(1)'
+echo "--- b: node -e, with the variable"
+held "$none" -e 'console.log(1)'
+echo "--- c: ESLint"
+held - "$base/work/node_modules/eslint/bin/eslint.js" --print-config probe.js -c eslint.config.mjs
+echo "--- c: ESLint, with the variable"
+held "$none" "$base/work/node_modules/eslint/bin/eslint.js" --print-config probe.js -c eslint.config.mjs
+echo "--- d: which OpenSSL, and what node opens for it, outside the block"
+node -p 'process.versions.openssl + " shared " + process.config.variables.node_shared_openssl'
+strace -f -e trace=openat node -e 1 2>&1 | grep -i openssl
+
 commit="$(sh gate/read-pins.sh GRAGAS_PIN)" || die "no pin"
 env GOWORK=off GOFLAGS=-mod=mod GOPRIVATE=github.com/birdtable GOBIN="$bin" go install "github.com/birdtable/gragas/cmd/gragas@$commit" || die "gragas build"
 git_path="$(readlink -f "$(command -v git)")"
