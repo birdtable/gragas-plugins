@@ -15,7 +15,9 @@ import (
 
 // bugAllowed names each case whose stored answer is rightly the plugin's own fault, as <plugin>/<version>/<case>,
 // with why.
-var bugAllowed = map[string]string{}
+var bugAllowed = map[string]string{
+	"jscpd/3.0.0/11-plan": "the case asks for round 1 of a plan that is done at round 0",
+}
 
 // bugAnswers says what is wrong with the stored answers of every bundle: an answer that holds "code": "bug" and
 // is not in allowed, one that is not JSON, and a row of allowed that no such answer matches.
