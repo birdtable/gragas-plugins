@@ -33,7 +33,9 @@ own properties, and it names its rule ids.
   too, what follows must be a list written in place, whose objects give `files`, `name` and `customSyntax` as literal
   text, or the config is refused.
 - A JavaScript config that spreads, or builds itself from a package, with no word `overrides` in its own text, is not
-  seen: what that package overrides is read as it applies to the `.css` probe alone.
+  seen: what that package overrides is read as it applies to the `.css` probe alone. A key built or escaped in
+  JavaScript (`"over" + "rides"`, or a `\u` escape) has no such word in the text either, and a spread written after an
+  `overrides` list (`...shared`) replaces that list with the package's, which is not seen.
 - Overrides of a shared config it extends are read as they apply to the `.css` probe alone.
 - `entries` refuses `quiet`, `fix`, `configurationComment`, `languageOptions`, `referenceFiles` and a top key it does not
   know: each changes what is reported and stands in no entry. `customSyntax` and the `report*` keys pass: the latter only
