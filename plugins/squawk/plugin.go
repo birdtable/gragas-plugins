@@ -17,6 +17,9 @@ type Squawk struct{ plugin.Unsupported }
 
 const program = "squawk"
 
+// A run collects at most 16 files, and a round takes at most 16 steps.
+const perRun, maxRuns = 16, 16
+
 // globMeta are the characters squawk reads in a path argument as a pattern, so a fixture holding one is refused.
 const globMeta = "*?[]{}"
 
@@ -55,6 +58,9 @@ func (Squawk) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if len(req.Fixtures) == 0 {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a file to lint")
 	}
+	if len(req.Fixtures) > perRun*maxRuns {
+		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "%d files are more than the %d one squawk check takes", len(req.Fixtures), perRun*maxRuns)
+	}
 	paths := make([]string, len(req.Fixtures))
 	for i, f := range req.Fixtures {
 		at := fmt.Sprintf("/body/fixtures/%d", i)
@@ -70,16 +76,18 @@ func (Squawk) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		}
 		paths[i] = "{scratch}/" + f
 	}
-	// One run to a fixture: of several paths squawk drops the one it cannot find, lints the rest and can exit 0, while
-	// a run of that path alone fails. The first run places the config for all of them.
-	steps := make([]wire.Step, len(paths))
-	for i, p := range paths {
+	// Of several paths squawk drops the one it cannot find, lints the rest and can exit 0. So each run collects the files
+	// it names, and Findings holds them to the plan. The first run places the config for all of them.
+	var steps []wire.Step
+	for i := 0; i < len(paths); i += perRun {
+		end := min(i+perRun, len(paths))
 		one := *run
-		one.Argv = argv(s, p)
+		one.Argv = argv(s, paths[i:end]...)
+		one.Collect = req.Fixtures[i:end]
 		if i > 0 {
 			one.Place = nil
 		}
-		steps[i] = wire.Step{Run: &one}
+		steps = append(steps, wire.Step{Run: &one})
 	}
 	return wire.PlanResponse{Final: true, Steps: steps}, nil
 }
@@ -133,8 +141,8 @@ type violation struct {
 }
 
 // Findings reads the runs' reports: each violation in a fixture is an error keyed by its rule's name, its line and
-// column counted from 1. A run with no report, or a violation anywhere else, makes the whole one that did not run,
-// never a clean one.
+// column counted from 1. Fewer or more runs than the plan makes, a run with no report or without one of its files, or
+// a violation anywhere else makes the whole one that did not run, never a clean one.
 func (Squawk) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	if _, err := readConfig(req.Config); err != nil {
 		return wire.FindingsResponse{}, err
@@ -142,21 +150,31 @@ func (Squawk) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) 
 	notRun := func(why string) (wire.FindingsResponse, error) {
 		return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
 	}
-	var got []violation
-	runs := 0
+	var runs []*wire.Result
 	for i := range req.Have {
-		if req.Have[i].Kind != wire.KindRun {
-			continue
+		if req.Have[i].Kind == wire.KindRun {
+			runs = append(runs, &req.Have[i])
 		}
-		runs++
-		one, why := report(&req.Have[i], req.Scratch)
+	}
+	if len(runs) == 0 {
+		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
+	}
+	batches := slices.Collect(slices.Chunk(req.Fixtures, perRun))
+	if len(runs) != len(batches) {
+		return notRun(fmt.Sprintf("squawk ran %d times where %d files take %d runs", len(runs), len(req.Fixtures), len(batches)))
+	}
+	var got []violation
+	for i, run := range runs {
+		one, why := report(run, req.Scratch)
 		if why != "" {
 			return notRun(why)
 		}
+		for _, f := range batches[i] {
+			if !slices.ContainsFunc(run.Files, func(had wire.File) bool { return had.Path == f }) {
+				return notRun(fmt.Sprintf("the file %s was not there after squawk's run, so it was not linted", scratch.Text(f, req.Scratch)))
+			}
+		}
 		got = append(got, one...)
-	}
-	if runs == 0 {
-		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
 	}
 	dir := strings.TrimRight(strings.ReplaceAll(req.Scratch, `\`, "/"), "/") + "/"
 	out := []wire.Finding{}

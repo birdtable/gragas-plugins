@@ -60,6 +60,15 @@ func ran(exit int, stdout, stderr string) wire.Result {
 	return wire.Result{Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte(stdout)}, Stderr: &wire.Bytes{Data: []byte(stderr)}, Cut: &cut, Files: []wire.File{}}
 }
 
+// had is r with the files a run collects.
+func had(r wire.Result, files ...string) wire.Result {
+	r.Files = []wire.File{}
+	for _, f := range files {
+		r.Files = append(r.Files, wire.File{Path: f, Data: wire.Bytes{Data: []byte("select 1;\n")}})
+	}
+	return r
+}
+
 type kase struct {
 	name, op string
 	body     any
@@ -73,7 +82,7 @@ func cases() []kase {
 	}
 	one := func(text string) []wire.Config { return []wire.Config{conf(".squawk.toml", text)} }
 	found := func(r wire.Result) wire.FindingsRequest {
-		return wire.FindingsRequest{Gathered: gathered(cfg, r), Fixtures: fx}
+		return wire.FindingsRequest{Gathered: gathered(cfg, had(r, fx...)), Fixtures: fx}
 	}
 	preset := func(entries ...wire.PresetEntry) wire.PresetRequest {
 		return wire.PresetRequest{ToolVersion: "2.75.0", Mark: markGenerated, Inputs: []wire.File{}, Entries: append([]wire.PresetEntry{}, entries...)}
@@ -216,32 +225,53 @@ func TestAnswers(t *testing.T) {
 	}
 }
 
-// TestEveryRun holds a run to each fixture, and one failed run among clean ones. Risk: a file squawk cannot find
-// passes unread beside one it linted.
+// TestEveryRun holds the runs to the fixtures: 16 to a run, each collecting its own, and every one of them there
+// after it. Risk: a file squawk cannot find passes unread beside one it linted.
 func TestEveryRun(t *testing.T) {
 	cfg := []wire.Config{conf(".squawk.toml", own)}
-	fx := []string{"planted.sql", "clean.sql"}
-	plan, err := Squawk{}.Plan(wire.PlanRequest{Gathered: gathered(cfg), For: wire.ForRun, Target: "migration", Fixtures: fx})
+	var fx []string
+	for i := range perRun + 1 {
+		fx = append(fx, fmt.Sprintf("%d.sql", i))
+	}
+	planFor := func(files []string) (wire.PlanResponse, error) {
+		return Squawk{}.Plan(wire.PlanRequest{Gathered: gathered(cfg), For: wire.ForRun, Target: "migration", Fixtures: files})
+	}
+	plan, err := planFor(fx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(plan.Steps) != len(fx) {
-		t.Fatalf("%d steps for %d fixtures", len(plan.Steps), len(fx))
+	if len(plan.Steps) != 2 {
+		t.Fatalf("%d runs for %d fixtures", len(plan.Steps), len(fx))
 	}
-	for i, f := range fx {
-		if a := plan.Steps[i].Run.Argv; a[len(a)-1] != "{scratch}/"+f || strings.Count(strings.Join(a, " "), ".sql") != 1 {
-			t.Errorf("run %d lints %v, want %s alone", i, a, f)
+	for i, batch := range [][]string{fx[:perRun], fx[perRun:]} {
+		run := plan.Steps[i].Run
+		if !slices.Equal(run.Collect, batch) || run.Argv[len(run.Argv)-1] != "{scratch}/"+batch[len(batch)-1] {
+			t.Errorf("run %d lints %v and collects %v, want %v", i, run.Argv, run.Collect, batch)
 		}
 	}
-	clean, lost := ran(0, "[]\n", ""), ran(1, "", "Failed to find files for provided patterns\n")
-	for _, have := range [][]wire.Result{{lost, clean}, {clean, lost}} {
-		got, err := Squawk{}.Findings(wire.FindingsRequest{Gathered: gathered(cfg, have...), Fixtures: fx})
+	clean := func(files []string) wire.Result { return had(ran(0, "[]\n", ""), files...) }
+	first, second := clean(fx[:perRun]), clean(fx[perRun:])
+	for name, c := range map[string]struct {
+		have []wire.Result
+		ran  bool
+	}{
+		"both runs":                 {[]wire.Result{first, second}, true},
+		"a run short":               {[]wire.Result{first}, false},
+		"a run more":                {[]wire.Result{first, second, second}, false},
+		"a file lost":               {[]wire.Result{clean(fx[1:perRun]), second}, false},
+		"the second run's lost":     {[]wire.Result{first, clean(nil)}, false},
+		"a failed run beside a good": {[]wire.Result{first, had(ran(1, "", "x\n"), fx[perRun:]...)}, false},
+	} {
+		got, err := Squawk{}.Findings(wire.FindingsRequest{Gathered: gathered(cfg, c.have...), Fixtures: fx})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.Ran {
-			t.Error("a failed run beside a clean one reads as ran")
+		if got.Ran != c.ran {
+			t.Errorf("%s: ran %v (%s), want %v", name, got.Ran, got.Why, c.ran)
 		}
+	}
+	if _, err := planFor(make([]string, perRun*maxRuns+1)); err == nil || !strings.Contains(err.Error(), "more than") {
+		t.Errorf("too many files: %v", err)
 	}
 }
 
