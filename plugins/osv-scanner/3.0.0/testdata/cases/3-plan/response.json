@@ -10,6 +10,7 @@
           "--offline",
           "--no-call-analysis=all",
           "--no-ignore",
+          "--recursive",
           "--format",
           "json",
           "--verbosity",
