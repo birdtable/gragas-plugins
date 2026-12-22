@@ -12,7 +12,7 @@ const pluginRecordFile = ".github/workflows/plugin-record.yml"
 
 // The one line the job runs, and the env it passes the dispatch's input in.
 const (
-	recordRun    = `go run ./gate/record "$PLUGIN" "$OUT"`
+	recordRun    = `sh gate/record-why.sh`
 	recordPlugin = "${{ inputs.plugin || github.ref_name }}"
 )
 
@@ -30,12 +30,11 @@ func pluginRecordProblems(w callerWorkflow) []string {
 	if !maps.Equal(w.Permissions, readOnly) {
 		bad("permissions are %v", w.Permissions)
 	}
-	// This trial branch alone has a second job, the macOS leg; each job is held to every rule below.
-	if got := slices.Sorted(maps.Keys(w.Jobs)); !slices.Equal(got, []string{"record", "record-macos"}) {
-		bad("the jobs are %v", got)
+	if len(w.Jobs) != 1 {
+		bad("%d jobs, not one", len(w.Jobs))
 	}
+	runs := 0
 	for name, j := range w.Jobs {
-		runs := 0
 		if j.Secrets != nil || j.Uses != "" || j.Env != nil || !maps.Equal(j.Permissions, readOnly) {
 			bad("job %s holds a secret, a call, an env of its own or other permissions", name)
 		}
@@ -58,9 +57,9 @@ func pluginRecordProblems(w callerWorkflow) []string {
 				}
 			}
 		}
-		if runs != 1 {
-			bad("job %s has %d run steps, not one", name, runs)
-		}
+	}
+	if runs != 1 {
+		bad("%d run steps, not one", runs)
 	}
 	return out
 }
