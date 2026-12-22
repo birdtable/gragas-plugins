@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "a run is offline and needs a snapshot among the fixtures, at osv-db/osv-scalibr/<Ecosystem>/all.zip; one is made by: osv-scanner scan source --offline-vulnerabilities --download-offline-databases --local-db-path osv-db <project>",
+    "path": "/body/fixtures"
+  }
+}
