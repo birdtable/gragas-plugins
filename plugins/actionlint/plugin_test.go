@@ -75,11 +75,15 @@ func TestManifestCodeConfigs(t *testing.T) {
 	}
 	var m struct {
 		CodeConfigs json.RawMessage `json:"code_configs"`
+		LoadsCode   json.RawMessage `json:"config_loads_code"`
 	}
 	if err := json.Unmarshal(b, &m); err != nil {
 		t.Fatal(err)
 	}
 	if string(m.CodeConfigs) != "[]" {
 		t.Errorf("manifest.json code_configs is %q, want []", m.CodeConfigs)
+	}
+	if string(m.LoadsCode) != "false" {
+		t.Errorf("manifest.json config_loads_code is %q, want false", m.LoadsCode)
 	}
 }
