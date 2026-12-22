@@ -1,0 +1,66 @@
+package main
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+func ran(exit int, stdout string) []wire.Result {
+	cut := false
+	return []wire.Result{{Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte(stdout)}, Stderr: &wire.Bytes{}, Cut: &cut}}
+}
+
+func conf(text string) []wire.Config {
+	return []wire.Config{{Path: placedName, Data: &wire.Bytes{Data: []byte(text)}}}
+}
+
+func TestKindsAreSorted(t *testing.T) {
+	if !slices.IsSorted(kinds) || len(kinds) != 18 {
+		t.Fatalf("want 18 sorted kinds, got %d", len(kinds))
+	}
+}
+
+func TestEntries(t *testing.T) {
+	cfg := conf("paths:\n  '**':\n    ignore: [unknown]\n")
+	got, err := Actionlint{}.Entries(wire.EntriesRequest{Gathered: wire.Gathered{Scratch: "/s", Config: cfg, Have: ran(0, "[]")}, Target: "source"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range got.Entries {
+		if e.On == slices.Contains(external, e.Key) || string(e.Value) != `{"ignore":["**: unknown"]}` {
+			t.Fatalf("got %+v", e)
+		}
+	}
+}
+
+func TestConfigRefused(t *testing.T) {
+	if _, _, err := readConfig(conf("other: 1\n")); err == nil {
+		t.Error("an unknown key was not refused")
+	}
+}
+
+func TestFindings(t *testing.T) {
+	const row = `{"message":"m","filepath":".github/workflows/a.yml","line":5,"column":3,"kind":"expression"}`
+	for name, c := range map[string]struct {
+		exit  int
+		out   string
+		ran   bool
+		count int
+	}{
+		"planted": {1, "[" + row + "]", true, 1},
+		"clean":   {0, "[]", true, 0},
+		"failure": {3, "", false, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := Actionlint{}.Findings(wire.FindingsRequest{Gathered: wire.Gathered{Scratch: "/s", Have: ran(c.exit, c.out)}, Fixtures: []string{".github/workflows/a.yml"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Ran != c.ran || len(got.Findings) != c.count {
+				t.Fatalf("got %+v", got)
+			}
+		})
+	}
+}
