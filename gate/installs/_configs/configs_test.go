@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -44,17 +45,19 @@ var reasons = map[outcome]string{
 }
 
 type project struct {
-	name  string
-	tool  string
-	want  outcome
-	files map[string]string
+	name string
+	// plugin is the folder under plugins/. The tool the rules bind and check
+	// names is the one its manifest names, which need not be the same.
+	plugin string
+	want   outcome
+	files  map[string]string
 	// met is a key the config meets and missed one it does not.
 	met, missed string
 }
 
 func golangci(name, file, text string, want outcome) project {
 	return project{
-		name: name, tool: "golangci-lint", want: want,
+		name: name, plugin: "golangci-lint", want: want,
 		files: map[string]string{file: text},
 		met:   "misspell", missed: "dupl",
 	}
@@ -66,7 +69,7 @@ var projects = []project{
 	golangci("golangci-lint json", ".golangci.json", `{"version":"2","linters":{"enable":["misspell"]}}`+"\n", read),
 	golangci("golangci-lint toml", ".golangci.toml", "version = \"2\"\n[linters]\nenable = [\"misspell\"]\n", refused),
 	{
-		name: "tsc", tool: "tsc", want: refused, met: "strict", missed: "noImplicitAny",
+		name: "tsc", plugin: "tsc", want: refused, met: "strict", missed: "noImplicitAny",
 		files: map[string]string{
 			"tsconfig.json":      `{"compilerOptions":{"strict":true}}` + "\n",
 			"node_modules/.keep": "",
@@ -75,7 +78,7 @@ var projects = []project{
 		},
 	},
 	{
-		name: "eslint", tool: "eslint", want: refused, met: "eqeqeq", missed: "curly",
+		name: "eslint", plugin: "eslint", want: refused, met: "eqeqeq", missed: "curly",
 		files: map[string]string{
 			"eslint.config.js":   "export default [{ rules: { eqeqeq: \"error\" } }];\n",
 			"node_modules/.keep": "",
@@ -84,23 +87,23 @@ var projects = []project{
 	},
 	{
 		// check reads gitleaks' TOML itself and does not call the plugin
-		name: "gitleaks", tool: "gitleaks", want: read, met: "extend.useDefault", missed: "extend.path",
+		name: "gitleaks", plugin: "gitleaks", want: read, met: "extend.useDefault", missed: "extend.path",
 		files: map[string]string{".gitleaks.toml": "[extend]\nuseDefault = true\n"},
 	},
 	{
-		name: "ast-grep", tool: "ast-grep", want: noReader, met: "one", missed: "two",
+		name: "ast-grep", plugin: "ast-grep", want: noReader, met: "one", missed: "two",
 		files: map[string]string{"sgconfig.yml": "ruleDirs: [rules]\n"},
 	},
 	{
-		name: "conftest", tool: "conftest", want: noReader, met: "one", missed: "two",
+		name: "conftest", plugin: "conftest", want: noReader, met: "one", missed: "two",
 		files: map[string]string{"conftest.toml": "policy = \"policy\"\n"},
 	},
 	{
-		name: "dependency-cruiser", tool: "dependency-cruiser", want: noReader, met: "one", missed: "two",
+		name: "dependency-cruiser", plugin: "dependency-cruiser", want: noReader, met: "one", missed: "two",
 		files: map[string]string{".dependency-cruiser.json": `{"forbidden":[]}` + "\n"},
 	},
 	{
-		name: "go-vet", tool: "go-vet", want: noReader, met: "one", missed: "two",
+		name: "go-vet", plugin: "go-vet", want: noReader, met: "one", missed: "two",
 	},
 }
 
@@ -116,7 +119,7 @@ func TestEveryPluginHasAProject(t *testing.T) {
 		tree = append(tree, filepath.Base(filepath.Dir(filepath.Dir(m))))
 	}
 	for _, p := range projects {
-		held = append(held, p.tool)
+		held = append(held, p.plugin)
 	}
 	for _, names := range []*[]string{&tree, &held} {
 		slices.Sort(*names)
@@ -133,7 +136,7 @@ func TestCheckWithAnOrdinaryConfig(t *testing.T) {
 	for _, p := range projects {
 		t.Run(p.name, func(t *testing.T) {
 			t.Parallel()
-			out := check(t, p, bundle(t, p.tool))
+			out := check(t, p, bundle(t, p.plugin))
 			if err := judge(p, out); err != nil {
 				t.Errorf("%v\n%s", err, out.text)
 			}
@@ -148,8 +151,8 @@ func TestAManifestThatSaysItsConfigLoadsCodeIsRed(t *testing.T) {
 	t.Parallel()
 	p := projects[0]
 	// a bundle is added from a folder <name>/<version>
-	from := bundle(t, p.tool)
-	dir := filepath.Join(owned(t), p.tool, filepath.Base(from))
+	from := bundle(t, p.plugin)
+	dir := filepath.Join(owned(t), p.plugin, filepath.Base(from))
 	if err := os.CopyFS(dir, os.DirFS(from)); err != nil {
 		t.Fatal(err)
 	}
@@ -174,6 +177,8 @@ func TestAManifestThatSaysItsConfigLoadsCodeIsRed(t *testing.T) {
 
 // result is what check --json said of the project.
 type result struct {
+	// tool is the one the bundle's manifest names.
+	tool       string
 	findings   []string
 	notChecked map[string]string
 	text       string
@@ -181,23 +186,23 @@ type result struct {
 
 // judge is nil where check did with the project what it says it does.
 func judge(p project, r result) error {
-	row, unchecked := r.notChecked[p.tool]
+	row, unchecked := r.notChecked[r.tool]
 	has := func(key string) bool {
 		return slices.ContainsFunc(r.findings, func(f string) bool {
-			return strings.Contains(f, "("+p.tool+" "+key+")")
+			return strings.Contains(f, "("+r.tool+" "+key+")")
 		})
 	}
 	if p.want != read {
 		if !unchecked || !strings.Contains(row, reasons[p.want]) {
-			return fmt.Errorf("the rules of %s: the not-checked row is %q, want one that says %q", p.tool, row, reasons[p.want])
+			return fmt.Errorf("the rules of %s: the not-checked row is %q, want one that says %q", r.tool, row, reasons[p.want])
 		}
 		return nil
 	}
 	if unchecked {
-		return fmt.Errorf("the config of %s was not read: %s", p.tool, row)
+		return fmt.Errorf("the config of %s was not read: %s", r.tool, row)
 	}
 	if has(p.met) || !has(p.missed) {
-		return fmt.Errorf("the config of %s: want a finding for %s and none for %s, got %q", p.tool, p.missed, p.met, r.findings)
+		return fmt.Errorf("the config of %s: want a finding for %s and none for %s, got %q", r.tool, p.missed, p.met, r.findings)
 	}
 	return nil
 }
@@ -207,7 +212,13 @@ func judge(p project, r result) error {
 func check(t *testing.T, p project, bundleDir string) result {
 	t.Helper()
 	dir, home := owned(t), owned(t)
-	files := book(p)
+	manifest := readManifest(t, bundleDir)
+	tool, _ := manifest["tool"].(string)
+	version, _ := manifest["version"].(string)
+	if tool == "" || version == "" {
+		t.Fatalf("the manifest of %s names no tool or no version", p.plugin)
+	}
+	files := book(p, tool)
 	files["go.mod"] = "module example.invalid/project\n\ngo 1.25\n"
 	files["main.go"] = "package main\n\nfunc main() {}\n"
 	for name, text := range p.files {
@@ -218,7 +229,7 @@ func check(t *testing.T, p project, bundleDir string) result {
 	}
 	run(t, dir, nil, "git", "init", "--quiet")
 	// A refusal comes before any tool is looked for, so only a read needs one.
-	if p.tool == "golangci-lint" && p.want == read {
+	if p.plugin == "golangci-lint" && p.want == read {
 		place(t, linter(t), filepath.Join(dir, ".tools", "bin"))
 	}
 	bin := gragas(t)
@@ -238,8 +249,7 @@ func check(t *testing.T, p project, bundleDir string) result {
 		t.Fatalf("plugin add without --apply ended %d, want 6\n%s", code, out)
 	}
 	run(t, dir, env, bin, "plugin", "add", abs, "--apply")
-	version, _ := readManifest(t, bundleDir)["version"].(string)
-	id := p.tool + "@" + version
+	id := p.plugin + "@" + version
 	shown, _ := try(dir, env, bin, "plugin", "approve", id)
 	line := regexp.MustCompile(`gragas plugin approve ` + regexp.QuoteMeta(id) + ` --digest (sha256:[0-9a-f]{64}) --apply`).
 		FindStringSubmatch(strings.Join(strings.Fields(shown), " "))
@@ -259,7 +269,7 @@ func check(t *testing.T, p project, bundleDir string) result {
 	if err != nil && !errors.As(err, &exit) {
 		t.Fatal(err)
 	}
-	r := result{notChecked: map[string]string{}, text: string(stdout) + stderr.String()}
+	r := result{tool: tool, notChecked: map[string]string{}, text: string(stdout) + stderr.String()}
 	var doc any
 	if err := json.Unmarshal(stdout, &doc); err != nil {
 		t.Fatalf("check --json gave no JSON document: %v\n%s", err, r.text)
@@ -321,11 +331,11 @@ func owned(t *testing.T) string {
 }
 
 // book is a project's pin and the book beside it: one rule that binds the two
-// keys of p's tool.
-func book(p project) map[string]string {
+// keys of p's config to the tool.
+func book(p project, tool string) map[string]string {
 	rules := "format: 3\npart: go\nconcern: errors\nrules:\n"
 	for i, key := range []string{p.met, p.missed} {
-		rules += fmt.Sprintf("  - id: go.errors.%d\n    statement: Hold the key.\n    strength: must\n    status: active\n    origin: authored\n    sources:\n      - {ref: effective-go, backs: rule}\n    bindings:\n      - {tool: %s, target: config, key: %s, severity: error, rung: 0, run_point: push}\n", i+1, p.tool, key)
+		rules += fmt.Sprintf("  - id: go.errors.%d\n    statement: Hold the key.\n    strength: must\n    status: active\n    origin: authored\n    sources:\n      - {ref: effective-go, backs: rule}\n    bindings:\n      - {tool: %s, target: config, key: %s, severity: error, rung: 0, run_point: push}\n", i+1, tool, key)
 	}
 	return map[string]string{
 		".gragas/pin.json":                   `{"format":1,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n",
@@ -336,15 +346,31 @@ func book(p project) map[string]string {
 	}
 }
 
-// bundle is the newest bundle of the tool's plugin in the tree.
-func bundle(t *testing.T, tool string) string {
+// bundle is the newest bundle of the plugin in the tree.
+func bundle(t *testing.T, plugin string) string {
 	t.Helper()
-	manifests, err := filepath.Glob(filepath.Join(root, "plugins", tool, "*", "manifest.json"))
-	if err != nil || len(manifests) == 0 {
-		t.Fatalf("no bundle of %s: %v", tool, err)
+	manifest, err := newest(plugin)
+	if err != nil {
+		t.Fatal(err)
 	}
-	slices.Sort(manifests)
-	return filepath.Dir(manifests[len(manifests)-1])
+	return filepath.Dir(manifest)
+}
+
+// newest is the manifest of the plugin's highest version.
+func newest(plugin string) (string, error) {
+	manifests, err := filepath.Glob(filepath.Join(root, "plugins", plugin, "*", "manifest.json"))
+	if err != nil || len(manifests) == 0 {
+		return "", fmt.Errorf("no bundle of %s: %w", plugin, errors.Join(err, fs.ErrNotExist))
+	}
+	version := func(path string) []int {
+		var parts []int
+		for _, s := range strings.Split(filepath.Base(filepath.Dir(path)), ".") {
+			n, _ := strconv.Atoi(s)
+			parts = append(parts, n)
+		}
+		return parts
+	}
+	return slices.MaxFunc(manifests, func(a, b string) int { return slices.Compare(version(a), version(b)) }), nil
 }
 
 func readManifest(t *testing.T, dir string) map[string]any {
@@ -406,12 +432,11 @@ var pinned = sync.OnceValues(func() (string, error) {
 
 // linted is golangci-lint as its manifest's own install line builds it.
 var linted = sync.OnceValues(func() (string, error) {
-	manifests, err := filepath.Glob(filepath.Join(root, "plugins", "golangci-lint", "*", "manifest.json"))
-	if err != nil || len(manifests) == 0 {
-		return "", fmt.Errorf("no golangci-lint bundle: %w", errors.Join(err, fs.ErrNotExist))
+	manifest, err := newest("golangci-lint")
+	if err != nil {
+		return "", err
 	}
-	slices.Sort(manifests)
-	data, err := os.ReadFile(manifests[len(manifests)-1])
+	data, err := os.ReadFile(manifest)
 	if err != nil {
 		return "", err
 	}
