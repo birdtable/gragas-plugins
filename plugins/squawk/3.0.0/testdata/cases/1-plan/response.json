@@ -9,7 +9,15 @@
           "json",
           "--config",
           "{scratch}/.squawk.toml",
-          "{null}"
+          "{scratch}/gragas-squawk-probe.sql"
+        ],
+        "place": [
+          {
+            "path": "gragas-squawk-probe.sql",
+            "data": {
+              "text": ""
+            }
+          }
         ],
         "level": "isolated"
       }

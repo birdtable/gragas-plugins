@@ -31,11 +31,11 @@
     "inputs": [],
     "mark": true,
     "readback": {
-      "defaults": ["syntax-error"]
+      "defaults": ["syntax-error", "unused-ignore"]
     }
   },
   "place": ["squawk.toml"],
   "setting": {"file": "squawk.toml", "argv": ["--config", "{file}"]},
   "waive": {"comment": "-- squawk-ignore {entry} -- gragas waiver {waiver}"},
-  "wasm": "sha256:a4e5faae7e18a8b62cd343579935f73503d8a6abda142ad5ac63813e475a597d"
+  "wasm": "sha256:95276dc3f657d6e18cb87dec70bf084b22f44bf800fce05f9278ab4fc9dcb9dc"
 }

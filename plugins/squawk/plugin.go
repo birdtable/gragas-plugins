@@ -20,13 +20,17 @@ const program = "squawk"
 // globMeta are the characters squawk reads in a path argument as a pattern, so a fixture holding one is refused.
 const globMeta = "*?[]{}"
 
+// The empty file a config round lints: squawk keeps a path only when the system can stat it, which the null device
+// may not be on every system.
+const probeName = "gragas-squawk-probe.sql"
+
 func argv(s settings, paths ...string) []string {
 	return append([]string{"--reporter", "json", "--config", "{scratch}/" + s.name}, paths...)
 }
 
 // Plan is one round:
 //
-//	config: squawk with the config over the null device, so a config the tool will not load is told apart
+//	config: squawk with the config over an empty file, so a config the tool will not load is told apart
 //	run:    squawk with the config over each fixture, named one by one
 func (Squawk) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.Target != "migration" {
@@ -44,7 +48,8 @@ func (Squawk) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		run.Place = []wire.File{{Path: s.name, Data: wire.Bytes{Data: []byte(s.text)}}}
 	}
 	if req.For == wire.ForConfig {
-		run.Argv = argv(s, "{null}")
+		run.Place = append(run.Place, wire.File{Path: probeName, Data: wire.Bytes{Data: []byte{}}})
+		run.Argv = argv(s, "{scratch}/"+probeName)
 		return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
 	}
 	if len(req.Fixtures) == 0 {
@@ -58,6 +63,8 @@ func (Squawk) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is not a plain relative path inside the project", f)
 		case strings.ContainsAny(f, globMeta):
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q holds one of %s, which squawk reads as a pattern", f, globMeta)
+		case strings.EqualFold(f, probeName):
+			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is the empty file the config round places", f)
 		case strings.EqualFold(f, s.name):
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is the config the run names", f)
 		}
@@ -73,7 +80,7 @@ func (s settings) on(rule string, byDefault bool) bool {
 }
 
 // Entries are the rules squawk has, each on or off as the config leaves it. Every rule that is on is an error, since
-// one violation fails squawk's exit status. syntax-error is always on. require-timeout-settings is no entry: no
+// one violation fails squawk's exit status. syntax-error and unused-ignore are always on. require-timeout-settings is no entry: no
 // finding carries it, and a config that names it names the two rules it stands for.
 func (Squawk) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if req.Target != "migration" {
@@ -90,7 +97,7 @@ func (Squawk) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if _, why := report(run, req.Scratch); why != "" {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "squawk did not load the config: %s", why)
 	}
-	out := []wire.Entry{{Key: syntaxError, On: true, Severity: wire.SeverityError}}
+	out := []wire.Entry{{Key: syntaxError, On: true, Severity: wire.SeverityError}, {Key: unusedIgnore, On: true, Severity: wire.SeverityError}}
 	for _, list := range []struct {
 		names     []string
 		byDefault bool
@@ -199,7 +206,7 @@ func (Squawk) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 		switch {
 		case given(e.Options) || given(e.Value):
 			return wire.PresetResponse{}, plugin.Refusedf(at, "a squawk rule is on or off, and the plugin writes no value or option of %s", e.Key)
-		case name == syntaxError && !e.Off:
+		case (name == syntaxError || name == unusedIgnore) && !e.Off:
 			continue
 		case !known(name):
 			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "%q is no rule of squawk 2.75.0 that a config can set", e.Key)

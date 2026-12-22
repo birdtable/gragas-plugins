@@ -97,6 +97,9 @@ func readConfig(config []wire.Config) (settings, error) {
 	}{{"included_rules", doc.Included, s.included}, {"excluded_rules", doc.Excluded, s.excluded}} {
 		for i, n := range list.names {
 			n = canonical(n)
+			if n == unusedIgnore {
+				return settings{}, plugin.Refusedf("/config/0/data", "%s: %s[%d] names %q, which squawk 2.75.0 prints and no config can name", c.Path, list.key, i, n)
+			}
 			if !known(n) {
 				return settings{}, plugin.Refusedf("/config/0/data", "%s: %s[%d] names %q, which is no rule of squawk 2.75.0", c.Path, list.key, i, n)
 			}

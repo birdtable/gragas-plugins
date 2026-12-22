@@ -172,7 +172,7 @@ func served(t *testing.T, name string) string {
 // refusal. Risk: a refused or failed run read as a clean one, or a position off by one.
 func TestAnswers(t *testing.T) {
 	for name, want := range map[string][]string{
-		"1-plan":      {`"{scratch}/.squawk.toml"`, `"{null}"`},
+		"1-plan":      {`"{scratch}/.squawk.toml"`, `"{scratch}/gragas-squawk-probe.sql"`, `"place"`},
 		"2-plan":      {`"{scratch}/planted.sql"`, `"{scratch}/clean.sql"`, `"place"`},
 		"3-plan":      {`"refused"`, "no-such-rule"},
 		"4-plan":      {`"refused"`, "excluded_paths"},
@@ -227,7 +227,7 @@ func TestEntries(t *testing.T) {
 }
 
 // TestReadBack holds that the config the preset writes turns on the rules its entries turn on, and no other but
-// syntax-error, which no config sets.
+// syntax-error and unused-ignore, which no config sets.
 func TestReadBack(t *testing.T) {
 	resp, err := Squawk{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{
 		{Key: alias, Severity: wire.SeverityError}, {Key: "require-table-schema", Severity: wire.SeverityError}, {Key: "prefer-robust-stmts", Off: true}}})
@@ -245,7 +245,7 @@ func TestReadBack(t *testing.T) {
 		}
 	}
 	slices.Sort(on)
-	want := append([]string{syntaxError, "require-table-schema"}, aliased...)
+	want := append([]string{syntaxError, unusedIgnore, "require-table-schema"}, aliased...)
 	slices.Sort(want)
 	if !slices.Equal(on, want) {
 		t.Errorf("on is %v, want %v", on, want)
@@ -286,7 +286,7 @@ func TestManifest(t *testing.T) {
 	if at := programs[0].(map[string]any)["script_at"]; at != "/bin/squawk" {
 		t.Errorf("script_at is %v, want /bin/squawk", at)
 	}
-	want := []string{syntaxError}
+	want := []string{syntaxError, "unused-ignore"}
 	var got struct {
 		Preset struct {
 			Readback struct{ Defaults []string }
@@ -310,4 +310,65 @@ func TestManifest(t *testing.T) {
 	if want := "sha256:" + hex.EncodeToString(sum[:]); m["wasm"] != want {
 		t.Errorf("manifest.json carries %v, not %q: rebuild plugin.wasm and write its digest", m["wasm"], want)
 	}
+}
+
+// TestUnreadName holds unused-ignore, which squawk prints and no config can name: a config or a preset that holds it
+// does not load. Risk: a preset the tool refuses, or an entry off for a rule that runs.
+func TestUnreadName(t *testing.T) {
+	for _, list := range []string{"included_rules", "excluded_rules"} {
+		_, err := readConfig([]wire.Config{conf(".squawk.toml", list+` = ["unused-ignore"]`+"\n")})
+		if err == nil || !strings.Contains(err.Error(), "no config can name") {
+			t.Errorf("%s: %v, want a refusal", list, err)
+		}
+	}
+	for name, entries := range map[string][]wire.PresetEntry{
+		"unbound": {{Key: "ban-drop-column", Severity: wire.SeverityError}},
+		"bound":   {{Key: "unused-ignore", Severity: wire.SeverityError}},
+	} {
+		resp, err := Squawk{}.Preset(wire.PresetRequest{Entries: entries})
+		if err != nil || strings.Contains(resp.Files[0].Text, "unused-ignore") {
+			t.Errorf("%s: %v, %+v, want a preset without the name", name, err, resp.Files)
+		}
+	}
+	if _, err := (Squawk{}).Preset(wire.PresetRequest{Entries: []wire.PresetEntry{{Key: "unused-ignore", Off: true}}}); err == nil {
+		t.Error("the preset switches unused-ignore off, which no config can")
+	}
+}
+
+// TestProbe holds the config step to an empty file it places, never the null device, which squawk may not find on every
+// system, and a fixture of that name refused. Risk: a good config read as one that did not load.
+func TestProbe(t *testing.T) {
+	cfg := []wire.Config{conf(".squawk.toml", own)}
+	resp, err := Squawk{}.Plan(wire.PlanRequest{Gathered: gathered(cfg), For: wire.ForConfig, Target: "migration"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := resp.Steps[0].Run
+	if len(run.Place) != 1 || run.Place[0].Path != probeName || run.Argv[len(run.Argv)-1] != "{scratch}/"+probeName {
+		t.Errorf("place %+v, argv %v, want the probe placed and named", run.Place, run.Argv)
+	}
+	_, err = Squawk{}.Plan(wire.PlanRequest{Gathered: gathered(cfg), For: wire.ForRun, Target: "migration", Fixtures: []string{"GRAGAS-squawk-probe.sql"}})
+	if err == nil || !strings.Contains(err.Error(), "GRAGAS-squawk-probe.sql") {
+		t.Errorf("%v, want a refusal of the fixture by name", err)
+	}
+}
+
+// TestRecordedPreset holds the config the record job loads into the real squawk to the preset's own output, so the tool
+// has read every name the preset writes.
+func TestRecordedPreset(t *testing.T) {
+	for _, k := range cases() {
+		if k.name != "15-preset" {
+			continue
+		}
+		resp, err := Squawk{}.Preset(k.body.(wire.PresetRequest))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := os.ReadFile(filepath.Join(bundle, "testdata", "record", "squawk.toml"))
+		if err != nil || string(got) != resp.Files[0].Text {
+			t.Errorf("testdata/record/squawk.toml (%v) is not the preset of case 15:\n%s", err, resp.Files[0].Text)
+		}
+		return
+	}
+	t.Fatal("no case 15-preset")
 }

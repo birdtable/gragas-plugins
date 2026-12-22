@@ -1,10 +1,14 @@
 package main
 
-// The rules of squawk 2.75.0, from the Rule enum of crates/squawk_linter/src/linter.rs: the names a finding or a config
+// The rules of squawk 2.75.0, from the Rule enum of crates/squawk_linter/src/lib.rs: the names a finding or a config
 // carries. syntax-error is not in the enum: the reporter gives it to a file that does not parse, whatever the config.
 
 // syntaxError is the key of a file squawk cannot parse.
 const syntaxError = "syntax-error"
+
+// unusedIgnore is in the enum, and squawk prints it, but TryFrom<&str> for Rule (crates/squawk_linter/src/lib.rs) has no
+// arm for it, so a config that names it does not load: it is always on.
+const unusedIgnore = "unused-ignore"
 
 // alias is a name a config may give that no finding carries, and the rules it stands for (Rule::expands_to).
 const alias = "require-timeout-settings"
@@ -39,7 +43,6 @@ var defaultRules = []string{
 	"transaction-nesting",
 	"adding-required-field",
 	"ban-concurrent-index-creation-in-transaction",
-	"unused-ignore",
 	"ban-create-domain-with-constraint",
 	"ban-alter-domain-with-add-constraint",
 	"ban-truncate-cascade",
