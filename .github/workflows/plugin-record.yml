@@ -11,6 +11,8 @@
 # testdata/cases and testdata/recordings with their sha256 and pushes nothing: the builder reads the files
 # before committing them, and the plugins job proves them. It runs the branch's code, so its token reads
 # the repository and nothing else, and it holds no secret. gate/workflows/plugin_record_test.go holds this.
+# Dispatched with before, it records nothing: it writes tools/<name>/package.json's npm lock as the registry
+# stood then, running no package's code (--package-lock-only --ignore-scripts), and uploads the two files.
 name: plugin-record
 
 on:
@@ -19,8 +21,12 @@ on:
   workflow_dispatch:
     inputs:
       plugin:
-        description: the plugin, as its folder under plugins/
+        description: the plugin, as its folder under plugins/; with before, the folder under tools/
         required: true
+        type: string
+      before:
+        description: write tools/<name>'s npm lock as of this time (RFC 3339, 7 days old or more); record nothing
+        required: false
         type: string
 
 concurrency:
@@ -53,7 +59,8 @@ jobs:
         env:
           PLUGIN: ${{ inputs.plugin || github.ref_name }}
           OUT: ${{ runner.temp }}/answers
-        run: go run ./gate/record "$PLUGIN" "$OUT"
+          BEFORE: ${{ inputs.before }}
+        run: go run ./gate/record "$PLUGIN" "$OUT" "$BEFORE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: answers-${{ github.run_id }}

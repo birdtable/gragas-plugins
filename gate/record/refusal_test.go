@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestRecordRefusesOffAHostedRunner: the record job approves the plugin it records, so record stops before it
@@ -41,6 +42,10 @@ func TestRecordRefusesOffAHostedRunner(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), "runs on a GitHub-hosted runner alone") {
 				t.Errorf("%s, plugin %s: got %v, want the refusal", name, plugin, err)
 			}
+		}
+		err := writeLock(root, "t", "2000-01-01T00:00:00Z", out, time.Now(), npm)
+		if err == nil || !strings.Contains(err.Error(), "runs on a GitHub-hosted runner alone") {
+			t.Errorf("%s, the lock: got %v, want the refusal", name, err)
 		}
 		if _, err := os.Lstat(out); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("%s: the out folder was written: %v", name, err)

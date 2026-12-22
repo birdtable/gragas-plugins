@@ -120,12 +120,20 @@ func ownNode(bin string) (string, error) {
 	return dir, os.Chmod(to, 0o700)
 }
 
+// hosted refuses anywhere but on a GitHub-hosted runner, as gate/load.sh does.
+func hosted() error {
+	if os.Getenv("GITHUB_ACTIONS") != "true" || os.Getenv("RUNNER_ENVIRONMENT") != "github-hosted" {
+		return errors.New("refused: this approves a plugin or resolves packages, so it runs on a GitHub-hosted runner alone")
+	}
+	return nil
+}
+
 // record runs the whole of it: the plan, the pinned tool and gragas, a throwaway project, the record
 // calls, the cases, and the answers copied to out. It approves the plugin it records, so it first refuses
-// anywhere but on a GitHub-hosted runner, as gate/load.sh does.
+// anywhere but on a GitHub-hosted runner.
 func record(dir, plugin, out string) error {
-	if os.Getenv("GITHUB_ACTIONS") != "true" || os.Getenv("RUNNER_ENVIRONMENT") != "github-hosted" {
-		return errors.New("refused: this approves a plugin, so it runs on a GitHub-hosted runner alone")
+	if err := hosted(); err != nil {
+		return err
 	}
 	root, err := filepath.Abs(dir)
 	if err != nil {
