@@ -199,9 +199,9 @@ tasks:
   # into go.mod. The plugins require the SDK, a private module, so each run names GOPRIVATE=github.com/birdtable for the
   # fetch alone, as the plugin build does.
   go-tests:
-    desc: "Every module's vet, its vet as the 32-bit target linux/386, named in full so it means the same on every host (an int constant past 32 bits does not compile there), and its tests, in the workspace; the pinned ast-grep is fetched into .tools/bin first, for the test that runs it"
+    desc: "Every module's vet, its vet as the 32-bit target linux/386, named in full so it means the same on every host (an int constant past 32 bits does not compile there), and its tests, in the workspace; the pinned ast-grep and golangci-lint are fetched into .tools/bin first, for the tests that run them"
     cmds:
-      - cmd: '{{.TOOLS_FETCH}} ast-grep'
+      - cmd: '{{.TOOLS_FETCH}} ast-grep golangci-lint'
         timeout: 10m
       - cmd: |
           for f in $(git ls-files -- 'go.mod' '**/go.mod'); do
@@ -211,9 +211,9 @@ tasks:
         silent: true
 
   go-tests-alone:
-    desc: Every module's tests with the workspace off, as a user gets it; the pinned ast-grep is fetched into .tools/bin first, for the test that runs it
+    desc: Every module's tests with the workspace off, as a user gets it; the pinned ast-grep and golangci-lint are fetched into .tools/bin first, for the tests that run them
     cmds:
-      - cmd: '{{.TOOLS_FETCH}} ast-grep'
+      - cmd: '{{.TOOLS_FETCH}} ast-grep golangci-lint'
         timeout: 10m
       - cmd: |
           for f in $(git ls-files -- 'go.mod' '**/go.mod'); do
