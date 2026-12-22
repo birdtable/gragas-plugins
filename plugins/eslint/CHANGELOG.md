@@ -16,8 +16,23 @@ Since 3.0.0.
 - The install line also names `@typescript-eslint/scope-manager` and `@typescript-eslint/utils` at 8.74.0, so the
   tree holds the one version of typescript-eslint the line pins, and not a newer one the three new packages would take.
 - The install line takes `@vitest/eslint-plugin`, which needs Node 22 or later.
+- typescript-eslint's parser reads every file the preset lints, not the TypeScript files alone.
+- A rule switched off is written as `"off"`. 3.0.0 wrote the text `"0"`, for which ESLint refuses the whole file.
+- An entry of severity `info`, or of none, is refused by its name, unless it is on trial and so written as `warn`.
+  ESLint has no level for either, and 3.0.0 wrote them with none, which ESLint refuses too.
+- Two rules no longer stand on JavaScript files (`js`, `mjs`, `cjs`, `jsx`), only on TypeScript ones:
+  `@typescript-eslint/explicit-module-boundary-types`, since it asks for type annotations, which a JavaScript file
+  cannot hold; and `@typescript-eslint/no-require-imports`, since it forbids `require()`, which is how a `.cjs` file
+  imports.
 - A binding's `value` that is a string or a number is written as the rule's one option. 3.0.0 refused every value.
 - A config read gives the option of `@typescript-eslint/return-await` as the entry's `value`, not as `options`.
 - Rank orders one pair of values: for `@typescript-eslint/return-await`, `in-try-catch` is tighter than
   `error-handling-correctness-only`. There is no order for any other value or rule. 3.0.0 ordered 0, 1 and 2, which says
   nothing about an option.
+
+**Fixed**
+
+- Linting a JavaScript file no longer crashes on a typescript-eslint rule that asks for the parser's services. 3.0.0
+  gave JavaScript files another parser too: with `@typescript-eslint/consistent-type-imports` bound, ESLint stopped
+  with an error on any `js`, `mjs`, `cjs` or `jsx` file, and `explicit-module-boundary-types` and
+  `no-useless-constructor` crashed on such a file with an export or a class.
