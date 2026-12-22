@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -75,7 +77,10 @@ func TestMergeNotesAnIncludeThatDropsATypeOfThePreset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(resp.Notes) != 1 {
-		t.Errorf("want one note, for exports: %q", resp.Notes)
+	// The preset reports its rules and knip's default set, and the include list drops all of it but files.
+	if !slices.Contains(resp.Notes, "the project's file turns off exports, which the preset reports") ||
+		!slices.Contains(resp.Notes, "the project's file turns off unlisted, which the preset reports") ||
+		slices.ContainsFunc(resp.Notes, func(n string) bool { return strings.Contains(n, " files,") }) {
+		t.Errorf("want a note for each type dropped and none for files: %q", resp.Notes)
 	}
 }

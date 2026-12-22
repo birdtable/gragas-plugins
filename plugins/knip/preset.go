@@ -79,34 +79,40 @@ func (Knip) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 }
 
 // Merge merges the project's own file into the preset (the SDK's merge: objects member by member, the project winning,
-// a list the project writes its own whole). A rule of the preset the project's file weakens is named in a note.
+// a list the project writes its own whole). The project's file is held to the same allowlist as a config. What the
+// merged file reports is compared with what the preset reports, and each type it drops or ranks lower is named.
 func (Knip) Merge(req wire.MergeRequest) (wire.MergeResponse, error) {
 	resp, err := new(declarative.Plugin).Merge(req)
-	if err != nil || len(req.Preset) == 0 || len(req.Project) == 0 {
+	if err != nil {
 		return resp, err
 	}
-	var preset, project settings
-	if json.Unmarshal(req.Preset[0].Data.Data, &preset) != nil || json.Unmarshal(req.Project[0].Data.Data, &project) != nil {
+	for i, f := range req.Project {
+		if _, err := read(fmt.Sprintf("/project/%d/data/text", i), f.Path, f.Data.Data); err != nil {
+			return wire.MergeResponse{}, err
+		}
+	}
+	if len(req.Preset) == 0 || len(req.Project) == 0 || len(resp.Files) == 0 {
 		return resp, nil
 	}
-	rank := map[string]int{"off": 0, "warn": 1, "error": 2}
-	for _, name := range sortedKeys(preset.Rules) {
-		was := preset.Rules[name]
-		if now, said := project.Rules[name]; said && rank[now] < rank[was] {
-			resp.Notes = append(resp.Notes, fmt.Sprintf("the project's file sets the rule %s to %s, weaker than the preset's %s", name, now, was))
-		}
-		if rank[was] > 0 && slices.Contains(project.Exclude, name) {
-			resp.Notes = append(resp.Notes, fmt.Sprintf("the project's file excludes %s, which the preset reports", name))
-		}
+	var preset, merged settings
+	if err := json.Unmarshal(req.Preset[0].Data.Data, &preset); err != nil {
+		return wire.MergeResponse{}, plugin.Refusedf("/preset/0/data/text", "the preset's file is not read: %v", err)
 	}
-	// An include list of the project's own replaces the preset's, or the default set.
-	if len(project.Include) > 0 {
-		before, after := preset.reported(), settings{Rules: preset.Rules, Include: project.Include}.reported()
-		for _, t := range issueTypes {
-			_, ruled := preset.Rules[t]
-			if ruled && before[t] && !after[t] {
-				resp.Notes = append(resp.Notes, fmt.Sprintf("the project's include list leaves out %s, which the preset reports", t))
-			}
+	if err := json.Unmarshal([]byte(resp.Files[0].Text), &merged); err != nil {
+		return wire.MergeResponse{}, plugin.Bugf("the merged file is not read: %v", err)
+	}
+	hasSubpaths, err := since(req.ToolVersion, subpathsSince)
+	if err != nil {
+		return wire.MergeResponse{}, err
+	}
+	before, after := preset.reported(), merged.reported()
+	for _, t := range issueTypes {
+		switch {
+		case !before[t] || (t == "subpaths" && !hasSubpaths):
+		case !after[t]:
+			resp.Notes = append(resp.Notes, fmt.Sprintf("the project's file turns off %s, which the preset reports", t))
+		case preset.severity(t) == wire.SeverityError && merged.severity(t) == wire.SeverityWarning:
+			resp.Notes = append(resp.Notes, fmt.Sprintf("the project's file lowers %s from error to warn", t))
 		}
 	}
 	return resp, nil

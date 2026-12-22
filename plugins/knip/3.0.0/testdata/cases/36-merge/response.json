@@ -4,7 +4,7 @@
     "files": [
       {
         "path": "knip.json",
-        "text": "{\"rules\":{\"exports\":\"error\",\"files\":\"error\",\"types\":\"warn\"},\"entry\":[\"src/main.tsx\"],\"ignore\":[\"dist/**\"]}\n"
+        "text": "{\"rules\":{\"exports\":\"error\",\"files\":\"error\",\"types\":\"warn\"},\"entry\":[\"src/main.tsx\"],\"project\":[\"src/**\"]}\n"
       }
     ]
   }

@@ -16,7 +16,7 @@
       {
         "path": "knip.json",
         "data": {
-          "text": "{\"entry\":[\"src/main.tsx\"],\"ignore\":[\"dist/**\"]}"
+          "text": "{\"entry\":[\"src/main.tsx\"],\"project\":[\"src/**\"]}"
         }
       }
     ]
