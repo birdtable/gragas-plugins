@@ -70,6 +70,17 @@ func TestConfigRefused(t *testing.T) {
 	}
 }
 
+// TestGroupLevel holds a level set for a whole group: it is each rule's severity, and replaces what came before.
+func TestGroupLevel(t *testing.T) {
+	g := gathered(conf("biome.json", `{"extends":["./a.json"],"linter":{"rules":{"suspicious":"warn"}}}`),
+		read("a.json", `{"linter":{"rules":{"suspicious":{"noDebugger":"off"}}}}`),
+		ran(0, "  Status: Loaded successfully.\n  Enabled rules:\n    suspicious/noDebugger\n", ""))
+	got, err := Biome{}.Entries(wire.EntriesRequest{Gathered: g, Target: "source"})
+	if err != nil || len(got.Entries) != 1 || !got.Entries[0].On || got.Entries[0].Severity != wire.SeverityWarning {
+		t.Errorf("%+v, %v", got, err)
+	}
+}
+
 // TestNotRun holds the runs that must not read as a clean file.
 func TestNotRun(t *testing.T) {
 	for name, report := range map[string]string{

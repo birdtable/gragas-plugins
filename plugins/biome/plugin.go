@@ -54,6 +54,8 @@ type configs struct {
 	used    []string
 	missing []string
 	rules   map[string]setting
+	// groups are the groups a file sets with one level for all their rules.
+	groups map[string]string
 	// off is linter.enabled false.
 	off bool
 }
@@ -64,7 +66,7 @@ func gather(g wire.Gathered) (*configs, error) {
 	if err := plugin.RefuseUnsafePaths(g.Config); err != nil {
 		return nil, err
 	}
-	c := &configs{files: map[string]wire.File{}, sent: map[string]bool{}, rules: map[string]setting{}}
+	c := &configs{files: map[string]wire.File{}, sent: map[string]bool{}, rules: map[string]setting{}, groups: map[string]string{}}
 	for i, f := range g.Config {
 		at := fmt.Sprintf("/config/%d/path", i)
 		if isRootName(f.Path) {
@@ -157,9 +159,20 @@ func (c *configs) walk(name string, stack []string) error {
 	}
 	for group, raw := range doc.Linter.Rules {
 		var rules map[string]json.RawMessage
-		if json.Unmarshal(raw, &rules) != nil {
-			continue // "recommended", "preset" and the like are words, not groups.
+		if group == "recommended" || group == "all" || group == "preset" {
+			continue
 		}
+		if json.Unmarshal(raw, &rules) != nil {
+			var word string
+			if err := json.Unmarshal(raw, &word); err != nil {
+				return plugin.Refusedf(at, "%s sets the group %s to neither a level nor an object", name, group)
+			}
+			// A level for the whole group replaces what was set in it before.
+			maps.DeleteFunc(c.rules, func(key string, _ setting) bool { return strings.HasPrefix(key, group+"/") })
+			c.groups[group] = word
+			continue
+		}
+		delete(c.groups, group)
 		for rule, value := range rules {
 			if rule == "recommended" || rule == "all" || rule == "preset" {
 				continue
@@ -287,6 +300,9 @@ func (Biome) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
 }
 
+// severities are Biome's levels that name a severity.
+var severities = map[string]wire.Severity{"error": wire.SeverityError, "warn": wire.SeverityWarning, "info": wire.SeverityInfo}
+
 // Entries is one entry for each rule `rage` lists as on, with the level and options the config files set for it, and
 // one for each rule they switch off. A rule a preset alone switches on has no severity: Biome prints none.
 func (Biome) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
@@ -314,7 +330,8 @@ func (Biome) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	entries := map[string]wire.Entry{}
 	if !c.off {
 		for _, key := range enabled {
-			entries[key] = wire.Entry{Key: key, On: true}
+			group, _, _ := strings.Cut(key, "/")
+			entries[key] = wire.Entry{Key: key, On: true, Severity: severities[c.groups[group]]}
 		}
 	}
 	for key, s := range c.rules {
@@ -325,16 +342,12 @@ func (Biome) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		case !on:
 			return wire.EntriesResponse{}, plugin.Unreadablef("/have", "the config sets %s to %q and Biome does not list it as on", key, s.level)
 		default:
-			switch s.level {
-			case "error":
-				e.Severity = wire.SeverityError
-			case "warn":
-				e.Severity = wire.SeverityWarning
-			case "info":
-				e.Severity = wire.SeverityInfo
-			case "on", "":
-			default:
+			severity, known := severities[s.level]
+			if !known && s.level != "on" && s.level != "" {
 				return wire.EntriesResponse{}, plugin.Unreadablef("/have", "the level %q of %s is not one of Biome's", s.level, key)
+			}
+			if known {
+				e.Severity = severity
 			}
 			e.Options = wire.Value(s.options)
 		}
