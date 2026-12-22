@@ -14,4 +14,5 @@ use (
 	./plugins/golangci-lint
 	./plugins/osv-scanner
 	./plugins/tsc
+	./plugins/zizmor
 )
