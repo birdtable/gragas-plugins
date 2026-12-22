@@ -16,7 +16,7 @@ The preset op writes `shared.cspell.jsonc`, which `--config {file}` hands the to
 by `import`, adding its own words.
 
 A run names each fixture by `--file`, so a file the config ignores is passed over. cspell exits 0 then, so a run whose
-report does not count every fixture as read, or calls one skipped, did not run. A dictionary package a config imports
+report does not count every fixture as read, or calls one skipped, did not run: a config with `enabled: false` too. A dictionary package a config imports
 (`@cspell/dict-*/cspell-ext.json`) is not read by the plugin. The report is that of
 `@cspell/cspell-json-reporter`, which cspell depends on. cspell looks a reporter's package up from the working folder
 first, so a run places `gragas-reporter.mjs` and names that: it takes the package from the running cspell's own install,

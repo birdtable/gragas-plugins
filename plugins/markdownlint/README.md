@@ -6,7 +6,7 @@ key order, as the library applies it: `default`, then each key by MD number, rul
 the one file it names by `extends`. It reads options by an allowlist: `config` is
 carried as the entries, `config.go` lists the ones that cannot weaken the check, and every other is refused, an
 unknown one too: among them `customRules`, `markdownItPlugins`, `modulePaths`, `outputFormatters`, `fix`,
-`overrides`, `ignores`, `globs` and `frontMatter`. A rules object's key that names no rule is refused. It also
+`overrides`, `ignores`, `globs`, `frontMatter` and `noProgress`. A rules object's key that names no rule is refused. It also
 refuses a JavaScript config, a config below the root that the tool would apply to some files
 alone, an `extends` that leaves the project, and a `.markdownlint-cli2` file that is not the main config under one of
 the two names the tool finds by itself, since `extends` would read it as a rules object and drop its rules. A second

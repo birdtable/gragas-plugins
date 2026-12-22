@@ -39,7 +39,6 @@ var neutralOptions = map[string]string{
 	"gitignore":      "it filters files found by patterns, and the run names each file",
 	"noBanner":       "it only styles the output",
 	"noInlineConfig": "it can only stop a file's comments from turning rules off",
-	"noProgress":     "it only styles the output",
 	"showFound":      "it only adds to the output",
 }
 
@@ -52,6 +51,7 @@ var refusedOptions = map[string]string{
 	"ignores":           "it takes files out of the check",
 	"markdownItPlugins": "a parser plugin is code that changes what the rules read",
 	"modulePaths":       "it names folders code is loaded from",
+	"noProgress":        "it takes away the count of files linted, which the run is held to",
 	"outputFormatters":  "it replaces the JSON report the plugin reads",
 	"overrides":         "it changes the rules file by file, and the entries are one setting for every file",
 }

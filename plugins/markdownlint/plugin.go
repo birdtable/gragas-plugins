@@ -192,7 +192,7 @@ func (Markdownlint) Findings(req wire.FindingsRequest) (wire.FindingsResponse, e
 }
 
 // linted reports whether the run printed that it linted exactly that many files.
-func linted(run *wire.Result,files int) bool {
+func linted(run *wire.Result, files int) bool {
 	if run.Stdout == nil {
 		return false
 	}
