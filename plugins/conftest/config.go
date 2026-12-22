@@ -15,6 +15,10 @@ import (
 // configFile is the one config Conftest reads, at the project root (its own name for it).
 const configFile = "conftest.toml"
 
+// signs are what a policy path must not hold. A read step's glob takes *, ?, brackets and braces as signs where
+// Conftest takes them as letters, and Conftest splits a path at a colon into a data prefix and the path it loads.
+const signs = "*?[]{}:"
+
 // settings is the part of conftest.toml the plugin reads: the keys are the flags' own names (Conftest's configuration
 // docs). A policy folder defaults to "policy" and the namespace to "main", as the tool does.
 type settings struct {
@@ -107,6 +111,9 @@ func readSettings(loc located, ok bool) (settings, error) {
 	for _, p := range s.policy {
 		if !plain(p) {
 			return s, plugin.Refusedf(loc.pointer, "%s names the policy path %q, which is not a path below the project root: slash-separated, no step empty, . or .., not absolute", configFile, p)
+		}
+		if strings.ContainsAny(p, signs) {
+			return s, plugin.Refusedf(loc.pointer, "%s names the policy path %q, which holds one of %s: the plan reads its files by a glob, and Conftest reads the path as written, so the two could read other folders", configFile, p, signs)
 		}
 	}
 	return s, nil

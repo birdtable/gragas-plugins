@@ -42,3 +42,27 @@ func TestOnlyTheFirstPackageLineCounts(t *testing.T) {
 		t.Errorf("package %q, want a", pkg)
 	}
 }
+
+// TestAPolicyPathWithASignIsRefused: Conftest reads a policy path as written, and the read step of a plan reads it as a
+// glob, so a sign in one would read a folder Conftest never opens. A colon splits the path into a data prefix and
+// another path.
+func TestAPolicyPathWithASignIsRefused(t *testing.T) {
+	for _, c := range []struct{ name, path string }{
+		{"a star", "pol*"},
+		{"two stars", "**"},
+		{"a question mark", "polic?"},
+		{"a colon", "data:policy"},
+		{"an open bracket", "p[o]licy"},
+		{"a close bracket", "policy]"},
+		{"an open brace", "{policy,extra}"},
+		{"a close brace", "policy}"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cfg := wire.Config{Path: configFile, Data: &wire.Bytes{Data: []byte("policy = \"" + c.path + "\"\n")}}
+			_, err := Conftest{}.Plan(wire.PlanRequest{Gathered: wire.Gathered{Config: []wire.Config{cfg}}, For: wire.ForConfig, Target: "config"})
+			if err == nil {
+				t.Errorf("the plan for policy %q was made, want a refusal", c.path)
+			}
+		})
+	}
+}
