@@ -65,7 +65,9 @@ also has a `text` or `source` that does not match every finding:
 {"path": "(^|/)tools/flags/", "linters": ["depguard"], "text": "from list 'cli-flags'"}
 ```
 
-depguard reports an import once for each list that denies it, and names the list, so two lists need two rows.
+depguard reports an import once for each list that denies it, and names the list, so two lists need two rows. The check of a `text` or `source` is
+narrow: a phrase that every finding of the linter holds, such as "is not allowed" for depguard, passes it and still
+spares them all, so a reviewer reads the phrase.
 
 `linters.exclusions.paths` is for vendored and generated folders, where no linter should speak; it shows in the entries,
 and a path that matches everything is refused. To spare one rule, write a row.

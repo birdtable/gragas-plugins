@@ -122,3 +122,20 @@ func noSettings() []wire.File { return settingsOfText("{}\n") }
 func settingsOfText(text string) []wire.File {
 	return []wire.File{{Path: "settings.json", Data: wire.Bytes{Data: []byte(text)}}}
 }
+
+// A settings.json that no run would be given, or that writes a key as one dotted name, is refused when the preset is
+// written.
+func TestSettingsRefusedAtThePreset(t *testing.T) {
+	for _, k := range []struct{ name, text, said string }{
+		{"a dotted severity", `{"severity.default":"info"}`, "severity.default"},
+		{"a dotted block", `{"linters.settings.errcheck":{"check-blank":true}}`, "linters.settings.errcheck"},
+		{"ruleguard rules", `{"linters":{"settings":{"gocritic":{"settings":{"ruleguard":{"rules":"rules.go"}}}}}}`, "ruleguard"},
+		{"a format's path", `{"output":{"formats":{"json":{"path":"out.json"}}}}`, "output.formats.json.path"},
+	} {
+		_, err := newTest(t).Preset(wire.PresetRequest{ToolVersion: "2.15.0", Inputs: settingsOfText(k.text), Entries: []wire.PresetEntry{
+			{Key: "gocritic", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.2"}}}})
+		if err == nil || !strings.Contains(err.Error(), k.said) {
+			t.Errorf("%s: %v, want a refusal that names %s", k.name, err, k.said)
+		}
+	}
+}

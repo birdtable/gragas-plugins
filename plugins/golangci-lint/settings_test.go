@@ -107,7 +107,6 @@ func TestASettingsBlockForALinterThatDoesNotRunIsLeftOutAndSaid(t *testing.T) {
 	for _, settings := range []string{
 		`{"linters": {"settings": {"gosec": {"severity": "low"}, "funlen": {"lines": 80}}}}`,
 		`{"linters": {"Settings": {"Gosec": {"severity": "low"}, "funlen": {"lines": 80}}}}`,
-		`{"linters.settings.gosec.severity": "low", "linters": {"settings": {"funlen": {"lines": 80}}}}`,
 	} {
 		r, err := presetWith(t, settings, "funlen")
 		if err != nil {

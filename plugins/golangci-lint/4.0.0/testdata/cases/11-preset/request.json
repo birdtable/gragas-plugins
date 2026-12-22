@@ -30,6 +30,15 @@
         "rules": [
           "go.err.2"
         ]
+      },
+      {
+        "key": "depguard",
+        "target": "source",
+        "severity": "error",
+        "trial": false,
+        "rules": [
+          "go.deps.1"
+        ]
       }
     ]
   }

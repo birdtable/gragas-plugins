@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 
@@ -55,6 +56,13 @@ func readSettings(inputs []wire.File) (settings, error) {
 	f, err := fold(root)
 	if err != nil {
 		return s, s.refusef("%v", err)
+	}
+	// The checks here ask for a key by its path, and the placed file is merged key by key: a dotted root key would pass
+	// the first and stand beside the nested one in the second.
+	for i := 0; i < len(root.Content); i += 2 {
+		if key := root.Content[i].Value; strings.Contains(key, ".") {
+			return s, s.refusef("write %s as nested objects, not as one dotted key", key)
+		}
 	}
 	for _, key := range decided {
 		if f.has(key) {
@@ -126,6 +134,23 @@ func (s settings) joined(preset string) (string, []string, error) {
 		return "", nil, s.refusef("%v", err)
 	}
 	return string(merged), notes, nil
+}
+
+// runnable refuses a placed file that a run would not be given (runOnly), so the author hears it when the preset is
+// written and not at the first run.
+func (s settings) runnable(placed string) error {
+	root, err := document([]byte(placed))
+	if err != nil {
+		return s.refusef("%v", err)
+	}
+	f, err := fold(root)
+	if err != nil {
+		return s.refusef("%v", err)
+	}
+	if why := runOnly(f); why != "" {
+		return s.refusef("%s", why)
+	}
+	return nil
 }
 
 // leaveOut takes each key of a block of off out of the mapping m at the folded path at, however the key is written.

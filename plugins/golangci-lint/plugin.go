@@ -118,6 +118,9 @@ func (p *plug) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 			return wire.PresetResponse{}, werr
 		}
 		resp.Notes = append(resp.Notes, notes...)
+		if werr = s.runnable(joined); werr != nil {
+			return wire.PresetResponse{}, werr
+		}
 		if resp.Files[i].Text, werr = withFixedKeys(joined); werr != nil {
 			return wire.PresetResponse{}, werr
 		}
