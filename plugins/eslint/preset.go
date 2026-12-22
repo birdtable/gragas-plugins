@@ -15,6 +15,14 @@ import (
 // `files` would apply to every file ESLint meets, so each carries it.
 const flatFiles = "**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"
 
+// parsers are the config objects that let ESLint read the files the preset names: typescript-eslint's parser for
+// TypeScript, and JSX syntax for jsx and tsx. The parser is of the package the registry holds, which the install line
+// names with typescript.
+var parsers = []string{
+	"  {\n    \"files\": [\n      \"**/*.{ts,mts,cts,tsx}\"\n    ],\n    \"languageOptions\": {\n      \"parser\": tseslint.parser\n    }\n  }",
+	"  {\n    \"files\": [\n      \"**/*.{jsx,tsx}\"\n    ],\n    \"languageOptions\": {\n      \"parserOptions\": {\n        \"ecmaFeatures\": {\n          \"jsx\": true\n        }\n      }\n    }\n  }",
+}
+
 // registered is a rule plugin the preset can register: the key prefix its rules carry, the package the project
 // imports it from, and the expression that is the plugin object. Each package has a row in plugins/installs.yaml,
 // and the manifest's install line names it at that row's version. A rule of a plugin that is not here is refused,
@@ -50,6 +58,9 @@ var registry = map[string]registered{
 // is what a project's eslint.config spreads, and the import of each plugin sits in this file, so under an isolated
 // linker the package resolves from the project's own node_modules and not from a hoisted root.
 func (e Eslint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
+	if err := refuseNoPlace(req.Entries); err != nil {
+		return wire.PresetResponse{}, err
+	}
 	resp, err := e.Plugin.Preset(req)
 	if err != nil {
 		return resp, err
@@ -65,22 +76,27 @@ func (e Eslint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	return resp, nil
 }
 
-// projectServiceNote is the line a person reads about typed rules: the preset's typescript-eslint rules that need type
-// information read it from the project's tsconfig only where the project's own config sets projectService.
-const projectServiceNote = "typed rules need parserOptions: { projectService: true } in the project's own eslint.config.js"
+// projectService is the member of the typed rules' object that has them read the project's tsconfig.
+const projectService = "    \"languageOptions\": {\n      \"parserOptions\": {\n        \"projectService\": true\n      }\n    },\n"
+
+// projectServiceNote is the line a person reads where the preset holds a typed rule.
+const projectServiceNote = "typed rules need a tsconfig.json that holds the linted files"
 
 // reactWaiverNote says why the install line carries --legacy-peer-deps: eslint-plugin-react 7.37.5 declares no
 // eslint 10 in its peer range (it stops at ^9.7) and has no later release, so npm's peer check is waived for the
 // install, and its rules run under eslint 10.
 const reactWaiverNote = "the install line waives npm's peer check (--legacy-peer-deps) for eslint-plugin-react 7.37.5, whose peer range stops at eslint ^9.7; its rules run under eslint 10"
 
-// notesOf is the notes of a preset: the projectService line always, and the react waiver when the file imports
-// eslint-plugin-react, display only.
+// notesOf is the notes of a preset, display only: the tsconfig line where the file turns projectService on, and the
+// react waiver where it imports eslint-plugin-react.
 func notesOf(files []wire.PresetFile) []string {
-	notes := []string{projectServiceNote}
+	var notes []string
 	for _, f := range files {
+		if strings.Contains(f.Text, "\"projectService\": true") {
+			notes = append(notes, projectServiceNote)
+		}
 		if strings.Contains(f.Text, "from \"eslint-plugin-react\";") {
-			return append(notes, reactWaiverNote)
+			notes = append(notes, reactWaiverNote)
 		}
 	}
 	return notes
@@ -102,6 +118,16 @@ func reshape(text string, entries []wire.PresetEntry) (string, error) {
 		return "", plugin.Bugf("preset: the declarative preset is not the object this plugin reshapes: %v", err)
 	}
 	groups := map[string][]string{} // the prefix ("" for core ESLint) to its rule keys
+	var typed []string              // the rules that need types, which stand on TypeScript files alone
+	var settings []string
+	if written, ok := doc.Rules[directivesKey]; ok {
+		object, err := directivesObject(written)
+		if err != nil {
+			return "", err
+		}
+		settings = append(settings, object)
+		delete(doc.Rules, directivesKey)
+	}
 	for key := range doc.Rules {
 		prefix := ""
 		if i := strings.LastIndex(key, "/"); i >= 0 {
@@ -111,6 +137,14 @@ func reshape(text string, entries []wire.PresetEntry) (string, error) {
 			at := slices.IndexFunc(entries, func(e wire.PresetEntry) bool { return e.Key == key })
 			return "", plugin.Refusedf(fmt.Sprintf("/entries/%d/key", max(at, 0)), "the rule %q is of the plugin %q, which this plugin does not register: it has no row in plugins/installs.yaml, so the preset cannot import it", key, prefix)
 		}
+		needs, err := needsTypes(key)
+		if err != nil {
+			return "", plugin.Bugf("preset: %v", err)
+		}
+		if needs {
+			typed = append(typed, key)
+			continue
+		}
 		groups[prefix] = append(groups[prefix], key)
 	}
 	prefixes := make([]string, 0, len(groups))
@@ -119,22 +153,29 @@ func reshape(text string, entries []wire.PresetEntry) (string, error) {
 	}
 	slices.Sort(prefixes) // core ("") first, then each plugin by prefix
 
-	var imports, objects []string
-	for _, p := range prefixes {
-		keys := groups[p]
+	var imports []string
+	var objects []string
+	if len(settings)+len(prefixes)+len(typed) > 0 {
+		ts := registry[scopeMark+"typescript-eslint"]
+		imports = append(imports, "import "+ts.ident+" from "+quote(ts.pkg)+";\n")
+		objects = append(slices.Clone(parsers), settings...)
+	}
+	object := func(files, prefix, language string, keys []string) error {
 		slices.Sort(keys)
 		var o bytes.Buffer
-		o.WriteString("  {\n    \"files\": [\n      " + quote(flatFiles) + "\n    ],\n")
-		if p != "" {
-			r := registry[p]
-			imports = append(imports, "import "+r.ident+" from "+quote(r.pkg)+";\n")
-			o.WriteString("    \"plugins\": {\n      " + quote(p) + ": " + r.ref + "\n    },\n")
+		o.WriteString("  {\n    \"files\": [\n      " + quote(files) + "\n    ],\n" + language)
+		if prefix != "" {
+			r := registry[prefix]
+			if line := "import " + r.ident + " from " + quote(r.pkg) + ";\n"; !slices.Contains(imports, line) {
+				imports = append(imports, line)
+			}
+			o.WriteString("    \"plugins\": {\n      " + quote(prefix) + ": " + r.ref + "\n    },\n")
 		}
 		o.WriteString("    \"rules\": {\n")
 		for i, k := range keys {
 			var v bytes.Buffer
 			if err := json.Indent(&v, doc.Rules[k], "      ", "  "); err != nil {
-				return "", plugin.Bugf("preset: the rule %q has no JSON value: %v", k, err)
+				return plugin.Bugf("preset: the rule %q has no JSON value: %v", k, err)
 			}
 			o.WriteString("      " + quote(k) + ": " + v.String())
 			if i < len(keys)-1 {
@@ -144,6 +185,17 @@ func reshape(text string, entries []wire.PresetEntry) (string, error) {
 		}
 		o.WriteString("    }\n  }")
 		objects = append(objects, o.String())
+		return nil
+	}
+	for _, p := range prefixes {
+		if err := object(flatFiles, p, "", groups[p]); err != nil {
+			return "", err
+		}
+	}
+	if len(typed) > 0 {
+		if err := object(typedGlob, scopeMark+"typescript-eslint", projectService, typed); err != nil {
+			return "", err
+		}
 	}
 	var out strings.Builder
 	out.WriteString(head)

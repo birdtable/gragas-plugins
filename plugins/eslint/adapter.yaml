@@ -27,7 +27,6 @@ config:
     format: json
     entries:
       each: /rules
-      value: /0
       options: /1
       severity: /0
 run:
@@ -76,7 +75,6 @@ preset:
   placement:
     shape: object
     each: /rules
-    value: /0
     options: /1
     severity: /0
   wiring:
