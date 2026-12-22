@@ -114,10 +114,6 @@ var projects = []project{
 		files: map[string]string{"zizmor.yml": "rules: {}\n"},
 	},
 	{
-		name: "actionlint", plugin: "actionlint", want: noReader, met: "one", missed: "two",
-		files: map[string]string{".github/actionlint.yaml": "self-hosted-runner:\n  labels: []\n"},
-	},
-	{
 		name: "commitlint", plugin: "commitlint", want: noReader, met: "one", missed: "two",
 		files: map[string]string{".commitlintrc.json": `{"rules":{}}` + "\n"},
 	},

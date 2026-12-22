@@ -5,7 +5,6 @@ use (
 	./gate/installs
 	./gate/taskfile
 	./gate/workflows
-	./plugins/actionlint
 	./plugins/ast-grep
 	./plugins/commitlint
 	./plugins/conftest
