@@ -26,6 +26,9 @@ in the user's own folder cannot be listed. Vale runs with `--no-global`, so the 
 
 A `suggestion` is reported as a warning.
 
+A vocabulary of the project changes what every rule reports, so each rule that is on shows the accepted words in its
+options, and `Vale.Avoid` the rejected ones too.
+
 A `<!-- vale off -->` comment in a text turns the rules off for what follows it, and the plugin does not report it.
 
 ## The preset

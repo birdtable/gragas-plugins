@@ -121,7 +121,8 @@ func entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if exit := exitOf(run); exit != 0 {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "vale did not load the config: %s", failure(run, exit, req.Scratch))
 	}
-	found, err := rules(s, readFiles(req.Have))
+	files := readFiles(req.Have)
+	found, err := rules(s, files)
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
@@ -130,6 +131,9 @@ func entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		e := wire.Entry{Key: key, On: found[key] != ""}
 		if e.On {
 			e.Severity = severity(found[key])
+			if e.Options, err = shown(files, s, key); err != nil {
+				return wire.EntriesResponse{}, err
+			}
 		}
 		out = append(out, e)
 	}

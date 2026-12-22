@@ -4,22 +4,26 @@
       {
         "key": "House.Hedge",
         "on": true,
-        "severity": "error"
+        "severity": "error",
+        "options": {"vocabulary": {"accept": ["Vale"]}}
       },
       {
         "key": "House.Must",
         "on": true,
-        "severity": "error"
+        "severity": "error",
+        "options": {"vocabulary": {"accept": ["Vale"]}}
       },
       {
         "key": "House.Weasel",
         "on": true,
-        "severity": "warning"
+        "severity": "warning",
+        "options": {"vocabulary": {"accept": ["Vale"]}}
       },
       {
         "key": "Vale.Repetition",
         "on": true,
-        "severity": "error"
+        "severity": "error",
+        "options": {"vocabulary": {"accept": ["Vale"]}}
       },
       {
         "key": "Vale.Spelling",
@@ -28,7 +32,8 @@
       {
         "key": "Vale.Terms",
         "on": true,
-        "severity": "error"
+        "severity": "error",
+        "options": {"vocabulary": {"accept": ["Vale"]}}
       }
     ]
   }

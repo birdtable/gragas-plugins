@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"maps"
 	"path"
 	"slices"
@@ -86,18 +87,38 @@ func styleRules(files map[string]wire.File, styles, style string) (map[string]st
 	return out, nil
 }
 
-// words is whether any vocabulary the config names has a word in the file of that name.
-func words(files map[string]wire.File, s settings, name string) bool {
-	return slices.ContainsFunc(s.vocab, func(v string) bool {
+// vocabulary is the words of the file of that name in every vocabulary the config names, sorted, each once.
+func vocabulary(files map[string]wire.File, s settings, name string) []string {
+	var out []string
+	for _, v := range s.vocab {
 		f, ok := files[path.Join(s.styles, "config", "vocabularies", v, name)]
 		if !ok {
-			return false
+			continue
 		}
-		return slices.ContainsFunc(strings.Split(f.Data.Text(), "\n"), func(l string) bool {
-			l = strings.TrimSpace(l)
-			return l != "" && !strings.HasPrefix(l, "# ")
-		})
-	})
+		for _, l := range strings.Split(f.Data.Text(), "\n") {
+			if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "# ") {
+				out = append(out, l)
+			}
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// shown is the options of a rule that is on: the words its findings depend on and no config line says. Accepted
+// words drop findings of every rule; rejected ones are what Vale.Avoid reports. nil where there are none.
+func shown(files map[string]wire.File, s settings, key string) (wire.Value, error) {
+	words := map[string][]string{}
+	if w := vocabulary(files, s, "accept.txt"); len(w) > 0 {
+		words["accept"] = w
+	}
+	if w := vocabulary(files, s, "reject.txt"); len(w) > 0 && key == builtin+".Avoid" {
+		words["reject"] = w
+	}
+	if len(words) == 0 {
+		return nil, nil
+	}
+	return json.Marshal(map[string]any{"vocabulary": words})
 }
 
 // unread refuses a file Vale reads and the plugin does not: any file of .vale-config, and a vocabulary's word list
@@ -127,10 +148,10 @@ func rules(s settings, files map[string]wire.File) (map[string]string, error) {
 	}
 	// Vale's own rules are all errors.
 	own := map[string]string{builtin + ".Repetition": "error", builtin + ".Spelling": "error"}
-	if words(files, s, "accept.txt") {
+	if len(vocabulary(files, s, "accept.txt")) > 0 {
 		own[builtin+".Terms"] = "error"
 	}
-	if words(files, s, "reject.txt") {
+	if len(vocabulary(files, s, "reject.txt")) > 0 {
 		own[builtin+".Avoid"] = "error"
 	}
 	out := map[string]string{}

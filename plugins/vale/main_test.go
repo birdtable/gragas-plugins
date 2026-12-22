@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -109,5 +110,39 @@ func TestPresetStyles(t *testing.T) {
 	const want = "# Made by a test.\nStylesPath = styles\n\n[*.md]\nHouse.Hedge = warning\nHouse.Must = error\nVale.Spelling = NO\n"
 	if len(got.Files) != 1 || got.Files[0].Text != want {
 		t.Errorf("preset wrote %+v, not %q", got.Files, want)
+	}
+}
+
+// TestVocabularyShown: an accepted word drops findings of every rule and a rejected one is what Vale.Avoid reports,
+// so both stand in the entries' options.
+func TestVocabularyShown(t *testing.T) {
+	req := strings.Replace(string(read(t, bundle, "testdata", "cases", "1-entries", "request.json")),
+		`"text": "Vale\n"`, `"text": "# a comment\nVale\n\ngragas\n"`, 1)
+	var res struct {
+		Ok struct {
+			Entries []struct {
+				Key     string          `json:"key"`
+				On      bool            `json:"on"`
+				Options json.RawMessage `json:"options"`
+			} `json:"entries"`
+		} `json:"ok"`
+	}
+	if err := json.Unmarshal(answer(t, []byte(req)), &res); err != nil || len(res.Ok.Entries) == 0 {
+		t.Fatalf("no entries (%v)", err)
+	}
+	for _, e := range res.Ok.Entries {
+		want := ""
+		if e.On {
+			want = `{"vocabulary":{"accept":["Vale","gragas"]}}`
+		}
+		var got bytes.Buffer
+		if len(e.Options) > 0 {
+			if err := json.Compact(&got, e.Options); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got.String() != want {
+			t.Errorf("%s: options %q, want %q", e.Key, got.String(), want)
+		}
 	}
 }
