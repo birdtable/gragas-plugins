@@ -22,6 +22,9 @@ Installing this plugin does not make `gragas check` use it. check does not compa
 rules yet: when a rule binds go, it prints
 `go: no reader is held for this tool, so its rules were not checked`.
 
+In a later gragas, `gragas check` handles go vet like this: go vet takes no config file, so check compares nothing,
+says so, and counts go vet's rules as not checked.
+
 - `gragas plugin record --op findings` records a run of the tool.
 - The plugin has no preset. `gragas preset` refuses a rulebook whose rules bind go, since nothing writes one,
   unless the rulebook lists the tool under `hand_written_presets`, which it may only while no installed plugin serves
