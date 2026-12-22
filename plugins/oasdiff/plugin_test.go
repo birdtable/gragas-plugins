@@ -114,7 +114,6 @@ func cases() []kase {
 		{"23-preset", "preset", preset(entry("response-optional-property-removed", wire.SeverityError), entry("api-path-removed-without-deprecation", ""))},
 		{"24-preset", "preset", preset(entry("nope", wire.SeverityError))},
 		{"31-findings", "findings", found(baseDoc + "---\n" + head + "paths: {/a: {}}\n")},
-		{"32-preset", "preset", preset(entry("endpoint-added", wire.SeverityError), entry("endpoint-added", wire.SeverityWarning))},
 	}
 }
 
@@ -217,7 +216,6 @@ func TestAnswers(t *testing.T) {
 		"23-preset":   {`response-optional-property-removed err\n`, `api-path-removed-without-deprecation none\n`, `request-parameter-became-required none\n`},
 		"24-preset":   {`"refused"`},
 		"31-findings": {`"ran":false`, "revision"},
-		"32-preset":   {`endpoint-added err\n`},
 	} {
 		got := served(t, name)
 		for _, w := range want {
@@ -229,6 +227,21 @@ func TestAnswers(t *testing.T) {
 	// The change placed in the base has no line: a line of the placed copy is no line of the example.
 	if got := served(t, "17-findings"); strings.Count(got, `"line":`) != 1 {
 		t.Errorf("17-findings: %s holds a line for a change placed in the base", got)
+	}
+}
+
+// TestPresetTakesTheStricterOfOneRule holds a rule bound twice to its stricter severity, in either order. Risk: an
+// error written as a warning. It is no recorded case: a preset is read back one entry to a key.
+func TestPresetTakesTheStricterOfOneRule(t *testing.T) {
+	for _, order := range [][]wire.Severity{{wire.SeverityError, wire.SeverityWarning}, {wire.SeverityWarning, wire.SeverityError}} {
+		var entries []wire.PresetEntry
+		for _, sev := range order {
+			entries = append(entries, wire.PresetEntry{Key: "endpoint-added", Target: "api-spec", Severity: sev, Rules: []string{"r"}})
+		}
+		req := kase{op: "preset", body: wire.PresetRequest{ToolVersion: "1.45.0", Inputs: []wire.File{}, Entries: entries}}
+		if got := string(answer(t, envelope(t, req))); !strings.Contains(got, `endpoint-added err\n`) {
+			t.Errorf("%v: %.600s does not hold endpoint-added err", order, got)
+		}
 	}
 }
 
