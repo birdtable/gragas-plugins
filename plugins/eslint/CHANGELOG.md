@@ -4,6 +4,11 @@
 
 Since 3.2.0.
 
+**Added**
+
+- The preset registers one more plugin: `@eslint-react` (`@eslint-react/eslint-plugin` 5.28.8), and the install line
+  names it.
+
 **Changed**
 
 - The exit of a run is judged once, over all its files: other than 0 with no finding read, ESLint did not run. An

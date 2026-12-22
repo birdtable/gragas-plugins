@@ -170,7 +170,7 @@ other than 0 with no finding read from any file did not run.
 
 Only a package with a row in `plugins/installs.yaml` that the manifest's install line names. Today (3.2.1) that is
 `typescript-eslint` (the `@typescript-eslint` prefix) and the plugins of the prefixes `@eslint-community/eslint-comments`,
-`@tanstack/query`, `check-file`, `i18next`, `import-x`, `jsx-a11y-x`, `react`, `react-hooks`, `react-refresh`,
+`@eslint-react`, `@tanstack/query`, `check-file`, `i18next`, `import-x`, `jsx-a11y-x`, `react`, `react-hooks`, `react-refresh`,
 `react-you-might-not-need-an-effect`, `storybook`, `vitest` and `zod`. `@vitest/eslint-plugin` needs Node 22 or later. A rule
 of another plugin is refused, naming the rule, rather than written without its registration.
 
