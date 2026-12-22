@@ -20,8 +20,8 @@ const (
 // stderr.
 var recordRuns = map[string][]string{
 	"node-tools":   {"sh gate/record-stderr.sh tsc", "sh gate/record-stderr.sh dependency-cruiser"},
-	"record":       {recordRun, "sh gate/record-stderr.sh eslint"},
-	"record-macos": {recordRun, "sh gate/record-stderr.sh eslint"},
+	"record":       {recordRun, "sh gate/record-stderr.sh eslint", "sh gate/record-answers.sh"},
+	"record-macos": {recordRun, "sh gate/record-stderr.sh eslint", "sh gate/record-answers.sh"},
 }
 
 var readOnly = map[string]string{"contents": "read"}

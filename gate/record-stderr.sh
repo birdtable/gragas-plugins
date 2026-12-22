@@ -99,9 +99,9 @@ if [ "$(uname -s)" = Linux ]; then
   strace -f -s 4000 -e trace=execve,write,writev -o "$tmp/trace" env XDG_STATE_HOME="$state" "$bin/gragas" "$@" --apply
   rc=$?
   # The writes to stderr of every process that was started as node, gragas's own refusal aside.
-  awk -v log="$log" '
-    / execve\("[^"]*\/node"/ { node[$1] = 1; print > log; next }
-    node[$1] && /(write|writev)\(2,/ { print > log }
+  awk -v to="$log" '
+    / execve\("[^"]*\/node"/ { node[$1] = 1; print > to; next }
+    node[$1] && /(write|writev)\(2,/ { print > to }
   ' "$tmp/trace"
 else
   env XDG_STATE_HOME="$state" "$bin/gragas" "$@" --apply

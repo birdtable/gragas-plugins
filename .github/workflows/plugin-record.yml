@@ -56,6 +56,9 @@ jobs:
       - name: show what the tool wrote to stderr
         if: failure()
         run: sh gate/record-stderr.sh eslint
+      - name: show what was written
+        if: always()
+        run: sh gate/record-answers.sh
   # A trial on this branch alone, never landed: it answers whether a real node starts behind the
   # network block on macOS. Its failure does not make the run red.
   record-macos:
@@ -85,6 +88,9 @@ jobs:
       - name: show what the tool wrote to stderr
         if: failure()
         run: sh gate/record-stderr.sh eslint
+      - name: show what was written
+        if: always()
+        run: sh gate/record-answers.sh
   # A trial on this branch alone, never landed: tsc and dependency-cruiser are node tools too, so each
   # records once with a config behind the block. A job of its own: it neither delays nor reddens ESLint's.
   node-tools:
