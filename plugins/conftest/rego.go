@@ -38,6 +38,19 @@ func regoPackage(blanked string) string {
 	return ""
 }
 
+// withoutPackage is blanked text with the line regoPackage reads, its first that is not empty, turned to nothing. The
+// line ends stay.
+func withoutPackage(blanked string) string {
+	lines := strings.Split(blanked, "\n")
+	for i, line := range lines {
+		if strings.TrimSpace(strings.TrimPrefix(line, "\ufeff")) != "" {
+			lines[i] = ""
+			break
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
 // regoRules is the package of a policy file and its rules, in file order, and nothing of one blank cannot read.
 func regoRules(text string) (string, []rule) {
 	blanked, _, _ := blank(text)

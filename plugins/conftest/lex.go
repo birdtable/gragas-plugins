@@ -79,8 +79,7 @@ func wordLine(blanked string) int {
 
 // partLine is the first line of blanked text where one of parts stands as a whole name outside every bracket with no
 // dot before it, and that part, or 0. A rule's head stands there, and where one rule ends and the next begins cannot
-// be told without Rego's parser, so every such place counts. The name on the package line, the file's first code, is not
-// one.
+// be told without Rego's parser, so every such place counts. The caller takes the package clause out first.
 func partLine(blanked string, parts []string) (int, string) {
 	line, depth := 1, 0
 	for i := 0; i < len(blanked); i++ {
@@ -96,11 +95,8 @@ func partLine(blanked string, parts []string) (int, string) {
 			if word == "" {
 				continue
 			}
-			if depth == 0 && slices.Contains(parts, word) {
-				before := strings.TrimSpace(blanked[:i])
-				if before != "package" && !strings.HasSuffix(before, ".") {
-					return line, word
-				}
+			if depth == 0 && slices.Contains(parts, word) && !strings.HasSuffix(strings.TrimSpace(blanked[:i]), ".") {
+				return line, word
 			}
 			i += len(word) - 1
 		}
