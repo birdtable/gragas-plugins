@@ -208,7 +208,8 @@ func judge(p project, r result) error {
 }
 
 // check makes the project, adds and approves the bundle, and runs gragas check
-// in it, in a new home with no settings file.
+// in it, in a new home. Where a linter is needed, a settings file names a tools
+// file, and that names the linter in a folder outside the project.
 func check(t *testing.T, p project, bundleDir string) result {
 	t.Helper()
 	dir, home := owned(t), owned(t)
@@ -228,18 +229,16 @@ func check(t *testing.T, p project, bundleDir string) result {
 		write(t, filepath.Join(dir, filepath.FromSlash(name)), text)
 	}
 	run(t, dir, nil, "git", "init", "--quiet")
-	// A refusal comes before any tool is looked for, so only a read needs one.
-	if p.plugin == "golangci-lint" && p.want == read {
-		place(t, linter(t), filepath.Join(dir, ".tools", "bin"))
-	}
 	bin := gragas(t)
 	git, err := exec.LookPath("git")
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Without a settings file, which ends a hosted Windows run not ready, git is
-	// named by its variable.
 	env := append(freshHome(home), "GRAGAS_GIT="+git)
+	// A refusal comes before any tool is looked for, so only a read needs one.
+	if p.plugin == "golangci-lint" && p.want == read {
+		env = append(env, "GRAGAS_CONFIG="+named(t, bundleDir, linter(t)))
+	}
 
 	abs, err := filepath.Abs(bundleDir)
 	if err != nil {
@@ -472,19 +471,34 @@ func linter(t *testing.T) string {
 	return path
 }
 
-// place copies the program into dir under its own name.
-func place(t *testing.T, program, dir string) {
+// named copies the linter into a folder of its own and gives a settings file
+// whose tools file names it there, at the version the bundle's install line
+// builds. gragas runs no program that lies in the project.
+func named(t *testing.T, bundleDir, program string) string {
 	t.Helper()
+	wiring, _ := readManifest(t, bundleDir)["wiring"].(map[string]any)
+	argv, _ := wiring["install"].([]any)
+	if len(argv) == 0 {
+		t.Fatalf("the manifest in %s names no install line", bundleDir)
+	}
+	_, version, ok := strings.Cut(fmt.Sprint(argv[len(argv)-1]), "@v")
+	if !ok {
+		t.Fatalf("the install line in %s ends on no version: %v", bundleDir, argv)
+	}
 	data, err := os.ReadFile(program)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	dir := owned(t)
+	placed := filepath.Join(dir, filepath.Base(program))
+	if err := os.WriteFile(placed, data, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, filepath.Base(program)), data, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	tools := filepath.Join(dir, "tools.yaml")
+	write(t, tools, fmt.Sprintf("version: 1\ntools:\n  golangci-lint@%s: %q\n", version, placed))
+	settings := filepath.Join(dir, "settings.yaml")
+	write(t, settings, fmt.Sprintf("version: 1\ntools: %q\n", tools))
+	return settings
 }
 
 // freshHome is the environment with home as the home folder and nothing that
