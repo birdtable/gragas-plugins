@@ -28,6 +28,14 @@ export default [
     "files": [
       "**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"
     ],
+    "linterOptions": {
+      "reportUnusedDisableDirectives": "warn"
+    }
+  },
+  {
+    "files": [
+      "**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"
+    ],
     "rules": {
       "eqeqeq": [
         "warn"

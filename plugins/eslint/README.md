@@ -3,6 +3,45 @@
 The ESLint plugin. From 1.1.0 its preset is a flat config array, and the bare `{ rules }` object of earlier bundles is
 not written any more.
 
+## Setting ESLint up for gragas
+
+gragas does not start a program inside the project, since any commit could change it. So it needs an ESLint of its own:
+
+1. Install ESLint in a folder of your own outside the project, at a version in the plugin's range (3.0.0:
+   `>=10.13.0 <11.0.0`):
+
+   ```sh
+   mkdir ~/gragas-eslint
+   cd ~/gragas-eslint
+   npm install --save-exact eslint@10.16.0
+   ```
+
+2. Name its `node_modules/.bin/eslint` under `tool-paths` in gragas's settings file
+   (`~/.config/gragas/settings.yaml`). Both paths are absolute, and the project's is written with no link in it, as
+   `pwd -P` prints it.
+3. Set `sandbox: netblock` in the same file: an ESLint config is code, and gragas reads it only behind that block.
+
+```yaml
+version: 1
+sandbox: netblock
+tool-paths:
+  "/path/to/your-project":
+    "eslint@10.16.0": "/path/to/gragas-eslint/node_modules/.bin/eslint"
+```
+
+Your project's own `node_modules` stays as it is: your config's imports come from there.
+
+Two things stop it behind the block, and the refusal names each:
+
+- A package manager may write `.bin/eslint` as a shell script (pnpm does). Name the package's own script instead,
+  `node_modules/eslint/bin/eslint.js` in the folder you installed it in.
+- `node` has to be on `PATH` and be node's own program, not a version manager's script. Put node's own folder first.
+
+The block works on Linux on amd64 and arm64, with Landlock on and a kernel that has its signal fix: kernel.org's
+6.12.24, 6.13.12 and 6.14.3 or later in those series, and every release from 6.15. It works on macOS too. Reading an
+ESLint 10.16.0 config behind the block was recorded on both at gragas `beea769c`. On any other system, Windows
+included, gragas cannot read an ESLint config.
+
 ## The preset
 
 `eslint.config.js` (the path the manifest names) is a JS module whose default export is an array of config objects:

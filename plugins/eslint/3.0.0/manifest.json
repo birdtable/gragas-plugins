@@ -22,6 +22,9 @@
   "extends": true,
   "warning": true,
   "config_loads_code": true,
+  "code_configs": [
+    "package.json"
+  ],
   "preset": {
     "path": "eslint.config.js",
     "inputs": [],
