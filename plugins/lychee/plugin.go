@@ -79,7 +79,7 @@ func (Lychee) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		if err := plugin.RefuseUnsafePath(0, f); err != nil {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is not a plain relative path inside the project", f)
 		}
-		if f == "-" || strings.ContainsAny(f, "*?[{") || strings.Contains(f, "://") {
+		if f == "-" || strings.ContainsAny(f, "*?[{") {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "lychee would read the fixture %q as its input stream or a pattern, not as one file", f)
 		}
 		if strings.EqualFold(f, emptyName) || slices.ContainsFunc(s.files, func(n string) bool { return strings.EqualFold(n, f) }) {
