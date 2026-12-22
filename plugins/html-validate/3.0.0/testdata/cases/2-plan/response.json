@@ -1,0 +1,19 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "html-validate",
+        "argv": [
+          "--config",
+          "{scratch}/.htmlvalidate.json",
+          "--formatter",
+          "json",
+          "{scratch}/a.html"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "html-validate",
+        "argv": [
+          "--config",
+          "{scratch}/.htmlvalidate.json",
+          "--print-config",
+          "{scratch}/gragas-probe.html"
+        ],
+        "place": [
+          {
+            "path": "gragas-probe.html",
+            "data": {
+              "text": ""
+            }
+          }
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}
