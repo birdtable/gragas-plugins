@@ -53,6 +53,15 @@ func (e Eslint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	return resp, nil
 }
 
+// Entries is the declarative read of the printed rules, with the one setting the preset writes outside them.
+func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
+	resp, err := e.Plugin.Entries(req)
+	if err != nil {
+		return resp, err
+	}
+	return withDirectives(resp, req.Have)
+}
+
 // toolVersions is manifest.json's tool_versions: a request for a tool version outside it answers unsupported (check
 // C16). A test holds it to the adapter's and the manifest's.
 const toolVersions = ">=10.13.0 <11.0.0"

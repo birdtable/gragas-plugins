@@ -50,6 +50,9 @@ var registry = map[string]registered{
 // is what a project's eslint.config spreads, and the import of each plugin sits in this file, so under an isolated
 // linker the package resolves from the project's own node_modules and not from a hoisted root.
 func (e Eslint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
+	if err := refuseNoPlace(req.Entries); err != nil {
+		return wire.PresetResponse{}, err
+	}
 	resp, err := e.Plugin.Preset(req)
 	if err != nil {
 		return resp, err
@@ -102,6 +105,15 @@ func reshape(text string, entries []wire.PresetEntry) (string, error) {
 		return "", plugin.Bugf("preset: the declarative preset is not the object this plugin reshapes: %v", err)
 	}
 	groups := map[string][]string{} // the prefix ("" for core ESLint) to its rule keys
+	var settings []string
+	if written, ok := doc.Rules[directivesKey]; ok {
+		object, err := directivesObject(written)
+		if err != nil {
+			return "", err
+		}
+		settings = append(settings, object)
+		delete(doc.Rules, directivesKey)
+	}
 	for key := range doc.Rules {
 		prefix := ""
 		if i := strings.LastIndex(key, "/"); i >= 0 {
@@ -119,7 +131,8 @@ func reshape(text string, entries []wire.PresetEntry) (string, error) {
 	}
 	slices.Sort(prefixes) // core ("") first, then each plugin by prefix
 
-	var imports, objects []string
+	var imports []string
+	objects := settings
 	for _, p := range prefixes {
 		keys := groups[p]
 		slices.Sort(keys)

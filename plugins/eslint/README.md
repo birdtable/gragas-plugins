@@ -28,6 +28,19 @@ export default [
 The import is resolved from the project that holds the file, so it works under pnpm's isolated linker, with no hoisting:
 the package must be a dependency of the project itself. The manifest's install line names it at an exact version.
 
+## Settings, and keys with no place
+
+One key is a setting and not a rule: `linterOptions.reportUnusedDisableDirectives`. The preset writes it under
+`linterOptions`, in an object of its own, with the entry's severity, and a read of the printed config reports it. It
+takes no options. ESLint prints it in every config (`warn` unless the project says otherwise), so every read holds it.
+
+Any other key with a dot, and the name of a config object's member (`ignores`, `languageOptions`, `globals`,
+`allowDefaultProject` and the like), is refused by name. These name the project's own folders, so they stay in the
+project's `eslint.config.js`.
+
+A rule's options are written as they are, nested objects included. Options that are not an object (a list, a plain
+string) are refused.
+
 ## What a project writes
 
 The project's own `eslint.config.js` spreads the preset and adds its own objects after it:
