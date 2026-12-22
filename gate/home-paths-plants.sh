@@ -16,7 +16,7 @@ u=/Users
 b='\'
 bad=0
 
-g() { git -C "$repo" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c core.autocrlf=false "$@"; }
+g() { git -C "$repo" -c commit.gpgsign=false -c core.autocrlf=false "$@"; }
 commit() { g add -A && g commit -q --allow-empty -m "$1"; }
 fresh() {
 	repo="$base/$1"
