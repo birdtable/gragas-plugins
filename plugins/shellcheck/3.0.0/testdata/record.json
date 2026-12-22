@@ -1,0 +1,33 @@
+{
+  "tool": "shellcheck",
+  "version": "0.12.0",
+  "calls": [
+    {
+      "op": "entries",
+      "config": [
+        ".shellcheckrc"
+      ],
+      "case": 10
+    },
+    {
+      "op": "findings",
+      "config": [
+        ".shellcheckrc"
+      ],
+      "fixtures": [
+        "planted.sh"
+      ],
+      "case": 12
+    },
+    {
+      "op": "findings",
+      "config": [
+        ".shellcheckrc"
+      ],
+      "fixtures": [
+        "clean.sh"
+      ],
+      "case": 13
+    }
+  ]
+}
