@@ -9,7 +9,8 @@ its files by a glob, which takes these as signs where Conftest does not. A
 policy path or a namespace that holds a comma, a quote or a line break is refused too: Conftest splits a value there.
 A policy folder with exceptions is not read: Conftest takes a rule's failures out where an
 `exception` rule names it, so the rule may never fire. The plugin refuses the word `exception` in the code of a file of
-a namespace it reads or of a package above one (a comment or a string that holds it is read), a package named
+a namespace it reads (a comment or a string that holds it is read), in a file of a package above such a namespace a rule
+that reaches into the package below, however it is written, a package named
 `exception` below such a namespace, a package line it cannot read, a string that does not end and a template string.
 This is a limit of reading a policy without Rego's parser, not a promise that every other way to switch a rule off is
 found.

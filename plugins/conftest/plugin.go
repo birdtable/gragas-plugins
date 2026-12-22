@@ -170,6 +170,9 @@ func (Conftest) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		return wire.EntriesResponse{}, err
 	}
 	j := judged{all: s.allNamespaces, namespaces: s.namespaces}
+	if j.all {
+		j.namespaces = packagesIn(req.Have)
+	}
 	byKey := map[string]wire.Severity{}
 	for _, r := range req.Have {
 		if r.Kind != wire.KindRead {
@@ -202,6 +205,21 @@ func (Conftest) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	return wire.EntriesResponse{Entries: out}, nil
 }
 
+// packagesIn is the package of each policy file that was read. A file that cannot be read gives none, and readPolicy
+// refuses it.
+func packagesIn(have []wire.Result) []string {
+	var out []string
+	for _, r := range have {
+		for _, f := range r.Files {
+			if r.Kind == wire.KindRead && strings.HasSuffix(f.Path, ".rego") {
+				pkg, _ := regoRules(f.Data.Text())
+				out = append(out, pkg)
+			}
+		}
+	}
+	return out
+}
+
 // readPolicy is the package and the rules of the policy file at name. It refuses a file that keeps the plugin from
 // saying which rules fire: Conftest takes a rule's failures out where an exception rule of its namespace names it
 // (policy/engine.go), so a rule of a policy with exceptions may never fire. A test file is held to this too.
@@ -217,8 +235,11 @@ func readPolicy(name, text string, j judged) (string, []rule, error) {
 	case j.isException(pkg):
 		return "", nil, plugin.Refusedf("/have", "%s: its package %s holds exceptions, and a rule they name never fires", name, pkg)
 	}
-	if n := wordLine(blanked); n > 0 && j.canExcept(pkg) {
+	if n := wordLine(blanked); n > 0 && j.has(pkg) {
 		return "", nil, plugin.Refusedf("/have", "%s line %d: a policy with exceptions is not read, since a rule may never fire", name, n)
+	}
+	if n, part := headLine(blanked, j.below(pkg)); n > 0 {
+		return "", nil, plugin.Refusedf("/have", "%s line %d: a rule that reaches into the package below, %s.%s, is not read, since a rule there may never fire", name, n, pkg, part)
 	}
 	return pkg, heads(blanked), nil
 }

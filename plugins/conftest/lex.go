@@ -9,7 +9,10 @@ import (
 // The plugin reads a policy without Rego's parser. blank is what lets it match lines: what a comment or a string
 // holds is not code, so it is blanked, and every line end is kept, so a line has the number it has in the file.
 
-var exceptionRe = regexp.MustCompile(`\bexception\b`)
+var (
+	exceptionRe = regexp.MustCompile(`\bexception\b`)
+	nameRe      = regexp.MustCompile(`^\w+`)
+)
 
 // blank is text with each comment, and the inside of each "..." and `...` string, turned to spaces. why is "" when the
 // text was read to its end, and else says what stopped it, at line.
@@ -74,7 +77,40 @@ func wordLine(blanked string) int {
 	return 0
 }
 
-// judged is the namespaces whose rules are read, every one when all is set.
+// headLine is the first line of blanked text where a rule's head begins with one of parts, and that part, or 0. A head
+// begins outside every bracket, at the start of a line or after a ";" or a closing brace, with or without "default".
+func headLine(blanked string, parts []string) (int, string) {
+	line, depth, start := 1, 0, true
+	for i := 0; i < len(blanked); i++ {
+		switch c := blanked[i]; c {
+		case '\n':
+			line++
+			start = start || depth == 0
+		case ' ', '\t', '\r':
+		case ';':
+			start = depth == 0
+		case '{', '[', '(':
+			depth, start = depth+1, false
+		case '}', ']', ')':
+			depth--
+			start = depth == 0 && c == '}'
+		default:
+			word := nameRe.FindString(blanked[i:])
+			if word == "" {
+				start = false
+				continue
+			}
+			if start && slices.Contains(parts, word) {
+				return line, word
+			}
+			i, start = i+len(word)-1, start && word == "default"
+		}
+	}
+	return 0, ""
+}
+
+// judged is the namespaces whose rules are read, every one when all is set; namespaces then holds every package of
+// the policy.
 type judged struct {
 	all        bool
 	namespaces []string
@@ -82,10 +118,17 @@ type judged struct {
 
 func (j judged) has(pkg string) bool { return j.all || slices.Contains(j.namespaces, pkg) }
 
-// canExcept is whether a file of pkg can define an exception rule of a judged namespace: it is of one, or of a package
-// above one, from which a rule's head can reach into it.
-func (j judged) canExcept(pkg string) bool {
-	return j.has(pkg) || slices.ContainsFunc(j.namespaces, func(n string) bool { return strings.HasPrefix(n, pkg+".") })
+// below is the next part of the name of each namespace that lies under pkg. A rule of pkg whose head begins with one
+// reaches into the package below, where it can be that namespace's exception rule however its name is written.
+func (j judged) below(pkg string) []string {
+	var parts []string
+	for _, n := range j.namespaces {
+		if rest, ok := strings.CutPrefix(n, pkg+"."); ok {
+			part, _, _ := strings.Cut(rest, ".")
+			parts = append(parts, part)
+		}
+	}
+	return parts
 }
 
 // isException is whether pkg is the exception package of a judged namespace, or below it.

@@ -126,12 +126,20 @@ func TestAPolicyWithExceptionsIsNotRead(t *testing.T) {
 		files map[string]string
 		want  string
 	}{
-		"exception[rules]":    {files: map[string]string{"policy/a.rego": deny + "exception[rules] { rules := [\"root\"] }\n"}, want: "policy/a.rego line 3"},
-		"exception contains":  {files: map[string]string{"policy/a.rego": deny, "policy/b.rego": "package main\nexception contains rules if { rules := [\"root\"] }\n"}, want: "policy/b.rego line 2"},
-		"indented":            {files: map[string]string{"policy/a.rego": deny + "  exception[r] { r := [\"root\"] }\n"}, want: "line 3"},
-		"after a raw string":  {files: map[string]string{"policy/a.rego": "package main\nx := `a\nb`\nexception[r] { r := [x] }\n"}, want: "line 4"},
-		"a test file":         {files: map[string]string{"policy/a.rego": deny, "policy/a_test.rego": "package main\nexception[r] { r := [\"root\"] }\n"}, want: "policy/a_test.rego line 2"},
-		"a package above":     {toml: "namespace = \"a.b\"\n", files: map[string]string{"policy/a.rego": "package a\nb.exception[r] { r := [\"root\"] }\n"}, want: "line 2"},
+		"exception[rules]":   {files: map[string]string{"policy/a.rego": deny + "exception[rules] { rules := [\"root\"] }\n"}, want: "policy/a.rego line 3"},
+		"exception contains": {files: map[string]string{"policy/a.rego": deny, "policy/b.rego": "package main\nexception contains rules if { rules := [\"root\"] }\n"}, want: "policy/b.rego line 2"},
+		"indented":           {files: map[string]string{"policy/a.rego": deny + "  exception[r] { r := [\"root\"] }\n"}, want: "line 3"},
+		"after a raw string": {files: map[string]string{"policy/a.rego": "package main\nx := `a\nb`\nexception[r] { r := [x] }\n"}, want: "line 4"},
+		"a test file":        {files: map[string]string{"policy/a.rego": deny, "policy/a_test.rego": "package main\nexception[r] { r := [\"root\"] }\n"}, want: "policy/a_test.rego line 2"},
+		"a package above":    {toml: "namespace = \"a.b\"\n", files: map[string]string{"policy/a.rego": "package a\nb.exception[r] { r := [\"root\"] }\n"}, want: "line 2: a rule that reaches into the package below, a.b"},
+		"above, a string":    {toml: "namespace = \"a.b\"\n", files: map[string]string{"policy/a.rego": "package a\nb[\"exception\"][r] { r := [\"root\"] }\n"}, want: "line 2: a rule that reaches"},
+		"above, backticks":   {toml: "namespace = \"a.b\"\n", files: map[string]string{"policy/a.rego": "package a\nb[`exception`][r] { r := [\"root\"] }\n"}, want: "line 2: a rule that reaches"},
+		"above, a variable":  {toml: "namespace = \"a.b\"\n", files: map[string]string{"policy/a.rego": "package a\nb[k] contains r if { k := \"exception\"; r := [\"root\"] }\n"}, want: "line 2: a rule that reaches"},
+		"above, a deny":      {toml: "namespace = \"a.b\"\n", files: map[string]string{"policy/a.rego": "package a\nb.deny_x contains m if { m := 1 }\n"}, want: "line 2: a rule that reaches"},
+		"above, a default":   {toml: "namespace = \"a.b.c\"\n", files: map[string]string{"policy/a.rego": "package a\nx := 1\ndefault b.c = 1\n"}, want: "line 3: a rule that reaches"},
+		"above, on one line": {toml: "namespace = \"a.b\"\n", files: map[string]string{"policy/a.rego": "package a\nx { true } b.y { true }\n"}, want: "line 2: a rule that reaches"},
+		"above, all": {toml: "all-namespaces = true\n", files: map[string]string{"policy/a.rego": "package a\nb[\"exception\"][r] { r := [\"root\"] }\n",
+			"policy/b.rego": "package a.b\ndeny_root[msg] { msg := 1 }\n"}, want: "policy/a.rego line 2"},
 		"a package below":     {files: map[string]string{"policy/a.rego": "package main.exception\nx := 1\n"}, want: "main.exception"},
 		"two packages below":  {files: map[string]string{"policy/a.rego": "package main.exception.x\nx := 1\n"}, want: "main.exception.x"},
 		"all namespaces":      {toml: "all-namespaces = true\n", files: map[string]string{"policy/a.rego": "package k.exception\nx := 1\n"}, want: "k.exception"},
@@ -169,5 +177,16 @@ func TestWhatACommentOrAStringHoldsIsNotCode(t *testing.T) {
 				t.Errorf("entries %v, %v; want %v", keys, err, c.want)
 			}
 		})
+	}
+}
+
+// TestAPackageAboveThatStaysInItsOwnIsRead: the next part of a namespace's
+// name in a body or a value is no head, and the word in a rule of the package
+// above is not the namespace's exception.
+func TestAPackageAboveThatStaysInItsOwnIsRead(t *testing.T) {
+	above := "package a\nexception[r] { r := [\"x\"] }\nbb := 1\nhelper(x) = y {\n  b := x\n  y := b\n}\nz := {\n  b.c\n}\n"
+	keys, err := entriesOf(t, "namespace = \"a.b\"\n", map[string]string{"policy/a.rego": above, "policy/b.rego": "package a.b\ndeny_root[msg] { msg := 1 }\n"})
+	if err != nil || !slices.Equal(keys, []string{"a.b.deny_root"}) {
+		t.Errorf("entries %v, %v; want a.b.deny_root", keys, err)
 	}
 }
