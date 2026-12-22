@@ -189,6 +189,15 @@ func (Agnix) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 		}
 		return strings.Compare(a.Message, b.Message)
 	})
+	if exit == 1 && len(out) == 0 {
+		why := "agnix exited 1 and its report lists no diagnostic"
+		if run.Stderr != nil {
+			if line, _, _ := strings.Cut(strings.TrimSpace(run.Stderr.Text()), "\n"); line != "" {
+				why += ": " + scratch.Text(line, req.Scratch)
+			}
+		}
+		return notRun(why)
+	}
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
 }
 

@@ -232,14 +232,21 @@ func report(run *wire.Result, dir string) ([]finding, string) {
 	if (exit == 0 || (exit >= 10 && exit <= 14)) && run.Stdout != nil {
 		var rows []finding
 		if json.Unmarshal([]byte(run.Stdout.Text()), &rows) == nil && rows != nil {
+			if exit != 0 && len(rows) == 0 {
+				return nil, said(run, dir, fmt.Sprintf("zizmor exited %d and its report lists no finding", exit))
+			}
 			return rows, ""
 		}
 	}
-	why := fmt.Sprintf("zizmor exited %d and printed no report", exit)
+	return nil, said(run, dir, fmt.Sprintf("zizmor exited %d and printed no report", exit))
+}
+
+// said is why with the first line the run printed to stderr, if any.
+func said(run *wire.Result, dir, why string) string {
 	if run.Stderr != nil {
 		if line, _, _ := strings.Cut(strings.TrimSpace(run.Stderr.Text()), "\n"); line != "" {
 			why += ": " + scratch.Text(line, dir)
 		}
 	}
-	return nil, why
+	return why
 }

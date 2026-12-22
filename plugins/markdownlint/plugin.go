@@ -188,6 +188,15 @@ func (Markdownlint) Findings(req wire.FindingsRequest) (wire.FindingsResponse, e
 		}
 		return strings.Compare(a.Key, b.Key)
 	})
+	if exit == 1 && len(out) == 0 {
+		why := "markdownlint-cli2 exited 1 and its report lists no issue"
+		if run.Stderr != nil {
+			if line, _, _ := strings.Cut(strings.TrimSpace(run.Stderr.Text()), "\n"); line != "" {
+				why += ": " + scratch.Text(line, req.Scratch)
+			}
+		}
+		return notRun(why)
+	}
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
 }
 
