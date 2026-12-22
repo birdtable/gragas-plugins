@@ -105,6 +105,46 @@ var projects = []project{
 	{
 		name: "go-vet", plugin: "go-vet", want: noReader, met: "one", missed: "two",
 	},
+	{
+		name: "markdownlint", plugin: "markdownlint", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".markdownlint-cli2.jsonc": `{"config":{"MD013":false}}` + "\n"},
+	},
+	{
+		name: "cspell", plugin: "cspell", want: noReader, met: "one", missed: "two",
+		files: map[string]string{"cspell.json": `{"version":"0.2","language":"en"}` + "\n"},
+	},
+	{
+		name: "lychee", plugin: "lychee", want: noReader, met: "one", missed: "two",
+		files: map[string]string{"lychee.toml": "offline = true\n"},
+	},
+	{
+		name: "vale", plugin: "vale", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".vale.ini": "StylesPath = styles\n\n[*.md]\nBasedOnStyles = Vale\n"},
+	},
+	{
+		name: "agnix", plugin: "agnix", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".agnix.toml": "severity = \"Warning\"\n"},
+	},
+	{
+		name: "zizmor", plugin: "zizmor", want: noReader, met: "one", missed: "two",
+		files: map[string]string{"zizmor.yml": "rules: {}\n"},
+	},
+	{
+		name: "actionlint", plugin: "actionlint", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".github/actionlint.yaml": "self-hosted-runner:\n  labels: []\n"},
+	},
+	{
+		name: "osv-scanner", plugin: "osv-scanner", want: noReader, met: "one", missed: "two",
+		files: map[string]string{"osv-scanner.toml": "IgnoredVulns = []\n"},
+	},
+	{
+		name: "squawk", plugin: "squawk", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".squawk.toml": "excluded_rules = []\n"},
+	},
+	{
+		name: "syncpack", plugin: "syncpack", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".syncpackrc.json": `{"versionGroups":[]}` + "\n"},
+	},
 }
 
 // TestEveryPluginHasAProject: a plugin added to the tree without a project here

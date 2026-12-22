@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "syncpack cannot switch the status code IsBanned off",
+    "path": "/entries/0"
+  }
+}

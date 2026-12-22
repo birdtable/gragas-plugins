@@ -1,0 +1,18 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "syncpack",
+        "argv": [
+          "json",
+          "--no-ansi",
+          "--config",
+          "{scratch}/.syncpackrc.json"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

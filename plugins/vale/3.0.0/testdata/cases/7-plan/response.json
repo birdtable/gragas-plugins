@@ -1,0 +1,34 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "read",
+        "glob": "styles/.vale-config/*"
+      },
+      {
+        "kind": "read",
+        "glob": "styles/**/*.yml"
+      },
+      {
+        "kind": "read",
+        "glob": "styles/**/*.yaml"
+      },
+      {
+        "kind": "read",
+        "glob": "styles/config/vocabularies/**/*"
+      },
+      {
+        "kind": "run",
+        "program": "vale",
+        "argv": [
+          "--no-global",
+          "--config",
+          ".vale.ini",
+          "ls-config"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

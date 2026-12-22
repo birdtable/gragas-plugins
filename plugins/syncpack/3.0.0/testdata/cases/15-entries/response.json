@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "syncpack did not load the config: syncpack exited 1 and printed no report: ✗ Could not load config from cfg.json: Config property 'nope' is not recognised",
+    "path": "/have"
+  }
+}

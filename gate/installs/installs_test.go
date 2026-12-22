@@ -39,7 +39,8 @@ var peerWaived = map[string]string{
 	// TestTheEslintPeerWaiverHasNotEnded (peerwaiver_live_test.go, build tag live) reads the registry and is red from that release on.
 	"plugins/eslint/3.0.0/manifest.json": "eslint-plugin-react 7.37.5 declares no eslint 10 (its peer range stops at ^9.7) and has no later release; ends when one declares eslint 10",
 	"plugins/eslint/3.1.0/manifest.json": "eslint-plugin-react 7.37.5 declares no eslint 10 (its peer range stops at ^9.7) and has no later release; ends when one declares eslint 10",
-	"plugins/eslint/adapter.yaml":        "the adapter embedded in eslint 3.1.0, which installs what that bundle installs; ends with the manifest's",
+	"plugins/eslint/3.2.0/manifest.json": "eslint-plugin-react 7.37.5 declares no eslint 10 (its peer range stops at ^9.7) and has no later release; ends when one declares eslint 10",
+	"plugins/eslint/adapter.yaml":        "the adapter embedded in eslint 3.2.0, which installs what that bundle installs; ends with the manifest's",
 }
 
 var (
@@ -365,7 +366,7 @@ func clean() fstest.MapFS {
 		"plugins/eslint/1.0.3/manifest.json":        {Data: []byte("{\"wiring\": {\"install\": [\"npm\", \"install\", \"--save-dev\", \"--save-exact\", \"eslint@10.16.0\", \"@eslint/js@10.0.1\"]}}\n")},
 		"plugins/eslint/adapter.yaml":               {Data: []byte("preset:\n  wiring:\n    install:\n      - npm\n      - install\n      - --save-dev\n      - --save-exact\n      - eslint@10.16.0\n      - \"@eslint/js@10.0.1\"\n")},
 		"plugins/golangci-lint/1.0.3/manifest.json": {Data: []byte("{\"wiring\": {\"install\": [\"go\", \"install\", \"github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0\"]}}\n")},
-		"plugins/go-vet/3.0.0/manifest.json":        {Data: []byte("{\"wiring\": {\"install\": [\"go\", \"get\", \"-tool\", \"{source}@v{version}\"]}}\n")},
+		"plugins/go-vet/3.0.1/manifest.json":        {Data: []byte("{\"wiring\": {\"install\": [\"go\", \"get\", \"-tool\", \"{source}@v{version}\"]}}\n")},
 		"plugins/golangci-lint/adapter.yaml":        {Data: []byte("preset:\n  wiring:\n    install: [go, install, github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0]\n")},
 	}
 }
@@ -445,7 +446,7 @@ func TestOneBundleBesideABundleLessAdapterIsGreen(t *testing.T) {
 func TestEachPlantIsRefused(t *testing.T) {
 	bundle, adapter, table := "plugins/eslint/1.0.3/manifest.json", "plugins/eslint/adapter.yaml", "plugins/installs.yaml"
 	golang := "plugins/golangci-lint/1.0.3/manifest.json"
-	goVet := "plugins/go-vet/3.0.0/manifest.json"
+	goVet := "plugins/go-vet/3.0.1/manifest.json"
 	plants := []struct {
 		name string
 		tree func(t *testing.T) fstest.MapFS

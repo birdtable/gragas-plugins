@@ -1,0 +1,23 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "offline",
+        "message": "missing.md: File not found. Check if file exists and path is correct",
+        "path": "planted.md",
+        "line": 3,
+        "column": 1,
+        "severity": "error"
+      },
+      {
+        "key": "offline",
+        "message": "docs/clean.md#nope: Cannot find fragment",
+        "path": "planted.md",
+        "line": 4,
+        "column": 1,
+        "severity": "error"
+      }
+    ]
+  }
+}

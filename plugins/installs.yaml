@@ -129,6 +129,20 @@ packages:
     licence: ISC
     source: https://www.npmjs.com/package/eslint-plugin-i18next/v/6.1.5
   - plugin: eslint
+    package: eslint-plugin-react-refresh
+    version: 0.5.8
+    released: "2026-11-15"
+    clear: "2026-11-22"
+    licence: MIT
+    source: https://www.npmjs.com/package/eslint-plugin-react-refresh/v/0.5.8
+  - plugin: eslint
+    package: eslint-plugin-storybook
+    version: 11.0.6
+    released: "2026-12-15"
+    clear: "2026-12-22"
+    licence: MIT
+    source: https://www.npmjs.com/package/eslint-plugin-storybook/v/11.0.6
+  - plugin: eslint
     package: "@typescript-eslint/scope-manager"
     version: 8.74.0
     released: "2026-11-23"
@@ -149,3 +163,45 @@ packages:
     clear: "2026-04-23"
     licence: Apache-2.0
     source: https://www.npmjs.com/package/typescript/v/6.0.3
+  - plugin: squawk
+    package: squawk-cli
+    version: 2.75.0
+    released: "2026-12-07"
+    clear: "2026-12-14"
+    licence: Apache-2.0 OR MIT
+    source: https://www.npmjs.com/package/squawk-cli/v/2.75.0
+  - plugin: syncpack
+    package: syncpack
+    version: 15.5.0
+    released: "2026-12-06"
+    clear: "2026-12-13"
+    licence: MIT
+    source: https://www.npmjs.com/package/syncpack/v/15.5.0
+  - plugin: markdownlint
+    package: markdownlint-cli2
+    version: 0.24.0
+    released: "2026-10-21"
+    clear: "2026-10-28"
+    licence: MIT
+    source: https://www.npmjs.com/package/markdownlint-cli2/v/0.24.0
+  - plugin: markdownlint
+    package: markdownlint-cli2-formatter-json
+    version: 0.0.10
+    released: "2026-09-20"
+    clear: "2026-09-27"
+    licence: MIT
+    source: https://www.npmjs.com/package/markdownlint-cli2-formatter-json/v/0.0.10
+  - plugin: cspell
+    package: cspell
+    version: 10.4.0
+    released: "2026-10-14"
+    clear: "2026-10-21"
+    licence: MIT
+    source: https://www.npmjs.com/package/cspell/v/10.4.0
+  - plugin: cspell
+    package: "@cspell/cspell-json-reporter"
+    version: 10.4.0
+    released: "2026-10-14"
+    clear: "2026-10-21"
+    licence: MIT
+    source: https://www.npmjs.com/package/@cspell/cspell-json-reporter/v/10.4.0

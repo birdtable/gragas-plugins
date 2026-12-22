@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "a Vale rule's definition is its style's file, and the preset writes no value or options of House.Must",
+    "path": "/entries/0/value"
+  }
+}

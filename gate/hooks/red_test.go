@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -28,8 +29,9 @@ var pushMembers = []string{"secrets-push", "leak"}
 // formMembers are the members task forms runs, which left the push for the hosted-forms job.
 var formMembers = []string{"pins", "no-python", "gragas-state", "no-replace", "no-replace-plants", "go-work-exact", "secrets-plants", "leak-plants", "go-env", "env-plants", "tools-plants", "workflows", "gitleaks-pair", "gitleaks-pair-plants", "wasm-read-plants", "hatch-staged-plants"}
 
-// hostedMembers are the members that each have an entry of their own in test.yml's extra-checks.
-var hostedMembers = []string{"go-tests", "go-tests-alone", "hosted-forms", "release-plants", "plugins-first", "plugins-second", "plugins-plants", "plugins-pnpm", "ledger", "plugins-load-first", "plugins-load-second"}
+// hostedMembers are the members that each have an entry of their own in test.yml's extra-checks, beside the shards of
+// the plugins member, which shardTasks reads from the Taskfile.
+var hostedMembers = []string{"go-tests", "go-tests-alone", "hosted-forms", "release-plants", "plugins-plants", "plugins-pnpm", "ledger", "plugins-load-first", "plugins-load-second"}
 
 // The hook's routing lines, each written once and in this order: the tier starts red, each ref the
 // push names reads its remote name, and one that is not a branch under red/ makes the tier pre-push,
@@ -163,10 +165,29 @@ func tierProblems(taskfile string) []string {
 	return bad
 }
 
+// shardTask is a task of the Taskfile that runs a shard of the plugins member, and its name.
+var shardTask = regexp.MustCompile(`(?m)^  ([a-z-]+):\r?\n    desc: .*\r?\n    cmds:\r?\n      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=[0-9]+ `)
+
+// shardTasks are those tasks' names; a Taskfile it cannot read, or with none, gives a name no workflow holds.
+func shardTasks() []string {
+	b, err := os.ReadFile(filepath.Join(root, taskfileFile))
+	if err != nil {
+		return []string{err.Error()}
+	}
+	var out []string
+	for _, m := range shardTask.FindAllStringSubmatch(string(b), -1) {
+		out = append(out, m[1])
+	}
+	if len(out) == 0 {
+		return []string{"a shard of the plugins member"}
+	}
+	return out
+}
+
 // hostedProblems holds test.yml's text to an entry of extra-checks for every hosted member.
 func hostedProblems(workflow string) []string {
 	var bad []string
-	for _, m := range hostedMembers {
+	for _, m := range append(shardTasks(), hostedMembers...) {
 		if !strings.Contains(workflow, `{"task": "`+m+`", `) {
 			bad = append(bad, fmt.Sprintf("%s: extra-checks has no job for %s, so no run holds it", testWorkflow, m))
 		}
@@ -280,6 +301,7 @@ func TestEveryMemberOffThePushHasAHostedJob(t *testing.T) {
 		"no go tests":       {`{"task": "go-tests", `, `{"task": "go-test", `, "no job for go-tests,"},
 		"no form members":   {`{"task": "hosted-forms", `, `{"task": "forms", `, "no job for hosted-forms"},
 		"no release plants": {`{"task": "release-plants", `, `{"task": "release-plan", `, "no job for release-plants"},
+		"no third shard":    {`{"task": "plugins-third", `, `{"task": "plugins-3rd", `, "no job for plugins-third"},
 	})
 }
 

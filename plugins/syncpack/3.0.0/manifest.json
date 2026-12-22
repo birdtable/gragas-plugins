@@ -1,0 +1,111 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "syncpack",
+  "version": "3.0.0",
+  "tool": "syncpack",
+  "tool_versions": ">=15.3.3 <16.0.0",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "plan",
+    "entries",
+    "findings",
+    "preset",
+    "merge"
+  ],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": true,
+  "code_configs": [],
+  "preset": {
+    "path": "syncpackrc.json",
+    "inputs": [],
+    "mark": false,
+    "readback": {
+      "defaults": [
+        "CannotInferCatalogFile",
+        "DependsOnInvalidLocalPackage",
+        "DependsOnMissingCatalogDefinition",
+        "DependsOnMissingSnapTarget",
+        "DiffersToCatalog",
+        "DiffersToHighestOrLowestSemver",
+        "DiffersToHighestOrLowestSemverMinor",
+        "DiffersToLocal",
+        "DiffersToPin",
+        "DiffersToSnapTarget",
+        "InvalidLocalVersion",
+        "IsBanned",
+        "MatchConflictsWithHighestOrLowestSemver",
+        "MatchConflictsWithLocal",
+        "MatchConflictsWithSnapTarget",
+        "MismatchConflictsWithHighestOrLowestSemver",
+        "MismatchConflictsWithLocal",
+        "MismatchConflictsWithSnapTarget",
+        "MissingFromCatalog",
+        "MissingFromCatalogAndNonSemverMismatch",
+        "NonSemverMismatch",
+        "NotUsingCatalog",
+        "NotUsingCatalogAndCatalogUnknown",
+        "PinOverridesSemverRange",
+        "PinOverridesSemverRangeMismatch",
+        "RefuseToBanLocal",
+        "RefuseToCatalogLocal",
+        "RefuseToPinLocal",
+        "RefuseToSnapLocal",
+        "SameMinorHasMajorMismatch",
+        "SameMinorMismatch",
+        "SameMinorOverridesSemverRange",
+        "SameMinorOverridesSemverRangeMismatch",
+        "SameRangeMismatch",
+        "SemverRangeMismatch"
+      ]
+    }
+  },
+  "merge": {
+    "project": "project.json",
+    "file": "syncpackrc.json"
+  },
+  "place": [
+    "syncpackrc.json"
+  ],
+  "setting": {
+    "file": "syncpackrc.json",
+    "argv": [
+      "lint",
+      "--config",
+      "{file}"
+    ]
+  },
+  "wiring": {
+    "install": [
+      "npm",
+      "install",
+      "--save-dev",
+      "--save-exact",
+      "syncpack@15.5.0"
+    ]
+  },
+  "resolve_from": "node_modules",
+  "locate": {
+    "manifest": "package.json",
+    "name": "/name",
+    "version": "/version"
+  },
+  "programs": [
+    {
+      "id": "syncpack",
+      "versions": ">=15.3.3 <16.0.0",
+      "version_argv": [
+        "--version"
+      ],
+      "manifest": "node_modules/syncpack/package.json",
+      "script_at": "/bin/syncpack",
+      "interpreter": "node"
+    }
+  ],
+  "wasm": "sha256:53f33729f28eff5acedef7d128280d9a1f9a59da735c4e83873baa9a40ca3a27"
+}

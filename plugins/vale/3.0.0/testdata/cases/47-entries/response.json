@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "Vale.Repetition",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "Vale.Spelling",
+        "on": false
+      }
+    ]
+  }
+}

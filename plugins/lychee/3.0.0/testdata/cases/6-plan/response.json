@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "output is set, and it writes the report to a file, and the plugin reads it from the tool's output",
+    "path": "/config/0/data"
+  }
+}

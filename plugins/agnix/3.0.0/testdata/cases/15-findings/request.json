@@ -1,0 +1,37 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "findings",
+  "body": {
+    "tool_version": "0.62.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".agnix.toml",
+        "data": {
+          "text": "severity = \"Warning\"\n\n[rules]\ncursor = false\ndisabled_rules = [\"AS-004\"]\n\n[rules.severity]\n\"AS-020\" = \"Error\"\n"
+        }
+      }
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 0,
+        "stdout": {
+          "text": "{\n  \"version\": \"0.62.0\",\n  \"files_checked\": 2,\n  \"diagnostics\": [\n    {\n      \"level\": \"warning\",\n      \"rule\": \"XML-001\",\n      \"file\": \"planted/SKILL.md\",\n      \"line\": 10,\n      \"column\": 1,\n      \"message\": \"Unclosed XML tag '<other>'\",\n      \"suggestion\": \"Add closing tag '</other>'\",\n      \"category\": \"xml\",\n      \"rule_severity\": \"MEDIUM\"\n    }\n  ],\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 1,\n    \"info\": 0\n  }\n}\n"
+        },
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": []
+      }
+    ],
+    "fixtures": [
+      "planted/SKILL.md",
+      "clean/SKILL.md"
+    ]
+  }
+}

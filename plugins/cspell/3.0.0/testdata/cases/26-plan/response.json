@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "a dictionary names a web address, and the run reaches no network",
+    "path": "/config/0/data"
+  }
+}

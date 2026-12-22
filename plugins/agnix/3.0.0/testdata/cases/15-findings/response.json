@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "XML-001",
+        "message": "Unclosed XML tag '<other>'",
+        "path": "planted/SKILL.md",
+        "line": 10,
+        "column": 1,
+        "severity": "warning"
+      }
+    ]
+  }
+}

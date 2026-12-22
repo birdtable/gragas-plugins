@@ -1,0 +1,21 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "0.24.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".markdownlint.json",
+        "data": {
+          "text": "{\"extends\":\"../outside.json\"}"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}

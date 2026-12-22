@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "squawk exited 1 and printed no report that goes with it: Failed to find files for provided patterns",
+    "findings": []
+  }
+}

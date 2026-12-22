@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "cookie_jar is set, and it names a file lychee writes",
+    "path": "/config/0/data"
+  }
+}

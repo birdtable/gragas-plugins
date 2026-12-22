@@ -1,0 +1,27 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "0.24.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".markdownlint.jsonc",
+        "data": {
+          "text": "{ \"extends\": \"base.markdownlint-cli2.jsonc\" }\n"
+        }
+      },
+      {
+        "path": "base.markdownlint-cli2.jsonc",
+        "data": {
+          "text": "{ \"config\": { \"default\": false } }\n"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}
