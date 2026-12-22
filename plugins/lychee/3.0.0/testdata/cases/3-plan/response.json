@@ -1,0 +1,22 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "lychee",
+        "argv": [
+          "--format",
+          "json",
+          "--no-progress",
+          "--config",
+          "lychee.toml",
+          "--",
+          "planted.md",
+          "docs/clean.md"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

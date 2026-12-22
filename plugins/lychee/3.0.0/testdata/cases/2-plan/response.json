@@ -1,0 +1,21 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "lychee",
+        "argv": [
+          "--format",
+          "json",
+          "--no-progress",
+          "--config",
+          "lychee.toml",
+          "--",
+          "gragas-none-*.md"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

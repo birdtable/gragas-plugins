@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "preprocess is no setting the preset writes, which are accept, cache, exclude, exclude_path, exclude_private, include_fragments, include_mail, include_verbatim, max_cache_age, max_retries, scheme, timeout",
+    "path": "/entries/0/options"
+  }
+}
