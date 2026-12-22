@@ -4,8 +4,10 @@
 # book and writes the preset anew, the old file taken away first, and the real tool loads that file
 # untouched, reports a planted fault, and refuses a broken copy.
 #
-# It APPROVES the bundle it has just built, so it runs on a GitHub-hosted runner alone, which holds no
-# secret here and is thrown away after the job. It is never run on anyone's own machine.
+# It APPROVES every plugin of the book's lock, the touched ones it has just built and those the book pins
+# at book_sha, each by name, version and digest, printed. So it runs on a GitHub-hosted runner alone, which
+# holds no secret here and is thrown away after the job. It is never run on anyone's own machine
+# (gate/load-refusal-plants.sh goes red when it no longer refuses).
 # Env, from the Taskfile: GO_PIN, GRAGAS_PIN. .tools/bin/ast-grep is the pinned release, fetched by the task.
 set -eu
 if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
@@ -40,6 +42,7 @@ fetch() {
   git -C "$1" checkout -q --detach FETCH_HEAD
 }
 fetch "$w/src" https://github.com/birdtable/gragas "$GRAGAS_PIN"
+# The version given here and GRAGAS_PIN move together: the pinned commit has no tag of its own.
 env GOTOOLCHAIN="$GO_PIN" GOFLAGS=-mod=readonly GOWORK=off CGO_ENABLED=1 go -C "$w/src" build -trimpath -buildvcs=true \
   -ldflags "-X main.version=v0.2.0 -X main.commit=$GRAGAS_PIN" -o "$w/gragas" ./cmd/gragas
 fetch "$w/book" https://github.com/birdtable/rulebook "$book_sha"
@@ -58,6 +61,13 @@ for name in $names; do
     env GO_PIN="$GO_PIN" sh gate/build-wasm.sh "plugins/$name" "$bundle/plugin.wasm"
   fi
   (cd "$w/added" && "$gragas" plugin add "$bundle" --apply)
+  # A released version is the bytes its release states, or nothing here is approved.
+  released=$(awk -v tag="$name/v$version" '$1 == tag {print $4}' "$root/RELEASES")
+  stated=$(jq -r --arg name "$name" '.plugins[] | select(.name == $name) | .digest' "$w/added/plugins/lock.json")
+  if [ -n "$released" ] && [ "$released" != "$stated" ]; then
+    echo "::error::$name@$version: gragas states $stated, RELEASES holds $released" >&2
+    exit 1
+  fi
 done
 
 cd "$w/book"
