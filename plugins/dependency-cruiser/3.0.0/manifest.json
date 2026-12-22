@@ -18,6 +18,7 @@
   "delivery": "extend",
   "extends": true,
   "warning": true,
+  "config_loads_code": true,
   "preset": {
     "path": ".dependency-cruiser.json",
     "inputs": [],

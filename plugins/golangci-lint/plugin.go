@@ -194,6 +194,34 @@ func customLinters(f folded) string {
 	return "the config has a " + at + " that is not an empty mapping"
 }
 
+// runOnly is the reason a run is not given a config that a read accepts, "" for none: gocritic's ruleguard opens the
+// rule files the config names, and output.formats writes a file where the config says. A list or a scalar where a
+// mapping stands on the way to either is refused too, since the tool may still read it as one.
+func runOnly(f folded) string {
+	const ruleguard = "linters.settings.gocritic.settings.ruleguard"
+	for _, at := range []string{"linters.settings.gocritic", "linters.settings.gocritic.settings", "output", "output.formats"} {
+		if f[at] == otherLeaf {
+			return "the config has a " + at + " that is not a mapping"
+		}
+	}
+	if below := f.firstBelow(ruleguard); below != "" {
+		return "the config names ruleguard rules, which a run does not open (" + below + ")"
+	}
+	if f[ruleguard] == otherLeaf {
+		return "the config has a " + ruleguard + " that is not an empty mapping"
+	}
+	for _, name := range f.under("output.formats") {
+		at := "output.formats." + name
+		if f[at] == otherLeaf {
+			return "the config has a " + at + " that is not a mapping"
+		}
+		if f.has(at + ".path") {
+			return "the config says where a run writes a file (" + at + ".path)"
+		}
+	}
+	return ""
+}
+
 // Entries are one for each linter the tool prints, on or off, and one for each settings block of the file under
 // linters.settings, on, by its lower-case name. A linter and a settings block of one name are two entries, and the entries of a config with no run follow the same rule.
 func (p *plug) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {

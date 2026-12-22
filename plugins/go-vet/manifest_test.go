@@ -49,6 +49,14 @@ func TestNothingToPlaceNothingToExtend(t *testing.T) {
 	}
 }
 
+// TestTheConfigLoadsCode holds config_loads_code to true: the tools/go.mod the plugin hands to go names the module
+// that is built and run as the vet tool.
+func TestTheConfigLoadsCode(t *testing.T) {
+	if v := manifest(t)["config_loads_code"]; v != true {
+		t.Errorf("manifest.json config_loads_code is %v, want true", v)
+	}
+}
+
 // TestNoSuppressionComment holds that go vet has none: no waive in the manifest, so gragas waive prints no comment.
 func TestNoSuppressionComment(t *testing.T) {
 	m := manifest(t)
