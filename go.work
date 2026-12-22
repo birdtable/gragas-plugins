@@ -3,6 +3,7 @@ go 1.27.5
 use (
 	./gate/hooks
 	./gate/installs
+	./gate/record
 	./gate/taskfile
 	./gate/workflows
 	./plugins/ast-grep
