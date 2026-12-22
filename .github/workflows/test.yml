@@ -48,7 +48,7 @@ jobs:
     timeout-minutes: 5
     steps:
       # A commit of birdtable/ci's main: its own-ci refuses this action at a branch.
-      - uses: birdtable/ci/actions/verdict@3cd7d4de6010d354fd7f66ea5e2df14bec7444fb # main
+      - uses: birdtable/ci/actions/verdict@ec9ac08bdc23c9d88b211c0e217d1a7ad1c921bf # main
         with:
           needs: ${{ toJSON(needs) }}
           # True exactly where the call is meant to skip: a builder's pull request without ci:full and a draft drain. There a
