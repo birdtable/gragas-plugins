@@ -37,7 +37,7 @@ func TestEveryBundleIsInOneShard(t *testing.T) {
 			t.Errorf("gate/shard-times.txt: %q is no <name>/<version> <seconds>", line)
 		}
 	}
-	manifests, err := filepath.Glob(filepath.FromSlash("../../plugins/*/*/manifest.json"))
+	manifests, err := filepath.Glob(filepath.FromSlash("../../plugins/*/*/plugin.json"))
 	if err != nil || len(manifests) == 0 {
 		t.Fatalf("no bundle found: %v", err)
 	}

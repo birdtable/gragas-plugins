@@ -26,7 +26,7 @@ var noList = map[string]struct {
 
 // codeConfigsProblems names each contract 3 manifest of the tree that does not state code_configs as a list of names.
 func codeConfigsProblems(fsys fs.FS) (problems []string, held int) {
-	files, err := fs.Glob(fsys, "plugins/*/*/manifest.json")
+	files, err := fs.Glob(fsys, "plugins/*/*/plugin.json")
 	if err != nil {
 		return []string{err.Error()}, 0
 	}
@@ -120,13 +120,13 @@ func TestEveryManifestNamesTheConfigFilesItsToolRunsAsCode(t *testing.T) {
 		"older":  `{"contract": 2, "name": "other"}`,
 	}
 	for name, manifest := range red {
-		got, _ := codeConfigsProblems(fstest.MapFS{"plugins/p/1.0.0/manifest.json": {Data: []byte(manifest)}})
+		got, _ := codeConfigsProblems(fstest.MapFS{"plugins/p/1.0.0/plugin.json": {Data: []byte(manifest)}})
 		if len(got) != 1 {
 			t.Errorf("the plant %s: got %v, want one problem", name, got)
 		}
 	}
 	for name, manifest := range green {
-		got, _ := codeConfigsProblems(fstest.MapFS{"plugins/p/1.0.0/manifest.json": {Data: []byte(manifest)}})
+		got, _ := codeConfigsProblems(fstest.MapFS{"plugins/p/1.0.0/plugin.json": {Data: []byte(manifest)}})
 		if len(got) != 0 {
 			t.Errorf("the plant %s: got %v, want no problem", name, got)
 		}

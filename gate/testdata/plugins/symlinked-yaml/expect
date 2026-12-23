@@ -1,1 +1,1 @@
-plugins/fixture/0.0.1/manifest.json is a symlink: the plugins folder carries its files, not links to them
+plugins/fixture/0.0.1/plugin.json is a symlink: the plugins folder carries its files, not links to them

@@ -2,7 +2,7 @@
 // provides plan and entries on the SDK's Serve. It provides plan because the pinned gragas ends plugin test with exit 0
 // only when every check passed or is for an operation it lets a manifest leave out, and it asks C13 of a plan alone.
 // Its plan is one round of no step, and it refuses any config; its entries are always none. Both serve a tool version in
-// manifest.json's tool_versions (">=10.13.0 <11.0.0") and answer unsupported outside it (check C16).
+// plugin.json's tool_versions (">=10.13.0 <11.0.0") and answer unsupported outside it (check C16).
 package main
 
 import (

@@ -16,7 +16,7 @@ func buildFlags(manifest []byte, pkg, version string) ([]string, error) {
 		} `json:"wiring"`
 	}
 	if err := json.Unmarshal(manifest, &m); err != nil {
-		return nil, fmt.Errorf("manifest.json: %w", err)
+		return nil, fmt.Errorf("plugin.json: %w", err)
 	}
 	line := m.Wiring.Install
 	if len(line) == 0 {
@@ -24,13 +24,13 @@ func buildFlags(manifest []byte, pkg, version string) ([]string, error) {
 	}
 	at := pkg + "@v" + version
 	if len(line) < 3 || line[0] != "go" || line[1] != "install" || line[len(line)-1] != at {
-		return nil, fmt.Errorf("manifest.json's install line is not go install of %s", at)
+		return nil, fmt.Errorf("plugin.json's install line is not go install of %s", at)
 	}
 	flags := line[2 : len(line)-1]
 	allowed := []string{"-tags=gore2regex", "-ldflags=-X=" + pkg + "/version.Version=" + version}
 	for i, f := range flags {
 		if !slices.Contains(allowed, f) || slices.Contains(flags[:i], f) {
-			return nil, fmt.Errorf("manifest.json's install line holds %q: the record job takes %q, each once", f, allowed)
+			return nil, fmt.Errorf("plugin.json's install line holds %q: the record job takes %q, each once", f, allowed)
 		}
 	}
 	return flags, nil

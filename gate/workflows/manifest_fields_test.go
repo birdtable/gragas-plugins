@@ -16,7 +16,7 @@ import (
 // gragas reads that config at. An adapter.yaml has a field of the same name that means less: whether the tool loads
 // linters its config names, for the custom-linter check of a JSON or YAML config. Neither stands for the other.
 func manifestProblems(fsys fs.FS) (problems []string, held int) {
-	files, err := fs.Glob(fsys, "plugins/*/*/manifest.json")
+	files, err := fs.Glob(fsys, "plugins/*/*/plugin.json")
 	if err != nil {
 		return []string{err.Error()}, 0
 	}
@@ -62,10 +62,10 @@ func TestEveryManifestStatesWhetherItsConfigLoadsCode(t *testing.T) {
 	}
 
 	plant := fstest.MapFS{
-		"plugins/absent/1.0.0/manifest.json": {Data: []byte(`{"contract": 3}`)},
-		"plugins/text/1.0.0/manifest.json":   {Data: []byte(`{"contract": 3, "config_loads_code": "false"}`)},
-		"plugins/stated/1.0.0/manifest.json": {Data: []byte(`{"contract": 3, "config_loads_code": false}`)},
-		"plugins/older/1.0.0/manifest.json":  {Data: []byte(`{"contract": 2}`)},
+		"plugins/absent/1.0.0/plugin.json": {Data: []byte(`{"contract": 3}`)},
+		"plugins/text/1.0.0/plugin.json":   {Data: []byte(`{"contract": 3, "config_loads_code": "false"}`)},
+		"plugins/stated/1.0.0/plugin.json": {Data: []byte(`{"contract": 3, "config_loads_code": false}`)},
+		"plugins/older/1.0.0/plugin.json":  {Data: []byte(`{"contract": 2}`)},
 	}
 	problems, held = manifestProblems(plant)
 	if held != 3 || len(problems) != 2 || !strings.HasPrefix(problems[0], "plugins/absent/") || !strings.HasPrefix(problems[1], "plugins/text/") {

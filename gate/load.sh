@@ -60,7 +60,7 @@ git init -q "$w/added"
 # Each touched plugin's newest bundle, added to an empty folder first, so that gragas states its digest.
 for name in $names; do
   # A preset of another tool is not removed or checked, so each name is one of the four here.
-  version=$(for m in "plugins/$name"/*/manifest.json; do basename "$(dirname "$m")"; done | sort -V | tail -n 1)
+  version=$(for m in "plugins/$name"/*/plugin.json; do basename "$(dirname "$m")"; done | sort -V | tail -n 1)
   bundle="$w/bundle/$name/$version"
   mkdir -p "$w/bundle/$name"
   cp -R "plugins/$name/$version" "$bundle"
@@ -121,7 +121,7 @@ npm_install() {
   before=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
   # shellcheck disable=SC2046 # one word to a package
   npm install --prefix "$2" --save-exact --legacy-peer-deps --ignore-scripts --before="$before" --no-audit --no-fund \
-    --registry=https://registry.npmjs.org/ $(jq -r '[.. | .install? // empty | .[]] | .[] | select(test("[^-]@[0-9]"))' "$1/manifest.json")
+    --registry=https://registry.npmjs.org/ $(jq -r '[.. | .install? // empty | .[]] | .[] | select(test("[^-]@[0-9]"))' "$1/plugin.json")
 }
 fail() { echo "::error::$1"; return 1; }
 
