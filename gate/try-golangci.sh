@@ -117,6 +117,8 @@ for dir in moved edited; do
 	cd "$T/$dir" || exit 1
 	echo "######## 3, $dir: the project that holds golangci.json takes release $new"
 	if [ "$dir" = edited ]; then
+		# The edit counts only on a tracked file: the append would make one where there is none.
+		step git ls-files .gragas/presets/golangci-lint
 		echo >>.gragas/presets/golangci-lint/golangci.json
 		git commit -qam "a hand edit of the placed file"
 	fi
