@@ -18,7 +18,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "3.0.0"
+const bundle = "3.0.1"
 
 var update = flag.Bool("update", false, "write the testdata/cases that this package makes; a person reads the diff")
 
@@ -404,7 +404,7 @@ func readbackDefaults(t *testing.T) []string {
 			Readback struct{ Defaults []string }
 		}
 	}
-	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err == nil {
 		err = json.Unmarshal(data, &m)
 	}
@@ -418,7 +418,7 @@ func readbackDefaults(t *testing.T) []string {
 // and every ruleset name spectral looks for, each of which can load code. The wasm digest is that of the plugin.wasm
 // beside it.
 func TestManifest(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -451,7 +451,7 @@ func TestManifest(t *testing.T) {
 	}
 	sum := sha256.Sum256(wasm)
 	if want := "sha256:" + hex.EncodeToString(sum[:]); m["wasm"] != want {
-		t.Errorf("manifest.json carries %v, not %q: rebuild plugin.wasm and write its digest", m["wasm"], want)
+		t.Errorf("plugin.json carries %v, not %q: rebuild plugin.wasm and write its digest", m["wasm"], want)
 	}
 }
 
