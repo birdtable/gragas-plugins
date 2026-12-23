@@ -4,8 +4,11 @@ The Spectral plugin lints OpenAPI documents, for the `api-spec` target. It takes
 rules of `spectral:oas` its entries list (`rules.go`) are those of `@stoplight/spectral-rulesets` 1.23.1, and the three
 codes of Spectral's own those of `@stoplight/spectral-core` 1.24.1. The command line asks for both by a range, so the
 wiring installs all three at exact versions, and every round first runs Spectral with a ruleset of the plugin's that
-has it name the rules and functions it loaded. A name more or less than listed, or no `unrecognized-format` for a
-document of no known format, is "did not run".
+has it name the functions it loaded and each rule with its `recommended` and severity. A name more or less than
+listed, another default or severity, or no `unrecognized-format` for a
+document of no known format, is "did not run". The severity of `unrecognized-format` itself is not compared.
+A fragment of an OpenAPI document, one with no `openapi` or `swagger` field, is "did not run" under the preset.
+A ruleset named `gragas-spectral-guard.json` or `.mjs` is refused: the plugin places its own files there.
 
 It reads one ruleset, in YAML or JSON.
 Spectral reads a ruleset with its own parsers and drops their errors, so one they could read otherwise is refused: a

@@ -102,11 +102,11 @@ func (Spectral) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		return wire.EntriesResponse{}, err
 	}
 	guard, run := runs(req.Have)
+	if why := guarded(guard, req.Scratch); why != "" && (guard != nil || run != nil) {
+		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "%s", why)
+	}
 	if run == nil {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "no run of spectral with the ruleset in what was gathered")
-	}
-	if why := guarded(guard, req.Scratch); why != "" {
-		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "%s", why)
 	}
 	if _, why := report(run, req.Scratch); why != "" {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "spectral did not load the ruleset: %s", why)
@@ -156,14 +156,14 @@ func (Spectral) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 		return wire.FindingsResponse{}, err
 	}
 	guard, run := runs(req.Have)
-	if run == nil {
-		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
-	}
 	notRun := func(why string) (wire.FindingsResponse, error) {
 		return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
 	}
-	if why := guarded(guard, req.Scratch); why != "" {
+	if why := guarded(guard, req.Scratch); why != "" && (guard != nil || run != nil) {
 		return notRun(why)
+	}
+	if run == nil {
+		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
 	}
 	got, why := report(run, req.Scratch)
 	if why != "" {
@@ -198,16 +198,16 @@ func isPreset(config []wire.Config) bool {
 		len(doc.Extends) == 1 && slices.Equal(doc.Extends[0], []string{oas, "off"})
 }
 
-// runs are the last two runs among the results, in the plan's order: the guard's and the lint's. The lint is
-// nil when there is no run, the guard when there is only one.
+// runs are the plan's two runs among the results, by their step: the guard's and the lint's, each nil when it
+// was not handed over.
 func runs(have []wire.Result) (guard, lint *wire.Result) {
-	for i := len(have) - 1; i >= 0 && guard == nil; i-- {
+	for i := range have {
 		switch {
 		case have[i].Kind != wire.KindRun:
-		case lint == nil:
-			lint = &have[i]
-		default:
+		case have[i].Step == 0:
 			guard = &have[i]
+		case have[i].Step == 1:
+			lint = &have[i]
 		}
 	}
 	return guard, lint

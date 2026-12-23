@@ -103,6 +103,9 @@ func readConfig(config []wire.Config) (settings, error) {
 		case c.Data == nil:
 			return settings{}, plugin.Refusedf("/config/0/path", "%s came with no bytes (a file over 1 MiB), so the plugin cannot read it", c.Path)
 		}
+		if strings.EqualFold(c.Path, guardName) || strings.EqualFold(c.Path, guardDocName) {
+			return settings{}, plugin.Refusedf("/config/0/path", "%s is the name of a file the plugin places for itself: rename the config", c.Path)
+		}
 		if strings.ContainsAny(c.Path, "{}") {
 			return settings{}, plugin.Refusedf("/config/0/path", "%s holds a brace, which the run's argument cannot carry: rename the config", c.Path)
 		}

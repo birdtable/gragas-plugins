@@ -36,5 +36,5 @@
   },
   "place": ["spectral.yaml"],
   "setting": {"file": "spectral.yaml", "argv": ["--ruleset", "{file}"]},
-  "wasm": "sha256:0cd8a402274301ceabf20779dff57ac66d1c39de701d7fbb02f7aefbb6be605d"
+  "wasm": "sha256:3f8cdd778fa18100a0e29eea2016544a56f3d01afd47e74e80b63acb87e857d7"
 }

@@ -14,10 +14,10 @@ import (
 const unknown = `[{"code":"unrecognized-format","path":[],"message":"The provided document does not match any of the registered formats",` +
 	`"severity":1,"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},"source":"/scratch/clean.yaml"}]`
 
-// names is the guard's run: the names its rule reports, and, where unread, the code of a document of no
+// answered is the guard's run: what its rule reports, and, where unread, the code of a document of no
 // format.
-func names(rules, functions []string, unread bool) wire.Result {
-	names, _ := json.Marshal(map[string][]string{"rules": rules, "functions": functions})
+func answered(rules map[string][]any, functions []string, unread bool) wire.Result {
+	names, _ := json.Marshal(map[string]any{"rules": rules, "functions": functions})
 	out := []map[string]any{{"code": guardRule, "message": string(names), "severity": 2, "source": "/scratch/" + guardDocName}}
 	if unread {
 		out = append(out, map[string]any{"code": unrecognized, "message": "no format", "severity": 1, "source": "/scratch/" + guardDocName})
@@ -28,8 +28,26 @@ func names(rules, functions []string, unread bool) wire.Result {
 
 func listed() []string { return slices.Sorted(maps.Keys(oasRules)) }
 
+// table is the rules listed as the program reports them.
+func table() map[string][]any {
+	out := map[string][]any{}
+	for name, b := range oasRules {
+		out[name] = []any{b.recommended, b.severity}
+	}
+	return out
+}
+
+// changed is table with one rule set to v, or taken out when v is nil.
+func changed(name string, v []any) map[string][]any {
+	out := table()
+	if out[name] = v; v == nil {
+		delete(out, name)
+	}
+	return out
+}
+
 // asked is the guard's run of the program the rules are listed from.
-func asked() wire.Result { return names(listed(), append(slices.Clone(core), "default"), true) }
+func asked() wire.Result { return answered(table(), append(slices.Clone(core), "default"), true) }
 
 func findings(t *testing.T, config wire.Config, have ...wire.Result) string {
 	t.Helper()
@@ -47,18 +65,23 @@ func findings(t *testing.T, config wire.Config, have ...wire.Result) string {
 // TestGuard holds that a run is one only where the program itself names the rules listed and reports a
 // document of no format. Risk: a rule listed as on that the installed ruleset does not hold.
 func TestGuard(t *testing.T) {
-	clean := ran(0, "[]", "")
+	clean := second(ran(0, "[]", ""))
+	first := listed()[0]
+	b := oasRules[first]
 	for name, c := range map[string]struct {
 		have []wire.Result
 		want []string
 	}{
-		"the program listed":     {[]wire.Result{asked(), clean}, []string{`"ran":true`}},
-		"a rule less":            {[]wire.Result{names(listed()[1:], core, true), clean}, []string{`"ran":false`, "no rule " + listed()[0]}},
-		"a rule more":            {[]wire.Result{names(append(listed(), "oas9-new"), core, true), clean}, []string{`"ran":false`, "the rule oas9-new"}},
-		"a function less":        {[]wire.Result{names(listed(), core[1:], true), clean}, []string{`"ran":false`, "no function " + core[0]}},
-		"no code for unread":     {[]wire.Result{names(listed(), core, false), clean}, []string{`"ran":false`, "spectral-core reported no unrecognized-format"}},
-		"the guard did not load": {[]wire.Result{ran(2, "", "Error running Spectral!"), clean}, []string{`"ran":false`, "Error running Spectral"}},
-		"not asked":              {[]wire.Result{clean}, []string{`"ran":false`, "not asked"}},
+		"the program listed":      {[]wire.Result{asked(), clean}, []string{`"ran":true`}},
+		"a rule less":             {[]wire.Result{answered(changed(first, nil), core, true), clean}, []string{`"ran":false`, "no rule " + first}},
+		"a rule more":             {[]wire.Result{answered(changed("oas9-new", []any{true, 1}), core, true), clean}, []string{`"ran":false`, "the rule oas9-new"}},
+		"another default":         {[]wire.Result{answered(changed(first, []any{!b.recommended, b.severity}), core, true), clean}, []string{`"ran":false`, first + " has recommended"}},
+		"another severity":        {[]wire.Result{answered(changed(first, []any{b.recommended, b.severity + 1}), core, true), clean}, []string{`"ran":false`, first + " has the severity"}},
+		"a function less":         {[]wire.Result{answered(table(), core[1:], true), clean}, []string{`"ran":false`, "no function " + core[0], "spectral-functions"}},
+		"no code for unread":      {[]wire.Result{answered(table(), core, false), clean}, []string{`"ran":false`, "spectral-core reported no unrecognized-format"}},
+		"the guard did not load":  {[]wire.Result{ran(2, "", "Error running Spectral!"), clean}, []string{`"ran":false`, "Error running Spectral"}},
+		"the guard alone, failed": {[]wire.Result{ran(2, "", "Error running Spectral!")}, []string{`"ran":false`, "Error running Spectral"}},
+		"not asked":               {[]wire.Result{clean}, []string{`"ran":false`, "not asked"}},
 	} {
 		got := findings(t, conf("spectral.yaml", "extends: spectral:oas\n"), c.have...)
 		for _, w := range c.want {
@@ -67,9 +90,14 @@ func TestGuard(t *testing.T) {
 			}
 		}
 	}
-	_, err := Spectral{}.Entries(wire.EntriesRequest{Gathered: gathered(nil, names(listed()[1:], core, true), clean), Target: "api-spec"})
+	_, err := Spectral{}.Entries(wire.EntriesRequest{Gathered: gathered(nil, answered(changed(first, nil), core, true), clean), Target: "api-spec"})
 	if err == nil || !strings.Contains(err.Error(), "no rule "+listed()[0]) {
 		t.Errorf("entries: %v, want a refusal naming the rule", err)
+	}
+	for _, name := range []string{guardName, guardDocName} {
+		if _, err := readConfig([]wire.Config{conf(name, "{}")}); err == nil {
+			t.Errorf("config %s: taken at a path of the guard's", name)
+		}
 	}
 	for _, f := range []wire.For{wire.ForConfig, wire.ForRun} {
 		resp, err := Spectral{}.Plan(wire.PlanRequest{Gathered: gathered(nil), For: f, Target: "api-spec", Fixtures: []string{"a.yaml"}})
@@ -91,7 +119,7 @@ func TestGuard(t *testing.T) {
 // rule judged, passed.
 func TestUnreadDocument(t *testing.T) {
 	const preset = "# generated\n{\"extends\": [[\"spectral:oas\", \"off\"]], \"rules\": {\"mine\": {\"given\": \"$\", \"then\": {\"function\": \"truthy\"}}}}\n"
-	have := []wire.Result{asked(), ran(0, unknown, "")}
+	have := []wire.Result{asked(), second(ran(0, unknown, ""))}
 	for name, c := range map[string]struct {
 		text string
 		ran  bool

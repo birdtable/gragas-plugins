@@ -237,7 +237,7 @@ func TestAnswers(t *testing.T) {
 
 func entries(t *testing.T, config string) map[string]wire.Entry {
 	t.Helper()
-	resp, err := Spectral{}.Entries(wire.EntriesRequest{Gathered: gathered([]wire.Config{conf("spectral.yaml", config)}, asked(), ran(0, "[]", "")), Target: "api-spec"})
+	resp, err := Spectral{}.Entries(wire.EntriesRequest{Gathered: gathered([]wire.Config{conf("spectral.yaml", config)}, asked(), second(ran(0, "[]", ""))), Target: "api-spec"})
 	if err != nil {
 		t.Fatal(err)
 	}
