@@ -1,0 +1,51 @@
+# .github/workflows/plugin-build.yml: build one plugin's plugin.wasm on a build/<plugin> branch. main does not
+# hold this file and the branch never lands. It builds the module at this commit with gate/build-wasm.sh and the
+# pin of gate/pins.conf, and uploads the file with its sha256. It pushes nothing: the bundle's author commits the
+# file, and the full run still rebuilds it and compares byte for byte.
+name: plugin-build
+on:
+  push:
+    branches: ['build/*']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: name the plugin and its version
+        id: bundle
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^build/([a-z0-9]+(-[a-z0-9]+)*)$ ]] || { echo "::error::the branch is not build/<plugin>"; exit 1; }
+          plugin="${BASH_REMATCH[1]}"
+          [ -f "plugins/$plugin/go.mod" ] || { echo "::error::no module plugins/$plugin"; exit 1; }
+          changed="$(git diff --name-only HEAD^ HEAD)"
+          [ "$changed" = .github/workflows/plugin-build.yml ] || { echo "::error::this commit changes more than the workflow, so its parent is not the source"; exit 1; }
+          # The bundle being built is the module's highest version folder.
+          version="$(for m in "plugins/$plugin"/*/manifest.json; do basename "$(dirname "$m")"; done | sort -V | tail -n 1)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::plugins/$plugin has no version folder"; exit 1; }
+          echo "plugin=$plugin" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: build
+        env:
+          PLUGIN: ${{ steps.bundle.outputs.plugin }}
+          VERSION: ${{ steps.bundle.outputs.version }}
+        run: |
+          pin="$(sh gate/read-pins.sh GOTOOLCHAIN)"
+          mkdir "$RUNNER_TEMP/bundle"
+          GO_PIN="$pin" sh gate/build-wasm.sh "plugins/$PLUGIN" "$RUNNER_TEMP/bundle/plugin.wasm"
+          (cd "$RUNNER_TEMP/bundle" && sha256sum plugin.wasm | tee plugin.wasm.sha256)
+          echo "bundle: plugins/$PLUGIN/$VERSION"
+          echo "source commit: $(git rev-parse HEAD^)"
+          echo "module tree: $(git rev-parse "HEAD:plugins/$PLUGIN")"
+          echo "go: $(GOTOOLCHAIN="$pin" go version)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle-${{ steps.bundle.outputs.plugin }}-${{ steps.bundle.outputs.version }}
+          path: ${{ runner.temp }}/bundle/
+          if-no-files-found: error
+          retention-days: 7
