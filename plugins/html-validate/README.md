@@ -24,8 +24,10 @@ A file html-validate cannot parse (`parser-error`) ends the run as not run, nami
 shows them in its options, as `configElements` and `configAria`. `preset` does not write them, and says so in a note.
 `entries` and `findings` refuse elements from a file or package, `plugins`, `transform` and a top key it does not know.
 A check of a project's config prints it first and takes the printed config, so what it extends is held to the same.
-A JavaScript config of the project that holds a function or a regular expression cannot be printed whole, and the run
-is refused naming the member. What a config it extends holds beyond JSON is not in the print, and is not named.
+The project's config, and each one it extends by a path or a package, is loaded and walked first. One that holds a
+function or a regular expression cannot be printed whole, and the run is refused naming the member. So is a run where
+an `extends` name does not load as a config of its own, a name a plugin defines among them. No recording has shown yet
+that a package resolves in the run.
 
 ## What a config can write or leave out
 
