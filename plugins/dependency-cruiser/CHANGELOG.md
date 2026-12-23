@@ -1,11 +1,16 @@
 # Changelog of the dependency-cruiser plugin
 
-## 3.1.0
+## 3.1.1
 
 Update from 3.0.1.
 
+**Changed**
+
 - A rule's example may be a folder of modules, `good/` or `bad/`: one run cruises its files together, and a finding is
   on the file it names. The manifest says `pair_trees` and needs `pair-trees`, so gragas 0.3.0 or later is needed.
+- A rule's comment or name, or a comment in a JavaScript config, that holds `babelConfig`, `builtInModules` or
+  `extraExtensionsToScan` no longer has the config refused. A key that is set is refused as before.
+- A run ends as not run where the report names extensions to scan.
 
 ## 3.0.1
 

@@ -143,3 +143,61 @@ func TestWordExtends(t *testing.T) {
 		t.Errorf("no print of the file: %v %+v", err, got)
 	}
 }
+
+// TestWordExtendsAlone: in a JavaScript config the word counts where it can be the key, not in a comment or a plain
+// text. A config that names no package runs over more files than can be printed one by one; one that does not, or that
+// cannot be told apart, is not run.
+func TestWordExtendsAlone(t *testing.T) {
+	var many []string
+	for i := range mostPrints + 1 {
+		many = append(many, fmt.Sprintf("%d.css", i))
+	}
+	planned := func(text string) wire.PlanResponse {
+		config := conf("stylelint.config.mjs", text)
+		got, err := Stylelint{}.Plan(wire.PlanRequest{Gathered: gathered(config, ran(0, `{"rules":{}}`, "", "")), For: wire.ForRun, Target: "source", Fixtures: many, Round: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	found := func(text string) wire.FindingsResponse {
+		config := conf("stylelint.config.mjs", text)
+		got, err := Stylelint{}.Findings(wire.FindingsRequest{Gathered: gathered(config, ran(0, `{"rules":{}}`, "", ""), ran(0, "", control, "")), Fixtures: many})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	for name, text := range map[string]string{
+		"a line comment":  "// nothing extends this\nexport default { rules: {} };\n",
+		"a block comment": "/* it's a base that\n   nothing extends */\nexport default { rules: {} };\n",
+		"a text":          "export default { rules: {}, note: \"nothing extends this\" };\n",
+		"another quote":   "export default { rules: {}, note: 'say \"extends\"' };\n",
+	} {
+		if got := planned(text); !got.Final || len(got.Steps) != 1 {
+			t.Errorf("%s: no run over %d files: %+v", name, len(many), got)
+		}
+	}
+	for name, text := range map[string]string{
+		"a bare key":             "export default { extends: \"shared\" };\n",
+		"in a text of JSON":      "export default JSON.parse('{\"extends\": \"shared\"}');\n",
+		"after an HTML comment":  "export default {\n<!-- /*\n  extends: \"shared\",\n<!-- */\n};\n",
+		"a quoted key":           "export default { \"extends\": \"shared\" };\n",
+		"a single quoted key":    "export default { 'extends': 'shared' };\n",
+		"a computed key":         "export default { [`extends`]: \"shared\" };\n",
+		"beside a comment":       "// nothing extends this\nexport default { extends: \"shared\" };\n",
+		"after a comment's mark": "export default { a: \"//\", extends: \"shared\" };\n",
+		"after an opening mark":  "export default { a: \"/*\", extends: \"shared\", b: \"*/\" };\n",
+		"a shorthand":            "const extends = [];\nexport default { extends };\n",
+		"a member set later":     "const c = {};\nc.extends = \"shared\";\nexport default c;\n",
+		"after a pattern":        "// nothing extends this\nexport default { rules: { \"selector-class-pattern\": /'/ } };\n",
+		"in a built text":        "export default { note: `${1} extends` };\n",
+		"after two dollar signs": "export default { note: `$${1} extends` };\n",
+		"a text left open":       "// nothing extends this\nexport default { note: 'open\n };\n",
+		"a comment left open":    "export default {};\n/* nothing extends this",
+	} {
+		if got := found(text); got.Ran || !strings.Contains(got.Why, "16") {
+			t.Errorf("%s: ran %v, %q", name, got.Ran, got.Why)
+		}
+	}
+}

@@ -9,11 +9,11 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// The mode the preset writes (adapter.yaml): the tool reads a path of the placed file from the module's root, not from
-// the file's own folder below .gragas/.
+// The mode the preset writes: the tool reads a path of the placed file, and writes a finding's path, from the folder it
+// runs in, which is the project root, not from the file's own folder below .gragas/ or from a module's folder.
 const (
 	pathModeKey = "run.relative-path-mode"
-	pathMode    = "gomod"
+	pathMode    = "wd"
 )
 
 // movesPaths is whether the config under n holds pathModeKey with another value than pathMode, under any spelling the

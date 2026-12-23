@@ -1,5 +1,16 @@
 # Changelog of the golangci-lint plugin
 
+## 4.1.0
+
+Since 4.0.0.
+
+**Changed**
+
+- The placed file sets `run.relative-path-mode` to `wd`: a path in it, and a finding's path, is read from the project
+  root. The preset, the merge and a run refuse another mode, `gomod` too: take the key out. To update from 4.0.0, write
+  a path for a module below the root with the module's folder.
+- A run with a finding at a path outside the project is "did not run".
+
 ## 4.0.0
 
 Since 3.1.0. A major version: it refuses a rulebook that has no `presets/golangci-lint/settings.json`.

@@ -3,7 +3,7 @@
   "needs": ["pair-trees"],
   "kind": "tool",
   "name": "dependency-cruiser",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "tool": "dependency-cruiser",
   "tool_versions": ">=18.7.2 <19.0.0",
   "targets": [
@@ -58,5 +58,5 @@
       "interpreter": "node"
     }
   ],
-  "wasm": "sha256:0b99f9aa0ac8ee4327f2116f6eaa9102394c030e93a63667e9f15962f251e7d9"
+  "wasm": "sha256:636f6021e8ca2048d9d67ff49b197f789e6208ed4fa2df76bb7badf6c123673f"
 }

@@ -40,7 +40,7 @@ func (p *plug) Merge(r wire.MergeRequest) (wire.MergeResponse, error) {
 		return wire.MergeResponse{}, plugin.Refusedf("/project/0", "%v", err)
 	}
 	if movesPaths(theirs, "") {
-		return wire.MergeResponse{}, plugin.Refusedf("/project/0", "%s is %s in the rulebook's file, so a path is read from the module's root: the project's file cannot say otherwise", pathModeKey, pathMode)
+		return wire.MergeResponse{}, plugin.Refusedf("/project/0", "%s is %s in the rulebook's file, so a path is read from the project root: the project's file cannot say otherwise", pathModeKey, pathMode)
 	}
 	at := slices.IndexFunc(r.Preset, func(f wire.File) bool { return f.Path == mergeFile })
 	to := slices.IndexFunc(resp.Files, func(f wire.PresetFile) bool { return f.Path == mergeFile })

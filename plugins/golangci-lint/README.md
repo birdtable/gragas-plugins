@@ -8,8 +8,10 @@ From v0.2.0 gragas reads `project.json`: it hands the file to the plugin's merge
 rulebook's settings with the project's joined to them. A file that the merge refuses is not joined, and the refusal says
 why.
 
-The placed file sets `run.relative-path-mode` to `gomod`, so a path in it is read from the module's root and not from the
-file's own folder below `.gragas/`. A `project.json` that sets another mode is refused.
+The placed file sets `run.relative-path-mode` to `wd`, so a path in it, and a finding's path, is read from the project
+root, where the tool runs, and not from the file's own folder below `.gragas/`. A `project.json` that sets another mode
+is refused. In a `go.work` project, write a path with the module's folder. A project with no `go.mod` or `go.work` at
+its root is "did not run".
 
 It also sets `issues.max-issues-per-linter` and `max-same-issues` to 0 and `uniq-by-line` to false, so a run of the
 placed file shows every finding.
@@ -35,7 +37,7 @@ Turn a rule off by gragas's exemption or rung. The engine sends `project.json` t
 manifest's `merge.file`, `golangci.json`; the merge refuses a project file at any other path (`merge.go`).
 Its standard rule set is `standard.yaml`, folded into the project's entries by `fold.go`. The manifest's answer is
 held by `answers_test.go`, its cases by `cases_test.go`, and the merge by `merge_test.go`, `lists_test.go` and the
-goldens of `4.0.0/testdata/golden`.
+goldens of `4.1.0/testdata/golden`.
 
 ## The rulebook's settings.json
 
@@ -104,7 +106,7 @@ A config that names a custom linter is refused, in a read and in a run (`plugin.
 
 A run and the preset refuse these keys, which would leave findings out with no word of it (`hides.go`): `issues.new`
 other than false, a `new-from-*` that is not empty, `run.tests` other than true, `linters.fast-only` other than false,
-an `output.path-prefix`, a `run.relative-path-mode` other than `gomod`, and a `run.go` under 1.22 or that is no Go
+an `output.path-prefix`, a `run.relative-path-mode` other than `wd`, and a `run.go` under 1.22 or that is no Go
 version (without it the tool reads `go.mod`). Take the key out. For a finding in old code or in a test, use an
 exemption in gragas.
 
@@ -126,9 +128,10 @@ A file with `//go:build go1.22` is such a file, though most Go versions build it
 holds one
 `ran` for all the runs. It is false where a named file is not `.go`, where a run failed (the answer then says the tool's
 own error text), and where a folder has `typecheck` findings alone, since the tool runs no other linter over code it
-cannot type-check. A run over the whole project names no file and is one run.
+cannot type-check. A run over the whole project names no file and is one run. A run with a finding at a path outside the
+project is "did not run" too.
 
 ## Not yet tested at the pinned gragas
 
-`gragas plugin test` has not been run on the 4.0.0 bundle at the gragas commit that `gate/pins.conf` names. The first run is
+`gragas plugin test` has not been run on the 4.1.0 bundle at the gragas commit that `gate/pins.conf` names. The first run is
 CI's plugins job; take this section out once it has passed.

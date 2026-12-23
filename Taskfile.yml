@@ -465,6 +465,12 @@ tasks:
       - cmd: env -u PLUGINS_RED PLUGINS_SHARD=18 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
         timeout: 20m
 
+  plugins-nineteenth:
+    desc: Shard 19 of the plugins member's bundles, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=19 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
   # The plugins member with the red switch (PLUGINS_RED=1): a bundle with no RELEASES line that has no case or no
   # recording yet is accepted, so it can reach origin. No tier runs it now (the push tier leaves the plugins member to CI),
   # and no workflow does; it is kept for a hand run on a red/ branch. No workflow writes the cases there (red-bundle.yml is gone); a person adds them.

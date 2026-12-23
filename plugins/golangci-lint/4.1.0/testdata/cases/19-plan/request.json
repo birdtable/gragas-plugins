@@ -1,0 +1,25 @@
+{
+  "body": {
+    "config": [
+      {
+        "path": "golangci.json",
+        "data": {
+          "text": "{\"version\": \"2\"}\n"
+        }
+      }
+    ],
+    "fixtures": [
+      "a/bad.go",
+      "b/bad.go",
+      "a/helper.go"
+    ],
+    "for": "run",
+    "have": [],
+    "round": 0,
+    "target": "source",
+    "tool_version": "2.15.0"
+  },
+  "contract": 3,
+  "features": [],
+  "op": "plan"
+}

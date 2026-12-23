@@ -1,0 +1,1 @@
+{"linters":{"enable":["errcheck"],"disable":["gocritic"]},"severity":{"rules":[]}}
