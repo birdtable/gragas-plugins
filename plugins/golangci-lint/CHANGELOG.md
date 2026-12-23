@@ -2,7 +2,10 @@
 
 ## 5.0.0
 
-Since 4.1.0. A major version: the placed file has a new name.
+Since 4.1.0. A major version: the placed file has a new name. It needs a rulebook release that ships `golangci.yml`: on
+rulebook 2.0.0 its preset is not placed, so use 3.1.0 there, the version that release pins. It has the fault too that
+5.0.0 mends, through `project.json`. Don't use 4.0.0 or 4.1.0: no rulebook release pins them, and in them the
+rulebook's `settings.json` is read that way too.
 
 **Fixed**
 
@@ -19,10 +22,11 @@ Since 4.1.0. A major version: the placed file has a new name.
 
 **What a project changes by hand**
 
-- Every place that names `golangci.json` itself: a CI line, a hook, an editor's setting. gragas writes its own setting
-  anew.
-- A `golangci.json` that you changed by hand is refused by name on the update, and nothing is planned. Move what you
-  changed into `project.json`, delete the file, and run the update again.
+- Every place that names `golangci.json` itself, such as a `--config` in a CI line or a hook, or an editor's setting,
+  has to name `golangci.yml`: golangci-lint finds neither file by itself. gragas writes its own setting anew.
+- `gragas upgrade` takes away a `golangci.json` that nobody changed, and places `golangci.yml`.
+- A `golangci.json` that you changed by hand is refused by name on the upgrade, and nothing is planned. Move what you
+  changed into `project.json`, move the file away or delete it, and run the upgrade again.
 - If you ran 4.0.0's or 4.1.0's file by hand, run `golangci-lint cache clean` once. Without it the tool can report
   nothing where there is something: its cache takes the old reading and the new one for the same settings.
 
