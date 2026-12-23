@@ -471,6 +471,42 @@ tasks:
       - cmd: env -u PLUGINS_RED PLUGINS_SHARD=19 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
         timeout: 20m
 
+  plugins-twentieth:
+    desc: Shard 20 of the plugins member's bundles, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=20 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
+  plugins-twenty-first:
+    desc: Shard 21 of the plugins member's bundles, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=21 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
+  plugins-twenty-second:
+    desc: Shard 22 of the plugins member's bundles, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=22 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
+  plugins-twenty-third:
+    desc: Shard 23 of the plugins member's bundles, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=23 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
+  plugins-twenty-fourth:
+    desc: Shard 24 of the plugins member's bundles, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=24 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
+  plugins-twenty-fifth:
+    desc: Shard 25 of the plugins member's bundles, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=25 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
   # The plugins member with the red switch (PLUGINS_RED=1): a bundle with no RELEASES line that has no case or no
   # recording yet is accepted, so it can reach origin. No tier runs it now (the push tier leaves the plugins member to CI),
   # and no workflow does; it is kept for a hand run on a red/ branch. No workflow writes the cases there (red-bundle.yml is gone); a person adds them.

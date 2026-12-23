@@ -43,8 +43,9 @@ func (Zizmor) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		name = placedName
 		run.Place = append(run.Place, wire.File{Path: placedName, Data: wire.Bytes{Data: []byte(placed)}})
 	}
-	// Without --strict-collection zizmor only warns on a file it cannot parse, and that file reads as clean.
-	run.Argv = []string{"--offline", "--no-progress", "--strict-collection", "--format=json", "--config", "{scratch}/" + name}
+	// Without --strict-collection zizmor only warns on a file it cannot parse, and that file reads as clean. The
+	// pedantic persona is for the findings of shown's audits, which zizmor's default persona leaves out.
+	run.Argv = []string{"--offline", "--no-progress", "--strict-collection", "--persona=pedantic", "--format=json", "--config", "{scratch}/" + name}
 	if req.For == wire.ForConfig {
 		run.Place = append(run.Place, wire.File{Path: probeName, Data: wire.Bytes{Data: []byte(probe)}})
 		run.Argv = append(run.Argv, "{scratch}/"+probeName)
@@ -120,6 +121,7 @@ type finding struct {
 	Ignored        bool   `json:"ignored"`
 	Determinations struct {
 		Severity string `json:"severity"`
+		Persona  string `json:"persona"`
 	} `json:"determinations"`
 	Locations []struct {
 		Symbolic struct {
@@ -142,7 +144,14 @@ type finding struct {
 	} `json:"locations"`
 }
 
-// Findings reads the run's report: each finding not ignored, at its primary location (zizmor counts from 0). A path
+// shown says whether a finding is one the run reports: every finding of zizmor's default persona, and of the
+// pedantic persona those of excessive-permissions alone, which ranks a wide permissions block of a workflow with one
+// job, or of one only called, below its default.
+func shown(row finding) bool {
+	return row.Determinations.Persona != "Pedantic" || row.Ident == "excessive-permissions"
+}
+
+// Findings reads the run's report: each finding shown and not ignored, at its primary location (zizmor counts from 0). A path
 // that is not a fixture means the run did not audit what the plan placed, so it did not run.
 func (Zizmor) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	_, f, err := readConfig(req.Config)
@@ -159,7 +168,7 @@ func (Zizmor) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) 
 	}
 	out := []wire.Finding{}
 	for _, row := range rows {
-		if row.Ignored {
+		if row.Ignored || !shown(row) {
 			continue
 		}
 		primary := -1

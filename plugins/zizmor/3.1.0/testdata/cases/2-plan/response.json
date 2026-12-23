@@ -8,6 +8,7 @@
           "--offline",
           "--no-progress",
           "--strict-collection",
+          "--persona=pedantic",
           "--format=json",
           "--config",
           "{scratch}/zizmor.yml",
