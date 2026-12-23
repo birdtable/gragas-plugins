@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "this plugin does not read .htmlvalidate.yaml as html-validate's config",
+    "path": "/config/0/path"
+  }
+}

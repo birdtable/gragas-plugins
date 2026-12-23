@@ -332,6 +332,10 @@ func (HTMLValidate) Preset(req wire.PresetRequest) (wire.PresetResponse, error) 
 		if note != "" {
 			notes = append(notes, note)
 		}
+		var given any
+		if json.Unmarshal(options, &given) == nil && hasProto(given) {
+			return wire.PresetResponse{}, plugin.Refusedf(at+"/options", noProto)
+		}
 		if len(options) == 0 {
 			rules[e.Key] = severity
 		} else {
@@ -353,6 +357,8 @@ func (HTMLValidate) Preset(req wire.PresetRequest) (wire.PresetResponse, error) 
 	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: head + "export default " + string(body) + ";\n"}}, Notes: notes}, nil
 }
 
+const noProto = "no key may be __proto__: the written JavaScript would read it as the object's prototype"
+
 // refuseProto refuses the key __proto__ anywhere in the config to write: in a JavaScript object literal it sets the
 // object's prototype and is no key.
 func refuseProto(body []byte) error {
@@ -361,7 +367,7 @@ func refuseProto(body []byte) error {
 		return plugin.Bugf("the config to write did not decode: %v", err)
 	}
 	if hasProto(v) {
-		return plugin.Refusedf("/entries", "no key may be __proto__: the written JavaScript would read it as the object's prototype")
+		return plugin.Refusedf("/entries", noProto)
 	}
 	return nil
 }

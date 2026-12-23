@@ -2,6 +2,6 @@
   "error": {
     "code": "refused",
     "message": "no key may be __proto__: the written JavaScript would read it as the object's prototype",
-    "path": "/entries"
+    "path": "/entries/0/options"
   }
 }

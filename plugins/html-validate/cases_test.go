@@ -36,7 +36,8 @@ func conf(name, text string) []wire.Config {
 }
 
 func ran(exit int, stdout, stderr string) wire.Result {
-	return wire.Result{Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte(stdout)}, Stderr: &wire.Bytes{Data: []byte(stderr)}, Files: []wire.File{}}
+	cut := false
+	return wire.Result{Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte(stdout)}, Stderr: &wire.Bytes{Data: []byte(stderr)}, Cut: &cut, Files: []wire.File{}}
 }
 
 const (
@@ -75,6 +76,7 @@ func cases() []kase {
 		{"7-plan", "plan", pl(wire.ForRun, gathered(cfg), page, "sub/.htmlvalidateignore")},
 		{"8-plan", "plan", wire.PlanRequest{Gathered: gathered(cfg, ran(0, printdd, "")), For: wire.ForRun, Target: "source", Round: 1, Fixtures: []string{page}}},
 		{"9-plan", "plan", pl(wire.ForRun, gathered(conf(".htmlvalidate.mjs", "export default {}")), page)},
+		{"10-plan", "plan", pl(wire.ForConfig, gathered(conf(".htmlvalidate.yaml", "rules: {}")))},
 		{"11-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(0, printdd, "")), Target: "source"}},
 		{"12-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(1, "", "bad config")), Target: "source"}},
 		{"21-findings", "findings", fd(ran(1, planted, ""))},

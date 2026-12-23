@@ -25,6 +25,7 @@
         "stderr": {
           "text": ""
         },
+        "cut": false,
         "files": []
       }
     ],

@@ -1,0 +1,21 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "11.29.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".htmlvalidate.yaml",
+        "data": {
+          "text": "rules: {}"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}

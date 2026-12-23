@@ -25,6 +25,7 @@
         "stderr": {
           "text": ""
         },
+        "cut": false,
         "files": []
       },
       {
@@ -38,6 +39,7 @@
         "stderr": {
           "text": "No files matching patterns [ '/scratch/a.html' ]"
         },
+        "cut": false,
         "files": []
       },
       {
@@ -51,6 +53,7 @@
         "stderr": {
           "text": "No files matching patterns [ '/scratch/a.html' ]"
         },
+        "cut": false,
         "files": []
       }
     ],

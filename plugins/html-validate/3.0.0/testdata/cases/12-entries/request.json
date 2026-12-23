@@ -25,6 +25,7 @@
         "stderr": {
           "text": "bad config"
         },
+        "cut": false,
         "files": []
       }
     ],
