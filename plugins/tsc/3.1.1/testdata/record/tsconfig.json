@@ -1,5 +1,6 @@
-// The base is what turns the unused local into a diagnostic.
+// The base is what turns the unused local into a diagnostic. composite shows that its own errors stay.
 {
   "extends": "./base.json",
+  "compilerOptions": {"composite": true},
   "include": ["src"],
 }

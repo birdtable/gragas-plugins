@@ -61,6 +61,25 @@ jobs:
           OUT: ${{ runner.temp }}/answers
           BEFORE: ${{ inputs.before }}
         run: go run ./gate/record "$PLUGIN" "$OUT" "$BEFORE"
+      # Record branch only: the pinned tsc with the run's flags, and what it changed in the project.
+      - name: the run's flags write nothing in the project
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/pin" "$RUNNER_TEMP/scratch"
+          cp tools/tsc/package.json tools/tsc/package-lock.json "$RUNNER_TEMP/pin/"
+          npm ci --prefix "$RUNNER_TEMP/pin" --ignore-scripts --no-audit --no-fund
+          cp -r plugins/tsc/3.1.1/testdata/record "$RUNNER_TEMP/project"
+          cd "$RUNNER_TEMP/project"
+          find . | sort > ../names-before
+          find . -type f -print0 | sort -z | xargs -0 sha256sum > ../sums-before
+          code=0
+          node ../pin/node_modules/typescript/bin/tsc -p . --pretty false --noEmit --noCheck false \
+            --incremental true --generateTrace null --tsBuildInfoFile ../scratch/gragas.tsbuildinfo || code=$?
+          echo "tsc exit $code"
+          find . | sort | diff ../names-before -
+          find . -type f -print0 | sort -z | xargs -0 sha256sum | diff ../sums-before -
+          echo "nothing changed in the project; the scratch folder holds:"
+          ls ../scratch
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: answers-${{ github.run_id }}
