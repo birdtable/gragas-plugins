@@ -3,7 +3,7 @@
   "needs": [],
   "kind": "tool",
   "name": "conftest",
-  "version": "3.0.3",
+  "version": "3.0.4",
   "tool": "conftest",
   "tool_versions": ">=0.71.1 <0.72.0",
   "targets": [

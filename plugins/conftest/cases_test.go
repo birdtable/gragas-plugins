@@ -18,7 +18,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "3.0.3"
+const bundle = "3.0.4"
 
 var update = flag.Bool("update", false, "write the testdata/cases that this file makes from the plugin's answers; a person reads the diff")
 
@@ -219,21 +219,21 @@ func TestRecordedCases(t *testing.T) {
 	}
 }
 
-// manifest is the manifest.json of the bundle, read as JSON.
+// manifest is the plugin.json of the bundle, read as JSON.
 func manifest(t *testing.T) map[string]any {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var m map[string]any
 	if err := json.Unmarshal(data, &m); err != nil {
-		t.Fatalf("manifest.json is not JSON: %v", err)
+		t.Fatalf("plugin.json is not JSON: %v", err)
 	}
 	return m
 }
 
-// TestManifestDigest holds manifest.json's wasm to the plugin.wasm beside it (README.md of plugins/ gives the build).
+// TestManifestDigest holds plugin.json's wasm to the plugin.wasm beside it (README.md of plugins/ gives the build).
 func TestManifestDigest(t *testing.T) {
 	wasm, err := os.ReadFile(filepath.Join(bundle, "plugin.wasm"))
 	if err != nil {
@@ -241,7 +241,7 @@ func TestManifestDigest(t *testing.T) {
 	}
 	sum := sha256.Sum256(wasm)
 	if got, want := manifest(t)["wasm"], "sha256:"+hex.EncodeToString(sum[:]); got != want {
-		t.Fatalf("manifest.json carries wasm %v, want %q: rebuild plugin.wasm and write its digest", got, want)
+		t.Fatalf("plugin.json carries wasm %v, want %q: rebuild plugin.wasm and write its digest", got, want)
 	}
 }
 
@@ -251,18 +251,18 @@ func TestManifestDigest(t *testing.T) {
 func TestManifestAnswers(t *testing.T) {
 	m := manifest(t)
 	if m["contract"] != float64(3) || m["kind"] != "tool" || m["name"] != "conftest" || m["version"] != bundle {
-		t.Errorf("manifest.json is not conftest %s of contract 3: %v %v %v %v", bundle, m["contract"], m["kind"], m["name"], m["version"])
+		t.Errorf("plugin.json is not conftest %s of contract 3: %v %v %v %v", bundle, m["contract"], m["kind"], m["name"], m["version"])
 	}
 	// true: the .rego files the tool loads are code.
 	if m["config_loads_code"] != true {
-		t.Errorf("manifest.json config_loads_code is %v, want true", m["config_loads_code"])
+		t.Errorf("plugin.json config_loads_code is %v, want true", m["config_loads_code"])
 	}
 	if m["delivery"] != "none" || m["extends"] != false {
 		t.Errorf("conftest places nothing and extends nothing: delivery %v, extends %v", m["delivery"], m["extends"])
 	}
 	for _, key := range []string{"place", "setting", "preset"} {
 		if _, ok := m[key]; ok {
-			t.Errorf("manifest.json holds %q, which a delivery of none does not", key)
+			t.Errorf("plugin.json holds %q, which a delivery of none does not", key)
 		}
 	}
 	if want := []any{"plan", "entries", "findings"}; !reflect.DeepEqual(m["provides"], want) {
@@ -277,11 +277,11 @@ func TestManifestAnswers(t *testing.T) {
 func TestRangeIsTheManifests(t *testing.T) {
 	m := manifest(t)
 	if m["tool_versions"] != toolVersions {
-		t.Errorf("manifest.json has tool_versions %v, want %q", m["tool_versions"], toolVersions)
+		t.Errorf("plugin.json has tool_versions %v, want %q", m["tool_versions"], toolVersions)
 	}
 	programs, _ := m["programs"].([]any)
 	if len(programs) != 1 {
-		t.Fatalf("manifest.json grants %d programs, want the one conftest", len(programs))
+		t.Fatalf("plugin.json grants %d programs, want the one conftest", len(programs))
 	}
 	if grant, _ := programs[0].(map[string]any); grant["id"] != "conftest" || grant["versions"] != toolVersions {
 		t.Errorf("the conftest grant is %v, want versions %q", programs[0], toolVersions)
