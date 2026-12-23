@@ -57,6 +57,12 @@ func ran(exit int, stdout, stderr string) wire.Result {
 	return wire.Result{Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte(stdout)}, Stderr: &wire.Bytes{Data: []byte(stderr)}, Cut: &cut, Files: []wire.File{}}
 }
 
+// second is r as the second step's result, after the guard's.
+func second(r wire.Result) wire.Result {
+	r.Step = 1
+	return r
+}
+
 type kase struct {
 	name, op string
 	body     any
@@ -70,7 +76,8 @@ func cases() []kase {
 	}
 	one := func(name, text string) []wire.Config { return []wire.Config{conf(name, text)} }
 	found := func(r wire.Result) wire.FindingsRequest {
-		return wire.FindingsRequest{Gathered: gathered(cfg, r), Fixtures: fx}
+		r.Step = 1
+		return wire.FindingsRequest{Gathered: gathered(cfg, asked(), r), Fixtures: fx}
 	}
 	preset := func(entries ...wire.PresetEntry) wire.PresetRequest {
 		return wire.PresetRequest{ToolVersion: "6.17.1", Mark: markGenerated, Inputs: []wire.File{}, Entries: append([]wire.PresetEntry{}, entries...)}
@@ -92,8 +99,8 @@ func cases() []kase {
 		{"7-plan", "plan", pl(wire.ForRun, cfg, "../outside.yaml")},
 		{"8-plan", "plan", pl(wire.ForRun, cfg, "a(1).yaml")},
 		{"9-plan", "plan", pl(wire.ForRun, cfg)},
-		{"10-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(0, "[]", "")), Target: "api-spec"}},
-		{"11-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(2, "", "Error running Spectral!\n")), Target: "api-spec"}},
+		{"10-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, asked(), second(ran(0, "[]", ""))), Target: "api-spec"}},
+		{"11-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, asked(), second(ran(2, "", "Error running Spectral!\n"))), Target: "api-spec"}},
 		{"12-findings", "findings", found(ran(1, planted, ""))},
 		{"13-findings", "findings", found(ran(0, "[]", ""))},
 		{"14-findings", "findings", found(ran(0, warned, ""))},
@@ -230,7 +237,7 @@ func TestAnswers(t *testing.T) {
 
 func entries(t *testing.T, config string) map[string]wire.Entry {
 	t.Helper()
-	resp, err := Spectral{}.Entries(wire.EntriesRequest{Gathered: gathered([]wire.Config{conf("spectral.yaml", config)}, ran(0, "[]", "")), Target: "api-spec"})
+	resp, err := Spectral{}.Entries(wire.EntriesRequest{Gathered: gathered([]wire.Config{conf("spectral.yaml", config)}, asked(), ran(0, "[]", "")), Target: "api-spec"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,7 +347,7 @@ func TestOneReading(t *testing.T) {
 // report it, and that a plain off switches a rule off, as both parsers read it as the word.
 func TestFormat(t *testing.T) {
 	const declared = "rules:\n  mine: {given: $.info, then: {function: truthy}FORMATS}\n"
-	for formats, on := range map[string]bool{"": false, ", formats: []": false, ", formats: [oas3]": true} {
+	for formats, on := range map[string]bool{"": false, ", formats: [oas3]": true} {
 		text := strings.Replace(declared, "FORMATS", formats, 1)
 		if e := entries(t, text)[unrecognized]; e.On != on || (e.Severity != "") != on {
 			t.Errorf("%q: %+v, want on %v", text, e, on)

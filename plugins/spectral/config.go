@@ -241,6 +241,12 @@ func merge(have map[string]rule, name string, v any) (rule, error) {
 		return r, nil
 	}
 	if !exists {
+		if _, ok := oasRules[name]; ok {
+			return r, fmt.Errorf("has the name of a rule of %s, which is not declared anew", oas)
+		}
+		if formats, ok := def["formats"].([]any); ok && len(formats) == 0 {
+			return r, fmt.Errorf("has an empty formats, so it reads no document")
+		}
 		if def["given"] == nil || def["then"] == nil {
 			return r, fmt.Errorf("is no rule of %s, and declares no given and then", oas)
 		}
@@ -278,6 +284,16 @@ func holdsFormat(rules map[string]rule) bool {
 	for _, r := range rules {
 		// A rule with no definition of its own is one of spectral:oas.
 		if formats, _ := r.value["formats"].([]any); r.value == nil || len(formats) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// readsAny is whether a rule that names no format is on: such a rule reads a document of any format.
+func readsAny(rules map[string]rule) bool {
+	for _, r := range rules {
+		if r.on && r.value != nil && r.value["formats"] == nil {
 			return true
 		}
 	}

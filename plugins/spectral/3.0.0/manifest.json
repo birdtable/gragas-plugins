@@ -13,7 +13,7 @@
   "warning": true,
   "config_loads_code": true,
   "code_configs": [".spectral.yaml", ".spectral.yml", ".spectral.json", ".spectral.js", ".spectral.mjs", "spectral.yaml", "spectral.yml", "spectral.json", "spectral.js", "spectral.mjs"],
-  "wiring": {"install": ["npm", "install", "--save-dev", "--save-exact", "@stoplight/spectral-cli@6.17.1"]},
+  "wiring": {"install": ["npm", "install", "--save-dev", "--save-exact", "@stoplight/spectral-cli@6.17.1", "@stoplight/spectral-rulesets@1.23.1", "@stoplight/spectral-core@1.24.1"]},
   "resolve_from": "node_modules",
   "locate": {"manifest": "package.json", "name": "/name", "version": "/version"},
   "programs": [
@@ -36,5 +36,5 @@
   },
   "place": ["spectral.yaml"],
   "setting": {"file": "spectral.yaml", "argv": ["--ruleset", "{file}"]},
-  "wasm": "sha256:61eb0235ecc848879e41b552fbb82ed11f9fd460451baa1ff03c12add1840225"
+  "wasm": "sha256:0cd8a402274301ceabf20779dff57ac66d1c39de701d7fbb02f7aefbb6be605d"
 }

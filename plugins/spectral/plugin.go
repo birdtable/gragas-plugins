@@ -35,8 +35,9 @@ func argv(s settings, paths ...string) []string {
 
 // Plan is one round:
 //
-//	config: spectral with the ruleset over a probe document, so a ruleset the tool will not load is told apart
-//	run:    spectral with the ruleset over each fixture, named one by one
+//	config: the guard (guard.go), then spectral with the ruleset over a probe document, so a ruleset the tool
+//	        will not load is told apart
+//	run:    the guard, then spectral with the ruleset over each fixture, named one by one
 func (Spectral) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.Target != "api-spec" {
 		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin serves the api-spec target, not %s", req.Target)
@@ -56,7 +57,7 @@ func (Spectral) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.For == wire.ForConfig {
 		run.Place = append(run.Place, wire.File{Path: probeName, Data: wire.Bytes{Data: []byte(probeText)}})
 		run.Argv = argv(s, "{scratch}/"+probeName)
-		return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+		return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: guardRun()}, {Run: run}}}, nil
 	}
 	if len(req.Fixtures) == 0 {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a document to lint")
@@ -69,13 +70,15 @@ func (Spectral) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is not a plain relative path inside the project", f)
 		case strings.ContainsAny(f, globMeta):
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q holds one of %s, which spectral reads as a pattern", f, globMeta)
+		case strings.EqualFold(f, guardName) || strings.EqualFold(f, guardDocName):
+			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is a file the plugin places for itself", f)
 		case strings.EqualFold(f, s.name):
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is the ruleset the run names", f)
 		}
 		paths[i] = "{scratch}/" + f
 	}
 	run.Argv = argv(s, paths...)
-	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: guardRun()}, {Run: run}}}, nil
 }
 
 func wireSeverity(n int) wire.Severity {
@@ -98,9 +101,12 @@ func (Spectral) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	run := lastRun(req.Have)
+	guard, run := runs(req.Have)
 	if run == nil {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "no run of spectral with the ruleset in what was gathered")
+	}
+	if why := guarded(guard, req.Scratch); why != "" {
+		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "%s", why)
 	}
 	if _, why := report(run, req.Scratch); why != "" {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "spectral did not load the ruleset: %s", why)
@@ -145,15 +151,19 @@ type result struct {
 // Findings reads the run's report: each result in a fixture is keyed by its code, its line and column counted from 1. A
 // result anywhere else makes the run one that did not run, never a clean one.
 func (Spectral) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
-	if _, err := readConfig(req.Config); err != nil {
+	s, err := readConfig(req.Config)
+	if err != nil {
 		return wire.FindingsResponse{}, err
 	}
-	run := lastRun(req.Have)
+	guard, run := runs(req.Have)
 	if run == nil {
 		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
 	}
 	notRun := func(why string) (wire.FindingsResponse, error) {
 		return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
+	}
+	if why := guarded(guard, req.Scratch); why != "" {
+		return notRun(why)
 	}
 	got, why := report(run, req.Scratch)
 	if why != "" {
@@ -166,19 +176,41 @@ func (Spectral) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 		if p = path.Clean(p); !in || !slices.Contains(req.Fixtures, p) {
 			return notRun(fmt.Sprintf("spectral reported %s at %s, which is no fixture, so the run is not of what was placed", v.Code, scratch.Text(v.Source, req.Scratch)))
 		}
+		if v.Code == unrecognized && (isPreset(req.Config) || !readsAny(s.rules)) {
+			return notRun(fmt.Sprintf("spectral knows no format of %s, so no rule judged it", p))
+		}
 		out = append(out, wire.Finding{Key: v.Code, Message: v.Message, Path: p, Line: v.Range.Start.Line + 1, Column: v.Range.Start.Character + 1, Severity: wireSeverity(v.Severity)})
 	}
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
 }
 
-// lastRun is the last run among the results, nil when there is none.
-func lastRun(have []wire.Result) *wire.Result {
-	for i := len(have) - 1; i >= 0; i-- {
-		if have[i].Kind == wire.KindRun {
-			return &have[i]
+// isPreset is whether the ruleset is one of the shape Preset writes: its name, a comment line, then JSON that
+// extends spectral:oas with every rule off. A project's own of that shape is judged as strictly.
+func isPreset(config []wire.Config) bool {
+	if len(config) != 1 || config[0].Path != presetName || config[0].Data == nil {
+		return false
+	}
+	first, body, _ := strings.Cut(config[0].Data.Text(), "\n")
+	var doc struct {
+		Extends [][]string
+	}
+	return strings.HasPrefix(first, "# ") && json.Unmarshal([]byte(body), &doc) == nil &&
+		len(doc.Extends) == 1 && slices.Equal(doc.Extends[0], []string{oas, "off"})
+}
+
+// runs are the last two runs among the results, in the plan's order: the guard's and the lint's. The lint is
+// nil when there is no run, the guard when there is only one.
+func runs(have []wire.Result) (guard, lint *wire.Result) {
+	for i := len(have) - 1; i >= 0 && guard == nil; i-- {
+		switch {
+		case have[i].Kind != wire.KindRun:
+		case lint == nil:
+			lint = &have[i]
+		default:
+			guard = &have[i]
 		}
 	}
-	return nil
+	return guard, lint
 }
 
 // report reads a run: its results, or why it is not a lint that finished. spectral exits 1 when a result is an error
@@ -223,9 +255,13 @@ var severityNames = map[wire.Severity]string{wire.SeverityError: "error", wire.S
 // names each entry's severity (which turns the rule on) or switches it off, and declares each entry that is no rule of
 // spectral:oas by the definition in its value. A rule the entries do not name stays off. The body is JSON, which is YAML.
 func (Spectral) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
-	rules := map[string]any{}
+	rules, seen := map[string]any{}, map[string]bool{}
 	for i, e := range req.Entries {
 		at := fmt.Sprintf("/entries/%d", i)
+		if seen[e.Key] {
+			return wire.PresetResponse{}, plugin.Refusedf(at, "%s has two entries, and a ruleset holds one of a rule", e.Key)
+		}
+		seen[e.Key] = true
 		_, builtIn := oasRules[e.Key]
 		_, reported := always[e.Key]
 		severity, ok := severityNames[e.Severity]

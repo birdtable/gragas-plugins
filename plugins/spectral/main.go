@@ -10,9 +10,8 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
-// toolVersions is the manifest's tool_versions, of @stoplight/spectral-cli. It is one minor release, 6.17: the rules
-// the entries list (rules.go) are read from the ruleset package that release is locked with. A test holds it to the
-// manifest's.
+// toolVersions is the manifest's tool_versions, of @stoplight/spectral-cli. It is one minor release, 6.17: A test
+// holds it to the manifest's. The rules listed are not tied to it: guard.go asks the program that runs for them.
 const toolVersions = ">=6.17.1 <6.18.0"
 
 // New is the plugin: spectral, behind the guard of the tool version range.

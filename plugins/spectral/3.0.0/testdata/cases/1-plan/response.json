@@ -11,6 +11,35 @@
           "--quiet",
           "--fail-on-unmatched-globs",
           "--ruleset",
+          "{scratch}/gragas-spectral-guard.mjs",
+          "{scratch}/gragas-spectral-guard.json"
+        ],
+        "place": [
+          {
+            "path": "gragas-spectral-guard.mjs",
+            "data": {
+              "text": "import { oas } from \"@stoplight/spectral-rulesets\";\nimport * as functions from \"@stoplight/spectral-functions\";\n\nexport default {\n  extends: [oas],\n  rules: {\n    \"gragas-guard\": {\n      given: \"$\",\n      severity: \"info\",\n      then: {\n        function: () =\u003e [{ message: JSON.stringify({ rules: Object.keys(oas.rules), functions: Object.keys(functions) }) }],\n      },\n    },\n  },\n};\n"
+            }
+          },
+          {
+            "path": "gragas-spectral-guard.json",
+            "data": {
+              "text": "{\"gragas\": \"guard\"}\n"
+            }
+          }
+        ],
+        "level": "sandboxed"
+      },
+      {
+        "kind": "run",
+        "program": "spectral",
+        "argv": [
+          "lint",
+          "--format",
+          "json",
+          "--quiet",
+          "--fail-on-unmatched-globs",
+          "--ruleset",
           "{scratch}/.spectral.yaml",
           "{scratch}/gragas-spectral-probe.json"
         ],

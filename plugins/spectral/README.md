@@ -1,8 +1,11 @@
 # spectral
 
-The Spectral plugin lints OpenAPI documents, for the `api-spec` target. It takes `@stoplight/spectral-cli` 6.17: the
-rules of `spectral:oas` its entries list (`rules.go`) are read from the ruleset package that release is locked with,
-since Spectral prints no list of them.
+The Spectral plugin lints OpenAPI documents, for the `api-spec` target. It takes `@stoplight/spectral-cli` 6.17. The
+rules of `spectral:oas` its entries list (`rules.go`) are those of `@stoplight/spectral-rulesets` 1.23.1, and the three
+codes of Spectral's own those of `@stoplight/spectral-core` 1.24.1. The command line asks for both by a range, so the
+wiring installs all three at exact versions, and every round first runs Spectral with a ruleset of the plugin's that
+has it name the rules and functions it loaded. A name more or less than listed, or no `unrecognized-format` for a
+document of no known format, is "did not run".
 
 It reads one ruleset, in YAML or JSON.
 Spectral reads a ruleset with its own parsers and drops their errors, so one they could read otherwise is refused: a
@@ -15,15 +18,17 @@ There are still two parsers: these refusals close the differences read in them, 
 
 The ruleset may extend `spectral:oas` (recommended, `all` or `off`), set its
 rules and declare rules of its own with the core functions. A ruleset in JavaScript, another `extends`, `functions`,
-`overrides` and a `then` that calls any other function are refused: the run places no other file, and JavaScript cannot be read without running it. With no
+`overrides` and a `then` that calls any other function are refused: the run places no other file of the project's, and JavaScript cannot be read without running it. With no
 ruleset, the plan places one that extends `spectral:oas`, so the run always names its ruleset.
 
 Keys of the ruleset: `extends`, `rules`, `aliases`, `description`, `documentationUrl` and `parserOptions` are served.
 Any other key at the top is refused by name.
 
-A rule's entry has to say what the run does, so three more things are refused:
+A rule's entry has to say what the run does, so these are refused too:
 
-- any key but `severity` in a definition over a rule of `spectral:oas`;
+- any key but `severity` in a definition over a rule of `spectral:oas`, where the ruleset extends it;
+- a declared rule that takes the name of a rule of `spectral:oas`, where the ruleset does not extend it;
+- `formats: []` on a declared rule, which would read no document;
 - a `parserOptions` severity other than `error`;
 - `formats` at the top of the ruleset (a declared rule may name its own).
 
@@ -32,18 +37,23 @@ ruleset file Spectral looks for.
 
 The preset extends `spectral:oas` with every rule off and sets the severity of each rule it binds, so no rule runs that
 the rulebook does not bind. A rule of the rulebook's own is bound under its own key, with its definition (`given`,
-`then` and the rest, without `severity`) as the value; its functions are core ones too.
+`then` and the rest, without `severity`) as the value; its functions are core ones too. Two entries of one key are
+refused.
 
 Entries are keyed by rule name, as a finding's `code` carries it, plus `parser`, `invalid-ref` and
 `unrecognized-format`, which Spectral reports itself: they are no rule, and a ruleset served here cannot lower them.
 `unrecognized-format` is on only when the ruleset holds a format: one that extends `spectral:oas`, or names `formats`
 on a declared rule. A
-`hint` is an `info`. The entry of a declared rule carries its definition as the value, and the preset writes it back.
+`hint` is an `info`. While its rule is on, the entry of a declared rule carries its definition as the value, and the preset writes it back.
 The value does not hold what an alias points to, so the preset refuses a `given` that begins with `#`. It also refuses a
 definition that holds `severity` or `recommended`, which the entry itself says. A fixture whose
 name Spectral would read as a pattern is refused. A run fails when Spectral cannot find one of the documents it was
-given, rather than lint the others and pass. An empty file, or one without the part a rule looks at, is clean:
-Spectral reads it and the rule has nothing to match.
+given, rather than lint the others and pass. Every file of a document has to be a fixture: a result in a file that a
+`$ref` reaches and that is none makes the run one that did not run.
+
+A file in which Spectral knows no format, an empty one among them, is "did not run" under the preset. Under a
+project's own ruleset it is too, unless a rule that names no format is on: that rule did read the file. A file without
+the part a rule looks at is clean.
 
 The release brings `@scarf/scarf` 1.4.0, whose install script reports the install to its maker when the package is
 installed without `--ignore-scripts`.
