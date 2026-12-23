@@ -23,6 +23,12 @@
             "data": {
               "text": "example.test/analyzers v1.2.3 h1:abc=\n"
             }
+          },
+          {
+            "path": ".gragas/presets/go/go-analyzers.json",
+            "data": {
+              "text": "{\"flags\": {}}"
+            }
           }
         ]
       }

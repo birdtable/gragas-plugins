@@ -2,10 +2,11 @@
 
 The Go analyzers plugin, as its own tool: `go vet -vettool=<the installed build>`. The manifest's delivery is `place`:
 the analyzers are code, so nothing is extended, and the manifest names no analyzers module, because that is the
-project's choice. The one file placed is `.gragas/presets/go-vet/go-analyzers.json`: `{"build": ..., "flags": {...}}`.
+project's choice. The one file placed is `.gragas/presets/go/go-analyzers.json`: `{"build": ..., "flags": {...}}`.
 `build` is the path of the `tool` line that runs, left out for the only one; `flags` holds each flag by the name `go vet`
 takes, `<analyzer>.<flag>`, with its value as text. Both come from the options of the entries, and two entries that
-name different builds or give one flag two values are refused. The project's `tools/go.mod` holds it as a `tool` line, which `go get -tool`
+name different builds or give one flag two values are refused, as is an entry with a value. A project
+with no placed file, or with one that holds anything else than those two keys, each once, is not run. The project's `tools/go.mod` holds it as a `tool` line, which `go get -tool`
 writes, and the plugin reads that one line with `golang.org/x/mod/modfile` (the module path checked with
 `x/mod/module`) and `tools/go.sum` as three fields a line, refusing any other shape.
 

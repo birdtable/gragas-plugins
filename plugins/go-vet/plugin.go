@@ -131,6 +131,10 @@ func toolName(mod, build string) (string, error) {
 		return "", fmt.Errorf("%s is not a go.mod: %s", modPath, firstLine(err.Error()))
 	}
 	if build != "" {
+		// Both the file and the tool line are the project's text: no word that go would read as a flag reaches it.
+		if err := module.CheckImportPath(build); err != nil {
+			return "", fmt.Errorf("%s names a build that is not an import path: %q", placedAt, build)
+		}
 		for _, t := range f.Tool {
 			if t.Path == build {
 				return build, nil

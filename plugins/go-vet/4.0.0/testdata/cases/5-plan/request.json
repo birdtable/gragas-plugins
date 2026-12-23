@@ -17,6 +17,12 @@
             "data": {
               "text": "tool a/x\ntool a/y\n"
             }
+          },
+          {
+            "path": ".gragas/presets/go/go-analyzers.json",
+            "data": {
+              "text": "{\"flags\": {}}"
+            }
           }
         ]
       }

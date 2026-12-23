@@ -11,7 +11,7 @@
       },
       {
         "kind": "read",
-        "glob": ".gragas/presets/go-vet/go-analyzers.json"
+        "glob": ".gragas/presets/go/go-analyzers.json"
       }
     ],
     "final": false

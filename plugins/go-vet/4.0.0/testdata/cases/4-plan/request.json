@@ -17,6 +17,12 @@
             "data": {
               "text": "module x\n"
             }
+          },
+          {
+            "path": ".gragas/presets/go/go-analyzers.json",
+            "data": {
+              "text": "{\"flags\": {}}"
+            }
           }
         ]
       }

@@ -19,6 +19,9 @@ func read(files ...wire.File) wire.Result {
 
 func file(p, text string) wire.File { return wire.File{Path: p, Data: wire.Bytes{Data: []byte(text)}} }
 
+// noFlags is the placed file of a preset that sets no flag.
+func noFlags() wire.File { return file(placedAt, `{"flags": {}}`) }
+
 func ran(exit int, stdout, stderr string) wire.Result {
 	cut := false
 	return wire.Result{Round: 1, Step: 0, Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte(stdout)}, Stderr: &wire.Bytes{Data: []byte(stderr)}, Cut: &cut, Files: []wire.File{}}
@@ -55,7 +58,7 @@ func TestPlanReadsToolsGoMod(t *testing.T) {
 // TestPlanAsksGoToolForTheBuild: round 1 asks go list for the files go analyses, then runs `go tool -n <name>` with the two files placed, the name the last element
 // of the one tool line.
 func TestPlanAsksGoToolForTheBuild(t *testing.T) {
-	got, err := GoVet{}.Plan(plan(1, read(file("tools/go.mod", mod), file("tools/go.sum", "example.test/analyzers v1.2.3 h1:abc=\n"))))
+	got, err := GoVet{}.Plan(plan(1, read(file("tools/go.mod", mod), file("tools/go.sum", "example.test/analyzers v1.2.3 h1:abc=\n"), noFlags())))
 	if err != nil || got.Final || len(got.Steps) != 2 {
 		t.Fatalf("round 1 is %+v, %v", got, err)
 	}
@@ -71,7 +74,7 @@ func TestPlanAsksGoToolForTheBuild(t *testing.T) {
 
 // TestPlanRunsGoVetWithTheBuild: round 2 is final and runs go vet with the path go tool -n printed.
 func TestPlanRunsGoVetWithTheBuild(t *testing.T) {
-	got, err := GoVet{}.Plan(plan(2, read(file("tools/go.mod", mod)), ran(0, "/cache/vetlint\n", "")))
+	got, err := GoVet{}.Plan(plan(2, read(file("tools/go.mod", mod), noFlags()), ran(0, "/cache/vetlint\n", "")))
 	if err != nil || !got.Final {
 		t.Fatalf("round 2 is %+v, %v", got, err)
 	}
@@ -254,7 +257,7 @@ func TestTheServedAnswersAreStable(t *testing.T) {
 // shape is refused naming it, where a well-formed file is planned.
 func TestGoSumOfAnyOtherShapeIsRefused(t *testing.T) {
 	good := "example.test/analyzers v1.2.3 h1:abc=\nexample.test/analyzers v1.2.3/go.mod h1:def=\n"
-	if _, err := (GoVet{}).Plan(plan(1, read(file("tools/go.mod", mod), file("tools/go.sum", good)))); err != nil {
+	if _, err := (GoVet{}).Plan(plan(1, read(file("tools/go.mod", mod), file("tools/go.sum", good), noFlags()))); err != nil {
 		t.Fatalf("a well-formed go.sum was refused: %v", err)
 	}
 	for name, sum := range map[string]string{

@@ -2,7 +2,9 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"regexp"
 	"slices"
@@ -17,7 +19,7 @@ import (
 // placed is the one file of the preset, and placedAt is where the engine places it in a project.
 const (
 	placed   = "go-analyzers.json"
-	placedAt = ".gragas/presets/go-vet/" + placed
+	placedAt = ".gragas/presets/go/" + placed
 )
 
 // analyzers is go-analyzers.json: the tool line of the build that runs, "" for the only one, and the flags handed to
@@ -42,7 +44,7 @@ func (GoVet) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	out := analyzers{Flags: map[string]string{}}
 	for i, e := range req.Entries {
 		if err := out.take(e); err != nil {
-			return wire.PresetResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/options", i), "the entry of %q: %s", e.Key, err)
+			return wire.PresetResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d", i), "the entry of %q: %s", e.Key, err)
 		}
 	}
 	text, err := json.MarshalIndent(out, "", "  ")
@@ -54,6 +56,9 @@ func (GoVet) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 
 // take adds one entry's options to the file.
 func (a *analyzers) take(e wire.PresetEntry) error {
+	if v := strings.TrimSpace(string(e.Value)); v != "" && v != "null" {
+		return fmt.Errorf("it has a value, which no flag takes: a flag is set by its options")
+	}
 	raw := strings.TrimSpace(string(e.Options))
 	if raw == "" || raw == "null" {
 		return nil
@@ -123,16 +128,21 @@ func strict(text string, into any) error {
 	if err := dec.Decode(into); err != nil {
 		return err
 	}
-	if dec.More() {
+	return ended(dec)
+}
+
+// ended is an error when anything but space follows what dec has read. More stops at a closing bracket, so it is asked
+// for the next token instead.
+func ended(dec *json.Decoder) error {
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return fmt.Errorf("more than one value")
 	}
 	return nil
 }
 
-// readPlaced is the project's placed file among what was gathered. A project with none runs the one build, with no
-// flag; one that does not read is refused, since a run without its flags would hold no rule to what it asks.
+// readPlaced is the project's placed file among what was gathered. A project with none, or with one that does not read,
+// is refused: a run without the flags would hold no rule to what it asks, and must not come out clean.
 func readPlaced(have []wire.Result) (analyzers, error) {
-	var a analyzers
 	for _, r := range have {
 		if r.Kind != wire.KindRead {
 			continue
@@ -141,18 +151,88 @@ func readPlaced(have []wire.Result) (analyzers, error) {
 			if f.Path != placedAt {
 				continue
 			}
-			if err := strict(string(f.Data.Raw()), &a); err != nil {
+			a, err := parsePlaced(string(f.Data.Raw()))
+			if err != nil {
 				return a, plugin.Refusedf("/body/have", "%s does not read: %s", placedAt, firstLine(err.Error()))
 			}
+			return a, nil
 		}
 	}
-	for name := range a.Flags {
-		analyzer, flag, ok := strings.Cut(name, ".")
-		if !ok || !word.MatchString(analyzer) || !word.MatchString(flag) {
-			return a, plugin.Refusedf("/body/have", "%s holds %q, which is no <analyzer>.<flag>", placedAt, name)
+	return analyzers{}, plugin.Refusedf("/body/have", "%s is not there, so the flags to run with are not known", placedAt)
+}
+
+// parsePlaced reads go-analyzers.json and nothing looser: the program that reads the same file holds the same rules, so
+// the two cannot run with different flags. Go's decoder would take a key in another letter case, and the last of a key
+// given twice.
+func parsePlaced(text string) (analyzers, error) {
+	a := analyzers{}
+	dec := json.NewDecoder(strings.NewReader(text))
+	err := object(dec, func(key string) error {
+		switch key {
+		case "build":
+			return str(dec, &a.Build)
+		case "flags":
+			a.Flags = map[string]string{}
+			return object(dec, func(name string) error {
+				analyzer, flag, ok := strings.Cut(name, ".")
+				if !ok || !word.MatchString(analyzer) || !word.MatchString(flag) {
+					return fmt.Errorf("it holds %q, which is no <analyzer>.<flag>", name)
+				}
+				var value string
+				if err := str(dec, &value); err != nil {
+					return err
+				}
+				a.Flags[name] = value
+				return nil
+			})
+		}
+		return fmt.Errorf("it has no key %q: it holds build and flags", key)
+	})
+	if err != nil {
+		return a, err
+	}
+	if a.Flags == nil {
+		return a, fmt.Errorf("it has no flags key")
+	}
+	return a, ended(dec)
+}
+
+// object reads one JSON object, handing each key to member, which reads its value. A key given twice is refused.
+func object(dec *json.Decoder, member func(string) error) error {
+	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
+		return fmt.Errorf("an object is wanted")
+	}
+	seen := map[string]bool{}
+	for dec.More() {
+		t, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		key, _ := t.(string)
+		if seen[key] {
+			return fmt.Errorf("the key %q is given twice", key)
+		}
+		seen[key] = true
+		if err := member(key); err != nil {
+			return err
 		}
 	}
-	return a, nil
+	_, err := dec.Token()
+	return err
+}
+
+// str reads one string: a null is none.
+func str(dec *json.Decoder, into *string) error {
+	t, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	s, ok := t.(string)
+	if !ok {
+		return fmt.Errorf("a string is wanted, not %v", t)
+	}
+	*into = s
+	return nil
 }
 
 // words is the file's flags as go vet takes them, in one order.
