@@ -256,6 +256,10 @@ func writeBans(byRule map[string][]ban) (map[string]json.RawMessage, []string, e
 				on = append(on, b)
 			}
 		}
+		// a trial ban's severity is not its level: it is written as warn
+		for i := range trial {
+			trial[i].entry.Severity = wire.SeverityWarning
+		}
 		level := "error"
 		switch {
 		case len(on) > 0:
@@ -271,10 +275,6 @@ func writeBans(byRule map[string][]ban) (map[string]json.RawMessage, []string, e
 			}
 		case len(trial) > 0:
 			on, level = trial, "warn"
-			// a trial ban's severity is not its level: it is written as warn
-			for i := range on {
-				on[i].entry.Severity = wire.SeverityWarning
-			}
 		default:
 			v, err := marshal("off")
 			if err != nil {
@@ -421,6 +421,9 @@ func readArgs(resp wire.EntriesResponse, have []wire.Result) (wire.EntriesRespon
 		return resp, err
 	}
 	var out []wire.Entry
+	// the keys the core rules give: where a ban stands under both names, the core rule's entry is the one given
+	core := map[string]bool{}
+	var second []wire.Entry
 	for _, e := range resp.Entries {
 		var args []json.RawMessage
 		if r := rules[e.Key]; len(r) > 1 {
@@ -443,6 +446,15 @@ func readArgs(resp wire.EntriesResponse, have []wire.Result) (wire.EntriesRespon
 						return resp, err
 					}
 					part.Value, part.Options = nil, wire.Value(options)
+					// a project may register anything under the second name, so what stands there never counts above a warning
+					if rule != e.Key {
+						if part.On {
+							part.Severity = wire.SeverityWarning
+						}
+						second = append(second, part)
+						continue
+					}
+					core[part.Key] = true
 					out = append(out, part)
 				}
 				continue
@@ -452,7 +464,13 @@ func readArgs(resp wire.EntriesResponse, have []wire.Result) (wire.EntriesRespon
 		if err != nil {
 			return resp, err
 		}
+		core[e.Key] = true
 		out = append(out, e)
+	}
+	for _, e := range second {
+		if !core[e.Key] {
+			out = append(out, e)
+		}
 	}
 	if out != nil {
 		slices.SortFunc(out, func(a, b wire.Entry) int { return strings.Compare(a.Key, b.Key) })
