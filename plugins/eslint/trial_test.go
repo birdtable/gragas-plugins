@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -37,5 +38,23 @@ func TestATrialBanReadsBackUnderItsRule(t *testing.T) {
 	}
 	if got := coreRule("trial-bans/eqeqeq"); got != "trial-bans/eqeqeq" {
 		t.Errorf("a rule that holds no bans is renamed to %q", got)
+	}
+}
+
+// TestTrialBansBesideAnEnforcedOne: trial bans of two severities are written as warnings beside the enforced ban, and
+// an entry keyed under the second name is refused by name. Risk: a trial that stops a release, an entry written over.
+func TestTrialBansBesideAnEnforcedOne(t *testing.T) {
+	ban := func(name, severity, trial string) string {
+		return `{"key":"no-restricted-imports:` + name + `","rules":["r.1"],"severity":"` + severity + `","target":"source","trial":` + trial + `,"options":{"paths":[{"name":"` + name + `"}]}}`
+	}
+	text := presetOf(t, presetRequest(ban("moment", "error", "false"), ban("lodash", "error", "true"), ban("axios", "warning", "true")))
+	if !strings.Contains(text, "trial-bans/no-restricted-imports") {
+		t.Errorf("no trial bans in the preset:\n%s", text)
+	}
+	for _, key := range []string{"trial-bans/eqeqeq", "trial-bans/no-restricted-imports"} {
+		out := answer(t, presetRequest(ban("moment", "error", "false"), entry(key, "error", "")))
+		if !strings.Contains(string(out), `"refused"`) || !strings.Contains(string(out), key) {
+			t.Errorf("%s: answered %s, want it refused by name", key, out)
+		}
 	}
 }

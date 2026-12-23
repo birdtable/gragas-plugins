@@ -158,6 +158,10 @@ func readBan(i int, e wire.PresetEntry) (ban, error) {
 func readBans(entries []wire.PresetEntry) (map[string][]ban, error) {
 	out := map[string][]ban{}
 	for i, e := range entries {
+		// the second name is the preset's own to write: an entry keyed under it would be written over
+		if strings.HasPrefix(e.Key, trialPrefix+"/") {
+			return nil, plugin.Refusedf(fmt.Sprintf("/entries/%d/key", i), "%s: a key under %s is written by the preset alone", e.Key, trialPrefix)
+		}
 		if _, _, ok := splitBan(e.Key); !ok {
 			continue
 		}
