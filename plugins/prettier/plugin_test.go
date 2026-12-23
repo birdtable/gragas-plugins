@@ -101,15 +101,36 @@ func TestFindings(t *testing.T) {
 	for name, run := range map[string]wire.Result{
 		"no sentence":   ran(0, "", "", a, b),
 		"error":         ran(2, clean, "[error] a.ts: SyntaxError: secret line\n", a, b),
-		"count off":     ran(1, "", "[warn] a.ts\n[warn] Code style issues found in 2 files. Run Prettier with --write to fix.\n", a, b),
-		"no count":      ran(1, "", "[warn] a.ts\n", a, b),
-		"other name":    ran(1, "", "[warn] c.ts\n[warn] Code style issues found in the above file.\n", a, b),
+		"count off":     ran(1, "Checking formatting...\n", "[warn] a.ts\n[warn] Code style issues found in 2 files. Run Prettier with --write to fix.\n", a, b),
+		"no count":      ran(1, "Checking formatting...\n", "[warn] a.ts\n", a, b),
+		"other name":    ran(1, "Checking formatting...\n", "[warn] c.ts\n[warn] Code style issues found in the above file.\n", a, b),
 		"other warning": ran(0, clean, "[warn] Ignored unknown option\n", a, b),
 		"file gone":     ran(0, clean, "", a),
+		"other line":    ran(0, "a.ts 1ms\n"+clean, "", a, b),
 	} {
 		got := find(run)
 		if got.Ran || strings.Contains(got.Why, "secret") {
 			t.Errorf("%s: %+v", name, got)
+		}
+	}
+}
+
+// A package.json with a config of its own is not checked, unless it is the config of the run.
+func TestPackageConfig(t *testing.T) {
+	clean := "Checking formatting...\n" + cleanLine + "\n"
+	for _, c := range []struct {
+		name, text string
+		config     []wire.Config
+		ran        bool
+	}{
+		{"package.json", `{"name": "x"}`, nil, true},
+		{"a/package.json", `{"prettier": {"semi": false}}`, nil, false},
+		{"a/package.json", `not JSON`, nil, false},
+		{"package.json", `{"prettier": {}}`, conf("package.json", `{"prettier": {}}`), true},
+	} {
+		got, err := Prettier{}.Findings(wire.FindingsRequest{ToolVersion: "3.9.10", Config: c.config, Fixtures: []string{c.name}, Have: []wire.Result{ran(0, clean, "", file(c.name, c.text))}})
+		if err != nil || got.Ran != c.ran {
+			t.Errorf("%s %s: %+v %v", c.name, c.text, got, err)
 		}
 	}
 }

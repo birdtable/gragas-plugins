@@ -6,6 +6,9 @@
     {"op": "findings", "config": [".prettierrc"], "fixtures": ["clean.ts"], "case": 21},
     {"op": "findings", "config": [".prettierrc"], "fixtures": ["planted.ts", "clean.ts"], "case": 22},
     {"op": "findings", "config": [".prettierrc"], "fixtures": ["broken.ts"], "case": 23},
-    {"op": "findings", "config": [".prettierrc"], "fixtures": ["listed.ts", ".gitignore", ".prettierignore"], "case": 24}
+    {"op": "findings", "config": [".prettierrc"], "fixtures": ["listed.ts", ".gitignore", ".prettierignore"], "case": 24},
+    {"op": "findings", "config": [".prettierrc"], "fixtures": ["over.ts"], "case": 25},
+    {"op": "findings", "config": [".prettierrc"], "fixtures": ["ignored.ts"], "case": 26},
+    {"op": "findings", "config": [".prettierrc.json"], "fixtures": ["over.ts"], "case": 27}
   ]
 }

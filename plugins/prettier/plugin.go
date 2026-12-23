@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"path"
 	"slices"
@@ -187,6 +188,11 @@ func (Prettier) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 			if at < 0 {
 				return notRun(fmt.Sprintf("the file %s was not there after Prettier's run, so it was not checked", scratch.Text(f, req.Scratch)))
 			}
+			// Prettier takes a package.json's "prettier" key for the config of its folder; the run holds the root's.
+			isConfig := len(req.Config) == 1 && req.Config[0].Path == f
+			if path.Base(f) == "package.json" && !isConfig && mayConfigure(run.Files[at].Data.Text()) {
+				return notRun(fmt.Sprintf("the file %s may hold a Prettier config of its own, which this check does not take, so it was not checked", scratch.Text(f, req.Scratch)))
+			}
 			for n, line := range strings.Split(run.Files[at].Data.Text(), "\n") {
 				if c := strings.Index(line, "prettier-ignore"); c >= 0 {
 					out = append(out, wire.Finding{Key: entry, Message: "prettier-ignore keeps code from the format check", Path: f, Line: n + 1, Column: c + 1, Severity: wire.SeverityError})
@@ -200,7 +206,18 @@ func (Prettier) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
 }
 
+// mayConfigure is whether a package.json has a "prettier" key, or is not an object this plugin can read.
+func mayConfigure(text string) bool {
+	var top map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(strings.TrimPrefix(text, "\ufeff")), &top); err != nil {
+		return true
+	}
+	_, has := top["prettier"]
+	return has
+}
+
 const (
+	startLine = "Checking formatting..."
 	cleanLine = "All matched files use Prettier code style!"
 	warnMark  = "[warn] "
 	summary   = "Code style issues found in "
@@ -245,7 +262,12 @@ func report(run *wire.Result, files []string) (differ []string, why string) {
 		}
 		differ = append(differ, f)
 	}
-	clean := slices.Contains(lines(run.Stdout), cleanLine)
+	// Stdout is these lines and no other: another form of the output is not read as clean.
+	out := lines(run.Stdout)
+	clean := slices.Equal(out, []string{startLine, cleanLine})
+	if !clean && !slices.Equal(out, []string{startLine}) {
+		return nil, unread
+	}
 	switch {
 	case exit == 0 && clean && len(differ) == 0 && count < 0:
 		return nil, ""

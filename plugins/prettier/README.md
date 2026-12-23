@@ -16,6 +16,8 @@ Served, at the top and in `overrides`: `arrowParens`, `bracketSameLine`, `bracke
 `singleAttributePerLine`, `singleQuote`, `tabWidth`, `trailingComma`, `useTabs` and `vueIndentScriptAndStyle`. Every
 other key is refused by name, `plugins`, `parser`, `rangeStart`, `rangeEnd`, `requirePragma` and `checkIgnorePragma`
 among them. Without a config, Prettier's defaults hold.
+A config is tried over a `.js` file: a wrong value in an override for other files shows only in the run, which then
+did not happen.
 
 A project's options are its own and are no finding. `endOfLine: "auto"` and `embeddedLanguageFormatting: "off"` are
 such choices, and leave line ends and embedded code unlooked at. `.editorconfig` is not read.
@@ -24,6 +26,8 @@ such choices, and leave line ends and embedded code unlooked at. `.editorconfig`
 
 `.gitignore` and `.prettierignore` are set aside, so a file they name is checked. A file in `node_modules` or a version
 control folder, one with another extension, and one whose name holds `*?[]{}()` or starts with `!` or `-` are refused.
+
+A `package.json` other than the config, with a `prettier` key, is not checked, and the run says why.
 
 A file that holds `prettier-ignore` anywhere in its text, in a string too, is a finding at that line.
 
