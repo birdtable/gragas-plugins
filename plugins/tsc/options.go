@@ -40,6 +40,9 @@ func refuseUnknownOptions(entries []wire.PresetEntry) error {
 		if !known[e.Key] {
 			return plugin.Refusedf(fmt.Sprintf("/entries/%d/key", i), "TypeScript %s has no compiler option %q that a tsconfig can set: it is misspelled, limited to the command line, or added by a newer TypeScript than this plugin knows", pinned, e.Key)
 		}
+		if hides(hiding, e.Key, e.Value) {
+			return plugin.Refusedf(fmt.Sprintf("/entries/%d/key", i), "the compiler option %q makes a run leave findings out or write files", e.Key)
+		}
 		var options map[string]json.RawMessage
 		if json.Unmarshal(e.Options, &options) != nil {
 			continue
