@@ -74,6 +74,8 @@ func TestPlanTakesTheBuildAndTheFlagsFromThePlacedFile(t *testing.T) {
 	for text, says := range map[string]string{
 		`{"build": "example.test/c/cmd/one", "flags": {}}`: "has no tool line",
 		`{"flags": {"nodot": "1"}}`:                        "no <analyzer>.<flag>",
+		``:                                                 "does not read",
+		`{"flags": {"a.b": "1"`:                            "does not read",
 		`{"flag": {}}`:                                     "does not read",
 		`{}`:                                               "no flags key",
 		`{"Flags": {}}`:                                    "no key",
