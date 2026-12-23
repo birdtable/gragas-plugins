@@ -212,3 +212,10 @@ packages:
     clear: "2026-10-21"
     licence: MIT
     source: https://www.npmjs.com/package/@cspell/cspell-json-reporter/v/10.4.0
+  - plugin: prettier
+    package: prettier
+    version: 3.9.10
+    released: "2026-10-10"
+    clear: "2026-10-17"
+    licence: MIT
+    source: https://www.npmjs.com/package/prettier/v/3.9.10

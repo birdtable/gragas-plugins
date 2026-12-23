@@ -1,0 +1,29 @@
+{
+  "contract": 3,
+  "kind": "tool",
+  "name": "prettier",
+  "version": "3.0.0",
+  "tool": "prettier",
+  "tool_versions": ">=3.9.10 <3.10.0",
+  "targets": ["source"],
+  "provides": ["plan", "entries", "findings"],
+  "delivery": "place",
+  "extends": false,
+  "warning": false,
+  "config_loads_code": false,
+  "code_configs": [],
+  "wiring": {"install": ["npm", "install", "--save-dev", "--save-exact", "prettier@3.9.10"]},
+  "resolve_from": "node_modules",
+  "locate": {"manifest": "package.json", "name": "/name", "version": "/version"},
+  "programs": [
+    {
+      "id": "prettier",
+      "versions": ">=3.9.10 <3.10.0",
+      "version_argv": ["--version"],
+      "manifest": "node_modules/prettier/package.json",
+      "script_at": "/bin/prettier.cjs",
+      "interpreter": "node"
+    }
+  ],
+  "wasm": "sha256:bc293f2a6830220525633938f723a7e6b8deed7feb53c3948ab3d3bb233c46a7"
+}

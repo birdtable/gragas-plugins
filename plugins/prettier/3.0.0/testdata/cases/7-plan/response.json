@@ -1,0 +1,32 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "prettier",
+        "argv": [
+          "--check",
+          "--no-editorconfig",
+          "--ignore-path",
+          "{scratch}/gragas-prettier-ignore",
+          "--no-config",
+          "--",
+          "./a.ts"
+        ],
+        "place": [
+          {
+            "path": "gragas-prettier-ignore",
+            "data": {
+              "text": ""
+            }
+          }
+        ],
+        "collect": [
+          "a.ts"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

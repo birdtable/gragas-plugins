@@ -1,0 +1,11 @@
+{
+  "tool": "prettier",
+  "version": "3.9.10",
+  "calls": [
+    {"op": "entries", "config": [".prettierrc"], "case": 20},
+    {"op": "findings", "config": [".prettierrc"], "fixtures": ["clean.ts"], "case": 21},
+    {"op": "findings", "config": [".prettierrc"], "fixtures": ["planted.ts", "clean.ts"], "case": 22},
+    {"op": "findings", "config": [".prettierrc"], "fixtures": ["broken.ts"], "case": 23},
+    {"op": "findings", "config": [".prettierrc"], "fixtures": ["listed.ts", ".gitignore", ".prettierignore"], "case": 24}
+  ]
+}
