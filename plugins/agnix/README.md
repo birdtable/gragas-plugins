@@ -22,6 +22,11 @@ not know.
 agnix skips a file it does not know by its name. A run that checked another number of files than it was given did not run. A run
 of a project with no config places an empty one and names it, so that agnix finds no other.
 
+A side of an example pair may be a folder. The `package.json` of the folder of a `CLAUDE.md` or `CLAUDE.local.md` (for
+one in `.claude`, of the folder above) is not named to agnix and not counted: CC-MEM-004 reads it and checks nothing in
+it. agnix's report does not say what it read, so a `package.json` that is missing, unreadable or not read gives no
+finding.
+
 ## The preset
 
 `shared.agnix.toml` turns off the entries that are off and sets a level for each of the others. agnix has every rule on by
