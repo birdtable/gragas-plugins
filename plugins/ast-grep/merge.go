@@ -102,25 +102,55 @@ func changed(preset []byte, merged []json.RawMessage) ([]string, error) {
 	if err := json.Unmarshal(preset, &was); err != nil {
 		return nil, err
 	}
-	now := map[string]any{}
+	// The last rule of an id is the one the preset's is held to.
+	now := map[string]json.RawMessage{}
 	for _, raw := range merged {
-		rule, id, err := readRule(raw)
+		id, err := ruleID(raw)
 		if err != nil {
 			return nil, err
 		}
-		now[id] = rule
+		now[id] = raw
 	}
 	var ids []string
 	for _, raw := range was.Rules {
-		rule, id, err := readRule(raw)
+		id, err := ruleID(raw)
 		if err != nil {
 			return nil, err
 		}
-		if !reflect.DeepEqual(rule, now[id]) {
+		// Equal bytes are equal rules, and most rules come through a merge as they were: only the others are decoded.
+		if bytes.Equal(raw, now[id]) {
+			continue
+		}
+		rule, _, err := readRule(raw)
+		if err != nil {
+			return nil, err
+		}
+		var after any
+		if m, ok := now[id]; ok {
+			if after, _, err = readRule(m); err != nil {
+				return nil, err
+			}
+		}
+		if !reflect.DeepEqual(rule, after) {
 			ids = append(ids, "rule "+id)
 		}
 	}
 	return ids, nil
+}
+
+// ruleID is the id readRule gives a rule, without decoding the rest of it.
+func ruleID(raw json.RawMessage) (string, error) {
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &members); err != nil {
+		_, _, err := readRule(raw)
+		return "", err
+	}
+	// A member that is no string leaves id empty, as in readRule.
+	var id string
+	if m, ok := members["id"]; ok && json.Unmarshal(m, &id) != nil {
+		id = ""
+	}
+	return id, nil
 }
 
 // readRule is a rule as a value to compare, its numbers as written, and its id.
