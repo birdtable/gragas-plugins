@@ -213,11 +213,23 @@ func projectConfig(project []wire.File, base map[string]any) ([]byte, []string, 
 	if tree == nil {
 		return []byte("{}"), nil, nil
 	}
+	dropNulls(tree)
 	out, err := encoded(tree)
 	if err != nil {
 		return nil, nil, err
 	}
 	return []byte(out), loosened(f, base), nil
+}
+
+// dropNulls takes out each member that says null, which would else take the preset's member away without a word.
+func dropNulls(m map[string]any) {
+	for k, v := range m {
+		if v == nil {
+			delete(m, k)
+		} else if under, ok := v.(map[string]any); ok {
+			dropNulls(under)
+		}
+	}
 }
 
 func loosened(f file, base map[string]any) []string {

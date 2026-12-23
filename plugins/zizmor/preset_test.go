@@ -134,3 +134,16 @@ func TestMergeRefusesTwoEntriesOfOneKey(t *testing.T) {
 		t.Errorf("%v, want a refusal", err)
 	}
 }
+
+func TestANullOfTheProjectsFileLeavesTheHashPin(t *testing.T) {
+	preset := []wire.File{{Path: placedName, Data: wire.Bytes{Data: []byte(`{"rules":{"unpinned-uses":{"config":{"policies":{"*":"hash-pin"}}}}}`)}}}
+	for _, under := range []string{"config: null", "config:\n      policies: null", "config:\n      policies:\n        \"*\": null"} {
+		got, err := Zizmor{}.Merge(wire.MergeRequest{Preset: preset, Project: []wire.File{{Path: mergedFrom, Data: wire.Bytes{Data: []byte("rules:\n  unpinned-uses:\n    " + under + "\n")}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(got.Files[0].Text, `"*":"hash-pin"`) {
+			t.Errorf("%q: merged is %s", under, got.Files[0].Text)
+		}
+	}
+}
