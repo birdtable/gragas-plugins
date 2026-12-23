@@ -58,9 +58,9 @@ func presetOfCase(t *testing.T, bundle, name string) string {
 // fails the bad one with the rule of the registered plugin. The control is the same project with the preset's
 // registration taken out: ESLint cannot find the plugin.
 func TestPresetRunsUnderPnpmIsolated(t *testing.T) {
-	// The preset is the text of case 19 of the 3.0.0 bundle: `gragas plugin test` holds that file to the plugin's own
+	// The preset is the text of case 19 of the 4.0.1 bundle: `gragas plugin test` holds that file to the plugin's own
 	// answer to the case's request (C10), so it is what the plugin writes.
-	answer, err := os.ReadFile(filepath.Join("..", "3.0.0", "testdata", "cases", "19-preset", "response.json"))
+	answer, err := os.ReadFile(filepath.Join("..", "4.0.1", "testdata", "cases", "19-preset", "response.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,9 +121,9 @@ func TestPresetRunsUnderPnpmIsolated(t *testing.T) {
 			t.Fatalf("eslint on %s exited %d, and wants 1 with no-var named:\n%s", f, code, out)
 		}
 	}
-	// A rule switched off: ESLint loads the preset of case 25 of the 3.2.0 bundle and reports nothing for the file no-var
+	// A rule switched off: ESLint loads the preset of case 25 of the 4.0.1 bundle and reports nothing for the file no-var
 	// fails above. The control is the same text with the word the plugin wrote before, for which ESLint refuses the file.
-	off := presetOfCase(t, "3.2.0", "25-preset")
+	off := presetOfCase(t, "4.0.1", "25-preset")
 	write(off)
 	if code, out := pnpm(t, project, home, "exec", "eslint", "--max-warnings", "0", "var.ts"); code != 0 {
 		t.Fatalf("eslint with no-var off exited %d:\n%s", code, out)
