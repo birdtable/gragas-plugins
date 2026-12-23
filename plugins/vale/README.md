@@ -47,4 +47,4 @@ From the root of the repository:
 task wasm -- plugins/vale "$PWD/plugins/vale/3.0.0/plugin.wasm"
 ```
 
-Then write the file's SHA-256 into `3.0.0/manifest.json`.
+Then write the file's SHA-256 into `3.0.0/plugin.json`.
