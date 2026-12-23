@@ -96,9 +96,10 @@ func (o outcome) String() string {
 // words are what gragas says where a package holds nothing that the manifest points at.
 const words = "at its script_at"
 
-// controlRed is nil only where the spoilt run is red for its script_at. gragas's words say so. A cell carries
-// no words, only one of a few reasons, so with no tool-paths line a tool that is missing says it too: the
-// same run passed with that one thing as it was. With the line the words alone count.
+// controlRed is nil only where the spoilt run is red for its script_at. gragas's words say so. A tool that is
+// not found usually leaves no cell; where one stands, it carries no words, only one of a few reasons, so with
+// no tool-paths line a tool that is missing says it too: the same run passed with that one thing as it was.
+// With the line the words alone count.
 func controlRed(line bool, o outcome, err error) error {
 	if err == nil {
 		return errors.New("a script_at that names nothing was proven too")
@@ -356,12 +357,16 @@ func start(root, gragas, plugin string, line, spoil bool) (o outcome, _ error) {
 	}
 	written, err := os.ReadFile(grid)
 	if err != nil {
-		return o, fmt.Errorf("prove wrote no grid: %w", err)
+		err = fmt.Errorf("prove wrote no grid: %w", err)
+	} else if o.cells, err = judge(written, calls.Tool, s.rule); err != nil {
+		err = fmt.Errorf("prove: %w", err)
 	}
-	if o.cells, err = judge(written, calls.Tool, s.rule); err != nil {
-		return o, fmt.Errorf("prove: %w", err)
+	// Why a tool was not found stands in a note that only the plain report has. A dry run has it too.
+	if spoil || err != nil {
+		plain, _ := run(book, env, gragas, "prove", s.rule, "--level", "isolated")
+		o.said += "\n" + plain
 	}
-	return o, nil
+	return o, err
 }
 
 // starts runs every named plugin in both forms, whatever another's result, and then the other side once, in
