@@ -1,0 +1,4 @@
+# The plugins whose manifest says "kind": "harness", one to a line: the name, then why it is here. gate/plugin-road.sh
+# reads it. A harness bundle is NOT run through `gragas plugin test`, which reads a tool's manifest alone, so its
+# checks are lost for it: a name here takes a gate away. A line goes when `plugin test` reads a harness.
+claude-code places rule files and one hook line for Claude Code; its module is an empty main, so there is no operation to test

@@ -1,0 +1,35 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "harness",
+  "name": "claude-code",
+  "version": "1.0.0",
+  "harness": {
+    "folder": ".claude/rules/gragas",
+    "index": "index.md",
+    "file_pattern": {
+      "field": "paths",
+      "form": "list"
+    },
+    "hook": {
+      "file": ".claude/settings.json",
+      "event": "PreToolUse",
+      "matcher": "Edit|Write",
+      "argv": [
+        "gragas",
+        "query",
+        "{query}",
+        "--hook",
+        "--file-at",
+        "tool_input.file_path",
+        "--answer-at",
+        "hookSpecificOutput.additionalContext",
+        "--answer-with",
+        "hookSpecificOutput.hookEventName=PreToolUse",
+        "--size-guard",
+        "1200"
+      ]
+    }
+  },
+  "wasm": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+}
