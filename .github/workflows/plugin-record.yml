@@ -55,6 +55,37 @@ jobs:
         with:
           node-version: 22.23.4
           package-manager-cache: false
+      # Record branch only: a findings case for a config that sets noCheck true. A recorded findings call places no
+      # source file, so the pinned tsc runs here with the run's flags, and its output becomes the case's request.
+      # The recorder's -update writes the answer, and the upload takes both.
+      - name: the planted type error under noCheck true, as a case
+        shell: bash
+        run: |
+          pin="$RUNNER_TEMP/case-pin"
+          project="$RUNNER_TEMP/case-project"
+          mkdir -p "$pin" "$project/src" "$RUNNER_TEMP/case-scratch"
+          cp tools/tsc/package.json tools/tsc/package-lock.json "$pin/"
+          npm ci --prefix "$pin" --ignore-scripts --no-audit --no-fund
+          printf 'export const n: number = "text";\n' > "$project/src/e.ts"
+          printf '{"compilerOptions": {"noCheck": true, "types": []}, "include": ["src"]}\n' > "$project/tsconfig.json"
+          code=0
+          (cd "$project" && node "$pin/node_modules/typescript/bin/tsc" -p . --pretty false --noEmit --noCheck false \
+            --incremental true --generateTrace null --tsBuildInfoFile ../case-scratch/e.tsbuildinfo) \
+            > "$RUNNER_TEMP/case.out" || code=$?
+          cat "$RUNNER_TEMP/case.out"
+          echo "tsc exit $code"
+          [ "$code" -eq 2 ]
+          grep -q '^src/e\.ts(1,[0-9]*): error TS2322:' "$RUNNER_TEMP/case.out"
+          case=plugins/tsc/3.1.1/testdata/cases/24-findings
+          mkdir "$case"
+          jq -n -c --rawfile out "$RUNNER_TEMP/case.out" --rawfile config "$project/tsconfig.json" --argjson code "$code" \
+            '{body: {config: [{data: {text: $config}, path: "tsconfig.json"}], fixtures: ["none"],
+              have: [{cut: false, exit: $code, files: [], kind: "run", round: 0, stderr: {text: ""},
+                stdout: {text: $out}, step: 0}],
+              scratch: "/s", tool_version: "6.0.3"}, contract: 3, features: [], op: "findings"}' \
+            > "$case/request.json"
+          # The test reads an answer before -update writes it.
+          echo '{}' > "$case/response.json"
       - name: record and write the answers
         env:
           PLUGIN: ${{ inputs.plugin || github.ref_name }}
