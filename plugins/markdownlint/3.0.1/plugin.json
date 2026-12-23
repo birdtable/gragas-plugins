@@ -3,7 +3,7 @@
   "needs": ["off-entries"],
   "kind": "tool",
   "name": "markdownlint",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "tool": "markdownlint-cli2",
   "tool_versions": ">=0.24.0 <0.24.1",
   "targets": ["source"],
