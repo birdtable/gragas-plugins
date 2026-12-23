@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "3.0.0"
+const bundle = "3.0.1"
 
 var update = flag.Bool("update", false, "write the testdata/cases this package makes; a reviewer reads the diff")
 
