@@ -37,6 +37,7 @@ func TestGitleaksAnswers(t *testing.T) {
 		"preset":            map[string]any{"path": "gitleaks.toml", "inputs": []any{}, "mark": true},
 		"provides":          []any{"plan", "entries", "findings", "preset"},
 		"wiring": map[string]any{"run_line": "gitleaks git --pre-commit --staged --redact --config .gragas/presets/gitleaks/gitleaks.toml",
+			"run_line_all": "gitleaks git --redact --config .gragas/presets/gitleaks/gitleaks.toml",
 			"install": []any{"go", "install", "-tags=gore2regex",
 				"-ldflags=-X=github.com/zricethezav/gitleaks/v8/version.Version=8.30.1", "github.com/zricethezav/gitleaks/v8@v8.30.1"}},
 	}

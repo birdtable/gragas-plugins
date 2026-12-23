@@ -15,6 +15,7 @@
   "code_configs": [],
   "wiring": {
     "run_line": "gitleaks git --pre-commit --staged --redact --config .gragas/presets/gitleaks/gitleaks.toml",
+    "run_line_all": "gitleaks git --redact --config .gragas/presets/gitleaks/gitleaks.toml",
     "install": [
       "go",
       "install",
