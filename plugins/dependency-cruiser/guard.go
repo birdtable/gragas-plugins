@@ -1,8 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -52,14 +54,71 @@ func refuseReachingConfig(config []wire.Config) error {
 	return nil
 }
 
+// builtIn matches the builtInModules key, which is not supported.
+var builtIn = regexp.MustCompile(`\bbuiltInModules\b`)
+
+// extraScan matches the extraExtensionsToScan key, which is not supported.
+var extraScan = regexp.MustCompile(`\bextraExtensionsToScan\b`)
+
+// babel matches the babelConfig key; its group holds a null or undefined set to it, which names no file.
+var babel = regexp.MustCompile(`\bbabelConfig\b(["']?\s*:\s*(?:null|undefined)\b)?`)
+
+// commented matches the start of a line that is a comment from its first character on, as a generated config keeps its
+// unused keys. It stops at a line end of any kind, and at a * or a backtick.
+var commented = regexp.MustCompile("^[ \\t]*//[^\\r\\n\\x{2028}\\x{2029}*`]*")
+
+// uncommented is text without its comment lines. A line after one that ends in a backslash is left as it is.
+func uncommented(text string) string {
+	lines := strings.Split(text, "\n")
+	out := make([]string, len(lines))
+	for i, line := range lines {
+		if i == 0 || !strings.HasSuffix(strings.TrimSuffix(lines[i-1], "\r"), `\`) {
+			line = commented.ReplaceAllString(line, "")
+		}
+		out[i] = line
+	}
+	return strings.Join(out, "\n")
+}
+
+// refuseUnsupportedOption refuses a config that names builtInModules or extraExtensionsToScan, or sets babelConfig, by
+// the text of the config outside its comment lines. It is a first look: findings.go reads the report for babelConfig and
+// for Node's own modules.
+func refuseUnsupportedOption(config []wire.Config) error {
+	for i, f := range config {
+		if f.Data == nil {
+			continue
+		}
+		text := uncommented(f.Data.Text())
+		at := fmt.Sprintf("/config/%d/data/text", i)
+		if builtIn.MatchString(text) {
+			return plugin.Refusedf(at, "the config file %q sets builtInModules, which is not supported: take the key out", f.Path)
+		}
+		if extraScan.MatchString(text) {
+			return plugin.Refusedf(at, "the config file %q sets extraExtensionsToScan, which is not supported: take the key out", f.Path)
+		}
+		for _, m := range babel.FindAllStringSubmatch(text, -1) {
+			if m[1] == "" {
+				return plugin.Refusedf(at, "the config file %q sets babelConfig, which is not supported: take the key out", f.Path)
+			}
+		}
+	}
+	return nil
+}
+
 // refuseRuleWithNoFrom refuses a preset entry with no options. A forbidden rule's from is its options, and
 // dependency-cruiser refuses a forbidden rule that has none (recorded at 18.9.0: "must have required property 'from'"),
 // so a preset written from it would be a config the tool does not load. An empty from ({}) is refused too: the preset
-// writes no options that hold no member. A rule over every module names them, as {"path": "."} does.
+// writes no options that hold no member. A rule over every module names them, as {"path": "."} does. Options
+// that carry config.options, as an entry read from a config does, are refused too: the preset writes options as the
+// rule's from, and that member is the config's, not the rule's.
 func refuseRuleWithNoFrom(entries []wire.PresetEntry) error {
 	for i, e := range entries {
 		if len(e.Options) == 0 || string(e.Options) == "null" || string(e.Options) == "{}" {
 			return plugin.Refusedf(fmt.Sprintf("/entries/%d/options", i), "the rule %q has no options: a dependency-cruiser rule's options are its from, the modules it applies to, and the tool refuses a forbidden rule with none", e.Key)
+		}
+		var from map[string]json.RawMessage
+		if json.Unmarshal(e.Options, &from) == nil && from[saidOptions] != nil {
+			return plugin.Refusedf(fmt.Sprintf("/entries/%d/options", i), "the rule %q has %s among its options: it says the options of the config the entry was read from, and is no part of the rule's from", e.Key, saidOptions)
 		}
 	}
 	return nil

@@ -33,6 +33,17 @@ run:
     - "{fixtures}"
     - --pretty
     - "false"
+    # A flag wins over the key of the config and of every base: no output file, the types are checked, the build info
+    # goes to the scratch folder (the plan adds --tsBuildInfoFile, which this list cannot spell) and no trace is
+    # written. Incremental stays on, since composite forbids it off, and composite stays as the config has it, since
+    # it turns errors on.
+    - --noEmit
+    - --noCheck
+    - "false"
+    - --incremental
+    - "true"
+    - --generateTrace
+    - "null"
   output:
     format: lines
     only_form: true

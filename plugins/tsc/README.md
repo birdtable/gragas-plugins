@@ -16,12 +16,32 @@ the plugin is given only the folder, so it cannot tell that a file was not read.
 It refuses:
 
 - a config path that is not a plain relative path inside the project, and a config file that is not JSON;
-- an `extends` that names a file path (one that starts with `.` or `/`), since the run places only the config. An
-  `extends` of a package name is let through;
+- a config file sent without its bytes, as one of more than 1 MiB is;
+- a config, or a base, that is not a JSON object once comments and trailing commas are read past (a run reads no
+  base, and refuses a config it cannot read too), and a key that stands twice at the top of one;
+- an `extends` of an absolute path as tsc takes one (a first `/` or `\`, or a drive such as `C:`), a package name
+  with `..` in it, an `extends` that holds a `:` (a URL form), an `extends` of a file above the config's folder or of a glob, a file more than two bases
+  behind the config, and a base that is not a tracked file. A base beside the config or in a folder below it (`./`,
+  `../` back into the folder) is read with the config, and is held to these refusals too. An `extends` of a package
+  name is let through. Case 23 shows tsc reading a base so placed;
 - `references`, since each one is another project;
 - `compilerOptions.plugins`, which is code the run would load.
 
-The last three are read only from a config that is plain JSON. One with comments is left to tsc.
+A preset also refuses `noCheck`, `composite`, `tsBuildInfoFile`, `generateTrace`, `generateCpuProfile` and
+`listFilesOnly` set to anything but `false` or `null`, in any letter case.
+
+A run passes `--noEmit`, `--noCheck false`, `--incremental true`, `--tsBuildInfoFile` in the scratch folder and
+`--generateTrace null`, which win over the config and its bases: the project gets no output, build info or trace file.
+`composite` stays as the config has it, with the errors it turns on. `skipLibCheck` stays too, and leaves out every
+error in a `.d.ts` file.
+
+The `extends`, `references` and `plugins` lines are read by their exact names, from JSON with comments and trailing
+commas, a `//` comment ending where tsc ends a line. A config that is lenient in another way (single quotes, a name
+with none) is refused.
+
+One form is read from another file than tsc would read in the project: `"extends": "./base"` where `base.json` is
+tracked and a file or link named `base`, with no ending, stands beside it untracked. tsc takes `base` first; only
+`base.json` is placed, and nothing says so.
 
 ## What works today
 

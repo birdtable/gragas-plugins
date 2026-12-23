@@ -49,3 +49,13 @@ func TestARuleWithNoToIsRefused(t *testing.T) {
 		t.Fatalf("%v, want a refusal at /entries/0/value", err)
 	}
 }
+
+// TestOptionsReadFromAConfigAreRefused: an entry read from a config carries the config's options beside the rule's from,
+// which are no attribute of a from, so a preset of that entry is refused at it.
+func TestOptionsReadFromAConfigAreRefused(t *testing.T) {
+	_, err := presetOf(t, entry("no-circular", "r.1", `{"circular":true}`, `{"config.options":{"moduleSystems":["amd"]},"path":"."}`))
+	var refused *wire.Error
+	if !errors.As(err, &refused) || refused.Path != "/entries/0/options" || !strings.Contains(refused.Message, "config.options") {
+		t.Fatalf("%v, want a refusal at /entries/0/options naming config.options", err)
+	}
+}

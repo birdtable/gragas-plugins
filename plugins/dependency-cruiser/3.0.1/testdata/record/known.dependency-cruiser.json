@@ -1,0 +1,8 @@
+{
+  "forbidden": [
+    {"name": "no-circular", "severity": "error", "from": {"path": "."}, "to": {"circular": true}}
+  ],
+  "options": {
+    "knownViolations": [{"from": "bad/a.js", "to": "bad/b.js", "rule": {"severity": "error", "name": "no-circular"}}]
+  }
+}

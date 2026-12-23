@@ -16,6 +16,7 @@ use (
 	./plugins/gitleaks
 	./plugins/go-vet
 	./plugins/golangci-lint
+	./plugins/html-validate
 	./plugins/lychee
 	./plugins/markdownlint
 	./plugins/oasdiff

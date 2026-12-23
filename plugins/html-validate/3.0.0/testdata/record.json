@@ -1,0 +1,8 @@
+{"tool":"html-validate","version":"11.29.0","calls":[
+  {"op":"entries","config":[".htmlvalidate.json"]},
+  {"op":"findings","config":[".htmlvalidate.json"],"fixtures":["planted.html"]},
+  {"op":"findings","config":[".htmlvalidate.json"],"fixtures":["control.html"]},
+  {"op":"findings","config":[".htmlvalidate.mjs"],"fixtures":["planted.html"]},
+  {"op":"findings","config":[".htmlvalidate.json"],"fixtures":["disabled.html"]},
+  {"op":"findings","config":[".htmlvalidate.cjs"],"fixtures":["planted.html","ignored.html"]}
+]}

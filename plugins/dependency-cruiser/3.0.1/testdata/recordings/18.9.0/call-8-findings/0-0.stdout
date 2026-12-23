@@ -1,0 +1,46 @@
+
+    dependency-cruiser@18.9.0
+
+    node version supported : ^22||^24||>=26
+    node version found     : v22.23.4
+    os version found       : x64 linux@7.0.0-1024-azure
+
+    If you need a supported, but not enabled transpiler ('x' below), just install
+    it in the same folder dependency-cruiser is installed. E.g. 'npm i livescript'
+    will enable livescript support if it's installed in your project folder.
+
+    ✔ transpiler             versions supported             version found
+    - ---------------------- ------------------------------ ------------------------
+    ✔ javascript             *                              acorn@8.19.0
+    x babel                  >=7.0.0 <9.0.0                 -
+    x coffee-script          >=1.0.0 <2.0.0                 -
+    x coffeescript           >=1.0.0 <3.0.0                 -
+    x livescript             >=1.0.0 <2.0.0                 -
+    x svelte                 >=3.0.0 <6.0.0                 -
+    x swc                    >=1.0.0 <2.0.0                 -
+    x typescript             >=2.0.0 <7.0.0||>=7.1.0 <8.0.0 -
+    x vue-template-compiler  >=2.0.0 <3.0.0                 -
+    x @vue/compiler-sfc      >=3.0.0 <4.0.0                 -
+
+    ✔ extension
+    - ---------
+    ✔ .js
+    ✔ .cjs
+    ✔ .mjs
+    ✔ .jsx
+    x .ts
+    x .tsx
+    x .d.ts
+    x .cts
+    x .d.cts
+    x .mts
+    x .d.mts
+    x .vue
+    x .svelte
+    x .ls
+    x .coffee
+    x .litcoffee
+    x .coffee.md
+    x .csx
+    x .cjsx
+

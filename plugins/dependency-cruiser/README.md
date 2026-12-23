@@ -8,15 +8,42 @@ or absolute path, since it places only the config; an extends of a package is th
 refuses a config sent without its bytes, as one of more than 1 MiB is. The SDK's list
 placement writes bare names, and `forbidden` is a list of mappings, so the plugin writes each rule whole (`name`, `severity`,
 `from`, `to`) in place of its name, keeping the declarative preset's choice of entries and its notes. The preset refuses
-a rule with no `from` or no `to`, which dependency-cruiser does not load. Its cases are made against dependency-cruiser
+a rule with no `from` or no `to`, which dependency-cruiser does not load, and a `from` that holds `config.options`, as
+an entry read from a config with options does. Its cases are made against dependency-cruiser
 18.9.0, with the scratch folder written `/s`; case 1-entries is the tool's run over the file case 11-preset writes, the
 read-back of check C23.
 
 A finding is on the file its violation is from. A fixture that is not in the report's module list ends the run as not
-run, with the file's name. The list does not prove that a file was read: a fixture is given by name, so it is listed even
-when excluded, and one whose compiler is missing (`.vue`, `.svelte`, `.coffee`, `.ts`) is parsed loosely and listed too,
-so it can read as clean. It has not been run on macOS, where a tool that prints a folder's resolved name would end the
-run as not run.
+run, with the file's name. Every run asks `depcruise --info` first, and a fixture whose longest extension that table
+does not mark as readable ends the run as not run. In the tool's own install, as recorded, the table marks `.ts`,
+`.tsx`, `.d.ts`, `.mts`, `.cts` and `.vue` as not readable, so a TypeScript or Vue fixture ends as not run. At 18.9.0 a
+fixture the config's `exclude` matches was not listed, so it ends the run as not run (case 14). It has not been run on
+macOS, where a tool that prints a folder's resolved name would end the run as not run.
+
+## The config's options
+
+A config's options can change what a check finds. What the plugin does with 18.9.0's options:
+
+- Said in every entry, under `config.options`, where the report prints it at other than its default: `doNotFollow`,
+  `exclude`, `includeOnly`, `focus`, `reaches`, `collapse`, `maxDepth`, `moduleSystems`, `tsPreCompilationDeps`,
+  `detectJSDocImports`, `detectImportsInAmbientModules`, `detectProcessBuiltinModuleCalls`, `exoticRequireStrings`,
+  `externalModuleResolutionStrategy`, `preserveSymlinks`, `combinedDependencies`, `skipAnalysisNotInRules`,
+  `knownViolations`, `ignoreKnown`, `enhancedResolveOptions`, `parser`, `baseDir`, `tsConfig`,
+  `webpackConfig`, `baseline`, `prefix`, `suffix`, `experimentalStats`, and any option the plugin does not know that
+  the report prints. None of these is refused. A config that leaves findings out by one of them shows it there.
+- `tsConfig` and `webpackConfig` name another file, and a run places the config alone: a named file that is not there
+  ends the run as not run (cases 20 and 22).
+- `babelConfig` is not supported: the plan refuses a config that sets it, and a report that says it ends the run as not
+  run. Take the key out, or set it to `null`.
+- `builtInModules` is not supported: the plan refuses a config that names it. A run whose report marks a module as one
+  of Node's own that is not in the plugin's list of Node 22's module names, or does not mark an import written as one of
+  those names, ends as not run, and names it.
+- `extraExtensionsToScan` is not supported: the plan refuses a config that names it. Take the key out.
+- Every cruise runs with `--no-cache`.
+- `highlight`, `affected`, `forceDeriveDependents` and `progress` are not in the report.
+- `metrics` and `reporterOptions` change the report's extras, not its violations.
+
+`gragas check` does not read this tool yet.
 
 ## What works today
 

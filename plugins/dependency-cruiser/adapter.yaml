@@ -21,9 +21,10 @@ tool_versions: ">=18.7.2 <19.0.0"
 targets: [source]
 extends: true
 config_loads_code: false
+# --no-cache on every cruise: a config's options.cache writes a folder, and the flag overrides it (bin's own help).
 config:
   - target: source
-    argv: [--output-type, json, -c, "{config}", "{fixtures}"]
+    argv: [--no-cache, --output-type, json, -c, "{config}", "{fixtures}"]
     format: json
     entries:
       each: /summary/ruleSetUsed/forbidden
@@ -33,6 +34,7 @@ config:
       severity: /severity
 run:
   argv:
+    - --no-cache
     - --output-type
     - json
     - -c
