@@ -2,6 +2,9 @@
 // workflow that a record/<plugin> branch carries. The plugin is its folder's name, or record/<name>.
 // It runs from the repository's top as `go run ./gate/record <plugin> <out folder>`.
 //
+// With --starts and plugins' names it records nothing either: it asks whether gragas itself starts each real
+// tool (starts.go).
+//
 // With a third argument, a time, it records nothing: the first names a folder of tools/, and it writes that
 // folder's npm lock as the registry stood at that time (lock.go).
 //
@@ -19,6 +22,13 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 2 && os.Args[1] == "--starts" {
+		if err := starts(".", os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "record:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) != 4 {
 		fmt.Fprintln(os.Stderr, "record: usage: go run ./gate/record <plugin or tool> <out folder> <before, or empty>")
 		os.Exit(2)
