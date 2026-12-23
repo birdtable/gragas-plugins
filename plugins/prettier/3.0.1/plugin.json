@@ -8,7 +8,7 @@
   "tool_versions": ">=3.9.10 <3.10.0",
   "targets": ["source"],
   "provides": ["plan", "entries", "findings"],
-  "delivery": "place",
+  "delivery": "none",
   "extends": false,
   "warning": false,
   "config_loads_code": false,
