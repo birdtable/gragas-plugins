@@ -23,17 +23,16 @@ func mergeRefusal(t *testing.T, preset, project string) string {
 	return we.Message
 }
 
-// An exclusion on a linter of the rulebook is taken where it names a path, and is an entry that holds its rows. One on
-// another linter needs none.
+// An exclusion is taken where it names a path and its linters, and is an entry that holds its rows.
 func TestAnExclusionWithAPathIsTakenAndAnswered(t *testing.T) {
-	const project = `{"linters":{"exclusions":{"rules":[{"linters":["errcheck"],"path":"^gen/"},{"linters":["gocritic"],"text":"x"}],"paths":["\\.pb\\.go$"]}}}`
+	const project = `{"linters":{"exclusions":{"rules":[{"linters":["errcheck"],"path":"^gen/"},{"linters":["gocritic"],"path":"^gen/","text":"x"}],"paths":["\\.pb\\.go$"]}}}`
 	if why := mergeRefusal(t, listPreset, project); why != "" {
 		t.Fatalf("refused: %s", why)
 	}
 	got := shown(t, nil, string(merged(t, []byte(listPreset), []byte(project))))
 	for _, want := range []string{
 		`linters.exclusions.paths=on ["\\.pb\\.go$"]`,
-		`linters.exclusions.rules=on [{"linters":["errcheck"],"path":"^gen/"},{"linters":["gocritic"],"text":"x"}]`,
+		`linters.exclusions.rules=on [{"linters":["errcheck"],"path":"^gen/"},{"linters":["gocritic"],"path":"^gen/","text":"x"}]`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("entries\n%s\nwant them to hold\n%s", got, want)

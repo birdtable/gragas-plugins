@@ -12,8 +12,8 @@ import (
 
 // The SDK's merge takes a list the project writes whole, so one entry of the project's would switch off every entry of
 // the rulebook's. These lists hold the entries of the rulebook's file whatever the project writes: linters.enable,
-// depguard's deny and forbidigo's forbid are joined, and any other list must start with the rulebook's entries, since
-// its order may count. What would take an entry out another way is refused by its name, and so is an exclusion that
+// depguard's deny, forbidigo's forbid, revive's rules, gomodguard_v2's blocked and the exclusion rules are joined, and any
+// other list must start with the rulebook's entries, since its order may count. What would take an entry out another way is refused by its name, and so is an exclusion that
 // covers every path or a setting that replaces one of the rulebook's (exclusions.go).
 
 // lists is one join: what the project's file would take out, or contradict, and whether the merged document changed.
@@ -127,6 +127,11 @@ func (l *lists) list(preset, theirs, merged *yaml.Node, at []string) {
 		key = members("name")
 	case path == "linters.settings.forbidigo.forbid":
 		key = members("pattern", "pkg")
+	case path == "linters.settings.gomodguard_v2.blocked":
+		key = members("module")
+	case path == "linters.exclusions.rules":
+		// A row the project adds is held to a bounded path by excluded (exclusions.go).
+		key = text
 	default:
 		l.startsWith(preset, theirs, path)
 		return
