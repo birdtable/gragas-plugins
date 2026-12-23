@@ -22,7 +22,7 @@
       "versions": ">=3.9.10 <3.10.0",
       "version_argv": ["--version"],
       "manifest": "node_modules/prettier/package.json",
-      "script_at": "/bin/prettier.cjs",
+      "script_at": "/bin",
       "interpreter": "node"
     }
   ],

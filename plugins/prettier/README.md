@@ -1,7 +1,7 @@
 # prettier
 
 The Prettier plugin checks that TypeScript, JavaScript and JSON files are written as Prettier writes them, for the
-`source` target. It takes Prettier 3.9 and only checks (`--check`): it never writes a file. Its one entry is `format`.
+`source` target. It takes Prettier 3.9.10 and later 3.9 versions, and only checks (`--check`): it never writes a file. Its one entry is `format`.
 
 ## The config
 
