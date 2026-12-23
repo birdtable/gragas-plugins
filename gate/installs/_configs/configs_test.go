@@ -38,6 +38,8 @@ const (
 	noReader
 	// noFile: the tool takes no config file, so there is nothing to read.
 	noFile
+	// notReady: the tool is not on this machine, so check reads nothing of it.
+	notReady
 )
 
 // reasons is what the not-checked row of an outcome says.
@@ -45,6 +47,7 @@ var reasons = map[outcome]string{
 	refused:  "sandbox: netblock",
 	noReader: "no reader is held for this tool",
 	noFile:   "it takes no config file, so there is nothing to compare them with",
+	notReady: "is not ready on this machine",
 }
 
 type project struct {
@@ -94,11 +97,11 @@ var projects = []project{
 		files: map[string]string{".gitleaks.toml": "[extend]\nuseDefault = true\n"},
 	},
 	{
-		name: "ast-grep", plugin: "ast-grep", want: noReader, met: "one", missed: "two",
+		name: "ast-grep", plugin: "ast-grep", want: notReady, met: "one", missed: "two",
 		files: map[string]string{"sgconfig.yml": "ruleDirs: [rules]\n"},
 	},
 	{
-		name: "conftest", plugin: "conftest", want: noReader, met: "one", missed: "two",
+		name: "conftest", plugin: "conftest", want: refused, met: "one", missed: "two",
 		files: map[string]string{"conftest.toml": "policy = \"policy\"\n"},
 	},
 	{
@@ -187,6 +190,21 @@ func TestEveryPluginHasAProject(t *testing.T) {
 	}
 	for _, p := range projects {
 		held = append(held, p.plugin)
+	}
+	// A harness takes no tool's config, so it has no project here.
+	list, err := os.ReadFile(filepath.Join(root, "gate", "harness-plugins"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.Lines(string(list)) {
+		fields := strings.Fields(line)
+		if len(fields) == 0 || strings.HasPrefix(fields[0], "#") {
+			continue
+		}
+		if slices.Contains(held, fields[0]) {
+			t.Errorf("%s is a harness by gate/harness-plugins, and has a project here", fields[0])
+		}
+		tree = slices.DeleteFunc(tree, func(name string) bool { return name == fields[0] })
 	}
 	for _, names := range []*[]string{&tree, &held} {
 		slices.Sort(*names)
