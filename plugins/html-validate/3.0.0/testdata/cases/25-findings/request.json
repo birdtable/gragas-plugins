@@ -1,0 +1,64 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "findings",
+  "body": {
+    "tool_version": "11.29.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".htmlvalidate.json",
+        "data": {
+          "text": "{\"rules\":{\"no-inline-style\":\"error\"}}"
+        }
+      }
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 0,
+        "stdout": {
+          "text": "{\"rules\":{\"void-style\":\"off\",\"no-inline-style\":2,\"no-raw-characters\":[\"warn\",{\"relaxed\":true}]}}"
+        },
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": []
+      },
+      {
+        "round": 1,
+        "step": 0,
+        "kind": "run",
+        "exit": 1,
+        "stdout": {
+          "text": ""
+        },
+        "stderr": {
+          "text": "No files matching patterns [ '/scratch/a.html' ]"
+        },
+        "cut": false,
+        "files": []
+      },
+      {
+        "round": 1,
+        "step": 1,
+        "kind": "run",
+        "exit": 1,
+        "stdout": {
+          "text": ""
+        },
+        "stderr": {
+          "text": "No files matching patterns [ '/scratch/a.html' ]"
+        },
+        "cut": false,
+        "files": []
+      }
+    ],
+    "fixtures": [
+      "a.html"
+    ]
+  }
+}

@@ -31,13 +31,38 @@ func (t Tsc) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	return t.Plugin.Preset(req)
 }
 
-// Plan refuses an unsafe config path, then is the declarative plan.
+// Plan refuses an unsafe or a reaching config, then is the declarative plan. A config read asks first for the bases the
+// config extends in its folder.
 func (t Tsc) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err := refuseUnsafeConfig(req.Config); err != nil {
 		return wire.PlanResponse{}, err
 	}
-	if err := refuseReachingConfig(req.Config); err != nil {
-		return wire.PlanResponse{}, err
+	if req.For != wire.ForConfig {
+		if err := refuseReachingConfig(req.Config); err != nil {
+			return wire.PlanResponse{}, err
+		}
+		res, err := t.Plugin.Plan(req)
+		for _, s := range res.Steps {
+			if s.Run != nil {
+				// A flag wins over the config's own path, so no build info is written in the project.
+				s.Run.Argv = append(s.Run.Argv, "--tsBuildInfoFile", "{scratch}/gragas.tsbuildinfo")
+			}
+		}
+		return res, err
+	}
+	// The SDK refuses a config without its bytes too, but only after the reads this would ask for.
+	for i, c := range req.Config {
+		if c.Data == nil {
+			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "%s was sent without its bytes, as a config of more than 1 MiB is, so the plan is refused", c.Path)
+		}
+	}
+	if len(req.Config) > 0 {
+		steps, err := closure(req.Config[0], req.Round, req.Have)
+		if err != nil || len(steps) > 0 {
+			return wire.PlanResponse{Steps: steps}, err
+		}
+		// The declarative plan is one round: the run it plans comes after the reads, and is asked for as round 0.
+		req.Round = 0
 	}
 	return t.Plugin.Plan(req)
 }

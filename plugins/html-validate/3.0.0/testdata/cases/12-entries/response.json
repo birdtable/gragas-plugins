@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "html-validate did not print the config: exit 1: bad config",
+    "path": "/have"
+  }
+}

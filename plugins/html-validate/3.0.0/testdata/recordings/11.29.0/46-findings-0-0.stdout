@@ -1,0 +1,9 @@
+{
+  "extends": [],
+  "plugins": [],
+  "rules": {
+    "no-inline-style": "error"
+  },
+  "transform": {},
+  "root": true
+}

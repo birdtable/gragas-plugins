@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config .htmlvalidate.mjs imports \"./rules.mjs\", and the plan places only the config",
+    "path": "/config/0/data"
+  }
+}

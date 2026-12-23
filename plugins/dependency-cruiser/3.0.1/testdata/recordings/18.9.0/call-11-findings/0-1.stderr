@@ -1,0 +1,5 @@
+
+  ERROR: The webpack config '/scratch/webpack.config.js' seems to be not quite valid for use:
+
+          "Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/scratch/webpack.config.js' imported from /tmp/plugin-record-3688308310/bin/npm/node_modules/dependency-cruiser/src/config-utl/extract-webpack-resolve-config.mjs"
+

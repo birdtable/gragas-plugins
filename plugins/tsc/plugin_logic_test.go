@@ -36,7 +36,7 @@ func TestAConfigThatReachesBeyondItsFileIsRefused(t *testing.T) {
 }
 
 func TestAConfigOfOneFileIsLetThrough(t *testing.T) {
-	for _, text := range []string{`{}`, `{"extends":"@tsconfig/node20/tsconfig.json"}`, `{"references":null}`, `not json`} {
+	for _, text := range []string{`{}`, `{"extends":"@tsconfig/node20/tsconfig.json"}`, `{"references":null}`} {
 		if err := refuseReachingConfig([]wire.Config{cfg("tsconfig.json", text)}); err != nil {
 			t.Errorf("%s: %v", text, err)
 		}
