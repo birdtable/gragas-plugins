@@ -1,5 +1,17 @@
 # Changelog of the ast-grep plugin
 
+## 4.0.0
+
+Since 3.1.3. A major version: the manifest is `plugin.json` of the next contract. It is the only version the folder
+holds.
+
+**Changed**
+
+- A project that installed the release's package reads the rules from it, and nothing is placed. A project without the
+  package, or with a `project.json` of its own, has `rules.yml` placed as before.
+- The manifest says which config files ast-grep reads and how its rule files are named in them, so `gragas check` can
+  compare a project's rules with the rulebook's.
+
 ## 3.1.3
 
 Update from 3.1.1.
