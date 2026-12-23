@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -69,6 +70,26 @@ func TestFindings(t *testing.T) {
 				t.Fatalf("got %+v", got.Findings[0])
 			}
 		})
+	}
+}
+
+// TestStricterFindings: of the pedantic persona the run reports excessive-permissions alone. Risk: a rule of a book
+// that starts to report what zizmor's default does not.
+func TestStricterFindings(t *testing.T) {
+	row := func(ident, persona string) string {
+		return `{"ident":"` + ident + `","desc":"d","url":"u","ignored":false,"determinations":{"persona":"` + persona + `"},"locations":[{"symbolic":{"kind":"Primary","key":{"Local":{"given_path":"/s/a.yml"}}},"concrete":{"location":{"start_point":{"row":0,"column":0}}}}]}`
+	}
+	report := "[" + strings.Join([]string{row("excessive-permissions", "Pedantic"), row("template-injection", "Pedantic"), row("concurrency-limits", "Pedantic"), row("artipacked", "Regular")}, ",") + "]"
+	got, err := Zizmor{}.Findings(wire.FindingsRequest{Gathered: wire.Gathered{Scratch: "/s", Have: ran(13, report)}, Fixtures: []string{"a.yml"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var keys []string
+	for _, f := range got.Findings {
+		keys = append(keys, f.Key)
+	}
+	if !got.Ran || !slices.Equal(keys, []string{"excessive-permissions", "artipacked"}) {
+		t.Fatalf("got %+v", got)
 	}
 }
 
