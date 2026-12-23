@@ -61,25 +61,47 @@ jobs:
           OUT: ${{ runner.temp }}/answers
           BEFORE: ${{ inputs.before }}
         run: go run ./gate/record "$PLUGIN" "$OUT" "$BEFORE"
-      # Record branch only: the pinned tsc with the run's flags, and what it changed in the project.
+      # Record branch only: the pinned tsc with the run's flags over two projects whose configs ask it to skip the
+      # check or to write files. It prints what tsc reports and what tsc takes the options to be, and fails if a
+      # project changed.
       - name: the run's flags write nothing in the project
         shell: bash
         run: |
           mkdir "$RUNNER_TEMP/pin" "$RUNNER_TEMP/scratch"
           cp tools/tsc/package.json tools/tsc/package-lock.json "$RUNNER_TEMP/pin/"
           npm ci --prefix "$RUNNER_TEMP/pin" --ignore-scripts --no-audit --no-fund
-          cp -r plugins/tsc/3.1.1/testdata/record "$RUNNER_TEMP/project"
-          cd "$RUNNER_TEMP/project"
-          find . | sort > ../names-before
-          find . -type f -print0 | sort -z | xargs -0 sha256sum > ../sums-before
-          code=0
-          node ../pin/node_modules/typescript/bin/tsc -p . --pretty false --noEmit --noCheck false \
-            --incremental true --generateTrace null --tsBuildInfoFile ../scratch/gragas.tsbuildinfo || code=$?
-          echo "tsc exit $code"
-          find . | sort | diff ../names-before -
-          find . -type f -print0 | sort -z | xargs -0 sha256sum | diff ../sums-before -
-          echo "nothing changed in the project; the scratch folder holds:"
-          ls ../scratch
+          for name in composite declarations; do
+            project="$RUNNER_TEMP/$name"
+            mkdir -p "$project/src"
+            cp plugins/tsc/3.1.1/testdata/record/src/a.ts plugins/tsc/3.1.1/testdata/record/src/d.ts "$project/src/"
+            printf 'export const n: number = "text";\n' > "$project/src/e.ts"
+          done
+          options='"composite": true, "noCheck": true, "noUnusedLocals": true, "types": [], "outDir": "dist"'
+          options="$options, \"generateTrace\": \"trace\", \"noEmit\": false, \"incremental\": false"
+          printf '{"compilerOptions": {%s}, "include": ["src"]}\n' "$options" > "$RUNNER_TEMP/composite/tsconfig.json"
+          printf '{"compilerOptions": {%s, "emitDeclarationOnly": true}, "include": ["src"]}\n' "$options" \
+            > "$RUNNER_TEMP/declarations/tsconfig.json"
+          failed=0
+          for name in composite declarations; do
+            cd "$RUNNER_TEMP/$name"
+            tsc() {
+              node ../pin/node_modules/typescript/bin/tsc -p . --pretty false --noEmit --noCheck false \
+                --incremental true --generateTrace null --tsBuildInfoFile "../scratch/$name.tsbuildinfo" "$@"
+            }
+            echo "== $name: the options tsc takes"
+            tsc --showConfig || echo "tsc exit $?"
+            find . | sort > "../$name.names"
+            find . -type f -print0 | sort -z | xargs -0 sha256sum > "../$name.sums"
+            echo "== $name: the run"
+            code=0
+            tsc || code=$?
+            echo "tsc exit $code"
+            find . | sort | diff "../$name.names" - || failed=1
+            find . -type f -print0 | sort -z | xargs -0 sha256sum | diff "../$name.sums" - || failed=1
+          done
+          echo "== the scratch folder holds:"
+          ls "$RUNNER_TEMP/scratch"
+          exit "$failed"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: answers-${{ github.run_id }}
