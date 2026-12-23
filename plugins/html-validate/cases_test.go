@@ -28,7 +28,12 @@ func gathered(config []wire.Config, have ...wire.Result) wire.Gathered {
 	if config == nil {
 		config = []wire.Config{}
 	}
-	return wire.Gathered{ToolVersion: "11.29.0", Scratch: "/scratch", Config: config, Have: append([]wire.Result{}, have...)}
+	// Numbered as the plugin's own steps: the first result is round 0, what follows it are the steps of round 1.
+	numbered := append([]wire.Result{}, have...)
+	for i := 1; i < len(numbered); i++ {
+		numbered[i].Round, numbered[i].Step = 1, i-1
+	}
+	return wire.Gathered{ToolVersion: "11.29.0", Scratch: "/scratch", Config: config, Have: numbered}
 }
 
 func conf(name, text string) []wire.Config {
