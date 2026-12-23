@@ -18,3 +18,26 @@ tried over, `gragas-squawk-probe.sql`.
 
 A bare `-- squawk-ignore` or `-- squawk-ignore-file`, with no rule name, ignores every rule, and gragas does not see it.
 The waiver comment cannot work for `syntax-error` or `unused-ignore`, which no comment can name.
+
+## Setting Squawk up for gragas
+
+gragas starts no program below the project, so a program in the project's own `node_modules` is refused, also when a
+`tool-paths` line names it. Install Squawk in a folder of its own outside every project, at a version in the plugin's
+range (`>=2.75.0 <2.76.0`):
+
+```sh
+npm install --prefix /home/me/tools/squawk squawk-cli@2.75.0
+```
+
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+
+```yaml
+version: 1
+tool-paths:
+  "/home/me/src/shop":
+    "squawk@2.75.0": "/home/me/tools/squawk/node_modules/.bin/squawk"
+```
+
+To name it for every project, write the `squawk@2.75.0` line in the tools file instead.
+Set `sandbox: netblock` in the same file: gragas reads this plugin's config only behind that block.
+gragas's `docs/settings.md`, "A node tool", says more.

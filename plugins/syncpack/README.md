@@ -31,3 +31,26 @@ happen. A finding names its `package.json`; the report gives no line. syncpack l
 name or that an ignore file above the run covers, and says nothing of it. So a run must report something of each file
 it was given, and a config read something of the root `package.json`: a `source` that leaves the root out is not read,
 so add `"package.json"` to `source`.
+
+## Setting syncpack up for gragas
+
+gragas starts no program below the project, so a program in the project's own `node_modules` is refused, also when a
+`tool-paths` line names it. Install syncpack in a folder of its own outside every project, at a version in the plugin's
+range (`>=15.3.3 <16.0.0`):
+
+```sh
+npm install --prefix /home/me/tools/syncpack syncpack@15.5.0
+```
+
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+
+```yaml
+version: 1
+tool-paths:
+  "/home/me/src/shop":
+    "syncpack@15.5.0": "/home/me/tools/syncpack/node_modules/.bin/syncpack"
+```
+
+To name it for every project, write the `syncpack@15.5.0` line in the tools file instead.
+Set `sandbox: netblock` in the same file: gragas reads this plugin's config only behind that block.
+gragas's `docs/settings.md`, "A node tool", says more.

@@ -62,3 +62,26 @@ own properties, and it names its rule ids.
 - A fixture whose name holds a brace is refused, and so is the key `__proto__` anywhere in what `preset` writes.
 - A config that imports a file by a relative or absolute path is refused.
 - A rule of a Stylelint plugin (`scope/name`) is not written into the preset.
+
+## Setting Stylelint up for gragas
+
+gragas starts no program below the project, so a program in the project's own `node_modules` is refused, also when a
+`tool-paths` line names it. Install Stylelint in a folder of its own outside every project, at a version in the plugin's
+range (`>=18.2.0 <19.0.0`):
+
+```sh
+npm install --prefix /home/me/tools/stylelint stylelint@18.2.0
+```
+
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+
+```yaml
+version: 1
+tool-paths:
+  "/home/me/src/shop":
+    "stylelint@18.2.0": "/home/me/tools/stylelint/node_modules/.bin/stylelint"
+```
+
+To name it for every project, write the `stylelint@18.2.0` line in the tools file instead.
+Set `sandbox: netblock` in the same file: gragas reads this plugin's config only behind that block.
+gragas's `docs/settings.md`, "A node tool", says more.

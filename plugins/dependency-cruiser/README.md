@@ -56,3 +56,26 @@ rules yet: when a rule binds dependency-cruiser, it prints
 - `gragas prove --level sandboxed` runs the rules' example pairs, where this system has a sandbox; `--level isolated`
   runs them without one. With no `--level` it leaves the tool out and says so.
 - `gragas plugin record` records a run of the tool.
+
+## Setting dependency-cruiser up for gragas
+
+gragas starts no program below the project, so a program in the project's own `node_modules` is refused, also when a
+`tool-paths` line names it. Install dependency-cruiser in a folder of its own outside every project, at a version in the plugin's
+range (`>=18.7.2 <19.0.0`):
+
+```sh
+npm install --prefix /home/me/tools/dependency-cruiser dependency-cruiser@18.9.0
+```
+
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+
+```yaml
+version: 1
+tool-paths:
+  "/home/me/src/shop":
+    "dependency-cruiser@18.9.0": "/home/me/tools/dependency-cruiser/node_modules/.bin/depcruise"
+```
+
+To name it for every project, write the `dependency-cruiser@18.9.0` line in the tools file instead.
+Set `sandbox: netblock` in the same file: gragas reads this plugin's config only behind that block.
+gragas's `docs/settings.md`, "A node tool", says more.
