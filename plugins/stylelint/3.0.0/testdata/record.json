@@ -3,5 +3,6 @@
   {"op":"findings","config":[".stylelintrc.json"],"fixtures":["planted.css"]},
   {"op":"findings","config":[".stylelintrc.json"],"fixtures":["control.css"]},
   {"op":"findings","config":["stylelint.config.mjs"],"fixtures":["planted.css"]},
-  {"op":"findings","config":["stylelint.config.cjs"],"fixtures":["planted.css"]}
+  {"op":"findings","config":["stylelint.config.cjs"],"fixtures":["planted.css"]},
+  {"op":"findings","config":[".stylelintrc.yaml"],"fixtures":["planted.css"]}
 ]}
