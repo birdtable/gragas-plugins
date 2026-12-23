@@ -18,6 +18,9 @@ rules and declare rules of its own with the core functions. A ruleset in JavaScr
 `overrides` and a `then` that calls any other function are refused: the run places no other file, and JavaScript cannot be read without running it. With no
 ruleset, the plan places one that extends `spectral:oas`, so the run always names its ruleset.
 
+Keys of the ruleset: `extends`, `rules`, `aliases`, `description`, `documentationUrl` and `parserOptions` are served.
+Any other key at the top is refused by name.
+
 A rule's entry has to say what the run does, so three more things are refused:
 
 - any key but `severity` in a definition over a rule of `spectral:oas`;
