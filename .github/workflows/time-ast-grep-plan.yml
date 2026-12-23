@@ -1,6 +1,7 @@
-# A measurement, run by a push to its own branch and never merged: how long one plan call and one findings call of the
-# ast-grep plugin take under wazero's interpreter, over the rulebook's ast-grep rules, built from the source before and
-# after the change that parses the rule file once. It reads two public repositories and writes only its log.
+# A measurement, run by a push to its own branch and never merged: how long the config plan, entries and merge calls of
+# the ast-grep plugin take under wazero's interpreter, over the rulebook's ast-grep rules, with the plugin built on the
+# SDK it pins and on the SDK that decodes a YAML config document once. Two runners, each timing a fixed loop before and
+# after the calls, so that the two can be told apart. It reads three public repositories and writes only its log.
 name: time-ast-grep-plan
 on:
   push:
@@ -10,36 +11,48 @@ permissions:
 jobs:
   time:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          path: new
+          path: old
+          ref: 236e179309413586a138bfedf5318d6a89159472
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          path: old
-          ref: 0f74a57785ee821c3cc42e0cd8c036fb7a6b6f99
+          path: new
+          ref: 236e179309413586a138bfedf5318d6a89159472
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: birdtable/gragas-plugin-sdk
+          ref: 3541f2e4e8d18d5ac77c7451e5da914c173d3986
+          path: sdk
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: birdtable/rulebook
-          ref: 63cf2713214d7684fcfdd92de9598fd4c0608c88
+          ref: 1af04f192587e2fd5a8d299d7b594260608a21a3
           path: rulebook
           persist-credentials: false
       - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
         with:
           go-version-file: new/plugins/ast-grep/go.mod
           cache: false
-      - name: Build the plugin before and after
+      - name: Build the plugin on each SDK
         run: |
           set -euo pipefail
+          (cd new/plugins/ast-grep && go mod edit -replace "github.com/birdtable/gragas-plugin-sdk=$GITHUB_WORKSPACE/sdk")
           for side in old new; do
             (cd "$side/plugins/ast-grep" &&
               GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-buildid= -s -w" -o "$RUNNER_TEMP/$side.wasm" .)
           done
           sha256sum "$RUNNER_TEMP/old.wasm" "$RUNNER_TEMP/new.wasm"
-      - name: Write the two requests
+      - name: Write the three requests
         run: |
           set -euo pipefail
           # One JSON document to a rule, as the plugin's merge renders rules.yml.
@@ -47,22 +60,41 @@ jobs:
             rulebook/rulebook/bindings.jsonl |
             awk 'BEGIN { print "# gragas:preset" } NR > 1 { print "---" } { print }' > "$RUNNER_TEMP/rules.yml"
           echo "rules: $(grep -c '^{' "$RUNNER_TEMP/rules.yml"), bytes: $(wc -c < "$RUNNER_TEMP/rules.yml")"
+          # The config plan a check makes, the entries call that follows it, and the merge of a project with one rule of its own.
           jq -cn --rawfile rules "$RUNNER_TEMP/rules.yml" '{contract: 3, features: [], op: "plan", body: {
-            for: "run", round: 0, target: "source", tool_version: "0.51.0", have: [], fixtures: ["bad/a.js"],
-            config: [{path: "rules.yml", data: {text: $rules}}]}}' > "$RUNNER_TEMP/plan.json"
-          jq -c '.op = "findings" | del(.body.for, .body.round, .body.target) | .body.have = [{kind: "run", round: 0,
-            exit: 0, cut: false, files: [], stdout: {text: "[]"}, stderr: {text: ""}}]' \
-            "$RUNNER_TEMP/plan.json" > "$RUNNER_TEMP/findings.json"
-          # The plan call a check makes: the same file, for "config", with no fixtures.
-          jq -c '.body.for = "config" | del(.body.fixtures)' "$RUNNER_TEMP/plan.json" > "$RUNNER_TEMP/plan-config.json"
+            for: "config", round: 0, target: "source", tool_version: "0.51.0", have: [],
+            config: [{path: "rules.yml", data: {text: $rules}}]}}' > "$RUNNER_TEMP/plan-config.json"
+          jq -c '.op = "entries" | del(.body.for, .body.round)' "$RUNNER_TEMP/plan-config.json" > "$RUNNER_TEMP/entries.json"
+          jq -cn --rawfile rules "$RUNNER_TEMP/rules.yml" '{contract: 3, features: [], op: "merge", body: {
+            tool_version: "0.51.0",
+            preset: [{path: "rules.yml", data: {text: $rules}}],
+            project: [{path: "rules.yml", data: {text: ({rules: [{id: "own-rule", language: "JavaScript",
+              severity: "hint", rule: {pattern: "own()"}}]} | tojson)}}]}}' > "$RUNNER_TEMP/merge.json"
       - name: Time each call
         run: |
           set -euo pipefail
-          mkdir "$RUNNER_TEMP/timer"
+          mkdir "$RUNNER_TEMP/loop" "$RUNNER_TEMP/timer"
+          cd "$RUNNER_TEMP/loop"
+          cat > main.go <<'EOF'
+          // A fixed loop, run under the same interpreter as the plugin: its time is the speed of this runner.
+          package main
+
+          import "fmt"
+
+          func main() {
+          	var x uint64 = 1
+          	for i := range 20_000_000 {
+          		x = x*6364136223846793005 + uint64(i)
+          	}
+          	fmt.Print(`{"ok":`, x, `}`)
+          }
+          EOF
+          go mod init loop
+          GOWORK=off GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -o "$RUNNER_TEMP/loop.wasm" .
           cd "$RUNNER_TEMP/timer"
           cat > main.go <<'EOF'
           // Times one call of a plugin module as gragas runs it: wazero's interpreter, the module compiled once, a fresh
-          // instance a call. It sets no time limit, so a call past gragas's 30 s is still measured.
+          // instance a call. It sets no time limit, so a call past gragas's limit is still measured.
           package main
 
           import (
@@ -84,42 +116,57 @@ jobs:
           	return v
           }
 
+          var ctx = context.Background()
+
+          func open(path string) (wazero.Runtime, wazero.CompiledModule) {
+          	rt := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfigInterpreter().
+          		WithCoreFeatures(api.CoreFeaturesV2&^api.CoreFeatureReferenceTypes).
+          		WithMemoryLimitPages(1<<16).
+          		WithCloseOnContextDone(true))
+          	wasi_snapshot_preview1.MustInstantiate(ctx, rt)
+          	return rt, must(rt.CompileModule(ctx, must(os.ReadFile(path))))
+          }
+
+          func call(rt wazero.Runtime, module wazero.CompiledModule, request []byte) ([]byte, float64) {
+          	var out bytes.Buffer
+          	config := wazero.NewModuleConfig().WithName("").WithStdin(bytes.NewReader(request)).
+          		WithStdout(&out).WithStderr(os.Stderr)
+          	start := time.Now()
+          	instance, err := rt.InstantiateModule(ctx, module, config)
+          	took := time.Since(start)
+          	if err != nil {
+          		panic(err)
+          	}
+          	_ = instance.Close(ctx)
+          	if !bytes.HasPrefix(out.Bytes(), []byte(`{"ok":`)) {
+          		panic(fmt.Sprintf("%.500s", out.String()))
+          	}
+          	return out.Bytes(), took.Seconds()
+          }
+
           func main() {
-          	ctx := context.Background()
           	dir := os.Args[1]
+          	loopRuntime, loop := open(dir + "/loop.wasm")
+          	speed := func(when string) {
+          		_, took := call(loopRuntime, loop, nil)
+          		fmt.Printf("loop %s %.2fs\n", when, took)
+          	}
+          	speed("before")
           	answers := map[string][]byte{}
           	for _, side := range []string{"old", "new"} {
-          		rt := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfigInterpreter().
-          			WithCoreFeatures(api.CoreFeaturesV2&^api.CoreFeatureReferenceTypes).
-          			WithMemoryLimitPages(1<<16).
-          			WithCloseOnContextDone(true))
-          		wasi_snapshot_preview1.MustInstantiate(ctx, rt)
-          		start := time.Now()
-          		module := must(rt.CompileModule(ctx, must(os.ReadFile(dir+"/"+side+".wasm"))))
-          		fmt.Printf("%s compile %.2fs\n", side, time.Since(start).Seconds())
-          		for _, op := range []string{"plan", "plan-config", "findings"} {
+          		rt, module := open(dir + "/" + side + ".wasm")
+          		for _, op := range []string{"plan-config", "entries", "merge"} {
           			request := must(os.ReadFile(dir + "/" + op + ".json"))
           			for n := 1; n <= 3; n++ {
-          				var out bytes.Buffer
-          				config := wazero.NewModuleConfig().WithName("").WithStdin(bytes.NewReader(request)).
-          					WithStdout(&out).WithStderr(os.Stderr)
-          				start := time.Now()
-          				instance, err := rt.InstantiateModule(ctx, module, config)
-          				took := time.Since(start)
-          				if err != nil {
-          					panic(err)
-          				}
-          				_ = instance.Close(ctx)
-          				if !bytes.HasPrefix(out.Bytes(), []byte(`{"ok":`)) {
-          					panic(fmt.Sprintf("%s %s: %.500s", side, op, out.String()))
-          				}
-          				fmt.Printf("%s %s call %d %.2fs\n", side, op, n, took.Seconds())
-          				if old, ok := answers[op]; ok && !bytes.Equal(old, out.Bytes()) {
+          				out, took := call(rt, module, request)
+          				fmt.Printf("%s %s call %d %.2fs\n", side, op, n, took)
+          				if old, ok := answers[op]; ok && !bytes.Equal(old, out) {
           					panic(op + ": the answers differ")
           				}
-          				answers[op] = out.Bytes()
+          				answers[op] = out
           			}
           		}
+          		speed("after " + side)
           	}
           	fmt.Println("old and new answered the same bytes")
           }
