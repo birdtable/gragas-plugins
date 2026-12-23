@@ -14,6 +14,9 @@ The plugin for [Stylelint](https://stylelint.io) 18, from 18.2.0.
 
 A Stylelint config may be JavaScript, so the manifest says `config_loads_code`.
 
+A `stylelint-disable` comment (also `-line` and `-next-line`) switches a rule off where it stands. No entry shows it:
+`reportDescriptionlessDisables` reports one without a description, and with `ignoreDisables` a run reports as if no comment stood there.
+
 ## One setting, several rules of a book
 
 `declaration-property-value-disallowed-list` and `declaration-property-value-allowed-list` are each one object of
