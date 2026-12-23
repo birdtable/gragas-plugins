@@ -224,7 +224,8 @@ for d in "$root"/plugins/*/; do
       echo "plugins: $ref: $road" >&2; bad=1; continue
     fi
     if [ "$road" = harness ]; then
-      root_h="$tmp/harness-$i"
+      root_h="$tmp/harness-$name-$v"
+      out=""
       if git init -q "$root_h" &&
         out="$(cd "$root_h" && GRAGAS_CONFIG="$tmp/settings.yaml" XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin add "$tmp/$ref" --apply 2>&1)" &&
         out="$(cd "$root_h" && env -u COLUMNS GRAGAS_CONFIG="$tmp/settings.yaml" XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin list 2>&1)" &&
