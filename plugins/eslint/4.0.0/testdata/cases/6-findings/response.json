@@ -1,1 +1,0 @@
-{"ok":{"findings":[],"ran":false,"why":"the tool exited 2, which is none of the codes that mean it ran; its stderr began:\nOops! Something went wrong! :(\nESLint: 10.13.0\nError: Cannot read config file"}}

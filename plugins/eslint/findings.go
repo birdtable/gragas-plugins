@@ -17,7 +17,7 @@ import (
 // silences nothing, and an enable comment with no disable before it. ESLint gives them no ruleId.
 var unusedDirective = []string{"Unused eslint-disable directive", "Unused eslint-enable directive"}
 
-// waiverCited is the justification of a disable comment written in the form of manifest.json's waive.
+// waiverCited is the justification of a disable comment written in the form of plugin.json's waive.
 var waiverCited = regexp.MustCompile(`^gragas waiver \S`)
 
 // Findings is the declarative read of every file's result of a run, each finding on its file, with what ESLint prints

@@ -1,1 +1,0 @@
-{"ok":{"ran":true,"findings":[{"key":"linterOptions.reportUnusedDisableDirectives","message":"Unused eslint-disable directive (no problems were reported from 'no-var').","path":"bad.js","line":1,"column":1,"severity":"error"}]}}
