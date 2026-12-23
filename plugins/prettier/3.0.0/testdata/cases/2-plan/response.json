@@ -1,0 +1,35 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "prettier",
+        "argv": [
+          "--check",
+          "--no-editorconfig",
+          "--ignore-path",
+          "{scratch}/gragas-prettier-ignore",
+          "--no-config",
+          "--",
+          "./gragas-prettier-probe.js"
+        ],
+        "place": [
+          {
+            "path": "gragas-prettier-ignore",
+            "data": {
+              "text": ""
+            }
+          },
+          {
+            "path": "gragas-prettier-probe.js",
+            "data": {
+              "text": ""
+            }
+          }
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

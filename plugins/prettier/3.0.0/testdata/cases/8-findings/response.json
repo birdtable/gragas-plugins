@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "Prettier exited 0 and printed no report that goes with it, so a.ts was not checked",
+    "findings": []
+  }
+}

@@ -1,0 +1,1 @@
+{"ok":{"findings":[{"key":"format","message":"the file is not formatted as Prettier writes it","path":"planted.ts","severity":"error"}],"ran":true}}

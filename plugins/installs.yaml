@@ -226,3 +226,10 @@ packages:
     clear: "2026-12-09"
     licence: MIT
     source: https://www.npmjs.com/package/stylelint/v/18.2.0
+  - plugin: prettier
+    package: prettier
+    version: 3.9.10
+    released: "2026-10-10"
+    clear: "2026-10-17"
+    licence: MIT
+    source: https://www.npmjs.com/package/prettier/v/3.9.10

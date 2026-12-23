@@ -157,6 +157,10 @@ var projects = []project{
 		files: map[string]string{"oasdiff-severity-levels.txt": "api-removed-without-deprecation err\n"},
 	},
 	{
+		name: "prettier", plugin: "prettier", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".prettierrc": "semi: true\n"},
+	},
+	{
 		name: "stylelint", plugin: "stylelint", want: noReader, met: "one", missed: "two",
 		files: map[string]string{".stylelintrc.json": `{"rules":{}}` + "\n"},
 	},
