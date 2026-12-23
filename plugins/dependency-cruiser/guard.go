@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -84,11 +83,24 @@ func uncommented(text string) string {
 // quotedText is one closed JavaScript text or template at the start.
 var quotedText = regexp.MustCompile(`^(?:"(?:[^"\\\n\r]|\\(?s:.))*"|'(?:[^'\\\n\r]|\\(?s:.))*'|\x60(?:[^\x60\\]|\\(?s:.))*\x60)`)
 
-// unsupported are the keys a config is refused for.
-var unsupported = []string{"babelConfig", "builtInModules", "extraExtensionsToScan"}
+// unsupported are the keys a config is refused for, as a pattern.
+const unsupported = `(?:babelConfig|builtInModules|extraExtensionsToScan)`
 
-// code is the config's text without its comments and without its texts, but for a text that is an unsupported key alone,
-// as a quoted key is, or holds a `{`, as a text of JSON does. No pattern, template substitution, HTML comment or unclosed
+// reached matches such a key in a text with no space: the key alone, as a quoted key is, or a path to it. A rule's name,
+// as no-babelConfig, is not matched.
+var reached = regexp.MustCompile(`(?:^|[^\w-])` + unsupported + `(?:$|[^\w-])`)
+
+// assigned matches such a key given a value inside a text, as a text of YAML does.
+var assigned = regexp.MustCompile(`\b` + unsupported + `["']?\s*:`)
+
+// mayBeSet says whether a text's content may set an unsupported key: it names one as above, or holds a `{`, as a text of
+// JSON does.
+func mayBeSet(inner string) bool {
+	return strings.Contains(inner, "{") || assigned.MatchString(inner) ||
+		!strings.ContainsAny(inner, " \t\r\n") && reached.MatchString(inner)
+}
+
+// code is the config's text without its comments and without its texts, but for one that may set a key. No pattern, template substitution, HTML comment or unclosed
 // part is followed: a text with one keeps all but its comment lines.
 func code(text string) string {
 	if strings.Contains(text, "<!--") || strings.Contains(text, "-->") {
@@ -118,7 +130,7 @@ func code(text string) string {
 			if one == "" || rest[0] == '`' && strings.Contains(one, "${") {
 				return uncommented(text)
 			}
-			if inner := one[1 : len(one)-1]; slices.Contains(unsupported, inner) || strings.Contains(inner, "{") {
+			if mayBeSet(one[1 : len(one)-1]) {
 				out.WriteString(one)
 			} else {
 				out.WriteString(`""`)

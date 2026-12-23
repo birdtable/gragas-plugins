@@ -1,5 +1,15 @@
 # Changelog of the dependency-cruiser plugin
 
+## 3.1.1
+
+Update from 3.1.0.
+
+**Changed**
+
+- A rule's comment or name, or a comment in a JavaScript config, that holds `babelConfig`, `builtInModules` or
+  `extraExtensionsToScan` no longer has the config refused. A key that is set is refused as before.
+- A run ends as not run where the report names extensions to scan.
+
 ## 3.1.0
 
 Update from 3.0.1.

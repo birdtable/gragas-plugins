@@ -1,0 +1,144 @@
+{
+  "tool": "dependency-cruiser",
+  "version": "18.9.0",
+  "calls": [
+    {
+      "op": "findings",
+      "config": [
+        ".dependency-cruiser.json"
+      ],
+      "fixtures": [
+        "bad/a.js",
+        "bad/b.js"
+      ],
+      "case": 8
+    },
+    {
+      "op": "findings",
+      "config": [
+        ".dependency-cruiser.json"
+      ],
+      "fixtures": [
+        "clean/a.js",
+        "clean/b.js"
+      ],
+      "case": 9
+    },
+    {
+      "op": "entries",
+      "config": [
+        "exclude.dependency-cruiser.json"
+      ],
+      "fixtures": [],
+      "case": 13
+    },
+    {
+      "op": "findings",
+      "config": [
+        "exclude.dependency-cruiser.json"
+      ],
+      "fixtures": [
+        "bad/a.js",
+        "bad/b.js"
+      ],
+      "case": 14
+    },
+    {
+      "op": "entries",
+      "config": [
+        "amd.dependency-cruiser.json"
+      ],
+      "fixtures": [],
+      "case": 15
+    },
+    {
+      "op": "findings",
+      "config": [
+        "amd.dependency-cruiser.json"
+      ],
+      "fixtures": [
+        "bad/a.js",
+        "bad/b.js"
+      ],
+      "case": 16
+    },
+    {
+      "op": "entries",
+      "config": [
+        "other.dependency-cruiser.json"
+      ],
+      "fixtures": [],
+      "case": 17
+    },
+    {
+      "op": "findings",
+      "config": [
+        "other.dependency-cruiser.json"
+      ],
+      "fixtures": [
+        "bad/a.js",
+        "bad/b.js"
+      ],
+      "case": 18
+    },
+    {
+      "op": "findings",
+      "config": [
+        ".dependency-cruiser.json"
+      ],
+      "fixtures": [
+        "vue/a.js",
+        "vue/c.vue"
+      ],
+      "case": 19
+    },
+    {
+      "op": "findings",
+      "config": [
+        "ts.dependency-cruiser.json"
+      ],
+      "fixtures": [
+        "bad/a.js",
+        "bad/b.js"
+      ],
+      "case": 20
+    },
+    {
+      "op": "findings",
+      "config": [
+        "webpack.dependency-cruiser.json"
+      ],
+      "fixtures": [
+        "bad/a.js",
+        "bad/b.js"
+      ],
+      "case": 22
+    },
+    {
+      "op": "entries",
+      "config": [
+        "cache.dependency-cruiser.json"
+      ],
+      "fixtures": [],
+      "case": 23
+    },
+    {
+      "op": "findings",
+      "config": [
+        ".dependency-cruiser.json"
+      ],
+      "fixtures": [
+        "core/a.js"
+      ],
+      "case": 24
+    },
+    {
+      "op": "entries",
+      "config": [
+        "known.dependency-cruiser.json"
+      ],
+      "fixtures": [],
+      "case": 25
+    }
+  ]
+}

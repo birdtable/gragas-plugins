@@ -140,7 +140,24 @@ func TestAReportThatSaysBabelConfigIsNotRun(t *testing.T) {
 	}
 }
 
-// TestAModuleMarkedAsNodesOwnIsOnTheList: a module or a dependency the report marks as core has a name of Node's, with
+// TestAReportThatSaysExtraExtensionsIsNotRun: a report that names extensions to scan ends the run; none, or an empty
+// list, does not.
+func TestAReportThatSaysExtraExtensionsIsNotRun(t *testing.T) {
+	said := func(value string) string {
+		return `{"modules":[{"source":"a.js"}],"summary":{"violations":[],"optionsUsed":{"extraExtensionsToScan":` + value + `}}}`
+	}
+	got := cruise(t, "/s", said(`[".md"]`), "a.js")
+	if got.Ran || !strings.Contains(got.Why, "extraExtensionsToScan") {
+		t.Errorf("got %+v, want not run, naming extraExtensionsToScan", got)
+	}
+	for _, none := range []string{`null`, `[]`} {
+		if got = cruise(t, "/s", said(none), "a.js"); !got.Ran {
+			t.Errorf("%s: got %+v, want a run", none, got)
+		}
+	}
+}
+
+// TestAModuleMarkedAsNodesOwnIsOnTheList:a module or a dependency the report marks as core has a name of Node's, with
 // node: or without it; a name that only node: reaches needs it.
 func TestAModuleMarkedAsNodesOwnIsOnTheList(t *testing.T) {
 	over := func(more string) string {

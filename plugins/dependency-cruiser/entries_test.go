@@ -113,6 +113,10 @@ func TestUnsupportedKeyAlone(t *testing.T) {
 			"after a comment's mark": "module.exports = {a: \"/*\", options: {KEY: {}}, b: \"*/\"};\n",
 			"a member set later":     "const o = {};\no.KEY = {};\nmodule.exports = {options: o};\n",
 			"in a text of JSON":      "module.exports = JSON.parse('{\"options\":{\"KEY\":{}}}');\n",
+			"in a dotted path":       "const set = require('set');\nmodule.exports = set({}, \"options.KEY\", []);\n",
+			"in a bracketed path":    "const set = require('set');\nmodule.exports = set({}, \"options['KEY']\", []);\n",
+			"in a slashed path":      "const set = require('set');\nmodule.exports = set({}, '/options/KEY', []);\n",
+			"in a text of YAML":      "const yaml = require('yaml');\nmodule.exports = yaml.parse(`options:\n  KEY: []\n`);\n",
 			"after a pattern":        "module.exports = {a: /'/, options: {KEY: {}}};\n",
 			"in a built text":        "module.exports = {a: `${1} KEY`};\n",
 			"after an HTML comment":  "module.exports = {options: {\n<!-- /*\n  KEY: {},\n<!-- */\n}};\n",
@@ -124,7 +128,7 @@ func TestUnsupportedKeyAlone(t *testing.T) {
 	}
 }
 
-// TestBabelConfigIsRefused:the plan refuses the key by name. Set to null, left out or in a comment line it runs.
+// TestBabelConfigIsRefused: the plan refuses the key by name. Set to null, left out or in a comment line it runs.
 func TestBabelConfigIsRefused(t *testing.T) {
 	plan := func(path, config string) string {
 		text, err := json.Marshal(config)
