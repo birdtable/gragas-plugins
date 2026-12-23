@@ -22,7 +22,7 @@ func pnpm(t *testing.T, dir, home string, args ...string) (int, string) {
 	t.Helper()
 	cmd := exec.Command("corepack", append([]string{"pnpm"}, args...)...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "COREPACK_HOME="+filepath.Join(home, "corepack"),
+	cmd.Env = childEnv("HOME="+home, "USERPROFILE="+home, "COREPACK_HOME="+filepath.Join(home, "corepack"),
 		"COREPACK_ENABLE_DOWNLOAD_PROMPT=0", "COREPACK_ENABLE_AUTO_PIN=0", "CI=true", "NODE_AUTH_TOKEN=", "npm_config_store_dir="+filepath.Join(home, "store"))
 	out, err := cmd.CombinedOutput()
 	if err == nil {
@@ -161,4 +161,14 @@ func TestPresetRunsUnderPnpmIsolated(t *testing.T) {
 	if code != 2 || !strings.Contains(out, "could not find plugin") {
 		t.Fatalf("the control without the registration exited %d, and wants 2 with the plugin not found:\n%s", code, out)
 	}
+}
+
+// childEnv is the environment a test's child process gets: more, and the few of this process's variables it needs.
+func childEnv(more ...string) []string {
+	for _, k := range []string{"PATH", "SystemRoot", "TEMP", "TMP", "TMPDIR"} {
+		if v, ok := os.LookupEnv(k); ok {
+			more = append(more, k+"="+v)
+		}
+	}
+	return more
 }

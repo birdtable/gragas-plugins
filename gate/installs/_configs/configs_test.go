@@ -515,7 +515,7 @@ func TestMain(m *testing.M) {
 func install(name string, argv []string) (string, error) {
 	dir := filepath.Join(built, name)
 	cmd := exec.Command(argv[0], argv[1:]...)
-	cmd.Env = append(os.Environ(), "GOBIN="+dir, "GOWORK=off", "GOFLAGS=")
+	cmd.Env = childEnv("GOBIN="+dir, "GOWORK=off", "GOFLAGS=")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("%s: %w\n%s", strings.Join(argv, " "), err, out)
 	}
@@ -653,4 +653,14 @@ func run(t *testing.T, dir string, env []string, name string, args ...string) {
 	if out, code := try(dir, env, name, args...); code != 0 {
 		t.Fatalf("%s %s ended %d\n%s", name, strings.Join(args, " "), code, out)
 	}
+}
+
+// childEnv is the environment a test's child process gets: more, and the few of this process's variables it needs.
+func childEnv(more ...string) []string {
+	for _, k := range []string{"PATH", "SystemRoot", "TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE", "LOCALAPPDATA", "GOCACHE", "GOMODCACHE", "GOPATH", "GOPROXY", "GOSUMDB", "GOPRIVATE", "GOTOOLCHAIN"} {
+		if v, ok := os.LookupEnv(k); ok {
+			more = append(more, k+"="+v)
+		}
+	}
+	return more
 }

@@ -35,7 +35,7 @@ func TestEveryRuleOfThePresetRuns(t *testing.T) {
 	run := func(name string, args ...string) []byte {
 		cmd := exec.Command(name, args...)
 		cmd.Dir = project
-		cmd.Env = append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "NODE_AUTH_TOKEN=", "npm_config_cache="+filepath.Join(home, "cache"))
+		cmd.Env = childEnv("HOME="+home, "USERPROFILE="+home, "NODE_AUTH_TOKEN=", "npm_config_cache="+filepath.Join(home, "cache"))
 		var stderr strings.Builder
 		cmd.Stderr = &stderr
 		out, err := cmd.Output()
