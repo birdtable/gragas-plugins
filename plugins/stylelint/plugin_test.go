@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -179,7 +180,7 @@ func TestHidden(t *testing.T) {
 		_, err := Stylelint{}.Entries(wire.EntriesRequest{Gathered: gathered(conf(file, text), ran(0, printed, "", "")), Target: "source"})
 		return err
 	}
-	const json = ".stylelintrc.json"
+	const jsonFile = ".stylelintrc.json"
 	const plain = `{"rules":{"color-no-hex":[true]}}`
 	for want, printed := range map[string]string{
 		"quiet":                `{"quiet":true,"rules":{}}`,
@@ -189,23 +190,23 @@ func TestHidden(t *testing.T) {
 		"referenceFiles":       `{"referenceFiles":["a.css"],"rules":{}}`,
 		"bogus":                `{"bogus":1,"rules":{}}`,
 	} {
-		if err := read(json, rc, printed); err == nil || !strings.Contains(err.Error(), want) {
+		if err := read(jsonFile, rc, printed); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", want, err)
 		}
 	}
 	harmless := `{"$schema":"s","quiet":false,"fix":false,"customSyntax":"postcss-scss","reportNeedlessDisables":true,` +
 		`"reportInvalidScopeDisables":true,"reportUnscopedDisables":true,"ignoreDisables":true,"allowEmptyInput":true,` +
 		`"ignoreFiles":["x"],"maxWarnings":0,"formatter":"json","validate":true,"_pluginFunctions":{},"rules":{}}`
-	if err := read(json, rc, harmless); err != nil {
+	if err := read(jsonFile, rc, harmless); err != nil {
 		t.Errorf("keys that hide nothing: %v", err)
 	}
 	for name, c := range map[string]struct{ file, text, want string }{
-		"a rule set":            {json, `{"overrides":[{"files":["*.scss"],"rules":{"color-no-hex":null}}]}`, "color-no-hex"},
+		"a rule set":            {jsonFile, `{"overrides":[{"files":["*.scss"],"rules":{"color-no-hex":null}}]}`, "color-no-hex"},
 		"a rule set, in YAML":   {".stylelintrc.yaml", "overrides:\n  - files: ['*.scss']\n    rules:\n      color-no-hex: true\n", "color-no-hex"},
 		"a rule set, no ext":    {".stylelintrc", "overrides:\n  - files: a\n    rules: {block-no-empty: null}\n", "block-no-empty"},
-		"an extends":            {json, `{"overrides":[{"files":["*.scss"],"extends":"stylelint-config-x"}]}`, "extends"},
-		"another key":           {json, `{"overrides":[{"files":["*.scss"],"quiet":true}]}`, "quiet"},
-		"no list":               {json, `{"overrides":{"rules":{}}}`, "overrides"},
+		"an extends":            {jsonFile, `{"overrides":[{"files":["*.scss"],"extends":"stylelint-config-x"}]}`, "extends"},
+		"another key":           {jsonFile, `{"overrides":[{"files":["*.scss"],"quiet":true}]}`, "quiet"},
+		"no list":               {jsonFile, `{"overrides":{"rules":{}}}`, "overrides"},
 		"rules in JavaScript":   {"stylelint.config.mjs", `export default {overrides:[{files:["a"],rules:{}}]}`, "overrides"},
 		"rules before them":     {"stylelint.config.cjs", `const o = [{rules: {}}]; module.exports = {rules: {}, overrides: o}`, "overrides"},
 		"rules by a name":       {"stylelint.config.mjs", `const rules = {"color-no-hex": null}; const scss = {files: ["*.scss"], rules}; export default {rules: {}, overrides: [scss]}`, "overrides"},
@@ -214,20 +215,46 @@ func TestHidden(t *testing.T) {
 		"quiet in JavaScript":   {"stylelint.config.mjs", `export default {rules: {}, overrides: [{files: ["*.scss"], quiet: true}]}`, "overrides"},
 		"a list added to":       {"stylelint.config.mjs", `export default {overrides: [{files: ["a"]}].concat(more)}`, "overrides"},
 		"a list changed later":  {"stylelint.config.mjs", `const c = {overrides: [{files: ["a"]}]}; c.overrides[0].quiet = true; export default c`, "overrides"},
-		"another case of a key": {json, `{"overrides":[{"files":["*.scss"],"rules":{"color-no-hex":null}}],"Overrides":[]}`, "color-no-hex"},
+		"another case of a key": {jsonFile, `{"overrides":[{"files":["*.scss"],"rules":{"color-no-hex":null}}],"Overrides":[]}`, "color-no-hex"},
+		"a quoted key":          {"stylelint.config.mjs", `export default {"overrides": [{files: ["a"], quiet: true}]}`, "overrides"},
+		"a computed key":        {"stylelint.config.mjs", `export default {["overrides"]: [{files: ["a"], quiet: true}]}`, "overrides"},
+		"after a spread":        {"stylelint.config.mjs", `export default {...base.overrides}`, "overrides"},
+		"beside the rule name":  {"stylelint.config.mjs", `export default {rules: {"declaration-block-no-shorthand-property-overrides": true}, overrides: o}`, "overrides"},
+		"a name half quoted":    {"stylelint.config.mjs", `export default {rules: {}, x: a-overrides}`, "overrides"},
+		"two kinds of quote":    {"stylelint.config.mjs", `export default {rules: {"a-overrides': true}}`, "overrides"},
 	} {
 		if err := read(c.file, c.text, plain); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: want %s, got %v", name, c.want, err)
 		}
 	}
 	for file, text := range map[string]string{
-		json:                   `{"rules":{},"overrides":[{"name":"vue","files":["*.vue"],"customSyntax":"postcss-html"}]}`,
+		jsonFile:               `{"rules":{},"overrides":[{"name":"vue","files":["*.vue"],"customSyntax":"postcss-html"}]}`,
 		".stylelintrc.yml":     "overrides:\n  - files: ['*.scss']\n    customSyntax: postcss-scss\n",
 		"stylelint.config.mjs": `export default {rules: {}, overrides: [{files: ["*.vue"], customSyntax: "postcss-html"}]}`,
 		"stylelint.config.cjs": "module.exports = {\n  overrides: [\n    // Vue\n    {name: 'vue', 'files': ['*.vue', `*.svelte`], customSyntax: \"postcss-html\",}, /* and */\n    {files: \"*.scss\", customSyntax: 'postcss-scss'},\n  ],\n};\n",
 	} {
 		if err := read(file, text, plain); err != nil {
 			t.Errorf("an override that only gives a syntax, %s: %v", file, err)
+		}
+	}
+	// A rule's own name ends in the word. Quoted whole, it is not the key: in single quotes, and in the preset the
+	// plugin writes with that rule set.
+	var req wire.PresetRequest
+	if err := json.Unmarshal([]byte(`{"tool_version":"18.2.0","mark":"Generated.","inputs":[],"entries":[{"key":`+
+		`"declaration-block-no-shorthand-property-overrides","target":"source","severity":"error","value":true,`+
+		`"trial":false,"rules":["r.1"]}]}`), &req); err != nil {
+		t.Fatal(err)
+	}
+	preset, err := Stylelint{}.Preset(req)
+	if err != nil || len(preset.Files) != 1 || !strings.Contains(preset.Files[0].Text, `"declaration-block-no-shorthand-property-overrides"`) {
+		t.Fatalf("no preset with the rule: %v %+v", err, preset)
+	}
+	for name, text := range map[string]string{
+		"single quotes": `export default {rules: {'declaration-block-no-shorthand-property-overrides': true}}`,
+		"the preset":    preset.Files[0].Text,
+	} {
+		if err := read("stylelint.config.mjs", text, plain); err != nil {
+			t.Errorf("a rule named in %s: %v", name, err)
 		}
 	}
 }
