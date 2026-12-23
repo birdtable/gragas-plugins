@@ -44,8 +44,10 @@ func (Zizmor) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		run.Place = append(run.Place, wire.File{Path: placedName, Data: wire.Bytes{Data: []byte(placed)}})
 	}
 	// Without --strict-collection zizmor only warns on a file it cannot parse, and that file reads as clean. The
-	// pedantic persona is for the findings of shown's audits, which zizmor's default persona leaves out.
-	run.Argv = []string{"--offline", "--no-progress", "--strict-collection", "--persona=pedantic", "--format=json", "--config", "{scratch}/" + name}
+	// pedantic persona is for the findings of shown's audits, which zizmor's default persona leaves out. Without
+	// --no-exit-codes a hidden pedantic finding alone would set the exit code, and a run that shows nothing and exits
+	// non-zero is not counted as clean.
+	run.Argv = []string{"--offline", "--no-progress", "--strict-collection", "--persona=pedantic", "--format=json", "--no-exit-codes", "--config", "{scratch}/" + name}
 	if req.For == wire.ForConfig {
 		run.Place = append(run.Place, wire.File{Path: probeName, Data: wire.Bytes{Data: []byte(probe)}})
 		run.Argv = append(run.Argv, "{scratch}/"+probeName)
@@ -228,8 +230,8 @@ func lastRun(have []wire.Result) *wire.Result {
 	return nil
 }
 
-// report reads a run: its rows, or why it is not an audit that finished. zizmor exits 0 when clean and 10 to 14 by
-// the highest severity it found, with a JSON array on stdout; any other exit did not run.
+// report reads a run: its rows, or why it is not an audit that finished. The plan turns off the codes by severity,
+// so zizmor exits 0 with a JSON array on stdout; 10 to 14 are read the same way, and any other exit did not run.
 func report(run *wire.Result, dir string) ([]finding, string) {
 	exit := -1
 	if run.Exit != nil {
