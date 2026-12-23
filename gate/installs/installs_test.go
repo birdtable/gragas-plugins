@@ -233,9 +233,9 @@ func words(where, name string, install []string, table []row, used map[int]bool,
 			bad = append(bad, fmt.Sprintf("%s: the install %q names no module", where, install))
 		}
 	case install[0] == "go" && install[1] == "get":
-		// The one `go get -tool` read is go-vet's analyzers, into tools/go.mod: exactly these five words, the module and the version both
-		// the placeholders gragas fills from the project's pin (an exact semver tag), so it needs no row. A literal
-		// module, a dist-tag or branch in the version, and any other word are refused.
+		// The one `go get -tool` read is go-vet's analyzers, into tools/go.mod: exactly these five words. The module is
+		// written out and the version is the placeholder gragas fills from the rulebook's pin (an exact semver tag), so it
+		// needs no row. Another module, a dist-tag or branch in the version, and any other word are refused.
 		if !slices.Equal(install, []string{"go", "get", "-modfile=tools/go.mod", "-tool", analyzers}) || name != "go-vet" {
 			bad = append(bad, fmt.Sprintf("%s: the install %q is not go-vet's go get -modfile=tools/go.mod -tool %s, the only go get this check reads", where, install, analyzers))
 		}
