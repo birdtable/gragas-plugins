@@ -9,7 +9,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// manifest.json states config_loads_code false, and the refusals merger.Plan makes with these are what that rests on:
+// plugin.json states config_loads_code false, and the refusals merger.Plan makes with these are what that rests on:
 // ast-grep loads a native library for each language a sgconfig.yml's customLanguages names.
 
 // isProjectConfig is whether ast-grep reads a file of this name as its project config. Case is folded, since a file
