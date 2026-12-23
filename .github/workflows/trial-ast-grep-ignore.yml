@@ -1,0 +1,111 @@
+# A one-off measurement: does ast-grep load rules from a folder that an ignore file names? Made-up files only.
+name: trial-ast-grep-ignore
+on:
+  push:
+    branches: [trial/ast-grep-ignore]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: measure
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The pinned ast-grep, by the sums tools.yaml holds.
+          work="$RUNNER_TEMP/measure"
+          mkdir -p "$work/bin" "$work/pkg/presets/ast-grep"
+          cd "$work"
+          curl -sSfL -o ast-grep.zip https://github.com/ast-grep/ast-grep/releases/download/0.51.0/app-x86_64-unknown-linux-gnu.zip
+          echo "a7eead5552d3a8daad70f5d50d935da44bd0c138e946b5b0a96b1d38169fa639  ast-grep.zip" | sha256sum -c -
+          unzip -q ast-grep.zip ast-grep -d bin
+          echo "99b5aeab1f47536789482b4517595b759de910f7f1f1d1f80c752824e894e38e  bin/ast-grep" | sha256sum -c -
+          "$work/bin/ast-grep" --version
+          export HOME="$work/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 COREPACK_HOME="$work/corepack" COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+          mkdir -p "$HOME"
+
+          # A made-up package that holds one made-up rule.
+          printf '%s\n' 'id: made-up-rule' 'language: JavaScript' 'severity: error' 'message: made up' 'rule:' '  pattern: console.log($A)' > rule.yml
+          cp rule.yml pkg/presets/ast-grep/rule.yml
+          printf '%s' '{"name":"made-up-rules","version":"1.0.0"}' > pkg/package.json
+          (cd pkg && tar -czf ../made-up-rules.tgz --transform 's,^\.,package,' .)
+
+          cat > "$work/case.sh" <<'CASE'
+          # One case, run by bash -euo pipefail in an empty folder of its own: any step that fails ends it.
+          layout="$1"; file="$2"; line="$3"; below="$4"
+          git init -q .
+          top="$PWD"
+          cd "$below"
+          case "$layout" in
+            plain)
+              rules=node_modules/made-up-rules/presets/ast-grep
+              seen=node_modules/made-up-rules
+              mkdir -p "$rules"
+              cp "$work/rule.yml" "$rules/" ;;
+            pnpm)
+              rules=node_modules/made-up-rules/presets/ast-grep
+              seen=node_modules/made-up-rules
+              printf '%s' '{"name":"made-up-project","version":"1.0.0","private":true,"packageManager":"pnpm@12.26.0+sha512.5b4e5e08e703dcbc8bfe091e747d1cf70b3449d96da39137b050cb4904f3eaa4ce3cf9e45fb09a3290a64f03d8e8b370f95b90ef9a937fd00fb39f83348345a9"}' > package.json
+              corepack pnpm add --ignore-scripts "$work/made-up-rules.tgz" >pnpm.log 2>&1 || { cat pnpm.log; exit 1; }
+              test -L node_modules/made-up-rules ;;
+            gragas)
+              rules=.gragas/presets/ast-grep
+              seen="$rules/rule.yml"
+              mkdir -p "$rules"
+              cp "$work/rule.yml" "$rules/" ;;
+            *) exit 1 ;;
+          esac
+          test -f "$rules/rule.yml"
+          printf 'ruleDirs:\n  - %s\n' "$rules" > sgconfig.yml
+          printf '%s\n' 'console.log("made up");' > bad.js
+          want=1
+          if [ "$file" != none ]; then
+            printf '%s\n' "$line" >> "$top/$file"
+            want=0
+          fi
+          # The ignore line is in force in a case that has one, and nothing ignores the rule in a control.
+          ignored=0
+          git check-ignore -q "$seen" || ignored=$?
+          test "$ignored" = "$want"
+          status=0
+          "$work/bin/ast-grep" scan --json=compact > out.json 2> err.txt || status=$?
+          if [ "$status" != 0 ] && [ "$status" != 1 ]; then echo "exit $status"; cat err.txt; exit 1; fi
+          node -e 'const f=JSON.parse(require("fs").readFileSync("out.json","utf8"));if(!Array.isArray(f))process.exit(1);console.log(f.some(x=>x.ruleId==="made-up-rule"&&x.file==="bad.js")?"found":"not found")' > "$top/result"
+          CASE
+          export work
+
+          broken=0
+          n=0
+          # one <name> <layout: plain|pnpm|gragas> <ignore file or none> <line> [folder of the project below the repository root]
+          one() {
+            name="$1"; layout="$2"; file="$3"; line="$4"; below="${5:-.}"
+            n=$((n+1))
+            dir="$work/cases/$n"
+            mkdir -p "$dir/$below"
+            if ! (cd "$dir" && bash -euo pipefail "$work/case.sh" "$layout" "$file" "$line" "$below"); then
+              echo "$n $name: COULD NOT RUN"; broken=1; return 0
+            fi
+            result="$(cat "$dir/result")"
+            echo "$n $name: $result"
+            if [ "$file" = none ] && [ "$result" != found ]; then echo "$n $name: the control lost the finding"; broken=1; fi
+          }
+
+          for layout in plain pnpm; do
+            one "$layout control" "$layout" none ''
+            for line in 'node_modules' 'node_modules/' 'node_modules/**' '**/node_modules/**'; do
+              one "$layout .gitignore $line" "$layout" .gitignore "$line"
+            done
+            one "$layout .git/info/exclude node_modules/" "$layout" .git/info/exclude 'node_modules/'
+            one "$layout control, project below the root" "$layout" none '' packages/app
+            one "$layout .gitignore above the project: node_modules/" "$layout" .gitignore 'node_modules/' packages/app
+            one "$layout .gitignore above the project: node_modules" "$layout" .gitignore 'node_modules' packages/app
+          done
+          one "gragas control" gragas none ''
+          one "gragas control, project below the root" gragas none '' packages/app
+          one "gragas .gitignore above the project: .gragas/" gragas .gitignore '.gragas/' packages/app
+          one "gragas .gitignore .gragas/" gragas .gitignore '.gragas/'
+          one "gragas .gitignore *.yml" gragas .gitignore '*.yml'
+          one "gragas .git/info/exclude .gragas/" gragas .git/info/exclude '.gragas/'
+          exit "$broken"
