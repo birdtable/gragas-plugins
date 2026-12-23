@@ -49,6 +49,12 @@ func codeConfigsProblems(fsys fs.FS) (problems []string, held int) {
 			problems = append(problems, fmt.Sprintf("%s: %v", f, err))
 			continue
 		}
+		notTool, byKind := harnessManifest(f, data)
+		problems = append(problems, byKind...)
+		if notTool {
+			held++
+			continue
+		}
 		if m.Contract != 3 {
 			continue
 		}

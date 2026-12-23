@@ -77,6 +77,8 @@ env GOTOOLCHAIN="$GO_PIN" GOFLAGS=-mod=mod GOWORK=off GOPRIVATE=github.com/birdt
 # The pinned gragas runs in a state folder of its own: its lock is the machine's, and a run in the account's
 # state folder would red another agent's gragas, and write the account's run log (gragas#2361).
 mkdir -m 700 "$tmp/state"
+printf 'version: 1\nprograms:\n  git: %s\n' "$(command -v git)" > "$tmp/settings.yaml"
+chmod 600 "$tmp/settings.yaml"
 bad=0
 # shard_count <Taskfile>: how many shards CI runs, one per task that sets PLUGINS_SHARD. It is written nowhere else.
 shard_count() {
@@ -213,6 +215,24 @@ for d in "$root"/plugins/*/; do
       if [ -n "$committed" ] && ! cmp -s "$committed" "$tmp/$ref/plugin.wasm"; then
         echo "plugins: $ref: the committed plugin.wasm is not what the pinned Go builds: rebuild it with gate/build-wasm.sh and commit it with the manifest's digest" >&2; bad=1
       fi
+    fi
+    # A harness bundle is not run through `plugin test`, which reads a tool's manifest alone: its checks are LOST
+    # for it, not made elsewhere. What is left is that gragas takes the bundle in (`plugin add`, into a throwaway
+    # project) and lists it, with the plugin.wasm held to the pinned Go's build above.
+    if ! road="$(sh "$(dirname "$0")/plugin-road.sh" "$tmp/$ref" "$name" 2>&1)"; then
+      echo "plugins: $ref: $road" >&2; bad=1; continue
+    fi
+    if [ "$road" = harness ]; then
+      root_h="$tmp/harness-$i"
+      if git init -q "$root_h" &&
+        out="$(cd "$root_h" && GRAGAS_CONFIG="$tmp/settings.yaml" XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin add "$tmp/$ref" --apply 2>&1 &&
+          env -u COLUMNS GRAGAS_CONFIG="$tmp/settings.yaml" XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin list 2>&1)" &&
+        printf '%s\n' "$out" | grep -q -E 'sha256:[0-9a-f]{64}'; then
+        echo "plugins: $ref: a harness plugin: gragas took it in; plugin test does not read one and was not run"
+      else
+        echo "plugins: $ref: a harness plugin gragas does not take in:" >&2; echo "$out" >&2; bad=1
+      fi
+      continue
     fi
     rc=0
     asked=""
