@@ -3,7 +3,7 @@
   "needs": [],
   "kind": "tool",
   "name": "syncpack",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "tool": "syncpack",
   "tool_versions": ">=15.3.3 <16.0.0",
   "targets": [
