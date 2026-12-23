@@ -67,5 +67,6 @@
       "interpreter": "node"
     }
   ],
+  "config": {"files": ["knip.json", "knip.jsonc", ".knip.json", ".knip.jsonc", "knip.ts", "knip.js", "knip.config.ts", "knip.config.js"], "beside": ["package.json"]},
   "wasm": "sha256:aa4caa1e288c5c354c8f5f16602f8ec72d993d7b52e2e97318078d823ba7049f"
 }
