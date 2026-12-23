@@ -11,7 +11,7 @@ import (
 
 // TestManifestDigest holds manifest.json's wasm to the plugin.wasm beside it. The module is rebuilt, from this folder (the module root), with
 //
-//	GOTOOLCHAIN=go1.27.5 GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags="-buildid= -s -w" -o 3.1.1/plugin.wasm .
+//	GOTOOLCHAIN=go1.27.5 GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags="-buildid= -s -w" -o 4.0.0/plugin.wasm .
 //
 // (gate/build-wasm.sh's line) and the digest of the new file is written to manifest.json. -buildvcs=false is needed: without
 // it the build stamps the commit and its dirty flag into the module, so the digest changes with the tree it was built in;

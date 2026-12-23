@@ -4,7 +4,14 @@
   "op": "preset",
   "body": {
     "tool_version": "2.15.0",
-    "inputs": [],
+    "inputs": [
+      {
+        "path": "settings.json",
+        "data": {
+          "text": "{}\n"
+        }
+      }
+    ],
     "entries": [
       {
         "key": "errcheck",
@@ -22,6 +29,15 @@
         "trial": true,
         "rules": [
           "go.err.2"
+        ]
+      },
+      {
+        "key": "depguard",
+        "target": "source",
+        "severity": "error",
+        "trial": false,
+        "rules": [
+          "go.deps.1"
         ]
       }
     ]

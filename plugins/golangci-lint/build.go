@@ -32,15 +32,14 @@ var (
 	arches  = strings.Fields("386 amd64 arm arm64 loong64 mips mipsle mips64 mips64le ppc64 ppc64le riscv64 s390x wasm")
 )
 
-// build is what the config says of the build: the tags it sets, and whether test files are linted.
+// build is what the config says of the build: the tags it sets.
 type build struct {
-	tags  []string
-	tests bool
+	tags []string
 }
 
-// buildOf reads run.build-tags and run.tests of the config the run is given, keys folded as the tool folds them.
+// buildOf reads run.build-tags of the config the run is given, keys folded as the tool folds them.
 func buildOf(g wire.Gathered) (build, error) {
-	b := build{tests: true}
+	b := build{}
 	if len(g.Config) == 0 {
 		return b, nil
 	}
@@ -57,9 +56,6 @@ func buildOf(g wire.Gathered) (build, error) {
 		return b, err
 	}
 	run, _ := tree["run"].(map[string]any)
-	if v, set := run["tests"].(bool); set {
-		b.tests = v
-	}
 	switch v := run["build-tags"].(type) {
 	case string:
 		b.tags = strings.Split(v, ",")
@@ -164,9 +160,6 @@ func orElse(first, second []string) []string {
 
 // leftOut is why the tool may not have read the file, "" when its name and build lines put it in the build.
 func (b build) leftOut(file, text string) string {
-	if !b.tests && strings.HasSuffix(file, "_test.go") {
-		return "a test file, and the config sets run.tests false"
-	}
 	for _, t := range nameTags(file) {
 		if b.tag(t) != yes {
 			return "its name builds it for " + t + " alone, and the run's system is not known"

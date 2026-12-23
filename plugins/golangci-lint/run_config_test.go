@@ -17,6 +17,23 @@ func TestARunRefusesAConfigBeforeAnyStep(t *testing.T) {
 		{"a format's path", "output:\n  formats:\n    json:\n      path: out.json\n", "output.formats.json.path"},
 		{"a format's path, folded", "Output.Formats.HTML.Path: out.html\n", "output.formats.html.path"},
 		{"formats as a list", "output:\n  formats:\n    - json: {path: out.json}\n", "output.formats"},
+		{"fixes applied", "issues:\n  fix: true\n", "issues.fix"},
+		{"fixes applied, folded", "Issues.Fix: true\n", "issues.fix"},
+		{"fix as a string", "issues:\n  fix: \"false\"\n", "issues.fix"},
+		{"issues as a list", "issues:\n  - fix: true\n", "issues"},
+		{"go.mod written", "run:\n  modules-download-mode: mod\n", "run.modules-download-mode"},
+		{"go.mod written, folded", "Run.Modules-Download-Mode: mod\n", "run.modules-download-mode"},
+		{"new code alone", "issues:\n  new: true\n", "issues.new "},
+		{"new code alone, folded", "Issues.New: true\n", "issues.new "},
+		{"new as a string", "issues:\n  new: \"false\"\n", "issues.new "},
+		{"new from a merge base", "issues:\n  new-from-merge-base: main\n", "issues.new-from-merge-base"},
+		{"new from a patch", "issues:\n  new-from-patch: p.diff\n", "issues.new-from-patch"},
+		{"new from a revision", "Issues:\n  New-From-Rev: HEAD~1\n", "issues.new-from-rev"},
+		{"tests off", "run:\n  tests: false\n", "run.tests"},
+		{"tests off, folded", "Run.Tests: false\n", "run.tests"},
+		{"slow linters dropped", "linters:\n  fast-only: true\n", "linters.fast-only"},
+		{"paths moved", "output:\n  path-prefix: out\n", "output.path-prefix"},
+		{"exclusions rebased", "run:\n  relative-path-mode: wd\n", "run.relative-path-mode"},
 		{"ruleguard rules", "linters:\n  settings:\n    gocritic:\n      settings:\n        ruleguard:\n          rules: rules.go\n", "ruleguard"},
 		{"gocritic's settings as a list", "linters:\n  settings:\n    gocritic:\n      settings:\n        - ruleguard: {rules: rules.go}\n", "gocritic.settings"},
 	} {
@@ -46,7 +63,28 @@ func TestARunJudgesEveryConfig(t *testing.T) {
 	}
 }
 
-// An ordinary config still runs, and ruleguard's rules are still read, since a read runs no linter.
+// A config that says a run writes nothing, or reads modules without writing go.mod, still runs.
+func TestARunTakesAConfigThatWritesNothing(t *testing.T) {
+	for _, config := range []string{
+		"issues:\n  fix: false\n",
+		"issues:\n  fix: null\n",
+		"run:\n  modules-download-mode: readonly\n",
+		"run:\n  modules-download-mode: vendor\n",
+		"run:\n  modules-download-mode: \"\"\n",
+		"issues:\n  new: false\n  new-from-rev: \"\"\n",
+		"issues:\n  new: null\n  new-from-merge-base: null\n",
+		"run:\n  tests: true\n  relative-path-mode: gomod\n",
+		"linters:\n  fast-only: false\noutput:\n  path-prefix: \"\"\n",
+	} {
+		req := runRequest([]string{"a/bad.go"}, 0)
+		req.Config = []wire.Config{cfg("golangci.yml", config)}
+		if _, err := newTest(t).Plan(req); err != nil {
+			t.Errorf("%q: %v", config, err)
+		}
+	}
+}
+
+// An ordinary config still runs,and ruleguard's rules are still read, since a read runs no linter.
 func TestAPlainConfigRunsAndARuleguardConfigIsRead(t *testing.T) {
 	p := newTest(t)
 	req := runRequest([]string{"a/bad.go"}, 0)

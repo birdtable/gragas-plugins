@@ -4,7 +4,14 @@
   "op": "preset",
   "body": {
     "tool_version": "2.15.0",
-    "inputs": [],
+    "inputs": [
+      {
+        "path": "settings.json",
+        "data": {
+          "text": "{}\n"
+        }
+      }
+    ],
     "entries": [
       {
         "key": "gocritic",
@@ -27,6 +34,15 @@
         "trial": false,
         "rules": [
           "go.err.1"
+        ]
+      },
+      {
+        "key": "depguard",
+        "target": "source",
+        "severity": "error",
+        "trial": false,
+        "rules": [
+          "go.deps.1"
         ]
       }
     ]

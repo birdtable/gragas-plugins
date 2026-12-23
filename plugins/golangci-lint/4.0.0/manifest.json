@@ -3,7 +3,7 @@
   "needs": [],
   "kind": "tool",
   "name": "golangci-lint",
-  "version": "3.1.1",
+  "version": "4.0.0",
   "tool": "golangci-lint",
   "tool_versions": ">=2.15.0 <3.0.0",
   "targets": [
@@ -24,7 +24,9 @@
   "code_configs": [],
   "preset": {
     "path": "golangci.json",
-    "inputs": [],
+    "inputs": [
+      "settings.json"
+    ],
     "mark": false,
     "readback": {
       "severity": false,
@@ -71,5 +73,5 @@
   "waive": {
     "comment": "//nolint:{entry} // gragas waiver {waiver}"
   },
-  "wasm": "sha256:f30fa3cdccee5d5064050d0389a595b7f376f41c1d49d71596c3dcc48ecf0a71"
+  "wasm": "sha256:e96d47f548edc1dee13ba42418c1a8ea263b1a8446854fd54d221f2c6be75148"
 }

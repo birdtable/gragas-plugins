@@ -4,7 +4,14 @@
   "op": "preset",
   "body": {
     "tool_version": "2.15.0",
-    "inputs": [],
+    "inputs": [
+      {
+        "path": "settings.json",
+        "data": {
+          "text": "{}\n"
+        }
+      }
+    ],
     "entries": [
       {
         "key": "govet",

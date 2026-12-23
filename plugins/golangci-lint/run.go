@@ -55,7 +55,12 @@ func judgeRunConfigs(g wire.Gathered) error {
 		}
 		f, why := settingsOf(c.Path, data)
 		if why == "" {
-			why = runOnly(f)
+			// settingsOf has read the same bytes, so this does not fail.
+			if root, err := document(data); err != nil {
+				why = err.Error()
+			} else {
+				why = runOnly(root, f)
+			}
 		}
 		if why == "" {
 			continue
