@@ -30,5 +30,6 @@
   "place": ["shared.agnix.toml"],
   "setting": {"file": "shared.agnix.toml", "argv": ["--config", "{file}"]},
   "waive": {"comment": "<!-- agnix-disable-next-line {entry} gragas waiver {waiver} -->"},
+  "config": {"files": [".agnix.toml"]},
   "wasm": "sha256:dd1f2dde071082ef14c5326c020d861ece970f36b6452de15ccdd9a0bba39993"
 }
