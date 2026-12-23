@@ -17,7 +17,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "3.0.0"
+const bundle = "4.0.0"
 
 var update = flag.Bool("update", false, "write the testdata/cases that this package makes; a person reads the diff")
 
@@ -160,7 +160,7 @@ func TestCases(t *testing.T) {
 
 func manifest(t *testing.T) map[string]any {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	b, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func manifest(t *testing.T) map[string]any {
 	return m
 }
 
-// TestManifestDigest holds manifest.json's wasm to the plugin.wasm beside it.
+// TestManifestDigest holds plugin.json's wasm to the plugin.wasm beside it.
 func TestManifestDigest(t *testing.T) {
 	wasm, err := os.ReadFile(filepath.Join(bundle, "plugin.wasm"))
 	if err != nil {
@@ -180,7 +180,7 @@ func TestManifestDigest(t *testing.T) {
 	sum := sha256.Sum256(wasm)
 	want := "sha256:" + hex.EncodeToString(sum[:])
 	if got := manifest(t)["wasm"]; got != want {
-		t.Fatalf("manifest.json carries %v, not %q: rebuild plugin.wasm and write its digest", got, want)
+		t.Fatalf("plugin.json carries %v, not %q: rebuild plugin.wasm and write its digest", got, want)
 	}
 }
 
@@ -193,7 +193,7 @@ func TestRangeIsTheManifests(t *testing.T) {
 	}
 	g, _ := progs[0].(map[string]any)
 	if !reflect.DeepEqual([]any{m["tool_versions"], g["versions"]}, []any{toolVersions, toolVersions}) {
-		t.Fatalf("manifest.json carries %v and %v, want %q", m["tool_versions"], g["versions"], toolVersions)
+		t.Fatalf("plugin.json carries %v and %v, want %q", m["tool_versions"], g["versions"], toolVersions)
 	}
 }
 
@@ -202,10 +202,10 @@ func TestRangeIsTheManifests(t *testing.T) {
 // switches all of it off and none asks for it.
 func TestNoCodeRuns(t *testing.T) {
 	if got := manifest(t)["code_configs"]; !reflect.DeepEqual(got, []any{}) {
-		t.Errorf("manifest.json code_configs is %v, want []", got)
+		t.Errorf("plugin.json code_configs is %v, want []", got)
 	}
 	if got := manifest(t)["config_loads_code"]; got != false {
-		t.Errorf("manifest.json config_loads_code is %v, want false", got)
+		t.Errorf("plugin.json config_loads_code is %v, want false", got)
 	}
 	runs := false
 	for _, k := range cases() {
