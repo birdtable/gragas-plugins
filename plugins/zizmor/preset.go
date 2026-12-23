@@ -159,7 +159,7 @@ func (Zizmor) Merge(req wire.MergeRequest) (wire.MergeResponse, error) {
 	if err != nil {
 		return wire.MergeResponse{}, err
 	}
-	over, notes, err := projectConfig(req.Project)
+	over, notes, err := projectConfig(req.Project, base)
 	if err != nil {
 		return wire.MergeResponse{}, err
 	}
@@ -188,7 +188,7 @@ func presetRules(preset []wire.File) (map[string]any, error) {
 }
 
 // projectConfig is the project's config as JSON, {} for none, with the notes of what it loosens.
-func projectConfig(project []wire.File) ([]byte, []string, error) {
+func projectConfig(project []wire.File, base map[string]any) ([]byte, []string, error) {
 	if len(project) == 0 {
 		return []byte("{}"), nil, nil
 	}
@@ -211,13 +211,16 @@ func projectConfig(project []wire.File) ([]byte, []string, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	return []byte(out), loosened(f), nil
+	return []byte(out), loosened(f, base), nil
 }
 
-func loosened(f file) []string {
+func loosened(f file, base map[string]any) []string {
 	var notes []string
 	for _, id := range audits {
 		r := f.Rules[id]
+		if s := r.Remap.Severity; s != "" && rank(severities[s]) < rank(severityIn(base[id])) {
+			notes = append(notes, id+": the project's file ranks the audit's findings lower")
+		}
 		if r.Disable {
 			notes = append(notes, id+": the project's file switches the audit off")
 		}
@@ -229,6 +232,21 @@ func loosened(f file) []string {
 		}
 	}
 	return notes
+}
+
+// severityIn is the severity the preset's rule of an audit gives its findings: an error without a remap.
+func severityIn(presetRule any) wire.Severity {
+	r, _ := presetRule.(map[string]any)
+	remap, _ := r["remap"].(map[string]any)
+	name, _ := remap["severity"].(string)
+	if s, ok := severities[name]; ok {
+		return s
+	}
+	return wire.SeverityError
+}
+
+func rank(s wire.Severity) int {
+	return slices.Index([]wire.Severity{wire.SeverityInfo, wire.SeverityWarning, wire.SeverityError}, s)
 }
 
 func encoded(v any) (string, error) {

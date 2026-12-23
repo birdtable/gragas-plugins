@@ -32,7 +32,7 @@ severity. `unpinned-uses` has one option, `any-ref`: the paths a workflow may us
 refused. No list, or an empty one, is the strict form. `entries` reads the list back in byte order.
 
 `merge` puts the entries a project's values complete in their places and merges the project's own config over them.
-A note names each audit the project's file switches off, ignores or lets something through.
+A note names each audit the project's file switches off, ignores, ranks lower or lets something through.
 
 ## Setting zizmor up for gragas
 

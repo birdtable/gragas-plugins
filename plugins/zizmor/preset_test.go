@@ -75,3 +75,28 @@ func TestMergeTakesTheFilledEntryAndNamesWhatTheProjectLoosens(t *testing.T) {
 		t.Errorf("the notes are %q", res.Notes)
 	}
 }
+
+func TestMergeNamesASeverityTheProjectLowers(t *testing.T) {
+	for _, c := range []struct {
+		preset, project string
+		want            int
+	}{
+		{"{}", "low", 1},
+		{"{}", "informational", 1},
+		{"{}", "high", 0},
+		{`{"remap":{"severity":"low"}}`, "informational", 1},
+		{`{"remap":{"severity":"low"}}`, "low", 0},
+		{`{"remap":{"severity":"informational"}}`, "low", 0},
+	} {
+		res, err := Zizmor{}.Merge(wire.MergeRequest{
+			Preset:  []wire.File{{Path: placedName, Data: wire.Bytes{Data: []byte(`{"rules":{"template-injection":` + c.preset + "}}")}}},
+			Project: []wire.File{{Path: mergedFrom, Data: wire.Bytes{Data: []byte("rules:\n  template-injection:\n    remap:\n      severity: " + c.project + "\n")}}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Notes) != c.want {
+			t.Errorf("%s over %s: the notes are %q, want %d", c.project, c.preset, res.Notes, c.want)
+		}
+	}
+}
