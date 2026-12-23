@@ -1,4 +1,4 @@
-# .github/workflows/plugin-build.yml: build the plugin.wasm of four plugins on the build/plugins-next branch.
+# .github/workflows/plugin-build.yml: build the plugin.wasm of five plugins on the build/plugins-next branch.
 # main does not hold this file and the branch never lands. It builds each module at this commit's parent with
 # gate/build-wasm.sh and the pin of gate/pins.conf, and beside them, as the control, zizmor as main at 9763570d
 # holds it, which has to give the digest of the manifest committed there. It uploads all with their sha256. It
@@ -33,14 +33,14 @@ jobs:
           set -eu
           pin="$(sh gate/read-pins.sh GOTOOLCHAIN)"
           mkdir "$RUNNER_TEMP/bundle"
-          for at in 'golangci-lint/6.0.0' 'eslint/4.0.1' 'zizmor/3.1.1' 'html-validate/3.0.2'; do
+          for at in 'golangci-lint/6.0.0' 'eslint/4.0.1' 'zizmor/3.1.1' 'html-validate/3.0.2' 'ast-grep/4.0.0'; do
             mkdir -p "$RUNNER_TEMP/bundle/$at"
             GO_PIN="$pin" sh gate/build-wasm.sh "plugins/${at%/*}" "$RUNNER_TEMP/bundle/$at/plugin.wasm"
             echo "module tree of ${at%/*}: $(git rev-parse "HEAD:plugins/${at%/*}")"
           done
           mkdir -p "$RUNNER_TEMP/bundle/control/zizmor/3.1.0"
           GO_PIN="$pin" sh gate/build-wasm.sh control/plugins/zizmor "$RUNNER_TEMP/bundle/control/zizmor/3.1.0/plugin.wasm"
-          (cd "$RUNNER_TEMP/bundle" && sha256sum golangci-lint/6.0.0/plugin.wasm eslint/4.0.1/plugin.wasm zizmor/3.1.1/plugin.wasm html-validate/3.0.2/plugin.wasm control/zizmor/3.1.0/plugin.wasm | tee plugin.wasm.sha256)
+          (cd "$RUNNER_TEMP/bundle" && sha256sum golangci-lint/6.0.0/plugin.wasm eslint/4.0.1/plugin.wasm zizmor/3.1.1/plugin.wasm html-validate/3.0.2/plugin.wasm ast-grep/4.0.0/plugin.wasm control/zizmor/3.1.0/plugin.wasm | tee plugin.wasm.sha256)
           echo "source commit: $(git rev-parse HEAD^)"
           echo "control module tree: $(git -C control rev-parse HEAD:plugins/zizmor)"
           echo "go: $(GOTOOLCHAIN="$pin" go version)"
