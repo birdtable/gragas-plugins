@@ -36,12 +36,15 @@ const (
 	refused
 	// noReader: check has no reader of the tool, whatever its config says.
 	noReader
+	// noFile: the tool takes no config file, so there is nothing to read.
+	noFile
 )
 
 // reasons is what the not-checked row of an outcome says.
 var reasons = map[outcome]string{
 	refused:  "sandbox: netblock",
 	noReader: "no reader is held for this tool",
+	noFile:   "it takes no config file, so there is nothing to compare them with",
 }
 
 type project struct {
@@ -103,7 +106,7 @@ var projects = []project{
 		files: map[string]string{".dependency-cruiser.json": `{"forbidden":[]}` + "\n"},
 	},
 	{
-		name: "go-vet", plugin: "go-vet", want: noReader, met: "one", missed: "two",
+		name: "go-vet", plugin: "go-vet", want: noFile, met: "one", missed: "two",
 	},
 	{
 		name: "markdownlint", plugin: "markdownlint", want: noReader, met: "one", missed: "two",

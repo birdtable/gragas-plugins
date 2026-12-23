@@ -159,7 +159,12 @@ A rule that needs type information (`no-floating-promises` is one) is written fo
 `projectService: true`. A project needs a `tsconfig.json` that holds the linted files. `typed_rules.json` says which
 rules need types (made by `_pnpm/typed_rules.mjs`); a typescript-eslint rule it does not know counts as one. A run
 whose config set holds no `tsconfig.json` places one with `strict: true`, so a typed rule may answer otherwise there
-than under the project's own settings.
+than under the project's own settings. The rules of other plugins that need types are listed in `typed.go`.
+
+`@eslint-react` also reads `settings["react-x"]` from the project's config (`version`, `importSource`,
+`compilationMode` and others). Those change what its rules find, so where the printed config holds any, the read of
+the config puts them in the options of each `@eslint-react` rule that is on, under `settings.react-x`: the rule then
+differs from the preset's. They are reported, not refused.
 
 ## What did not run
 
@@ -170,7 +175,7 @@ other than 0 with no finding read from any file did not run.
 
 Only a package with a row in `plugins/installs.yaml` that the manifest's install line names. Today (3.2.1) that is
 `typescript-eslint` (the `@typescript-eslint` prefix) and the plugins of the prefixes `@eslint-community/eslint-comments`,
-`@tanstack/query`, `check-file`, `i18next`, `import-x`, `jsx-a11y-x`, `react`, `react-hooks`, `react-refresh`,
+`@eslint-react`, `@tanstack/query`, `check-file`, `i18next`, `import-x`, `jsx-a11y-x`, `react`, `react-hooks`, `react-refresh`,
 `react-you-might-not-need-an-effect`, `storybook`, `vitest` and `zod`. `@vitest/eslint-plugin` needs Node 22 or later. A rule
 of another plugin is refused, naming the rule, rather than written without its registration.
 

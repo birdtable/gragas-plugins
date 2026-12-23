@@ -1,9 +1,12 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -74,7 +77,10 @@ func (e Eslint) printed(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if resp, err = readArgs(asValues(resp), req.Have); err != nil {
 		return resp, err
 	}
-	return withDirectives(resp, req.Have)
+	if resp, err = withDirectives(resp, req.Have); err != nil {
+		return resp, err
+	}
+	return withReactSettings(resp, req.Have)
 }
 
 // strength orders an entry: off, then warning, then error.
@@ -103,7 +109,8 @@ func merged(js, ts wire.EntriesResponse) (wire.EntriesResponse, error) {
 		}
 	}
 	for _, e := range ts.Entries {
-		if held, ok := byKey[e.Key]; !ok || strength(e) < strength(held) {
+		held, ok := byKey[e.Key]
+		if !ok || strength(e) < strength(held) || strength(e) == strength(held) && hasReactSettings(e) && !hasReactSettings(held) {
 			byKey[e.Key] = e
 		}
 	}
@@ -114,4 +121,59 @@ func merged(js, ts wire.EntriesResponse) (wire.EntriesResponse, error) {
 	}
 	slices.SortFunc(out.Entries, func(a, b wire.Entry) int { return strings.Compare(a.Key, b.Key) })
 	return out, nil
+}
+
+// reactSettings is the member an @eslint-react rule's options carry the project's settings["react-x"] under. They
+// change what its rules find and the preset writes none, so each rule that is on differs from the preset's. No option
+// of a rule has a dot in its name.
+const reactSettings = "settings.react-x"
+
+// hasReactSettings says whether the entry's options carry them.
+func hasReactSettings(e wire.Entry) bool {
+	var options map[string]json.RawMessage
+	if json.Unmarshal(e.Options, &options) != nil {
+		return false
+	}
+	_, ok := options[reactSettings]
+	return ok
+}
+
+// withReactSettings adds the last print's settings["react-x"], where it holds any, to the options of each rule of
+// @eslint-react that is on.
+func withReactSettings(resp wire.EntriesResponse, have []wire.Result) (wire.EntriesResponse, error) {
+	for i := len(have) - 1; i >= 0; i-- {
+		if have[i].Kind != wire.KindRun || have[i].Stdout == nil {
+			continue
+		}
+		var printed struct {
+			Settings map[string]json.RawMessage `json:"settings"`
+		}
+		where := fmt.Sprintf("/have/%d/stdout", i)
+		if err := json.Unmarshal(have[i].Stdout.Data, &printed); err != nil {
+			return resp, plugin.Unreadablef(where, "the printed config's settings do not read: %v", err)
+		}
+		set := printed.Settings["react-x"]
+		if set == nil || string(set) == "{}" || string(set) == "null" {
+			return resp, nil
+		}
+		for n, e := range resp.Entries {
+			if !e.On || !strings.HasPrefix(e.Key, scopeMark+"eslint-react/") {
+				continue
+			}
+			options := map[string]json.RawMessage{}
+			if len(e.Options) > 0 {
+				if err := json.Unmarshal(e.Options, &options); err != nil {
+					return resp, plugin.Unreadablef(where, "the options of %s are not an object: %v", e.Key, err)
+				}
+			}
+			options[reactSettings] = set
+			b, err := marshal(options)
+			if err != nil {
+				return resp, err
+			}
+			resp.Entries[n].Options = wire.Value(b)
+		}
+		return resp, nil
+	}
+	return resp, nil
 }

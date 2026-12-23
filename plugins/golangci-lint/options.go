@@ -15,7 +15,8 @@ import (
 // and a row one of them lost is a difference. A block that is null has no options.
 // A key written as a mapping in one place and as another value in another is refused.
 //
-// The second answer is the exclusions that are entries of their own, by their keys: their rows, and generated.
+// The second answer is the keys that are entries of their own: the exclusions of the linters and the formatters, and
+// run.go.
 func settingsBlocks(root *yaml.Node) (blocks, exclusions map[string]wire.Value, err error) {
 	tree := map[string]any{}
 	if err := readInto(tree, root); err != nil {
@@ -24,12 +25,29 @@ func settingsBlocks(root *yaml.Node) (blocks, exclusions map[string]wire.Value, 
 	linters, _ := tree["linters"].(map[string]any)
 	settings, _ := linters["settings"].(map[string]any)
 	out, excluded := map[string]wire.Value{}, map[string]wire.Value{}
-	rows, _ := linters["exclusions"].(map[string]any)
-	for _, name := range []string{"generated", "paths", "rules"} {
-		if rows[name] == nil {
-			continue
+	formatters, _ := tree["formatters"].(map[string]any)
+	for _, of := range []struct {
+		at    string
+		block map[string]any
+		names []string
+	}{
+		{"linters.exclusions.", linters, []string{"generated", "paths", "paths-except", "presets", "rules"}},
+		{"formatters.exclusions.", formatters, []string{"generated", "paths"}},
+	} {
+		rows, _ := of.block["exclusions"].(map[string]any)
+		for _, name := range of.names {
+			if rows[name] == nil {
+				continue
+			}
+			if excluded[of.at+name], err = json.Marshal(rows[name]); err != nil {
+				return nil, nil, err
+			}
 		}
-		if excluded["linters.exclusions."+name], err = json.Marshal(rows[name]); err != nil {
+	}
+	// run.go decides what some linters check, so it shows beside them.
+	run, _ := tree["run"].(map[string]any)
+	if run["go"] != nil {
+		if excluded["run.go"], err = json.Marshal(run["go"]); err != nil {
 			return nil, nil, err
 		}
 	}

@@ -36,7 +36,6 @@ func TestAFileTheBuildLeavesOutDidNotRun(t *testing.T) {
 		{"a name that is a system alone", "a/windows.go", plain, "", true},
 		{"a windows name, the tag set", "a/x_windows.go", plain, `{"version":"2","run":{"build-tags":["windows"]}}`, true},
 		{"a test file", "a/x_test.go", plain, "", true},
-		{"a test file with tests off", "a/x_test.go", plain, `{"version":"2","run":{"tests":false}}`, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			config := c.config

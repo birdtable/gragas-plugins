@@ -1,0 +1,8 @@
+# Changelog of the Conftest plugin
+
+## 3.0.3
+
+Update from 3.0.1.
+
+- Refuses every key of `conftest.toml` it does not serve, a namespace that is a pattern, and a policy or an answer with
+  exceptions; the README says which.

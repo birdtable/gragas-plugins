@@ -261,8 +261,8 @@ tasks:
         timeout: 5m
 
   # hatch leak is what gragas's push runs: its hooks, public-text, names and secrets steps over the pushed head, and a
-  # binary is read raw by its blob (hatch v0.24.1 by its pinned commit), up to 60 MiB a file: a binary past that is refused by
-  # its place and size, never passed unread (hatch's internal/leak/binary.go:13, binaryCap = 60 << 20, at 67de1200). So a
+  # binary is read raw by its blob (hatch v0.25.1 by its pinned commit), up to 60 MiB a file: a binary past that is refused by
+  # its place and size, never passed unread (hatch's internal/leak/binary.go:13, binaryCap = 60 << 20, at 5e0b1073). So a
   # plugin.wasm a push adds or changes that carries a name is refused, with no .hatch-exempt line. The secrets step's rules
   # are the copy of gate/leaks-plugins.toml (--secrets-config) at the clone's refs/remotes/origin/main, hatch's default base
   # ref, since no --base-ref is passed: a stale fetch reads a stale allow-list. The names list is private: hatch is handed the NAME of the
@@ -397,6 +397,48 @@ tasks:
     desc: Shard 7 of the plugins member's bundles, as plugins runs it
     cmds:
       - cmd: env -u PLUGINS_RED PLUGINS_SHARD=7 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
+  plugins-eighth:
+    desc: Shard 8 of the plugins member's bundles, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=8 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
+  plugins-ninth:
+    desc: Shard 9 of the plugins member's bundles, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=9 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
+  plugins-tenth:
+    desc: Shard 10 of the plugins member's bundles, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=10 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
+  plugins-eleventh:
+    desc: Shard 11 of the plugins member's bundles, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=11 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
+  plugins-twelfth:
+    desc: Shard 12 of the plugins member's bundles, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=12 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
+  plugins-thirteenth:
+    desc: Shard 13 of the plugins member's bundles, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=13 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
+        timeout: 20m
+
+  plugins-fourteenth:
+    desc: Shard 14 of the plugins member's bundles, as plugins runs it
+    cmds:
+      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=14 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .
         timeout: 20m
 
   # The plugins member with the red switch (PLUGINS_RED=1): a bundle with no RELEASES line that has no case or no

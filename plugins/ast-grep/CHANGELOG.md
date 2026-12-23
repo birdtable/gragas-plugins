@@ -2,7 +2,7 @@
 
 ## 3.1.1
 
-Since 3.1.0.
+Update from 3.1.0.
 
 **Changed**
 

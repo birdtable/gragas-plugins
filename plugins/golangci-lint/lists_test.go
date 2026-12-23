@@ -117,15 +117,19 @@ func TestARowsKeysAreReadWithoutCase(t *testing.T) {
 // A project's file may not hide what a linter of the rulebook finds, or turn off one the tool has on by its own default.
 func TestAProjectDoesNotHideFindingsOrDropADefaultLinter(t *testing.T) {
 	for project, names := range map[string]string{
-		`{"issues":{"new":true}}`:                "issues.new",
-		`{"issues":{"new-from-rev":"HEAD~1"}}`:   "issues.new-from-rev",
-		`{"issues.new-from-merge-base":"main"}`:  "issues.new-from-merge-base",
-		`{"Issues":{"New-From-Patch":"p.diff"}}`: "issues.new-from-patch",
-		`{"run":{"tests":false}}`:                "run.tests",
-		`{"run.tests":"false"}`:                  "run.tests",
-		`{"linters":{"disable":["govet"]}}`:      "govet",
-		`{"linters":{"default":"none"}}`:         "linters.default",
-		`{"Linters.Default":"Fast"}`:             "linters.default",
+		`{"issues":{"new":true}}`:                 "issues.new",
+		`{"issues":{"new-from-rev":"HEAD~1"}}`:    "issues.new-from-rev",
+		`{"issues.new-from-merge-base":"main"}`:   "issues.new-from-merge-base",
+		`{"Issues":{"New-From-Patch":"p.diff"}}`:  "issues.new-from-patch",
+		`{"run":{"tests":false}}`:                 "run.tests",
+		`{"run.tests":"false"}`:                   "run.tests",
+		`{"issues":{"fix":true}}`:                 "issues.fix",
+		`{"Issues.Fix":true}`:                     "issues.fix",
+		`{"run":{"modules-download-mode":"mod"}}`: "run.modules-download-mode",
+		`{"Run.Modules-Download-Mode":"mod"}`:     "run.modules-download-mode",
+		`{"linters":{"disable":["govet"]}}`:       "govet",
+		`{"linters":{"default":"none"}}`:          "linters.default",
+		`{"Linters.Default":"Fast"}`:              "linters.default",
 	} {
 		if why := mergeRefusal(t, listPreset, project); !strings.Contains(why, names) {
 			t.Errorf("%s: want a refusal naming %s, got %q", project, names, why)

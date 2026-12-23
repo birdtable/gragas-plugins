@@ -96,3 +96,14 @@ func TestATypedRuleOfAnotherPluginReadsTypes(t *testing.T) {
 		t.Fatalf("the typed rule is not on TypeScript files with projectService:\n%s", text)
 	}
 }
+
+// TestESLintReactsTypedRulesReadTypes holds the five rules @eslint-react 5.28.8 marks as using the type checker to the
+// typed object: without projectService each of them stops the run.
+func TestESLintReactsTypedRulesReadTypes(t *testing.T) {
+	for _, name := range []string{"no-implicit-children", "no-implicit-key", "no-implicit-ref", "no-leaked-conditional-rendering", "no-unused-props"} {
+		text := presetOf(t, presetRequest(entry("@eslint-react/"+name, "error", "")))
+		if !strings.Contains(text, "\"files\": [\n      \""+typedGlob+"\"\n    ],\n"+projectService) {
+			t.Errorf("%s is not on TypeScript files with projectService:\n%s", name, text)
+		}
+	}
+}

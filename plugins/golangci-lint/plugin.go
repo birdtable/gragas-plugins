@@ -111,14 +111,28 @@ func (p *plug) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 			from = append(from, i)
 		}
 	}
+	if err := refuseUnknown(req.Entries); err != nil {
+		return wire.PresetResponse{}, err
+	}
+	s, err := readSettings(req.Inputs)
+	if err != nil {
+		return wire.PresetResponse{}, err
+	}
 	resp, err := p.Plugin.Preset(each)
 	var we *wire.Error
 	if errors.As(err, &we) {
 		we.Path = entryOf(we.Path, from)
 	}
 	for i := range resp.Files {
-		var werr error
-		if resp.Files[i].Text, werr = withFixedKeys(withoutMark(resp.Files[i].Text)); werr != nil {
+		joined, notes, werr := s.joined(withoutMark(resp.Files[i].Text))
+		if werr != nil {
+			return wire.PresetResponse{}, werr
+		}
+		resp.Notes = append(resp.Notes, notes...)
+		if werr = s.runnable(joined); werr != nil {
+			return wire.PresetResponse{}, werr
+		}
+		if resp.Files[i].Text, werr = withFixedKeys(joined); werr != nil {
 			return wire.PresetResponse{}, werr
 		}
 	}
@@ -211,15 +225,38 @@ func customLinters(f folded) string {
 	return "the config has a " + at + " that is not an empty mapping"
 }
 
+// writes is each key of a config by which a run would write the project's files: issues.fix rewrites the sources and
+// reports only what it could not fix, and go's -mod=mod rewrites go.mod and go.sum. Only a value that says neither is
+// taken.
+func writes(root *yaml.Node) []string {
+	var out []string
+	said := func(path ...string) *yaml.Node {
+		if n := valueAt(root, path); n != nil && n.Tag != "!!null" {
+			return n
+		}
+		return nil
+	}
+	if n := said("issues", "fix"); n != nil && (n.Tag != "!!bool" || !strings.EqualFold(n.Value, "false")) {
+		out = append(out, "issues.fix makes a run rewrite the sources and leave what it fixed out of the report")
+	}
+	if n := said("run", "modules-download-mode"); n != nil && (n.Kind != yaml.ScalarNode || !slices.Contains([]string{"", "readonly", "vendor"}, n.Value)) {
+		out = append(out, "run.modules-download-mode other than readonly or vendor lets a run write go.mod and go.sum")
+	}
+	return out
+}
+
 // runOnly is the reason a run is not given a config that a read accepts, "" for none: gocritic's ruleguard opens the
-// rule files the config names, and output.formats writes a file where the config says. A list or a scalar where a
-// mapping stands on the way to either is refused too, since the tool may still read it as one.
-func runOnly(f folded) string {
+// rule files the config names, output.formats writes a file where the config says, and see writes and hides. A list or a scalar
+// where a mapping stands on the way to one of these is refused too, since the tool may still read it as one.
+func runOnly(root *yaml.Node, f folded) string {
 	const ruleguard = "linters.settings.gocritic.settings.ruleguard"
-	for _, at := range []string{"linters.settings.gocritic", "linters.settings.gocritic.settings", "output", "output.formats"} {
+	for _, at := range []string{"linters.settings.gocritic", "linters.settings.gocritic.settings", "output", "output.formats", "issues", "run"} {
 		if f[at] == otherLeaf {
 			return "the config has a " + at + " that is not a mapping"
 		}
+	}
+	if why := append(writes(root), hides(root)...); len(why) > 0 {
+		return why[0]
 	}
 	if below := f.firstBelow(ruleguard); below != "" {
 		return "the config names ruleguard rules, which a run does not open (" + below + ")"

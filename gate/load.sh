@@ -17,7 +17,7 @@ fi
 : "${GO_PIN:?load: GO_PIN is not set (run through the Taskfile)}"
 : "${GRAGAS_PIN:?load: GRAGAS_PIN is not set (run through the Taskfile)}"
 # The one line to change for another head of the rule book.
-book_sha=8a19aba4ef84e97ee1b3e14007f8bebdae462b85
+book_sha=2dd06c182643fb9214b3893c637103eff65dfe7a
 
 root=$(pwd -P)
 base=$(git merge-base origin/main HEAD)
@@ -50,9 +50,9 @@ fetch() {
   git -C "$1" checkout -q --detach FETCH_HEAD
 }
 fetch "$w/src" https://github.com/birdtable/gragas "$GRAGAS_PIN"
-# The version given here and GRAGAS_PIN move together: the pinned commit has no tag of its own.
+# The version given here and GRAGAS_PIN move together: it is the release tagged on the pinned commit.
 env GOTOOLCHAIN="$GO_PIN" GOFLAGS=-mod=readonly GOWORK=off GOPRIVATE=github.com/birdtable CGO_ENABLED=1 go -C "$w/src" build -trimpath -buildvcs=true \
-  -ldflags "-X main.version=v0.2.0 -X main.commit=$GRAGAS_PIN" -o "$w/gragas" ./cmd/gragas
+  -ldflags "-X main.version=v0.3.0 -X main.commit=$GRAGAS_PIN" -o "$w/gragas" ./cmd/gragas
 fetch "$w/book" https://github.com/birdtable/rulebook "$book_sha"
 gragas="$w/gragas"
 git init -q "$w/added"
