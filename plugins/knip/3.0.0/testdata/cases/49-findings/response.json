@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "knip exited 0 and its report hides issues of 1 files as suppressed, so it is not the whole run",
+    "findings": []
+  }
+}

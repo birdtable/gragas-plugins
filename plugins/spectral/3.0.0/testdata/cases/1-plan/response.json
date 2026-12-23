@@ -1,0 +1,59 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "spectral",
+        "argv": [
+          "lint",
+          "--format",
+          "json",
+          "--quiet",
+          "--fail-on-unmatched-globs",
+          "--ruleset",
+          "{scratch}/gragas-spectral-guard.mjs",
+          "{scratch}/gragas-spectral-guard.json"
+        ],
+        "place": [
+          {
+            "path": "gragas-spectral-guard.mjs",
+            "data": {
+              "text": "import { oas } from \"@stoplight/spectral-rulesets\";\nimport * as functions from \"@stoplight/spectral-functions\";\n\nexport default {\n  extends: [oas],\n  rules: {\n    \"gragas-guard\": {\n      given: \"$\",\n      severity: \"info\",\n      then: {\n        function: () =\u003e {\n          const level = (s) =\u003e (typeof s === \"string\" ? [\"error\", \"warn\", \"info\", \"hint\"].indexOf(s) : (s ?? 1));\n          const rules = Object.entries(oas.rules).map(([name, r]) =\u003e [name, [r.recommended !== false, level(r.severity)]]);\n          return [{ message: JSON.stringify({ rules: Object.fromEntries(rules), functions: Object.keys(functions) }) }];\n        },\n      },\n    },\n  },\n};\n"
+            }
+          },
+          {
+            "path": "gragas-spectral-guard.json",
+            "data": {
+              "text": "{\"gragas\": \"guard\"}\n"
+            }
+          }
+        ],
+        "level": "sandboxed"
+      },
+      {
+        "kind": "run",
+        "program": "spectral",
+        "argv": [
+          "lint",
+          "--format",
+          "json",
+          "--quiet",
+          "--fail-on-unmatched-globs",
+          "--ruleset",
+          "{scratch}/.spectral.yaml",
+          "{scratch}/gragas-spectral-probe.json"
+        ],
+        "place": [
+          {
+            "path": "gragas-spectral-probe.json",
+            "data": {
+              "text": "{\"openapi\": \"3.1.0\", \"info\": {\"title\": \"probe\", \"version\": \"1\"}, \"paths\": {}}\n"
+            }
+          }
+        ],
+        "level": "sandboxed"
+      }
+    ],
+    "final": true
+  }
+}

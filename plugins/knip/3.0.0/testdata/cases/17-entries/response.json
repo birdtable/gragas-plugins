@@ -1,0 +1,217 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "binaries",
+        "on": false,
+        "options": {
+          "narrowed_by": {
+            "entry": [
+              "src/index.ts"
+            ]
+          }
+        }
+      },
+      {
+        "key": "catalog",
+        "on": true,
+        "severity": "error",
+        "options": {
+          "narrowed_by": {
+            "entry": [
+              "src/index.ts"
+            ]
+          }
+        }
+      },
+      {
+        "key": "catalogReferences",
+        "on": true,
+        "severity": "error",
+        "options": {
+          "narrowed_by": {
+            "entry": [
+              "src/index.ts"
+            ]
+          }
+        }
+      },
+      {
+        "key": "cycles",
+        "on": false,
+        "options": {
+          "narrowed_by": {
+            "entry": [
+              "src/index.ts"
+            ]
+          }
+        }
+      },
+      {
+        "key": "dependencies",
+        "on": true,
+        "severity": "error",
+        "options": {
+          "narrowed_by": {
+            "entry": [
+              "src/index.ts"
+            ]
+          }
+        }
+      },
+      {
+        "key": "devDependencies",
+        "on": true,
+        "severity": "error",
+        "options": {
+          "narrowed_by": {
+            "entry": [
+              "src/index.ts"
+            ]
+          }
+        }
+      },
+      {
+        "key": "duplicates",
+        "on": false,
+        "options": {
+          "narrowed_by": {
+            "entry": [
+              "src/index.ts"
+            ]
+          }
+        }
+      },
+      {
+        "key": "enumMembers",
+        "on": true,
+        "severity": "error",
+        "options": {
+          "narrowed_by": {
+            "entry": [
+              "src/index.ts"
+            ]
+          }
+        }
+      },
+      {
+        "key": "exports",
+        "on": true,
+        "severity": "error",
+        "options": {
+          "narrowed_by": {
+            "entry": [
+              "src/index.ts"
+            ]
+          }
+        }
+      },
+      {
+        "key": "files",
+        "on": true,
+        "severity": "error",
+        "options": {
+          "narrowed_by": {
+            "entry": [
+              "src/index.ts"
+            ]
+          }
+        }
+      },
+      {
+        "key": "namespaceMembers",
+        "on": true,
+        "severity": "error",
+        "options": {
+          "narrowed_by": {
+            "entry": [
+              "src/index.ts"
+            ]
+          }
+        }
+      },
+      {
+        "key": "nsExports",
+        "on": false,
+        "options": {
+          "narrowed_by": {
+            "entry": [
+              "src/index.ts"
+            ]
+          }
+        }
+      },
+      {
+        "key": "nsTypes",
+        "on": false,
+        "options": {
+          "narrowed_by": {
+            "entry": [
+              "src/index.ts"
+            ]
+          }
+        }
+      },
+      {
+        "key": "optionalPeerDependencies",
+        "on": true,
+        "severity": "error",
+        "options": {
+          "narrowed_by": {
+            "entry": [
+              "src/index.ts"
+            ]
+          }
+        }
+      },
+      {
+        "key": "subpaths",
+        "on": true,
+        "severity": "error",
+        "options": {
+          "narrowed_by": {
+            "entry": [
+              "src/index.ts"
+            ]
+          }
+        }
+      },
+      {
+        "key": "types",
+        "on": true,
+        "severity": "warning",
+        "options": {
+          "narrowed_by": {
+            "entry": [
+              "src/index.ts"
+            ]
+          }
+        }
+      },
+      {
+        "key": "unlisted",
+        "on": true,
+        "severity": "error",
+        "options": {
+          "narrowed_by": {
+            "entry": [
+              "src/index.ts"
+            ]
+          }
+        }
+      },
+      {
+        "key": "unresolved",
+        "on": true,
+        "severity": "error",
+        "options": {
+          "narrowed_by": {
+            "entry": [
+              "src/index.ts"
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

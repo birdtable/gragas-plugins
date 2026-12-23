@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the mark is written as a comment on one line, and holds the control character U+000A",
+    "path": "/mark"
+  }
+}

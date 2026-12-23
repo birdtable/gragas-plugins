@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config sets allowlist, which the plugin does not serve: the keys it serves there are title, description, minversion, extend, rules",
+    "path": "/config/1/data"
+  }
+}

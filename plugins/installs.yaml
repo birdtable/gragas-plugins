@@ -170,6 +170,27 @@ packages:
     clear: "2026-04-23"
     licence: Apache-2.0
     source: https://www.npmjs.com/package/typescript/v/6.0.3
+  - plugin: spectral
+    package: "@stoplight/spectral-cli"
+    version: 6.17.1
+    released: "2026-11-06"
+    clear: "2026-11-13"
+    licence: Apache-2.0
+    source: https://www.npmjs.com/package/@stoplight/spectral-cli/v/6.17.1
+  - plugin: spectral
+    package: "@stoplight/spectral-rulesets"
+    version: 1.23.1
+    released: "2026-11-06"
+    clear: "2026-11-13"
+    licence: Apache-2.0
+    source: https://www.npmjs.com/package/@stoplight/spectral-rulesets/v/1.23.1
+  - plugin: spectral
+    package: "@stoplight/spectral-core"
+    version: 1.24.1
+    released: "2026-11-06"
+    clear: "2026-11-13"
+    licence: Apache-2.0
+    source: https://www.npmjs.com/package/@stoplight/spectral-core/v/1.24.1
   - plugin: squawk
     package: squawk-cli
     version: 2.75.0
@@ -233,3 +254,10 @@ packages:
     clear: "2026-10-17"
     licence: MIT
     source: https://www.npmjs.com/package/prettier/v/3.9.10
+  - plugin: knip
+    package: knip
+    version: 6.56.0
+    released: "2026-12-13"
+    clear: "2026-12-20"
+    licence: ISC
+    source: https://www.npmjs.com/package/knip/v/6.56.0

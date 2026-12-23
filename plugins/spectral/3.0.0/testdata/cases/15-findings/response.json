@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "spectral reported oas3-schema at shared.yaml, which is no fixture, so the run is not of what was placed",
+    "findings": []
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config \"knip.json\" reaches beyond the project: entry names \"..\\\\other\\\\index.ts\"",
+    "path": "/config/0/data/text"
+  }
+}

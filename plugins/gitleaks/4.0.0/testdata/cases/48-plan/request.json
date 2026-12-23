@@ -1,0 +1,40 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "8.30.1",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".gitleaks.toml",
+        "data": {
+          "text": "title = \"own rules\"\n\n[extend]\nuseDefault = true\n\n[[rules]]\nid = \"planted\"\ndescription = \"A planted token\"\nregex = '''PLANTED_[0-9]{6}'''\nkeywords = [\"planted_\"]\n\n[[rules]]\nid = \"helper\"\ndescription = \"Required by another rule, never reported\"\nregex = '''HELPER_[0-9]{6}'''\nskipReport = true\n"
+        }
+      }
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 0,
+        "stdout": {
+          "text": "[{\"RuleID\": \"planted\", \"Description\": \"A planted token\", \"StartLine\": 1, \"StartColumn\": 1, \"File\": \"/scratch/src/a.txt\"},{\"RuleID\": \"planted\", \"Description\": \"A planted token\", \"StartLine\": 2, \"StartColumn\": 2, \"File\": \"/scratch/src/a.txt\"},{\"RuleID\": \"planted\", \"Description\": \"A planted token\", \"StartLine\": 3, \"StartColumn\": 3, \"File\": \"/scratch/src/a.txt\"},{\"RuleID\": \"planted\", \"Description\": \"A planted token\", \"StartLine\": 3, \"StartColumn\": 4, \"File\": \"/scratch/src/a.txt\"},{\"RuleID\": \"planted\", \"Description\": \"A planted token\", \"StartLine\": 5, \"StartColumn\": 5, \"File\": \"/scratch/src/a.txt\"}]\n"
+        },
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": []
+      }
+    ],
+    "for": "run",
+    "target": "source",
+    "round": 1,
+    "fixtures": [
+      "src/a.txt",
+      "src/clean.txt"
+    ]
+  }
+}

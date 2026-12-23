@@ -47,11 +47,13 @@ type plan struct {
 	Calls   calls
 	Inputs  []string // the files below testdata/record/, with slashes
 	Pin     pin
+	Flags   []string // of the build from tools/<tool>.mod
 }
 
 var (
 	toolName    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 	toolVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
+	majorSuffix = regexp.MustCompile(`/v([2-9]|[1-9][0-9]+)$`)
 )
 
 // readPlan checks the plugin's name against the folders of the tree before anything uses it, then finds
@@ -116,6 +118,15 @@ func readPlan(root, plugin string) (plan, error) {
 	}
 	if p.Pin, err = readPin(root, p.Calls.Tool, p.Calls.Version, locked); err != nil {
 		return p, err
+	}
+	if p.Pin.Package != "" {
+		manifest, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(p.Bundle), "manifest.json"))
+		if err != nil {
+			return p, err
+		}
+		if p.Flags, err = buildFlags(manifest, p.Pin.Package, p.Calls.Version); err != nil {
+			return p, err
+		}
 	}
 	// A plugin's tool_test.go runs the real tool, which the job places from its row before the tests.
 	if !p.Pin.Row {
@@ -350,7 +361,8 @@ func modPin(mod, tool, version string) (pin, error) {
 			required[f[0]] = f[1]
 		}
 	}
-	if len(pkgs) != 1 || path.Base(pkgs[0]) != tool {
+	// A module past v1 ends its path in /vN, which names no program.
+	if len(pkgs) != 1 || path.Base(majorSuffix.ReplaceAllString(pkgs[0], "")) != tool {
 		return pin{}, fmt.Errorf("tools/%s.mod must hold one tool line, of a package named %s", tool, tool)
 	}
 	for m := pkgs[0]; m != "."; m = path.Dir(m) {

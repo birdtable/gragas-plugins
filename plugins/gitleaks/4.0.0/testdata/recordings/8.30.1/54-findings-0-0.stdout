@@ -1,0 +1,42 @@
+[
+ {
+  "RuleID": "planted-word",
+  "Description": "A planted word",
+  "StartLine": 3100,
+  "EndLine": 3100,
+  "StartColumn": 2,
+  "EndColumn": 18,
+  "Match": "REDACTED",
+  "Secret": "REDACTED",
+  "File": "/scratch/long.txt",
+  "SymlinkFile": "",
+  "Commit": "",
+  "Entropy": 3.5724695,
+  "Author": "",
+  "Email": "",
+  "Date": "",
+  "Message": "",
+  "Tags": [],
+  "Fingerprint": "/scratch/long.txt:planted-word:3100"
+ },
+ {
+  "RuleID": "planted-word",
+  "Description": "A planted word",
+  "StartLine": 3150,
+  "EndLine": 3150,
+  "StartColumn": 2,
+  "EndColumn": 18,
+  "Match": "REDACTED",
+  "Secret": "REDACTED",
+  "File": "/scratch/long.txt",
+  "SymlinkFile": "",
+  "Commit": "",
+  "Entropy": 3.5724695,
+  "Author": "",
+  "Email": "",
+  "Date": "",
+  "Message": "",
+  "Tags": [],
+  "Fingerprint": "/scratch/long.txt:planted-word:3150"
+ }
+]

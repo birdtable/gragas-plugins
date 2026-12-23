@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "gitleaks did not load the config: gitleaks exited 1 and printed no report",
+    "path": "/have"
+  }
+}

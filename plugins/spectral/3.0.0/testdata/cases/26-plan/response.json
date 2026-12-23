@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "unsupported",
+    "message": "this plugin serves the api-spec target, not source"
+  }
+}

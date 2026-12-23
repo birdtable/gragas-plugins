@@ -1,0 +1,1 @@
+{"ok":{"findings":[{"column":2,"key":"planted-word","line":3150,"message":"A planted word","path":"long.txt","severity":"error"}],"ran":true}}

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "rule generic-api-key has the id of a default rule, which gitleaks would merge it into and change what that rule reports: give it an id of its own",
+    "path": "/config/0/data"
+  }
+}

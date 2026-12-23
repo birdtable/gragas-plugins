@@ -1,0 +1,34 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "entries",
+  "body": {
+    "tool_version": "6.56.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": "knip.json",
+        "data": {
+          "text": "{\"entry\":[\"src/index.ts\"],\"rules\":{\"duplicates\":\"off\",\"types\":\"warn\"},\"exclude\":[\"binaries\"]}"
+        }
+      }
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 1,
+        "stdout": {
+          "text": "{\"issues\":[{\"file\":\"src/orphan.ts\",\"binaries\":[],\"catalog\":[],\"catalogReferences\":[],\"dependencies\":[],\"devDependencies\":[],\"duplicates\":[],\"enumMembers\":[],\"exports\":[],\"files\":[{\"name\":\"src/orphan.ts\"}],\"namespaceMembers\":[],\"optionalPeerDependencies\":[],\"subpaths\":[],\"types\":[],\"unlisted\":[],\"unresolved\":[]},{\"file\":\"package.json\",\"binaries\":[],\"catalog\":[],\"catalogReferences\":[],\"dependencies\":[{\"name\":\"lodash\",\"line\":1,\"col\":69,\"pos\":68}],\"devDependencies\":[],\"duplicates\":[],\"enumMembers\":[],\"exports\":[],\"files\":[],\"namespaceMembers\":[],\"optionalPeerDependencies\":[],\"subpaths\":[],\"types\":[],\"unlisted\":[],\"unresolved\":[]},{\"file\":\"src/index.ts\",\"binaries\":[],\"catalog\":[],\"catalogReferences\":[],\"dependencies\":[],\"devDependencies\":[],\"duplicates\":[],\"enumMembers\":[],\"exports\":[],\"files\":[],\"namespaceMembers\":[],\"optionalPeerDependencies\":[],\"subpaths\":[],\"types\":[],\"unlisted\":[{\"name\":\"chalk\",\"line\":1,\"col\":19,\"pos\":18}],\"unresolved\":[]},{\"file\":\"src/used.ts\",\"binaries\":[],\"catalog\":[],\"catalogReferences\":[],\"dependencies\":[],\"devDependencies\":[],\"duplicates\":[],\"enumMembers\":[],\"exports\":[{\"name\":\"spare\",\"line\":2,\"col\":14,\"pos\":36}],\"files\":[],\"namespaceMembers\":[],\"optionalPeerDependencies\":[],\"subpaths\":[],\"types\":[],\"unlisted\":[],\"unresolved\":[]}],\"suppressed\":[]}\n"
+        },
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": []
+      }
+    ],
+    "target": "source"
+  }
+}

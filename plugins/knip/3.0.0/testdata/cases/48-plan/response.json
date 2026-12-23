@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the fixture \"web/.Knip-Suppressions.json\" is a list of issues knip hides",
+    "path": "/fixtures/0"
+  }
+}

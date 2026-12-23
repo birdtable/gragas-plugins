@@ -1,0 +1,19 @@
+[
+	{
+		"code": "unrecognized-format",
+		"path": [],
+		"message": "The provided document does not match any of the registered formats [OpenAPI 2.0 (Swagger), OpenAPI 3.x, OpenAPI 3.0.x, OpenAPI 3.1.x, OpenAPI 3.2.x]",
+		"severity": 1,
+		"range": {
+			"start": {
+				"character": 0,
+				"line": 0
+			},
+			"end": {
+				"character": 0,
+				"line": 0
+			}
+		},
+		"source": "/scratch/empty.yaml"
+	}
+]

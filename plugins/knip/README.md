@@ -1,0 +1,45 @@
+# knip
+
+The knip plugin, for knip 6.44.1 up to 7. knip cannot extend a config, so the plugin places `knip.json` and the setting
+is `knip --config <the placed file>`. The preset is strict JSON with no mark comment, and the project's own
+`project.json` is merged into it (objects key by key, the project winning, a list the project writes its own whole). It
+is held to the same allowlist as a config, and a note names each issue type the preset reports and the merged file turns
+off or lowers. A preset that would turn on a type knip cannot then report is refused: `devDependencies` or
+`optionalPeerDependencies` while `dependencies` is off, and `subpaths` before 6.45.0.
+
+The preset sets every type knip reports by default and the rulebook does not bind to `off`, so no other type is
+reported; a bound `devDependencies` or `optionalPeerDependencies` therefore needs `dependencies` bound too.
+
+An entry is one of knip's issue types, ranked `error` or `warn` by knip's `rules`. `nsExports`, `nsTypes` and `cycles`
+are off unless `include` names them. `subpaths` is in 6.45.0 and later.
+
+The config is read as JSON, from `knip.json` or `.knip.json`, and by an allowlist: `$schema`, `rules`, `include`,
+`exclude`, `entry`, `project`, `paths`, `includeEntryExports`, `includeSubpathExports`, `treatConfigHintsAsErrors`,
+`treatTagHintsAsErrors` and `workspaces` (each with the layout and `include*` keys). Any other key is refused by name:
+every `ignore` key, `tags`, `cycles`, a knip plugin's key, and any key a later knip adds. `entry`, `project` and `paths`
+are taken as the project's layout, held inside the project, and a `project` pattern that starts with `!` is refused. A
+config in code is refused. knip loads the config files of the tools a package uses, which are code, so the manifest
+declares `config_loads_code` and every run is isolated.
+
+gragas places `knip.json` in `.gragas/presets/knip`, and a read of it is not given the project's `package.json`. knip
+merges a `knip` member of that file under the config, so an `ignore` or `exclude` there silences findings while gragas
+still shows the rule on. Keep no `knip` member in `package.json`. Only for a config that lies beside `package.json` is
+such a member refused: that file is read for the config, and each run's own is collected. That read sees the tracked
+file only, so an untracked `package.json` and its `knip` member are not seen there.
+
+An `entry` pattern that names every file is refused; `src/**`,
+`**/*.*` or a narrow `project` still leaves `files` and `exports` with nothing to report. So each entry says in its
+`options`, under `narrowed_by`, the config's `entry`, `project`, `paths` and `workspaces` as written. Every run takes
+`--no-gitignore`, so a `.gitignore` above the run cannot take files out of it, and a `.gitignore` fixture is refused.
+
+A run is `knip --reporter json`. Exit 0 and 1 carry the report; anything else is a run that did not happen. So is
+exit 1 with a report that lists no issue, a report that lists suppressed issues, or an issue at a file that is neither a fixture nor one the plan placed. A fixture
+named `.knip-suppressions.json` is refused.
+
+The report names the files with issues, not the files knip read. A fixture with no issue that knip does not read by
+itself (anything but JavaScript, TypeScript and `package.json`, or a file under `node_modules` or `.yarn`) makes the run
+one that did not happen, also where a compiler in the project would have read it. A source fixture that `project` leaves
+out cannot be told from a clean one; each entry's `narrowed_by` shows the `project` it was run with.
+
+knip reads tags in the source, such as `@public` on an export, which takes it out of the report: gragas does not see
+such a tag as a waiver.

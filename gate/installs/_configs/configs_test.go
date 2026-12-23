@@ -145,6 +145,10 @@ var projects = []project{
 		files: map[string]string{"osv-scanner.toml": "IgnoredVulns = []\n"},
 	},
 	{
+		name: "spectral", plugin: "spectral", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".spectral.yaml": "extends: spectral:oas\n"},
+	},
+	{
 		name: "squawk", plugin: "squawk", want: noReader, met: "one", missed: "two",
 		files: map[string]string{".squawk.toml": "excluded_rules = []\n"},
 	},
@@ -163,6 +167,10 @@ var projects = []project{
 	{
 		name: "stylelint", plugin: "stylelint", want: noReader, met: "one", missed: "two",
 		files: map[string]string{".stylelintrc.json": `{"rules":{}}` + "\n"},
+	},
+	{
+		name: "knip", plugin: "knip", want: noReader, met: "one", missed: "two",
+		files: map[string]string{"knip.json": `{"entry":["index.js"]}` + "\n"},
 	},
 }
 

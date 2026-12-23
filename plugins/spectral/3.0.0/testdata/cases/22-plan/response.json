@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": ".spectral.yaml: it holds a << key, which Spectral reads as a merge key over the keys before it",
+    "path": "/config/0/data"
+  }
+}

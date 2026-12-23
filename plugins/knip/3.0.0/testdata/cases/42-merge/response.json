@@ -1,0 +1,27 @@
+{
+  "ok": {
+    "merged": true,
+    "files": [
+      {
+        "path": "knip.json",
+        "text": "{\"rules\":{\"exports\":\"error\",\"files\":\"error\",\"types\":\"warn\"},\"include\":[\"files\"]}\n"
+      }
+    ],
+    "notes": [
+      "the project's file turns off subpaths, which the preset reports",
+      "the project's file turns off dependencies, which the preset reports",
+      "the project's file turns off devDependencies, which the preset reports",
+      "the project's file turns off optionalPeerDependencies, which the preset reports",
+      "the project's file turns off unlisted, which the preset reports",
+      "the project's file turns off binaries, which the preset reports",
+      "the project's file turns off unresolved, which the preset reports",
+      "the project's file turns off exports, which the preset reports",
+      "the project's file turns off types, which the preset reports",
+      "the project's file turns off enumMembers, which the preset reports",
+      "the project's file turns off namespaceMembers, which the preset reports",
+      "the project's file turns off duplicates, which the preset reports",
+      "the project's file turns off catalog, which the preset reports",
+      "the project's file turns off catalogReferences, which the preset reports"
+    ]
+  }
+}

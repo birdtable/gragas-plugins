@@ -1,0 +1,18 @@
+openapi: 3.1.0
+info:
+  title: Clean
+  version: "1"
+  description: A document that breaks no rule of the ruleset beside it.
+servers:
+  - url: https://api.example.test
+tags:
+  - name: users
+paths:
+  /users:
+    get:
+      operationId: listUsers
+      description: Lists the users.
+      tags: [users]
+      responses:
+        "200":
+          description: The users.

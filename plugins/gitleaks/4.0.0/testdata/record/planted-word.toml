@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "planted-word"
+description = "A planted word"
+regex = '''planted-word-[0-9]{4}'''
