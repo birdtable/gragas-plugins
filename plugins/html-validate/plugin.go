@@ -304,7 +304,6 @@ func (HTMLValidate) Preset(req wire.PresetRequest) (wire.PresetResponse, error) 
 		return wire.PresetResponse{}, plugin.Refusedf("/body/mark", "the mark is one line")
 	}
 	rules := map[string]any{}
-	var notes []string
 	for i, e := range req.Entries {
 		at := fmt.Sprintf("/entries/%d", i)
 		if err := source(e.Target); err != nil {
@@ -328,10 +327,10 @@ func (HTMLValidate) Preset(req wire.PresetRequest) (wire.PresetResponse, error) 
 		default:
 			return wire.PresetResponse{}, plugin.Refusedf(at+"/severity", "html-validate has no severity %q", e.Severity)
 		}
-		options, note := ownOptions(e)
-		if note != "" {
-			notes = append(notes, note)
+		if err := ownOptions(e, at); err != nil {
+			return wire.PresetResponse{}, err
 		}
+		options := e.Options
 		var given any
 		if json.Unmarshal(options, &given) == nil && hasProto(given) {
 			return wire.PresetResponse{}, plugin.Refusedf(at+"/options", noProto)
@@ -354,7 +353,7 @@ func (HTMLValidate) Preset(req wire.PresetRequest) (wire.PresetResponse, error) 
 	if req.Mark != "" {
 		head = "// " + req.Mark + "\n"
 	}
-	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: head + "export default " + string(body) + ";\n"}}, Notes: notes}, nil
+	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: head + "export default " + string(body) + ";\n"}}}, nil
 }
 
 const noProto = "no key may be __proto__: the written JavaScript would read it as the object's prototype"

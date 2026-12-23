@@ -24,7 +24,7 @@ A file html-validate cannot parse (`parser-error`) ends the run as not run, nami
 ## Settings of the whole config
 
 `elements` other than `html5` alone, inline ones included, and `aria` change what rules report, so each rule that is on
-shows them in its options, as `configElements` and `configAria`. `preset` does not write them, and says so in a note.
+shows them in its options, as `configElements` and `configAria`. `preset` does not write them, and refuses an entry that holds one, by name.
 `entries` and `findings` refuse elements from a file or package, `plugins`, `transform` and a top key it does not know.
 A check of a project's config prints it first and takes the printed config, so what it extends is held to the same.
 The project's config, and each one it extends by a path or a package, is loaded and walked first. One that holds a

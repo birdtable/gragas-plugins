@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"maps"
 	"slices"
 
@@ -85,26 +84,17 @@ func show(e *wire.Entry, shown map[string]json.RawMessage) error {
 	return nil
 }
 
-// ownOptions is an entry's options without what show added, which is the project's own setting and no rule's option,
-// and a note where something was taken out.
-func ownOptions(e wire.PresetEntry) (wire.Value, string) {
+// ownOptions refuses options that hold what show added: the project's own setting and no rule's option, which the
+// preset does not write and so does not take.
+func ownOptions(e wire.PresetEntry, at string) error {
 	var options map[string]json.RawMessage
 	if json.Unmarshal(e.Options, &options) != nil {
-		return e.Options, ""
+		return nil
 	}
-	n := len(options)
-	delete(options, shownElements)
-	delete(options, shownAria)
-	if len(options) == n {
-		return e.Options, ""
+	for _, k := range []string{shownElements, shownAria} {
+		if _, ok := options[k]; ok {
+			return plugin.Refusedf(at+"/options", "the preset does not write %s of %s: it is the project's own config, so it is no option of the entry", k, e.Key)
+		}
 	}
-	note := fmt.Sprintf("%s: the config's own elements and aria are not written, so add them to the project's config", e.Key)
-	if len(options) == 0 {
-		return nil, note
-	}
-	body, err := json.Marshal(options)
-	if err != nil {
-		return e.Options, ""
-	}
-	return body, note
+	return nil
 }
