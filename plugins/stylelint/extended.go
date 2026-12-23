@@ -140,16 +140,14 @@ func runsOf(have []wire.Result) []wire.Result {
 	return runs
 }
 
-// eachPrinted is one print for each fixture. The first places the wrapper again where there is one.
+// eachPrinted is one print for each fixture. None places a file: what round 0 placed is still there, and a step
+// places a file only where none is.
 func eachPrinted(name string, fixtures []string) []wire.Step {
 	steps := make([]wire.Step, 0, len(fixtures))
-	for i, f := range fixtures {
+	for _, f := range fixtures {
 		run := printing(name)
 		run.Argv[1] = "{scratch}/" + f
-		run.Place = run.Place[1:]
-		if i > 0 || len(run.Place) == 0 {
-			run.Place = nil
-		}
+		run.Place = nil
 		steps = append(steps, wire.Step{Run: run})
 	}
 	return steps

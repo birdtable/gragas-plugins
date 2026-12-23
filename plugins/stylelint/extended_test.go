@@ -84,8 +84,12 @@ func TestMarkedPrint(t *testing.T) {
 	}
 	req := wire.PlanRequest{Gathered: gathered(config, marked), For: wire.ForRun, Target: "source", Fixtures: []string{sheet}, Round: 1}
 	got, err := Stylelint{}.Plan(req)
-	if err != nil || got.Final || len(got.Steps) != 1 || len(got.Steps[0].Run.Place) != 1 {
+	if err != nil || got.Final || len(got.Steps) != 1 {
 		t.Fatalf("round 1: %v %+v", err, got)
+	}
+	// The wrapper of round 0 is still there, and gragas places a file only where none is.
+	if placed := got.Steps[0].Run.Place; len(placed) != 0 {
+		t.Errorf("round 1 places %d files again", len(placed))
 	}
 	req.Round, req.Have = 2, append(req.Have, marked)
 	got, err = Stylelint{}.Plan(req)
