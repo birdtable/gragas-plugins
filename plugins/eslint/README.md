@@ -207,6 +207,25 @@ A `version` written as x.y.z is no difference from the preset. Below 19.0.0 it s
 value of `version` is a difference on each `@eslint-react` rule that is on. With no `version`, or `detect`, the
 plugin of ESLint takes the React it finds installed.
 
+## Newer releases of four plugins
+
+The read knows the rules of four plugins as one release of each has them: `typescript-eslint` 8.74.0,
+`@vitest/eslint-plugin` 1.6.28, `@tanstack/eslint-plugin-query` 5.108.6 and `@eslint-react` 5.28.8. Another release of
+the same major, or an older one, is read with these lists, so which of its listed rules need types is taken from the
+release named here. For a listed rule that needs types the TypeScript print decides, at these releases and at any other of
+the same major. So at another release, a listed rule that needs no types there and is off for JavaScript files is not
+seen.
+
+A rule that is on and that the list does not hold is never equal to the preset's: its options carry `release.table`,
+and `release.installed` where the printed config states the plugin's release. So do the options of an `@eslint-react`
+rule that is on, at another release with a `settings["react-x"].version` below 19.0.0, other than the four rules named
+above. Such a rule of `typescript-eslint` is read from both printed configs and the weaker shown, though the preset
+writes it as one that needs types. A newer major of `typescript-eslint` does not run, where the printed config states
+its release.
+
+The printed config states no release of `@tanstack/eslint-plugin-query`, so a newer major of it is not seen; a rule of
+it that the list does not hold is still marked.
+
 ## What did not run
 
 A config file of more than 1 MiB is sent without its bytes, and the run is refused, naming the file. An ESLint that exits
