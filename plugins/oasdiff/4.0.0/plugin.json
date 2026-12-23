@@ -3,7 +3,7 @@
   "needs": ["off-entries"],
   "kind": "tool",
   "name": "oasdiff",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "tool": "oasdiff",
   "tool_versions": ">=1.45.0 <1.45.1",
   "targets": ["api-spec"],
@@ -24,6 +24,5 @@
   ],
   "preset": {"path": "oasdiff-severity-levels.txt", "inputs": [], "mark": false},
   "place": ["oasdiff-severity-levels.txt"],
-  "setting": {"file": "oasdiff-severity-levels.txt", "argv": ["--severity-levels", "{file}"]},
-  "wasm": "sha256:3fadcfc23705a041325b607271e4730b27c9a12dc253b81fd60728b882cb9f5d"
+  "setting": {"file": "oasdiff-severity-levels.txt", "argv": ["--severity-levels", "{file}"]}
 }

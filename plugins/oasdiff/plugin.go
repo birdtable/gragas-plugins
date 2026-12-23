@@ -294,6 +294,9 @@ func (Oasdiff) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	}
 	off := map[string]bool{}
 	for i, e := range req.Entries {
+		if e.Target != target {
+			return wire.PresetResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/target", i), "oasdiff checks one target, and %s is an entry of the %s target", e.Key, e.Target)
+		}
 		at := fmt.Sprintf("/entries/%d", i)
 		switch {
 		case given(e.Options) || given(e.Value):

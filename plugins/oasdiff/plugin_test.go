@@ -16,7 +16,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "3.0.0"
+const bundle = "4.0.0"
 
 var update = flag.Bool("update", false, "write the testdata/cases that this package makes; a person reads the diff")
 
@@ -271,7 +271,7 @@ func TestEntries(t *testing.T) {
 }
 
 func TestToolVersionsMatchTheManifest(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	b, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,13 +283,13 @@ func TestToolVersionsMatchTheManifest(t *testing.T) {
 	}
 }
 
-// TestManifestDigest holds manifest.json's wasm to the plugin.wasm beside it (README.md of plugins/ gives the build).
+// TestManifestDigest holds plugin.json's wasm to the plugin.wasm beside it (README.md of plugins/ gives the build).
 func TestManifestDigest(t *testing.T) {
 	wasm, err := os.ReadFile(filepath.Join(bundle, "plugin.wasm"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	b, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +299,7 @@ func TestManifestDigest(t *testing.T) {
 		Wasm string `json:"wasm"`
 	}
 	if err := json.Unmarshal(b, &m); err != nil || m.Wasm != want {
-		t.Fatalf("manifest.json carries %q (%v), not %q: rebuild plugin.wasm and write its digest", m.Wasm, err, want)
+		t.Fatalf("plugin.json carries %q (%v), not %q: rebuild plugin.wasm and write its digest", m.Wasm, err, want)
 	}
 }
 
