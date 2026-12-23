@@ -35,6 +35,10 @@
 # way; findings-bundle-red provides findings too, so C19 is accepted with C18; bad-case-red holds a case that is not
 # JSON, and is red at C6 even on red/; released-bundle-red is named by RELEASES, with no case, and is red at C18
 # even on red/: a released bundle is never accepted so.
+# The harness road (gate/plugin-road.sh): harness-control is a harness bundle gate/harness-plugins names, taken in and
+# not run through plugin test. harness-tool-field-red holds a tool's field and harness-digest-red a digest that is not
+# the module's, each refused by `plugin add`; tool-says-harness-red is a tool that calls itself a harness to leave
+# plugin test; listed-name-tool-red is a named plugin that is a tool; unknown-kind-red goes to plugin test and is red.
 set -eu
 raw="$(mktemp -d)"; tmp="$(cd "$raw" && pwd -P)"
 trap 'rm -rf "$tmp"' EXIT
