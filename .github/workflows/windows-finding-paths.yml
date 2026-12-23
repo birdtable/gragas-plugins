@@ -1,0 +1,30 @@
+# A one-off reading on Windows, on a branch of its own: how a tool writes the path of a file in a folder. It
+# is not a gate and is not meant for main.
+name: windows-finding-paths
+on:
+  push:
+    branches: [windows-finding-paths]
+permissions:
+  contents: read
+jobs:
+  paths:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The repository is public, so the commit is fetched with no token and no action.
+      - name: fetch the commit
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -c core.autocrlf=false checkout -q FETCH_HEAD
+      - name: place the pinned release programs
+        run: |
+          GOTOOLCHAIN=$(sh gate/read-pins.sh GOTOOLCHAIN)
+          export GOTOOLCHAIN
+          echo "GOTOOLCHAIN=$GOTOOLCHAIN" >> "$GITHUB_ENV"
+          sh gate/ci-prepare.sh golangci-lint ast-grep
+      - name: print each report's path
+        run: sh .github/windows-finding-paths.sh
