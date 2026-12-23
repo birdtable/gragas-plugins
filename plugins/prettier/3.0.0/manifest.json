@@ -1,5 +1,6 @@
 {
   "contract": 3,
+  "needs": [],
   "kind": "tool",
   "name": "prettier",
   "version": "3.0.0",
