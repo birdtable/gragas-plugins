@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -128,5 +129,58 @@ func TestTheReadReportsESLintReactsSettings(t *testing.T) {
 	}
 	if out := read(plain, plain); strings.Contains(out, "react-x") {
 		t.Errorf("no setting, yet: %s", out)
+	}
+}
+
+// TestTheReadTellsAReactVersion: a version that is a plain x.y.z is no difference from the preset, but below 19.0.0 it
+// stays one on the rules that then look at nothing or at less. Every other value and every other setting stays one.
+func TestTheReadTellsAReactVersion(t *testing.T) {
+	read := func(set string) string {
+		out := `{"settings":{"react-x":` + set + `},"rules":{"@eslint-react/no-missing-key":[2],"@eslint-react/no-context-provider":[2],` +
+			`"@eslint-react/no-forward-ref":[2],"@eslint-react/no-use-context":[2],"@eslint-react/no-unstable-context-value":[2]}}`
+		b, err := json.Marshal(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		run := `{"cut":false,"exit":0,"files":[],"kind":"run","round":0,"stderr":{"text":""},"stdout":{"text":` + string(b) + `},"step":0}`
+		return string(answer(t, []byte(`{"body":{"config":[],"have":[`+run+`,`+run+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"entries"}`)))
+	}
+	for _, tc := range []struct {
+		set     string
+		carried int
+	}{
+		{`{"version":"19.0.0"}`, 0},
+		{`{"version":"19.2.1"}`, 0},
+		{`{"version":"20.0.0"}`, 0},
+		{`{"version":"18.3.1"}`, 4},
+		{`{"version":"9.0.0"}`, 4},
+		{`{"version":"19.0.0-rc.1"}`, 5},
+		{`{"version":"19"}`, 5},
+		{`{"version":"^19.0.0"}`, 5},
+		{`{"version":""}`, 5},
+		{`{"version":19}`, 5},
+		{`{"version":"latest"}`, 5},
+		{`{"version":"detect"}`, 5},
+		{`{"version":"19.0.0","importSource":"@pika/react"}`, 5},
+	} {
+		out := read(tc.set)
+		if n := strings.Count(out, `"settings.react-x"`); n != tc.carried {
+			t.Errorf("%s: %d rules carry the setting, want %d: %s", tc.set, n, tc.carried, out)
+		}
+		if tc.carried == 4 && strings.Contains(out, `"@eslint-react/no-missing-key","on":true,"severity":"error","options"`) {
+			t.Errorf("%s: no-missing-key does not read the version: %s", tc.set, out)
+		}
+		if strings.Contains(tc.set, "importSource") && strings.Contains(out, `"version"`) {
+			t.Errorf("%s: a plain version is told beside another setting: %s", tc.set, out)
+		}
+	}
+}
+
+// TestTheVersionRulesAreReadForThePinnedPlugin: which rules read React's version was read in one release of the
+// plugin, so a move of the pin asks for the list to be read again.
+func TestTheVersionRulesAreReadForThePinnedPlugin(t *testing.T) {
+	want := "@eslint-react/eslint-plugin@" + versionRulesReadAt
+	if !bytes.Contains(adapter, []byte(`"`+want+`"`)) {
+		t.Fatalf("the adapter does not pin %s: read which rules look at React's version in the pinned release, then move versionRulesReadAt", want)
 	}
 }

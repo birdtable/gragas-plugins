@@ -1,5 +1,23 @@
 # Changelog of the eslint plugin
 
+## 4.0.0
+
+Update from 3.2.1. A major version.
+
+**Changed**
+
+- A message that ESLint suppresses is a finding at its own severity, and its text ends by saying what silenced it.
+- The preset writes the `storybook/*` rules for story files alone, and `storybook/no-uninstalled-addons` for the main
+  file of `.storybook`; a read takes them from the same files.
+- A react-x `version` written as x.y.z is no difference from the preset. Below 19.0.0 it stays one on
+  `no-context-provider`, `no-forward-ref`, `no-unstable-context-value` and `no-use-context` of `@eslint-react`.
+
+**Added**
+
+- A rule on at the root and not on in a folder that the config's `files` or `ignores` name has that folder under
+  `scope.notFor` in its options. A read takes 23 such folders at most.
+- A config that sets `linterOptions.noInlineConfig` has the entry `linterOptions.noInlineConfig` in its read.
+
 ## 3.2.1
 
 Since 3.2.0.

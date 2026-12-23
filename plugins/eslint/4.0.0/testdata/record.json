@@ -1,0 +1,50 @@
+{
+  "tool": "eslint",
+  "version": "10.16.0",
+  "calls": [
+    {
+      "op": "entries",
+      "config": [
+        "eslint.config.js"
+      ],
+      "fixtures": [],
+      "case": 47
+    },
+    {
+      "op": "entries",
+      "config": [
+        "eslint.config.mjs"
+      ],
+      "fixtures": [],
+      "case": 100
+    },
+    {
+      "op": "findings",
+      "config": [
+        "silenced.config.mjs"
+      ],
+      "fixtures": [
+        "silenced.js"
+      ],
+      "case": 51
+    },
+    {
+      "op": "findings",
+      "config": [
+        "silenced.config.mjs"
+      ],
+      "fixtures": [
+        "configured.js"
+      ],
+      "case": 52
+    },
+    {
+      "op": "entries",
+      "config": [
+        "scoped.config.mjs"
+      ],
+      "fixtures": [],
+      "case": 53
+    }
+  ]
+}

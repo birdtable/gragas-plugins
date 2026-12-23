@@ -1,0 +1,101 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+// scoped is a request's config set, one eslint.config.mjs with the text.
+func scoped(t *testing.T, text string) string {
+	t.Helper()
+	b, err := json.Marshal(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return `[{"data":{"text":` + string(b) + `},"path":"eslint.config.mjs"}]`
+}
+
+func scopePlan(t *testing.T, config string, round int) string {
+	t.Helper()
+	return string(answer(t, []byte(fmt.Sprintf(`{"body":{"config":%s,"for":"config","have":[],"round":%d,"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"plan"}`, scoped(t, config), round))))
+}
+
+// TestTheReadProbesTheFoldersTheConfigNames: a JavaScript and a TypeScript file in each folder that files and ignores
+// name, after the two at the root.
+func TestTheReadProbesTheFoldersTheConfigNames(t *testing.T) {
+	out := scopePlan(t, `export default [{files: ["tests/**/*.ts", "**/__tests__/**", "**/*.d.ts"]},
+  {ignores: ['./src/legacy/**', "dist", "eslint.config.mjs", "!keep/**"]}, globalIgnores([`+"`vendor/`"+`])]`, 0)
+	for _, dir := range []string{"", "tests/", "__tests__/", "src/legacy/", "dist/", "vendor/", "keep/"} {
+		for _, probe := range probes {
+			if !strings.Contains(out, `"path":"`+dir+probe+`"`) {
+				t.Errorf("no probe %s%s: %s", dir, probe, out)
+			}
+		}
+	}
+	if got := strings.Count(out, `"--print-config"`); got != 14 || !strings.Contains(out, `"final":true`) {
+		t.Errorf("got %d prints, want 14 in one final round: %s", got, out)
+	}
+}
+
+// TestTheReadTakesUpToThreeRounds: a plan holds 16 steps, so more folders take more rounds, and more than 23 are
+// refused with their number.
+func TestTheReadTakesUpToThreeRounds(t *testing.T) {
+	config := func(n int) string {
+		var dirs []string
+		for i := range n {
+			dirs = append(dirs, fmt.Sprintf(`"d%02d/**"`, i))
+		}
+		return `export default [{ignores: [` + strings.Join(dirs, ",") + `]}]`
+	}
+	for round, want := range []int{16, 16, 16} {
+		out := scopePlan(t, config(23), round)
+		if got := strings.Count(out, `"--print-config"`); got != want || strings.Contains(out, `"final":true`) != (round == 2) {
+			t.Errorf("round %d: got %d prints, want %d: %s", round, got, want, out)
+		}
+	}
+	if out := scopePlan(t, config(24), 0); !strings.Contains(out, `"refused"`) || !strings.Contains(out, "24 folders") {
+		t.Errorf("24 folders are not refused with their number: %s", out)
+	}
+}
+
+// TestTheReadTellsWhereARuleIsNotOn: a rule on at the root and not on for a file of a folder says the folder. A folder of
+// made files that the config ignores as a whole says nothing.
+func TestTheReadTellsWhereARuleIsNotOn(t *testing.T) {
+	run := func(text string) string {
+		b, err := json.Marshal(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return `{"cut":false,"exit":0,"files":[],"kind":"run","round":0,"stderr":{"text":""},"stdout":{"text":` + string(b) + `},"step":0}`
+	}
+	both := run(`{"rules":{"no-var":[2],"no-alert":[2]}}`)
+	less := run(`{"rules":{"no-var":[0],"no-alert":[2]}}`)
+	none := run("undefined")
+	have := []string{both, both, none, none, none, none, less, both}
+	config := `export default [{ignores: ["dist/**", "src/**"]}, {files: ["tests/**"]}]`
+	out := string(answer(t, []byte(`{"body":{"config":`+scoped(t, config)+`,"have":[`+strings.Join(have, ",")+
+		`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"entries"}`)))
+	for _, want := range []string{
+		`{"key":"no-alert","on":true,"severity":"error","options":{"scope.notFor":["src/"]}}`,
+		`{"key":"no-var","on":true,"severity":"error","options":{"scope.notFor":["src/","tests/"]}}`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("want %s: %s", want, out)
+		}
+	}
+	if strings.Contains(out, "dist/") {
+		t.Errorf("an ignored folder of made files is told: %s", out)
+	}
+}
+
+// TestThePresetRefusesAScope: the folders a read tells are the config's, and no option of the rule.
+func TestThePresetRefusesAScope(t *testing.T) {
+	err := refuseNoPlace([]wire.PresetEntry{{Key: "no-var", Severity: wire.SeverityError, Options: wire.Value(`{"scope.notFor":["tests/"]}`)}})
+	if err == nil || !strings.Contains(err.Error(), notFor) {
+		t.Fatalf("got %v, want a refusal naming %s", err, notFor)
+	}
+}

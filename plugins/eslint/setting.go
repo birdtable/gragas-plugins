@@ -14,6 +14,9 @@ import (
 // directivesKey is the one setting an entry may name: it is a member of a config object's linterOptions, not a rule.
 const directivesKey = "linterOptions.reportUnusedDisableDirectives"
 
+// noInlineKey is the entry a read holds where the config turns inline comments off. No preset writes it.
+const noInlineKey = "linterOptions.noInlineConfig"
+
 // noRule is the names of a config object's members and of their settings: none is a rule of ESLint, so a key that is
 // one of them has no place in the preset.
 var noRule = []string{
@@ -41,6 +44,10 @@ func refuseNoPlace(entries []wire.PresetEntry) error {
 		}
 		if err := refuseList(i, e); err != nil {
 			return err
+		}
+		var options map[string]json.RawMessage
+		if json.Unmarshal(e.Options, &options) == nil && options[notFor] != nil {
+			return plugin.Refusedf(fmt.Sprintf("/entries/%d/options", i), "%s has %s among its options: it says where the config read has the rule not on, and is no option of the rule", e.Key, notFor)
 		}
 		_, _, list := listOf(e)
 		if v := string(e.Value); !list && v != "" && v != "null" {
@@ -137,11 +144,16 @@ func withDirectives(resp wire.EntriesResponse, have []wire.Result) (wire.Entries
 		var printed struct {
 			LinterOptions struct {
 				ReportUnusedDisableDirectives *int `json:"reportUnusedDisableDirectives"`
+				NoInlineConfig                bool `json:"noInlineConfig"`
 			} `json:"linterOptions"`
 		}
 		where := fmt.Sprintf("/have/%d/stdout", i)
 		if err := json.Unmarshal(have[i].Stdout.Data, &printed); err != nil {
 			return resp, plugin.Unreadablef(where, "the printed config's linterOptions do not read: %v", err)
+		}
+		if printed.LinterOptions.NoInlineConfig {
+			resp.Entries = append(resp.Entries, wire.Entry{Key: noInlineKey, On: true, Severity: wire.SeverityError})
+			slices.SortFunc(resp.Entries, func(a, b wire.Entry) int { return strings.Compare(a.Key, b.Key) })
 		}
 		n := printed.LinterOptions.ReportUnusedDisableDirectives
 		if n == nil {

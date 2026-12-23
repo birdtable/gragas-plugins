@@ -7,7 +7,7 @@ not written any more.
 
 gragas does not start a program inside the project, since any commit could change it. So it needs an ESLint of its own:
 
-1. Install ESLint in a folder of your own outside the project, at a version in the plugin's range (3.2.1:
+1. Install ESLint in a folder of your own outside the project, at a version in the plugin's range (4.0.0:
    `>=10.13.0 <11.0.0`):
 
    ```sh
@@ -138,6 +138,31 @@ ESLint prints some messages with no rule id. An unused `eslint-disable` or `esli
 `linterOptions.reportUnusedDisableDirectives`, at ESLint's severity. A file ESLint cannot parse, and any other message
 of no rule, make the run one that did not happen, with ESLint's words: the file was not linted.
 
+## Storybook's rules
+
+The preset writes the `storybook/*` rules for story files alone (`**/*.stories.*`, `**/*.story.*`), and
+`storybook/no-uninstalled-addons` for `.storybook/main.*`, as the plugin's own configs do. A read of a config that names
+storybook takes them from the prints of such files, and then takes 21 folders at most.
+
+## Folders with other rules
+
+A config read prints the config of a JavaScript and a TypeScript file at the root, and of one in each folder that
+`files`, `ignores` and `globalIgnores` name: the text of a pattern before its first glob sign, a leading `**/` passed
+over. A rule that is on at the root and not on in such a folder has the folder under `scope.notFor` in its options. A
+folder of made files that the config ignores as a whole is left out: `node_modules`, `dist`, `build`, `out`, `coverage`,
+`.next`, `.nuxt`, `.output`, `.svelte-kit`, `.turbo`, `.cache`, `.vercel`, `storybook-static`.
+
+A read takes 23 folders at most and refuses a config that names more.
+
+## Disable comments
+
+A message that ESLint suppresses is a finding at its own severity, and its text ends by saying what silenced it. That
+holds for a disable comment that cites a waiver too, the form `gragas waive` writes: its words are in the message, and
+the finding stays.
+
+A config that sets `linterOptions.noInlineConfig` has the entry `linterOptions.noInlineConfig` in its read. ESLint then
+reads no disable comment.
+
 ## What a project writes
 
 The project's own `eslint.config.js` spreads the preset and adds its own objects after it:
@@ -166,6 +191,11 @@ than under the project's own settings. The rules of other plugins that need type
 the config puts them in the options of each `@eslint-react` rule that is on, under `settings.react-x`: the rule then
 differs from the preset's. They are reported, not refused.
 
+A `version` written as x.y.z is no difference from the preset. Below 19.0.0 it stays one on `no-context-provider`,
+`no-forward-ref`, `no-unstable-context-value` and `no-use-context`, which look at nothing or at less there. Any other
+value of `version` is a difference on each `@eslint-react` rule that is on. With no `version`, or `detect`, the
+plugin of ESLint takes the React it finds installed.
+
 ## What did not run
 
 A config file of more than 1 MiB is sent without its bytes, and the run is refused, naming the file. An ESLint that exits
@@ -173,7 +203,7 @@ other than 0 with no finding read from any file did not run.
 
 ## Plugins the preset can register
 
-Only a package with a row in `plugins/installs.yaml` that the manifest's install line names. Today (3.2.1) that is
+Only a package with a row in `plugins/installs.yaml` that the manifest's install line names. Today (4.0.0) that is
 `typescript-eslint` (the `@typescript-eslint` prefix) and the plugins of the prefixes `@eslint-community/eslint-comments`,
 `@eslint-react`, `@tanstack/query`, `check-file`, `i18next`, `import-x`, `jsx-a11y-x`, `react`, `react-hooks`, `react-refresh`,
 `react-you-might-not-need-an-effect`, `storybook`, `vitest` and `zod`. `@vitest/eslint-plugin` needs Node 22 or later. A rule

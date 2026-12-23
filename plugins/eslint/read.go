@@ -3,7 +3,9 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -16,11 +18,18 @@ import (
 // of those entries.
 var probes = []string{"probe.js", "probe.ts"}
 
-// printSteps is the plan of a config read: the SDK's one print, once a probe.
+// printSteps is the plan of a config read: the SDK's one print, once a probed file, in as many rounds as they take.
 func (e Eslint) printSteps(req wire.PlanRequest) (wire.PlanResponse, error) {
 	var out wire.PlanResponse
-	for _, probe := range probes {
-		req.Fixtures = []string{probe}
+	if err := refuseTooManyFolders(req.Config); err != nil {
+		return out, err
+	}
+	round := req.Round
+	files := probed(req.Config)
+	from := min(round*stepsInARound, len(files))
+	to := min(from+stepsInARound, len(files))
+	for _, probe := range files[from:to] {
+		req.Fixtures, req.Round, req.Have = []string{probe}, 0, []wire.Result{}
 		resp, err := e.Plugin.Plan(req)
 		if err != nil {
 			return resp, err
@@ -31,8 +40,9 @@ func (e Eslint) printSteps(req wire.PlanRequest) (wire.PlanResponse, error) {
 				s.Run.Place = []wire.File{{Path: probe, Data: wire.Bytes{Data: []byte{}}}}
 			}
 		}
-		out.Steps, out.Final = append(out.Steps, resp.Steps...), resp.Final
+		out.Steps = append(out.Steps, resp.Steps...)
 	}
+	out.Final = to == len(files)
 	return out, nil
 }
 
@@ -49,7 +59,8 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if len(runs) < len(probes) {
 		return e.printed(req)
 	}
-	first, second := runs[len(runs)-2], runs[len(runs)-1]
+	runs = runs[max(0, len(runs)-len(probed(req.Config))):]
+	first, second := runs[0], runs[1]
 	js := req
 	js.Have = req.Have[:first+1]
 	out, err := e.printed(js)
@@ -65,7 +76,16 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 			return ts, err
 		}
 	}
-	return merged(out, ts)
+	both, err := merged(out, ts)
+	if err != nil || len(runs) < len(probed(req.Config)) {
+		return both, err
+	}
+	if len(rootProbes(req.Config)) > len(probes) {
+		if both, err = e.withStories(req, runs[len(probes):], both); err != nil {
+			return both, err
+		}
+	}
+	return e.withScope(req, runs, both)
 }
 
 // printed is the entries of the last print in have.
@@ -124,9 +144,49 @@ func merged(js, ts wire.EntriesResponse) (wire.EntriesResponse, error) {
 }
 
 // reactSettings is the member an @eslint-react rule's options carry the project's settings["react-x"] under. They
-// change what its rules find and the preset writes none, so each rule that is on differs from the preset's. No option
-// of a rule has a dot in its name.
+// change what its rules find and the preset writes none, so a rule that is on differs from the preset's by what told
+// leaves of them. No option of a rule has a dot in its name.
 const reactSettings = "settings.react-x"
+
+// versionRulesReadAt is the release of @eslint-react's plugin whose rules were read for what React's version does.
+const versionRulesReadAt = "5.28.8"
+
+// versionRules are the rules of @eslint-react that, in release 5.28.8, look at nothing or at less below React 19.0.0.
+var versionRules = []string{
+	scopeMark + "eslint-react/no-context-provider",
+	scopeMark + "eslint-react/no-forward-ref",
+	scopeMark + "eslint-react/no-unstable-context-value",
+	scopeMark + "eslint-react/no-use-context",
+}
+
+// plainVersion is a version written as x.y.z and nothing else, its first number held.
+var plainVersion = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+
+// told is what the rule's options carry of settings["react-x"], or nil for nothing. A version that is a plain x.y.z is
+// no difference from the preset, but below 19.0.0 it stays one on the versionRules. Every other value, and every other
+// member, stays one.
+func told(rule string, set json.RawMessage) (json.RawMessage, error) {
+	var members map[string]json.RawMessage
+	if json.Unmarshal(set, &members) != nil {
+		return set, nil
+	}
+	var version string
+	if json.Unmarshal(members["version"], &version) != nil {
+		return set, nil
+	}
+	m := plainVersion.FindStringSubmatch(version)
+	if m == nil {
+		return set, nil
+	}
+	if major, err := strconv.Atoi(m[1]); err == nil && major < 19 && slices.Contains(versionRules, rule) {
+		return set, nil
+	}
+	delete(members, "version")
+	if len(members) == 0 {
+		return nil, nil
+	}
+	return marshal(members)
+}
 
 // hasReactSettings says whether the entry's options carry them.
 func hasReactSettings(e wire.Entry) bool {
@@ -138,7 +198,7 @@ func hasReactSettings(e wire.Entry) bool {
 	return ok
 }
 
-// withReactSettings adds the last print's settings["react-x"], where it holds any, to the options of each rule of
+// withReactSettings adds what told leaves of the last print's settings["react-x"] to the options of each rule of
 // @eslint-react that is on.
 func withReactSettings(resp wire.EntriesResponse, have []wire.Result) (wire.EntriesResponse, error) {
 	for i := len(have) - 1; i >= 0; i-- {
@@ -160,13 +220,20 @@ func withReactSettings(resp wire.EntriesResponse, have []wire.Result) (wire.Entr
 			if !e.On || !strings.HasPrefix(e.Key, scopeMark+"eslint-react/") {
 				continue
 			}
+			carried, err := told(e.Key, set)
+			if err != nil {
+				return resp, err
+			}
+			if carried == nil {
+				continue
+			}
 			options := map[string]json.RawMessage{}
 			if len(e.Options) > 0 {
 				if err := json.Unmarshal(e.Options, &options); err != nil {
 					return resp, plugin.Unreadablef(where, "the options of %s are not an object: %v", e.Key, err)
 				}
 			}
-			options[reactSettings] = set
+			options[reactSettings] = carried
 			b, err := marshal(options)
 			if err != nil {
 				return resp, err
