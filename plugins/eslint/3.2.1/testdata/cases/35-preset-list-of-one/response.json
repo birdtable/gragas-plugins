@@ -1,0 +1,1 @@
+{"error":{"code":"refused","message":"the list [\"event\"] of no-restricted-globals holds fewer than two strings: state one string as a string value","path":"/entries/0/value"}}

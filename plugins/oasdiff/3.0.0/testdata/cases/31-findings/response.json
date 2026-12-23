@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "the revision holds no path with an operation, so nothing was compared",
+    "findings": []
+  }
+}

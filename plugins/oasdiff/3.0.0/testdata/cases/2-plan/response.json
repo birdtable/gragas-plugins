@@ -1,0 +1,11 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "read",
+        "glob": "api.yaml"
+      }
+    ],
+    "final": false
+  }
+}

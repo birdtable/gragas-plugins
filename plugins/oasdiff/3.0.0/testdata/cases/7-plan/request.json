@@ -1,0 +1,31 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "1.45.0",
+    "scratch": "/scratch",
+    "config": [],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "read",
+        "files": [
+          {
+            "path": "api.yaml",
+            "data": {
+              "text": "openapi: 3.0.3\ninfo: {title: t, version: \"1\"}\npaths:\n  /a:\n    get:\n      responses:\n        \"200\": {description: ok}\n---\nopenapi: 3.0.3\ninfo: {title: t, version: \"1\"}\npaths: {}\n"
+            }
+          }
+        ]
+      }
+    ],
+    "for": "run",
+    "target": "api-spec",
+    "round": 1,
+    "fixtures": [
+      "api.yaml"
+    ]
+  }
+}

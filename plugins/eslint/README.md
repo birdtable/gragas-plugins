@@ -7,7 +7,7 @@ not written any more.
 
 gragas does not start a program inside the project, since any commit could change it. So it needs an ESLint of its own:
 
-1. Install ESLint in a folder of your own outside the project, at a version in the plugin's range (3.2.0:
+1. Install ESLint in a folder of your own outside the project, at a version in the plugin's range (3.2.1:
    `>=10.13.0 <11.0.0`):
 
    ```sh
@@ -161,9 +161,14 @@ rules need types (made by `_pnpm/typed_rules.mjs`); a typescript-eslint rule it 
 whose config set holds no `tsconfig.json` places one with `strict: true`, so a typed rule may answer otherwise there
 than under the project's own settings.
 
+## What did not run
+
+A config file of more than 1 MiB is sent without its bytes, and the run is refused, naming the file. An ESLint that exits
+other than 0 with no finding read from any file did not run.
+
 ## Plugins the preset can register
 
-Only a package with a row in `plugins/installs.yaml` that the manifest's install line names. Today (3.2.0) that is
+Only a package with a row in `plugins/installs.yaml` that the manifest's install line names. Today (3.2.1) that is
 `typescript-eslint` (the `@typescript-eslint` prefix) and the plugins of the prefixes `@eslint-community/eslint-comments`,
 `@tanstack/query`, `check-file`, `i18next`, `import-x`, `jsx-a11y-x`, `react`, `react-hooks`, `react-refresh`,
 `react-you-might-not-need-an-effect`, `storybook`, `vitest` and `zod`. `@vitest/eslint-plugin` needs Node 22 or later. A rule

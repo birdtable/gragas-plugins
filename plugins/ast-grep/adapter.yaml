@@ -3,14 +3,15 @@
 # ast-grep prints no effective config, so its config read is of a file. The
 # plugin keeps every rule in one file, rules.yml, a YAML multi-document: each
 # document is one rule, its id the key and its severity the level, and the run
-# is `ast-grep scan --rule rules.yml`, with no sgconfig.yml. Off is a word a
+# is `ast-grep scan --rule rules.yml`; the plugin adds --config and an empty
+# sgconfig.yml of its own (merge.go), so none from a folder above is read. Off is a word a
 # rule document may hold.
 #
 # The run prints the matches as compact JSON, one list; a match maps to its
 # rule by `ruleId`. Its line and column are 0-based and so are not read.
 format: 3
 tool: ast-grep
-version: 3.1.0
+version: 3.1.1
 tool_versions: ">=0.51.0 <0.52.0"
 targets: [source]
 extends: false

@@ -79,6 +79,14 @@ func (p *plug) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	return p.Plugin.Plan(req)
 }
 
+// oldNames are golangci-lint 1's names of linters, each with its name now, as convertAlternativeNames and
+// convertStaticcheckLinterNames of golangci-lint 2.15.0 (pkg/commands/internal/migrate) rename them. The tool refuses
+// a config that enables an old one as an unknown linter.
+var oldNames = map[string]string{
+	"gas": "gosec", "goerr113": "err113", "gomnd": "mnd", "gosimple": "staticcheck", "logrlint": "loggercheck",
+	"megacheck": "staticcheck", "stylecheck": "staticcheck", "vet": "govet", "vetshadow": "govet",
+}
+
 // Preset is the declarative preset, asked with one entry for each rule of an entry, so a linter's comment in the list
 // names every rule that binds it: the SDK's writer joins the rules of one key, and takes only the
 // first rule of an entry. Each of the copies carries its entry's key, value, options, severity and trial, so the list and
@@ -90,6 +98,9 @@ func (p *plug) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	each.Entries = nil
 	var from []int
 	for i, e := range req.Entries {
+		if now, old := oldNames[strings.ToLower(e.Key)]; old {
+			return wire.PresetResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/key", i), "%q is a linter's name of golangci-lint 1: name %s", e.Key, now)
+		}
 		if len(e.Rules) == 0 {
 			return wire.PresetResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/rules", i), "the entry of %s names no rule", e.Key)
 		}

@@ -109,6 +109,9 @@ func readConfig(config []wire.Config) (settings, error) {
 				return s, plugin.Refusedf(data, "offline is not true or false")
 			}
 		}
+		if keys["cache"] == true {
+			return s, plugin.Refusedf(data, "cache = true is refused: lychee would take a link %s holds as answered and not check it", cacheName)
+		}
 		if v, set := keys["exclude_path"]; set {
 			patterns, err := compiled(v)
 			if err != nil {

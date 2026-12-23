@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "the revision holds no openapi key, so nothing was compared",
+    "findings": []
+  }
+}

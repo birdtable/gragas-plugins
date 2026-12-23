@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -71,6 +72,8 @@ func (e Eslint) everyFile(req wire.FindingsRequest) (wire.FindingsResponse, erro
 		one := req
 		one.Have = slices.Clone(req.Have)
 		one.Have[at].Stdout = &wire.Bytes{Data: data}
+		// The exit is the whole run's and is judged once, below: a clean file of a run that exited 1 is not an unread run.
+		one.Have[at].Exit = new(int)
 		resp, err := e.Plugin.Findings(one)
 		if err != nil || !resp.Ran {
 			return resp, err
@@ -91,6 +94,10 @@ func (e Eslint) everyFile(req wire.FindingsRequest) (wire.FindingsResponse, erro
 			}
 			return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
 		}
+	}
+	if exit := *req.Have[at].Exit; exit != 0 && len(all.Findings) == 0 {
+		why := fmt.Sprintf("eslint exited %d and no finding was read from its output, so it did not run", exit)
+		return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
 	}
 	return all, nil
 }
@@ -123,7 +130,7 @@ func results(req wire.FindingsRequest) (int, []map[string]json.RawMessage) {
 		return at, nil
 	}
 	run := req.Have[at]
-	if run.Exit == nil || *run.Exit > 1 || run.Stdout == nil || (run.Cut != nil && *run.Cut) {
+	if run.Exit == nil || *run.Exit < 0 || *run.Exit > 1 || run.Stdout == nil || (run.Cut != nil && *run.Cut) {
 		return at, nil
 	}
 	var files []map[string]json.RawMessage
@@ -147,7 +154,7 @@ func keyed(req wire.FindingsRequest) (wire.FindingsRequest, string, error) {
 		return req, "", nil
 	}
 	run := req.Have[at]
-	if run.Exit == nil || *run.Exit > 1 || run.Stdout == nil || (run.Cut != nil && *run.Cut) {
+	if run.Exit == nil || *run.Exit < 0 || *run.Exit > 1 || run.Stdout == nil || (run.Cut != nil && *run.Cut) {
 		return req, "", nil
 	}
 	var files []map[string]any

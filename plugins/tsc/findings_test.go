@@ -5,6 +5,13 @@ import (
 	"testing"
 )
 
+// TestTheFindingPatternIsTheAdapters: the lines Findings takes as read are the lines the SDK reads.
+func TestTheFindingPatternIsTheAdapters(t *testing.T) {
+	if !strings.Contains(string(adapter), "pattern: '"+finding.String()+"'\n") {
+		t.Errorf("adapter.yaml does not hold the pattern %s", finding)
+	}
+}
+
 // TestADiagnosticWithNoFileFailsTheRunThoughOthersNameOne holds that a diagnostic with no position, which is tsc's own
 // failure, is not left out beside one that names a file.
 func TestADiagnosticWithNoFileFailsTheRunThoughOthersNameOne(t *testing.T) {

@@ -1,5 +1,15 @@
 # Changelog of the golangci-lint plugin
 
+## 3.1.1
+
+**Changed**
+
+- A run over named files is "did not run", with the file's name, where a build line or the file's name may leave that
+  file out of the build: golangci-lint does not read it, and the run read as clean. Such a run now reads the named files
+  first, so one read holds 47 folders, not 48, and at most 256 files.
+- A preset entry under a linter's name from golangci-lint 1, such as `gosimple` or `vet`, is refused with the name it
+  has now. golangci-lint refuses a file that enables one.
+
 ## 3.1.0
 
 Since 3.0.0. It mends what let a project switch a rule of the rulebook off: in 3.0.0 a list the project wrote replaced
