@@ -323,6 +323,17 @@ func TestOneReading(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "merge key") {
 		t.Errorf("preset: %v, want a refusal naming the merge key", err)
 	}
+	// The preset reads what it wrote: a key of an entry's own, and a number rounded on the way, are refused.
+	for name, c := range map[string]struct{ key, value, want string }{
+		"a merge key as the entry": {"<<", `{"given":"$.info","then":{"function":"truthy"}}`, "merge key"},
+		"a prototype as the entry": {"__proto__", `{"given":"$.info","then":{"function":"truthy"}}`, "__proto__"},
+		"a number past 2^53":       {"mine", `{"given":"$.info","then":{"function":"length","functionOptions":{"max":9007199254740993}}}`, "BigInt"},
+	} {
+		_, err := Spectral{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{{Key: c.key, Severity: wire.SeverityError, Value: wire.Value(c.value)}}})
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want a refusal holding %s", name, err, c.want)
+		}
+	}
 }
 
 // TestFormat holds that unrecognized-format is on only when the ruleset holds a format, which alone makes Spectral

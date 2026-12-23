@@ -291,5 +291,11 @@ func (Spectral) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	if err != nil {
 		return wire.PresetResponse{}, plugin.Bugf("the ruleset is no JSON: %v", err)
 	}
-	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: "# " + mark + "\n" + string(body) + "\n"}}}, nil
+	// What is written is read back as a project's ruleset would be: an entry's own key, or a number that was rounded on
+	// the way, can make a text the plugin would refuse.
+	text := "# " + mark + "\n" + string(body) + "\n"
+	if _, err := parse(text); err != nil {
+		return wire.PresetResponse{}, plugin.Refusedf("/entries", "the ruleset as written does not read back: %v", err)
+	}
+	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: text}}}, nil
 }
