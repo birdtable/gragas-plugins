@@ -21,6 +21,7 @@ use (
 	./plugins/oasdiff
 	./plugins/osv-scanner
 	./plugins/squawk
+	./plugins/stylelint
 	./plugins/syncpack
 	./plugins/tsc
 	./plugins/vale

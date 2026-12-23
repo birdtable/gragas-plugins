@@ -1,0 +1,55 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "findings",
+  "body": {
+    "tool_version": "18.2.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".stylelintrc.json",
+        "data": {
+          "text": "{\"rules\":{\"color-no-hex\":true}}"
+        }
+      }
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 0,
+        "stdout": {
+          "text": "{\"rules\":{}}"
+        },
+        "stderr": {
+          "text": ""
+        },
+        "files": []
+      },
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 2,
+        "stdout": {
+          "text": ""
+        },
+        "stderr": {
+          "text": ""
+        },
+        "files": [
+          {
+            "path": "gragas-report.json",
+            "data": {
+              "text": "[{\"source\":\"/scratch/a.css\",\"invalidOptionWarnings\":[],\"warnings\":[{\"line\":2,\"column\":10,\"rule\":\"color-no-hex\",\"severity\":\"error\",\"text\":\"t\"}]}]"
+            }
+          }
+        ]
+      }
+    ],
+    "fixtures": [
+      "a.css"
+    ]
+  }
+}

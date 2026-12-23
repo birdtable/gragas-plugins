@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "Stylelint has no config to run with",
+    "path": "/body/config"
+  }
+}

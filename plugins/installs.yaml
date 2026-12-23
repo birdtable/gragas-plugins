@@ -212,3 +212,10 @@ packages:
     clear: "2026-10-21"
     licence: MIT
     source: https://www.npmjs.com/package/@cspell/cspell-json-reporter/v/10.4.0
+  - plugin: stylelint
+    package: stylelint
+    version: 18.2.0
+    released: "2026-12-02"
+    clear: "2026-12-09"
+    licence: MIT
+    source: https://www.npmjs.com/package/stylelint/v/18.2.0

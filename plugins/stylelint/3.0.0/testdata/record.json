@@ -1,0 +1,7 @@
+{"tool":"stylelint","version":"18.2.0","calls":[
+  {"op":"entries","config":[".stylelintrc.json"]},
+  {"op":"findings","config":[".stylelintrc.json"],"fixtures":["planted.css"]},
+  {"op":"findings","config":[".stylelintrc.json"],"fixtures":["control.css"]},
+  {"op":"findings","config":["stylelint.config.mjs"],"fixtures":["planted.css"]},
+  {"op":"findings","config":["stylelint.config.cjs"],"fixtures":["planted.css"]}
+]}

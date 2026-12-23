@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "Stylelint did not print the config: exit 78: bad config",
+    "path": "/have"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "record-stylelint",
+  "private": true,
+  "description": "The pin the plugin-record job installs Stylelint from: package-lock.json holds each package's address and integrity.",
+  "dependencies": {
+    "stylelint": "18.2.0"
+  }
+}

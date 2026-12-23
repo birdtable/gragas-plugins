@@ -1,0 +1,39 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "declaration-property-value-disallowed-list:negative",
+        "message": "Disallowed \"margin: -1px\" [r.1/named-color: /color$/; r.1/negative: margin] (declaration-property-value-disallowed-list)",
+        "path": "a.css",
+        "line": 1,
+        "column": 13,
+        "severity": "error"
+      },
+      {
+        "key": "declaration-property-value-disallowed-list:named-color",
+        "message": "Disallowed \"border-color: red\" [r.1/named-color: /color$/; r.1/negative: margin] (declaration-property-value-disallowed-list)",
+        "path": "a.css",
+        "line": 2,
+        "column": 19,
+        "severity": "error"
+      },
+      {
+        "key": "declaration-property-value-allowed-list:stacking",
+        "message": "Not allowed \"z-index: 9\" [r.1/stacking: z-index] (declaration-property-value-allowed-list)",
+        "path": "a.css",
+        "line": 2,
+        "column": 33,
+        "severity": "warning"
+      },
+      {
+        "key": "reportDescriptionlessDisables",
+        "message": "Disable for \"all\" is missing a description",
+        "path": "a.css",
+        "line": 3,
+        "column": 1,
+        "severity": "error"
+      }
+    ]
+  }
+}
