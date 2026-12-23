@@ -29,16 +29,16 @@ func file(path string, data []byte) wire.File {
 // merged is the plugin's merge of the project's file into the preset's, as the one file it answers.
 func merged(t *testing.T, preset, project []byte) []byte {
 	t.Helper()
-	req := wire.MergeRequest{ToolVersion: "2.15.0", Preset: []wire.File{file("golangci.json", preset)}}
+	req := wire.MergeRequest{ToolVersion: "2.15.0", Preset: []wire.File{file("golangci.yml", preset)}}
 	if project != nil {
-		req.Project = []wire.File{file("golangci.json", project)}
+		req.Project = []wire.File{file("golangci.yml", project)}
 	}
 	resp, err := newTest(t).Merge(req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !resp.Merged || len(resp.Files) != 1 || resp.Files[0].Path != "golangci.json" {
-		t.Fatalf("merge answered %+v, want one merged golangci.json", resp)
+	if !resp.Merged || len(resp.Files) != 1 || resp.Files[0].Path != "golangci.yml" {
+		t.Fatalf("merge answered %+v, want one merged golangci.yml", resp)
 	}
 	return []byte(resp.Files[0].Text)
 }
@@ -84,8 +84,8 @@ func TestMergeAfterAnUpgradeKeepsTheProjectsLines(t *testing.T) {
 // with both named. Risk: a merge that takes the rulebook's entries out and says nothing.
 func TestAValueThatWeakensTheRulesIsRefused(t *testing.T) {
 	_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
-		Preset:  []wire.File{file("golangci.json", mergeInput(t, "preset.json"))},
-		Project: []wire.File{file("golangci.json", mergeInput(t, "project-weakens.json"))}})
+		Preset:  []wire.File{file("golangci.yml", mergeInput(t, "preset.json"))},
+		Project: []wire.File{file("golangci.yml", mergeInput(t, "project-weakens.json"))}})
 	var we *wire.Error
 	if err == nil || !asWire(err, &we) || we.Path != "/project/0" ||
 		!strings.Contains(we.Message, "turns off gocritic") || !strings.Contains(we.Message, "severity.rules would lose") {
@@ -101,8 +101,8 @@ func TestAProjectWithNoFileMergesToThePreset(t *testing.T) {
 // TestAProjectFileThatIsNotJSONIsRefused: the merge reads JSON only, and a project file of YAML is refused at its place.
 func TestAProjectFileThatIsNotJSONIsRefused(t *testing.T) {
 	_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
-		Preset:  []wire.File{file("golangci.json", mergeInput(t, "preset.json"))},
-		Project: []wire.File{file("golangci.json", []byte("linters:\n  enable: [a]\n"))}})
+		Preset:  []wire.File{file("golangci.yml", mergeInput(t, "preset.json"))},
+		Project: []wire.File{file("golangci.yml", []byte("linters:\n  enable: [a]\n"))}})
 	var we *wire.Error
 	if err == nil || !asWire(err, &we) || we.Path != "/project/0" {
 		t.Fatalf("want a refusal at /project/0, got %v", err)
@@ -113,7 +113,7 @@ func TestAProjectFileThatIsNotJSONIsRefused(t *testing.T) {
 // other path it is refused. Risk: a merge that drops the project's lines and answers the preset alone.
 func TestAProjectFileAtAnotherPathIsRefused(t *testing.T) {
 	resp, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
-		Preset:  []wire.File{file("golangci.json", mergeInput(t, "preset.json"))},
+		Preset:  []wire.File{file("golangci.yml", mergeInput(t, "preset.json"))},
 		Project: []wire.File{file("project.json", mergeInput(t, "project.json"))}})
 	var we *wire.Error
 	if err == nil || !asWire(err, &we) || we.Path != "/project/0" {

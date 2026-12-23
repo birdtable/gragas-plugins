@@ -17,8 +17,8 @@ func preset(t *testing.T, entries ...wire.PresetEntry) (wire.PresetResponse, err
 // parsed is the preset's one file as strict JSON: it fails where the file holds anything the merge would refuse.
 func parsed(t *testing.T, r wire.PresetResponse) map[string]any {
 	t.Helper()
-	if len(r.Files) != 1 || r.Files[0].Path != "golangci.json" {
-		t.Fatalf("files %v, want golangci.json alone", r.Files)
+	if len(r.Files) != 1 || r.Files[0].Path != "golangci.yml" {
+		t.Fatalf("files %v, want golangci.yml alone", r.Files)
 	}
 	var doc map[string]any
 	if err := json.Unmarshal([]byte(r.Files[0].Text), &doc); err != nil {

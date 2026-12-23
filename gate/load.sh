@@ -103,7 +103,7 @@ preset_of() {
   case "$1" in
     ast-grep) echo presets/ast-grep/rules.yml ;;
     eslint) echo presets/eslint/eslint.config.js ;;
-    golangci-lint) echo presets/golangci-lint/golangci.json ;;
+    golangci-lint) echo presets/golangci-lint/golangci.yml ;;
     tsc) echo presets/tsc/tsconfig.json ;;
     *) echo "load: no preset path for $1" >&2; return 1 ;;
   esac
@@ -166,7 +166,8 @@ load_ast_grep() (
 load_golangci_lint() (
   p="$w/golangci"
   mkdir -p "$p/bin" "$p/project"
-  cp "$1" "$p/untouched.json"
+  # The copies keep the .yml name: under .json the tool reads every number as a float, and some linters refuse one.
+  cp "$1" "$p/untouched.yml"
   cd "$w/book"
   # The release the book pins, by the sha256 the book holds for it.
   line=$(sed -n -E 's#^golangci-lint: \{version: ([0-9.]+), linux_amd64: "sha256:([0-9a-f]{64})"\}$#\1 \2#p' tools.yaml)
@@ -178,12 +179,12 @@ load_golangci_lint() (
   tar -xzf "$p/bin/$release.tar.gz" -C "$p/bin" --strip-components=1 "$release/golangci-lint"
   "$p/bin/golangci-lint" version
   cd "$p/project"
-  jq '.linters.enable += ["nosuchlinter"]' "$p/untouched.json" >"$p/broken.json"
+  jq '.linters.enable += ["nosuchlinter"]' "$p/untouched.yml" >"$p/broken.yml"
   printf 'module example.test/small\n\ngo 1.27\n' >go.mod
   printf '// Package main is the planted project.\npackage main\n\nimport "os"\n\nfunc orphan() {}\n\nfunc main() {\n\tos.Remove("planted")\n}\n' >main.go
-  code=0; GOTOOLCHAIN="$GO_PIN" "$p/bin/golangci-lint" run --config "$p/untouched.json" --output.json.path "$p/out.json" ./... || code=$?
+  code=0; GOTOOLCHAIN="$GO_PIN" "$p/bin/golangci-lint" run --config "$p/untouched.yml" --output.json.path "$p/out.json" ./... || code=$?
   [ "$code" = 1 ] && jq -e '.Issues | length > 0' "$p/out.json" >/dev/null || fail "golangci-lint: the planted faults are not reported (exit $code)"
-  code=0; GOTOOLCHAIN="$GO_PIN" "$p/bin/golangci-lint" run --config "$p/broken.json" ./... >"$p/broken.log" 2>&1 || code=$?
+  code=0; GOTOOLCHAIN="$GO_PIN" "$p/bin/golangci-lint" run --config "$p/broken.yml" ./... >"$p/broken.log" 2>&1 || code=$?
   [ "$code" != 0 ] && grep -q -F 'nosuchlinter' "$p/broken.log" || fail "golangci-lint: the broken copy loads"
 )
 

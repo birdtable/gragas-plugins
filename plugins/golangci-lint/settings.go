@@ -49,6 +49,10 @@ func readSettings(inputs []wire.File) (settings, error) {
 	if !json.Valid(s.text) {
 		return s, s.refusef("the file is not JSON")
 	}
+	// Looked for in the file as written: leaving a block out writes the text anew, which folds such a character away.
+	if breaksLine(s.text) {
+		return s, s.refusef("the file holds %s", lineBreakWhy)
+	}
 	root, err := document(s.text)
 	if err != nil {
 		return s, s.refusef("%v", err)

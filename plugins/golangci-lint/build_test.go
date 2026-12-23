@@ -44,7 +44,7 @@ func TestAFileTheBuildLeavesOutDidNotRun(t *testing.T) {
 			}
 			read := wire.Result{Kind: wire.KindRead, Files: []wire.File{{Path: c.file, Data: wire.Bytes{Data: []byte(c.text)}}}}
 			got, err := newTest(t).Findings(wire.FindingsRequest{
-				Gathered: wire.Gathered{ToolVersion: "2.15.0", Scratch: "/scratch", Config: []wire.Config{cfg("golangci.json", config)}, Have: []wire.Result{read, ran(1, 0, "")}},
+				Gathered: wire.Gathered{ToolVersion: "2.15.0", Scratch: "/scratch", Config: []wire.Config{cfg("golangci.yml", config)}, Have: []wire.Result{read, ran(1, 0, "")}},
 				Fixtures: []string{c.file},
 			})
 			if err != nil {
