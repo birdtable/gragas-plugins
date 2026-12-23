@@ -160,7 +160,10 @@ Each folder that is named plainly is read, and the rest is listed in the read un
 pattern with a wildcard or another sign among its folders, one that names files other than by `js` or `ts`,
 `files` or `ignores` that are built or imported, and `basePath`. `gragas check` reports no finding for that entry;
 the project's tools listing shows it. What an imported
-or spread config object holds for its own folders and files is not seen and not named.
+or spread config object holds for its own folders and files is not seen and not named,
+and where a later object sets a rule again for only some of an earlier object's files, the read can show the rule as
+those files have it and say nothing of the rest. The read goes by the config's text: `files` or
+`ignores` that do not stand there as a written key are not seen and not named either.
 
 ## Disable comments
 

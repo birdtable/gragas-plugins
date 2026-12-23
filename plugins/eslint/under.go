@@ -83,10 +83,10 @@ func closing(code string, from int) int {
 // harmless says whether the config object around at, where pattern stands among patterns, holds nothing that the read
 // misses: no spread, and rules that are written out, each at error. Storybook's rules may stand at any severity where
 // the object also names the story files that are probed, since the read takes them from those.
-func harmless(text string, at int, pattern string, among []string, stories bool) bool {
+func harmless(text string, at int, pattern string, among []string, flat, stories bool) bool {
 	code := masked(text)
 	from, to, ok := enclosing(code, at)
-	if !ok || strings.Contains(code[from:to], "...") || strings.Contains(code[from:to], "extends") {
+	if !ok || strings.Contains(code[from:to], "...") || strings.Contains(text[from:to], "extends") {
 		return false
 	}
 	object, plain := text[from:to], code[from:to]
@@ -102,7 +102,7 @@ func harmless(text string, at int, pattern string, among []string, stories bool)
 	if end < 0 {
 		return false
 	}
-	seen := stories && pattern != jsxPattern && (pattern != storyFiles[1] || slices.Contains(among, storyFiles[0]))
+	seen := stories && probedFor(pattern, among, flat)
 	depth, start := 0, open[1]
 	for i := open[1]; i <= end; i++ {
 		switch plain[i] {
@@ -149,6 +149,21 @@ func harmless(text string, at int, pattern string, among []string, stories bool)
 	return true
 }
 
+// probedFor says whether the read takes storybook's rules from what a pattern names: the main file where the pattern
+// takes main.js, and else the stories, where the pattern has no folder in front and stands in a flat list that holds the
+// probed stories pattern.
+func probedFor(pattern string, among []string, flat bool) bool {
+	p := strings.TrimPrefix(strings.TrimPrefix(pattern, "./"), "/")
+	for strings.HasPrefix(p, "**/") {
+		p = p[3:]
+	}
+	if mainPattern.MatchString(p) {
+		_, list, many := strings.Cut(strings.TrimSuffix(p, ")"), "@(")
+		return !many || slices.Contains(strings.Split(list, "|"), "js")
+	}
+	return flat && !strings.Contains(p, "/") && slices.Contains(among, storyFiles[0])
+}
+
 // presetPasses is the preset's patterns that every place naming them leaves harmless.
 func presetPasses(config []wire.Config, stories bool) map[string]bool {
 	passes := map[string]bool{}
@@ -156,10 +171,12 @@ func presetPasses(config []wire.Config, stories bool) map[string]bool {
 		if f.Data == nil {
 			continue
 		}
-		text := f.Data.Text()
+		text := written(f)
 		for _, at := range scopeAt.FindAllStringIndex(text, -1) {
 			var among []string
-			for _, m := range quoted.FindAllStringSubmatch(listed(text[at[1]:]), -1) {
+			list := listed(text[at[1]:])
+			flat := strings.Count(masked(list), "[") <= 1
+			for _, m := range quoted.FindAllStringSubmatch(list, -1) {
 				among = append(among, m[1]+m[2]+m[3])
 			}
 			files := strings.HasPrefix(text[at[0]:], "files")
@@ -167,7 +184,7 @@ func presetPasses(config []wire.Config, stories bool) map[string]bool {
 				if !ofPreset(p, stories) {
 					continue
 				}
-				ok := files && harmless(text, at[0], p, among, stories)
+				ok := files && harmless(text, at[0], p, among, flat, stories)
 				if before, said := passes[p]; said {
 					ok = ok && before
 				}

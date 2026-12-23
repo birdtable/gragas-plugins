@@ -76,6 +76,17 @@ func listed(text string) string {
 	return ""
 }
 
+// written is a config's text with its comments blanked, byte for byte, so that no key and no bracket is read out of one
+// or hidden by one.
+func written(f wire.Config) string {
+	return noise.ReplaceAllStringFunc(f.Data.Text(), func(s string) string {
+		if s[0] == '/' {
+			return strings.Repeat(" ", len(s))
+		}
+		return s
+	})
+}
+
 // folder is the folder a pattern names: its text before the first glob sign, or "" for the root and for one that names
 // none. A leading **/ is passed over.
 func folder(pattern string) string {
@@ -106,7 +117,7 @@ func patterns(config []wire.Config) []string {
 		if f.Data == nil {
 			continue
 		}
-		text := f.Data.Text()
+		text := written(f)
 		for _, at := range scopeAt.FindAllStringIndex(text, -1) {
 			for _, m := range quoted.FindAllStringSubmatch(listed(text[at[1]:]), -1) {
 				out = append(out, m[1]+m[2]+m[3])
@@ -147,7 +158,7 @@ func underFiles(config []wire.Config) map[string]bool {
 		if f.Data == nil {
 			continue
 		}
-		text := f.Data.Text()
+		text := written(f)
 		for _, at := range scopeAt.FindAllStringIndex(text, -1) {
 			if !strings.HasPrefix(text[at[0]:], "files") {
 				continue
@@ -176,7 +187,7 @@ func unseen(config []wire.Config) []string {
 		if f.Data == nil {
 			continue
 		}
-		text := f.Data.Text()
+		text := written(f)
 		if basePath.MatchString(text) {
 			out = append(out, "basePath")
 		}
@@ -187,15 +198,24 @@ func unseen(config []wire.Config) []string {
 			}
 			value := text[at[1]:]
 			list := listed(value)
-			if list != "" && strings.Trim(noise.ReplaceAllString(list, ""), "[], \t\r\n") == "" {
+			// A list or a text is taken whole only where nothing but a comma or a closing bracket follows it.
+			after := strings.TrimLeft(value[len(list):], " \t\r\n")
+			whole := after == "" || strings.ContainsRune(",})]", rune(after[0]))
+			if list != "" && whole && strings.Trim(noise.ReplaceAllString(list, ""), "[], \t\r\n") == "" {
 				continue
 			}
-			if !strings.HasPrefix(value, "[") || list == "" {
+			if list != "" && !whole {
+				rest := value[len(list):]
+				if i := strings.IndexAny(rest, ",}\n"); i >= 0 {
+					rest = rest[:i]
+				}
+				list += rest
+			} else if !strings.HasPrefix(value, "[") || list == "" {
 				list = value[:len(value)-len(strings.TrimLeftFunc(value, func(r rune) bool { return !strings.ContainsRune(",})\n", r) }))]
 			}
 			out = append(out, name+": "+strings.TrimSpace(list))
 		}
-		for _, m := range shorthand.FindAllStringSubmatch(text, -1) {
+		for _, m := range shorthand.FindAllStringSubmatch(masked(text), -1) {
 			out = append(out, m[1]+": "+m[1])
 		}
 	}

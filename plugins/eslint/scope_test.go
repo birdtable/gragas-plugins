@@ -239,6 +239,14 @@ func TestTheReadNamesWhatAProjectWritesUnderThePresetsPatterns(t *testing.T) {
 		{"a rule off under story", `{files: [` + story + `], rules: {"no-var": "off"}}`, story},
 		{"a storybook rule off under story alone", `{files: [` + story + `], rules: {"storybook/await-interactions": "off"}}`, story},
 		{"a rule off under stories", `{files: [` + stories + `], rules: {"no-var": "off"}}`, stories},
+		{"a storybook rule off under stories in a folder", `{files: ["src/**/*.stories.ts"], rules: {"storybook/await-interactions": "off"}}`, `"src/**/*.stories.ts"`},
+		{"a storybook rule off under a stories pattern no probe takes", `{files: ["**/*.stories.@(tsx|jsx)"], rules: {"storybook/await-interactions": "off"}}`, `"**/*.stories.@(tsx|jsx)"`},
+		{"a storybook rule off under a nested list", `{files: [["legacy/**", ` + stories + `]], rules: {"storybook/await-interactions": "off"}}`, stories},
+		{"a storybook rule off under a main file no probe takes", `{files: [".storybook/main.@(cjs|ts)"], rules: {"storybook/no-uninstalled-addons": "off"}}`, `".storybook/main.@(cjs|ts)"`},
+		{"a list changed after it is written", `{files: ["src/**"].concat(more), rules: {}}`, `"files: [\"src/**\"].concat(more)"`},
+		{"a comment before a shorthand", `{ /* old */ files, rules: {} }`, `"files: files"`},
+		{"extends under jsx", `{files: [` + jsx + `], extends: [relaxed]}`, jsx},
+		{"a quoted extends under jsx", `{files: [` + jsx + `], "extends": [relaxed]}`, jsx},
 	} {
 		config := strings.Replace(own, "\n];\n", ",\n  "+c.added+"\n];\n", 1)
 		if c.added == "" {

@@ -1,14 +1,14 @@
 {
   "tool": "eslint",
-  "version": "10.16.0",
+  "version": "10.13.0",
   "calls": [
     {
       "op": "entries",
       "config": [
-        "scoped.config.mjs"
+        "entries-12.config.mjs"
       ],
       "fixtures": [],
-      "case": 53
+      "case": 54
     }
   ]
 }
