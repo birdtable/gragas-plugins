@@ -4,7 +4,8 @@ The zizmor plugin of plugin contract 3, for zizmor 1.32.0. One entry for each of
 value lists the ignores the config holds for it, and the audit's own `config` where the config sets one. The run is
 offline and fails on a file it cannot parse, so that such a file never reads as clean. It reports what zizmor's default
 persona reports, and of the stricter `pedantic` persona the findings of `excessive-permissions` alone: zizmor ranks a
-wide permissions block of a workflow with one job, or of one only called, below its default persona.
+wide permissions block, or a missing one, of a workflow with one job, or of one only called, below its default persona.
+A workflow with no permissions block can so have two findings, one at its first line and one at its job.
 
 An audit that cannot report in that run has its entry off: `impostor-commit`, `known-vulnerable-actions`,
 `ref-confusion` and `stale-action-refs` need the network, and `anonymous-definition`, `concurrency-limits`,
