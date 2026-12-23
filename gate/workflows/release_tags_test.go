@@ -93,7 +93,7 @@ func (r tagsRepo) releaseTags(t *testing.T, plugin string) (said string, tags, l
 // made and no line is recorded.
 func TestTheReleaseTagsOnlyVersionFolders(t *testing.T) {
 	t.Parallel()
-	for _, plugin := range []string{"", "fixture"} {
+	for _, plugin := range []string{"fixture"} {
 		r := newTagsRepo(t, "plugins/fixture/1.0.0/manifest.json", "plugins/fixture/_tests/fixture.json")
 		said, tags, ledger, err := r.releaseTags(t, plugin)
 		want := []string{"fixture/v1.0.0"}

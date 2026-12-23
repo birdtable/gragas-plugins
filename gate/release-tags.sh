@@ -2,15 +2,15 @@
 # The release's tags, made for birdtable/ci's tag-push.yml (task release-tags), run from the root of a clone
 # at the commit the release is of, with origin readable and no write token:
 #
-#   sh gate/release-tags.sh [<name>]
+#   sh gate/release-tags.sh <name>
 #
 # The bundles to release are those a person has landed on main and the ledger has no line for: every
 # plugins/<name>/<version>/ folder whose tag <name>/v<version> is neither a line of RELEASES nor a tag origin
 # holds (one pushed whose line has not landed yet is not released again). A folder that holds no manifest.json
 # and whose name does not begin with a digit is no version (a plugin's test packages, as eslint's _pnpm) and is
-# passed by; a version folder without its manifest still reaches the plan, which is red. With a <name> (the
-# PLUGIN of the release, empty for all) only that plugin's folders are looked at, for a re-run after a run made
-# some tags and not others. For each, in order, gate/release.sh
+# passed by; a version folder without its manifest still reaches the plan, which is red. Only the folders of the
+# plugin <name> (the PLUGIN of the release) are looked at: an empty <name>, or none, is refused. A re-run after a run made
+# some tags and not others names that plugin again. For each, in order, gate/release.sh
 # plan builds the bundle twice and prints its digest line; one red plan stops the run before any tag is made.
 # Then each tag is made, annotated, on HEAD with the message release.sh wants ("<name> v<version>", then the
 # digest line), and its ledger line, <tag> <tag object> <commit> sha256:<digest>, is appended to RELEASES,
@@ -22,10 +22,10 @@ set -eu
 GIT_NO_REPLACE_OBJECTS=1
 export GIT_NO_REPLACE_OBJECTS
 red() { echo "release-tags: $*" >&2; exit 1; }
-[ $# -le 1 ] || red "usage: sh gate/release-tags.sh [<name>]"
+[ $# -le 1 ] || red "usage: sh gate/release-tags.sh <name>"
 only="${1:-}"
 case "$only" in
-  "") ;;
+  "") red "no plugin named: a release is of one plugin, by its folder name under plugins/" ;;
   *[!a-z0-9-]*|-*) red "the plugin '$only' is not a plugin's folder name" ;;
   *) [ -d "plugins/$only" ] || red "there is no plugins/$only folder" ;;
 esac
@@ -36,7 +36,7 @@ for dir in plugins/*/*/; do
   [ -d "$dir" ] || continue
   dir="${dir%/}"
   version="${dir##*/}"; name="${dir#plugins/}"; name="${name%/*}"
-  [ -z "$only" ] || [ "$name" = "$only" ] || continue
+  [ "$name" = "$only" ] || continue
   case "$version" in
     [0-9]*) ;;
     *) [ -f "$dir/manifest.json" ] || continue ;;
@@ -51,7 +51,7 @@ for dir in plugins/*/*/; do
   [ -n "$line" ] || red "the plan of $tag printed no bundle line"
   printf '%s %s\n' "$tag" "$line" >> "$plans"
 done
-[ -s "$plans" ] || red "no bundle to release: every plugins/<name>/<version>/ folder has a RELEASES line or a tag on origin"
+[ -s "$plans" ] || red "no bundle to release: every plugins/$only/<version>/ folder has a RELEASES line or a tag on origin"
 
 commit="$(git rev-parse --verify 'HEAD^{commit}')"
 git config user.name "github-actions[bot]"
