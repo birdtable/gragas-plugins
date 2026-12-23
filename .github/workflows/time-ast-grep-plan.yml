@@ -53,6 +53,8 @@ jobs:
           jq -c '.op = "findings" | del(.body.for, .body.round, .body.target) | .body.have = [{kind: "run", round: 0,
             exit: 0, cut: false, files: [], stdout: {text: "[]"}, stderr: {text: ""}}]' \
             "$RUNNER_TEMP/plan.json" > "$RUNNER_TEMP/findings.json"
+          # The plan call a check makes: the same file, for "config", with no fixtures.
+          jq -c '.body.for = "config" | del(.body.fixtures)' "$RUNNER_TEMP/plan.json" > "$RUNNER_TEMP/plan-config.json"
       - name: Time each call
         run: |
           set -euo pipefail
@@ -95,7 +97,7 @@ jobs:
           		start := time.Now()
           		module := must(rt.CompileModule(ctx, must(os.ReadFile(dir+"/"+side+".wasm"))))
           		fmt.Printf("%s compile %.2fs\n", side, time.Since(start).Seconds())
-          		for _, op := range []string{"plan", "findings"} {
+          		for _, op := range []string{"plan", "plan-config", "findings"} {
           			request := must(os.ReadFile(dir + "/" + op + ".json"))
           			for n := 1; n <= 3; n++ {
           				var out bytes.Buffer
