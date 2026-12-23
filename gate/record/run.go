@@ -63,7 +63,8 @@ func install(root, bin string, p plan) (string, error) {
 			return "", err
 		}
 		// -mod=readonly holds the sum file as the digest: a module off it is refused, never rewritten.
-		_, err := run(build, []string{"GOWORK=off", "GOFLAGS=-mod=readonly"}, "go", "build", "-modfile="+mod, "-o", program, p.Pin.Package)
+		args := append([]string{"build", "-modfile=" + mod}, p.Flags...)
+		_, err := run(build, []string{"GOWORK=off", "GOFLAGS=-mod=readonly"}, "go", append(args, "-o", program, p.Pin.Package)...)
 		return program, err
 	}
 	hatch, err := pinOf(root, "HATCH_PIN")

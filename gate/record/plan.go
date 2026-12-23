@@ -47,6 +47,7 @@ type plan struct {
 	Calls   calls
 	Inputs  []string // the files below testdata/record/, with slashes
 	Pin     pin
+	Flags   []string // of the build from tools/<tool>.mod
 }
 
 var (
@@ -117,6 +118,15 @@ func readPlan(root, plugin string) (plan, error) {
 	}
 	if p.Pin, err = readPin(root, p.Calls.Tool, p.Calls.Version, locked); err != nil {
 		return p, err
+	}
+	if p.Pin.Package != "" {
+		manifest, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(p.Bundle), "manifest.json"))
+		if err != nil {
+			return p, err
+		}
+		if p.Flags, err = buildFlags(manifest, p.Pin.Package, p.Calls.Version); err != nil {
+			return p, err
+		}
 	}
 	// A plugin's tool_test.go runs the real tool, which the job places from its row before the tests.
 	if !p.Pin.Row {
