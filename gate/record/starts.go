@@ -1,7 +1,8 @@
 // The second mode: does gragas itself start each plugin's real tool through its manifest? One plugin at a
-// time: the rule book at gate/load.sh's book_sha with that plugin alone added and approved, the pinned tool in
-// its node_modules, and `gragas prove` of one of the book's own rules over that rule's pair of files. It
-// proves with no tool-paths line in the settings first and then with one, and says which form passed.
+// time: the rule book at startBook with that plugin alone added and approved, the pinned tool in a folder
+// outside the book named by a tool-paths line, `gragas validate`, and `gragas prove` of one of the book's own
+// rules over that rule's pair of files. The control is the same call without the line. script_at is read for no
+// start by this gragas, so nothing here holds it.
 package main
 
 import (
@@ -23,6 +24,8 @@ import (
 const (
 	startVersion = "v0.4.0"
 	startCommit  = "dea0150da4cc75d5baeb9eb98094e04eca9df550"
+	// startBook is the rule book's commit, this check's own: gate/load.sh's is older.
+	startBook = "63cf2713214d7684fcfdd92de9598fd4c0608c88"
 )
 
 // sample is the rule one plugin is proven on: a rule of the book whose pair's finding carries the binding's
@@ -93,25 +96,56 @@ func (o outcome) String() string {
 	return strings.Join(lines, "; ")
 }
 
-// words are what gragas says where a package holds nothing that the manifest points at.
-const words = "at its script_at"
+// words are what gragas says of a program below the project, where no line names one outside it.
+const words = "a pinned find takes no program below the project"
 
-// controlRed is nil only where the spoilt run is red for its script_at. gragas's words say so. A tool that is
-// not found usually leaves no cell; where one stands, it carries no words, only one of a few reasons, so with
-// no tool-paths line a tool that is missing says it too: the same run passed with that one thing as it was.
-// With the line the words alone count.
-func controlRed(line bool, o outcome, err error) error {
+// controlRed is nil only where the run without the line is red for that: gragas's words say so, and no cell
+// of the rule shows anything but a tool that is missing.
+func controlRed(o outcome, err error) error {
 	if err == nil {
-		return errors.New("a script_at that names nothing was proven too")
+		return errors.New("the tool was proven with no tool-paths line too")
 	}
-	if strings.Contains(o.said, words) {
-		return nil
+	if !strings.Contains(o.said, words) {
+		return fmt.Errorf("red for another reason: %w", err)
 	}
-	missing := func(c cell) bool { return c.Result == "not run" && c.Reason == "tool missing" }
-	if !line && len(o.cells) != 0 && !slices.ContainsFunc(o.cells, func(c cell) bool { return !missing(c) }) {
-		return nil
+	for _, c := range o.cells {
+		if c.Result != "not run" || c.Reason != "tool missing" {
+			return fmt.Errorf("red for another reason beside it: %s", c)
+		}
 	}
-	return fmt.Errorf("red for another reason: %w", err)
+	return nil
+}
+
+// reported is nil when the JSON report in said holds a passed cell of the rule under the entry: the bad file
+// of the rule's pair was found under that key, and the good one was clean.
+func reported(said, tool string, s sample) error {
+	want := tool + " source: " + s.entry
+	var found func(v any) bool
+	found = func(v any) bool {
+		switch v := v.(type) {
+		case map[string]any:
+			if v["rule"] == s.rule && v["entry"] == want && v["result"] == "pass" {
+				return true
+			}
+			for _, x := range v {
+				if found(x) {
+					return true
+				}
+			}
+		case []any:
+			return slices.ContainsFunc(v, found)
+		}
+		return false
+	}
+	at := strings.Index(said, "{\n")
+	var doc any
+	if at < 0 || json.NewDecoder(strings.NewReader(said[at:])).Decode(&doc) != nil {
+		return errors.New("prove printed no JSON report")
+	}
+	if !found(doc) {
+		return fmt.Errorf("the report holds no passed cell of %s under %q", s.rule, want)
+	}
+	return nil
 }
 
 // newestBundle is plugins/<plugin>/<the highest version>.
@@ -186,22 +220,12 @@ func keptInPATH(dir string) error {
 	}
 }
 
-var bookLine = regexp.MustCompile(`(?m)^book_sha=([0-9a-f]{40})$`)
-
-// fetchBook makes dir the rule book at gate/load.sh's book_sha, holding no plugin, with the rule active, so
+// fetchBook makes dir the rule book at startBook, holding no plugin, with the rule active, so
 // that gragas writes its binding into the tool's config.
-func fetchBook(root, dir, rule string) error {
-	load, err := os.ReadFile(filepath.Join(root, "gate", "load.sh"))
-	if err != nil {
-		return err
-	}
-	sha := bookLine.FindSubmatch(load)
-	if sha == nil {
-		return errors.New("gate/load.sh states no book_sha")
-	}
+func fetchBook(dir, rule string) error {
 	for _, args := range [][]string{
 		{"init", "-q"},
-		{"fetch", "-q", "--depth", "1", "https://github.com/birdtable/rulebook", string(sha[1])},
+		{"fetch", "-q", "--depth", "1", "https://github.com/birdtable/rulebook", startBook},
 		{"checkout", "-q", "--detach", "FETCH_HEAD"},
 	} {
 		if _, err := run(dir, nil, "git", args...); err != nil {
@@ -225,9 +249,8 @@ func fetchBook(root, dir, rule string) error {
 	return os.WriteFile(rules, []byte(strings.Join(lines, "\n")), 0o600)
 }
 
-// start is one plugin's run, in one form. line, when true, names the tool's script in a tool-paths line.
-// spoil, when true, makes the manifest's script_at name nothing: the run must then not be proven.
-func start(root, gragas, plugin string, line, spoil bool) (o outcome, _ error) {
+// start is one plugin's run. line, when true, names the tool's script outside the book in a tool-paths line.
+func start(root, gragas, plugin string, line bool) (o outcome, _ error) {
 	s, ok := samples[plugin]
 	if !ok {
 		return o, fmt.Errorf("no rule of %s is held here", plugin)
@@ -271,40 +294,21 @@ func start(root, gragas, plugin string, line, spoil bool) (o outcome, _ error) {
 	if err := json.Unmarshal(raw, &manifest); err != nil {
 		return o, err
 	}
-	if err := fetchBook(root, book, s.rule); err != nil {
+	if err := fetchBook(book, s.rule); err != nil {
 		return o, err
 	}
-	// The package stands in the book, where script_at is read, and once more outside it: gragas starts no
-	// program below the project from a tool-paths line.
+	// The package stands in the book, as a project holds it, and once more outside it: gragas starts no program
+	// below the project, so only that one can be named.
 	for _, dir := range []string{book, pinned} {
 		if err := npmInstall(root, dir, calls.Tool); err != nil {
 			return o, err
 		}
 	}
-	// Read only for the line: with none, gragas alone finds the script or misses it.
 	var script string
 	if line {
 		if script, err = scriptOf(pinned, manifest); err != nil {
 			return o, err
 		}
-	}
-	if spoil {
-		// gragas adds a bundle from a folder <name>/<version>.
-		to := filepath.Join(tmp, "spoilt", plugin, filepath.Base(bundle))
-		if err := os.CopyFS(to, os.DirFS(bundle)); err != nil {
-			return o, err
-		}
-		programs, _ := manifest["programs"].([]any)
-		first, _ := programs[0].(map[string]any)
-		at, _ := first["script_at"].(string)
-		first["script_at"] = at + ".js"
-		if raw, err = json.MarshalIndent(manifest, "", "  "); err != nil {
-			return o, err
-		}
-		if err := os.WriteFile(filepath.Join(to, "manifest.json"), raw, 0o600); err != nil {
-			return o, err
-		}
-		bundle = to
 	}
 	node, err := ownNode(bin)
 	if err != nil {
@@ -344,6 +348,11 @@ func start(root, gragas, plugin string, line, spoil bool) (o outcome, _ error) {
 		o.said = out
 		return o, fmt.Errorf("plugin approve refused: %w: %s", err, out)
 	}
+	// A fault of the book is red by its own words; run prints them whole.
+	if out, err := run(book, env, gragas, "validate"); err != nil {
+		o.said = out
+		return o, fmt.Errorf("gragas validate: %w", err)
+	}
 	// A grid the book may hold already is not this run's.
 	grid := filepath.Join(book, "rulebook", "proof", "grid.json")
 	if err := os.Remove(grid); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -351,10 +360,6 @@ func start(root, gragas, plugin string, line, spoil bool) (o outcome, _ error) {
 	}
 	// The exit code is not read: the grid's cells are. run prints the whole report.
 	o.said, _ = run(book, env, gragas, "prove", s.rule, "--level", "isolated", "--apply", "--json")
-	if spoil {
-		listed, _ := run(book, env, gragas, "tools")
-		o.said += "\n" + listed
-	}
 	written, err := os.ReadFile(grid)
 	if err != nil {
 		err = fmt.Errorf("prove wrote no grid: %w", err)
@@ -362,15 +367,14 @@ func start(root, gragas, plugin string, line, spoil bool) (o outcome, _ error) {
 		err = fmt.Errorf("prove: %w", err)
 	}
 	// Why a tool was not found stands in a note that only the plain report has. A dry run has it too.
-	if spoil || err != nil {
+	if err != nil {
 		plain, _ := run(book, env, gragas, "prove", s.rule, "--level", "isolated")
 		o.said += "\n" + plain
 	}
 	return o, err
 }
 
-// starts runs every named plugin in both forms, whatever another's result, and then the other side once, in
-// a form that passed. It approves, so it first refuses anywhere but on a GitHub-hosted runner.
+// starts runs every named plugin with the line and then without it, whatever another's result. It approves, so it first refuses anywhere but on a GitHub-hosted runner.
 func starts(dir string, plugins []string) error {
 	if err := hosted(); err != nil {
 		return err
@@ -394,50 +398,28 @@ func starts(dir string, plugins []string) error {
 		return err
 	}
 	var lines []string
-	var failed, controlled bool
+	var failed bool
 	for _, plugin := range plugins {
-		var passed []bool
-		var reds []string
-		for _, line := range []bool{false, true} {
-			form := "with no tool-paths line"
-			if line {
-				form = "with a tool-paths line"
-			}
-			cells, err := start(root, gragas, plugin, line, false)
-			if err != nil {
-				reds = append(reds, fmt.Sprintf("%s: %v", form, err))
-				lines = append(lines, fmt.Sprintf("-- %s %s: red: %v", plugin, form, err))
-				continue
-			}
-			passed = append(passed, line)
-			lines = append(lines, fmt.Sprintf("-- %s %s: %s", plugin, form, cells))
+		s := samples[plugin]
+		o, err := start(root, gragas, plugin, true)
+		if err == nil {
+			err = reported(o.said, plugin, s)
 		}
-		switch {
-		case len(passed) == 0:
+		if err != nil {
 			failed = true
-			lines = append(lines, fmt.Sprintf("RED %s: %s", plugin, strings.Join(reds, " | ")))
-			continue
-		case passed[0]:
-			lines = append(lines, "OK "+plugin+" "+samples[plugin].entry+": started by the settings line; script_at read at approve")
-		default:
-			lines = append(lines, "OK "+plugin+" "+samples[plugin].entry+": gragas started the tool by its manifest, with no tool-paths line")
+			lines = append(lines, fmt.Sprintf("RED %s: %v", plugin, err))
+		} else {
+			lines = append(lines, fmt.Sprintf("-- %s: %s", plugin, o), "OK "+plugin+" "+s.entry+": started by a tool-paths line; script_at isn't read")
 		}
-		if controlled {
-			continue
-		}
-		controlled = true
-		spoilt, err := start(root, gragas, plugin, passed[0], true)
-		if bad := controlRed(passed[0], spoilt, err); bad != nil {
+		o, err = start(root, gragas, plugin, false)
+		if bad := controlRed(o, err); bad != nil {
 			failed = true
 			lines = append(lines, fmt.Sprintf("RED control %s: %v", plugin, bad))
 		} else {
-			lines = append(lines, fmt.Sprintf("OK control %s: a script_at that names nothing is red (%q in gragas's words: %v): %v", plugin, words, strings.Contains(spoilt.said, words), err))
+			lines = append(lines, fmt.Sprintf("OK control %s: without the line, %q", plugin, words))
 		}
 	}
 	fmt.Println(strings.Join(lines, "\n"))
-	if !controlled {
-		return errors.New("no plugin was proven, so the control did not run")
-	}
 	if failed {
 		return errors.New("a plugin is not proven")
 	}

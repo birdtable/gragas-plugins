@@ -25,29 +25,46 @@ func TestOnlyACellThatPassedIsProven(t *testing.T) {
 	}
 }
 
-func TestTheControlIsRedForScriptAtAlone(t *testing.T) {
+func TestTheControlIsRedForTheMissingLineAlone(t *testing.T) {
 	t.Parallel()
 	red := errors.New("prove: not proven")
 	gone := []cell{{Result: "not run", Reason: "tool missing"}}
-	words := outcome{said: "the package holds nothing at its script_at"}
+	said := "tried grant x (it is there, and a pinned find takes no program below the project: name one outside it)"
 	for name, c := range map[string]struct {
-		line bool
 		o    outcome
 		err  error
 		want bool
 	}{
-		"the words, no line":                 {false, words, red, true},
-		"the words, the line":                {true, words, red, true},
-		"a missing tool":                     {false, outcome{cells: gone}, red, true},
-		"missing under a line":               {true, outcome{cells: gone}, red, false},
-		"another reason":                     {false, outcome{cells: []cell{{Result: "not run", Reason: "sandbox missing"}}}, red, false},
-		"one cell failed":                    {false, outcome{cells: append([]cell{{Result: "fail"}}, gone...)}, red, false},
-		"a screen that only shows script_at": {false, outcome{said: "  script_at /bin/x"}, errors.New("plugin approve showed no digest to approve: script_at /bin/x"), false},
-		"a failed install":                   {false, outcome{}, errors.New("npm ci: exit status 1"), false},
-		"proven":                             {false, words, nil, false},
+		"the words":        {outcome{said: said}, red, true},
+		"the words, cells": {outcome{said: said, cells: gone}, red, true},
+		"a missing tool":   {outcome{cells: gone}, red, false},
+		"one cell failed":  {outcome{said: said, cells: append([]cell{{Result: "fail"}}, gone...)}, red, false},
+		"a failed install": {outcome{}, errors.New("npm ci: exit status 1"), false},
+		"proven":           {outcome{said: said}, nil, false},
 	} {
-		if got := controlRed(c.line, c.o, c.err); (got == nil) != c.want {
+		if got := controlRed(c.o, c.err); (got == nil) != c.want {
 			t.Errorf("%s: %v, want OK %v", name, got, c.want)
+		}
+	}
+}
+
+func TestTheReportHoldsThePassUnderTheEntry(t *testing.T) {
+	t.Parallel()
+	cellOf := func(rule, entry, result string) string {
+		return "record: gragas prove\n{\n \"data\": {\"cells\": [{\"rule\": \"" + rule + "\", \"entry\": \"" + entry + "\", \"result\": \"" + result + "\"}]}\n}\nafter"
+	}
+	for name, c := range map[string]struct {
+		said string
+		want bool
+	}{
+		"passed":        {cellOf("a.b.1", "t source: e", "pass"), true},
+		"failed":        {cellOf("a.b.1", "t source: e", "fail"), false},
+		"another entry": {cellOf("a.b.1", "t source: f", "pass"), false},
+		"another rule":  {cellOf("a.b.2", "t source: e", "pass"), false},
+		"no report":     {"not ready", false},
+	} {
+		if err := reported(c.said, "t", sample{rule: "a.b.1", entry: "e"}); (err == nil) != c.want {
+			t.Errorf("%s: %v, want held %v", name, err, c.want)
 		}
 	}
 }
