@@ -54,8 +54,9 @@ config.
 ## The cases
 
 The planted cases use rules the cases' own config defines, so no tracked file holds a secret's shape, and no path
-holds the name the secret scan exempts. The recording is the config round of gitleaks 8.30.1, run with the plan's
-argv over the null device, in the layout `gragas plugin record` writes.
+holds the name the secret scan exempts. The recordings are of gitleaks 8.30.1, in the layout `gragas plugin record`
+writes: the config round of `entries`, run with the plan's argv over the null device, and the rounds of four findings
+calls.
 
 ## What works today
 
