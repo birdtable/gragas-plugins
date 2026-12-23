@@ -1,0 +1,5 @@
+rules:
+  info-title:
+    severity: error
+    given: $.info
+    then: {field: title, function: truthy}

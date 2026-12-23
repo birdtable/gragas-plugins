@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -16,13 +17,16 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "3.0.0"
+const bundle = "4.0.0"
 
 var update = flag.Bool("update", false, "write the testdata/cases and default-rules.txt that this package makes; a person reads the diff")
 
 // own is a config of the project's own rules, with no default ones: planted is reported, helper never is. Its regex is
 // of no secret's shape, so the case files carry nothing the repository's own scan reads as one.
 const own = `title = "own rules"
+
+[extend]
+useDefault = true
 
 [[rules]]
 id = "planted"
@@ -134,7 +138,53 @@ func cases() []kase {
 		{"37-entries", "entries", wire.EntriesRequest{Gathered: gathered([]wire.Config{conf(".gitleaks.toml", "[extend]\npath = \"base.toml\"\n"), conf("base.toml", "[extend]\nuseDefault = true\ndisabledRules = [\"generic-api-key\"]\n\n[[rules]]\nid = \"base-rule\"\nregex = '''BASE_[0-9]{6}'''\n")}, ran(0, "[]\n", "", false)), Target: "source"}},
 		{"38-preset", "preset", wire.PresetRequest{ToolVersion: "8.30.1", Mark: "one\n[extend]\npath = \"/etc/x\"", Inputs: []wire.File{}, Entries: []wire.PresetEntry{}}},
 		{"29-findings", "findings", wire.FindingsRequest{Gathered: gathered(cfg, ran(0, "null\n", "", false)), Fixtures: fx}},
+		// An allowlist in any form, a rule under a default rule's id, a key the plugin does not serve and a config without the
+		// default rules are each refused, in the config and in the file it extends.
+		{"39-plan", "plan", pl(wire.ForConfig, one("[extend]\nuseDefault = true\n\n[allowlist]\npaths = ['''x''']\n"))},
+		{"40-plan", "plan", pl(wire.ForConfig, one("[extend]\nuseDefault = true\n\n[[allowlists]]\ntargetRules = [\"generic-api-key\"]\npaths = ['''x''']\n"))},
+		{"41-plan", "plan", pl(wire.ForConfig, one("[extend]\nuseDefault = true\n\n[[rules]]\nid = \"mine\"\nregex = '''x'''\n[[rules.allowlists]]\npaths = ['''x''']\n"))},
+		{"42-plan", "plan", pl(wire.ForConfig, one("[extend]\nuseDefault = true\n\n[[rules]]\nid = \"generic-api-key\"\nentropy = 8.0\n"))},
+		{"43-plan", "plan", pl(wire.ForConfig, one("[extend]\nuseDefault = true\n\n[[rules]]\nid = \"mine\"\nregex = '''x'''\nenabled = false\n"))},
+		{"44-plan", "plan", pl(wire.ForConfig, one("[[rules]]\nid = \"mine\"\nregex = '''x'''\n"))},
+		{"45-plan", "plan", pl(wire.ForConfig, gathered([]wire.Config{conf(".gitleaks.toml", extendsBase), conf("base.toml", own+"\n[allowlist]\npaths = ['''x''']\n")}))},
+		// A leak is waived only by the comment with an id on the line it starts on: not bare, not with no id, not from the line
+		// above. Both leaks on the waived line are dropped. A leak in a file the run did not hand back stands.
+		{"46-findings", "findings", wire.FindingsRequest{Gathered: gathered(cfg, ran(0, leaks("src/a.txt", 1, 2, 3, 3, 5), "", false), second(wire.File{Path: "src/a.txt", Data: wire.Bytes{Data: []byte(commented)}})), Fixtures: []string{"src/a.txt"}}},
+		// What gitleaks did not scan is named, after the leaks it did find.
+		{"47-findings", "findings", wire.FindingsRequest{Gathered: gathered(cfg, ran(0, planted, unreadLog, false)), Fixtures: []string{"src/planted.txt", "src/tool", "src/dist.tar.gz", "src/locked.txt", "src/vendor/a.js", "src/empty.txt"}}},
+		// The second round collects the fixtures the report names, and is done with none named.
+		{"48-plan", "plan", wire.PlanRequest{Gathered: gathered(cfg, ran(0, leaks("src/a.txt", 1, 2, 3, 3, 5), "", false)), For: wire.ForRun, Target: "source", Round: 1, Fixtures: []string{"src/a.txt", "src/clean.txt"}}},
+		{"49-plan", "plan", wire.PlanRequest{Gathered: gathered(cfg, ran(0, "[]\n", "", false)), For: wire.ForRun, Target: "source", Round: 1, Fixtures: []string{"src/a.txt", "src/clean.txt"}}},
+		{"50-plan", "plan", wire.PlanRequest{Gathered: gathered([]wire.Config{conf(".gitleaks.toml", extendsBase), conf("base.toml", own)}), For: wire.ForRun, Target: "source", Round: 0, Fixtures: []string{"base.toml"}}},
 	}
+}
+
+// commented holds the waiver comment in each way it can stand: bare on line 1, with no id on line 2, with an id on line
+// 3, and on line 4, above the leak of line 5.
+const commented = "a // gitleaks:allow\nb // gitleaks:allow gragas waiver \nc // gitleaks:allow gragas waiver w-1\n// gitleaks:allow gragas waiver w-2\ne\n"
+
+// leaks is a report of one leak of the planted rule at each line.
+func leaks(file string, lines ...int) string {
+	out := make([]string, len(lines))
+	for i, n := range lines {
+		out[i] = fmt.Sprintf(`{"RuleID": "planted", "Description": "A planted token", "StartLine": %d, "StartColumn": %d, "File": "/scratch/%s"}`, n, i+1, file)
+	}
+	return "[" + strings.Join(out, ",") + "]\n"
+}
+
+// unreadLog is gitleaks's debug log of a run that skipped files. The config it skips is no fixture.
+const unreadLog = "3:35AM DBG skipping file: global allowlist path=/scratch/.gitleaks.toml\n" +
+	"3:35AM DBG skipping empty file path=/scratch/src/empty.txt\n" +
+	"3:35AM DBG skipping binary file mime_type=application/x-executable path=/scratch/src/tool\n" +
+	"3:35AM WRN skipping file: permission denied path=/scratch/src/locked.txt\n" +
+	"3:35AM DBG skipping directory: global allowlist path=/scratch/src/vendor\n" +
+	"3:35AM WRN leaks found: 2\n"
+
+// second is the result of the second round, which hands files back.
+func second(files ...wire.File) wire.Result {
+	r := ran(0, "8.30.1\n", "", false)
+	r.Round, r.Files = 1, files
+	return r
 }
 
 func envelope(t *testing.T, k kase) []byte {
@@ -297,13 +347,12 @@ func TestAFailedRunWithAListIsNotClean(t *testing.T) {
 	}
 }
 
-// TestEntriesOfTheDefaults: with useDefault, every default rule is an entry, on but those disabledRules names; a rule
-// of the config merges into a default one of its id and stays on though disabledRules names it, and skipReport is off.
-// No config at all is the defaults.
+// TestEntriesOfTheDefaults: every default rule is an entry, on but those disabledRules names; a rule of the config's own
+// is on beside them, and skipReport is off. No config at all is the defaults.
 func TestEntriesOfTheDefaults(t *testing.T) {
 	defaults := defaultRules()
 	text := "[Extend]\nUseDefault = true\nDisabledRules = [\"generic-api-key\", \"aws-access-token\", \"no-such-rule\"]\n\n" +
-		"[[rules]]\nid = \"aws-access-token\"\nregex = '''AKIA[0-9A-Z]{16}'''\n\n[[rules]]\nid = \"planted\"\nregex = '''PLANTED_[0-9]{6}'''\n\n" +
+		"[[rules]]\nid = \"planted\"\nregex = '''PLANTED_[0-9]{6}'''\n\n" +
 		"[[rules]]\nid = \"helper\"\nregex = '''x'''\nskipReport = true\n"
 	for name, cfg := range map[string][]wire.Config{"with a config": {conf(".gitleaks.toml", text)}, "with none": nil} {
 		t.Run(name, func(t *testing.T) {
@@ -327,6 +376,7 @@ func TestEntriesOfTheDefaults(t *testing.T) {
 			}
 			if cfg != nil {
 				want["generic-api-key"] = false
+				want["aws-access-token"] = false
 				want["planted"], want["helper"] = true, false
 			}
 			if !reflect.DeepEqual(on, want) {

@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "knip does not read the fixture \"src/page.vue\" by itself, and its report does not say which files it read",
+    "findings": []
+  }
+}

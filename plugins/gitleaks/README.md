@@ -1,26 +1,62 @@
 # gitleaks
 
-The gitleaks plugin is written on the SDK's `plugin` package, for the `source` target. Its
-config is the project's TOML file, read in lower case as gitleaks reads it. The plugin refuses an `[extend]` that
-names a url, a rule with no id, and an ignore file, as config or as fixture. The run's working folder is the scratch
-folder that holds the placed preset (`gitleaks.toml`, which the preset op writes and `--config {file}` hands the tool)
-and the project's config, and the preset op's note says so. A relative `[extend] path` resolves against that folder
-and must name the one other TOML file of the config set, whose rules are read as the config's own (one level: that
-file may not extend another); an absolute path and one that leaves the folder are refused, naming the path. With no config, the plan places
-one that extends the defaults, so the run always names its config. Its entries are keyed by gitleaks's rule id: the
-config's own `[[rules]]` and, with `useDefault`, the default rules of the release, less those in `disabledRules`. The
-list of default ids, `default-rules.txt`, is written by `TestDefaultRules -update` from the `config/gitleaks.toml` that
-gitleaks 8.30.1 compiles in, and the test reds when the file's digest or its rules change; so the bundle takes 8.30.1
-alone, since a patch release may add a default rule. The run is `gitleaks dir --redact` with a JSON report on stdout.
-A finding takes its rule's description as its message, and the plugin never reads the text a rule matched. A
-reported path is compared with the scratch folder with both read in slashes, as gitleaks reports with slashes on
-Windows too. A leak in the config is not a finding; a leak anywhere else that is not a fixture makes the run one that
-did not run, never a clean one. The planted cases use rules the cases' own config defines, so no tracked file holds a
-secret's shape, and no path holds the name the secret scan exempts. Its recording is the config round of gitleaks 8.30.1, run with the plan's argv over
-the null device, in the layout `gragas plugin record` writes.
+The gitleaks plugin is written on the SDK's `plugin` package, for the `source` target. It serves one TOML config,
+read in lower case as gitleaks reads it, and one file it extends.
+
+## The config
+
+The default rules of the release must be in: `useDefault = true` under `[extend]`, in the config or in the file it
+extends. With no config, the plan places one that says so, and the run always names its config.
+
+The keys served are `title`, `description`, `minVersion`, `extend` and `rules`; under `[extend]`, `path`, `url`,
+`useDefault` and `disabledRules`; in a rule, `id`, `description`, `path`, `regex`, `secretGroup`, `entropy`,
+`keywords`, `tags`, `required` and `skipReport`; in a `required` table, `id`, `withinLines` and `withinColumns`.
+Any other key is refused, `allowlist` and `allowlists` among them: to switch a default rule off, name it in
+`disabledRules`, which shows as an entry that is off, as does a rule with `skipReport`. A rule with the id of a
+default rule is refused; a rule of the project's own takes an id of its own. So are an `[extend]` that names a url, a
+rule with no id, and an ignore file, as config or as fixture.
+
+A relative `[extend] path` resolves against the scratch folder, which holds the config and is the run's working
+folder, and must name the other TOML file of the config set. That file is held to the same keys and may not extend
+another. An absolute path and one that leaves the folder are refused.
+
+Entries are keyed by gitleaks's rule id: the default rules of the release less those in `disabledRules`, and the
+config's own `[[rules]]`. The list of default ids, `default-rules.txt`, is written by `TestDefaultRules -update` from
+the `config/gitleaks.toml` that gitleaks 8.30.1 compiles in, and the test reds when the file's digest or its rules
+change; so the bundle takes 8.30.1 alone, since a patch release may add a default rule.
+
+## A run
+
+The run is `gitleaks dir --redact` with a JSON report on stdout. A finding takes its rule's description as its
+message, and the plugin never reads the text a rule matched. Nothing gitleaks writes to stderr is in an answer. A
+leak in the config is not a finding; a leak anywhere else that is not a fixture makes the run one that did not run.
+
+**A file that was not scanned is never clean.** The run is at debug level, where gitleaks says what it skipped. A
+binary file, a path the default allowlist skips (a picture or a PDF is one), a file it may not read and a file it failed on
+each make the run one that did not run, and its why lists the leaks found and then each file with the reason, ten of
+each at most. So does an archive, which gitleaks does not open here: the plugin knows one by its name, as gitleaks
+does. An empty file is clean. Leave such a file out of what is checked.
+
+## Waiving a leak
+
+A leak is waived by `gitleaks:allow gragas waiver <id>`, in a comment on the line the leak starts on. It waives every
+leak that starts on that line. The comment without `gragas waiver` and an id waives nothing, and neither does one on
+the line above.
+
+The plugin reads the line from the file as the run had it: after the scan, a second round runs `gitleaks version` and
+collects the files with leaks, 256 at most. A line it cannot read holds no waiver, so the leak stands; a collected file over 1 MiB, or more than 8 MiB of files in one run, ends the run in an error.
+
+## The preset
 
 The preset refuses an entry with options or with a value: a gitleaks rule's value is its own regex in the project's
 config.
+
+## The cases
+
+The planted cases use rules the cases' own config defines, so no tracked file holds a secret's shape, and no path
+holds the name the secret scan exempts. The recordings are of gitleaks 8.30.1, in the layout `gragas plugin record`
+writes: the config round of `entries`, run with the plan's argv over the null device, and the rounds of four findings
+calls.
 
 ## What works today
 

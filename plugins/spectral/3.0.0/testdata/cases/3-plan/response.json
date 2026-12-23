@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the plugin reads a YAML or JSON ruleset, and .spectral.js is not one",
+    "path": "/config/0/path"
+  }
+}

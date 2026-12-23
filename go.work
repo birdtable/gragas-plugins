@@ -17,11 +17,13 @@ use (
 	./plugins/go-vet
 	./plugins/golangci-lint
 	./plugins/html-validate
+	./plugins/knip
 	./plugins/lychee
 	./plugins/markdownlint
 	./plugins/oasdiff
 	./plugins/osv-scanner
 	./plugins/prettier
+	./plugins/spectral
 	./plugins/squawk
 	./plugins/stylelint
 	./plugins/syncpack

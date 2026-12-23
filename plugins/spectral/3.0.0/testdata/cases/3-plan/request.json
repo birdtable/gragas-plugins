@@ -1,0 +1,21 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "6.17.1",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".spectral.js",
+        "data": {
+          "text": "export default {};\n"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "api-spec",
+    "round": 0
+  }
+}

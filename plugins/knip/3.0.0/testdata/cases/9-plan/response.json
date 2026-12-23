@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "knip reads one config, and this project has 2: knip.json and .knip.json",
+    "path": "/config/1"
+  }
+}

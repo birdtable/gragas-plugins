@@ -1,0 +1,8 @@
+[90m9:40AM[0m DBG using github.com/wasilibs/go-re2 regex engine
+[90m9:40AM[0m DBG using gitleaks config /scratch/planted-word.toml from `--config`
+[90m9:40AM[0m DBG no minVersion specified in config... consider adding minVersion to ensure compatibility. [36mconfig path=[0m/scratch/planted-word.toml
+[90m9:40AM[0m DBG extending config with default config
+9:40AM DBG skipping file: global allowlist path=/scratch/diagram.svg
+9:40AM DBG skipping binary file mime_type=application/zip path=/scratch/blob
+9:40AM INF scanned ~196 bytes (196 bytes) in 2.71ms
+9:40AM WRN leaks found: 2

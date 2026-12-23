@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": ".gitleaks.toml came with no bytes (a file over 1 MiB): the plugin reads a config the engine gives it, and a gitleaks config is not that long",
+    "path": "/config/0/path"
+  }
+}

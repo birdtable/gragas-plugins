@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the default rules are left out: set useDefault = true under [extend], and switch a single rule off with disabledRules",
+    "path": "/config/0/data"
+  }
+}

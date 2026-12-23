@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": ".spectral.yaml: it holds \"functions\", and the plugin serves extends, rules, aliases, description, documentationUrl and parserOptions",
+    "path": "/config/0/data"
+  }
+}

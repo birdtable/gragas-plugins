@@ -1,0 +1,22 @@
+[
+	{
+		"code": "paths-kebab-case",
+		"path": [
+			"paths",
+			"/Users"
+		],
+		"message": "a path is lower case",
+		"severity": 0,
+		"range": {
+			"start": {
+				"line": 10,
+				"character": 9
+			},
+			"end": {
+				"line": 17,
+				"character": 33
+			}
+		},
+		"source": "/scratch/planted.yaml"
+	}
+]

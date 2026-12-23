@@ -20,16 +20,21 @@ type Gitleaks struct{ plugin.Unsupported }
 const program = "gitleaks"
 
 // argv is the run, but for what it scans: the config named by path, no banner, no colour, every match redacted, the
-// report as JSON on stdout, and exit 0 for a scan that found leaks, so that any other exit is gitleaks failing.
+// report as JSON on stdout, and exit 0 for a scan that found leaks, so that any other exit is gitleaks failing. Every
+// line with an allow comment is reported, and the plugin says which are waived (waive.go). The log is at debug level,
+// which is where gitleaks says it skipped a file (unread.go); it is never handed on.
 func argv(s settings, target string) []string {
-	return []string{"dir", "--no-banner", "--no-color", "--redact", "--report-format", "json", "--report-path", "-",
-		"--exit-code", "0", "--log-level", "error", "--config", "{scratch}/" + s.name, target}
+	return []string{"dir", "--no-banner", "--no-color", "--redact", "--ignore-gitleaks-allow", "--report-format", "json",
+		"--report-path", "-", "--exit-code", "0", "--log-level", "debug", "--config", "{scratch}/" + s.name, target}
 }
 
-// Plan is one round, for the config and for a run alike:
+// Plan is one round for the config and two for a run:
 //
 //	config: gitleaks with the config over the null device, so a config the tool will not load is told apart
 //	run:    gitleaks with the config over the scratch folder, which holds the fixtures
+//	        then, for the fixtures the report names, gitleaks's version with those files collected, so that the line each
+//	        finding starts on can be read (waive.go). A file no step hands back waives nothing, and a file over 1 MiB,
+//	        or more than 8 MiB in one run, ends the run in an error.
 func (Gitleaks) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.Target != "source" {
 		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin serves the source target, not %s", req.Target)
@@ -38,8 +43,11 @@ func (Gitleaks) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err != nil {
 		return wire.PlanResponse{}, err
 	}
+	if req.Round == 1 && req.For == wire.ForRun {
+		return linesPlan(req.Gathered, req.Fixtures), nil
+	}
 	if req.Round != 0 {
-		return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round 0", req.Round)
+		return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done before it", req.Round)
 	}
 	run := &wire.Run{Program: program, Level: wire.LevelIsolated}
 	if s.text != "" {
@@ -64,16 +72,47 @@ func (Gitleaks) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		if strings.EqualFold(f, s.name) {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is the config the run names", f)
 		}
+		if s.base != "" && strings.EqualFold(f, s.base) {
+			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is the file the config extends", f)
+		}
 	}
 	run.Argv = argv(s, "{scratch}")
-	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+	return wire.PlanResponse{Steps: []wire.Step{{Run: run}}}, nil
 }
 
-// Entries are the rules the config gives gitleaks: its own [[rules]], and with useDefault the default rules of the
-// tool's release (defaults.go) but those disabledRules names. A rule of the config keeps the id of a default one it
-// merges into, and stays on even when disabledRules names it, as gitleaks reads it. A rule with skipReport is off: it
-// never reports. Every rule that reports is an error, since gitleaks has no levels: a leak fails the scan. The config
-// round's run must have loaded the config, or the entries are unreadable.
+// The most files one run collects, and the most steps one round holds: the contract's.
+const (
+	perRun   = 16
+	maxSteps = 16
+)
+
+// linesPlan is the second round of a run: it collects the fixtures the scan's report names. A scan that did not finish,
+// or found nothing in a fixture, needs no step. Files past what one round collects are left, and their findings stand.
+func linesPlan(g wire.Gathered, fixtures []string) wire.PlanResponse {
+	done := wire.PlanResponse{Final: true, Steps: []wire.Step{}}
+	scan := scanRun(g.Have)
+	if scan == nil {
+		return done
+	}
+	leaks, _ := report(scan, g.Scratch)
+	var files []string
+	for _, l := range leaks {
+		if p, in := inScratch(l.File, g.Scratch); in && slices.Contains(fixtures, p) {
+			files = append(files, p)
+		}
+	}
+	slices.Sort(files)
+	files = slices.Compact(files)
+	for chunk := range slices.Chunk(files[:min(len(files), perRun*maxSteps)], perRun) {
+		done.Steps = append(done.Steps, wire.Step{Run: &wire.Run{Program: program, Argv: []string{"version"}, Collect: chunk, Level: wire.LevelIsolated}})
+	}
+	return done
+}
+
+// Entries are the rules the config gives gitleaks: the default rules of the tool's release (defaults.go) but those
+// disabledRules names, and its own [[rules]]. A rule with skipReport is off: it never reports. Every rule that reports is
+// an error, since gitleaks has no levels: a leak fails the scan. The config round's run must have loaded the config, or the
+// entries are unreadable.
 func (Gitleaks) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if req.Target != "source" {
 		return wire.EntriesResponse{}, plugin.Unsupportedf("this plugin serves the source target, not %s", req.Target)
@@ -90,10 +129,8 @@ func (Gitleaks) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "gitleaks did not load the config: %s", why)
 	}
 	on := map[string]bool{}
-	if s.useDefault {
-		for _, id := range defaultRules() {
-			on[id] = !s.disabled[id]
-		}
+	for _, id := range defaultRules() {
+		on[id] = !s.disabled[id]
 	}
 	for _, r := range s.rules {
 		on[r.id] = !r.skip
@@ -120,7 +157,8 @@ type leak struct {
 }
 
 // Findings reads the run's report: each leak in a fixture is an error keyed by its rule's id, at its line and column,
-// with the rule's description for its message. A leak in the config, which sits in the folder scanned, is not one. A
+// with the rule's description for its message, unless the line it starts on is waived. A run that left a fixture
+// unread did not run, and its why says the leaks it found and then each such file. A leak in the config, which sits in the folder scanned, is not one. A
 // leak anywhere else is not dropped: the run did not scan what the plan placed, so it did not run, and a leak is
 // never read as clean. A run that did not exit 0 with a JSON list on stdout did not run.
 func (Gitleaks) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
@@ -128,7 +166,7 @@ func (Gitleaks) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 	if err != nil {
 		return wire.FindingsResponse{}, err
 	}
-	run := lastRun(req.Have)
+	run := scanRun(req.Have)
 	if run == nil {
 		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
 	}
@@ -145,11 +183,17 @@ func (Gitleaks) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 		case !in || !slices.ContainsFunc(req.Fixtures, func(f string) bool { return p == f || strings.HasPrefix(p, f+"/") }):
 			return wire.FindingsResponse{Ran: false, Why: fmt.Sprintf("gitleaks reported a leak at %s, which is neither a fixture nor the config, so the scan is not of what was placed", scratch.Text(l.File, req.Scratch)), Findings: []wire.Finding{}}, nil
 		}
+		if waived(collected(req.Have), p, l.StartLine) {
+			continue
+		}
 		msg := l.Description
 		if msg == "" {
 			msg = "gitleaks rule " + l.RuleID + " matched"
 		}
 		out = append(out, wire.Finding{Key: l.RuleID, Message: msg, Path: p, Line: max(l.StartLine, 0), Column: max(l.StartColumn, 0), Severity: wire.SeverityError})
+	}
+	if files := unread(run, req.Fixtures, req.Scratch, s.name, s.base); len(files) > 0 {
+		return wire.FindingsResponse{Ran: false, Why: notChecked(out, files), Findings: []wire.Finding{}}, nil
 	}
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
 }
@@ -171,6 +215,25 @@ func inScratch(file, dir string) (string, bool) {
 		return f, false
 	}
 	return rest, true
+}
+
+// scanRun is the run that scanned, the first round's, nil when there is none.
+func scanRun(have []wire.Result) *wire.Result {
+	for i := range have {
+		if have[i].Kind == wire.KindRun && have[i].Round == 0 {
+			return &have[i]
+		}
+	}
+	return nil
+}
+
+// collected is the files the runs handed back.
+func collected(have []wire.Result) []wire.File {
+	var files []wire.File
+	for _, r := range have {
+		files = append(files, r.Files...)
+	}
+	return files
 }
 
 // lastRun is the last run among the results, nil when there is none.
@@ -198,11 +261,8 @@ func report(run *wire.Result, dir string) ([]leak, string) {
 	case exit == 0 && run.Stdout != nil && json.Unmarshal([]byte(run.Stdout.Text()), &leaks) == nil && leaks != nil:
 		return leaks, ""
 	}
-	why := fmt.Sprintf("gitleaks exited %d and printed no report", exit)
-	if line := firstLine(strings.TrimSpace(colour.ReplaceAllString(run.Stderr.Text(), ""))); line != "" {
-		why += ": " + scratch.Text(line, dir)
-	}
-	return nil, why
+	// Nothing of stderr: a line of it may quote the config or a file.
+	return nil, fmt.Sprintf("gitleaks exited %d and printed no report", exit)
 }
 
 // colour is a terminal colour code: gitleaks's fatal line carries them even with --no-color.

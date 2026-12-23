@@ -1,0 +1,70 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "knip",
+  "version": "3.0.0",
+  "tool": "knip",
+  "tool_versions": ">=6.44.1 <7.0.0",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "plan",
+    "entries",
+    "findings",
+    "preset",
+    "merge"
+  ],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": true,
+  "preset": {
+    "path": "knip.json",
+    "inputs": [],
+    "mark": false
+  },
+  "merge": {
+    "project": "project.json",
+    "file": "knip.json"
+  },
+  "place": [
+    "knip.json"
+  ],
+  "setting": {
+    "file": "knip.json",
+    "argv": [
+      "--config",
+      "{file}"
+    ]
+  },
+  "wiring": {
+    "install": [
+      "npm",
+      "install",
+      "--save-dev",
+      "--save-exact",
+      "knip@6.56.0"
+    ]
+  },
+  "resolve_from": "node_modules",
+  "locate": {
+    "manifest": "package.json",
+    "name": "/name",
+    "version": "/version"
+  },
+  "programs": [
+    {
+      "id": "knip",
+      "versions": ">=6.44.1 <7.0.0",
+      "version_argv": [
+        "--version"
+      ],
+      "manifest": "node_modules/knip/package.json",
+      "script_at": "/bin/knip",
+      "interpreter": "node"
+    }
+  ],
+  "wasm": "sha256:aa4caa1e288c5c354c8f5f16602f8ec72d993d7b52e2e97318078d823ba7049f"
+}

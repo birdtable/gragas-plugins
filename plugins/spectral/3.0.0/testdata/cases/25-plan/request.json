@@ -1,0 +1,21 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "6.17.1",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": "api{v1}.spectral.yaml",
+        "data": {
+          "text": "extends: spectral:oas\nrules:\n  info-contact: off\n  operation-description: error\n  info-license: true\n  paths-kebab-case:\n    message: a path is lower case\n    severity: error\n    given: $.paths[*]~\n    then: {function: pattern, functionOptions: {match: \"^[a-z0-9/{}-]+$\"}}\n"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "api-spec",
+    "round": 0
+  }
+}

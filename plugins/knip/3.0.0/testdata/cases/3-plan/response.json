@@ -1,0 +1,25 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "knip",
+        "argv": [
+          "--config",
+          "{scratch}/knip.json",
+          "--reporter",
+          "json",
+          "--no-progress",
+          "--no-config-hints",
+          "--no-gitignore",
+          "--no-suppressions"
+        ],
+        "collect": [
+          "package.json"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

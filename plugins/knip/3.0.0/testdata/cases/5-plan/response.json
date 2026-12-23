@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "\"knip.config.ts\" is not read: this plugin reads knip's config as JSON, in .knip.json or knip.json",
+    "path": "/config/0"
+  }
+}

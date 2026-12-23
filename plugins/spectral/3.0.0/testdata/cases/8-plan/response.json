@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the fixture \"a(1).yaml\" holds one of *?[]{}()!|, which spectral reads as a pattern",
+    "path": "/body/fixtures/0"
+  }
+}

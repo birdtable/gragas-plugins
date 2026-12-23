@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "package.json has a knip member, which knip merges under the config the run names: move it into knip.json",
+    "path": "/have"
+  }
+}

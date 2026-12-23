@@ -43,6 +43,7 @@ Each manifest answers how its tool is wired in, and `answers_test.go` of each pl
 | tsc | yes | `"extends": "<package>/presets/tsc/tsconfig.json"`; the installed build is read from `package.json` |
 | golangci-lint | no | places `golangci.yml`; the setting is `golangci-lint run --config <the placed file>` |
 | syncpack | no | places `syncpackrc.json`; the setting is `syncpack lint --config <the placed file>` |
+| knip | no | places `knip.json`; the setting is `knip --config <the placed file>` |
 | ast-grep | no | the install line and the suppression comment only (see below) |
 | gitleaks | no | the install line and the suppression comment only (see below) |
 | markdownlint | no | places `shared.markdownlint.jsonc`; the setting is `--config <the placed file>`; a project's config may name it by `extends` |
@@ -51,6 +52,7 @@ Each manifest answers how its tool is wired in, and `answers_test.go` of each pl
 | vale | no | places `shared.vale.ini`; the setting is `--config <the placed file>`; no install command and no suppression comment |
 | agnix | no | places `shared.agnix.toml`; the setting is `--config <the placed file>`; the suppression comment is `agnix-disable-next-line`; no install command |
 | prettier | no | the install line only; a `prettier-ignore` comment is a finding |
+| spectral | no | places `spectral.yaml`; the setting is `--ruleset <the placed file>` |
 | squawk | no | places `squawk.toml`; the setting is `--config <the placed file>` |
 | oasdiff | no | places `oasdiff-severity-levels.txt`; the setting is `--severity-levels <the placed file>` |
 | html-validate | yes | `"extends": ["<the placed .htmlvalidate.mjs>"]` in the html-validate config |

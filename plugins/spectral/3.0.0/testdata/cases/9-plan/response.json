@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "a run needs a document to lint",
+    "path": "/body/fixtures"
+  }
+}
