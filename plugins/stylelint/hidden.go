@@ -17,14 +17,15 @@ import (
 // shownOrHarmless are the top keys of a printed config that an entry states, or that hide no finding of a rule: the
 // report* keys and ignoreDisables only add findings, and a file left unread or an option refused ends a run as not run.
 var shownOrHarmless = []string{
-	"$schema", "_pluginFunctions", "_processorFunctions", "allowEmptyInput", "cache", "cacheLocation", "cacheStrategy",
+	"$schema", "_pluginFunctions", "_processorFunctions", "allowEmptyInput", "cacheLocation", "cacheStrategy",
 	"computeEditInfo", "customSyntax", "defaultSeverity", "extends", "formatter", "ignoreDisables", "ignoreFiles",
 	"maxWarnings", "overrides", "pluginFunctions", "plugins", "quietDeprecationWarnings", "reportDescriptionlessDisables",
 	"reportInvalidScopeDisables", "reportNeedlessDisables", "reportUnscopedDisables", "rules", "validate",
 }
 
 // hiding refuses the first top key of the printed config that hides a finding or changes what the rules read, and
-// stands in no entry. quiet and fix do nothing when false.
+// stands in no entry. quiet, fix and cache do nothing when false; a true cache makes a run write .stylelintcache in
+// its working folder.
 func hiding(printed []byte, at string) error {
 	var doc map[string]json.RawMessage
 	if err := json.Unmarshal(printed, &doc); err != nil {
@@ -33,9 +34,9 @@ func hiding(printed []byte, at string) error {
 	for _, key := range slices.Sorted(maps.Keys(doc)) {
 		switch {
 		case slices.Contains(shownOrHarmless, key):
-		case (key == "quiet" || key == "fix") && string(doc[key]) == "false":
+		case (key == "quiet" || key == "fix" || key == "cache") && string(doc[key]) == "false":
 		default:
-			return plugin.Refusedf(at, "the config sets %s, which changes what Stylelint reports and stands in no entry", key)
+			return plugin.Refusedf(at, "the config sets %s, which changes what Stylelint reports or writes and stands in no entry", key)
 		}
 	}
 	return nil
@@ -89,7 +90,11 @@ func overridden(name, text, at string) error {
 		if !ok {
 			return plugin.Refusedf(at, "one of the overrides of %s is no object", name)
 		}
-		if rules, ok := override["rules"].(map[string]any); ok && len(rules) > 0 {
+		rules, ok := override["rules"].(map[string]any)
+		if !ok && override["rules"] != nil {
+			return plugin.Refusedf(at, "the rules of one of the overrides of %s cannot be read", name)
+		}
+		if len(rules) > 0 {
 			return plugin.Refusedf(at, "an override sets %s for some files, which no entry states", strings.Join(slices.Sorted(maps.Keys(rules)), ", "))
 		}
 		for _, key := range slices.Sorted(maps.Keys(override)) {

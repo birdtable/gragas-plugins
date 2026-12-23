@@ -265,3 +265,18 @@ func TestValueOverLines(t *testing.T) {
 		t.Errorf("belongs to %v", k)
 	}
 }
+
+// TestWritesAndOddRules: a config that makes a run write a cache file, and an override whose rules are no plain
+// mapping, are both refused.
+func TestWritesAndOddRules(t *testing.T) {
+	if err := hiding([]byte(`{"cache":true,"rules":{}}`), "/c"); err == nil || !strings.Contains(err.Error(), "cache") {
+		t.Errorf("cache true: %v", err)
+	}
+	if err := hiding([]byte(`{"cache":false,"cacheLocation":"x","rules":{}}`), "/c"); err != nil {
+		t.Errorf("cache false: %v", err)
+	}
+	odd := "overrides:\n  - files: a\n    rules:\n      color-no-hex: null\n      1: null\n"
+	if err := overridden(".stylelintrc.yaml", odd, "/c"); err == nil {
+		t.Error("rules with a key that is no string pass")
+	}
+}

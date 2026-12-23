@@ -6,8 +6,8 @@ The plugin for [Stylelint](https://stylelint.io) 18, from 18.2.0.
   `warnings[].rule` carries it (`color-no-hex`). A rule set to `null` is an entry that is off.
 - `findings` reads the JSON formatter's report, written with `--output-file`. A file Stylelint ignored, a rule
   option it refused, a parse error and a fixture the report does not name each end the run as not run.
-- A run prints the config first, and ends as not run where it sets `quiet` or `fix` (or another key that hides a
-  finding), or could not be printed.
+- A run prints the config first, and ends as not run where it sets `quiet`, `fix` or `cache` (or another key that
+  hides a finding), or could not be printed.
 - `preset` writes `stylelint.config.mjs`, which a project's config takes with `extends`.
 
 A Stylelint config may be JavaScript, so the manifest says `config_loads_code`.
@@ -41,9 +41,13 @@ own properties, and it names its rule ids.
   JavaScript (`"over" + "rides"`, or a `\u` escape) has no such word in the text either, and a spread written after an
   `overrides` list (`...shared`) replaces that list with the package's, which is not seen.
 - Overrides of a shared config it extends are read as they apply to the `.css` probe alone.
-- `entries` refuses `quiet`, `fix`, `configurationComment`, `languageOptions`, `referenceFiles` and a top key it does not
-  know: each changes what is reported and stands in no entry. `customSyntax` and the `report*` keys pass: the latter only
-  add findings, about disable comments.
+- `entries` refuses `quiet`, `fix`, `cache`, `configurationComment`, `languageOptions`, `referenceFiles` and a top key it
+  does not know: each changes what is reported or written and stands in no entry. A `false` `quiet`, `fix` or `cache`
+  passes, and so do `customSyntax` and the `report*` keys: the latter only add findings, about disable comments.
+- `cache` writes `.stylelintcache` in the run's working folder; `cacheLocation` and `cacheStrategy` pass, being read from
+  the command line alone.
+- `validate` passes: whether Stylelint reads `validate: false` from a config is not settled.
+- A JavaScript config is code: one that answers the print and the run differently is not seen.
 - A fixture whose name holds a brace is refused, and so is the key `__proto__` anywhere in what `preset` writes.
 - A config that imports a file by a relative or absolute path is refused.
 - A rule of a Stylelint plugin (`scope/name`) is not written into the preset.
