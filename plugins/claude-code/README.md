@@ -19,6 +19,13 @@ It needs gragas 0.5.0 or later. Set the rulebook's `min_engine` to 0.5.0 or late
 
 The folder is gragas's own, apart from the project's other rule files.
 
+The index is loaded at every start and the agent reads the rules as instructions, for everybody in the project.
+The text is the rulebook's, so pin a rulebook you trust to instruct your agent.
+
+A rule file with `paths` that is over the tool's size limit, 40,000 characters with a 200K context window and more
+with a larger one, reaches the agent only in its first part
+([size limit](https://code.claude.com/docs/en/memory#claude-ignores-the-end-of-my-subdirectory-claude-md)).
+
 ## The hook
 
 gragas prints the hook and never writes it. Add it to
@@ -42,3 +49,6 @@ can still go over that when one rule is very long or there are very many groups 
 shows a preview and the path of a file that holds the whole text.
 
 `NotebookEdit` is not matched.
+
+To take it away, run `gragas init --no-agents claude-code`, which removes the files gragas wrote. Take the hook out
+of `.claude/settings.json` yourself: gragas never wrote it, so it stays and goes on answering.
