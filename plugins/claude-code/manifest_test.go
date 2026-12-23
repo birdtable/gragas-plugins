@@ -60,7 +60,7 @@ func TestTheManifestSaysWhatTheReadmeSays(t *testing.T) {
 		}
 		return b
 	}
-	raw, wasm := read("1.0.0/manifest.json"), read("1.0.0/plugin.wasm")
+	raw, wasm := read("1.0.0/plugin.json"), read("1.0.0/plugin.wasm")
 	if !strings.Contains(string(read("README.md")), line) {
 		t.Error("the README does not print the hook's command")
 	}
