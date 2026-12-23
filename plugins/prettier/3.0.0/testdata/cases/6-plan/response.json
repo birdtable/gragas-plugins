@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the fixture \".prettierrc.js\" is a Prettier config, and the plugin serves one config at the root",
+    "path": "/body/fixtures/1"
+  }
+}

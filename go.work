@@ -21,6 +21,7 @@ use (
 	./plugins/markdownlint
 	./plugins/oasdiff
 	./plugins/osv-scanner
+	./plugins/prettier
 	./plugins/squawk
 	./plugins/stylelint
 	./plugins/syncpack

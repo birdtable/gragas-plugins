@@ -1,0 +1,1 @@
+{"ok":{"findings":[{"column":4,"key":"format","line":1,"message":"prettier-ignore keeps code from the format check","path":"ignored.ts","severity":"error"}],"ran":true}}

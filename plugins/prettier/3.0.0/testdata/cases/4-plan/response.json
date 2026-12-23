@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the fixture \"node_modules/a.ts\" is in a folder Prettier passes over",
+    "path": "/body/fixtures/0"
+  }
+}

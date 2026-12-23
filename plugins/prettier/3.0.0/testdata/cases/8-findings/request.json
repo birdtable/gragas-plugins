@@ -1,0 +1,36 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "findings",
+  "body": {
+    "tool_version": "3.9.10",
+    "scratch": "/scratch",
+    "config": [],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 0,
+        "cut": false,
+        "stdout": {
+          "text": "Checked 1 file.\n"
+        },
+        "stderr": {
+          "text": ""
+        },
+        "files": [
+          {
+            "path": "a.ts",
+            "data": {
+              "text": "const a = 1;\n"
+            }
+          }
+        ]
+      }
+    ],
+    "fixtures": [
+      "a.ts"
+    ]
+  }
+}

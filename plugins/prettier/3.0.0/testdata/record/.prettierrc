@@ -1,0 +1,5 @@
+semi: true
+overrides:
+  - files: over.ts
+    options:
+      singleQuote: true
