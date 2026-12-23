@@ -37,6 +37,7 @@ paths = [
   '''^plugins/golangci-lint/3\.1\.1/testdata/cases/1-entries/response\.json$''',
   '''^plugins/golangci-lint/4\.0\.0/testdata/cases/1-entries/response\.json$''',
   '''^plugins/golangci-lint/4\.1\.0/testdata/cases/1-entries/response\.json$''',
+  '''^plugins/golangci-lint/5\.0\.0/testdata/cases/1-entries/response\.json$''',
 ]
 regexTarget = "secret"
 regexes = ['''^exhaustruct_v5$''']
