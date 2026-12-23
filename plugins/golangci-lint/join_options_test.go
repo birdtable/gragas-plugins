@@ -59,3 +59,15 @@ func TestBlocksWithTheSameKeysJoin(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// TestALintersSettingsHaveOneHome: settings.yml's block and an entry's options that hold other keys are refused by
+// name, as two entries' are.
+func TestALintersSettingsHaveOneHome(t *testing.T) {
+	entry := wire.PresetEntry{Key: "sloglint", Target: "source", Severity: wire.SeverityError, Rules: []string{"a.b.1"},
+		Options: json.RawMessage(`{"forbidden-keys":["time"]}`)}
+	_, err := newTest(t).Preset(wire.PresetRequest{ToolVersion: "2.15.0", Entries: []wire.PresetEntry{entry},
+		Inputs: []wire.File{{Path: "settings.yml", Data: wire.Bytes{Data: []byte(`{"linters":{"settings":{"sloglint":{"no-global":"all"}}}}`)}}}})
+	if err == nil || !strings.Contains(err.Error(), "linters.settings.sloglint.forbidden-keys") {
+		t.Errorf("got %v, want a refusal that names the key", err)
+	}
+}
