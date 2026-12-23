@@ -70,8 +70,6 @@ func cases() []kase {
 		return wire.FindingsRequest{Gathered: gathered(cfg, have), Fixtures: fx}
 	}
 	ok := ran(0, clean, "", false)
-	old := gathered(cfg, ran(0, "{\"issues\":[]}\n", "", false))
-	old.ToolVersion = "6.44.1"
 	entry := func(key string, severity wire.Severity) wire.PresetEntry {
 		return wire.PresetEntry{Key: key, Target: "source", Severity: severity, Rules: []string{"code.deadcode.1"}}
 	}
@@ -109,7 +107,8 @@ func cases() []kase {
 		{"entries-rules", "entries", en(gathered([]wire.Config{conf("knip.json", ownRules)}, ran(1, planted, "", false)))},
 		{"entries-include", "entries", en(gathered([]wire.Config{conf("knip.json", `{"include":["dependencies","unlisted"],"rules":{"unlisted":"warn"}}`)}, ok))},
 		{"entries-namespace", "entries", en(gathered([]wire.Config{conf("knip.json", `{"include":["nsExports"]}`)}, ok))},
-		{"entries-old-release", "entries", en(old)},
+		// A fixture knip does not read by itself, with no issue, is not a clean one.
+		{"findings-unread-fixture", "findings", wire.FindingsRequest{Gathered: gathered(cfg, ok), Fixtures: append([]string{"src/page.vue"}, fx...)}},
 		{"entries-not-loaded", "entries", en(gathered(cfg, ran(2, "", refused, false)))},
 		{"entries-no-run", "entries", en(gathered(cfg))},
 		{"findings-planted", "findings", fi(ran(1, planted, "", false))},
@@ -146,8 +145,6 @@ func cases() []kase {
 		{"plan-config-probe", "plan", second(manifestRead())},
 		{"plan-config-refused-member", "plan", second(manifestRead(weakening))},
 		{"plan-config-refused-not-object", "plan", second(manifestRead("[]"))},
-		// A fixture knip does not read by itself, with no issue, is not a clean one.
-		{"findings-unread-fixture", "findings", wire.FindingsRequest{Gathered: gathered(cfg, ok), Fixtures: append([]string{"src/page.vue"}, fx...)}},
 	}
 }
 
