@@ -18,9 +18,12 @@ import (
 	"strings"
 )
 
-// startVersion is the release tagged on GRAGAS_PIN's commit, as gate/load.sh states it: the book is read
-// with that version.
-const startVersion = "v0.3.0"
+// The gragas that is asked, a release and the commit it is tagged on, moved together. It is not GRAGAS_PIN:
+// under 0.3.0 cells of the rule book failed with no reason.
+const (
+	startVersion = "v0.4.0"
+	startCommit  = "dea0150da4cc75d5baeb9eb98094e04eca9df550"
+)
 
 // sample is the rule one plugin is proven on: a rule of the book whose pair's finding carries the binding's
 // entry as its key.
@@ -41,47 +44,73 @@ type cell struct {
 
 // judge reads the grid prove wrote. It returns the rule's cells of the tool, and an error unless there is at
 // least one and every one passed: a cell that did not run is red.
-func judge(grid []byte, tool, rule string) (string, error) {
+func judge(grid []byte, tool, rule string) ([]cell, error) {
 	var doc struct {
 		Cells []cell `json:"cells"`
 	}
 	if err := json.Unmarshal(grid, &doc); err != nil {
-		return "", fmt.Errorf("the grid is no JSON document: %w", err)
+		return nil, fmt.Errorf("the grid is no JSON document: %w", err)
 	}
-	var held, red []string
+	var held []cell
+	var red []string
 	for _, c := range doc.Cells {
 		if c.Tool != tool || !strings.HasPrefix(c.Binding, rule+"#") {
 			continue
 		}
-		reason := c.Reason
-		if reason == "" {
-			reason = "no reason given"
-		}
-		line := fmt.Sprintf("%s %s %q (%s)", c.Binding, c.Version, c.Result, reason)
-		held = append(held, line)
+		held = append(held, c)
 		if c.Result != "pass" {
-			red = append(red, line)
+			red = append(red, c.String())
 		}
 	}
 	switch {
 	case len(held) == 0:
-		return "", fmt.Errorf("the grid holds no cell of %s for %s", tool, rule)
+		return nil, fmt.Errorf("the grid holds no cell of %s for %s", tool, rule)
 	case len(red) != 0:
-		return "", fmt.Errorf("not proven: %s", strings.Join(red, "; "))
+		return held, fmt.Errorf("not proven: %s", strings.Join(red, "; "))
 	}
-	return strings.Join(held, "; "), nil
+	return held, nil
 }
 
-// redForScriptAt is nil only where the spoilt run failed with words about script_at, at whichever step: a
-// failed install or a missing document is red too, and proves nothing about the control.
-func redForScriptAt(err error) error {
+func (c cell) String() string {
+	reason := c.Reason
+	if reason == "" {
+		reason = "no reason given"
+	}
+	return fmt.Sprintf("%s %s %q (%s)", c.Binding, c.Version, c.Result, reason)
+}
+
+// outcome is what one run showed: the rule's cells, and what gragas said of a refusal or of the proof.
+type outcome struct {
+	cells []cell
+	said  string
+}
+
+func (o outcome) String() string {
+	lines := make([]string, len(o.cells))
+	for i, c := range o.cells {
+		lines[i] = c.String()
+	}
+	return strings.Join(lines, "; ")
+}
+
+// words are what gragas says where a package holds nothing that the manifest points at.
+const words = "at its script_at"
+
+// controlRed is nil only where the spoilt run is red for its script_at. gragas's words say so. A cell carries
+// no words, only one of a few reasons, so with no tool-paths line a tool that is missing says it too: the
+// same run passed with that one thing as it was. With the line the words alone count.
+func controlRed(line bool, o outcome, err error) error {
 	if err == nil {
 		return errors.New("a script_at that names nothing was proven too")
 	}
-	if !strings.Contains(err.Error(), "script_at") {
-		return fmt.Errorf("red for another reason: %w", err)
+	if strings.Contains(o.said, words) {
+		return nil
 	}
-	return nil
+	missing := func(c cell) bool { return c.Result == "not run" && c.Reason == "tool missing" }
+	if !line && len(o.cells) != 0 && !slices.ContainsFunc(o.cells, func(c cell) bool { return !missing(c) }) {
+		return nil
+	}
+	return fmt.Errorf("red for another reason: %w", err)
 }
 
 // newestBundle is plugins/<plugin>/<the highest version>.
@@ -134,7 +163,7 @@ func scriptOf(project string, manifest map[string]any) (string, error) {
 	}
 	script, ok := v.(string)
 	if !ok {
-		return "", fmt.Errorf("%s holds nothing at its script_at %s", from, at)
+		return "", fmt.Errorf("no file name is read from %s under %s", from, at)
 	}
 	return filepath.Join(filepath.Dir(file), filepath.FromSlash(script)), nil
 }
@@ -196,97 +225,99 @@ func fetchBook(root, dir, rule string) error {
 }
 
 // start is one plugin's run, in one form. line, when true, names the tool's script in a tool-paths line.
-// spoil, when true, makes the manifest's script_at name nothing: the run must then not be proven. It returns
-// the rule's cells.
-func start(root, gragas, plugin string, line, spoil bool) (string, error) {
+// spoil, when true, makes the manifest's script_at name nothing: the run must then not be proven.
+func start(root, gragas, plugin string, line, spoil bool) (o outcome, _ error) {
 	s, ok := samples[plugin]
 	if !ok {
-		return "", fmt.Errorf("no rule of %s is held here", plugin)
+		return o, fmt.Errorf("no rule of %s is held here", plugin)
 	}
 	rel, err := newestBundle(root, plugin)
 	if err != nil {
-		return "", err
+		return o, err
 	}
 	calls, locked, err := readCalls(root, rel)
 	if err != nil {
-		return "", err
+		return o, err
 	}
 	p, err := readPin(root, calls.Tool, calls.Version, locked)
 	if err != nil {
-		return "", err
+		return o, err
 	}
 	if !p.Npm {
-		return "", fmt.Errorf("%s is no npm tool, and only those are started here", calls.Tool)
+		return o, fmt.Errorf("%s is no npm tool, and only those are started here", calls.Tool)
 	}
 	// The job's own temporary folder: no other account writes above it, as one does above /tmp.
 	tmp, err := os.MkdirTemp(os.Getenv("RUNNER_TEMP"), "plugin-start-")
 	if err != nil {
-		return "", err
+		return o, err
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
 	if tmp, err = filepath.EvalSymlinks(tmp); err != nil {
-		return "", err
+		return o, err
 	}
 	bin, book, pinned, state := filepath.Join(tmp, "bin"), filepath.Join(tmp, "book"), filepath.Join(tmp, "pinned"), filepath.Join(tmp, "state")
 	for _, d := range []string{bin, book, pinned, state} {
 		if err := os.Mkdir(d, 0o700); err != nil {
-			return "", err
+			return o, err
 		}
 	}
 	bundle := filepath.Join(root, filepath.FromSlash(rel))
 	manifest := map[string]any{}
 	raw, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
 	if err != nil {
-		return "", err
+		return o, err
 	}
 	if err := json.Unmarshal(raw, &manifest); err != nil {
-		return "", err
+		return o, err
 	}
 	if err := fetchBook(root, book, s.rule); err != nil {
-		return "", err
+		return o, err
 	}
 	// The package stands in the book, where script_at is read, and once more outside it: gragas starts no
 	// program below the project from a tool-paths line.
 	for _, dir := range []string{book, pinned} {
 		if err := npmInstall(root, dir, calls.Tool); err != nil {
-			return "", err
+			return o, err
 		}
 	}
-	script, err := scriptOf(pinned, manifest)
-	if err != nil {
-		return "", err
+	// Read only for the line: with none, gragas alone finds the script or misses it.
+	var script string
+	if line {
+		if script, err = scriptOf(pinned, manifest); err != nil {
+			return o, err
+		}
 	}
 	if spoil {
 		// gragas adds a bundle from a folder <name>/<version>.
 		to := filepath.Join(tmp, "spoilt", plugin, filepath.Base(bundle))
 		if err := os.CopyFS(to, os.DirFS(bundle)); err != nil {
-			return "", err
+			return o, err
 		}
 		programs, _ := manifest["programs"].([]any)
 		first, _ := programs[0].(map[string]any)
 		at, _ := first["script_at"].(string)
 		first["script_at"] = at + ".js"
 		if raw, err = json.MarshalIndent(manifest, "", "  "); err != nil {
-			return "", err
+			return o, err
 		}
 		if err := os.WriteFile(filepath.Join(to, "manifest.json"), raw, 0o600); err != nil {
-			return "", err
+			return o, err
 		}
 		bundle = to
 	}
 	node, err := ownNode(bin)
 	if err != nil {
-		return "", err
+		return o, err
 	}
 	if err := keptInPATH(node); err != nil {
-		return "", err
+		return o, err
 	}
 	git, err := exec.LookPath("git")
 	if err != nil {
-		return "", err
+		return o, err
 	}
 	if git, err = filepath.EvalSymlinks(git); err != nil {
-		return "", err
+		return o, err
 	}
 	settings := fmt.Sprintf("version: 1\nprograms:\n  git: %q\n", git)
 	if line {
@@ -294,48 +325,43 @@ func start(root, gragas, plugin string, line, spoil bool) (string, error) {
 	}
 	config := filepath.Join(tmp, "settings.yaml")
 	if err := os.WriteFile(config, []byte(settings), 0o600); err != nil {
-		return "", err
+		return o, err
 	}
 	env := []string{"XDG_STATE_HOME=" + state, "GRAGAS_CONFIG=" + config, "PATH=" + node + string(os.PathListSeparator) + os.Getenv("PATH")}
 	if out, err := run(book, env, gragas, "plugin", "add", bundle, "--apply"); err != nil {
-		return "", fmt.Errorf("plugin add refused: %w: %s", err, out)
+		o.said = out
+		return o, fmt.Errorf("plugin add refused: %w: %s", err, out)
 	}
 	ref := plugin + "@" + filepath.Base(bundle)
 	shown, _ := run(book, env, gragas, "plugin", "approve", ref)
 	digest := digestLine.FindStringSubmatch(shown)
 	if digest == nil {
-		return "", fmt.Errorf("plugin approve showed no digest to approve: %s", shown)
+		o.said = shown
+		return o, fmt.Errorf("plugin approve showed no digest to approve: %s", shown)
 	}
 	if out, err := run(book, env, gragas, "plugin", "approve", ref, "--digest", digest[1], "--apply"); err != nil {
-		return "", fmt.Errorf("plugin approve refused: %w: %s", err, out)
+		o.said = out
+		return o, fmt.Errorf("plugin approve refused: %w: %s", err, out)
 	}
 	// A grid the book may hold already is not this run's.
 	grid := filepath.Join(book, "rulebook", "proof", "grid.json")
 	if err := os.Remove(grid); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return "", err
+		return o, err
 	}
 	// The exit code is not read: the grid's cells are. run prints the whole report.
-	report, _ := run(book, env, gragas, "prove", s.rule, "--level", "isolated", "--apply", "--json")
+	o.said, _ = run(book, env, gragas, "prove", s.rule, "--level", "isolated", "--apply", "--json")
+	if spoil {
+		listed, _ := run(book, env, gragas, "tools")
+		o.said += "\n" + listed
+	}
 	written, err := os.ReadFile(grid)
 	if err != nil {
-		return "", fmt.Errorf("prove wrote no grid: %w: %s", err, firstScriptAt(report))
+		return o, fmt.Errorf("prove wrote no grid: %w", err)
 	}
-	cells, err := judge(written, calls.Tool, s.rule)
-	if err != nil {
-		return "", fmt.Errorf("prove: %w", err)
+	if o.cells, err = judge(written, calls.Tool, s.rule); err != nil {
+		return o, fmt.Errorf("prove: %w", err)
 	}
-	return cells, nil
-}
-
-// firstScriptAt is the first line of out that names script_at, or nothing: a refusal's reason may stand in
-// what a step printed and not in its error.
-func firstScriptAt(out string) string {
-	for _, l := range strings.Split(out, "\n") {
-		if strings.Contains(l, "script_at") {
-			return l
-		}
-	}
-	return ""
+	return o, nil
 }
 
 // starts runs every named plugin in both forms, whatever another's result, and then the other side once, in
@@ -353,13 +379,9 @@ func starts(dir string, plugins []string) error {
 		return err
 	}
 	defer func() { _ = os.RemoveAll(bin) }()
-	commit, err := pinOf(root, "GRAGAS_PIN")
-	if err != nil {
-		return err
-	}
 	if _, err := run(root, []string{"GOWORK=off", "GOFLAGS=-mod=mod", "GOPRIVATE=github.com/birdtable", "GOBIN=" + bin},
-		"go", "install", "-ldflags", "-X main.version="+startVersion+" -X main.commit="+commit,
-		"github.com/birdtable/gragas/cmd/gragas@"+commit); err != nil {
+		"go", "install", "-ldflags", "-X main.version="+startVersion+" -X main.commit="+startCommit,
+		"github.com/birdtable/gragas/cmd/gragas@"+startCommit); err != nil {
 		return err
 	}
 	gragas := filepath.Join(bin, "gragas")
@@ -391,20 +413,20 @@ func starts(dir string, plugins []string) error {
 			lines = append(lines, fmt.Sprintf("RED %s: %s", plugin, strings.Join(reds, " | ")))
 			continue
 		case passed[0]:
-			lines = append(lines, "OK "+plugin+": started by the settings line; script_at read at approve")
+			lines = append(lines, "OK "+plugin+" "+samples[plugin].entry+": started by the settings line; script_at read at approve")
 		default:
-			lines = append(lines, "OK "+plugin+": gragas started the tool by its manifest, with no tool-paths line")
+			lines = append(lines, "OK "+plugin+" "+samples[plugin].entry+": gragas started the tool by its manifest, with no tool-paths line")
 		}
 		if controlled {
 			continue
 		}
 		controlled = true
-		_, err := start(root, gragas, plugin, passed[0], true)
-		if bad := redForScriptAt(err); bad != nil {
+		spoilt, err := start(root, gragas, plugin, passed[0], true)
+		if bad := controlRed(passed[0], spoilt, err); bad != nil {
 			failed = true
 			lines = append(lines, fmt.Sprintf("RED control %s: %v", plugin, bad))
 		} else {
-			lines = append(lines, fmt.Sprintf("OK control %s: a script_at that names nothing is red: %v", plugin, err))
+			lines = append(lines, fmt.Sprintf("OK control %s: a script_at that names nothing is red (%q in gragas's words: %v): %v", plugin, words, strings.Contains(spoilt.said, words), err))
 		}
 	}
 	fmt.Println(strings.Join(lines, "\n"))

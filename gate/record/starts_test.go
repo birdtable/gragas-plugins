@@ -27,16 +27,26 @@ func TestOnlyACellThatPassedIsProven(t *testing.T) {
 
 func TestTheControlIsRedForScriptAtAlone(t *testing.T) {
 	t.Parallel()
+	red := errors.New("prove: not proven")
+	gone := []cell{{Result: "not run", Reason: "tool missing"}}
+	words := outcome{said: "the package holds nothing at its script_at"}
 	for name, c := range map[string]struct {
+		line bool
+		o    outcome
 		err  error
 		want bool
 	}{
-		"the cell's reason": {errors.New("prove: not proven: the package holds nothing at its script_at"), true},
-		"a refused approve": {errors.New("plugin approve refused: nothing at script_at"), true},
-		"proven":            {nil, false},
-		"a failed install":  {errors.New("npm ci: exit status 1"), false},
+		"the words, no line":                 {false, words, red, true},
+		"the words, the line":                {true, words, red, true},
+		"a missing tool":                     {false, outcome{cells: gone}, red, true},
+		"missing under a line":               {true, outcome{cells: gone}, red, false},
+		"another reason":                     {false, outcome{cells: []cell{{Result: "not run", Reason: "sandbox missing"}}}, red, false},
+		"one cell failed":                    {false, outcome{cells: append([]cell{{Result: "fail"}}, gone...)}, red, false},
+		"a screen that only shows script_at": {false, outcome{said: "  script_at /bin/x"}, errors.New("plugin approve showed no digest to approve: script_at /bin/x"), false},
+		"a failed install":                   {false, outcome{}, errors.New("npm ci: exit status 1"), false},
+		"proven":                             {false, words, nil, false},
 	} {
-		if got := redForScriptAt(c.err); (got == nil) != c.want {
+		if got := controlRed(c.line, c.o, c.err); (got == nil) != c.want {
 			t.Errorf("%s: %v, want OK %v", name, got, c.want)
 		}
 	}
