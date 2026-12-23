@@ -1,5 +1,9 @@
 # Changelog of the html-validate plugin
 
+## 3.0.2
+
+Update from 3.0.1. The manifest file is `plugin.json`. Nothing else changes.
+
 ## 3.0.1
 
 Update from 3.0.0.
