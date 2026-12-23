@@ -77,7 +77,7 @@ jobs:
             printf 'export const n: number = "text";\n' > "$project/src/e.ts"
           done
           options='"composite": true, "noCheck": true, "noUnusedLocals": true, "types": [], "outDir": "dist"'
-          options="$options, \"generateTrace\": \"trace\", \"noEmit\": false, \"incremental\": false"
+          options="$options, \"generateTrace\": \"trace\", \"noEmit\": false, \"incremental\": false, \"tsBuildInfoFile\": \"own.tsbuildinfo\""
           printf '{"compilerOptions": {%s}, "include": ["src"]}\n' "$options" > "$RUNNER_TEMP/composite/tsconfig.json"
           printf '{"compilerOptions": {%s, "emitDeclarationOnly": true}, "include": ["src"]}\n' "$options" \
             > "$RUNNER_TEMP/declarations/tsconfig.json"
@@ -97,8 +97,15 @@ jobs:
             tsc > "../$name.out" || code=$?
             cat "../$name.out"
             echo "tsc exit $code"
-            # The config sets noCheck true: the planted type error shows only where the flag wins.
-            grep -q '^src/e\.ts(1,[0-9]*): error TS2322:' "../$name.out" || failed=1
+            # The config sets noCheck true: the planted type error shows only where the flag wins. The second project
+            # only shows what tsc does with emitDeclarationOnly beside --noEmit, so its findings are not held.
+            if [ "$name" = composite ]; then
+              # A type error, an unused local, and an error that the declaration rules of composite alone find.
+              for want in 'src/e\.ts(1,[0-9]*): error TS2322:' 'src/a\.ts([0-9,]*): error TS6133:' \
+                'src/d\.ts([0-9,]*): error TS4094:'; do
+                grep -q "^$want" "../$name.out" || { echo "not reported: $want"; failed=1; }
+              done
+            fi
             find . | sort | diff "../$name.names" - || failed=1
             find . -type f -print0 | sort -z | xargs -0 sha256sum | diff "../$name.sums" - || failed=1
           done
