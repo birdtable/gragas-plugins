@@ -114,6 +114,9 @@ func manifest(t *testing.T) map[string]any {
 // TestManifest: the manifest states the versions the plugin takes, and that it runs no config of the project.
 func TestManifest(t *testing.T) {
 	m := manifest(t)
+	if got, ok := m["needs"].([]any); !ok || len(got) != 0 {
+		t.Errorf("needs %v, want an empty list: gragas refuses a manifest without it", m["needs"])
+	}
 	if m["tool_versions"] != toolVersions || m["config_loads_code"] != false {
 		t.Errorf("tool_versions %v, config_loads_code %v", m["tool_versions"], m["config_loads_code"])
 	}
