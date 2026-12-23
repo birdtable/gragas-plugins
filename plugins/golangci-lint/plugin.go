@@ -143,7 +143,7 @@ func (p *plug) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 }
 
 // withoutMark is the preset file with the mark line the SDK writes first taken off. The manifest says mark false: the
-// file is strict JSON, since gragas merges the project's own project.json into it and the merge refuses a comment.
+// file is strict JSON, since gragas merges the project's own project.yml into it and the merge refuses a comment.
 func withoutMark(text string) string {
 	if first, rest, ok := strings.Cut(text, "\n"); ok && strings.HasPrefix(first, "//") {
 		return rest

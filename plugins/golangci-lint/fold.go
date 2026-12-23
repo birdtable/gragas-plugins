@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -202,4 +203,21 @@ func valueAt(m *yaml.Node, path []string) *yaml.Node {
 		}
 	}
 	return nil
+}
+
+// yamlJSON is the YAML document data as compact JSON, held to what document takes. A key written twice is refused.
+func yamlJSON(data []byte) ([]byte, error) {
+	root, err := document(data)
+	if err != nil {
+		return nil, err
+	}
+	var v any
+	if err := root.Decode(&v); err != nil {
+		return nil, fmt.Errorf("%s", firstLine(err.Error()))
+	}
+	out, err := json.Marshal(v)
+	if err != nil {
+		return nil, fmt.Errorf("%s", firstLine(err.Error()))
+	}
+	return out, nil
 }

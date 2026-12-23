@@ -24,7 +24,7 @@ const (
 func readByTool(t *testing.T, tool, config string) ([]byte, error) {
 	t.Helper()
 	dir := t.TempDir()
-	file := filepath.Join(dir, "golangci.yml")
+	file := filepath.Join(dir, ".golangci.yml")
 	if err := os.WriteFile(file, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -94,14 +94,14 @@ func TestTheToolReadsEveryRecordedPreset(t *testing.T) {
 
 // TestAWholeNumberReachesRevive runs the pinned golangci-lint over the laid file under the name the plugin gives it.
 // Risk: revive's argument-limit takes a whole number alone, and golangci-lint reads every number of a file named .json
-// as a float, so revive does not start. The number is the rulebook's in one case and project.json's in the other. Each
+// as a float, so revive does not start. The number is the rulebook's in one case and project.yml's in the other. Each
 // run has a cache of its own, since a cache filled under one reading answers for the other.
 func TestAWholeNumberReachesRevive(t *testing.T) {
 	tool := pinnedTool(t)
 	const limit = `{"linters": {"settings": {"revive": {"rules": [{"name": "argument-limit", "arguments": [6]}]}}}}`
 	for name, c := range map[string]struct{ settings, project string }{
-		"in settings.json": {settings: limit},
-		"in project.json":  {settings: `{}`, project: limit},
+		"in settings.yml": {settings: limit},
+		"in project.yml":  {settings: `{}`, project: limit},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r, err := presetWith(t, c.settings, "revive")

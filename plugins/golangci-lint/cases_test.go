@@ -61,9 +61,9 @@ func cases() []kase {
 			{Key: "depguard", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.deps.1"}}}}},
 		// The project's own lines merged into the preset as shipped: both are JSON, and its linter joins the preset's.
 		{"18-merge", "merge", wire.MergeRequest{ToolVersion: "2.15.0",
-			Preset:  []wire.File{{Path: "golangci.yml", Data: wire.Bytes{Data: []byte("{\"version\":\"2\",\"linters\":{\"enable\":[\"errcheck\",\"govet\"]}}\n")}}},
-			Project: []wire.File{{Path: "golangci.yml", Data: wire.Bytes{Data: []byte("{\"run\":{\"timeout\":\"5m\"},\"linters\":{\"enable\":[\"gocritic\"]}}\n")}}}}},
-		// The rulebook's settings.json joined with the bindings, and one that says what the bindings decide.
+			Preset:  []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte("{\"version\":\"2\",\"linters\":{\"enable\":[\"errcheck\",\"govet\"]}}\n")}}},
+			Project: []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte("{\"run\":{\"timeout\":\"5m\"},\"linters\":{\"enable\":[\"gocritic\"]}}\n")}}}}},
+		// The rulebook's settings.yml joined with the bindings, and one that says what the bindings decide.
 		{"21-preset", "preset", wire.PresetRequest{ToolVersion: "2.15.0", Mark: "", Inputs: settingsOfText(`{"linters":{"settings":{"depguard":{"rules":{"main":{"deny":[{"pkg":"os/exec","desc":"no"}]}}}}}}`), Entries: []wire.PresetEntry{
 			{Key: "depguard", Target: "source", Severity: wire.SeverityError, Options: json.RawMessage(`{"rules":{"main":{"deny":[{"desc":"no","pkg":"os/exec"}]}}}`), Rules: []string{"go.deps.1"}},
 			{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1"}},

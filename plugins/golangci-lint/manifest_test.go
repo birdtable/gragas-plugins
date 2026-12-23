@@ -74,7 +74,7 @@ func TestManifestIsTheSchemasShape(t *testing.T) {
 		}
 	}
 	// gragas keeps no cache of the tool's between runs: a cache filled while the config was named golangci.json answers
-	// with no findings under golangci.yml, so no variable may name one that outlives a step.
+	// with no findings under .golangci.yml, so no variable may name one that outlives a step.
 	if ids := cacheVarGrants(m); len(ids) > 0 {
 		t.Errorf("manifest.json grants cache_vars to %v", ids)
 	}
