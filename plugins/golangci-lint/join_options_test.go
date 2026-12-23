@@ -71,3 +71,13 @@ func TestALintersSettingsHaveOneHome(t *testing.T) {
 		t.Errorf("got %v, want a refusal that names the key", err)
 	}
 }
+
+// TestAnEmptyBlockIsABlock: settings.yml's empty block holds other keys than an entry's options.
+func TestAnEmptyBlockIsABlock(t *testing.T) {
+	_, err := newTest(t).Preset(wire.PresetRequest{ToolVersion: "2.15.0",
+		Entries: []wire.PresetEntry{bound("a.b.1", `{"rules":{"one":{}}}`)},
+		Inputs:  []wire.File{{Path: "settings.yml", Data: wire.Bytes{Data: []byte(`{"linters":{"settings":{"depguard":{}}}}`)}}}})
+	if err == nil || !strings.Contains(err.Error(), "linters.settings.depguard.rules") {
+		t.Errorf("got %v, want a refusal that names the key", err)
+	}
+}

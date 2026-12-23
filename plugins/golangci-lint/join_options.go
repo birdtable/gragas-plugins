@@ -41,17 +41,14 @@ func (s settings) withOptions(entries []wire.PresetEntry) (settings, error) {
 		if err := decodeObject(e.Options, &opts); err != nil {
 			return s, plugin.Refusedf(at, "the options of %s are not an object, which this plugin writes", e.Key)
 		}
-		have, _ := blocks[e.Key].(map[string]any)
-		if have == nil {
-			if _, written := blocks[e.Key]; written {
-				return s, plugin.Refusedf(at, "linters.settings.%s is no object in %s", e.Key, settingsInput)
-			}
-			have = map[string]any{}
-		}
-		if key := joinInto(have, opts, "linters.settings."+e.Key); key != "" {
+		// A block that is there is compared, an empty one too, so the order of the two does not decide.
+		if block, written := blocks[e.Key]; !written {
+			blocks[e.Key] = opts
+		} else if have, ok := block.(map[string]any); !ok {
+			return s, plugin.Refusedf(at, "linters.settings.%s is no object in %s", e.Key, settingsInput)
+		} else if key := joinInto(have, opts, "linters.settings."+e.Key); key != "" {
 			return s, plugin.Refusedf(at, "%s is not the same in the options of %s and in %s or another entry", key, e.Key, settingsInput)
 		}
-		blocks[e.Key] = have
 		if !slices.Contains(s.blocks, e.Key) {
 			s.blocks = append(slices.Clone(s.blocks), e.Key)
 		}
@@ -98,13 +95,8 @@ func objectAt(m map[string]any, key string) map[string]any {
 	return o
 }
 
-// joinInto joins from into to, and answers the first key, in order, that does not join; "" for none. An empty to is a
-// linter with no block yet.
+// joinInto joins from into to, and answers the first key, in order, that does not join; "" for none.
 func joinInto(to, from map[string]any, at string) string {
-	if len(to) == 0 {
-		maps.Copy(to, from)
-		return ""
-	}
 	keys := slices.Concat(slices.Collect(maps.Keys(to)), slices.Collect(maps.Keys(from)))
 	slices.Sort(keys)
 	for _, k := range slices.Compact(keys) {
