@@ -76,7 +76,7 @@ func cases() []kase {
 		{"7-plan", "plan", pl(wire.ForRun, gathered(cfg), page, "sub/.htmlvalidateignore")},
 		{"8-plan", "plan", wire.PlanRequest{Gathered: gathered(cfg, ran(0, printdd, "")), For: wire.ForRun, Target: "source", Round: 1, Fixtures: []string{page}}},
 		{"9-plan", "plan", pl(wire.ForRun, gathered(conf(".htmlvalidate.mjs", "export default {}")), page)},
-		{"10-plan", "plan", pl(wire.ForConfig, gathered(conf(".htmlvalidate.yaml", "rules: {}")))},
+		{"10-plan", "plan", pl(wire.ForConfig, gathered(conf(".htmlvalidate.mjs", `import rules from "./rules.mjs"; export default { rules };`)))},
 		{"11-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(0, printdd, "")), Target: "source"}},
 		{"12-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(1, "", "bad config")), Target: "source"}},
 		{"21-findings", "findings", fd(ran(1, planted, ""))},
@@ -89,7 +89,7 @@ func cases() []kase {
 			entry("void-style", "", true, ""),
 			entry("no-raw-characters", wire.SeverityWarning, false, `{"relaxed":true}`),
 		}}},
-		{"32-preset-proto", "preset", wire.PresetRequest{ToolVersion: "11.29.0", Inputs: []wire.File{}, Entries: []wire.PresetEntry{
+		{"32-preset", "preset", wire.PresetRequest{ToolVersion: "11.29.0", Inputs: []wire.File{}, Entries: []wire.PresetEntry{
 			entry("no-raw-characters", wire.SeverityError, false, `{"__proto__":{"relaxed":true}}`),
 		}}},
 	}

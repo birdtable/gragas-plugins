@@ -7,9 +7,9 @@
     "scratch": "/scratch",
     "config": [
       {
-        "path": ".htmlvalidate.yaml",
+        "path": ".htmlvalidate.mjs",
         "data": {
-          "text": "rules: {}"
+          "text": "import rules from \"./rules.mjs\"; export default { rules };"
         }
       }
     ],
