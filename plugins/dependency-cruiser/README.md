@@ -40,6 +40,9 @@ A config's options can change what a check finds. What the plugin does with 18.9
   of Node's own that is not in the plugin's list of Node 22's module names, or does not mark an import written as one of
   those names, ends as not run, and names it.
 - `extraExtensionsToScan` is not supported: the plan refuses a config that names it. Take the key out.
+- The plan looks for these three keys in the config's code: not in a comment, or in a text that is not the key alone and
+  holds no `{`. A config with a `/` that opens no comment (as a pattern does), a template with `${`, `<!--`, `-->` or a
+  part left open is read whole, less its comment lines.
 - Every cruise runs with `--no-cache`.
 - `highlight`, `affected`, `forceDeriveDependents` and `progress` are not in the report.
 - `metrics` and `reporterOptions` change the report's extras, not its violations.

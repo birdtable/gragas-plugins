@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -80,15 +81,65 @@ func uncommented(text string) string {
 	return strings.Join(out, "\n")
 }
 
+// quotedText is one closed JavaScript text or template at the start.
+var quotedText = regexp.MustCompile(`^(?:"(?:[^"\\\n\r]|\\(?s:.))*"|'(?:[^'\\\n\r]|\\(?s:.))*'|\x60(?:[^\x60\\]|\\(?s:.))*\x60)`)
+
+// unsupported are the keys a config is refused for.
+var unsupported = []string{"babelConfig", "builtInModules", "extraExtensionsToScan"}
+
+// code is the config's text without its comments and without its texts, but for a text that is an unsupported key alone,
+// as a quoted key is, or holds a `{`, as a text of JSON does. No pattern, template substitution, HTML comment or unclosed
+// part is followed: a text with one keeps all but its comment lines.
+func code(text string) string {
+	if strings.Contains(text, "<!--") || strings.Contains(text, "-->") {
+		return uncommented(text)
+	}
+	var out strings.Builder
+	for i := 0; i < len(text); {
+		rest := text[i:]
+		switch {
+		case strings.HasPrefix(rest, "//"):
+			end := strings.IndexAny(rest, "\n\r\u2028\u2029")
+			if end < 0 {
+				return out.String()
+			}
+			i += end
+		case strings.HasPrefix(rest, "/*"):
+			end := strings.Index(rest[2:], "*/")
+			if end < 0 {
+				return uncommented(text)
+			}
+			out.WriteByte(' ')
+			i += end + 4
+		case rest[0] == '/':
+			return uncommented(text)
+		case rest[0] == '"' || rest[0] == '\'' || rest[0] == '`':
+			one := quotedText.FindString(rest)
+			if one == "" || rest[0] == '`' && strings.Contains(one, "${") {
+				return uncommented(text)
+			}
+			if inner := one[1 : len(one)-1]; slices.Contains(unsupported, inner) || strings.Contains(inner, "{") {
+				out.WriteString(one)
+			} else {
+				out.WriteString(`""`)
+			}
+			i += len(one)
+		default:
+			out.WriteByte(rest[0])
+			i++
+		}
+	}
+	return out.String()
+}
+
 // refuseUnsupportedOption refuses a config that names builtInModules or extraExtensionsToScan, or sets babelConfig, by
-// the text of the config outside its comment lines. It is a first look: findings.go reads the report for babelConfig and
-// for Node's own modules.
+// the code of the config. It is a first look: findings.go reads the report for babelConfig and for Node's own modules.
 func refuseUnsupportedOption(config []wire.Config) error {
 	for i, f := range config {
 		if f.Data == nil {
 			continue
 		}
-		text := uncommented(f.Data.Text())
+		text := code(f.Data.Text())
 		at := fmt.Sprintf("/config/%d/data/text", i)
 		if builtIn.MatchString(text) {
 			return plugin.Refusedf(at, "the config file %q sets builtInModules, which is not supported: take the key out", f.Path)

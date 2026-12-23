@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
 // TestAnEntrySaysWhatTheConfigLeavesOut: an option that can leave part of the graph out is in every entry's options,
@@ -86,7 +88,43 @@ func TestNoCacheAndNoHiddenOption(t *testing.T) {
 	}
 }
 
-// TestBabelConfigIsRefused: the plan refuses the key by name. Set to null, left out or in a comment line it runs.
+// TestUnsupportedKeyAlone: an unsupported key counts where it can be a key, not in a comment, a rule's name or another
+// plain text. Where the text cannot be told apart it is refused.
+func TestUnsupportedKeyAlone(t *testing.T) {
+	refused := func(path, config string) error {
+		return refuseUnsupportedOption([]wire.Config{{Path: path, Data: &wire.Bytes{Data: []byte(config)}}})
+	}
+	for _, key := range []string{"babelConfig", "builtInModules", "extraExtensionsToScan"} {
+		for name, config := range map[string]string{
+			"a rule's comment":   `{"forbidden":[{"name":"x","comment":"we do not use KEY"}]}`,
+			"a rule's name":      `{"forbidden":[{"name":"no-KEY"}]}`,
+			"a trailing comment": "module.exports = {forbidden: [], // no KEY here\n  options: {}};\n",
+			"a block comment":    "/** KEY is left out, it's not supported */\nmodule.exports = {forbidden: []};\n",
+		} {
+			if err := refused(".dependency-cruiser.js", strings.ReplaceAll(config, "KEY", key)); err != nil {
+				t.Errorf("%s, %s: refused: %v", key, name, err)
+			}
+		}
+		for name, config := range map[string]string{
+			"a bare key":             "module.exports = {options: {KEY: {}}};\n",
+			"a quoted key":           `{"options":{"KEY":{}}}`,
+			"a computed key":         "module.exports = {options: {[`KEY`]: {}}};\n",
+			"beside a comment":       "// no KEY\nmodule.exports = {options: {KEY: {}}};\n",
+			"after a comment's mark": "module.exports = {a: \"/*\", options: {KEY: {}}, b: \"*/\"};\n",
+			"a member set later":     "const o = {};\no.KEY = {};\nmodule.exports = {options: o};\n",
+			"in a text of JSON":      "module.exports = JSON.parse('{\"options\":{\"KEY\":{}}}');\n",
+			"after a pattern":        "module.exports = {a: /'/, options: {KEY: {}}};\n",
+			"in a built text":        "module.exports = {a: `${1} KEY`};\n",
+			"after an HTML comment":  "module.exports = {options: {\n<!-- /*\n  KEY: {},\n<!-- */\n}};\n",
+		} {
+			if err := refused(".dependency-cruiser.js", strings.ReplaceAll(config, "KEY", key)); err == nil {
+				t.Errorf("%s, %s: not refused", key, name)
+			}
+		}
+	}
+}
+
+// TestBabelConfigIsRefused:the plan refuses the key by name. Set to null, left out or in a comment line it runs.
 func TestBabelConfigIsRefused(t *testing.T) {
 	plan := func(path, config string) string {
 		text, err := json.Marshal(config)
