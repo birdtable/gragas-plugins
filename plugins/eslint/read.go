@@ -81,6 +81,13 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err != nil {
 		return both, err
 	}
+	released, err := releasesOf(req.Have)
+	if err != nil {
+		return both, err
+	}
+	if both, err = withReleases(both, released, out.Entries, ts.Entries); err != nil {
+		return both, err
+	}
 	if len(rootProbes(req.Config)) > len(probes) {
 		if both, err = e.withStories(req, runs[len(probes):], both); err != nil {
 			return both, err
@@ -125,7 +132,7 @@ func strength(e wire.Entry) int {
 func merged(js, ts wire.EntriesResponse) (wire.EntriesResponse, error) {
 	byKey := map[string]wire.Entry{}
 	for _, e := range js.Entries {
-		typed, err := needsTypes(e.Key)
+		typed, err := readsTyped(e.Key)
 		if err != nil {
 			return js, err
 		}

@@ -321,7 +321,7 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, resp wire.Entries
 				continue
 			}
 			for key := range root {
-				typed, err := needsTypes(key)
+				typed, err := readsTyped(key)
 				if err != nil {
 					return resp, err
 				}
