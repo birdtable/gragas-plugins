@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"flag"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -17,6 +18,9 @@ import (
 )
 
 const bundle = "3.0.0"
+
+// The record job runs these tests with -update. The cases here are written by hand, so it writes nothing.
+var _ = flag.Bool("update", false, "accepted for the record job; no case is written")
 
 // answer is what the plugin says to one request: the same ServeIO the wasm module runs on its stdin and stdout.
 func answer(t *testing.T, request []byte) []byte {
