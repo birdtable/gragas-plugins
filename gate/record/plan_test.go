@@ -207,6 +207,23 @@ func TestAToolIsBuiltFromItsModFile(t *testing.T) {
 	}
 }
 
+// TestAMajorVersionIsNoPartOfAToolsName: a module past v1 ends its path in /vN, and the tool is named by the
+// part before it.
+func TestAMajorVersionIsNoPartOfAToolsName(t *testing.T) {
+	t.Parallel()
+	mod := func(pkg string) string {
+		return "module tools\n\ntool " + pkg + "\n\nrequire " + pkg + " v8.1.0\n"
+	}
+	if p, err := modPin(mod("example.test/a-tool/v8"), "a-tool", "8.1.0"); err != nil || p.Package != "example.test/a-tool/v8" {
+		t.Fatalf("got %+v %v, want the pin", p, err)
+	}
+	for _, pkg := range []string{"example.test/other/v8", "example.test/a-tool/v1", "example.test/a-tool/vendored"} {
+		if _, err := modPin(mod(pkg), "a-tool", "8.1.0"); err == nil || !strings.Contains(err.Error(), "one tool line") {
+			t.Errorf("%s: got %v, want it refused", pkg, err)
+		}
+	}
+}
+
 // TestAnNpmLockIsAPin: npm ci checks what the lock says, so a lock that points elsewhere, gives no digest
 // or holds another version is refused.
 func TestAnNpmLockIsAPin(t *testing.T) {

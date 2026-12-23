@@ -52,6 +52,7 @@ type plan struct {
 var (
 	toolName    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 	toolVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
+	majorSuffix = regexp.MustCompile(`/v([2-9]|[1-9][0-9]+)$`)
 )
 
 // readPlan checks the plugin's name against the folders of the tree before anything uses it, then finds
@@ -350,7 +351,8 @@ func modPin(mod, tool, version string) (pin, error) {
 			required[f[0]] = f[1]
 		}
 	}
-	if len(pkgs) != 1 || path.Base(pkgs[0]) != tool {
+	// A module past v1 ends its path in /vN, which names no program.
+	if len(pkgs) != 1 || path.Base(majorSuffix.ReplaceAllString(pkgs[0], "")) != tool {
 		return pin{}, fmt.Errorf("tools/%s.mod must hold one tool line, of a package named %s", tool, tool)
 	}
 	for m := pkgs[0]; m != "."; m = path.Dir(m) {
