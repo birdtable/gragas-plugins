@@ -72,7 +72,8 @@ func written(e wire.PresetEntry, at string) (map[string]any, error) {
 	if severity != "" {
 		r["remap"] = map[string]any{"severity": severity}
 	}
-	if len(paths) > 0 {
+	// The strict form is written too, so that it is not left to the tool's default.
+	if e.Key == unpinned {
 		policies := map[string]string{"*": "hash-pin"}
 		for _, p := range paths {
 			policies[p] = "ref-pin"
@@ -148,7 +149,12 @@ func (Zizmor) Merge(req wire.MergeRequest) (wire.MergeResponse, error) {
 	if err != nil {
 		return wire.MergeResponse{}, err
 	}
+	filled := map[string]bool{}
 	for i, e := range req.Entries {
+		if filled[e.Key] {
+			return wire.MergeResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/key", i), "%s has two entries", e.Key)
+		}
+		filled[e.Key] = true
 		r, err := written(e, fmt.Sprintf("/entries/%d", i))
 		if err != nil {
 			return wire.MergeResponse{}, err
@@ -227,7 +233,11 @@ func loosened(f file, base map[string]any) []string {
 		if len(r.Ignore) > 0 {
 			notes = append(notes, fmt.Sprintf("%s: the project's file ignores %d places", id, len(r.Ignore)))
 		}
-		if r.Config["policies"] != nil || r.Config["allow"] != nil {
+		policies, _ := r.Config["policies"].(map[string]any)
+		switch all, named := policies["*"]; {
+		case named && all != "hash-pin":
+			notes = append(notes, id+": the project's file lets everything through by less than a hash")
+		case r.Config["policies"] != nil || r.Config["allow"] != nil:
 			notes = append(notes, id+": the project's file says what is let through")
 		}
 	}

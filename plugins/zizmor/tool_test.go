@@ -140,6 +140,19 @@ func TestThePresetsPolicies(t *testing.T) {
 	}
 }
 
+// TestThePresetWithNoList holds the strict form to the real tool.
+func TestThePresetWithNoList(t *testing.T) {
+	tool := pinnedZizmor(t)
+	res, err := Zizmor{}.Preset(pinEntry(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := "on: push\npermissions: {}\njobs:\n  c:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/setup-go@v5\n"
+	if got := auditedWith(t, tool, res.Files[0], text); !slices.Equal(got, []string{"unpinned-uses"}) {
+		t.Errorf("the run reports %v, want unpinned-uses", got)
+	}
+}
+
 // TestTheToolsPermissionFindings holds the run to the real tool over workflows whose permissions are too wide.
 // Risk: a workflow whose permissions are too wide is not reported. The docker row holds what the README says of a
 // docker:// step: the run reports nothing of its tag.

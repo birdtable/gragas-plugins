@@ -28,7 +28,7 @@ func TestNoListIsTheStrictForm(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%q: %v", options, err)
 		}
-		if want := `{"rules":{"unpinned-uses":{}}}` + "\n"; res.Files[0].Text != want {
+		if want := `{"rules":{"unpinned-uses":{"config":{"policies":{"*":"hash-pin"}}}}}` + "\n"; res.Files[0].Text != want {
 			t.Errorf("%q: the preset is %s, not %s", options, res.Files[0].Text, want)
 		}
 	}
@@ -98,5 +98,39 @@ func TestMergeNamesASeverityTheProjectLowers(t *testing.T) {
 		if len(res.Notes) != c.want {
 			t.Errorf("%s over %s: the notes are %q, want %d", c.project, c.preset, res.Notes, c.want)
 		}
+	}
+}
+
+func TestMergeKeepsTheHashPinUnderTheProjectsPolicies(t *testing.T) {
+	res, err := Zizmor{}.Preset(pinEntry(`{"any-ref":["o/r/a"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	preset := []wire.File{{Path: placedName, Data: wire.Bytes{Data: []byte(res.Files[0].Text)}}}
+	for name, c := range map[string]struct{ policies, all, note string }{
+		"a path of its own": {"o/r/b: ref-pin", "hash-pin", "what is let through"},
+		"everything":        {`"*": any`, "any", "lets everything through"},
+	} {
+		got, err := Zizmor{}.Merge(wire.MergeRequest{Preset: preset, Project: []wire.File{{Path: mergedFrom, Data: wire.Bytes{Data: []byte("rules:\n  unpinned-uses:\n    config:\n      policies:\n        " + c.policies + "\n")}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(got.Files[0].Text, `"*":"`+c.all+`"`) || !strings.Contains(got.Files[0].Text, `"o/r/a":"ref-pin"`) {
+			t.Errorf("%s: merged is %s", name, got.Files[0].Text)
+		}
+		if len(got.Notes) != 1 || !strings.Contains(got.Notes[0], c.note) {
+			t.Errorf("%s: the notes are %q, want one that says %q", name, got.Notes, c.note)
+		}
+	}
+}
+
+func TestMergeRefusesTwoEntriesOfOneKey(t *testing.T) {
+	e := pinEntry("").Entries[0]
+	_, err := Zizmor{}.Merge(wire.MergeRequest{
+		Preset:  []wire.File{{Path: placedName, Data: wire.Bytes{Data: []byte(`{"rules":{}}`)}}},
+		Entries: []wire.PresetEntry{e, e},
+	})
+	if err == nil || !strings.Contains(err.Error(), "two entries") {
+		t.Errorf("%v, want a refusal", err)
 	}
 }

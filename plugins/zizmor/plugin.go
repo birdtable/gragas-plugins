@@ -113,8 +113,11 @@ func (Zizmor) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 func shownAs(id string, r rule) (value, options wire.Value, err error) {
 	config := r.Config
 	if paths, ok := anyRefOf(config); ok && id == unpinned {
-		if options, err = json.Marshal(map[string][]string{anyRef: paths}); err != nil {
-			return nil, nil, plugin.Bugf("the options of %s did not encode: %v", id, err)
+		// "*" alone is the strict form, which an entry says with no option.
+		if len(paths) > 0 {
+			if options, err = json.Marshal(map[string][]string{anyRef: paths}); err != nil {
+				return nil, nil, plugin.Bugf("the options of %s did not encode: %v", id, err)
+			}
 		}
 		config = maps.Clone(config)
 		delete(config, "policies")
@@ -140,7 +143,7 @@ func shownAs(id string, r rule) (value, options wire.Value, err error) {
 // anyRefOf is the list a policies map says when it is one Preset writes: everything by hash, and exact paths by ref.
 func anyRefOf(config map[string]any) ([]string, bool) {
 	policies, ok := config["policies"].(map[string]any)
-	if !ok || policies["*"] != "hash-pin" || len(policies) < 2 {
+	if !ok || policies["*"] != "hash-pin" {
 		return nil, false
 	}
 	var paths []string
