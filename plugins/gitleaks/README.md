@@ -78,7 +78,7 @@ line names it. Install gitleaks 8.30.1 in a folder of its own outside every proj
 GOBIN=/home/me/tools/gitleaks go install -tags=gore2regex -ldflags=-X=github.com/zricethezav/gitleaks/v8/version.Version=8.30.1 github.com/zricethezav/gitleaks/v8@v8.30.1
 ```
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute, the project's as `pwd -P` prints it:
 
 ```yaml
 version: 1
@@ -88,5 +88,5 @@ tool-paths:
 ```
 
 To name it for every project, write the `gitleaks@8.30.1` line in the tools file instead.
-Set `sandbox: netblock` in the settings file: gragas reads this plugin's config only behind that block.
+Set `sandbox: netblock` in the settings file: a read of `.gitleaks.toml` through this plugin needs that block.
 gragas's `docs/settings.md`, "Which reads need the block", says more.

@@ -32,7 +32,7 @@ The manifest's place for lychee is `.tools/bin/lychee` in the project, and graga
 lychee there is not taken, also when a `tool-paths` line names it. Put lychee, at a version in the plugin's range
 (`>=0.24.2 <0.25.0`), in a folder of your own outside every project.
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute, the project's as `pwd -P` prints it:
 
 ```yaml
 version: 1

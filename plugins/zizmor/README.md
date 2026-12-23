@@ -24,7 +24,7 @@ in a folder of its own outside every project:
 cargo install --locked --version 1.32.0 --root /home/me/tools/zizmor zizmor
 ```
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute, the project's as `pwd -P` prints it:
 
 ```yaml
 version: 1

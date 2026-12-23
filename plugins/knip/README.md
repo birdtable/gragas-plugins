@@ -54,7 +54,7 @@ range (`>=6.44.1 <7.0.0`):
 npm install --prefix /home/me/tools/knip knip@6.56.0
 ```
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute, the project's as `pwd -P` prints it:
 
 ```yaml
 version: 1
