@@ -1,0 +1,110 @@
+# A trial of plugins/claude-code on a hosted runner, for a throwaway branch. Never landed on main.
+# Every name in it is made up. It reads public repositories alone, takes no secret and writes nothing back.
+name: trial-claude-code
+on:
+  push:
+    branches: [trial/claude-code]
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The bash form runs each step with pipefail, so a failed command before a pipe is not hidden.
+    defaults:
+      run:
+        shell: bash
+    env:
+      GRAGAS_TAG: v0.5.0
+      GRAGAS_COMMIT: 3c9a1fa43e4023389f3d4521dff12ff25bdc41a9
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - name: gragas at its tag, and a made-up project with a Go and a TypeScript part
+        run: |
+          set -eu
+          # gragas refuses a settings path with ".." in it, and a job's env has no runner context:
+          # the folder is named here and handed to the later steps.
+          t="$RUNNER_TEMP/trial"
+          export GRAGAS_CONFIG="$t/settings.yaml" XDG_STATE_HOME="$t/state"
+          printf 'GRAGAS_CONFIG=%s\nXDG_STATE_HOME=%s\n' "$GRAGAS_CONFIG" "$XDG_STATE_HOME" >> "$GITHUB_ENV"
+          mkdir -p "$t/state" "$t/demo/api" "$t/demo/web"
+          chmod 700 "$t/state"
+          printf 'version: 1\nprograms:\n  git: %s\n' "$(command -v git)" > "$GRAGAS_CONFIG"
+          chmod 600 "$GRAGAS_CONFIG"
+          git clone -q --depth 1 --branch "$GRAGAS_TAG" https://github.com/birdtable/gragas "$t/src"
+          test "$(git -C "$t/src" rev-parse HEAD)" = "$GRAGAS_COMMIT"
+          GOWORK=off CGO_ENABLED=1 go -C "$t/src" build -trimpath -ldflags "-X main.version=$GRAGAS_TAG -X main.commit=$GRAGAS_COMMIT" -o "$t/bin/gragas" ./cmd/gragas
+          echo "$t/bin" >> "$GITHUB_PATH"
+          cd "$t/demo"
+          git init -q
+          printf 'module example.test/demo\n\ngo 1.27\n' > api/go.mod
+          printf 'package main\n\nfunc main() {}\n' > api/main.go
+          printf 'export const answer: number = 42;\n' > web/app.ts
+      - name: the project takes rulebook 2.0.0
+        working-directory: ${{ runner.temp }}/trial/demo
+        run: |
+          gragas init --kind project --rulebook gragas-rules --from https://github.com/birdtable/rulebook --version 2.0.0 --parts go,ts --kinds cli --apply
+      # plugin test is expected to be red on a harness bundle at this gragas: the run shows it and goes on.
+      - name: what plugin test says of the bundle
+        continue-on-error: true
+        run: gragas plugin test plugins/claude-code/1.0.0
+      # The one approval, on this runner alone: the state folder goes with the job.
+      - name: add, approve, and write the agent files
+        working-directory: ${{ runner.temp }}/trial/demo
+        run: |
+          set -eu
+          gragas plugin add "$GITHUB_WORKSPACE/plugins/claude-code/1.0.0" --apply
+          digest="$(jq -r '.plugins[] | select(.name == "claude-code") | .digest' plugins/lock.json)"
+          gragas plugin approve claude-code@1.0.0 --digest "$digest" --apply </dev/null
+          git add -A
+          gragas init --agents claude-code --apply | tee ../init-agents.txt
+          echo "=== files written"; git status --porcelain --untracked-files=all
+          echo "=== the lock's list"; jq '.plugins[] | {name, version, digest}' plugins/lock.json
+          echo "=== the index"; cat .claude/rules/gragas/index.md
+          echo "=== the hook line init printed"; grep 'gragas query rules-for-files' ../init-agents.txt
+      - name: the hook line, fed an edit of each part and the write of a new file
+        working-directory: ${{ runner.temp }}/trial/demo
+        run: |
+          set -eu
+          line="$(sed -n 's/^.*\(gragas query rules-for-files [^"`]*--size-guard 1200\).*$/\1/p' ../init-agents.txt | head -n 1)"
+          test -n "$line"
+          printf '%s\n' "$line" > ../hook-line.txt
+          for event in Edit:api/main.go Edit:web/app.ts Write:api/new.go; do
+            tool="${event%%:*}"; file="${event#*:}"
+            echo "=== $tool $file"
+            jq -n --arg tool "$tool" --arg file "$PWD/$file" --arg cwd "$PWD" \
+              '{hook_event_name: "PreToolUse", tool_name: $tool, cwd: $cwd, tool_input: {file_path: $file}}' |
+              $line > ../answer.json
+            cat ../answer.json
+            jq -r '"length of the text: \(.hookSpecificOutput.additionalContext // "" | length)"' ../answer.json
+            # The hook ends 0 whatever happens and may print nothing, so the answer itself is held.
+            jq -e '.hookSpecificOutput.hookEventName == "PreToolUse" and (.hookSpecificOutput.additionalContext | length > 0) and (.hookSpecificOutput | has("permissionDecision") | not)' ../answer.json
+          done
+          # 0 is green; 4 is not ready, as for a tool the project has not added. Any other end is red.
+          echo "=== check"; rc=0; gragas check || rc=$?; echo "check ended $rc"
+          test "$rc" = 0 || test "$rc" = 4
+      - name: taking it away leaves no rule file, and the person's hook stays and answers
+        working-directory: ${{ runner.temp }}/trial/demo
+        run: |
+          set -eu
+          # The hook is the person's own: written here as a person would, with the line init printed.
+          line="$(cat ../hook-line.txt)"
+          mkdir -p .claude
+          test ! -e .claude/settings.json
+          jq -n --arg line "$line" '{hooks: {PreToolUse: [{matcher: "Edit|Write", hooks: [{type: "command", command: $line}]}]}}' > .claude/settings.json
+          before="$(sha256sum .claude/settings.json)"
+          gragas init --no-agents claude-code --apply --confirm claude-code
+          echo "=== left"; git status --porcelain --untracked-files=all
+          test -z "$(find .claude/rules/gragas -type f 2>/dev/null)"
+          test "$before" = "$(sha256sum .claude/settings.json)"
+          jq -n --arg file "$PWD/api/main.go" --arg cwd "$PWD" \
+            '{hook_event_name: "PreToolUse", tool_name: "Edit", cwd: $cwd, tool_input: {file_path: $file}}' |
+            $line > ../answer.json
+          cat ../answer.json
+          jq -e '.hookSpecificOutput.additionalContext | length > 0' ../answer.json
