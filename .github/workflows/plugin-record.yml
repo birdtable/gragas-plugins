@@ -1,0 +1,37 @@
+# record only, not for landing: write the recordings and the cases of the gitleaks bundle on a hosted runner.
+# gate/record takes the calls from the bundle's testdata/record.json and the tool from tools/gitleaks.mod, so this
+# branch chooses no command line. It runs the branch's code, so its token reads the repository and nothing else, and
+# it holds no secret. It uploads the answers and pushes nothing.
+name: plugin-record
+
+on:
+  push:
+    branches: ['record/gitleaks']
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - name: record and write the answers
+        env:
+          OUT: ${{ runner.temp }}/answers
+        run: go run ./gate/record "$GITHUB_REF_NAME" "$OUT" ""
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: answers-${{ github.run_id }}
+          path: ${{ runner.temp }}/answers
+          if-no-files-found: error
+          retention-days: 7

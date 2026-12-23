@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "[extend] path 'base.toml' resolves to base.toml in the working folder, and the project's config set does not hold that file, so the rules there would not be read",
+    "path": "/config/0/data"
+  }
+}

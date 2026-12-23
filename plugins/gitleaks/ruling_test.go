@@ -29,7 +29,7 @@ func TestPresetStatesTheWorkingFolder(t *testing.T) {
 }
 
 // TestRelativeExtendPathResolvesInside: a relative [extend] path names a file under the working folder; with that file
-// in the config set the plan is whole, and the entries are its rules, but those disabledRules names, and the config's own.
+// in the config set the plan is whole, and the entries are the defaults, its rules but those disabledRules names, and the config's own.
 func TestRelativeExtendPathResolvesInside(t *testing.T) {
 	cfg := []wire.Config{conf(".gitleaks.toml", extendsBase), conf("base.toml", own)}
 	if _, err := planOf(t, cfg...); err != nil {
@@ -48,8 +48,8 @@ func TestRelativeExtendPathResolvesInside(t *testing.T) {
 	for _, e := range resp.Entries {
 		on[e.Key] = e.On
 	}
-	if len(on) != 2 || !on["planted"] || !on["mine"] {
-		t.Errorf("entries %v, want planted and mine", on)
+	if _, helper := on["helper"]; helper || len(on) != len(defaultRules())+2 || !on["planted"] || !on["mine"] {
+		t.Errorf("%d entries, want the defaults, planted and mine", len(on))
 	}
 	// With no such file in the config set the path is refused, naming it.
 	if _, err := planOf(t, conf(".gitleaks.toml", extendsBase)); err == nil || !strings.Contains(err.Error(), "base.toml") {

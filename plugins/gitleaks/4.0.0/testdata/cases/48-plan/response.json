@@ -1,0 +1,18 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "gitleaks",
+        "argv": [
+          "version"
+        ],
+        "collect": [
+          "src/a.txt"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

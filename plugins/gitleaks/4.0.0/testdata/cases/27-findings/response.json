@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "gitleaks exited 2 and printed no report",
+    "findings": []
+  }
+}
