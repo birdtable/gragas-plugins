@@ -26,7 +26,7 @@ func gathered(have ...wire.Result) wire.Gathered {
 }
 
 func cases() []kase {
-	tools := read(file("tools/go.mod", mod), file("tools/go.sum", "example.test/analyzers v1.2.3 h1:abc=\n"))
+	tools := read(file("tools/go.mod", mod), file("tools/go.sum", "example.test/analyzers v1.2.3 h1:abc=\n"), noFlags())
 	built := ran(0, "/cache/vetlint\n", "")
 	fx := []string{"a/a.go", "a/clean.go"}
 	both := `{"Dir": "/scratch/a", "GoFiles": ["a.go", "clean.go"]}`
@@ -43,8 +43,8 @@ func cases() []kase {
 		{"1-plan", "plan", pl(0, gathered(), fx...)},
 		{"2-plan", "plan", pl(1, gathered(tools), fx...)},
 		{"3-plan", "plan", pl(2, gathered(tools, built), fx...)},
-		{"4-plan", "plan", pl(1, gathered(read(file("tools/go.mod", "module x\n"))), fx...)},
-		{"5-plan", "plan", pl(1, gathered(read(file("tools/go.mod", "tool a/x\ntool a/y\n"))), fx...)},
+		{"4-plan", "plan", pl(1, gathered(read(file("tools/go.mod", "module x\n"), noFlags())), fx...)},
+		{"5-plan", "plan", pl(1, gathered(read(file("tools/go.mod", "tool a/x\ntool a/y\n"), noFlags())), fx...)},
 		{"6-plan", "plan", pl(1, gathered(), fx...)},
 		{"7-plan", "plan", pl(2, gathered(tools, ran(1, "", "go: no such tool\n")), fx...)},
 		{"8-plan", "plan", pl(0, gathered())},

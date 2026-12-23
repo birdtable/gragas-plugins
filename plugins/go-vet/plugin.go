@@ -15,8 +15,8 @@ import (
 	"golang.org/x/mod/module"
 )
 
-// GoVet provides plan and findings. It has no entries, rank or preset: the analyzers are code, not a config, so there
-// is nothing to place, nothing to extend and no entry to bind.
+// GoVet provides plan, findings and preset. It has no entries or rank: the analyzers are code, so the preset is only
+// which build runs and the flags it is given.
 type GoVet struct{ plugin.Unsupported }
 
 const (
@@ -27,13 +27,14 @@ const (
 
 // Plan is three rounds, all for a run:
 //
-//	0: read the project's tools/go.mod and tools/go.sum
+//	0: read the project's tools/go.mod, tools/go.sum and placed go-analyzers.json
 //	1: `go list` over ./..., the files go analyses, then `go tool -modfile=tools/go.mod -n <name>`, the path of the
 //	   installed build, with the two files placed
 //	2: `go vet -json -vettool=<that path> ./...` over the fixtures
 //
-// The name is the last element of the one `tool` line of tools/go.mod. A go.mod with none, or with several, is
-// refused: the plugin runs one build and will not guess which.
+// The build is the tool line go-analyzers.json names, by its whole path; with none named, the name is the last element
+// of the one `tool` line of tools/go.mod. A go.mod with no line, without the named one, or with several and none named,
+// is refused: the plugin runs one build and will not guess which.
 func (GoVet) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.Target != "source" {
 		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin serves the source target, not %s", req.Target)
@@ -54,7 +55,7 @@ func (GoVet) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	}
 	switch req.Round {
 	case 0:
-		return wire.PlanResponse{Steps: []wire.Step{{Read: &wire.Read{Glob: modPath}}, {Read: &wire.Read{Glob: sumfile}}}}, nil
+		return wire.PlanResponse{Steps: []wire.Step{{Read: &wire.Read{Glob: modPath}}, {Read: &wire.Read{Glob: sumfile}}, {Read: &wire.Read{Glob: placedAt}}}}, nil
 	case 1:
 		files, mod := modules(req.Have)
 		if mod == "" {
@@ -67,7 +68,11 @@ func (GoVet) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 				}
 			}
 		}
-		name, err := toolName(mod)
+		set, err := readPlaced(req.Have)
+		if err != nil {
+			return wire.PlanResponse{}, err
+		}
+		name, err := toolName(mod, set.Build)
 		if err != nil {
 			return wire.PlanResponse{}, plugin.Refusedf("/body/have", "%s", err)
 		}
@@ -84,8 +89,12 @@ func (GoVet) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		if why != "" {
 			return wire.PlanResponse{}, plugin.Unreadablef("/body/have", "%s", why)
 		}
-		run := &wire.Run{Program: program, Level: wire.LevelIsolated, Place: files,
-			Argv: []string{"vet", "-json", "-vettool=" + exe, "./..."}}
+		set, err := readPlaced(req.Have)
+		if err != nil {
+			return wire.PlanResponse{}, err
+		}
+		argv := append([]string{"vet", "-json", "-vettool=" + exe}, set.words()...)
+		run := &wire.Run{Program: program, Level: wire.LevelIsolated, Place: files, Argv: append(argv, "./...")}
 		return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
 	}
 	return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round 2", req.Round)
@@ -112,13 +121,26 @@ func modules(have []wire.Result) ([]wire.File, string) {
 	return files, mod
 }
 
-// toolName is the name `go tool` knows the one tool line of a go.mod by: the last element of its path, less a major
+// toolName is what `go tool` is asked for: build, a tool line's whole path, or else the name it knows the one tool
+// line of a go.mod by: the last element of its path, less a major
 // version element (github.com/x/analyzers/v2/cmd/lint is lint; a path ending in /v2 is the element before it). The
 // file is read by x/mod/modfile, as go reads it, so a quoted path, a block and a comment are what go makes of them.
-func toolName(mod string) (string, error) {
+func toolName(mod, build string) (string, error) {
 	f, err := modfile.Parse(modPath, []byte(mod), nil)
 	if err != nil {
 		return "", fmt.Errorf("%s is not a go.mod: %s", modPath, firstLine(err.Error()))
+	}
+	if build != "" {
+		// Both the file and the tool line are the project's text: no word that go would read as a flag reaches it.
+		if err := module.CheckImportPath(build); err != nil {
+			return "", fmt.Errorf("%s names a build that is not an import path: %q", placedAt, build)
+		}
+		for _, t := range f.Tool {
+			if t.Path == build {
+				return build, nil
+			}
+		}
+		return "", fmt.Errorf("%s has no tool line %q, which %s names as the build", modPath, build, placedAt)
 	}
 	switch len(f.Tool) {
 	case 0:
@@ -141,7 +163,7 @@ func toolName(mod string) (string, error) {
 	for i, t := range f.Tool {
 		paths[i] = t.Path
 	}
-	return "", fmt.Errorf("%s has %d tool lines (%s): the plugin runs one build", modPath, len(paths), strings.Join(paths, ", "))
+	return "", fmt.Errorf("%s has %d tool lines (%s): the plugin runs one build, so an entry's options name it", modPath, len(paths), strings.Join(paths, ", "))
 }
 
 // checkSum reads tools/go.sum as go does: each line is a module path, a version and an `h1:` hash, three fields, the
