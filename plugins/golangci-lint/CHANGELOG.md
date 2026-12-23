@@ -1,5 +1,15 @@
 # Changelog of the golangci-lint plugin
 
+## 6.0.1
+
+Since 6.0.0.
+
+**Changed**
+
+- Two entries of one linter whose options join by name are written whole, and no note says that one is not written.
+- The note about a block of `settings.yml` that is left out says that a binding which waits for a project's values does
+  not bring the block back.
+
 ## 6.0.0
 
 Since 5.0.0. A major version: the manifest is `plugin.json` of the next contract, and the files have other names. It is

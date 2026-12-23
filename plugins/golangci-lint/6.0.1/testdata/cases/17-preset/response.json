@@ -1,0 +1,10 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": ".golangci.yml",
+        "text": "{\n  \"version\": \"2\",\n  \"linters\": {\n    \"enable\": [\n      \"depguard\",\n      \"errcheck\",\n      \"gocritic\"\n    ],\n    \"settings\": {\n      \"depguard\": {\n        \"rules\": {\n          \"main\": {\n            \"deny\": [\n              {\n                \"pkg\": \"os/exec\",\n                \"desc\": \"no\"\n              }\n            ]\n          }\n        }\n      }\n    }\n  },\n  \"severity\": {\n    \"default\": \"error\"\n  },\n  \"issues\": {\n    \"max-issues-per-linter\": 0,\n    \"max-same-issues\": 0,\n    \"uniq-by-line\": false\n  },\n  \"run\": {\n    \"relative-path-mode\": \"wd\"\n  }\n}\n"
+      }
+    ]
+  }
+}

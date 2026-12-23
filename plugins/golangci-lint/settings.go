@@ -123,7 +123,7 @@ func (s settings) joined(preset string) (string, []string, error) {
 		case slices.Contains(on, name):
 		case slices.Contains(enableable, name):
 			off[name] = true
-			notes = append(notes, fmt.Sprintf("%s: linters.settings.%s is left out of the file, since no binding has %s on", settingsInput, name, name))
+			notes = append(notes, fmt.Sprintf("%s: linters.settings.%s is left out of the file, since no binding of the file has %s on; a binding that waits for a project's values brings its own entry and not this block", settingsInput, name, name))
 		default:
 			return "", nil, s.refusef("linters.settings.%s names no linter golangci-lint %s can enable", name, enableableAt)
 		}

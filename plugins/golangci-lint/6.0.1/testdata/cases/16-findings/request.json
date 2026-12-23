@@ -1,0 +1,36 @@
+{
+  "body": {
+    "config": [
+      {
+        "path": "bad.json",
+        "data": {
+          "text": "{\n  \"version\": \"2\",\n  \"linters\": {\n    \"enable\": [\n      \"nosuchlinter\"\n    ]\n  }\n}\n"
+        }
+      }
+    ],
+    "fixtures": [
+      "clean.go"
+    ],
+    "have": [
+      {
+        "cut": false,
+        "exit": 3,
+        "files": [],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": "Error: unknown linters: 'nosuchlinter', run 'golangci-lint help linters' to see the list of supported linters\nThe command is terminated due to an error: unknown linters: 'nosuchlinter', run 'golangci-lint help linters' to see the list of supported linters\n"
+        },
+        "stdout": {
+          "text": ""
+        },
+        "step": 0
+      }
+    ],
+    "scratch": "/scratch",
+    "tool_version": "2.15.0"
+  },
+  "contract": 3,
+  "features": [],
+  "op": "findings"
+}
