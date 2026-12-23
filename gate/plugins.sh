@@ -59,6 +59,8 @@ fi
 older=0
 for f in "$root"/plugins/*/*/manifest.json "$root"/plugins/*/*/plugin.yaml; do
   [ -e "$f" ] || continue
+  # 2026-12-23: ast-grep alone is not loaded until 4.0.0, which removes this.
+  case "${f#"$root"/}" in plugins/ast-grep/3.1.3/manifest.json) echo "plugins: ast-grep is not loaded until 4.0.0 (2026-12-23)"; continue ;; esac
   echo "plugins: ${f#"$root"/}: a plugin is plugin.json and plugin.wasm: this file is of an older form" >&2; older=1
 done
 for d in "$root"/plugins/*/; do

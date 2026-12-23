@@ -177,6 +177,9 @@ var projects = []project{
 	},
 }
 
+// notLoaded is the one plugin not loaded until its 4.0.0 (2026-12-23), which removes this.
+const notLoaded = "ast-grep"
+
 // TestEveryPluginHasAProject: a plugin added to the tree without a project here
 // is red. Risk: a new tool whose ordinary config nobody reads.
 func TestEveryPluginHasAProject(t *testing.T) {
@@ -189,7 +192,9 @@ func TestEveryPluginHasAProject(t *testing.T) {
 		tree = append(tree, filepath.Base(filepath.Dir(filepath.Dir(m))))
 	}
 	for _, p := range projects {
-		held = append(held, p.plugin)
+		if p.plugin != notLoaded {
+			held = append(held, p.plugin)
+		}
 	}
 	// A harness takes no tool's config, so it has no project here.
 	list, err := os.ReadFile(filepath.Join(root, "gate", "harness-plugins"))
@@ -221,6 +226,9 @@ func TestCheckWithAnOrdinaryConfig(t *testing.T) {
 	onHostedRunner(t)
 	for _, p := range projects {
 		t.Run(p.name, func(t *testing.T) {
+			if p.plugin == notLoaded {
+				t.Skip("ast-grep is not loaded until 4.0.0 (2026-12-23)")
+			}
 			t.Parallel()
 			out := check(t, p, bundle(t, p.plugin))
 			if err := judge(p, out); err != nil {

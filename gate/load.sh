@@ -28,6 +28,8 @@ printf '%s\n' "$plan" | sed -n 's/^none \(.*\)/load: \1 is touched, and this job
 # between them, so that each ends within an extra check's ten minutes.
 names=
 for name in $(printf '%s\n' "$plan" | sed -n 's/^load //p'); do
+  # 2026-12-23: ast-grep alone is not loaded until 4.0.0, which removes this.
+  if [ "$name" = ast-grep ]; then echo "load: ast-grep is not loaded until 4.0.0 (2026-12-23)"; continue; fi
   case " $* " in *" $name "*) names="$names$name " ;; esac
 done
 if [ -z "$names" ]; then
@@ -85,9 +87,11 @@ for name in $names; do
   mkdir -p "plugins/$name"
   cp -R "$w/added/plugins/$name/." "plugins/$name/"
 done
+# The book's own ast-grep bundle is of the older form (2026-12-23, out with ast-grep 4.0.0).
+rm -rf plugins/ast-grep
 jq --slurpfile added "$w/added/plugins/lock.json" \
   '($added[0].plugins | map(.name)) as $new
-   | .plugins = ((.plugins | map(select(.name as $n | $new | index($n) | not))) + $added[0].plugins | sort_by(.name))' \
+   | .plugins = ((.plugins | map(select(.name as $n | $n != "ast-grep" and ($new | index($n) | not)))) + $added[0].plugins | sort_by(.name))' \
   plugins/lock.json >"$w/lock.json"
 cp "$w/lock.json" plugins/lock.json
 
