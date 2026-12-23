@@ -1,0 +1,16 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "no-inline-style",
+        "message": "m",
+        "path": "a.html",
+        "line": 1,
+        "column": 4,
+        "severity": "error",
+        "url": "https://html-validate.org/rules/no-inline-style.html"
+      }
+    ]
+  }
+}
