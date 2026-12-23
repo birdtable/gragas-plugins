@@ -466,6 +466,14 @@ tasks:
       - cmd: env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C plugins/eslint test -count=1 ./_pnpm
         timeout: 10m
 
+  # The rule list the oasdiff plugin holds, against the list the pinned oasdiff prints: a member of its own, since the
+  # tool is placed for Linux alone and go-tests, which also runs elsewhere, leaves the folder out.
+  plugins-oasdiff-rules:
+    desc: The oasdiff plugin's stored rules against the list the pinned oasdiff prints (plugins/oasdiff/_rules), which go-tests leaves out
+    cmds:
+      - cmd: sh gate/ci-prepare.sh oasdiff && env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C plugins/oasdiff test -count=1 ./_rules
+        timeout: 10m
+
   # The preset each real tool loads, for the plugins a change touches. gate/load.sh approves every plugin of the
   # book's lock, the touched ones included, so it refuses everywhere but on a GitHub-hosted runner.
   plugins-load-first:

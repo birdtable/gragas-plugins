@@ -13,6 +13,8 @@
           "--format",
           "json",
           "--allow-external-refs=false",
+          "--stability-level",
+          "draft",
           "--severity-levels",
           "{scratch}/oasdiff-severity-levels.txt"
         ],
