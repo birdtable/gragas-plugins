@@ -10,7 +10,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
-// toolVersions is manifest.json's tool_versions.
+// toolVersions is plugin.json's tool_versions.
 const toolVersions = ">=18.2.0 <19.0.0"
 
 // New is the plugin: Stylelint, behind the guard of the tool version range.
