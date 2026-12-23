@@ -57,15 +57,24 @@ const (
 var (
 	overridesWord = regexp.MustCompile(`\boverrides\b`)
 	syntaxAlone   = regexp.MustCompile(`^["']?` + jsGap + `:` + jsGap + jsList + jsGap + `[,}]`)
+	// A rule's own name may end in the word, as declaration-block-no-shorthand-property-overrides does. A whole quoted
+	// name that ends in -overrides is not the key.
+	quotedName = regexp.MustCompile(`"[\w@/-]*-overrides"|'[\w@/-]*-overrides'`)
 )
+
+// inName reports whether the word that ends at end is the end of one of names, each a quoted name's place.
+func inName(end int, names [][]int) bool {
+	return slices.ContainsFunc(names, func(name []int) bool { return name[1] == end+1 })
+}
 
 // overridden refuses an override of the project's own config that sets more than a syntax: --print-config reads the
 // rules as they apply to the .css probe and drops the rest. JSON and YAML are read; of a JavaScript config only the
 // text is, so every place the word overrides stands must give a list that sets no more.
 func overridden(name, text, at string) error {
 	if ext := path.Ext(name); ext == ".js" || ext == ".mjs" || ext == ".cjs" {
+		names := quotedName.FindAllStringIndex(text, -1)
 		for _, found := range overridesWord.FindAllStringIndex(text, -1) {
-			if !syntaxAlone.MatchString(text[found[1]:]) {
+			if !inName(found[1], names) && !syntaxAlone.MatchString(text[found[1]:]) {
 				return plugin.Refusedf(at, "%s has overrides that cannot be read from JavaScript: only a list written in place is taken, of objects that give files, name and customSyntax as literal text", name)
 			}
 		}

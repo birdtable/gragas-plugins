@@ -43,7 +43,8 @@ own properties, and it names its rule ids.
 - An override of the project's config that sets or switches off a rule is refused, naming the rule. `entries` takes one
   that only gives a `customSyntax`. A JavaScript config is read as text: wherever the word `overrides` stands in it, a
   comment too, what follows must be a list written in place, whose objects give `files`, `name` and `customSyntax` as
-  literal text, or the config is refused.
+  literal text, or the config is refused. A whole quoted name that ends in `-overrides`, as a rule's may, is not that
+  word.
 - A run ends as not run where an object under `extends` has `overrides` of its own, and `entries` refuses such a JSON
   or YAML config.
 - An entry is the rule as it applies to one `.css` file: what a package or an imported config under `extends` overrides
@@ -51,6 +52,8 @@ own properties, and it names its rule ids.
 - A config that names a package in `extends` is checked only when the package resolves in the run, and up to 16
   files; else it ends as not run. The config is then printed for each file too, and a print
   that differs from the `.css` probe's ends the run as not run, naming the file.
+  In a JavaScript config the word `extends` is not counted in a comment or a text without a `{`, unless the file holds
+  a `/` that opens no comment (as a pattern does), a template with `${`, `<!--`, `-->` or a part left open.
 - A config that extends another file of the project ends as not checked: that file is not there.
 - `entries` refuses `quiet`, `fix`, `cache`, `configurationComment`, `languageOptions`, `referenceFiles` and a top key it
   does not know: each changes what is reported or written and stands in no entry. A `false` `quiet`, `fix` or `cache`

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"regexp"
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -16,6 +17,9 @@ import (
 
 // packaged is the member the wrapper adds to a print where a JavaScript config names something under `extends`.
 const packaged = "gragasPackaged"
+
+// quotedText is one closed JavaScript text or template at the start.
+var quotedText = regexp.MustCompile(`^(?:"(?:[^"\\\n\r]|\\(?s:.))*"|'(?:[^'\\\n\r]|\\(?s:.))*'|\x60(?:[^\x60\\]|\\(?s:.))*\x60)`)
 
 // mostPrints is the most fixtures a round can print one by one: a plan has no more steps.
 const mostPrints = 16
@@ -57,9 +61,9 @@ func underExtends(print []byte, config []wire.Config, name string) (named bool, 
 			Named bool `json:"gragasPackaged"`
 		}
 		_ = json.Unmarshal(print, &doc)
-		// A missing mark does not show that no name was resolved, so the word in the text counts too.
+		// A missing mark does not show that no name was resolved, so the word in the code counts too.
 		_, text := ownData(config, name)
-		return doc.Named || strings.Contains(text, "extends"), ""
+		return doc.Named || strings.Contains(code(text), "extends"), ""
 	}
 	_, text := ownData(config, name)
 	own, ok := readDoc(text)
@@ -76,6 +80,51 @@ func underExtends(print []byte, config []wire.Config, name string) (named bool, 
 		return named, "the config cannot be printed whole, at " + strings.Join(found, ", ")
 	}
 	return named, ""
+}
+
+// code is a JavaScript text without its comments and without its texts, but for a text that is the word extends alone,
+// as a quoted key is, or holds a `{`, as a text of JSON does. No pattern, template substitution, HTML comment or
+// unclosed part is followed: a text with one is returned whole, so that every word in it counts.
+func code(text string) string {
+	if strings.Contains(text, "<!--") || strings.Contains(text, "-->") {
+		return text
+	}
+	var out strings.Builder
+	for i := 0; i < len(text); {
+		rest := text[i:]
+		switch {
+		case strings.HasPrefix(rest, "//"):
+			end := strings.IndexAny(rest, "\n\r\u2028\u2029")
+			if end < 0 {
+				return out.String()
+			}
+			i += end
+		case strings.HasPrefix(rest, "/*"):
+			end := strings.Index(rest[2:], "*/")
+			if end < 0 {
+				return text
+			}
+			out.WriteByte(' ')
+			i += end + 4
+		case rest[0] == '/':
+			return text
+		case rest[0] == '"' || rest[0] == '\'' || rest[0] == '`':
+			one := quotedText.FindString(rest)
+			if one == "" || rest[0] == '`' && strings.Contains(one, "${") {
+				return text
+			}
+			if inner := one[1 : len(one)-1]; inner == "extends" || strings.Contains(inner, "{") {
+				out.WriteString(one)
+			} else {
+				out.WriteByte(' ')
+			}
+			i += len(one)
+		default:
+			out.WriteByte(rest[0])
+			i++
+		}
+	}
+	return out.String()
 }
 
 // namesPackage says whether the fixtures have to be printed one by one. It is asked of a print that unchecked took.
