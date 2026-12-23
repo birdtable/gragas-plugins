@@ -3,7 +3,7 @@
   "needs": [],
   "kind": "tool",
   "name": "go-vet",
-  "version": "3.0.1",
+  "version": "4.0.0",
   "tool": "go",
   "tool_versions": ">=1.24.0 <2.0.0",
   "targets": ["source"],
@@ -22,6 +22,5 @@
       "versions": ">=1.24.0 <2.0.0",
       "version_argv": ["version"]
     }
-  ],
-  "wasm": "sha256:95e051b7326f3acaa32583a040d838f682dd8660b381b76b0164babab0f317fe"
+  ]
 }
