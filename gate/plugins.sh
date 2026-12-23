@@ -275,7 +275,15 @@ for d in "$root"/plugins/*/; do
         fi ;;
     esac
   done
-  if [ "$n" -eq 0 ]; then
+  # 2026-12-23: ast-grep alone is not loaded until 4.0.0, which removes this. Its plugin.wasm is still
+  # held to the digest its manifest states.
+  old="$root/plugins/ast-grep/3.1.3"
+  if [ "$n" -eq 0 ] && [ "$name" = ast-grep ] && [ -f "$old/manifest.json" ]; then
+    echo "plugins: ast-grep is not loaded until 4.0.0 (2026-12-23)"
+    stated=$(jq -r .wasm "$old/manifest.json")
+    held=$(sha256sum "$old/plugin.wasm" | awk '{ print "sha256:" $1 }')
+    [ "$stated" = "$held" ] || { echo "plugins: ast-grep/3.1.3: plugin.wasm is not the bytes its manifest states" >&2; bad=1; }
+  elif [ "$n" -eq 0 ]; then
     # The rule: a plugin folder with no bundle passes only while RELEASES names no release of it on the
     # current contract. A tag <name>/v<contract>.<minor>.<patch> is a release on contract 3 (a plugin's major
     # is the contract it speaks). Once one is recorded, a missing bundle is red.
