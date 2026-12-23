@@ -1,0 +1,4 @@
+1
+plugins: fixture: C17 (a malformed request ends in a bug error or a crash, never in success) was not run: the opened plugin takes no raw request
+plugins: fixture: C23 (a preset, recorded, reads back as the same entries) was not run: testdata/cases holds no preset golden to read back
+plugins: fixture: C23 was not run and RELEASES does not record this version: a new version is released with every preset read back

@@ -26,6 +26,9 @@
 # red/ branch): a bundle with no RELEASES line
 # whose plugin test fails only checks that want what a first push cannot carry is accepted, and says so. A
 # new bundle's cases and recordings are added by a person; no workflow writes them on origin now.
+# A bundle whose plugin test ends "not ready" (4) has each check that was not run named with why, by gate/skips
+# from the --json document of a second run. C23 not run is red for a version RELEASES does not record: it stops at
+# the first preset it cannot read back, so the presets after it are not compared. A released one is only listed.
 # The checks are C6 (the cases) and C19 to C23 (the evidence of each operation), only when testdata/cases holds
 # no case, and C18 (the recordings) when it holds no case or testdata/recordings holds no file. Any other failed
 # check, or one of these where a case or a recording is there, stays red. A bundle RELEASES records is never
@@ -73,6 +76,7 @@ fi
 # so the pinned gragas is built once, by the pinned Go, and run as a program.
 mkdir -p "$tmp/bin"
 env GOTOOLCHAIN="$GO_PIN" GOFLAGS=-mod=mod GOWORK=off GOPRIVATE=github.com/birdtable GOBIN="$tmp/bin" go install "github.com/birdtable/gragas/cmd/gragas@$GRAGAS_PIN" || { echo "plugins: the pinned gragas could not be built" >&2; exit 1; }
+env -u GOFLAGS GOWORK=off GOTOOLCHAIN="$GO_PIN" go build -o "$tmp/bin/skips" gate/skips/main.go || { echo "plugins: gate/skips, the reader of the checks not run, did not build" >&2; exit 1; }
 # The pinned gragas runs in a state folder of its own: its lock is the machine's, and a run in the account's
 # state folder would red another agent's gragas, and write the account's run log (gragas#2361).
 mkdir -m 700 "$tmp/state"
@@ -186,10 +190,18 @@ for d in "$root"/plugins/*/; do
     out="$(cd "$tmp" && XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin test "$ref" $asked 2>&1)" || rc=$?
     case "$rc" in
       0) echo "plugins: $ref: plugin test passed" ;;
-      4) echo "plugins: $ref: plugin test: no check failed, and one of C1 to C17 was not run or not asked (not ready, as the pinned gragas ends it)" ;;
+      4) echo "plugins: $ref: plugin test: no check failed, and not every check was run (not ready, as the pinned gragas ends it)"
+        (cd "$tmp" && XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin test "$ref" --json > "$tmp/$ref.json") || true
+        "$tmp/bin/skips" "$ref" "$released" "$tmp/$ref.json" || bad=1 ;;
       *)
         if [ -n "$asked" ] && skipped="$(red_skips "$tmp/$ref" "$out")"; then
           echo "plugins: $ref: skipped on a red/ branch:$skipped fail for want of a case or a recording, and no RELEASES line names $name/v$v: CI writes them on the branch"
+          # The checks not run are listed here too and hold nothing: the branch is there to record what they want.
+          case "$out" in
+            *'"not run"'*)
+              printf '%s\n' "$out" > "$tmp/$ref.json"
+              "$tmp/bin/skips" "$ref" 1 "$tmp/$ref.json" || bad=1 ;;
+          esac
         else
           echo "plugins: $ref: plugin test is red (exit $rc):" >&2; echo "$out" >&2; bad=1
         fi ;;

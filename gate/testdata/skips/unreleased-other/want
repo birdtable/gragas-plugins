@@ -1,0 +1,2 @@
+0
+plugins: fixture: C17 (a malformed request ends in a bug error or a crash, never in success) was not run: the opened plugin takes no raw request

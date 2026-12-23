@@ -143,6 +143,25 @@ for p in gate/testdata/red-skips/*/; do
   fi
 done
 
+# skips: gate/skips, the reader of the checks a bundle's plugin test did not run, over each document of
+# gate/testdata/skips/<case>/doc.json, for a bundle RELEASES records when the folder has a `released` file. `want`
+# is the exit on its first line and then what it prints.
+if ! env -u GOFLAGS GOWORK=off GOTOOLCHAIN="$GO_PIN" go build -o "$tmp/skips-reader" gate/skips/main.go; then
+  echo "plugins-plants: gate/skips, the reader of the checks not run, did not build" >&2; bad=1
+fi
+for p in gate/testdata/skips/*/; do
+  case="$(basename "$p")"
+  released=0
+  if [ -f "$p/released" ]; then released=1; fi
+  rc=0
+  got="$("$tmp/skips-reader" fixture "$released" "$p/doc.json" 2>&1)" || rc=$?
+  if [ "$(printf '%s\n%s' "$rc" "$got")" = "$(cat "$p/want")" ]; then
+    echo "plugins-plants: skips $case: exit $rc"
+  else
+    echo "plugins-plants: skips $case gave exit $rc and \"$got\", and must give \"$(cat "$p/want")\"" >&2; bad=1
+  fi
+done
+
 # clean-wasm: the clean control's module, built through gate/build-wasm.sh from two folders of different names, gives
 # one digest, and the file holds nothing of the folder it was built in. The folder name is a made-up word (never a
 # word of the names list), so a build that writes its directory into the file holds the word in its bytes.
