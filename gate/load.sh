@@ -57,10 +57,10 @@ fetch "$w/book" https://github.com/birdtable/rulebook "$book_sha"
 gragas="$w/gragas"
 git init -q "$w/added"
 
-# Each touched plugin's newest bundle, added to an empty folder first, so that gragas states its digest.
+# Each touched plugin's one bundle, added to an empty folder first, so that gragas states its digest.
 for name in $names; do
   # A preset of another tool is not removed or checked, so each name is one of the four here.
-  version=$(for m in "plugins/$name"/*/plugin.json; do basename "$(dirname "$m")"; done | sort -V | tail -n 1)
+  version=$(for m in "plugins/$name"/*/plugin.json; do basename "$(dirname "$m")"; done)
   bundle="$w/bundle/$name/$version"
   mkdir -p "$w/bundle/$name"
   cp -R "plugins/$name/$version" "$bundle"

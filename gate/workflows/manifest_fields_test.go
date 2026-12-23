@@ -38,6 +38,7 @@ func manifestProblems(fsys fs.FS) (problems []string, held int) {
 			continue
 		}
 		if m["contract"] != float64(3) {
+			problems = append(problems, f+" is not on contract 3, the one contract there is")
 			continue
 		}
 		held++
@@ -50,7 +51,7 @@ func manifestProblems(fsys fs.FS) (problems []string, held int) {
 
 // TestEveryManifestStatesWhetherItsConfigLoadsCode: the field is stated, never left to what an engine reads into its
 // absence. Planted failures: a manifest without the field and one that states it as a text are each a problem, and a
-// manifest of another contract is not held.
+// manifest of another contract is a problem.
 func TestEveryManifestStatesWhetherItsConfigLoadsCode(t *testing.T) {
 	t.Parallel()
 	problems, held := manifestProblems(os.DirFS(root))
@@ -68,7 +69,7 @@ func TestEveryManifestStatesWhetherItsConfigLoadsCode(t *testing.T) {
 		"plugins/older/1.0.0/plugin.json":  {Data: []byte(`{"contract": 2}`)},
 	}
 	problems, held = manifestProblems(plant)
-	if held != 3 || len(problems) != 2 || !strings.HasPrefix(problems[0], "plugins/absent/") || !strings.HasPrefix(problems[1], "plugins/text/") {
-		t.Errorf("the plants: got %d held and %v, want 3 held and a problem for absent and for text", held, problems)
+	if held != 3 || len(problems) != 3 || !strings.HasPrefix(problems[0], "plugins/absent/") || !strings.HasPrefix(problems[1], "plugins/older/") || !strings.HasPrefix(problems[2], "plugins/text/") {
+		t.Errorf("the plants: got %d held and %v, want 3 held and a problem for absent, older and text", held, problems)
 	}
 }
