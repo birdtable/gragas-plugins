@@ -34,6 +34,9 @@ func (c Cruiser) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err := refuseReachingConfig(req.Config); err != nil {
 		return wire.PlanResponse{}, err
 	}
+	if err := refuseUnsaidOption(req.Config); err != nil {
+		return wire.PlanResponse{}, err
+	}
 	if req.For == wire.ForConfig {
 		req.Fixtures = []string{probe}
 	}

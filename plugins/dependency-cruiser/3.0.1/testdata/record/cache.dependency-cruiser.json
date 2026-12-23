@@ -1,0 +1,17 @@
+{
+  "forbidden": [
+    {
+      "name": "no-circular",
+      "severity": "error",
+      "from": {
+        "path": "."
+      },
+      "to": {
+        "circular": true
+      }
+    }
+  ],
+  "options": {
+    "cache": true
+  }
+}

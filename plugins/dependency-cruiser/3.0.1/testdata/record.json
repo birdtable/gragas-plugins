@@ -91,6 +91,47 @@
         "vue/c.vue"
       ],
       "case": 19
+    },
+    {
+      "op": "findings",
+      "config": [
+        "ts.dependency-cruiser.json"
+      ],
+      "fixtures": [
+        "bad/a.js",
+        "bad/b.js"
+      ],
+      "case": 20
+    },
+    {
+      "op": "findings",
+      "config": [
+        "babel.dependency-cruiser.json"
+      ],
+      "fixtures": [
+        "bad/a.js",
+        "bad/b.js"
+      ],
+      "case": 21
+    },
+    {
+      "op": "findings",
+      "config": [
+        "webpack.dependency-cruiser.json"
+      ],
+      "fixtures": [
+        "bad/a.js",
+        "bad/b.js"
+      ],
+      "case": 22
+    },
+    {
+      "op": "entries",
+      "config": [
+        "cache.dependency-cruiser.json"
+      ],
+      "fixtures": [],
+      "case": 23
     }
   ]
 }

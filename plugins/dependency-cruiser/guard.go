@@ -52,6 +52,20 @@ func refuseReachingConfig(config []wire.Config) error {
 	return nil
 }
 
+// unprinted is an option the report does not print, so no entry could say it: a name added to builtInModules takes the
+// finding on a missing module away.
+var unprinted = regexp.MustCompile(`\bbuiltInModules\b`)
+
+// refuseUnsaidOption refuses a config that names it, by the text of the config.
+func refuseUnsaidOption(config []wire.Config) error {
+	for i, f := range config {
+		if f.Data != nil && unprinted.MatchString(f.Data.Text()) {
+			return plugin.Refusedf(fmt.Sprintf("/config/%d/data/text", i), "the config file %q sets builtInModules, which can leave a finding out and which the report does not print", f.Path)
+		}
+	}
+	return nil
+}
+
 // refuseRuleWithNoFrom refuses a preset entry with no options. A forbidden rule's from is its options, and
 // dependency-cruiser refuses a forbidden rule that has none (recorded at 18.9.0: "must have required property 'from'"),
 // so a preset written from it would be a config the tool does not load. An empty from ({}) is refused too: the preset
