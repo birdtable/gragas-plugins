@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "tools/go.mod has 2 tool lines (a/x, a/y): the plugin runs one build",
-    "path": "/body/have"
-  }
-}

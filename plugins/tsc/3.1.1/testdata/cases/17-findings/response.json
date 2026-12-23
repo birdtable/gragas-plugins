@@ -1,1 +1,0 @@
-{"ok":{"ran":false,"why":"the tool exited 2 and no finding was read from its output, so it did not run: error TS18003: No inputs were found in config file 'fixtures/tsconfig.json'. Specified 'include' paths were '[\"src\"]' and 'exclude' paths were '[]'.","findings":[]}}

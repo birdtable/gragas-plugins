@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "MD999 is no rule of markdownlint 0.42.0 the plugin knows, so it cannot tell what it does to the check",
-    "path": "/config/0/data"
-  }
-}

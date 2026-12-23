@@ -1,7 +1,0 @@
-{
-  "ok": {
-    "ran": false,
-    "why": "go vet did not finish: ",
-    "findings": []
-  }
-}

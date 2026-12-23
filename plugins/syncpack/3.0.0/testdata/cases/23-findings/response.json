@@ -1,7 +1,0 @@
-{
-  "ok": {
-    "ran": false,
-    "why": "syncpack reported \"IsGhost\" at severity \"fix\", which this plugin does not know",
-    "findings": []
-  }
-}

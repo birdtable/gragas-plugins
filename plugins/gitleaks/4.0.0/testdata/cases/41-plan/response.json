@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "rule 1 sets allowlists, which the plugin does not serve: the keys it serves there are id, description, path, regex, secretgroup, entropy, keywords, tags, required, skipreport",
-    "path": "/config/0/data"
-  }
-}

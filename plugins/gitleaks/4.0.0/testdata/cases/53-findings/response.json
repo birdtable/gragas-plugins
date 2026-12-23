@@ -1,1 +1,0 @@
-{"ok":{"findings":[],"ran":false,"why":"leaks were found (1): planted-word.txt:1 planted-word; and gitleaks did not read every file, so they are not checked: blob (binary), diagram.svg (skipped by path)"}}

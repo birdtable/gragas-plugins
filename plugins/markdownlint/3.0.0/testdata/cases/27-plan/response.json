@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "strict.markdownlint-cli2.jsonc is a markdownlint-cli2 file the run would read only as a rules object, which drops its rules: the plugin serves one as the main config alone, named .markdownlint-cli2.jsonc or .yaml at the root",
-    "path": "/config/0/path"
-  }
-}

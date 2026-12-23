@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "the config does not parse as a mapping: unexpected EOF",
-    "path": "/config/0/data"
-  }
-}

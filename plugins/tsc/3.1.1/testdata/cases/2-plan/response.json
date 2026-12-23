@@ -1,1 +1,0 @@
-{"ok":{"steps":[{"kind":"run","program":"tsc","argv":["-p","{scratch}/bad","--pretty","false","--noEmit","--noCheck","false","--incremental","true","--generateTrace","null","--tsBuildInfoFile","{scratch}/gragas.tsbuildinfo"]}],"final":true}}

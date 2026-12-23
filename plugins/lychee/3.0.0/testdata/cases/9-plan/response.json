@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "lychee would read the fixture \"docs/*.md\" as its input stream or a pattern, not as one file",
-    "path": "/body/fixtures/0"
-  }
-}

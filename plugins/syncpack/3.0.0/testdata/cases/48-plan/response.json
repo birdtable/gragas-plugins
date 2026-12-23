@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "the config \".syncpackrc.json\" has versionGroups[0].severity.RefuseToPinLocal set to error in a group that does not claim every instance, and the entry would say so of all of them",
-    "path": "/config/0/data/text"
-  }
-}

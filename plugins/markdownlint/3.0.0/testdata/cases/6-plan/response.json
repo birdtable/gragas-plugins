@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "outputFormatters is set, and it replaces the JSON report the plugin reads",
-    "path": "/config/0/data"
-  }
-}

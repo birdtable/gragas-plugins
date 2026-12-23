@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "unreadable",
-    "message": "styles/House/Child.yml extends House.Must, another rule, whose level and type it takes, and the plugin does not follow it",
-    "path": "/have"
-  }
-}

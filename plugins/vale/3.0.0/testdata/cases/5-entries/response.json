@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "unreadable",
-    "message": "the style Absent has no rule file below styles, so its rules cannot be listed",
-    "path": "/config/0/data"
-  }
-}

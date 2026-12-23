@@ -1,2 +1,0 @@
-planted-word-0001
-planted-word-0002 # gitleaks:allow gragas waiver w-1

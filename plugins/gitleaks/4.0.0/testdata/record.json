@@ -1,7 +1,0 @@
-{"tool":"gitleaks","version":"8.30.1","calls":[
-  {"op":"entries","config":["planted-word.toml"]},
-  {"op":"findings","config":["planted-word.toml"],"fixtures":["planted-word.txt"]},
-  {"op":"findings","config":["planted-word.toml"],"fixtures":["planted-word.txt","blob","diagram.svg"]},
-  {"op":"findings","config":["planted-word.toml"],"fixtures":["long.txt"]},
-  {"op":"findings","config":[],"fixtures":["clean.txt"]}
-]}

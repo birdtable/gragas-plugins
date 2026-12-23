@@ -1,1 +1,0 @@
-{"ok":{"entries":[{"key":"eqeqeq","on":true,"options":"always","severity":"warning"},{"key":"linterOptions.reportUnusedDisableDirectives","on":true,"severity":"warning"},{"key":"no-debugger","on":true,"severity":"error"},{"key":"no-var","on":false}]}}

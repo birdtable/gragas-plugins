@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "line 3: Transform is set, and it runs an external program over the files",
-    "path": "/config/0/data"
-  }
-}

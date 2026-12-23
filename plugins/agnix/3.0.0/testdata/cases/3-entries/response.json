@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "unreadable",
-    "message": "agnix did not load the config: agnix exited 1 and gave no report: Error: Failed to parse config 'bad.toml': unknown field `nope`, expected one of `skills`, `hooks`, `agents`, `memory`, `output_styles`, `plugins`, `xml`, `mcp`, `imports`, `cross_platform`, `agents_md`, `copilot`, `cursor`, `cline`, `opencode`, `gemini_md`, `codex`, `pi`, `antigravity`, `grok_code`, `roo_code`, `windsurf`, `kiro_steering`, `kiro_agents`, `amp_checks`, `prompt_engineering`, `tool_names`, `required_fields`, `generic_instructions`, `frontmatter_validation`, `xml_balance`, `import_references`, `disabled_rules`, `disabled_validators`, `severity`",
-    "path": "/have"
-  }
-}

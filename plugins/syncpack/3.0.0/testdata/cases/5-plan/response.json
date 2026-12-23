@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "\".syncpackrc.js\" is not read: this plugin reads syncpack's config as JSON, in .syncpackrc or .syncpackrc.json or syncpackrc.json",
-    "path": "/config/0"
-  }
-}

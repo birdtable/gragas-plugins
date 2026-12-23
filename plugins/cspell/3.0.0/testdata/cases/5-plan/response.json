@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "cspell.config.cjs is a JavaScript config: the plugin reads data configs (.json, .jsonc, .yaml) and runs no code",
-    "path": "/config/0/path"
-  }
-}

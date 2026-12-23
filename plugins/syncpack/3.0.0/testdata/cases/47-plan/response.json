@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "the config \".syncpackrc.json\" has versionGroups[0].specifierTypes, which splits the instances of a dependency between groups, and a group compares only its own",
-    "path": "/config/0/data/text"
-  }
-}

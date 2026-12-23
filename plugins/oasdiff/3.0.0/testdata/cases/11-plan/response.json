@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "oasdiff-severity-levels.txt line 1 is not a rule and a level",
-    "path": "/config/0/data"
-  }
-}

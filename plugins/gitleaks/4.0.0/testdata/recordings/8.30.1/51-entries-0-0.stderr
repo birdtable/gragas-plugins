@@ -1,7 +1,0 @@
-[90m9:40AM[0m DBG using github.com/wasilibs/go-re2 regex engine
-[90m9:40AM[0m DBG using gitleaks config /scratch/planted-word.toml from `--config`
-[90m9:40AM[0m DBG no minVersion specified in config... consider adding minVersion to ensure compatibility. [36mconfig path=[0m/scratch/planted-word.toml
-[90m9:40AM[0m DBG extending config with default config
-9:40AM DBG skipping empty file path=/dev/null
-9:40AM INF scanned ~0 bytes (0) in 717µs
-9:40AM INF no leaks found

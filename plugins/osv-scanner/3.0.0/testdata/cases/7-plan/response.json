@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "package override 1 ignores advisories with no reason: an exemption says why",
-    "path": "/config/0/data"
-  }
-}

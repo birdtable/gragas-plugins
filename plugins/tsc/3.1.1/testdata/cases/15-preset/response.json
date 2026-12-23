@@ -1,1 +1,0 @@
-{"error":{"code":"refused","message":"the entry for \"strict\" has the option \"strictNullChecks\": a compiler option is its value alone, and tsc has no place for it","path":"/entries/0/options"}}

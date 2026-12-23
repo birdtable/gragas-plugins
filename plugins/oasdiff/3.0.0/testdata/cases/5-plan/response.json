@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "api.yaml holds 1 documents, and a run compares two: the base, a --- line, then the revision",
-    "path": "/body/have"
-  }
-}

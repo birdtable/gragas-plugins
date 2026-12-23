@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "the fixture \"docs/.markdownlint.json\" has the name of a file markdownlint reads as config or the run writes",
-    "path": "/body/fixtures/0"
-  }
-}

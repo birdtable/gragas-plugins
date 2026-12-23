@@ -1,4 +1,0 @@
-{"tool":"zizmor","version":"1.32.0","calls":[
-  {"op":"entries","config":["zizmor.yml"]},
-  {"op":"findings","config":["zizmor.yml"],"fixtures":[".github/workflows/planted.yml"]}
-]}

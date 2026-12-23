@@ -1,1 +1,0 @@
-{"error":{"code":"refused","message":"the config file \"tsconfig.json\" reaches beyond its folder: it extends \"../tsconfig.base.json\", and only a file in the config's folder or below it is read","path":"/config/0/data/text"}}

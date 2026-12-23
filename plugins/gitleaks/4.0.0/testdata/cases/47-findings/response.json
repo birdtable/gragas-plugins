@@ -1,7 +1,0 @@
-{
-  "ok": {
-    "ran": false,
-    "why": "leaks were found (1): src/planted.txt:3 planted; and gitleaks did not read every file, so they are not checked: src/dist.tar.gz (archive), src/locked.txt (no permission), src/tool (binary), src/vendor/a.js (skipped by path)",
-    "findings": []
-  }
-}

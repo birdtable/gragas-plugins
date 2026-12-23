@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "extend is set, and it brings in a config the plugin has not read",
-    "path": "/config/0/data"
-  }
-}

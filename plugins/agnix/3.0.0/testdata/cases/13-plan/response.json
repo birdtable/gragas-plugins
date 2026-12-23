@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "the config does not parse as TOML, so agnix would not load it: toml: expected ']' to close table name",
-    "path": "/config/0/data"
-  }
-}

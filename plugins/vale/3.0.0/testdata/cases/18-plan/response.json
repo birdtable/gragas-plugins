@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "line 3: Packages is set, and it downloads styles the plugin has not read",
-    "path": "/config/0/data"
-  }
-}

@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "the fixture \"base.toml\" is the file the config extends",
-    "path": "/body/fixtures/0"
-  }
-}

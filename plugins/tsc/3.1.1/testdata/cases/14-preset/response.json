@@ -1,1 +1,0 @@
-{"error":{"code":"refused","message":"TypeScript 6.0.3 has no compiler option \"noSuchOption\" that a tsconfig can set: it is misspelled, limited to the command line, or added by a newer TypeScript than this plugin knows","path":"/entries/0/key"}}

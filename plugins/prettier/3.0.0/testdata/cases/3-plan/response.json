@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": ".prettierrc names \"rangeStart\", a key the plugin does not serve: it serves arrowParens, bracketSameLine, bracketSpacing, embeddedLanguageFormatting, endOfLine, experimentalOperatorPosition, experimentalTernaries, htmlWhitespaceSensitivity, jsxSingleQuote, objectWrap, printWidth, proseWrap, quoteProps, semi, singleAttributePerLine, singleQuote, tabWidth, trailingComma, useTabs, vueIndentScriptAndStyle and overrides",
-    "path": "/config/0/data"
-  }
-}

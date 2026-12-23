@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "the plugin reads one config of the project's beside shared.lychee.toml, and lychee.toml and b.lychee.toml are two",
-    "path": "/config/1/path"
-  }
-}

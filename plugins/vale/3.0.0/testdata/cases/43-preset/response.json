@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "Vale.Terms runs from a vocabulary, which is the project's and which the preset does not write",
-    "path": "/entries/0/key"
-  }
-}

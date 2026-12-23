@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "overrides is set, and it changes the rules file by file, and the entries are one setting for every file",
-    "path": "/config/0/data"
-  }
-}

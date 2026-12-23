@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "unreadable",
-    "message": "House.Must is turned on and there is no rule file for it below StylesPath, so Vale would check nothing",
-    "path": "/config/0/data"
-  }
-}

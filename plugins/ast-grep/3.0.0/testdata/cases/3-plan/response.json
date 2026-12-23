@@ -1,1 +1,0 @@
-{"ok":{"steps":[{"kind":"run","program":"ast-grep","argv":["scan","--json=compact","--rule","{scratch}/rules.yml","{scratch}/bad"]}],"final":true}}

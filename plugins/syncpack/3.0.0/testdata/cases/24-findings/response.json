@@ -1,7 +1,0 @@
-{
-  "ok": {
-    "ran": false,
-    "why": "syncpack exited 1 and printed a line that is no report",
-    "findings": []
-  }
-}

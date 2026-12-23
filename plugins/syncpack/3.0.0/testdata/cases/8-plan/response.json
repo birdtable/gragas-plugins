@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "the config \".syncpackrc.json\" has a source that is not a list of patterns",
-    "path": "/config/0/data/text"
-  }
-}

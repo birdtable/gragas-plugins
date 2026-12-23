@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "tools/go.sum line 1 is not `module version h1:hash`",
-    "path": "/body/have"
-  }
-}

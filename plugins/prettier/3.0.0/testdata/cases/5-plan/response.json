@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "the fixture \"!a.ts\" starts with a ! or a -, which Prettier reads as taking files out or as a flag",
-    "path": "/body/fixtures/0"
-  }
-}

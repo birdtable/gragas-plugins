@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "the file .syncpackrc.json was not given",
-    "path": "/config/0"
-  }
-}

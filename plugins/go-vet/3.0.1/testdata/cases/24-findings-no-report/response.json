@@ -1,7 +1,0 @@
-{
-  "ok": {
-    "ran": false,
-    "why": "go vet printed no report on stdout or stderr, so what it found is not known",
-    "findings": []
-  }
-}

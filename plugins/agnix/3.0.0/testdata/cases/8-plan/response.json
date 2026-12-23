@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "tools is set, and it turns off the rules of other tools",
-    "path": "/config/0/data"
-  }
-}

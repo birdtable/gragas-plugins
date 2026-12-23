@@ -1,6 +1,0 @@
-{
-  "error": {
-    "code": "unsupported",
-    "message": "this plugin serves the migration target, not source"
-  }
-}

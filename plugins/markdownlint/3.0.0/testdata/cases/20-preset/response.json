@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "enabled of MD013 is the entry's to set, not an option's",
-    "path": "/entries/0/options"
-  }
-}

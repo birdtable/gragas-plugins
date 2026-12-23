@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "there is no Vale config, and Vale runs nothing without one",
-    "path": "/config"
-  }
-}

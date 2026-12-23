@@ -1,1 +1,0 @@
-{"ok":{"findings":[{"column":4,"key":"TS2322","line":3,"message":"no","path":"src/a(1,2)/b.ts","severity":"error"}],"ran":true}}

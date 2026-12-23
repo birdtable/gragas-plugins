@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "import names \"./words.js\", a JavaScript file: the plugin runs no code",
-    "path": "/config/0/data"
-  }
-}

@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "reporters is no setting the preset writes, which are allowCompoundWords, caseSensitive, dictionaries, dictionaryDefinitions, enableFiletypes, enabledFileTypes, enabledLanguageIds, files, flagWords, globRoot, ignorePaths, ignoreRandomStrings, ignoreRegExpList, ignoreWords, includeRegExpList, languageId, loadDefaultConfiguration, maxDuplicateProblems, maxFileSize, maxNumberOfProblems, minRandomLength, minWordLength, noSuggestDictionaries, patterns, softWordBreakDefinitions, softWordBreaks, substitutionDefinitions, substitutions, unknownWords, useIntlWordSegmentation, userWords, vfs, words",
-    "path": "/entries/0/options"
-  }
-}

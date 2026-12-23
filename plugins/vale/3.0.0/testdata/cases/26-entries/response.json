@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "unreadable",
-    "message": "styles/config/vocabularies/Docs/more/reject.txt is a word list Vale reads and the plugin does not",
-    "path": "/have"
-  }
-}

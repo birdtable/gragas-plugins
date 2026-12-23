@@ -1,4 +1,0 @@
-paths:
-  '.github/workflows/**':
-    ignore:
-      - 'property "ignored_by_config" is not defined'

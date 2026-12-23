@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "unreadable",
-    "message": "lychee did not load the config: lychee exited 3 and gave no whole report: [ERROR] Error while loading config: Cannot load configuration file `lychee.toml`: Failed to load config from lychee.toml",
-    "path": "/have"
-  }
-}

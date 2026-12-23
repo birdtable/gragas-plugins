@@ -1,7 +1,0 @@
-{
-  "ok": {
-    "ran": false,
-    "why": "vale exited 2 and gave no result: Style 'Missing' isn't on the StylesPath ().",
-    "findings": []
-  }
-}

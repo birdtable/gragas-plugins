@@ -1,1 +1,0 @@
-{"ok":{"findings":[{"key":"DiffersToHighestOrLowestSemver","message":"record-probe 1.0.0 -> expected 2.0.0","path":"packages/a/package.json","severity":"error"}],"ran":true}}

@@ -1,1 +1,0 @@
-{"error":{"code":"refused","message":"no-restricted-imports:lodash and no-restricted-imports:moment contradict: their severities differ, and ESLint holds one for the rule","path":"/entries/1"}}

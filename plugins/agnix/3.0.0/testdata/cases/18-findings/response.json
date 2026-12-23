@@ -1,7 +1,0 @@
-{
-  "ok": {
-    "ran": false,
-    "why": "agnix checked 0 of 1 files: it skips a file it does not know by name",
-    "findings": []
-  }
-}

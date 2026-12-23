@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "skipAll is no option the plugin knows, so it cannot tell what it does to the check",
-    "path": "/config/0/data"
-  }
-}

@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": ".oasdiff.yaml sets err-ignore, which can hide findings or decide what fails: the plugin serves an oasdiff config that sets nothing",
-    "path": "/config/0/data"
-  }
-}

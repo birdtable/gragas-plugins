@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "an agnix rule takes no value or options, and AS-001 has some",
-    "path": "/entries/0/value"
-  }
-}
