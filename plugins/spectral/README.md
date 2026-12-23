@@ -39,7 +39,8 @@ Entries are keyed by rule name, as a finding's `code` carries it, plus `parser`,
 `unrecognized-format` is on only when the ruleset holds a format: one that extends `spectral:oas`, or names `formats`
 on a declared rule. A
 `hint` is an `info`. The entry of a declared rule carries its definition as the value, and the preset writes it back.
-The value does not hold what an alias points to, so the preset refuses a `given` that begins with `#`. A fixture whose
+The value does not hold what an alias points to, so the preset refuses a `given` that begins with `#`. It also refuses a
+definition that holds `severity` or `recommended`, which the entry itself says. A fixture whose
 name Spectral would read as a pattern is refused. A run fails when Spectral cannot find one of the documents it was
 given, rather than lint the others and pass. An empty file, or one without the part a rule looks at, is clean:
 Spectral reads it and the rule has nothing to match.
