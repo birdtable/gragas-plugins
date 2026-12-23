@@ -1,0 +1,29 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "block-no-empty",
+        "on": false
+      },
+      {
+        "key": "color-no-hex",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "declaration-property-value-disallowed-list",
+        "on": true,
+        "severity": "warning",
+        "value": {
+          "outline": [
+            "none"
+          ]
+        },
+        "options": {
+          "message": "m"
+        }
+      }
+    ]
+  }
+}

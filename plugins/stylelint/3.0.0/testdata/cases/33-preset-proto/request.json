@@ -1,0 +1,26 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "preset",
+  "body": {
+    "tool_version": "18.2.0",
+    "inputs": [],
+    "entries": [
+      {
+        "key": "color-no-hex",
+        "target": "source",
+        "severity": "error",
+        "value": true,
+        "options": {
+          "__proto__": {
+            "severity": "warning"
+          }
+        },
+        "trial": false,
+        "rules": [
+          "r.1"
+        ]
+      }
+    ]
+  }
+}

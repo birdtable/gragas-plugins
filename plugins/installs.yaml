@@ -219,3 +219,10 @@ packages:
     clear: "2026-12-20"
     licence: MIT
     source: https://www.npmjs.com/package/html-validate/v/11.29.0
+  - plugin: stylelint
+    package: stylelint
+    version: 18.2.0
+    released: "2026-12-02"
+    clear: "2026-12-09"
+    licence: MIT
+    source: https://www.npmjs.com/package/stylelint/v/18.2.0

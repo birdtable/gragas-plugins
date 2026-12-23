@@ -1,0 +1,62 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "block-no-empty",
+        "on": false
+      },
+      {
+        "key": "color-no-hex",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "declaration-property-value-allowed-list:stacking",
+        "on": true,
+        "severity": "warning",
+        "value": {
+          "z-index": [
+            "1"
+          ]
+        }
+      },
+      {
+        "key": "declaration-property-value-disallowed-list:named-color",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "/color$/": [
+            "red"
+          ]
+        }
+      },
+      {
+        "key": "declaration-property-value-disallowed-list:negative",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "margin": [
+            "/^-/"
+          ]
+        }
+      },
+      {
+        "key": "length-zero-no-unit",
+        "on": true,
+        "severity": "warning",
+        "value": true,
+        "options": {
+          "ignore": [
+            "custom-properties"
+          ]
+        }
+      },
+      {
+        "key": "reportDescriptionlessDisables",
+        "on": true,
+        "severity": "error"
+      }
+    ]
+  }
+}
