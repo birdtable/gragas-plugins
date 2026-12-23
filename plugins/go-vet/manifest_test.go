@@ -35,17 +35,21 @@ func TestInstallAnswer(t *testing.T) {
 	}
 }
 
-// TestNothingToPlaceNothingToExtend holds the delivery answer: the analyzers are code, so the delivery is "none" and the
-// manifest extends nothing, places nothing and names no setting.
-func TestNothingToPlaceNothingToExtend(t *testing.T) {
+// TestTheDeliveryIsOnePlacedFile holds the delivery answer: the analyzers are code, so nothing is extended, and the
+// one file placed, which the preset writes and the setting names, holds the build and its flags.
+func TestTheDeliveryIsOnePlacedFile(t *testing.T) {
 	m := manifest(t)
-	if m["delivery"] != "none" || m["extends"] != false {
-		t.Errorf("delivery is %v and extends %v, want none and false", m["delivery"], m["extends"])
+	if m["delivery"] != "place" || m["extends"] != false {
+		t.Errorf("delivery is %v and extends %v, want place and false", m["delivery"], m["extends"])
 	}
-	for _, k := range []string{"place", "setting", "preset", "resolve_from", "locate", "merge"} {
-		if _, ok := m[k]; ok {
-			t.Errorf("plugin.json holds %s: the analyzers have nothing to place", k)
-		}
+	setting, _ := m["setting"].(map[string]any)
+	preset, _ := m["preset"].(map[string]any)
+	if !reflect.DeepEqual(m["place"], []any{placed}) || setting["file"] != placed || preset["path"] != placed {
+		t.Errorf("place %v, setting %v and preset %v, want each %s", m["place"], setting, preset, placed)
+	}
+	want := []any{"tool", "go-analyzers", "--config", "{file}", "./..."}
+	if !reflect.DeepEqual(setting["argv"], want) {
+		t.Errorf("the setting's words are %v, want %v", setting["argv"], want)
 	}
 }
 

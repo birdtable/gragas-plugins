@@ -8,6 +8,10 @@
       {
         "kind": "read",
         "glob": "tools/go.sum"
+      },
+      {
+        "kind": "read",
+        "glob": ".gragas/presets/go-vet/go-analyzers.json"
       }
     ],
     "final": false

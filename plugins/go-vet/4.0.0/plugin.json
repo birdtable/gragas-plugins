@@ -7,12 +7,22 @@
   "tool": "go",
   "tool_versions": ">=1.24.0 <2.0.0",
   "targets": ["source"],
-  "provides": ["plan", "findings"],
-  "delivery": "none",
+  "provides": ["plan", "findings", "preset"],
+  "delivery": "place",
   "extends": false,
   "warning": false,
   "config_loads_code": true,
   "code_configs": ["go.mod"],
+  "place": ["go-analyzers.json"],
+  "setting": {
+    "file": "go-analyzers.json",
+    "argv": ["tool", "go-analyzers", "--config", "{file}", "./..."]
+  },
+  "preset": {
+    "path": "go-analyzers.json",
+    "inputs": [],
+    "mark": false
+  },
   "wiring": {
     "install": ["go", "get", "-tool", "{source}@v{version}"]
   },
