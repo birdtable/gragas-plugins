@@ -46,6 +46,8 @@ func TestTheBuildTakesTheInstallLinesFlags(t *testing.T) {
 		"a flag twice":           installLine("go", "install", tagged, tagged, at),
 		"another package":        installLine("go", "install", "example.test/other@v8.1.0"),
 		"another command":        installLine("go", "run", at),
+		"another program":        installLine("sh", "install", at),
+		"one word":               installLine("go"),
 		"not json":               []byte(`{`),
 	} {
 		if got, err := buildFlags(manifest, flagPkg, "8.1.0"); err == nil {
