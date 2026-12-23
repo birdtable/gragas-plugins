@@ -5,24 +5,21 @@ import (
 	"testing"
 )
 
-func TestOnlyAStartedToolIsProven(t *testing.T) {
+func TestOnlyACellThatPassedIsProven(t *testing.T) {
 	t.Parallel()
-	s := sample{key: "k", bad: "bad.css", good: "good.css"}
-	hit := `{"msg":"x (t k)","path":"bad.css"}`
+	pass := `{"tool":"t","binding":"a.b.1#1","result":"pass"}`
 	for name, c := range map[string]struct {
-		doc  string
-		want bool
+		cells string
+		want  bool
 	}{
-		"a finding in the bad file":  {`{"findings":[` + hit + `],"not_checked":[]}`, true},
-		"not checked":                {`{"findings":[` + hit + `],"not_checked":[{"tool":"t","msg":"no tool"}]}`, false},
-		"an empty answer":            {`{"findings":[],"not_checked":[]}`, false},
-		"a finding in the good file": {`{"findings":[` + hit + `,{"path":"good.css"}],"not_checked":[]}`, false},
+		"a passed cell":             {pass, true},
+		"a cell that did not run":   {`{"tool":"t","binding":"a.b.1#1","result":"not run","reason":"no tool"}`, false},
+		"one of two red":            {pass + `,{"tool":"t","binding":"a.b.1#2","result":"fail"}`, false},
+		"no cell":                   {"", false},
+		"another tool's cell alone": {`{"tool":"u","binding":"a.b.1#1","result":"pass"}`, false},
+		"another rule's cell alone": {`{"tool":"t","binding":"a.b.10#1","result":"pass"}`, false},
 	} {
-		a, err := parseCheck([]byte(c.doc))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := proven("t", s, a); (err == nil) != c.want {
+		if _, err := judge([]byte(`{"cells":[`+c.cells+`]}`), "t", "a.b.1"); (err == nil) != c.want {
 			t.Errorf("%s: %v, want proven %v", name, err, c.want)
 		}
 	}
@@ -34,10 +31,10 @@ func TestTheControlIsRedForScriptAtAlone(t *testing.T) {
 		err  error
 		want bool
 	}{
-		"the control's own reason": {errors.New("not checked: the package holds nothing at its script_at"), true},
-		"proven":                   {nil, false},
-		"a refused approve":        {errors.New("plugin approve showed no digest to approve: script_at /bin/x"), false},
-		"a failed install":         {errors.New("npm ci: exit status 1"), false},
+		"the cell's reason": {errors.New("prove: not proven: the package holds nothing at its script_at"), true},
+		"a refused approve": {errors.New("plugin approve refused: nothing at script_at"), true},
+		"proven":            {nil, false},
+		"a failed install":  {errors.New("npm ci: exit status 1"), false},
 	} {
 		if got := redForScriptAt(c.err); (got == nil) != c.want {
 			t.Errorf("%s: %v, want OK %v", name, got, c.want)
