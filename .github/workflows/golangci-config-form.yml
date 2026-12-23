@@ -1,0 +1,27 @@
+# A one-off reading, on a branch of its own: how golangci-lint reads a whole number from each form of its
+# config file. It is not a gate and is not meant for main.
+name: golangci-config-form
+on:
+  push:
+    branches: [start/number]
+permissions:
+  contents: read
+jobs:
+  forms:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The repository is public, so the commit is fetched with no token and no action.
+      - name: fetch the commit
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - name: place the pinned linter
+        run: |
+          GOTOOLCHAIN=$(sh gate/read-pins.sh GOTOOLCHAIN)
+          export GOTOOLCHAIN
+          echo "GOTOOLCHAIN=$GOTOOLCHAIN" >> "$GITHUB_ENV"
+          sh gate/ci-prepare.sh golangci-lint
+      - name: run it on each config
+        run: sh .github/golangci-config-form.sh
