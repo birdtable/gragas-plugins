@@ -3,7 +3,7 @@
   "needs": [],
   "kind": "tool",
   "name": "lychee",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "tool": "lychee",
   "tool_versions": ">=0.24.2 <0.25.0",
   "targets": ["source", "prose"],
@@ -24,6 +24,5 @@
   ],
   "preset": {"path": "shared.lychee.toml", "inputs": [], "mark": true},
   "place": ["shared.lychee.toml"],
-  "setting": {"file": "shared.lychee.toml", "argv": ["--config", "{file}"]},
-  "wasm": "sha256:28f7e08a49c6a232dac60816c6be5a0e0a8fd565151723b7c57911e0f65279bf"
+  "setting": {"file": "shared.lychee.toml", "argv": ["--config", "{file}"]}
 }
