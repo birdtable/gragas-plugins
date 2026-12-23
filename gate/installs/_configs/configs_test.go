@@ -156,6 +156,10 @@ var projects = []project{
 		name: "oasdiff", plugin: "oasdiff", want: noReader, met: "one", missed: "two",
 		files: map[string]string{"oasdiff-severity-levels.txt": "api-removed-without-deprecation err\n"},
 	},
+	{
+		name: "stylelint", plugin: "stylelint", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".stylelintrc.json": `{"rules":{}}` + "\n"},
+	},
 }
 
 // TestEveryPluginHasAProject: a plugin added to the tree without a project here

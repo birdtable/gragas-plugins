@@ -1,0 +1,57 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "findings",
+  "body": {
+    "tool_version": "18.2.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".stylelintrc.json",
+        "data": {
+          "text": "{\"rules\":{\"color-no-hex\":true}}"
+        }
+      }
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 0,
+        "stdout": {
+          "text": "{\"rules\":{}}"
+        },
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": []
+      },
+      {
+        "round": 1,
+        "step": 0,
+        "kind": "run",
+        "exit": 2,
+        "stdout": {
+          "text": ""
+        },
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": [
+          {
+            "path": "gragas-report.json",
+            "data": {
+              "text": "[{\"source\":\"/scratch/a.css\",\"deprecations\":[],\"invalidOptionWarnings\":[],\"parseErrors\":[],\"errored\":true,\"warnings\":[{\"line\":2,\"column\":33,\"endLine\":2,\"endColumn\":34,\"rule\":\"declaration-property-value-allowed-list\",\"severity\":\"warning\",\"text\":\"Not allowed \\\"z-index: 9\\\" [r.1/stacking: z-index] (declaration-property-value-allowed-list)\"},{\"line\":1,\"column\":13,\"endLine\":1,\"endColumn\":17,\"rule\":\"declaration-property-value-disallowed-list\",\"severity\":\"error\",\"text\":\"Disallowed \\\"margin: -1px\\\" [r.1/named-color: /color$/; r.1/negative: margin] (declaration-property-value-disallowed-list)\"},{\"line\":2,\"column\":19,\"endLine\":2,\"endColumn\":22,\"rule\":\"declaration-property-value-disallowed-list\",\"severity\":\"error\",\"text\":\"Disallowed \\\"border-color: red\\\" [r.1/named-color: /color$/; r.1/negative: margin] (declaration-property-value-disallowed-list)\"},{\"line\":3,\"column\":1,\"endLine\":3,\"endColumn\":23,\"rule\":\"--report-descriptionless-disables\",\"severity\":\"error\",\"text\":\"Disable for \\\"all\\\" is missing a description\"}]}]"
+            }
+          }
+        ]
+      }
+    ],
+    "fixtures": [
+      "a.css"
+    ]
+  }
+}

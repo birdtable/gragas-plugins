@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the fixture \"sub/.htmlvalidateignore\" is named like a config or ignore file of html-validate, which would change the run",
+    "path": "/body/fixtures/1"
+  }
+}

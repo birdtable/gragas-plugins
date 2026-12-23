@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "declaration-property-value-disallowed-list:one and declaration-property-value-disallowed-list:two state \"margin\" with two values, and declaration-property-value-disallowed-list holds one for a property",
+    "path": "/entries/1/value"
+  }
+}

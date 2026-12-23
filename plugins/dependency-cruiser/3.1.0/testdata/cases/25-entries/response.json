@@ -1,0 +1,1 @@
+{"ok":{"entries":[{"key":"no-circular","on":true,"severity":"error","value":{"circular":true},"options":{"config.options":{"knownViolations":[{"from":"bad/a.js","to":"bad/b.js","rule":{"severity":"error","name":"no-circular"}}]},"path":"."}}]}}

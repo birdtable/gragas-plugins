@@ -115,9 +115,9 @@ tools:
         archive: 1a5b7824c5925ac34257f806488e54860817cefd855fd308d13df7550d068908
         member: ast-grep.exe
         sha256: 8ac5d5e90484e727c6ca53114c77c93b26e63a42bf9db07efda5008a5a4165a3
-  # Recording only: the OpenAPI diff the oasdiff plugin drives, on the system the record job runs on.
+  # The OpenAPI diff the oasdiff plugin drives, for Linux, where the record job and the check of its rule list run.
   - id: oasdiff
-    why: the OpenAPI diff the oasdiff plugin drives, run by the record job
+    why: the OpenAPI diff the oasdiff plugin drives, run by the record job and the check of its stored rule list
     version: 1.45.0
     released: "2026-12-14"
     from: release

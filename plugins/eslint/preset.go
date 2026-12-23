@@ -207,10 +207,14 @@ func reshape(text string, entries []wire.PresetEntry, merged map[string]json.Raw
 		imports = append(imports, "import "+ts.ident+" from "+quote(ts.pkg)+";\n")
 		objects = append(slices.Clone(parsers), settings...)
 	}
-	object := func(files, prefix, language string, keys []string) error {
+	object := func(files []string, prefix, language string, keys []string) error {
 		slices.Sort(keys)
 		var o bytes.Buffer
-		o.WriteString("  {\n    \"files\": [\n      " + quote(files) + "\n    ],\n" + language)
+		quoted := make([]string, len(files))
+		for i, f := range files {
+			quoted[i] = quote(f)
+		}
+		o.WriteString("  {\n    \"files\": [\n      " + strings.Join(quoted, ",\n      ") + "\n    ],\n" + language)
 		if prefix != "" {
 			r := registry[prefix]
 			if line := "import " + r.ident + " from " + quote(r.pkg) + ";\n"; !slices.Contains(imports, line) {
@@ -235,17 +239,33 @@ func reshape(text string, entries []wire.PresetEntry, merged map[string]json.Raw
 		return nil
 	}
 	for _, p := range prefixes {
-		if err := object(flatFiles, p, "", groups[p]); err != nil {
+		if p == "storybook" {
+			// Its rules stand on its own files.
+			main := slices.DeleteFunc(slices.Clone(groups[p]), func(k string) bool { return k != addonsRule })
+			story := slices.DeleteFunc(groups[p], func(k string) bool { return k == addonsRule })
+			if len(story) > 0 {
+				if err := object(storyFiles, p, "", story); err != nil {
+					return "", err
+				}
+			}
+			if len(main) > 0 {
+				if err := object([]string{mainFiles}, p, "", main); err != nil {
+					return "", err
+				}
+			}
+			continue
+		}
+		if err := object([]string{flatFiles}, p, "", groups[p]); err != nil {
 			return "", err
 		}
 	}
 	for _, p := range slices.Sorted(maps.Keys(alone)) {
-		if err := object(typedGlob, p, "", alone[p]); err != nil {
+		if err := object([]string{typedGlob}, p, "", alone[p]); err != nil {
 			return "", err
 		}
 	}
 	for _, p := range slices.Sorted(maps.Keys(typed)) {
-		if err := object(typedGlob, p, projectService, typed[p]); err != nil {
+		if err := object([]string{typedGlob}, p, projectService, typed[p]); err != nil {
 			return "", err
 		}
 	}

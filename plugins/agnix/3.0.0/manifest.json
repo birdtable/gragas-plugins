@@ -1,6 +1,6 @@
 {
   "contract": 3,
-  "needs": ["off-entries"],
+  "needs": ["off-entries", "pair-trees"],
   "kind": "tool",
   "name": "agnix",
   "version": "3.0.0",
@@ -10,6 +10,7 @@
   "provides": ["plan", "entries", "findings", "preset"],
   "delivery": "place",
   "extends": false,
+  "pair_trees": true,
   "warning": true,
   "config_loads_code": false,
   "code_configs": [],
@@ -26,5 +27,5 @@
   "place": ["shared.agnix.toml"],
   "setting": {"file": "shared.agnix.toml", "argv": ["--config", "{file}"]},
   "waive": {"comment": "<!-- agnix-disable-next-line {entry} gragas waiver {waiver} -->"},
-  "wasm": "sha256:af8ec9fd34cc79c896d3f1b1a42b2c3d629eca88f1eed0a375873501baea12bc"
+  "wasm": "sha256:fb61f781b3bbaf3e6e1914ba447e17e438aff4b6ffe3baef3ceff4af3472238d"
 }

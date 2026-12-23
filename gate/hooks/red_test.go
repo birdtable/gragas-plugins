@@ -31,7 +31,7 @@ var formMembers = []string{"pins", "no-python", "gragas-state", "no-replace", "n
 
 // hostedMembers are the members that each have an entry of their own in test.yml's extra-checks, beside the shards of
 // the plugins member, which shardTasks reads from the Taskfile.
-var hostedMembers = []string{"go-tests", "go-tests-alone", "hosted-forms", "release-plants", "plugins-plants", "plugins-pnpm", "ledger", "plugins-load-first", "plugins-load-second"}
+var hostedMembers = []string{"go-tests", "go-tests-alone", "hosted-forms", "release-plants", "plugins-plants", "plugins-pnpm", "plugins-oasdiff-rules", "ledger", "plugins-load-first", "plugins-load-second"}
 
 // The hook's routing lines, each written once and in this order: the tier starts red, each ref the
 // push names reads its remote name, and one that is not a branch under red/ makes the tier pre-push,

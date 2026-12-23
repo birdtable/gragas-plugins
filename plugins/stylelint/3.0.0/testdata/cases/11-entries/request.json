@@ -1,0 +1,34 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "entries",
+  "body": {
+    "tool_version": "18.2.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": "stylelint.config.mjs",
+        "data": {
+          "text": "export default {};\n"
+        }
+      }
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 0,
+        "stdout": {
+          "text": "{\"reportDescriptionlessDisables\":[true,{\"severity\":\"error\"}],\"rules\":{\"block-no-empty\":null,\"color-no-hex\":[true,{\"severity\":\"error\"}],\"declaration-property-value-allowed-list\":[{\"z-index\":[\"1\"]},{\"message\":\"Not allowed \\\"%s: %s\\\" [r.1/stacking: z-index]\",\"severity\":\"warning\"}],\"declaration-property-value-disallowed-list\":[{\"/color$/\":[\"red\"],\"margin\":[\"/^-/\"]},{\"message\":\"Disallowed \\\"%s: %s\\\" [r.1/named-color: /color$/; r.1/negative: margin]\",\"severity\":\"error\"}],\"length-zero-no-unit\":[true,{\"ignore\":[\"custom-properties\"],\"severity\":\"warning\"}]}}"
+        },
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": []
+      }
+    ],
+    "target": "source"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "the file clean.sql was not there after squawk's run, so it was not linted",
+    "findings": []
+  }
+}

@@ -43,6 +43,8 @@ func run(s settings, base, revision string) wire.Step {
 		Argv: []string{
 			"breaking", "{scratch}/" + baseName, "{scratch}/" + revisionName,
 			"--config", "{scratch}/" + neutralName, "--format", "json", "--allow-external-refs=false",
+			// Below its default level oasdiff passes an operation over: draft takes in every one.
+			"--stability-level", "draft",
 		},
 		Place: []wire.File{file(baseName, base), file(revisionName, revision), file(neutralName, "{}\n")},
 	}

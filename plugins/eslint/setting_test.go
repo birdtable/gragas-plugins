@@ -127,7 +127,7 @@ func readRules(t *testing.T, rules string) string {
 		t.Fatal(err)
 	}
 	have := `{"cut":false,"exit":0,"files":[],"kind":"run","round":0,"stderr":{"text":""},"stdout":{"text":` + string(printed) + `},"step":0}`
-	return string(answer(t, []byte(`{"body":{"config":[],"have":[`+have+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"entries"}`)))
+	return string(answer(t, []byte(`{"body":{"config":[],"have":[`+have+`,`+have+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"entries"}`)))
 }
 
 func wantEntries(t *testing.T, out string, want ...string) {
@@ -172,5 +172,27 @@ func TestAChangedValueIsRankedForReturnAwaitAlone(t *testing.T) {
 	want := `"words":["tighter","weaker","same","unknown","unknown"]`
 	if out := string(answer(t, caseRequest(t, "11-rank"))); !strings.Contains(out, want) {
 		t.Errorf("%s, want %s", out, want)
+	}
+}
+
+// TestTheReadTellsNoInlineConfig: a config that turns inline comments off says so in an entry of its own, and one that
+// does not says nothing.
+func TestTheReadTellsNoInlineConfig(t *testing.T) {
+	read := func(options string) string {
+		b, err := json.Marshal(`{"linterOptions":` + options + `,"rules":{"no-var":[2]}}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		run := `{"cut":false,"exit":0,"files":[],"kind":"run","round":0,"stderr":{"text":""},"stdout":{"text":` + string(b) + `},"step":0}`
+		return string(answer(t, []byte(`{"body":{"config":[],"have":[`+run+`,`+run+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"entries"}`)))
+	}
+	const told = `{"key":"linterOptions.noInlineConfig","on":true,"severity":"error"}`
+	if out := read(`{"noInlineConfig":true}`); strings.Count(out, told) != 1 {
+		t.Errorf("turned off, not told: %s", out)
+	}
+	for _, options := range []string{`{"noInlineConfig":false}`, `{}`} {
+		if out := read(options); strings.Contains(out, "noInlineConfig") {
+			t.Errorf("%s: told: %s", options, out)
+		}
 	}
 }

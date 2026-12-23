@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "color-no-hex",
+        "message": "t",
+        "path": "a.css",
+        "line": 2,
+        "column": 10,
+        "severity": "error"
+      }
+    ]
+  }
+}

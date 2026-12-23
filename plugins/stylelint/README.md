@@ -1,0 +1,64 @@
+# stylelint
+
+The plugin for [Stylelint](https://stylelint.io) 18, from 18.2.0.
+
+- `entries` reads `stylelint --print-config` for one `.css` probe file. A rule's key is its name, as a report's
+  `warnings[].rule` carries it (`color-no-hex`). A rule set to `null` is an entry that is off.
+- `findings` reads the JSON formatter's report, written with `--output-file`. A file Stylelint ignored, a rule
+  option it refused, a parse error and a fixture the report does not name each end the run as not run.
+- A run prints the config first and checks with what was printed. It ends as not run where the print sets `quiet`,
+  `fix` or `cache` (or another key that hides a finding), fails, or cannot hold the whole config. It then names the
+  member: a function, a regular expression or a class instance in a JavaScript config; anything but `files` and `name`
+  in an override of a JavaScript config; a `customSyntax` or `plugins` in an override of a JSON or YAML one.
+- `preset` writes `stylelint.config.mjs`, which a project's config takes with `extends`.
+
+A Stylelint config may be JavaScript, so the manifest says `config_loads_code`.
+
+A `stylelint-disable` comment (also `-line` and `-next-line`) switches a rule off where it stands. No entry shows it:
+`reportDescriptionlessDisables` reports one without a description, and with `ignoreDisables` a run reports as if no comment stood there.
+
+## One setting, several rules of a book
+
+`declaration-property-value-disallowed-list` and `declaration-property-value-allowed-list` are each one object of
+properties and their values. An entry with a key `<rule>:<name>` owns a part of it: its `value` is that object with its
+own properties, and it names its rule ids.
+
+- The preset merges the parts into the one setting and writes the setting's `message`, which lists each name, its rule
+  ids and its properties. A finding carries that message and goes to the names that list its property.
+- A read gives the named entries back from the message. A property that no name lists stays under the rule's own key.
+- One property stated with two values is refused, naming both entries, and so are parts with two severities, a part
+  beside the rule set whole, and a part with options.
+- A part that is off is left out, and so is a part on trial beside an enforced one, each with a note.
+- A waiver comment disables the whole Stylelint rule, so it takes the rule's name, without the part's.
+
+`reportDescriptionlessDisables` is an entry too: it has no value, and reports a disable comment with no description.
+
+## Not covered
+
+- A rule whose secondary options in the project's own JavaScript config hold a function loses it in `--print-config`,
+  so the entry doesn't show it, and a run of that config ends as not run.
+- A function in a named package's secondary options is dropped without a name.
+- A JavaScript config is walked once, as the object its file gives when it is loaded; a config that gives Stylelint
+  another afterwards is not caught, and its files are then checked with the printed config.
+- An override of the project's config that sets or switches off a rule is refused, naming the rule. `entries` takes one
+  that only gives a `customSyntax`. A JavaScript config is read as text: wherever the word `overrides` stands in it, a
+  comment too, what follows must be a list written in place, whose objects give `files`, `name` and `customSyntax` as
+  literal text, or the config is refused.
+- A run ends as not run where an object under `extends` has `overrides` of its own, and `entries` refuses such a JSON
+  or YAML config.
+- An entry is the rule as it applies to one `.css` file: what a package or an imported config under `extends` overrides
+  for other files is in no entry.
+- A config that names a package in `extends` is checked only when the package resolves in the run, and up to 16
+  files; else it ends as not run. The config is then printed for each file too, and a print
+  that differs from the `.css` probe's ends the run as not run, naming the file.
+- A config that extends another file of the project ends as not checked: that file is not there.
+- `entries` refuses `quiet`, `fix`, `cache`, `configurationComment`, `languageOptions`, `referenceFiles` and a top key it
+  does not know: each changes what is reported or written and stands in no entry. A `false` `quiet`, `fix` or `cache`
+  passes, and so do `customSyntax` and the `report*` keys: the latter only add findings, about disable comments.
+- `cache` writes `.stylelintcache` in the run's working folder; `cacheLocation` and `cacheStrategy` pass, being read from
+  the command line alone.
+- `validate` passes: a config's `validate: false` has no effect on a run, since the command line's own value is
+  written over it.
+- A fixture whose name holds a brace is refused, and so is the key `__proto__` anywhere in what `preset` writes.
+- A config that imports a file by a relative or absolute path is refused.
+- A rule of a Stylelint plugin (`scope/name`) is not written into the preset.

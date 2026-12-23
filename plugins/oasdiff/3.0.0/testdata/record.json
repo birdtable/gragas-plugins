@@ -4,6 +4,7 @@
   "calls": [
     {"op": "entries", "config": ["oasdiff-severity-levels.txt"], "case": 25},
     {"op": "findings", "config": ["oasdiff-severity-levels.txt"], "fixtures": ["planted.yaml"], "case": 26},
-    {"op": "findings", "config": ["oasdiff-severity-levels.txt"], "fixtures": ["clean.yaml"], "case": 27}
+    {"op": "findings", "config": ["oasdiff-severity-levels.txt"], "fixtures": ["clean.yaml"], "case": 27},
+    {"op": "findings", "config": ["oasdiff-severity-levels.txt"], "fixtures": ["draft.yaml"], "case": 28}
   ]
 }

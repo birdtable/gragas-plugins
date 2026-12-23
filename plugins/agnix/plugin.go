@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 
@@ -22,6 +23,9 @@ const (
 	presetName = "shared.agnix.toml"
 	// emptyName is the config a run of a project with none places and names, so that agnix finds no other.
 	emptyName = "gragas.agnix.toml"
+	// readBeside is the one file of a pair's folder that agnix reads for a rule and checks none of: CC-MEM-004
+	// reads the package.json of a CLAUDE.md's folder. named says which one stands in the run unnamed.
+	readBeside = "package.json"
 )
 
 func target(t wire.Target) error {
@@ -72,9 +76,27 @@ func (Agnix) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		if strings.EqualFold(f, emptyName) {
 			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/body/fixtures/%d", i), "the fixture %q has the name of the plugin's config file", f)
 		}
-		run.Argv = append(run.Argv, f)
 	}
+	run.Argv = append(run.Argv, named(req.Fixtures)...)
 	return done, nil
+}
+
+// named is the fixtures a run names to agnix, which are the files it checks: all but a package.json that agnix
+// reads for one of them. That is the one in the folder of a CLAUDE.md or CLAUDE.local.md, or above its .claude
+// folder. Any other is named, agnix skips it, and the run did not run.
+func named(fixtures []string) []string {
+	read := map[string]bool{}
+	for _, f := range fixtures {
+		if base := path.Base(f); base != "CLAUDE.md" && base != "CLAUDE.local.md" {
+			continue
+		}
+		dir := path.Dir(f)
+		if path.Base(dir) == ".claude" {
+			dir = path.Dir(dir)
+		}
+		read[path.Join(dir, readBeside)] = true
+	}
+	return slices.DeleteFunc(slices.Clone(fixtures), func(f string) bool { return read[f] })
 }
 
 // Entries are every rule of the release, each keyed by its id, as the config leaves it: all on unless a category or
@@ -154,11 +176,12 @@ func (Agnix) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	if (exit != 0 && exit != 1) || run.Stdout == nil || json.Unmarshal(run.Stdout.Data, &r) != nil || r.FilesChecked == nil {
 		return notRun(failure(run, exit, req.Scratch))
 	}
-	if *r.FilesChecked > len(req.Fixtures) {
-		return notRun(fmt.Sprintf("agnix checked %d files for %d named: it read a file it was not given", *r.FilesChecked, len(req.Fixtures)))
+	files := len(named(req.Fixtures))
+	if *r.FilesChecked > files {
+		return notRun(fmt.Sprintf("agnix checked %d files for %d named: it read a file it was not given", *r.FilesChecked, files))
 	}
-	if *r.FilesChecked < len(req.Fixtures) {
-		return notRun(fmt.Sprintf("agnix checked %d of %d files: it skips a file it does not know by name", *r.FilesChecked, len(req.Fixtures)))
+	if *r.FilesChecked < files {
+		return notRun(fmt.Sprintf("agnix checked %d of %d files: it skips a file it does not know by name", *r.FilesChecked, files))
 	}
 	out := []wire.Finding{}
 	for _, d := range r.Diagnostics {

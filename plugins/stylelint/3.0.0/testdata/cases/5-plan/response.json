@@ -1,0 +1,32 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "stylelint",
+        "argv": [
+          "--formatter",
+          "json",
+          "--config",
+          "{scratch}/gragas-printed.json",
+          "--output-file",
+          "{scratch}/gragas-report.json",
+          "{scratch}/a.css"
+        ],
+        "place": [
+          {
+            "path": "gragas-printed.json",
+            "data": {
+              "text": "{\"rules\":{\"color-no-hex\":[true]}}"
+            }
+          }
+        ],
+        "collect": [
+          "gragas-report.json"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}
