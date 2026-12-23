@@ -50,9 +50,18 @@ type rule struct {
 // cwdLine is the working folder the plugin states for the run, and what a relative [extend] path resolves against.
 const cwdLine = "gitleaks runs with the scratch folder as its working folder, the one that holds the placed preset and the project's config: a relative [extend] path resolves against it, and a path that is absolute or leaves it is refused"
 
+// The keys the plugin serves in each table, in lower case. Any other key is refused.
+var (
+	topKeys      = []string{"title", "description", "minversion", "extend", "rules"}
+	extendKeys   = []string{"path", "url", "usedefault", "disabledrules"}
+	ruleKeys     = []string{"id", "description", "path", "regex", "secretgroup", "entropy", "keywords", "tags", "required", "skipreport"}
+	requiredKeys = []string{"id", "withinlines", "withincolumns"}
+)
+
 // readConfig finds the TOML config of the request and reads it. No config is gitleaks's default, which the plan then
 // places. A path the plan could not place, a file that is not TOML, an ignore file, and a config that reaches beyond
-// its files are refused. A second TOML file is read only as the file the first one names by [extend] path.
+// its files are refused. A second TOML file is read only as the file the first one names by [extend] path, and it is held
+// to the same keys. The default rules must be in: useDefault = true, in the config or in the file it extends.
 func readConfig(config []wire.Config) (settings, error) {
 	if err := plugin.RefuseUnsafePaths(config); err != nil {
 		return settings{}, err
@@ -105,6 +114,9 @@ func readConfig(config []wire.Config) (settings, error) {
 	}
 	s := read[main]
 	if s.extendPath == "" {
+		if !s.useDefault {
+			return settings{}, noDefaults(at[main])
+		}
 		return s, nil
 	}
 	where := fmt.Sprintf("/config/%d/data", at[main])
@@ -119,6 +131,9 @@ func readConfig(config []wire.Config) (settings, error) {
 	if base.extendPath != "" {
 		return settings{}, plugin.Refusedf(fmt.Sprintf("/config/%d/data", at[1-main]), "%s is extended by %s and itself extends another file: the plugin reads one level", base.name, s.name)
 	}
+	if !base.useDefault {
+		return settings{}, noDefaults(at[1-main])
+	}
 	merged := make([]rule, 0, len(base.rules)+len(s.rules))
 	for _, r := range base.rules {
 		if !s.disabled[r.id] {
@@ -128,7 +143,7 @@ func readConfig(config []wire.Config) (settings, error) {
 	s.rules = append(merged, s.rules...)
 	// The base is loaded as a config of its own, so its useDefault brings the default rules in and its disabledRules
 	// takes them out: both carry into the listing beside the main file's.
-	s.useDefault = s.useDefault || base.useDefault
+	s.useDefault = true
 	disabled := map[string]bool{}
 	for id := range base.disabled {
 		disabled[id] = true
@@ -139,6 +154,11 @@ func readConfig(config []wire.Config) (settings, error) {
 	s.disabled = disabled
 	s.base = base.name
 	return s, nil
+}
+
+// noDefaults refuses a config that leaves gitleaks's default rules out.
+func noDefaults(i int) error {
+	return plugin.Refusedf(fmt.Sprintf("/config/%d/data", i), "the default rules are left out: set useDefault = true under [extend], and switch a single rule off with disabledRules")
 }
 
 // resolveExtend is the file an [extend] path names, in the folder the run works in: a relative path is cleaned and
@@ -167,6 +187,9 @@ func parse(text, at string) (settings, error) {
 	}
 	top, err := folded(doc, at, "the config")
 	if err != nil {
+		return s, err
+	}
+	if err := served(top, topKeys, at, "the config"); err != nil {
 		return s, err
 	}
 	if v, set := top["extend"]; set {
@@ -200,6 +223,9 @@ func (s *settings) readExtend(v any, at string) error {
 	}
 	ext, err := folded(table, at, "[extend]")
 	if err != nil {
+		return err
+	}
+	if err := served(ext, extendKeys, at, "[extend]"); err != nil {
 		return err
 	}
 	if v, set := ext["url"]; set && v != "" {
@@ -241,9 +267,18 @@ func readRule(v any, at string, i int) (rule, error) {
 	if err != nil {
 		return rule{}, err
 	}
+	if err := served(fields, ruleKeys, at, fmt.Sprintf("rule %d", i+1)); err != nil {
+		return rule{}, err
+	}
+	if err := readRequired(fields["required"], at, i); err != nil {
+		return rule{}, err
+	}
 	id, ok := fields["id"].(string)
 	if !ok || id == "" {
 		return rule{}, plugin.Refusedf(at, "rule %d has no id, and gitleaks refuses a rule without one", i+1)
+	}
+	if slices.Contains(defaultRules(), id) {
+		return rule{}, plugin.Refusedf(at, "rule %s has the id of a default rule, which gitleaks would merge it into and change what that rule reports: give it an id of its own", id)
 	}
 	r := rule{id: id}
 	if v, set := fields["skipreport"]; set {
@@ -254,6 +289,42 @@ func readRule(v any, at string, i int) (rule, error) {
 		r.skip = b
 	}
 	return r, nil
+}
+
+// readRequired holds the tables of a rule's required list to the keys the plugin serves.
+func readRequired(v any, at string, i int) error {
+	if v == nil {
+		return nil
+	}
+	list, ok := v.([]any)
+	if !ok {
+		return plugin.Refusedf(at, "rule %d: required is %s, and it is a list of tables", i+1, kind(v))
+	}
+	for _, e := range list {
+		table, ok := e.(map[string]any)
+		if !ok {
+			return plugin.Refusedf(at, "rule %d: required holds %s, and it holds tables", i+1, kind(e))
+		}
+		what := fmt.Sprintf("required of rule %d", i+1)
+		fields, err := folded(table, at, what)
+		if err != nil {
+			return err
+		}
+		if err := served(fields, requiredKeys, at, what); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// served refuses the first key of a table that is not among keys.
+func served(table map[string]any, keys []string, at, what string) error {
+	for _, key := range slices.Sorted(maps.Keys(table)) {
+		if !slices.Contains(keys, key) {
+			return plugin.Refusedf(at, "%s sets %s, which the plugin does not serve: the keys it serves there are %s", what, key, strings.Join(keys, ", "))
+		}
+	}
+	return nil
 }
 
 // folded is a table's keys in lower case, as viper reads them. Two keys that fold to one name are refused.

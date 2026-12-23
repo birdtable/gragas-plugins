@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the fixture \".GITLEAKS.toml\" is the config the run names",
+    "path": "/body/fixtures/0"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "gitleaks",
+  "version": "4.0.0",
+  "tool": "gitleaks",
+  "tool_versions": ">=8.30.1 <8.30.2",
+  "targets": ["source"],
+  "provides": ["plan", "entries", "findings", "preset"],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": false,
+  "code_configs": [],
+  "wiring": {
+    "install": [
+      "go",
+      "install",
+      "-tags=gore2regex",
+      "-ldflags=-X=github.com/zricethezav/gitleaks/v8/version.Version=8.30.1",
+      "github.com/zricethezav/gitleaks/v8@v8.30.1"
+    ]
+  },
+  "programs": [
+    {
+      "id": "gitleaks",
+      "versions": ">=8.30.1 <8.30.2",
+      "version_argv": ["version"],
+      "path": ".tools/bin/gitleaks"
+    }
+  ],
+  "preset": {"path": "gitleaks.toml", "inputs": [], "mark": true},
+  "place": ["gitleaks.toml"],
+  "setting": {"file": "gitleaks.toml", "argv": ["--config", "{file}"]},
+  "waive": {"comment": "// gitleaks:allow gragas waiver {waiver}"},
+  "wasm": "sha256:c49e8f309f56e69b7261d29a733561a0d1f59775aa1b22bb720aeaa3d287df58"
+}
