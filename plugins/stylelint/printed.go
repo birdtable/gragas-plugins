@@ -40,12 +40,26 @@ const walk = (value, at, above) => {
   above.delete(value);
 };
 walk(config, "", new Set());
+// What stands under extends may hold overrides of its own, and a name there is a package's config.
+let named = false;
+const under = (value, at) => {
+  const list = Array.isArray(value) ? value : [value];
+  for (const [i, one] of list.entries()) {
+    const here = Array.isArray(value) ? at + "." + i : at;
+    if (typeof one === "string") named = true;
+    else if (one && typeof one === "object") {
+      if ("overrides" in one) found.push(here + ".overrides");
+      if ("extends" in one) under(one.extends, here + ".extends");
+    }
+  }
+};
+if (!found.length && config?.extends !== undefined) under(config.extends, "extends");
 // The print is of one .css file, so nothing an override gives is in it for any other.
 for (const [i, one] of [config?.overrides ?? []].flat().entries()) {
   for (const key of Object.keys(one ?? {})) if (key !== "files" && key !== "name") found.push("overrides." + i + "." + key);
 }
 
-export default found.length ? { rules: {}, %s: found } : config;
+export default found.length ? { rules: {}, %s: found } : named ? { ...config, %s: true } : config;
 `
 
 func javascript(name string) bool {
@@ -60,7 +74,7 @@ func printing(name string) *wire.Run {
 	if javascript(name) {
 		config = wrapperName
 		from, _ := json.Marshal("./" + name)
-		run.Place = append(run.Place, wire.File{Path: wrapperName, Data: wire.Bytes{Data: fmt.Appendf(nil, wrapper, from, unprintable)}})
+		run.Place = append(run.Place, wire.File{Path: wrapperName, Data: wire.Bytes{Data: fmt.Appendf(nil, wrapper, from, unprintable, packaged)}})
 	}
 	run.Argv = []string{"--print-config", "{scratch}/" + probeName, "--config", "{scratch}/" + config}
 	return run
@@ -90,7 +104,13 @@ func unchecked(print *wire.Result, config []wire.Config, dir string) string {
 	if err := hiding(print.Stdout.Raw(), "/body/config"); err != nil {
 		return err.Error()
 	}
-	if name == "" || javascript(name) {
+	if name == "" {
+		return ""
+	}
+	if _, why := underExtends(print.Stdout.Raw(), config, name); why != "" {
+		return why
+	}
+	if javascript(name) {
 		return ""
 	}
 	// The print is of the .css probe, so what an override gives other files is not in it.
@@ -111,13 +131,28 @@ func unchecked(print *wire.Result, config []wire.Config, dir string) string {
 	return ""
 }
 
-// checking is round 1: the run with the printed config, and no step where it is not to be run.
+// checking is what follows the probe's print: the run with it, and no step where it is not to be run. Where the config
+// names a package, round 1 prints each fixture and round 2 runs.
 func checking(req wire.PlanRequest, name string) wire.PlanResponse {
-	print := lastRun(req.Have)
-	if unchecked(print, req.Config, req.Scratch) != "" {
-		return wire.PlanResponse{Final: true, Steps: []wire.Step{}}
+	none := wire.PlanResponse{Final: true, Steps: []wire.Step{}}
+	runs := runsOf(req.Have)
+	if len(runs) == 0 || unchecked(&runs[0], req.Config, req.Scratch) != "" {
+		return none
 	}
-	run := &wire.Run{Program: "stylelint", Level: wire.LevelIsolated, Place: []wire.File{{Path: printedName, Data: wire.Bytes{Data: print.Stdout.Raw()}}}}
+	print := &runs[0]
+	if namesPackage(print, req.Config) {
+		switch {
+		case len(req.Fixtures) > mostPrints:
+			return none
+		case req.Round == 1:
+			return wire.PlanResponse{Steps: eachPrinted(name, req.Fixtures)}
+		case differs(print, runs[1:], req.Fixtures, req.Scratch) != "":
+			return none
+		}
+	} else if req.Round != 1 {
+		return none
+	}
+	run := &wire.Run{Program: "stylelint", Level: wire.LevelIsolated, Place: []wire.File{{Path: printedName, Data: wire.Bytes{Data: withoutMark(print.Stdout.Raw())}}}}
 	run.Argv = []string{"--formatter", "json", "--config", "{scratch}/" + printedName, "--output-file", "{scratch}/" + reportName}
 	run.Collect = []string{reportName}
 	for _, f := range req.Fixtures {

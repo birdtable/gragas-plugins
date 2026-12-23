@@ -38,8 +38,9 @@ own properties, and it names its rule ids.
   that only gives a `customSyntax`. A JavaScript config is read as text: wherever the word `overrides` stands in it, a
   comment too, what follows must be a list written in place, whose objects give `files`, `name` and `customSyntax` as
   literal text, or the config is refused.
-- Overrides of a shared config it extends are read as they apply to the `.css` probe alone, and a run checks every file
-  with that print.
+- A run ends as not run where an object under `extends` has `overrides` of its own. Where `extends` names a package,
+  the config is printed for each file too: a print that differs from the `.css` probe's ends the run as not run, naming
+  the file, and so do more than 16 files.
 - `entries` refuses `quiet`, `fix`, `cache`, `configurationComment`, `languageOptions`, `referenceFiles` and a top key it
   does not know: each changes what is reported or written and stands in no entry. A `false` `quiet`, `fix` or `cache`
   passes, and so do `customSyntax` and the `report*` keys: the latter only add findings, about disable comments.

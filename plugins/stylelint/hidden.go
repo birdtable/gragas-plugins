@@ -18,7 +18,7 @@ import (
 // report* keys and ignoreDisables only add findings, and a file left unread or an option refused ends a run as not run.
 var shownOrHarmless = []string{
 	"$schema", "_pluginFunctions", "_processorFunctions", "allowEmptyInput", "cacheLocation", "cacheStrategy",
-	"computeEditInfo", "customSyntax", "defaultSeverity", "extends", "formatter", "ignoreDisables", "ignoreFiles",
+	"computeEditInfo", "customSyntax", "defaultSeverity", "extends", "formatter", packaged, "ignoreDisables", "ignoreFiles",
 	"maxWarnings", "overrides", "pluginFunctions", "plugins", "quietDeprecationWarnings", "reportDescriptionlessDisables",
 	"reportInvalidScopeDisables", "reportNeedlessDisables", "reportUnscopedDisables", "rules", "validate",
 }

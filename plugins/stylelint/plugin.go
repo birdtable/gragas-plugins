@@ -81,7 +81,7 @@ func (Stylelint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err != nil {
 		return wire.PlanResponse{}, err
 	}
-	if req.Round < 0 || req.Round > 1 || (req.Round == 1 && (req.For != wire.ForRun || name == "")) {
+	if req.Round < 0 || req.Round > 2 || (req.Round > 0 && (req.For != wire.ForRun || name == "")) {
 		return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done", req.Round)
 	}
 	if name == "" {
@@ -302,19 +302,25 @@ func (Stylelint) Findings(req wire.FindingsRequest) (wire.FindingsResponse, erro
 
 // configHides says why the run is not to be taken, "" where the printed config holds the project's and was run.
 func configHides(req wire.FindingsRequest) string {
-	var runs []wire.Result
-	for _, r := range req.Have {
-		if r.Kind == wire.KindRun {
-			runs = append(runs, r)
-		}
-	}
+	runs := runsOf(req.Have)
 	if len(runs) == 0 {
 		return unchecked(nil, req.Config, req.Scratch)
 	}
 	if why := unchecked(&runs[0], req.Config, req.Scratch); why != "" {
 		return why
 	}
-	if len(runs) != 2 {
+	want := 2
+	if namesPackage(&runs[0], req.Config) {
+		if len(req.Fixtures) > mostPrints {
+			return tooMany(len(req.Fixtures))
+		}
+		prints := runs[1:min(len(runs), 1+len(req.Fixtures))]
+		if why := differs(&runs[0], prints, req.Fixtures, req.Scratch); why != "" {
+			return why
+		}
+		want += len(req.Fixtures)
+	}
+	if len(runs) != want {
 		return "Stylelint did not check with the printed config"
 	}
 	return ""
