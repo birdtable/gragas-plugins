@@ -81,3 +81,19 @@ func TestAnEmptyBlockIsABlock(t *testing.T) {
 		t.Errorf("got %v, want a refusal that names the key", err)
 	}
 }
+
+// TestOnlyAClashIsNoted: two entries of one linter whose options join are written whole and no note says otherwise;
+// two that state the severity otherwise are noted.
+func TestOnlyAClashIsNoted(t *testing.T) {
+	one := bound("a.b.1", `{"rules":{"one":{}}}`)
+	two := bound("c.d.1", `{"rules":{"two":{}}}`)
+	r, err := preset(t, one, two)
+	if err != nil || len(r.Notes) != 0 {
+		t.Fatalf("got %v and notes %q, want neither", err, r.Notes)
+	}
+	two.Severity = wire.SeverityWarning
+	r, err = preset(t, one, two)
+	if err != nil || !strings.Contains(strings.Join(r.Notes, "\n"), "severity") {
+		t.Errorf("got %v and notes %q, want the severity noted", err, r.Notes)
+	}
+}
