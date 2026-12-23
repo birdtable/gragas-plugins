@@ -21,12 +21,24 @@ const (
 	unprintable = "gragas-unprintable: "
 )
 
-// wrapper stands between the run's config and a JavaScript config: the print drops a function and writes a regular
-// expression as {}, so the object is walked before html-validate takes it, and each member JSON cannot hold is named
+// wrapper stands between the run's config and the project's: the print drops a function and writes a regular
+// expression as {}, so the config, and each one it extends by a path or a package, is loaded as html-validate loads it
+// and walked before html-validate takes it. Each member JSON cannot hold, and each config that does not load, is named
 // on stderr.
-const wrapper = `import * as loaded from %s;
+const wrapper = `import { realpathSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-const config = loaded.default ?? loaded;
+const library = resolve(dirname(realpathSync(process.argv[1])), "../dist/esm/index.js");
+const { esmResolver } = await import(pathToFileURL(library).href);
+const resolver = esmResolver();
+const load = async (id) => {
+  try {
+    return await resolver.resolveConfig(id, { cache: false });
+  } catch {
+    return null;
+  }
+};
 const found = [];
 const walk = (value, at, above) => {
   if (value === null || value === undefined || typeof value === "string" || typeof value === "boolean") return;
@@ -44,10 +56,25 @@ const walk = (value, at, above) => {
   for (const key of Object.keys(value)) walk(value[key], at ? at + "." + key : key, above);
   above.delete(value);
 };
-walk(config, "", new Set());
+const seen = new Set();
+const follow = async (config, at) => {
+  walk(config, at, new Set());
+  if (!Array.isArray(config.extends)) return;
+  for (const [i, id] of config.extends.entries()) {
+    if (typeof id !== "string" || id.startsWith("html-validate:") || seen.has(id)) continue;
+    seen.add(id);
+    const here = (at ? at + "." : "") + "extends." + i;
+    const extended = await load(id);
+    if (extended) await follow(extended, here);
+    else found.push(here + " (" + id + " cannot be loaded)");
+  }
+};
+const config = await load(fileURLToPath(new URL(%s, import.meta.url)));
+if (config) await follow(config, "");
+else found.push("the config itself (it cannot be loaded)");
 if (found.length) process.stderr.write(%q + found.join(", ") + "\n");
 
-export default config;
+export default config ?? {};
 `
 
 // wrapped is the wrapper placed over the config name.
@@ -58,15 +85,16 @@ func wrapped(name string) wire.File {
 
 // reprinted is the config the run takes: the printed one, with what it extends already in it, and root.
 func reprinted(print *wire.Result, dir string) (wire.File, error) {
-	printed, err := printedConfig([]wire.Result{*print}, dir)
-	if err != nil {
-		return wire.File{}, err
-	}
+	// The wrapper's line is read first: a config that does not load also fails the print.
 	if print.Stderr != nil {
 		if _, rest, ok := strings.Cut(print.Stderr.Text(), unprintable); ok {
 			members, _, _ := strings.Cut(rest, "\n")
-			return wire.File{}, plugin.Refusedf("/config/0/data", "the config cannot be printed whole, at %s: write it as a value JSON holds to run the check", members)
+			return wire.File{}, plugin.Refusedf("/config/0/data", "the config cannot be printed whole, at %s: write it as a value JSON holds, in a config that loads, to run the check", members)
 		}
+	}
+	printed, err := printedConfig([]wire.Result{*print}, dir)
+	if err != nil {
+		return wire.File{}, err
 	}
 	if _, err := configWide(printed); err != nil {
 		return wire.File{}, err
@@ -77,6 +105,22 @@ func reprinted(print *wire.Result, dir string) (wire.File, error) {
 	}
 	delete(doc, "extends")
 	doc["root"] = json.RawMessage("true")
+	// html-validate 11.29.0 crashes on a disable comment where the rule no-unused-disable is not loaded. Off, it is
+	// loaded and reports nothing.
+	rules := map[string]json.RawMessage{}
+	if raw, ok := doc["rules"]; ok {
+		if err := json.Unmarshal(raw, &rules); err != nil {
+			return wire.File{}, plugin.Unreadablef("/have", "the printed rules are no object: %v", err)
+		}
+	}
+	if _, ok := rules["no-unused-disable"]; !ok {
+		rules["no-unused-disable"] = json.RawMessage(`"off"`)
+	}
+	with, err := json.Marshal(rules)
+	if err != nil {
+		return wire.File{}, plugin.Bugf("the printed rules did not encode: %v", err)
+	}
+	doc["rules"] = with
 	body, err := json.Marshal(doc)
 	if err != nil {
 		return wire.File{}, plugin.Bugf("the printed config did not encode: %v", err)

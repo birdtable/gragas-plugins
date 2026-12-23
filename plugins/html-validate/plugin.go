@@ -97,7 +97,7 @@ func (HTMLValidate) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	var own []wire.File
 	if name != "" {
 		of = "./" + name
-		if req.For != wire.ForConfig && javascript(name) {
+		if req.For != wire.ForConfig {
 			of, own = "./"+wrapperName, []wire.File{wrapped(name)}
 		}
 	}
@@ -144,12 +144,6 @@ func (HTMLValidate) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		return wire.PlanResponse{}, err
 	}
 	return wire.PlanResponse{Final: true, Steps: checks(printedName, req.Fixtures, []wire.File{printed})}, nil
-}
-
-// javascript is true for a config Node runs.
-func javascript(name string) bool {
-	ext := path.Ext(name)
-	return ext == ".js" || ext == ".mjs" || ext == ".cjs"
 }
 
 // ownFiles are the names html-validate looks for in a checked file's folder and every one above it.
