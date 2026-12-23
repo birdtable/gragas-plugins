@@ -20,7 +20,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "3.1.1"
+const bundle = "4.0.0"
 
 var update = flag.Bool("update", false, "write each case's response.json from the plugin's answer; a person reads the diff")
 
@@ -227,16 +227,16 @@ func TestAPresetRuleWithNoFromIsRefused(t *testing.T) {
 	}
 }
 
-// manifest is the manifest.json of the bundle, read as JSON.
+// manifest is the plugin.json of the bundle, read as JSON.
 func manifest(t *testing.T) map[string]any {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var m map[string]any
 	if err := json.Unmarshal(data, &m); err != nil {
-		t.Fatalf("manifest.json is not JSON: %v", err)
+		t.Fatalf("plugin.json is not JSON: %v", err)
 	}
 	return m
 }
@@ -252,10 +252,10 @@ func TestToolVersionsAgree(t *testing.T) {
 	m := manifest(t)
 	programs, _ := m["programs"].([]any)
 	if len(programs) != 1 {
-		t.Fatalf("manifest.json grants %d programs, want the one dependency-cruiser", len(programs))
+		t.Fatalf("plugin.json grants %d programs, want the one dependency-cruiser", len(programs))
 	}
 	grant, _ := programs[0].(map[string]any)
-	for what, v := range map[string]any{"adapter.yaml": a.ToolVersions, "manifest.json": m["tool_versions"], "manifest.json's program": grant["versions"]} {
+	for what, v := range map[string]any{"adapter.yaml": a.ToolVersions, "plugin.json": m["tool_versions"], "plugin.json's program": grant["versions"]} {
 		if v != toolVersions {
 			t.Errorf("%s names %q, main.go %q", what, v, toolVersions)
 		}
@@ -268,7 +268,7 @@ func TestToolVersionsAgree(t *testing.T) {
 func TestManifestAnswers(t *testing.T) {
 	m := manifest(t)
 	if m["contract"] != float64(3) || m["kind"] != "tool" || m["name"] != "dependency-cruiser" || m["version"] != bundle {
-		t.Errorf("manifest.json is not dependency-cruiser "+bundle+" of contract 3: %v %v %v %v", m["contract"], m["kind"], m["name"], m["version"])
+		t.Errorf("plugin.json is not dependency-cruiser "+bundle+" of contract 3: %v %v %v %v", m["contract"], m["kind"], m["name"], m["version"])
 	}
 	if needs, _ := m["needs"].([]any); m["pair_trees"] != true || !slices.Contains(needs, any("pair-trees")) {
 		t.Errorf("an example of two modules is a folder: pair_trees %v, needs %v", m["pair_trees"], m["needs"])
@@ -277,7 +277,7 @@ func TestManifestAnswers(t *testing.T) {
 		t.Errorf("dependency-cruiser extends the installed build: delivery %v, extends %v", m["delivery"], m["extends"])
 	}
 	if _, placed := m["place"]; placed {
-		t.Errorf("dependency-cruiser places nothing, and manifest.json holds place")
+		t.Errorf("dependency-cruiser places nothing, and plugin.json holds place")
 	}
 	wiring, _ := m["wiring"].(map[string]any)
 	wantImport := map[string]any{"at": "/extends", "form": "list", "target": "{build}/presets/dependency-cruiser/.dependency-cruiser.json"}
@@ -302,7 +302,7 @@ func TestManifestDigest(t *testing.T) {
 	}
 	sum := sha256.Sum256(wasm)
 	if got, want := manifest(t)["wasm"], "sha256:"+hex.EncodeToString(sum[:]); got != want {
-		t.Fatalf("manifest.json carries wasm %v, want %q: rebuild plugin.wasm (see plugins/README.md) and write its digest", got, want)
+		t.Fatalf("plugin.json carries wasm %v, want %q: rebuild plugin.wasm (see plugins/README.md) and write its digest", got, want)
 	}
 }
 
@@ -352,7 +352,7 @@ func TestPresetGolden(t *testing.T) {
 // TestManifestField: the manifest sets config_loads_code to true. A manifest without the member, and one that says
 // false, must each fail the check.
 func TestManifestField(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -362,7 +362,7 @@ func TestManifestField(t *testing.T) {
 	}
 	declares := func(m map[string]any) bool { return m["config_loads_code"] == true }
 	if !declares(m) {
-		t.Fatalf("manifest.json does not declare config_loads_code: true")
+		t.Fatalf("plugin.json does not declare config_loads_code: true")
 	}
 	m["config_loads_code"] = false
 	if declares(m) {

@@ -22,21 +22,13 @@ func entry(key, rule, value, options string) wire.PresetEntry {
 	return wire.PresetEntry{Key: key, Target: "source", Severity: wire.SeverityError, Value: json.RawMessage(value), Options: json.RawMessage(options), Rules: []string{rule}}
 }
 
-// TestTwoBindingsOfOneRule: of two bindings of one key that state it otherwise, the one of the least rule is
-// written whole and the other is named in a note, as the declarative writer ships them.
+// TestTwoBindingsOfOneRule: two bindings of one key that state it otherwise are refused, the one not written named.
 func TestTwoBindingsOfOneRule(t *testing.T) {
-	resp, err := presetOf(t,
+	_, err := presetOf(t,
 		entry("no-circular", "r.2", `{"circular":true}`, `{"path":"^lib"}`),
 		entry("no-circular", "r.1", `{"circular":true}`, `{"path":"^src"}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := resp.Files[0].Text
-	if !strings.Contains(text, `"^src"`) || strings.Contains(text, `"^lib"`) || strings.Count(text, `"name"`) != 1 {
-		t.Errorf("preset\n%s\nwant the rule of r.1 alone", text)
-	}
-	if len(resp.Notes) != 1 || !strings.Contains(resp.Notes[0], "r.2") {
-		t.Errorf("notes %q, want one naming r.2", resp.Notes)
+	if err == nil || !strings.Contains(err.Error(), "r.2") {
+		t.Errorf("answers %v, want a refusal naming r.2", err)
 	}
 }
 
