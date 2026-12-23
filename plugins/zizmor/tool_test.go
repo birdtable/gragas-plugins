@@ -94,8 +94,8 @@ func auditedBy(t *testing.T, tool, text string) []string {
 }
 
 // TestTheToolsPermissionFindings holds the run to the real tool over workflows whose permissions are too wide.
-// Risk: zizmor ranks them below its default persona in a workflow with one job, and they read as clean. The docker
-// row holds what the README says of a docker:// step: the run reports nothing of its tag.
+// Risk: a workflow whose permissions are too wide is not reported. The docker row holds what the README says of a
+// docker:// step: the run reports nothing of its tag.
 func TestTheToolsPermissionFindings(t *testing.T) {
 	tool := pinnedZizmor(t)
 	// No name and no concurrency group: each of them is a finding of a stricter persona, which is not to be shown.
