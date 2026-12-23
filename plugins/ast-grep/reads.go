@@ -47,13 +47,10 @@ var languages = []struct{ names, extensions string }{
 // inHTML is what ast-grep also reads an HTML file for: its style and script elements (crates/language/src/html.rs).
 var inHTML = []string{"css", "javascript", "typescript", "tsx"}
 
-// readExtensions is every extension a rule of the text reads. A text that is not rules reads none.
-func readExtensions(text string) map[string]bool {
+// readExtensions is every extension a rule reads, of rules as readDocuments gives them. A rule whose language is not a
+// string reads none, and so does every rule beside it.
+func readExtensions(rules []byte) map[string]bool {
 	read := map[string]bool{}
-	_, rules, err := readDocuments(text)
-	if err != nil {
-		return read
-	}
 	var doc struct {
 		Rules []struct {
 			Language string `json:"language"`
