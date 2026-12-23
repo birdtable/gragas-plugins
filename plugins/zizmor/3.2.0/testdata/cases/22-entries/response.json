@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "zizmor did not load the config: zizmor exited 1 and printed no report",
+    "path": "/have"
+  }
+}
