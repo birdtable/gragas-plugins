@@ -43,3 +43,27 @@ out cannot be told from a clean one; each entry's `narrowed_by` shows the `proje
 
 knip reads tags in the source, such as `@public` on an export, which takes it out of the report: gragas does not see
 such a tag as a waiver.
+
+## Setting knip up for gragas
+
+gragas starts no program below the project, so the knip in the project's own `node_modules` is not taken, also when a
+`tool-paths` line names it. Install knip in a folder of its own outside every project, at a version in the plugin's
+range (`>=6.44.1 <7.0.0`):
+
+```sh
+npm install --prefix /home/me/tools/knip knip@6.56.0
+```
+
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+
+```yaml
+version: 1
+tool-paths:
+  "/home/me/src/shop":
+    "knip@6.56.0": "/home/me/tools/knip/node_modules/.bin/knip"
+```
+
+To name it for every project, write the `knip@6.56.0` line in the tools file instead.
+The project's own `node_modules` stays: it is the folder the manifest names for what the config and the code import.
+Set `sandbox: netblock` in the settings file: gragas reads this plugin's config only behind that block.
+gragas's `docs/settings.md`, "A node tool", says more.

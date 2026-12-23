@@ -19,9 +19,28 @@ cannot compile is refused.
 lychee has no inline ignore comment, so the manifest names none: an exception is an `exclude` in the
 config. The preset op writes `shared.lychee.toml`, which `--config {file}` hands the tool.
 
-lychee is one binary, which a project places at `.tools/bin/lychee`: the manifest has no install command. lychee also reads
+lychee is one binary, and the manifest has no install command: see "Setting lychee up for gragas" below. lychee also reads
 `.lycheeignore` by itself and checks no link it matches, so one that is not empty is refused: the config is then
 unreadable and a run one that did not happen. Its lines belong in `exclude`. With `cache = true` lychee takes the
 links in `.lycheecache` as answered, so that setting is refused, and so is a `.lycheecache` that is not empty. A run
 that warns about a fixture, or about content that is not UTF-8, did not happen; no recording shows that warning yet. The recording is the config round
 of lychee 0.24.2 over no file, in the layout `gragas plugin record` writes, with its duration set to zero.
+
+## Setting lychee up for gragas
+
+The manifest's place for lychee is `.tools/bin/lychee` in the project, and gragas starts no program below the project, so a
+lychee there is not taken, also when a `tool-paths` line names it. Put lychee, at a version in the plugin's range
+(`>=0.24.2 <0.25.0`), in a folder of your own outside every project.
+
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+
+```yaml
+version: 1
+tool-paths:
+  "/home/me/src/shop":
+    "lychee@0.24.2": "/home/me/tools/lychee/lychee"
+```
+
+To name it for every project, write the `lychee@0.24.2` line in the tools file instead.
+Set `sandbox: netblock` in the settings file: gragas reads this plugin's config only behind that block.
+gragas's `docs/settings.md`, "Which reads need the block", says more.
