@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": ".spectral.json: it holds the key \"oas3-schema\" twice in one mapping",
+    "path": "/config/0/data"
+  }
+}

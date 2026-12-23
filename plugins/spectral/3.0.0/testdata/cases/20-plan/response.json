@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": ".spectral.json: it is not JSON: Spectral reads past a comment or a stray comma, and may read another ruleset",
+    "path": "/config/0/data"
+  }
+}

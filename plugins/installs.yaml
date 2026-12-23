@@ -170,6 +170,13 @@ packages:
     clear: "2026-04-23"
     licence: Apache-2.0
     source: https://www.npmjs.com/package/typescript/v/6.0.3
+  - plugin: spectral
+    package: "@stoplight/spectral-cli"
+    version: 6.17.1
+    released: "2026-11-06"
+    clear: "2026-11-13"
+    licence: Apache-2.0
+    source: https://www.npmjs.com/package/@stoplight/spectral-cli/v/6.17.1
   - plugin: squawk
     package: squawk-cli
     version: 2.75.0

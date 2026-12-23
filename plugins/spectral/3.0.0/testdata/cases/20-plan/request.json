@@ -1,0 +1,21 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "6.17.1",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".spectral.json",
+        "data": {
+          "text": "{\"extends\": \"spectral:oas\", \"rules\": {\n# \"oas3-schema\": \"off\"\n}}\n"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "api-spec",
+    "round": 0
+  }
+}

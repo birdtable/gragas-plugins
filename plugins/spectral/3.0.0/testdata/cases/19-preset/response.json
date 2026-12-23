@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "spectral reports parser of its own, at its own severity, and the preset's ruleset cannot set it",
+    "path": "/entries/0"
+  }
+}

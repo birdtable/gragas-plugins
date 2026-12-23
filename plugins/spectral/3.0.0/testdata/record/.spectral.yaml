@@ -1,0 +1,9 @@
+extends: spectral:oas
+rules:
+  info-contact: off
+  operation-description: error
+  paths-kebab-case:
+    message: a path is lower case
+    severity: error
+    given: $.paths[*]~
+    then: {function: pattern, functionOptions: {match: "^[a-z0-9/{}-]+$"}}

@@ -23,6 +23,7 @@ use (
 	./plugins/oasdiff
 	./plugins/osv-scanner
 	./plugins/prettier
+	./plugins/spectral
 	./plugins/squawk
 	./plugins/stylelint
 	./plugins/syncpack

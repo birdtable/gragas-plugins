@@ -1,0 +1,1 @@
+{"ok":{"findings":[{"column":10,"key":"paths-kebab-case","line":11,"message":"a path is lower case","path":"planted.yaml","severity":"error"}],"ran":true}}

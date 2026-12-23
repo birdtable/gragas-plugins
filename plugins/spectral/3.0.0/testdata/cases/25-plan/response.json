@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "api{v1}.spectral.yaml holds a brace, which the run's argument cannot carry: rename the config",
+    "path": "/config/0/path"
+  }
+}

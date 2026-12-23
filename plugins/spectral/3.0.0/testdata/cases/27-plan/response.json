@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": ".spectral.yaml: it holds U+2028, which Spectral does not read as a line break",
+    "path": "/config/0/data"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "info-description",
+        "message": "planted",
+        "path": "clean.yaml",
+        "line": 2,
+        "column": 1,
+        "severity": "warning"
+      }
+    ]
+  }
+}

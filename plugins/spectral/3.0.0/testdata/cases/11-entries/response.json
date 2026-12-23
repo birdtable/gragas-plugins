@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "spectral did not load the ruleset: spectral exited 2 and printed no report that goes with it: Error running Spectral!",
+    "path": "/have"
+  }
+}

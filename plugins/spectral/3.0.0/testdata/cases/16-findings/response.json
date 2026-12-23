@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "spectral exited 2 and printed no report that goes with it: No files found to lint.",
+    "findings": []
+  }
+}

@@ -145,6 +145,10 @@ var projects = []project{
 		files: map[string]string{"osv-scanner.toml": "IgnoredVulns = []\n"},
 	},
 	{
+		name: "spectral", plugin: "spectral", want: noReader, met: "one", missed: "two",
+		files: map[string]string{".spectral.yaml": "extends: spectral:oas\n"},
+	},
+	{
 		name: "squawk", plugin: "squawk", want: noReader, met: "one", missed: "two",
 		files: map[string]string{".squawk.toml": "excluded_rules = []\n"},
 	},
