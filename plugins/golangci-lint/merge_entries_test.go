@@ -62,3 +62,46 @@ func TestAProjectCannotWeakenAFilledEntry(t *testing.T) {
 		t.Errorf("got %v, want a refusal that names check-blank", err)
 	}
 }
+
+// TestAnEntryBringsItsSeverity: a linter the preset runs at another severity runs at the entry's.
+func TestAnEntryBringsItsSeverity(t *testing.T) {
+	warn := filled("errcheck", "")
+	warn.Severity = "warning"
+	down := filled("revive", "")
+	down.Severity = "warning"
+	preset := `{"version":"2","linters":{"enable":["errcheck","govet","revive"]},"severity":{"default":"error","rules":[{"linters":["errcheck","govet"],"severity":"warning"}]}}`
+	for name, tc := range map[string]struct {
+		entries []wire.PresetEntry
+		rows    int
+		of      string
+	}{
+		"warning to error":            {[]wire.PresetEntry{filled("errcheck", "")}, 1, `["govet"]`},
+		"error to warning":            {[]wire.PresetEntry{down}, 2, `["revive"]`},
+		"error beside a new linter":   {[]wire.PresetEntry{filled("errcheck", ""), filled("unused", "")}, 1, `["govet"]`},
+		"warning beside a new linter": {[]wire.PresetEntry{warn, filled("unused", "")}, 2, `["errcheck"]`},
+		"the last linter of a row":    {[]wire.PresetEntry{filled("errcheck", ""), filled("govet", "")}, 0, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := mergeFilled(t, preset, tc.entries...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n := strings.Count(got, `"severity":"warning"`); n != tc.rows || !strings.Contains(got, tc.of) {
+				t.Errorf("%d rows of a warning, want %d with %s:\n%s", n, tc.rows, tc.of, got)
+			}
+		})
+	}
+}
+
+// TestAnEntryOfOtherKeysIsRefused: a filled block and the preset's join under the same keys alone.
+func TestAnEntryOfOtherKeysIsRefused(t *testing.T) {
+	for name, has := range map[string]string{"the block's own key": `{"check-blank":true,"check-type-assertions":true}`, "the entry's own key": `{}`} {
+		t.Run(name, func(t *testing.T) {
+			preset := `{"version":"2","linters":{"settings":{"errcheck":` + has + `}}}`
+			_, err := mergeFilled(t, preset, filled("errcheck", `{"check-blank":true}`))
+			if err == nil || !strings.Contains(err.Error(), "linters.settings.errcheck.check-") {
+				t.Errorf("got %v, want a refusal that names the key", err)
+			}
+		})
+	}
+}

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -31,17 +32,23 @@ func (p *plug) withEntries(base []byte, version string, entries []wire.PresetEnt
 		return nil, plugin.Refusedf("/entries", "%v", err)
 	}
 	linters := mappingAt(into, "linters")
-	added := false
-	for _, e := range entries {
+	for i, e := range entries {
 		if block := valueAt(from, []string{"linters", "settings", e.Key}); block != nil {
-			replaceOptions(mappingAt(mappingAt(linters, "settings"), e.Key), block)
+			blocks := mappingAt(linters, "settings")
+			if have := child(blocks, e.Key); have == nil {
+				put(blocks, e.Key, block)
+			} else if key := otherKey(have, block); key != "" {
+				return nil, plugin.Refusedf(fmt.Sprintf("/entries/%d/options", i), "linters.settings.%s.%s is in one of the rulebook's block and the filled entry, and not in the other", e.Key, key)
+			} else {
+				replaceOptions(have, block)
+			}
 		}
-		if enable(linters, e.Key) {
-			added = true
-		}
+		enable(linters, e.Key)
 	}
-	if added {
-		addSeverity(into, from)
+	setSeverity(into, from, entries)
+	// Read as the tool reads it, with or without a file of the project.
+	if _, err := fold(into); err != nil {
+		return nil, plugin.Refusedf("/entries", "%v", err)
 	}
 	var b bytes.Buffer
 	writeJSON(&b, into)
@@ -70,6 +77,18 @@ func mappingAt(m *yaml.Node, key string) *yaml.Node {
 	return v
 }
 
+// otherKey is the first key that one of the two blocks holds and the other does not, "" for none.
+func otherKey(have, block *yaml.Node) string {
+	for _, pair := range [][2]*yaml.Node{{have, block}, {block, have}} {
+		for i := 0; i+1 < len(pair[0].Content); i += 2 {
+			if key := pair[0].Content[i].Value; child(pair[1], key) == nil {
+				return key
+			}
+		}
+	}
+	return ""
+}
+
 // replaceOptions writes each option of block into the linter's block have.
 func replaceOptions(have, block *yaml.Node) {
 	for i := 0; i+1 < len(block.Content); i += 2 {
@@ -84,40 +103,57 @@ func replaceOptions(have, block *yaml.Node) {
 	}
 }
 
-// enable puts the linter into linters.enable, and reports whether it was not there.
-func enable(linters *yaml.Node, name string) bool {
+// enable puts the linter into linters.enable.
+func enable(linters *yaml.Node, name string) {
 	list := child(linters, "enable")
 	if list == nil {
 		list = &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
 		put(linters, "enable", list)
 	}
-	for _, e := range list.Content {
-		if e.Value == name {
-			return false
-		}
+	if !slices.ContainsFunc(list.Content, func(n *yaml.Node) bool { return n.Value == name }) {
+		list.Content = append(list.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: name})
 	}
-	list.Content = append(list.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: name})
-	return true
 }
 
-// addSeverity gives the file the severity rows of the entries: a linter that was not on has none yet.
-func addSeverity(into, from *yaml.Node) {
+// setSeverity gives each entry's linter the severity the entry has: the linter leaves every row the file holds, a row
+// left with no linter goes, and the rows preset writes for the entries are added.
+func setSeverity(into, from *yaml.Node, entries []wire.PresetEntry) {
 	theirs := child(from, "severity")
-	if theirs == nil {
-		return
-	}
 	have := child(into, "severity")
 	if have == nil {
-		put(into, "severity", theirs)
+		if theirs != nil {
+			put(into, "severity", theirs)
+		}
 		return
 	}
-	rows := child(theirs, "rules")
-	if rows == nil {
-		return
+	old := child(have, "rules")
+	rows := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+	if old != nil {
+		for _, row := range old.Content {
+			if !emptied(row, entries) {
+				rows.Content = append(rows.Content, row)
+			}
+		}
 	}
-	if old := child(have, "rules"); old != nil {
-		old.Content = append(old.Content, rows.Content...)
-		return
+	if theirs != nil {
+		if add := child(theirs, "rules"); add != nil {
+			rows.Content = append(rows.Content, add.Content...)
+		}
 	}
-	put(have, "rules", rows)
+	if old != nil || len(rows.Content) > 0 {
+		put(have, "rules", rows)
+	}
+}
+
+// emptied takes the entries' linters out of a severity row, and reports whether that left it naming none.
+func emptied(row *yaml.Node, entries []wire.PresetEntry) bool {
+	list := child(row, "linters")
+	if list == nil {
+		return false
+	}
+	before := len(list.Content)
+	list.Content = slices.DeleteFunc(list.Content, func(n *yaml.Node) bool {
+		return slices.ContainsFunc(entries, func(e wire.PresetEntry) bool { return e.Key == n.Value })
+	})
+	return before > 0 && len(list.Content) == 0
 }
