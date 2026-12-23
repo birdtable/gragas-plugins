@@ -30,10 +30,30 @@ func namesCustomLanguages(text string) (bool, error) {
 		} else if err != nil {
 			return false, err
 		}
-		for k := range doc {
-			if s, ok := k.(string); ok && strings.EqualFold(s, "customLanguages") {
-				return true, nil
-			}
+		if holdsCustomLanguages(doc) {
+			return true, nil
 		}
 	}
+}
+
+func holdsCustomLanguages(doc map[any]any) bool {
+	for k := range doc {
+		if s, ok := k.(string); ok && strings.EqualFold(s, "customLanguages") {
+			return true
+		}
+	}
+	return false
+}
+
+// loadsNoCode is namesCustomLanguages' reading of one document already parsed: an error for one that names
+// customLanguages, or that does not decode to a mapping.
+func loadsNoCode(n *yaml.Node) error {
+	var doc map[any]any
+	if err := n.Decode(&doc); err != nil {
+		return err
+	}
+	if holdsCustomLanguages(doc) {
+		return errors.New("customLanguages")
+	}
+	return nil
 }

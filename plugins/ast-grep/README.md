@@ -28,10 +28,10 @@ an exit of 1 with no such match read is a run that did not run. A rule's own `fi
 it away from a file whose language it names. A `rules.yml` of more than 1 MiB is refused: the engine sends it without
 its bytes.
 
-`manifest.json` holds one delivery, `place`. The plugin's cases are in `3.1.1/testdata/cases/` (`go test -update` writes a
+`manifest.json` holds one delivery, `place`. The plugin's cases are in `3.1.3/testdata/cases/` (`go test -update` writes a
 response from the plugin's own answer, to be read before it is committed). They hold plan, entries, findings (planted, clean, tool failure) and preset, with a golden and a recording of the real tool; the merge is held by `merge_test.go` and `multidoc_test.go`, since the pinned `gragas plugin test` reads no merge case. The wasm is built with:
 
-    GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-buildid= -s -w" -o 3.1.1/plugin.wasm .
+    GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-buildid= -s -w" -o 3.1.3/plugin.wasm .
 
 and its sha256 is the `wasm` line of the manifest.
 

@@ -1,5 +1,19 @@
 # Changelog of the ast-grep plugin
 
+## 3.1.3
+
+Update from 3.1.1.
+
+**Changed**
+
+- Built with SDK v0.13.0.
+- A `rules.yml` whose comment line, or the comment after a `---`, holds a line end besides its own (a CR, U+0085,
+  U+2028 or U+2029) is refused by plan and by merge, with the line's number. A file without such a line is taken or
+  refused as before.
+- A plan parses a `rules.yml` it takes once, not three times. A merge reads a preset of one JSON object to a line
+  without YAML, and compares only the rules whose bytes differ. A project with many rules waits less, and what both
+  answer for a file they take is the same, byte for byte.
+
 ## 3.1.1
 
 Update from 3.1.0.

@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/birdtable/gragas-plugin-sdk/declarative"
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -56,9 +57,15 @@ func (m merger) Merge(r wire.MergeRequest) (wire.MergeResponse, error) {
 		theirs = f.Data.Data
 	}
 	base := r.Preset[preset].Data.Data
-	head, rules, err := readDocuments(string(base))
-	if err != nil {
-		return wire.MergeResponse{}, plugin.Refusedf(fmt.Sprintf("/preset/%d", preset), "%v", err)
+	if err := commentEndsItsLine(fmt.Sprintf("/preset/%d", preset), string(base)); err != nil {
+		return wire.MergeResponse{}, err
+	}
+	head, rules, ok := jsonDocuments(string(base))
+	if !ok {
+		var err error
+		if head, rules, err = readDocuments(string(base)); err != nil {
+			return wire.MergeResponse{}, plugin.Refusedf(fmt.Sprintf("/preset/%d", preset), "%v", err)
+		}
 	}
 	merged, err := declarative.Merge(rules, theirs, listKeys)
 	if err != nil {
@@ -99,25 +106,55 @@ func changed(preset []byte, merged []json.RawMessage) ([]string, error) {
 	if err := json.Unmarshal(preset, &was); err != nil {
 		return nil, err
 	}
-	now := map[string]any{}
+	// The last rule of an id is the one the preset's is held to.
+	now := map[string]json.RawMessage{}
 	for _, raw := range merged {
-		rule, id, err := readRule(raw)
+		id, err := ruleID(raw)
 		if err != nil {
 			return nil, err
 		}
-		now[id] = rule
+		now[id] = raw
 	}
 	var ids []string
 	for _, raw := range was.Rules {
-		rule, id, err := readRule(raw)
+		id, err := ruleID(raw)
 		if err != nil {
 			return nil, err
 		}
-		if !reflect.DeepEqual(rule, now[id]) {
+		// Equal bytes are equal rules, and most rules come through a merge as they were: only the others are decoded.
+		if bytes.Equal(raw, now[id]) {
+			continue
+		}
+		rule, _, err := readRule(raw)
+		if err != nil {
+			return nil, err
+		}
+		var after any
+		if m, ok := now[id]; ok {
+			if after, _, err = readRule(m); err != nil {
+				return nil, err
+			}
+		}
+		if !reflect.DeepEqual(rule, after) {
 			ids = append(ids, "rule "+id)
 		}
 	}
 	return ids, nil
+}
+
+// ruleID is the id readRule gives a rule, without decoding the rest of it.
+func ruleID(raw json.RawMessage) (string, error) {
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &members); err != nil {
+		_, _, err := readRule(raw)
+		return "", err
+	}
+	// A member that is no string leaves id empty, as in readRule.
+	var id string
+	if m, ok := members["id"]; ok && json.Unmarshal(m, &id) != nil {
+		id = ""
+	}
+	return id, nil
 }
 
 // readRule is a rule as a value to compare, its numbers as written, and its id.
@@ -135,6 +172,11 @@ func readRule(raw json.RawMessage) (any, string, error) {
 // readDocuments reads the preset's rules.yml: the comment lines that open it (the mark), kept as they are, and the
 // rules, each document one mapping, as {"rules":[...]} in JSON with each mapping's keys in the file's order.
 func readDocuments(text string) (head string, rules []byte, err error) {
+	return walkDocuments(text, func(*yaml.Node) error { return nil })
+}
+
+// walkDocuments is readDocuments with a check of each rule's mapping, whose error ends the read.
+func walkDocuments(text string, check func(*yaml.Node) error) (head string, rules []byte, err error) {
 	lines := strings.SplitAfter(text, "\n")
 	n := 0
 	for n < len(lines) && strings.HasPrefix(lines[n], "#") {
@@ -153,6 +195,9 @@ func readDocuments(text string) (head string, rules []byte, err error) {
 		}
 		if len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
 			return "", nil, fmt.Errorf("document %d is not one rule, a mapping", i+1)
+		}
+		if err := check(&doc); err != nil {
+			return "", nil, fmt.Errorf("document %d: %w", i+1, err)
 		}
 		if i > 0 {
 			b.WriteString(",")
@@ -215,6 +260,44 @@ func nodeJSON(b *bytes.Buffer, n *yaml.Node) error {
 	return nil
 }
 
+// planRules is the rules of a rules.yml a plan takes, as readDocuments gives them, or why it takes none. A rule file
+// with nothing against it is parsed once, since the interpreter a plugin runs in pays for each parse by the rule. Any
+// other is read again by namesCustomLanguages and readDocuments, which say what is wrong with it. So is one whose
+// opening comment lines are not plain, and one that is not UTF-8 throughout.
+func planRules(at, text string) ([]byte, error) {
+	if utf8.ValidString(text) && plainOpening(text) {
+		if _, rules, err := walkDocuments(text, loadsNoCode); err == nil {
+			return rules, nil
+		}
+	}
+	custom, err := namesCustomLanguages(text)
+	if custom {
+		return nil, plugin.Refusedf(at, "%s holds customLanguages, which names code ast-grep would load", rulesFile)
+	}
+	_, rules, bad := readDocuments(text)
+	if bad != nil {
+		err = bad
+	}
+	if err != nil {
+		return nil, plugin.Refusedf(at, "%s is not one rule to a YAML document: %v", rulesFile, err)
+	}
+	return rules, nil
+}
+
+// plainOpening is whether every comment line the text opens with is one line to YAML too, of characters it takes, and
+// what follows them does not begin with a byte order mark.
+func plainOpening(text string) bool {
+	for _, line := range strings.SplitAfter(text, "\n") {
+		if !strings.HasPrefix(line, "#") {
+			return !strings.HasPrefix(line, "\ufeff")
+		}
+		if !sameCharacters(strings.TrimSuffix(line, "\n")) {
+			return false
+		}
+	}
+	return true
+}
+
 // Plan refuses a config this plugin does not write, before the SDK's plan reads it: the one config file is rules.yml, and
 // it is one rule to a YAML document. Anything else is not what the preset places or the merge renders, and ast-grep would
 // read it as a rule or as nothing. It also refuses what names code ast-grep would load: customLanguages in the config,
@@ -223,6 +306,7 @@ func (m merger) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
 	if r.For == wire.ForRun && len(r.Config) > 1 {
 		return wire.PlanResponse{}, plugin.Refusedf("/config", "a run takes one %s, and was given %d config files", rulesFile, len(r.Config))
 	}
+	var rules []byte
 	for i, c := range r.Config {
 		at := fmt.Sprintf("/config/%d", i)
 		if c.Path != rulesFile {
@@ -235,15 +319,12 @@ func (m merger) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
 		if c.Data != nil {
 			text = string(c.Data.Data)
 		}
-		custom, err := namesCustomLanguages(text)
-		if custom {
-			return wire.PlanResponse{}, plugin.Refusedf(at+"/data/text", "%s holds customLanguages, which names code ast-grep would load", rulesFile)
+		var err error
+		if rules, err = planRules(at+"/data/text", text); err != nil {
+			return wire.PlanResponse{}, err
 		}
-		if _, _, bad := readDocuments(text); bad != nil {
-			err = bad
-		}
-		if err != nil {
-			return wire.PlanResponse{}, plugin.Refusedf(at+"/data/text", "%s is not one rule to a YAML document: %v", rulesFile, err)
+		if err := commentEndsItsLine(at+"/data/text", text); err != nil {
+			return wire.PlanResponse{}, err
 		}
 	}
 	for i, f := range r.Fixtures {
@@ -252,7 +333,7 @@ func (m merger) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
 		}
 	}
 	if r.For == wire.ForRun && len(r.Config) == 1 {
-		read := readExtensions(string(r.Config[0].Data.Data))
+		read := readExtensions(rules)
 		for i, f := range r.Fixtures {
 			if !read[extension(f)] {
 				return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/fixtures/%d", i), "no rule reads this file's language: %s", f)

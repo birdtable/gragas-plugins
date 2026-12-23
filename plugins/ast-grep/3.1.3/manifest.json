@@ -3,7 +3,7 @@
   "needs": [],
   "kind": "tool",
   "name": "ast-grep",
-  "version": "3.1.1",
+  "version": "3.1.3",
   "tool": "ast-grep",
   "tool_versions": ">=0.51.0 <0.52.0",
   "targets": ["source"],
@@ -28,5 +28,5 @@
   "place": ["rules.yml"],
   "setting": {"file": "rules.yml", "at": "/ruleDirs", "form": "list"},
   "merge": {"project": "project.json", "file": "rules.yml"},
-  "wasm": "sha256:95e075f940a3b43d3e729c862b017f647f6cf602d4fdd5f96d13d854c5a2f472"
+  "wasm": "sha256:1b5e138bd18926d19c7aef998f27444d3c70ba14185ed0dd7c3e792008f62cb3"
 }
