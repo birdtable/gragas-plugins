@@ -56,9 +56,12 @@ func (m merger) Merge(r wire.MergeRequest) (wire.MergeResponse, error) {
 		theirs = f.Data.Data
 	}
 	base := r.Preset[preset].Data.Data
-	head, rules, err := readDocuments(string(base))
-	if err != nil {
-		return wire.MergeResponse{}, plugin.Refusedf(fmt.Sprintf("/preset/%d", preset), "%v", err)
+	head, rules, ok := jsonDocuments(string(base))
+	if !ok {
+		var err error
+		if head, rules, err = readDocuments(string(base)); err != nil {
+			return wire.MergeResponse{}, plugin.Refusedf(fmt.Sprintf("/preset/%d", preset), "%v", err)
+		}
 	}
 	merged, err := declarative.Merge(rules, theirs, listKeys)
 	if err != nil {
