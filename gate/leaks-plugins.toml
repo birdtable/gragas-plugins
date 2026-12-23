@@ -21,23 +21,11 @@ regexTarget = "secret"
 regexes = ['''^[a-z]+$''']
 
 # A name that rule does not cover: exhaustruct_v5 holds a digit and an underscore. One entry, with its path, its
-# rule and its value, replaces the .gitleaksignore line that was here; it names no commit. Each bundle of the plugin
-# carries the case, so each bundle's path is a line of its own.
+# rule and its value, replaces the .gitleaksignore line that was here; it names no commit.
 [[allowlists]]
 description = "exhaustruct_v5, a linter name, in the golangci-lint entries case"
 condition = "AND"
 targetRules = ["generic-api-key"]
-paths = [
-  '''^plugins/golangci-lint/1\.0\.0/testdata/cases/1-entries/response\.json$''',
-  '''^plugins/golangci-lint/1\.0\.2/testdata/cases/1-entries/response\.json$''',
-  '''^plugins/golangci-lint/1\.0\.3/testdata/cases/1-entries/response\.json$''',
-  '''^plugins/golangci-lint/2\.0\.0/testdata/cases/1-entries/response\.json$''',
-  '''^plugins/golangci-lint/3\.0\.0/testdata/cases/1-entries/response\.json$''',
-  '''^plugins/golangci-lint/3\.1\.0/testdata/cases/1-entries/response\.json$''',
-  '''^plugins/golangci-lint/3\.1\.1/testdata/cases/1-entries/response\.json$''',
-  '''^plugins/golangci-lint/4\.0\.0/testdata/cases/1-entries/response\.json$''',
-  '''^plugins/golangci-lint/4\.1\.0/testdata/cases/1-entries/response\.json$''',
-  '''^plugins/golangci-lint/5\.0\.0/testdata/cases/1-entries/response\.json$''',
-]
+paths = ['''^plugins/golangci-lint/[0-9]+\.[0-9]+\.[0-9]+/testdata/cases/1-entries/response\.json$''']
 regexTarget = "secret"
 regexes = ['''^exhaustruct_v5$''']
