@@ -3,7 +3,7 @@
   "needs": ["off-entries"],
   "kind": "tool",
   "name": "spectral",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "tool": "spectral",
   "tool_versions": ">=6.17.1 <6.18.0",
   "targets": ["api-spec"],
