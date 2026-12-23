@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": ".spectral.yaml: extends is not spectral:oas alone: the run places no other ruleset",
+    "path": "/config/0/data"
+  }
+}

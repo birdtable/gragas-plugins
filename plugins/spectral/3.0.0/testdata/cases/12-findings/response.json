@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "paths-kebab-case",
+        "message": "a path is lower case",
+        "path": "planted.yaml",
+        "line": 7,
+        "column": 3,
+        "severity": "error"
+      }
+    ]
+  }
+}

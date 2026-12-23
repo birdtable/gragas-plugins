@@ -1,0 +1,30 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "spectral",
+        "argv": [
+          "lint",
+          "--format",
+          "json",
+          "--quiet",
+          "--fail-on-unmatched-globs",
+          "--ruleset",
+          "{scratch}/.spectral.yaml",
+          "{scratch}/gragas-spectral-probe.json"
+        ],
+        "place": [
+          {
+            "path": "gragas-spectral-probe.json",
+            "data": {
+              "text": "{\"openapi\": \"3.1.0\", \"info\": {\"title\": \"probe\", \"version\": \"1\"}, \"paths\": {}}\n"
+            }
+          }
+        ],
+        "level": "sandboxed"
+      }
+    ],
+    "final": true
+  }
+}

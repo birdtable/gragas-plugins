@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "\"nope\" is no rule of spectral:oas, so its value is its definition, with given and then",
+    "path": "/entries/0/value"
+  }
+}

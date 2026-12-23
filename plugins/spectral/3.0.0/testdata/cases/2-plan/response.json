@@ -1,0 +1,31 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "spectral",
+        "argv": [
+          "lint",
+          "--format",
+          "json",
+          "--quiet",
+          "--fail-on-unmatched-globs",
+          "--ruleset",
+          "{scratch}/.spectral.yaml",
+          "{scratch}/planted.yaml",
+          "{scratch}/clean.yaml"
+        ],
+        "place": [
+          {
+            "path": ".spectral.yaml",
+            "data": {
+              "text": "# Placed by the plugin: the project names no spectral ruleset, so the run reads spectral:oas.\nextends: spectral:oas\n"
+            }
+          }
+        ],
+        "level": "sandboxed"
+      }
+    ],
+    "final": true
+  }
+}

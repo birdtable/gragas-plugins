@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": ".spectral.yaml: rule \"oas3-schema\" has a value that is no severity",
+    "path": "/config/0/data"
+  }
+}

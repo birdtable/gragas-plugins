@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": ".spectral.yaml: rule \"no-such-rule\" is set, and is no rule of spectral:oas as extended here",
+    "path": "/config/0/data"
+  }
+}
