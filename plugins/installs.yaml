@@ -80,6 +80,13 @@ packages:
     licence: MIT
     source: https://www.npmjs.com/package/@tanstack/eslint-plugin-query/v/5.108.6
   - plugin: eslint
+    package: "@eslint-react/eslint-plugin"
+    version: 5.28.8
+    released: "2026-10-23"
+    clear: "2026-10-30"
+    licence: MIT
+    source: https://www.npmjs.com/package/@eslint-react/eslint-plugin/v/5.28.8
+  - plugin: eslint
     package: eslint-plugin-react-hooks
     version: 7.1.1
     released: "2026-04-17"

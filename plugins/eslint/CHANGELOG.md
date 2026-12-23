@@ -4,6 +4,12 @@
 
 Since 3.2.0.
 
+**Added**
+
+- The preset registers one more plugin: `@eslint-react` (`@eslint-react/eslint-plugin` 5.28.8), and the install line
+  names it. Its rules that need types stand on TypeScript files alone, so a `.jsx` file gets nothing from them.
+- The read of a config reports `settings["react-x"]`, in the options of each `@eslint-react` rule that is on.
+
 **Changed**
 
 - The exit of a run is judged once, over all its files: other than 0 with no finding read, ESLint did not run. An

@@ -153,3 +153,18 @@ func TestThePresetSetsTheParsers(t *testing.T) {
 		}
 	}
 }
+
+// TestThePresetRegistersESLintReact: a rule of @eslint-react is written with the package that holds it imported and
+// registered under the prefix its keys carry.
+func TestThePresetRegistersESLintReact(t *testing.T) {
+	text := presetOf(t, presetRequest(entry("@eslint-react/no-missing-key", "error", "")))
+	for _, want := range []string{
+		"\nimport eslintReact from \"@eslint-react/eslint-plugin\";\n",
+		"\"@eslint-react\": eslintReact",
+		"\"@eslint-react/no-missing-key\"",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the preset lacks %q:\n%s", want, text)
+		}
+	}
+}

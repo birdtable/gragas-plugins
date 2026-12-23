@@ -102,3 +102,31 @@ func TestTheConfigReadPrintsATypeScriptFileToo(t *testing.T) {
 		}
 	}
 }
+
+// TestTheReadReportsESLintReactsSettings: a project's settings["react-x"] change what @eslint-react's rules find, so
+// each of its rules that is on carries them in its options, where the preset's rule has none. A setting that holds for
+// TypeScript files alone is not hidden by the JavaScript print.
+func TestTheReadReportsESLintReactsSettings(t *testing.T) {
+	printed := func(text string) string {
+		b, err := json.Marshal(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return `{"cut":false,"exit":0,"files":[],"kind":"run","round":0,"stderr":{"text":""},"stdout":{"text":` + string(b) + `},"step":0}`
+	}
+	const rules = `"rules":{"@eslint-react/no-missing-key":[2],"@eslint-react/no-array-index-key":[0],"no-var":[2]}`
+	read := func(js, ts string) string {
+		return string(answer(t, []byte(`{"body":{"config":[],"have":[`+printed(js)+`,`+printed(ts)+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"entries"}`)))
+	}
+	plain := `{` + rules + `}`
+	set := `{"settings":{"react-x":{"importSource":"@pika/react"}},` + rules + `}`
+	const carried = `"options":{"settings.react-x":{"importSource":"@pika/react"}}`
+	for name, out := range map[string]string{"both": read(set, set), "TypeScript alone": read(plain, set), "JavaScript alone": read(set, plain)} {
+		if strings.Count(out, carried) != 1 || !strings.Contains(out, `"@eslint-react/no-missing-key","on":true,"severity":"error",`+carried) {
+			t.Errorf("%s: the setting is not on the one @eslint-react rule that is on: %s", name, out)
+		}
+	}
+	if out := read(plain, plain); strings.Contains(out, "react-x") {
+		t.Errorf("no setting, yet: %s", out)
+	}
+}

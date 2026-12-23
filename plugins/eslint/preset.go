@@ -46,6 +46,7 @@ var registry = map[string]registered{
 	scopeMark + "typescript-eslint":                {ident: "tseslint", pkg: "typescript-eslint", ref: "tseslint.plugin"},
 	scopeMark + "eslint-community/eslint-comments": {ident: "eslintComments", pkg: scopeMark + "eslint-community/eslint-plugin-eslint-comments", ref: "eslintComments"},
 	scopeMark + "tanstack/query":                   {ident: "tanstackQuery", pkg: scopeMark + "tanstack/eslint-plugin-query", ref: "tanstackQuery"},
+	scopeMark + "eslint-react":                     {ident: "eslintReact", pkg: scopeMark + "eslint-react/eslint-plugin", ref: "eslintReact"},
 	"import-x":                                     {ident: "importX", pkg: "eslint-plugin-import-x", ref: "importX"},
 	"jsx-a11y-x":                                   {ident: "jsxA11yX", pkg: "eslint-plugin-jsx-a11y-x", ref: "jsxA11yX"},
 	"react":                                        {ident: "react", pkg: "eslint-plugin-react", ref: "react"},
