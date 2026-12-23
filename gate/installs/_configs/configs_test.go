@@ -184,6 +184,7 @@ func TestEveryPluginHasAProject(t *testing.T) {
 // TestCheckWithAnOrdinaryConfig. Risk: an ordinary config that a release reads
 // and the next one refuses, or a reader added that nothing here holds.
 func TestCheckWithAnOrdinaryConfig(t *testing.T) {
+	onHostedRunner(t)
 	for _, p := range projects {
 		t.Run(p.name, func(t *testing.T) {
 			t.Parallel()
@@ -199,6 +200,7 @@ func TestCheckWithAnOrdinaryConfig(t *testing.T) {
 // config fails over a bundle whose manifest says the config can load code.
 // Risk: a judgement that passes a config check never read.
 func TestAManifestThatSaysItsConfigLoadsCodeIsRed(t *testing.T) {
+	onHostedRunner(t)
 	t.Parallel()
 	p := projects[0]
 	// a bundle is added from a folder <name>/<version>
@@ -258,11 +260,51 @@ func judge(p project, r result) error {
 	return nil
 }
 
+// hosted refuses anywhere but on a GitHub-hosted runner, as gate/load.sh does.
+func hosted(getenv func(string) string) error {
+	if getenv("GITHUB_ACTIONS") != "true" || getenv("RUNNER_ENVIRONMENT") != "github-hosted" {
+		return errors.New("refused: this approves a plugin, so it runs on a GitHub-hosted runner alone")
+	}
+	return nil
+}
+
+// onHostedRunner fails the test where hosted refuses. It never skips: a skipped
+// test reads as a green one.
+func onHostedRunner(t *testing.T) {
+	t.Helper()
+	if err := hosted(os.Getenv); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestOnlyAHostedRunnerApproves. Risk: a run on someone's own machine that
+// approves a plugin.
+func TestOnlyAHostedRunnerApproves(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		actions, runner string
+		refused         bool
+	}{
+		"a hosted runner":   {"true", "github-hosted", false},
+		"neither set":       {"", "", true},
+		"actions alone":     {"true", "", true},
+		"runner alone":      {"", "github-hosted", true},
+		"a self-hosted one": {"true", "self-hosted", true},
+		"actions not true":  {"1", "github-hosted", true},
+	} {
+		env := map[string]string{"GITHUB_ACTIONS": c.actions, "RUNNER_ENVIRONMENT": c.runner}
+		if err := hosted(func(key string) string { return env[key] }); (err != nil) != c.refused {
+			t.Errorf("%s: got %v, want refused %v", name, err, c.refused)
+		}
+	}
+}
+
 // check makes the project, adds and approves the bundle, and runs gragas check
 // in it, in a new home. Where a linter is needed, a settings file names a tools
 // file, and that names the linter in a folder outside the project.
 func check(t *testing.T, p project, bundleDir string) result {
 	t.Helper()
+	onHostedRunner(t)
 	dir, home := owned(t), owned(t)
 	manifest := readManifest(t, bundleDir)
 	tool, _ := manifest["tool"].(string)
