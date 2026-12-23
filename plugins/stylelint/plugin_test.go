@@ -71,7 +71,7 @@ func TestNotRun(t *testing.T) {
 		"another file":     `[{"source":"/scratch/b.css","warnings":[]}]`,
 		"no JSON":          `boom`,
 	} {
-		got, err := Stylelint{}.Findings(wire.FindingsRequest{Gathered: gathered(conf(".stylelintrc.json", rc), ran(0, "", report, "")), Fixtures: []string{sheet}})
+		got, err := Stylelint{}.Findings(wire.FindingsRequest{Gathered: gathered(conf(".stylelintrc.json", rc), ran(0, `{"rules":{}}`, "", ""), ran(0, "", report, "")), Fixtures: []string{sheet}})
 		if err != nil || got.Ran {
 			t.Errorf("%s: ran %v, %v", name, got.Ran, err)
 		}
@@ -226,5 +226,42 @@ func TestHidden(t *testing.T) {
 		if err := read(file, text, plain); err != nil {
 			t.Errorf("an override that only gives a syntax, %s: %v", file, err)
 		}
+	}
+}
+
+// TestRunHoldsThePrintedConfig: a run prints the config first, and ends as not run where that config hides findings
+// (`fix` repairs the scratch copy, so the repaired problem is not reported) or was not printed.
+func TestRunHoldsThePrintedConfig(t *testing.T) {
+	run := func(have ...wire.Result) wire.FindingsResponse {
+		got, err := Stylelint{}.Findings(wire.FindingsRequest{Gathered: gathered(conf(".stylelintrc.json", rc), have...), Fixtures: []string{sheet}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	lint := ran(0, "", control, "")
+	for name, first := range map[string]wire.Result{
+		"fix":               ran(0, `{"fix":true,"rules":{}}`, "", ""),
+		"quiet":             ran(0, `{"quiet":true,"rules":{}}`, "", ""),
+		"no printed config": ran(0, "", "", ""),
+		"a failed print":    ran(78, `{"rules":{}}`, "", "bad config"),
+	} {
+		if got := run(first, lint); got.Ran {
+			t.Errorf("%s: the run reads as checked", name)
+		}
+	}
+	if got := run(lint); got.Ran {
+		t.Error("a run with no print before it reads as checked")
+	}
+	if got := run(ran(0, `{"fix":false,"quiet":false,"rules":{}}`, "", ""), lint); !got.Ran {
+		t.Errorf("fix and quiet false: %s", got.Why)
+	}
+}
+
+// TestValueOverLines: a value of two lines still belongs to its named entry.
+func TestValueOverLines(t *testing.T) {
+	text := "Disallowed \"margin: a\n    b\" [r.1/a: margin] (x-list)"
+	if k := keys(disallowed, text); len(k) != 1 || k[0] != disallowed+":a" {
+		t.Errorf("belongs to %v", k)
 	}
 }

@@ -99,6 +99,13 @@ func (Stylelint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if len(req.Fixtures) == 0 {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a stylesheet to check")
 	}
+	at, text := ownData(req.Config, name)
+	if err := overridden(name, text, at); err != nil {
+		return wire.PlanResponse{}, err
+	}
+	// The config is printed first: Findings does not take a run whose config hides findings.
+	printing := &wire.Run{Program: "stylelint", Level: wire.LevelIsolated, Place: []wire.File{{Path: probeName, Data: wire.Bytes{Data: []byte{}}}}}
+	printing.Argv = []string{"--print-config", "{scratch}/" + probeName, "--config", "{scratch}/" + name}
 	run.Argv = []string{"--formatter", "json", "--config", "{scratch}/" + name, "--output-file", "{scratch}/" + reportName}
 	run.Collect = []string{reportName}
 	for i, f := range req.Fixtures {
@@ -106,7 +113,7 @@ func (Stylelint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		if err := plugin.RefuseUnsafePath(0, f); err != nil {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is not a plain relative path inside the project", f)
 		}
-		if strings.EqualFold(f, name) || strings.EqualFold(f, reportName) {
+		if strings.EqualFold(f, name) || strings.EqualFold(f, reportName) || strings.EqualFold(f, probeName) {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is a file of the run's own", f)
 		}
 		if strings.ContainsAny(f, "{}") {
@@ -114,7 +121,7 @@ func (Stylelint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		}
 		run.Argv = append(run.Argv, "{scratch}/"+f)
 	}
-	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: printing}, {Run: run}}}, nil
 }
 
 // printed is what `--print-config` writes: Stylelint has resolved extends and made each rule null, or a list of its
@@ -244,6 +251,9 @@ func (Stylelint) Findings(req wire.FindingsRequest) (wire.FindingsResponse, erro
 	if run == nil {
 		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
 	}
+	if why := configHides(req); why != "" {
+		return notRun(why), nil
+	}
 	// 0 is a clean run and 2 one with problems; 1, 64 and 78 are a run that did not check.
 	if run.Exit == nil || (*run.Exit != 0 && *run.Exit != 2) {
 		return notRun("Stylelint did not check: " + said(run, req.Scratch)), nil
@@ -288,6 +298,27 @@ func (Stylelint) Findings(req wire.FindingsRequest) (wire.FindingsResponse, erro
 		}
 	}
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
+}
+
+// configHides says why the run is not to be taken, "" where the first run printed a config that hides nothing.
+func configHides(req wire.FindingsRequest) string {
+	var runs []wire.Result
+	for _, r := range req.Have {
+		if r.Kind == wire.KindRun {
+			runs = append(runs, r)
+		}
+	}
+	if len(runs) != 2 {
+		return "Stylelint's config was not printed before the run"
+	}
+	p := runs[0]
+	if p.Exit == nil || *p.Exit != 0 || p.Stdout == nil || (p.Cut != nil && *p.Cut) {
+		return "Stylelint did not print the config: " + said(&p, req.Scratch)
+	}
+	if err := hiding(p.Stdout.Raw(), "/body/config"); err != nil {
+		return err.Error()
+	}
+	return ""
 }
 
 // Preset writes stylelint.config.mjs: a rule off is null, and a rule on is its value (true where the entry has none)

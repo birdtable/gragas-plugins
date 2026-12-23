@@ -33,7 +33,7 @@ var (
 	partName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	ruleID   = regexp.MustCompile(`^[a-z0-9]+([._-][a-z0-9]+)*$`)
 	// reported is a finding of a shared setting with its mark: the property, then the mark's inside.
-	reported = regexp.MustCompile(`^(?:Disallowed|Not allowed) "([^:"]+): .*" \[(.*)\] \([a-z-]+\)$`)
+	reported = regexp.MustCompile(`(?s)^(?:Disallowed|Not allowed) "([^:"]+): .*" \[(.*)\] \([a-z-]+\)$`)
 )
 
 // part is one named entry of a shared setting.

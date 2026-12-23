@@ -61,7 +61,7 @@ func cases() []kase {
 		return wire.PlanRequest{Gathered: g, For: for_, Target: "source", Fixtures: fixtures}
 	}
 	fd := func(have wire.Result) wire.FindingsRequest {
-		return wire.FindingsRequest{Gathered: gathered(cfg, have), Fixtures: []string{sheet}}
+		return wire.FindingsRequest{Gathered: gathered(cfg, ran(0, `{"rules":{}}`, "", ""), have), Fixtures: []string{sheet}}
 	}
 	entry := func(key string, severity wire.Severity, off bool, value, options string) wire.PresetEntry {
 		e := wire.PresetEntry{Key: key, Target: "source", Severity: severity, Off: off, Rules: []string{"r.1"}}

@@ -6,6 +6,8 @@ The plugin for [Stylelint](https://stylelint.io) 18, from 18.2.0.
   `warnings[].rule` carries it (`color-no-hex`). A rule set to `null` is an entry that is off.
 - `findings` reads the JSON formatter's report, written with `--output-file`. A file Stylelint ignored, a rule
   option it refused, a parse error and a fixture the report does not name each end the run as not run.
+- A run prints the config first, and ends as not run where it sets `quiet` or `fix` (or another key that hides a
+  finding), or could not be printed.
 - `preset` writes `stylelint.config.mjs`, which a project's config takes with `extends`.
 
 A Stylelint config may be JavaScript, so the manifest says `config_loads_code`.
@@ -28,6 +30,8 @@ own properties, and it names its rule ids.
 
 ## Not covered
 
+- A rule whose secondary options hold a function (a JavaScript config) loses it in `--print-config`, so the entry
+  doesn't show it.
 - An override of the project's config that sets or switches off a rule is refused, naming the rule; one that only gives a
   `customSyntax` passes. A JavaScript config is read as text: wherever the word `overrides` stands in it, a comment
   too, what follows must be a list written in place, whose objects give `files`, `name` and `customSyntax` as literal
