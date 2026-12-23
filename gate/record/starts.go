@@ -47,7 +47,8 @@ type sample struct {
 }
 
 var samples = map[string]sample{
-	"golangci-lint": {rule: "arch.ports.1", entry: "forbidigo", needsGo: true},
+	// code.size.4 is bound to revive's argument-limit, the setting golangci-lint refused under 4.1.0.
+	"golangci-lint": {rule: "code.size.4", entry: "revive", needsGo: true},
 	"dependency-cruiser": {rule: "arch.layers.4", entry: "no-circular", pairPath: "src/index.js", pair: map[string]string{
 		"bad.js":  "import \"./index.js\";\n\nexport const one = 1;\n",
 		"good.js": "export const one = 1;\n",
