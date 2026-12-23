@@ -25,5 +25,6 @@
   "preset": {"path": "shared.lychee.toml", "inputs": [], "mark": true},
   "place": ["shared.lychee.toml"],
   "setting": {"file": "shared.lychee.toml", "argv": ["--config", "{file}"]},
+  "config": {"files": ["lychee.toml"], "beside": ["Cargo.toml", "pyproject.toml", "package.json"]},
   "wasm": "sha256:5617e0a81ef1ee5fb826ea4c2ca1f024fe559fb84669c80891e272ecfbfa2865"
 }
