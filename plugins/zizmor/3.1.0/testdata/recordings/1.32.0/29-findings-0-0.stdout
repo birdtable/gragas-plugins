@@ -76,6 +76,53 @@
     "determinations": {
       "confidence": "Medium",
       "severity": "Medium",
+      "persona": "Pedantic"
+    },
+    "locations": [
+      {
+        "symbolic": {
+          "key": {
+            "Local": {
+              "verbatim_path": "/scratch/.github/workflows/planted.yml"
+            }
+          },
+          "annotation": "default permissions used due to no permissions: block",
+          "route": {
+            "route": []
+          },
+          "feature_kind": "Normal",
+          "kind": "Primary"
+        },
+        "concrete": {
+          "location": {
+            "start_point": {
+              "row": 0,
+              "column": 0
+            },
+            "end_point": {
+              "row": 8,
+              "column": 0
+            },
+            "offset_span": {
+              "start": 0,
+              "end": 184
+            }
+          },
+          "feature": "name: planted\non: pull_request_target\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: echo \"${{ github.event.pull_request.title }}\"\n",
+          "comments": []
+        }
+      }
+    ],
+    "ignored": false,
+    "fixes": []
+  },
+  {
+    "ident": "excessive-permissions",
+    "desc": "overly broad permissions",
+    "url": "https://docs.zizmor.sh/audits/#excessive-permissions",
+    "determinations": {
+      "confidence": "Medium",
+      "severity": "Medium",
       "persona": "Regular"
     },
     "locations": [
@@ -535,6 +582,151 @@
             }
           },
           "feature": "actions/checkout@v4",
+          "comments": []
+        }
+      }
+    ],
+    "ignored": false,
+    "fixes": []
+  },
+  {
+    "ident": "anonymous-definition",
+    "desc": "workflow or action definition without a name",
+    "url": "https://docs.zizmor.sh/audits/#anonymous-definition",
+    "determinations": {
+      "confidence": "High",
+      "severity": "Informational",
+      "persona": "Pedantic"
+    },
+    "locations": [
+      {
+        "symbolic": {
+          "key": {
+            "Local": {
+              "verbatim_path": "/scratch/.github/workflows/planted.yml"
+            }
+          },
+          "annotation": "this job",
+          "route": {
+            "route": [
+              {
+                "Key": "jobs"
+              },
+              {
+                "Key": "build"
+              }
+            ]
+          },
+          "feature_kind": "KeyOnly",
+          "kind": "Primary"
+        },
+        "concrete": {
+          "location": {
+            "start_point": {
+              "row": 3,
+              "column": 2
+            },
+            "end_point": {
+              "row": 3,
+              "column": 7
+            },
+            "offset_span": {
+              "start": 46,
+              "end": 51
+            }
+          },
+          "feature": "build",
+          "comments": []
+        }
+      }
+    ],
+    "ignored": false,
+    "fixes": []
+  },
+  {
+    "ident": "concurrency-limits",
+    "desc": "insufficient job-level concurrency limits",
+    "url": "https://docs.zizmor.sh/audits/#concurrency-limits",
+    "determinations": {
+      "confidence": "High",
+      "severity": "Low",
+      "persona": "Pedantic"
+    },
+    "locations": [
+      {
+        "symbolic": {
+          "key": {
+            "Local": {
+              "verbatim_path": "/scratch/.github/workflows/planted.yml"
+            }
+          },
+          "annotation": "workflow is missing concurrency setting",
+          "route": {
+            "route": [
+              {
+                "Key": "on"
+              }
+            ]
+          },
+          "feature_kind": "Normal",
+          "kind": "Primary"
+        },
+        "concrete": {
+          "location": {
+            "start_point": {
+              "row": 1,
+              "column": 0
+            },
+            "end_point": {
+              "row": 1,
+              "column": 23
+            },
+            "offset_span": {
+              "start": 14,
+              "end": 37
+            }
+          },
+          "feature": "on: pull_request_target",
+          "comments": []
+        }
+      },
+      {
+        "symbolic": {
+          "key": {
+            "Local": {
+              "verbatim_path": "/scratch/.github/workflows/planted.yml"
+            }
+          },
+          "annotation": "job affected by missing workflow concurrency",
+          "route": {
+            "route": [
+              {
+                "Key": "jobs"
+              },
+              {
+                "Key": "build"
+              }
+            ]
+          },
+          "feature_kind": "KeyOnly",
+          "kind": "Related"
+        },
+        "concrete": {
+          "location": {
+            "start_point": {
+              "row": 3,
+              "column": 2
+            },
+            "end_point": {
+              "row": 3,
+              "column": 7
+            },
+            "offset_span": {
+              "start": 46,
+              "end": 51
+            }
+          },
+          "feature": "build",
           "comments": []
         }
       }

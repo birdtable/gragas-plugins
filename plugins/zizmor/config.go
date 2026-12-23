@@ -25,7 +25,8 @@ unpinned-tools unpinned-uses unredacted-secrets unsound-condition unsound-contai
 use-trusted-publishing`)
 
 // silent are the audits of 1.32.0 that report nothing in this run: the first four need the network, which --offline
-// shuts off, and every finding of the other five takes a persona the run does not pass.
+// shuts off, and every finding of the other five takes a stricter persona than the default, whose findings the run
+// does not report (shown).
 var silent = map[string]bool{
 	"impostor-commit": true, "known-vulnerable-actions": true, "ref-confusion": true, "stale-action-refs": true,
 	"anonymous-definition": true, "concurrency-limits": true, "secrets-outside-env": true, "self-hosted-runner": true,

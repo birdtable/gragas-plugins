@@ -3,7 +3,7 @@
   "needs": [],
   "kind": "tool",
   "name": "zizmor",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "tool": "zizmor",
   "tool_versions": ">=1.32.0 <1.33.0",
   "targets": ["source"],
@@ -21,5 +21,5 @@
       "path": ".tools/bin/zizmor"
     }
   ],
-  "wasm": "sha256:1a53464c9613f180ddfd3189cf41b612f10caaf64f39725ca34f862e856a10e1"
+  "wasm": "sha256:f566403e33a1c6c1970149880c3d0e146b0559068c86dbdd5c9ba3923f77105c"
 }
