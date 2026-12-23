@@ -1,1 +1,1 @@
-{"error":{"code":"refused","message":"the config file \"tsconfig.json\" reaches beyond its one file: it extends \"../tsconfig.base.json\", and the plan places only the config","path":"/config/0/data/text"}}
+{"error":{"code":"refused","message":"the config file \"tsconfig.json\" reaches beyond its folder: it extends \"../tsconfig.base.json\", and only a file in the config's folder or below it is read","path":"/config/0/data/text"}}
