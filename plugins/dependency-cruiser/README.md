@@ -13,7 +13,8 @@ an entry read from a config with options does. Its cases are made against depend
 18.9.0, with the scratch folder written `/s`; case 1-entries is the tool's run over the file case 11-preset writes, the
 read-back of check C23.
 
-A finding is on the file its violation is from. A fixture that is not in the report's module list ends the run as not
+A rule's example may be a folder of modules, `good/` or `bad/`, for a rule that needs two of them to fire: the folder's
+files are cruised in one run. A finding is on the file its violation is from. A fixture that is not in the report's module list ends the run as not
 run, with the file's name. Every run asks `depcruise --info` first, and a fixture whose longest extension that table
 does not mark as readable ends the run as not run. In the tool's own install, as recorded, the table marks `.ts`,
 `.tsx`, `.d.ts`, `.mts`, `.cts` and `.vue` as not readable, so a TypeScript or Vue fixture ends as not run. At 18.9.0 a

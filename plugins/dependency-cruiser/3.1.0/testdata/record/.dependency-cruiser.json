@@ -1,0 +1,8 @@
+{
+  "forbidden": [
+    {"name": "no-circular", "severity": "error", "from": {"path": "."}, "to": {"circular": true}},
+    {"name": "not-to-unresolvable", "severity": "warn", "from": {"path": "."}, "to": {"couldNotResolve": true}},
+    {"name": "no-deprecated-core", "severity": "info", "from": {"path": "."}, "to": {"dependencyTypes": ["core"], "path": "^punycode$"}},
+    {"name": "quiet", "severity": "ignore", "from": {"path": "."}, "to": {"path": "^x$"}}
+  ]
+}
