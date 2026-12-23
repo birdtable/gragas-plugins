@@ -41,7 +41,8 @@ on a declared rule. A
 `hint` is an `info`. The entry of a declared rule carries its definition as the value, and the preset writes it back.
 The value does not hold what an alias points to, so the preset refuses a `given` that begins with `#`. A fixture whose
 name Spectral would read as a pattern is refused. A run fails when Spectral cannot find one of the documents it was
-given, rather than lint the others and pass.
+given, rather than lint the others and pass. An empty file, or one without the part a rule looks at, is clean:
+Spectral reads it and the rule has nothing to match.
 
 The release brings `@scarf/scarf` 1.4.0, whose install script reports the install to its maker when the package is
 installed without `--ignore-scripts`.
