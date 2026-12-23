@@ -109,7 +109,8 @@ The preset merges them into the rule's one setting, in the order of the keys. Ev
 rulebook rules behind it and the name, `[ts.imports.1/lodash] ...`, so a finding says which ban it breaks. A finding
 with no such opening is one of the plain key. Refused by name: the plain key beside named ones, two bans of one rule at
 two severities, one selector twice, and `allowImportNames` against `importNames` on one module. A ban that is off is
-not written, and a note names each. One on trial beside enforced ones is refused by name, since the rule has one level.
+not written, and a note names each. Bans on trial beside enforced ones stand under the rule's second name,
+`trial-bans/no-restricted-imports` or `trial-bans/no-restricted-syntax`, at warn, and a waiver of one takes that name.
 
 A waiver comment disables the whole ESLint rule, so it takes the rule's name, without the ban's.
 

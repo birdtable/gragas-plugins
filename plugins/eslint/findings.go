@@ -38,8 +38,8 @@ func (e Eslint) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 		return resp, err
 	}
 	for i, f := range resp.Findings {
-		if m := foundMark.FindStringSubmatch(f.Message); m != nil && slices.Contains(banRules, f.Key) {
-			resp.Findings[i].Key = f.Key + ":" + m[1]
+		if m := foundMark.FindStringSubmatch(f.Message); m != nil && slices.Contains(banRules, coreRule(f.Key)) {
+			resp.Findings[i].Key = coreRule(f.Key) + ":" + m[1]
 		}
 	}
 	slices.SortStableFunc(resp.Findings, func(a, b wire.Finding) int {
