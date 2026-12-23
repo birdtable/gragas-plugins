@@ -1,0 +1,53 @@
+# .github/workflows/plugin-build.yml: build one plugin's plugin.wasm on a build/<plugin> branch. main does not
+# hold this file and the branch never lands. It builds zizmor at this commit's parent with gate/build-wasm.sh and
+# the pin of gate/pins.conf, and beside it, as the control, the module as main at f584ac42 holds it, which has to
+# give the digest of the manifest committed there. It uploads both with their sha256. It pushes nothing: the bundle's
+# author commits the file, and the full run still rebuilds it and compares byte for byte.
+name: plugin-build
+on:
+  push:
+    branches: ['build/zizmor-3.1.0']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f584ac42fa448f19381daeb652d0faaa2bd4c2ed
+          path: control
+          persist-credentials: false
+      - name: the parent is the source
+        run: |
+          changed="$(git diff --name-only HEAD^ HEAD)"
+          [ "$changed" = .github/workflows/plugin-build.yml ] || { echo "::error::this commit changes more than the workflow, so its parent is not the source"; exit 1; }
+      - name: build
+        run: |
+          set -eu
+          pin="$(sh gate/read-pins.sh GOTOOLCHAIN)"
+          mkdir "$RUNNER_TEMP/bundle" "$RUNNER_TEMP/bundle/3.1.0" "$RUNNER_TEMP/bundle/3.0.0"
+          GO_PIN="$pin" sh gate/build-wasm.sh plugins/zizmor "$RUNNER_TEMP/bundle/3.1.0/plugin.wasm"
+          GO_PIN="$pin" sh gate/build-wasm.sh control/plugins/zizmor "$RUNNER_TEMP/bundle/3.0.0/plugin.wasm"
+          (cd "$RUNNER_TEMP/bundle" && sha256sum 3.1.0/plugin.wasm 3.0.0/plugin.wasm | tee plugin.wasm.sha256)
+          echo "source commit: $(git rev-parse HEAD^)"
+          echo "module tree: $(git rev-parse HEAD:plugins/zizmor)"
+          echo "control module tree: $(git -C control rev-parse HEAD:plugins/zizmor)"
+          echo "go: $(GOTOOLCHAIN="$pin" go version)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle-zizmor-3.1.0
+          path: ${{ runner.temp }}/bundle/
+          if-no-files-found: error
+          retention-days: 7
+      - name: the control build gives the committed digest
+        run: |
+          want="$(grep -o 'sha256:[0-9a-f]\{64\}' control/plugins/zizmor/3.0.0/manifest.json)"
+          got="sha256:$(sha256sum "$RUNNER_TEMP/bundle/3.0.0/plugin.wasm" | cut -d' ' -f1)"
+          echo "control: manifest $want, built $got"
+          [ "$want" = "$got" ] || { echo "::error::the module at f584ac42 does not give its committed digest"; exit 1; }
