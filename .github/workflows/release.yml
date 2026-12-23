@@ -1,23 +1,23 @@
 # .github/workflows/release.yml: the plugin bundles' release, the tags pushed by birdtable/ci.
 # What each job does and every setting: birdtable/ci docs/tag-push.md
 #
-# A person with write access dispatches it on main. The proof job calls go-release-proof.yml: it finds a
+# A person with write access dispatches it on main and names one plugin: the input plugin is required, and
+# the plugin job refuses a value that is no folder under plugins/. The proof job calls go-release-proof.yml: it finds a
 # green whole-tree run of the commit's tree among test.yml's runs, and reports Windows and macOS without
 # making them a condition. The tags job runs only on main once that says proved: tag-push.yml runs
-# task release-tags (gate/release-tags.sh: gate/release.sh plan for every bundle the ledger has no line
-# for, then the annotated tags and their RELEASES lines) with a token that reads, then pushes the tags
+# task release-tags (gate/release-tags.sh: gate/release.sh plan for each of that plugin's bundles the ledger
+# has no line for, then the annotated tags and their RELEASES lines) with a token that reads, then pushes the tags
 # together and atomically, and opens a pull request that lands the RELEASES lines; after the push it runs
 # task release-verify (each tag rebuilt from the tag origin holds) and task ledger, with a token that reads.
-# The release-verdict job always runs and is red when either job is red, cancelled or skipped: a dispatch off main, or
-# one with no proof, tags nothing and never ends green.
+# The release-verdict job always runs and is red when a job it needs is red, cancelled or skipped: a dispatch off main,
+# one with no plugin folder's name, or one with no proof, tags nothing and never ends green.
 name: release
 on:
   workflow_dispatch:
     inputs:
       plugin:
-        description: 'The folder name of one plugin to release; empty releases every bundle with no RELEASES line'
-        required: false
-        default: ''
+        description: 'The folder name under plugins/ of the one plugin to release'
+        required: true
         type: string
 # birdtable/ci's standard concurrency block, skein's: a newer run of a drain's ready pull request, or of
 # a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
@@ -36,7 +36,24 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  # A run releases one plugin: a value that is no folder under plugins/ ends it here, before the proof.
+  plugin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the input names a plugin folder
+        env:
+          PLUGIN: ${{ inputs.plugin }}
+        run: |
+          case "$PLUGIN" in
+            ''|*[!a-z0-9-]*|-*) echo "release: the input plugin is not a plugin's folder name" >&2; exit 1 ;;
+          esac
+          [ -d "plugins/$PLUGIN" ] || { echo "release: there is no plugins/$PLUGIN folder" >&2; exit 1; }
   proof:
+    needs: plugin
     permissions:
       contents: read
       actions: read
@@ -65,7 +82,7 @@ jobs:
       records: |
         RELEASES
       pr-title: Record the release in RELEASES
-      # A re-run names one plugin: task release-tags PLUGIN=<name>. Empty is every unreleased folder.
+      # task release-tags PLUGIN=<name>: that plugin's folders alone.
       task-vars: PLUGIN=${{ inputs.plugin }}
       # After the tags are pushed, with contents: read and no token: each tag rebuilt from the tag origin holds,
       # then the ledger. A red task cannot undo the push.
@@ -75,7 +92,7 @@ jobs:
   # A skipped tags job released nothing, so the run is red. No job may be skipped here: the needs are all it reads.
   release-verdict:
     if: always()
-    needs: [proof, tags]
+    needs: [plugin, proof, tags]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
