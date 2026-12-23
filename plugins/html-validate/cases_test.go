@@ -69,6 +69,7 @@ func cases() []kase {
 		{"5-plan", "plan", pl(wire.ForRun, gathered(cfg), "a{b}.html")},
 		{"6-plan", "plan", pl(wire.ForRun, gathered(cfg), page, "sub/.htmlvalidate.json")},
 		{"7-plan", "plan", pl(wire.ForRun, gathered(cfg), page, "sub/.htmlvalidateignore")},
+		{"8-plan", "plan", wire.PlanRequest{Gathered: gathered(cfg, ran(0, printdd, "")), For: wire.ForRun, Target: "source", Round: 1, Fixtures: []string{page}}},
 		{"11-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(0, printdd, "")), Target: "source"}},
 		{"12-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(1, "", "bad config")), Target: "source"}},
 		{"21-findings", "findings", fd(ran(1, planted, ""))},

@@ -25,7 +25,7 @@ func configWide(printed []byte) (map[string]json.RawMessage, error) {
 	}
 	shown := map[string]json.RawMessage{}
 	refuse := func(format string, args ...any) (map[string]json.RawMessage, error) {
-		return nil, plugin.Refusedf("/config/0/data", format, args...)
+		return nil, plugin.Refusedf("/config/0/data", format+": take it out of the config, or out of what it extends, to run the check", args...)
 	}
 	for _, key := range slices.Sorted(maps.Keys(doc)) {
 		value := string(doc[key])

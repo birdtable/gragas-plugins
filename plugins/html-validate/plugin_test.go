@@ -23,7 +23,8 @@ func answered(t *testing.T, name string) string {
 func TestAnswers(t *testing.T) {
 	for name, want := range map[string][]string{
 		"1-plan":      {`"--config","{scratch}/gragas-htmlvalidate.json","--print-config","{scratch}/gragas-probe.html"`, `{\"extends\":[\"./.htmlvalidate.json\"],\"root\":true}`, `"level":"isolated"`},
-		"2-plan":      {`"--config","{scratch}/gragas-htmlvalidate.json","--formatter","json","{scratch}/a.html"`},
+		"2-plan":      {`"--config","{scratch}/gragas-htmlvalidate.json","--print-config","{scratch}/gragas-probe.html"`, `"final":false`},
+		"8-plan":      {`"--config","{scratch}/gragas-htmlvalidate.json","--formatter","json","{scratch}/a.html"`, `"final":true`},
 		"3-plan":      {`"--config","{scratch}/gragas-htmlvalidate.json"`, `{\"extends\":[\"html-validate:recommended\"],\"root\":true}`},
 		"11-entries":  {`"key":"no-inline-style","on":true,"severity":"error"`, `"severity":"warning","options":{"relaxed":true}`, `"key":"void-style","on":false`},
 		"12-entries":  {`did not print the config: exit 1: bad config`},
@@ -137,5 +138,43 @@ func TestHidden(t *testing.T) {
 	}
 	if text := got.Files[0].Text; strings.Contains(text, "config") || !strings.Contains(text, `"a": "error"`) || !strings.Contains(text, "relaxed") || len(got.Notes) != 2 {
 		t.Errorf("notes %v and preset %s", got.Notes, got.Files[0].Text)
+	}
+}
+
+// TestParserError: html-validate stops reading a file it cannot parse, so the run did not check it.
+func TestParserError(t *testing.T) {
+	report := `[{"filePath":"/scratch/a.html","messages":[{"ruleId":"parser-error","severity":2,"message":"m","line":1,"column":1}]}]`
+	got, err := HTMLValidate{}.Findings(wire.FindingsRequest{Gathered: gathered(conf(".htmlvalidate.json", "{}"), ran(1, report, "")), Fixtures: []string{"a.html"}})
+	if err != nil || got.Ran || !strings.Contains(got.Why, "a.html") {
+		t.Errorf("ran %v, why %q, %v", got.Ran, got.Why, err)
+	}
+}
+
+// TestRunJudgesConfig: a run prints the config first, and does not check where the printed config takes findings
+// away without a word, whether the project's file says so itself or a config it extends does.
+func TestRunJudgesConfig(t *testing.T) {
+	plan := func(round int, have ...wire.Result) (wire.PlanResponse, error) {
+		return HTMLValidate{}.Plan(wire.PlanRequest{Gathered: gathered(conf(".htmlvalidate.json", rc), have...), For: wire.ForRun, Target: "source", Round: round, Fixtures: []string{page}})
+	}
+	first, err := plan(0)
+	if err != nil || first.Final || len(first.Steps) != 1 || !strings.Contains(strings.Join(first.Steps[0].Run.Argv, " "), "--print-config") {
+		t.Fatalf("round 0: final %v, %v", first.Final, err)
+	}
+	for want, printed := range map[string]string{
+		"plugins":       `{"plugins":["x"],"rules":{}}`,
+		"transform":     `{"transform":{"\\.html$":"x"},"rules":{}}`,
+		"./elements.js": `{"elements":["./elements.js"],"rules":{}}`,
+		"bogus":         `{"bogus":1,"rules":{}}`,
+	} {
+		if _, err := plan(1, ran(0, printed, "")); err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "to run the check") {
+			t.Errorf("%s: %v", want, err)
+		}
+	}
+	if _, err := plan(1, ran(1, "", "bad config")); err == nil || !strings.Contains(err.Error(), "bad config") {
+		t.Errorf("a config that was not printed: %v", err)
+	}
+	got, err := plan(1, ran(0, `{"plugins":[],"transform":{},"elements":["html5",{"my-el":{}}],"aria":"1.3","rules":{}}`, ""))
+	if err != nil || !got.Final || len(got.Steps) != 1 || !strings.Contains(strings.Join(got.Steps[0].Run.Argv, " "), "--formatter json") {
+		t.Errorf("round 1 of a config that hides nothing: final %v, %v", got.Final, err)
 	}
 }
