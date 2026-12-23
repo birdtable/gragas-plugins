@@ -18,10 +18,11 @@
 # C3 holds to that digest, and red when it carries none. A line that names no tag on origin is red in the
 # ledger member, so a line cannot spare a bundle that was never released its build.
 # Env, from the Taskfile: GO_PIN (the Go toolchain) and GRAGAS_PIN (the gragas commit).
-# PLUGINS_SHARD=<n> (set by the Taskfile's shard tasks alone, a job of CI each): of the bundles, in the order the folders
-# list them, only those of shard n are built and tested (shard_takes). The shards are as many as those tasks
-# (shard_count), so together they cover every bundle once and each fits the ten minutes of a job; one more shard is
-# one more task and its entry in test.yml. Empty: every bundle.
+# PLUGINS_SHARD=<n> (set by the Taskfile's shard tasks alone, a job of CI each): only the bundles of shard n are built
+# and tested. shard_bundles deals them out by the seconds gate/shard-times.txt gives each, so that the shards take
+# about as long as each other; a bundle with no row there is dealt all the same. The shards are as many as those tasks
+# (shard_count), so together they cover every bundle once; one more shard is one more task and its entry in test.yml.
+# Empty: every bundle.
 # PLUGINS_RED=1, set by the Taskfile's plugins-red member alone (no tier runs it now; it is for a hand run on a
 # red/ branch): a bundle with no RELEASES line
 # whose plugin test fails only checks that want what a first push cannot carry is accepted, and says so. A
@@ -77,14 +78,43 @@ env GOTOOLCHAIN="$GO_PIN" GOFLAGS=-mod=mod GOWORK=off GOPRIVATE=github.com/birdt
 # state folder would red another agent's gragas, and write the account's run log (gragas#2361).
 mkdir -m 700 "$tmp/state"
 bad=0
-i=0
 # shard_count <Taskfile>: how many shards CI runs, one per task that sets PLUGINS_SHARD. It is written nowhere else.
 shard_count() {
   grep -c '^      - cmd: env -u PLUGINS_RED PLUGINS_SHARD=[0-9][0-9]* ' "$1"
 }
-# shard_takes <bundle number> <shard> <shard count>: succeeds when that shard holds the bundle, both counted from 1.
-shard_takes() {
-  [ $(( ($1 - 1) % $3 + 1 )) -eq "$2" ]
+# shard_bundles <times file> <shard> <shard count>: reads every bundle's <name>/<version>, one to a line, and prints
+# those of that shard (counted from 1). Heaviest first, each bundle goes to the shard that is lightest so far, the
+# lower number when two are as light; bundles of one weight go in the order of their names. Every job of a commit
+# reads the same names and table, so each deals the same way.
+shard_bundles() {
+  LC_ALL=C awk -v want="$2" -v of="$3" '
+    FILENAME != "-" {
+      if ($0 !~ /^(#|$)/) {
+        s = $2 + 0; p = $1; sub(/\/.*/, "", p); row[$1] = s
+        if (s > top[p]) top[p] = s
+        if (s > most) most = s
+      }
+      next
+    }
+    {
+      p = $1; sub(/\/.*/, "", p); n++; name[n] = $1
+      weight[n] = ($1 in row) ? row[$1] : (p in top) ? top[p] : most + 0
+    }
+    END {
+      for (i = 2; i <= n; i++) {
+        x = name[i]; y = weight[i]
+        for (j = i - 1; j >= 1 && (weight[j] < y || (weight[j] == y && name[j] > x)); j--) {
+          name[j + 1] = name[j]; weight[j + 1] = weight[j]
+        }
+        name[j + 1] = x; weight[j + 1] = y
+      }
+      for (i = 1; i <= n; i++) {
+        best = 1
+        for (s = 2; s <= of; s++) if (load[s] + 0 < load[best] + 0) best = s
+        load[best] += weight[i]
+        if (best == want) print name[i]
+      }
+    }' "$1" -
 }
 shards=0
 if [ -n "${PLUGINS_SHARD:-}" ]; then
@@ -93,6 +123,12 @@ if [ -n "${PLUGINS_SHARD:-}" ]; then
     0* | *[!0-9]*) echo "plugins: PLUGINS_SHARD is ${PLUGINS_SHARD}, not 1 to $shards or empty" >&2; exit 2 ;;
   esac
   [ "$PLUGINS_SHARD" -le "$shards" ] || { echo "plugins: PLUGINS_SHARD is ${PLUGINS_SHARD}, not 1 to $shards or empty" >&2; exit 2; }
+  for b in "$root"/plugins/*/*/; do
+    [ -f "$b/manifest.json" ] || continue
+    printf '%s/%s\n' "$(basename "$(dirname "$b")")" "$(basename "$b")"
+  done > "$tmp/bundles"
+  shard_bundles "$(dirname "$0")/shard-times.txt" "$PLUGINS_SHARD" "$shards" < "$tmp/bundles" > "$tmp/mine" ||
+    { echo "plugins: the bundles of shard ${PLUGINS_SHARD} could not be dealt" >&2; exit 2; }
 fi
 # red_skips <bundle folder> <plugin test --json output>: succeeds, and prints what it accepts, only when
 # every failed check is one PLUGINS_RED allows for this bundle. A check is read as {"n":18,"name":...,"status":
@@ -145,9 +181,8 @@ for d in "$root"/plugins/*/; do
   for b in "$d"*/; do
     [ -f "$b/manifest.json" ] || continue
     n=$((n+1))
-    i=$((i+1))
-    if [ -n "${PLUGINS_SHARD:-}" ] && ! shard_takes "$i" "$PLUGINS_SHARD" "$shards"; then continue; fi
     v="$(basename "$b")"
+    if [ -n "${PLUGINS_SHARD:-}" ] && ! grep -q -x -F -- "$name/$v" "$tmp/mine"; then continue; fi
     ref="plugins/$name/$v"
     mkdir -p "$tmp/$ref"
     cp -R "$b/." "$tmp/$ref/"

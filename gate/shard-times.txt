@@ -1,0 +1,41 @@
+# Seconds each bundle's build and plugin test take on a CI runner, read by gate/plugins.sh to deal the bundles
+# into shards: <name>/<version> <seconds>. Means of two full runs. A bundle with no row weighs as much as the
+# heaviest listed version of its plugin, and a new plugin as much as the heaviest row: it runs all the same, and a
+# row here only balances the shards better.
+actionlint/3.0.0 20
+agnix/3.0.0 94
+ast-grep/3.0.0 88
+ast-grep/3.1.3 34
+conftest/3.0.3 25
+cspell/3.0.0 146
+dependency-cruiser/3.0.1 30
+dependency-cruiser/3.1.1 60
+eslint/3.0.0 68
+eslint/3.1.0 48
+eslint/3.2.0 82
+eslint/3.2.1 75
+eslint/4.0.0 99
+gitleaks/3.0.0 6
+gitleaks/4.0.0 38
+go-vet/3.0.1 7
+golangci-lint/3.0.0 90
+golangci-lint/3.1.0 195
+golangci-lint/4.0.0 58
+golangci-lint/4.1.0 23
+golangci-lint/5.0.0 29
+html-validate/3.0.0 99
+html-validate/3.0.1 184
+knip/3.0.0 240
+lychee/3.0.0 156
+markdownlint/3.0.0 166
+oasdiff/3.0.0 88
+osv-scanner/3.0.0 23
+prettier/3.0.0 146
+spectral/3.0.0 262
+squawk/3.0.0 124
+stylelint/3.0.0 233
+syncpack/3.0.0 334
+tsc/3.0.0 28
+tsc/3.1.1 28
+vale/3.0.0 275
+zizmor/3.1.0 13

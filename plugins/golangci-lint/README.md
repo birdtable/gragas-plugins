@@ -6,6 +6,11 @@ is `.yml` because golangci-lint takes the format from it (https://golangci-lint.
 `.json` it reads every number as a float, and a setting that takes a whole number alone, such as revive's
 `argument-limit`, stops revive from starting.
 
+5.0.0 needs a rulebook release that ships `golangci.yml`: on rulebook 2.0.0 its preset is not placed. Use 3.1.0 there,
+the version that release pins. It has the fault too that 5.0.0 mends, through `project.json`: a setting a linter takes
+only as a whole number, written there, gets a run that fails. Don't use 4.0.0 or 4.1.0: no rulebook release pins them,
+and in them the rulebook's `settings.json` is read that way too.
+
 From 5.0.0 a whole number reaches the tool as one, whether the rulebook's `settings.json` or the project's
 `project.json` writes it (`tool_test.go` holds both).
 
@@ -49,9 +54,13 @@ goldens of `5.0.0/testdata/golden`.
 
 ## Moving from 3.x or 4.x
 
-Those versions place `golangci.json`. In them a `project.json`, or a `settings.json`, that writes a setting a linter takes
-only as a whole number (revive's `argument-limit` is one) gets a run that fails. The changelog's 5.0.0 entry says what
-to change by hand on the update.
+Those versions place `golangci.json`. In them a `project.json` that writes a setting a linter takes only as a whole
+number (revive's `argument-limit` is one) gets a run that fails, and in 4.x a `settings.json` that writes one does too.
+
+On the update, `gragas upgrade` takes away a `golangci.json` that nobody changed and places `golangci.yml`. One changed
+by hand stops the upgrade, which names it: move it away or delete it, then upgrade again. A command in CI or a hook
+that names `golangci.json` with `--config` has to name `golangci.yml` after the upgrade; golangci-lint finds neither
+file by itself. The changelog's 5.0.0 entry says what else to change by hand.
 
 ## The rulebook's settings.json
 
@@ -69,7 +78,7 @@ tool can enable, such as a formatter or `typecheck` (`enable.go`).
 
 1. Write `presets/golangci-lint/settings.json` in the rulebook, `{}` or the settings your hand-kept config holds, with
    none of the refused keys.
-2. Then add 4.0.0. It refuses a rulebook without the file.
+2. Then add 5.0.0. It refuses a rulebook without the file.
 
 ## A project's exceptions
 
@@ -144,8 +153,3 @@ holds one
 own error text), and where a folder has `typecheck` findings alone, since the tool runs no other linter over code it
 cannot type-check. A run over the whole project names no file and is one run. A run with a finding at a path outside the
 project is "did not run" too.
-
-## Not yet tested at the pinned gragas
-
-`gragas plugin test` has not been run on the 5.0.0 bundle at the gragas commit that `gate/pins.conf` names. The first run is
-CI's plugins job; take this section out once it has passed.
