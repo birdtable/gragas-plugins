@@ -4,5 +4,9 @@
   {"op":"findings","config":[".stylelintrc.json"],"fixtures":["control.css"]},
   {"op":"findings","config":["stylelint.config.mjs"],"fixtures":["planted.css"]},
   {"op":"findings","config":["stylelint.config.cjs"],"fixtures":["planted.css"]},
-  {"op":"findings","config":[".stylelintrc.yaml"],"fixtures":["planted.css"]}
+  {"op":"findings","config":[".stylelintrc.yaml"],"fixtures":["planted.css"]},
+  {"op":"findings","config":[".stylelintrc.yml"],"fixtures":["planted.css","control.css"]},
+  {"op":"findings","config":[".stylelintrc.js"],"fixtures":["planted.css","control.css"]},
+  {"op":"findings","config":[".stylelintrc.cjs"],"fixtures":["planted.css","control.css"]},
+  {"op":"findings","config":[".stylelintrc"],"fixtures":["f01.css","f02.css","f03.css","f04.css","f05.css","f06.css","f07.css","f08.css","f09.css","f10.css","f11.css","f12.css","f13.css","f14.css","f15.css","f16.css","f17.css"]}
 ]}
