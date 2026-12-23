@@ -17,8 +17,8 @@ func preset(t *testing.T, entries ...wire.PresetEntry) (wire.PresetResponse, err
 // parsed is the preset's one file as strict JSON: it fails where the file holds anything the merge would refuse.
 func parsed(t *testing.T, r wire.PresetResponse) map[string]any {
 	t.Helper()
-	if len(r.Files) != 1 || r.Files[0].Path != "golangci.yml" {
-		t.Fatalf("files %v, want golangci.yml alone", r.Files)
+	if len(r.Files) != 1 || r.Files[0].Path != ".golangci.yml" {
+		t.Fatalf("files %v, want .golangci.yml alone", r.Files)
 	}
 	var doc map[string]any
 	if err := json.Unmarshal([]byte(r.Files[0].Text), &doc); err != nil {
@@ -142,12 +142,12 @@ func TestEntryOfTurnsACopysPointerBack(t *testing.T) {
 // noSettings is the input of a rulebook that sets nothing by hand.
 func noSettings() []wire.File { return settingsOfText("{}\n") }
 
-// settingsOfText is the input of a rulebook whose settings.json holds text.
+// settingsOfText is the input of a rulebook whose settings.yml holds text.
 func settingsOfText(text string) []wire.File {
-	return []wire.File{{Path: "settings.json", Data: wire.Bytes{Data: []byte(text)}}}
+	return []wire.File{{Path: "settings.yml", Data: wire.Bytes{Data: []byte(text)}}}
 }
 
-// A settings.json that no run would be given, or that writes a key as one dotted name, is refused when the preset is
+// A settings.yml that no run would be given, or that writes a key as one dotted name, is refused when the preset is
 // written.
 func TestSettingsRefusedAtThePreset(t *testing.T) {
 	for _, k := range []struct{ name, text, said string }{

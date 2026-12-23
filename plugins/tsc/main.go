@@ -28,7 +28,14 @@ func (t Tsc) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	if err := refuseUnknownOptions(req.Entries); err != nil {
 		return wire.PresetResponse{}, err
 	}
-	return t.Plugin.Preset(req)
+	resp, err := t.Plugin.Preset(req)
+	if err != nil {
+		return resp, err
+	}
+	if err := refuseDropped(resp); err != nil {
+		return wire.PresetResponse{}, err
+	}
+	return resp, nil
 }
 
 // Plan refuses an unsafe or a reaching config, then is the declarative plan. A config read asks first for the bases the
@@ -115,7 +122,7 @@ func (t Tsc) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	return res, nil
 }
 
-// toolVersions is manifest.json's tool_versions: a request for a tool version outside it answers unsupported (check
+// toolVersions is plugin.json's tool_versions: a request for a tool version outside it answers unsupported (check
 // C16). A test holds it to the adapter's and the manifest's.
 const toolVersions = ">=6.0.3 <7.0.0"
 

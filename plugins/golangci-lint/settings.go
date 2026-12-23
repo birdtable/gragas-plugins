@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -15,10 +14,10 @@ import (
 )
 
 // settingsInput is the preset's one input, the manifest's preset.inputs: the file a rulebook keeps by hand, with what a
-// binding has no place for. It is JSON, as the placed file is.
-const settingsInput = "settings.json"
+// binding has no place for. It is YAML, read as JSON, which the placed file is.
+const settingsInput = "settings.yml"
 
-// decided are the keys settings.json may not hold: the bindings say which linters are on and how severe each one is,
+// decided are the keys settings.yml may not hold: the bindings say which linters are on and how severe each one is,
 // and the plugin writes the version and the keys a run needs to show every finding.
 var decided = []string{
 	"version", "severity",
@@ -27,7 +26,7 @@ var decided = []string{
 	"run.relative-path-mode",
 }
 
-// settings is the rulebook's settings.json, read: its text, its blocks under linters.settings, and where it stands in
+// settings is the rulebook's settings.yml, read: its text, its blocks under linters.settings, and where it stands in
 // the request.
 type settings struct {
 	text   []byte
@@ -39,16 +38,18 @@ func (s settings) refusef(format string, args ...any) error {
 	return plugin.Refusedf(s.at, settingsInput+": "+format, args...)
 }
 
-// readSettings is the request's settings.json, held to everything that needs no binding.
+// readSettings is the request's settings.yml, held to everything that needs no binding.
 func readSettings(inputs []wire.File) (settings, error) {
 	i := slices.IndexFunc(inputs, func(f wire.File) bool { return f.Path == settingsInput })
 	if i < 0 {
 		return settings{}, plugin.Refusedf("/inputs", "the rulebook has no presets/golangci-lint/%s: write it, with {} for no settings", settingsInput)
 	}
-	s := settings{text: inputs[i].Data.Raw(), at: fmt.Sprintf("/inputs/%d/data", i)}
-	if !json.Valid(s.text) {
-		return s, s.refusef("the file is not JSON")
+	s := settings{at: fmt.Sprintf("/inputs/%d/data", i)}
+	text, err := yamlJSON(inputs[i].Data.Raw())
+	if err != nil {
+		return s, s.refusef("%v", err)
 	}
+	s.text = text
 	// Looked for in the file as written: leaving a block out writes the text anew, which folds such a character away.
 	if breaksLine(s.text) {
 		return s, s.refusef("the file holds %s", lineBreakWhy)
@@ -101,7 +102,7 @@ func readSettings(inputs []wire.File) (settings, error) {
 	return s, nil
 }
 
-// joined is the placed file: the preset of the bindings, then what settings.json says. A settings block of a linter
+// joined is the placed file: the preset of the bindings, then what settings.yml says. A settings block of a linter
 // that does not run is left out, with a note: a retired rule or two bindings in conflict take a linter out of the
 // entries, and the preset is still wanted then. A block that is no linter's is refused.
 func (s settings) joined(preset string) (string, []string, error) {

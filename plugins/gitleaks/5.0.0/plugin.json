@@ -1,0 +1,58 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "gitleaks",
+  "version": "5.0.0",
+  "tool": "gitleaks",
+  "tool_versions": ">=8.30.1 <8.30.2",
+  "targets": ["source"],
+  "provides": ["plan", "entries", "findings", "preset"],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": false,
+  "code_configs": [],
+  "wiring": {
+    "install": [
+      "go",
+      "install",
+      "-tags=gore2regex",
+      "-ldflags=-X=github.com/zricethezav/gitleaks/v8/version.Version=8.30.1",
+      "github.com/zricethezav/gitleaks/v8@v8.30.1"
+    ]
+  },
+  "programs": [
+    {
+      "id": "gitleaks",
+      "versions": ">=8.30.1 <8.30.2",
+      "version_argv": ["version"],
+      "path": ".tools/bin/gitleaks"
+    }
+  ],
+  "preset": {"path": "gitleaks.toml", "inputs": [], "mark": true},
+  "place": ["gitleaks.toml"],
+  "setting": {"file": "gitleaks.toml", "argv": ["--config", "{file}"]},
+  "waive": {"comment": "// gitleaks:allow gragas waiver {waiver}"},
+  "config": {
+    "files": [
+      ".gitleaks.toml"
+    ]
+  },
+  "counted": {
+    "directives": [
+      {
+        "kind": "gitleaks\u003aallow",
+        "words": [
+          "gitleaks\u003aallow"
+        ],
+        "after": [
+          "any"
+        ],
+        "files": [
+          "*"
+        ]
+      }
+    ]
+  }
+}

@@ -85,7 +85,7 @@ func TestAPathWithAColon(t *testing.T) {
 
 // TestManifestCodeConfigs: actionlint reads its config as data, so the manifest names no code config.
 func TestManifestCodeConfigs(t *testing.T) {
-	b, err := os.ReadFile("3.0.0/manifest.json")
+	b, err := os.ReadFile("4.0.0/plugin.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,10 +97,10 @@ func TestManifestCodeConfigs(t *testing.T) {
 		t.Fatal(err)
 	}
 	if string(m.CodeConfigs) != "[]" {
-		t.Errorf("manifest.json code_configs is %q, want []", m.CodeConfigs)
+		t.Errorf("plugin.json code_configs is %q, want []", m.CodeConfigs)
 	}
 	if string(m.LoadsCode) != "false" {
-		t.Errorf("manifest.json config_loads_code is %q, want false", m.LoadsCode)
+		t.Errorf("plugin.json config_loads_code is %q, want false", m.LoadsCode)
 	}
 }
 

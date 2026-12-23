@@ -30,8 +30,8 @@ func TestAProjectCannotMoveWherePathsAreReadFrom(t *testing.T) {
 		`{"run":{"relative-path-mode":null}}`,
 	} {
 		_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
-			Preset:  []wire.File{file("golangci.yml", mergeInput(t, "preset.json"))},
-			Project: []wire.File{file("golangci.yml", []byte(project))}})
+			Preset:  []wire.File{file(".golangci.yml", mergeInput(t, "preset.json"))},
+			Project: []wire.File{file(".golangci.yml", []byte(project))}})
 		var we *wire.Error
 		if err == nil || !asWire(err, &we) || we.Path != "/project/0" || !strings.Contains(we.Message, "relative-path-mode") {
 			t.Errorf("%s: want a refusal at /project/0 naming relative-path-mode, got %v", project, err)

@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
-// toolVersions is manifest.json's tool_versions: the go that runs the analyzers. `go get -tool` and `go tool -n` come with
+// toolVersions is plugin.json's tool_versions: the go that runs the analyzers. `go get -tool` and `go tool -n` come with
 // go 1.24, so no earlier go is served. A test holds it to the manifest's.
 const toolVersions = ">=1.24.0 <2.0.0"
 

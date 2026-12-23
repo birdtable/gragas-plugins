@@ -9,11 +9,11 @@ import (
 )
 
 // bundle is the folder of the bundle this source builds, plugins/go-vet/<bundle>/.
-const bundle = "3.0.1"
+const bundle = "4.0.0"
 
 func manifest(t *testing.T) map[string]any {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +31,7 @@ func TestInstallAnswer(t *testing.T) {
 	wiring, _ := manifest(t)["wiring"].(map[string]any)
 	want := []any{"go", "get", "-tool", "{source}@v{version}"}
 	if !reflect.DeepEqual(wiring["install"], want) {
-		t.Fatalf("manifest.json install is %v, want %v", wiring["install"], want)
+		t.Fatalf("plugin.json install is %v, want %v", wiring["install"], want)
 	}
 }
 
@@ -44,7 +44,7 @@ func TestNothingToPlaceNothingToExtend(t *testing.T) {
 	}
 	for _, k := range []string{"place", "setting", "preset", "resolve_from", "locate", "merge"} {
 		if _, ok := m[k]; ok {
-			t.Errorf("manifest.json holds %s: the analyzers have nothing to place", k)
+			t.Errorf("plugin.json holds %s: the analyzers have nothing to place", k)
 		}
 	}
 }
@@ -53,7 +53,7 @@ func TestNothingToPlaceNothingToExtend(t *testing.T) {
 // that is built and run as the vet tool.
 func TestTheConfigLoadsCode(t *testing.T) {
 	if v := manifest(t)["config_loads_code"]; v != true {
-		t.Errorf("manifest.json config_loads_code is %v, want true", v)
+		t.Errorf("plugin.json config_loads_code is %v, want true", v)
 	}
 }
 
@@ -61,7 +61,7 @@ func TestTheConfigLoadsCode(t *testing.T) {
 func TestNoSuppressionComment(t *testing.T) {
 	m := manifest(t)
 	if _, ok := m["waive"]; ok {
-		t.Error("manifest.json holds a waive comment: go vet has no suppression comment to print")
+		t.Error("plugin.json holds a waive comment: go vet has no suppression comment to print")
 	}
 }
 
@@ -84,6 +84,6 @@ func TestToolVersionsAreTheGuards(t *testing.T) {
 // tools/go.mod the plugin hands to go names the module that is built and run.
 func TestTheFileThatNamesTheBuildIsACodeConfig(t *testing.T) {
 	if v := manifest(t)["code_configs"]; !reflect.DeepEqual(v, []any{"go.mod"}) {
-		t.Errorf("manifest.json code_configs is %v, want [go.mod]", v)
+		t.Errorf("plugin.json code_configs is %v, want [go.mod]", v)
 	}
 }

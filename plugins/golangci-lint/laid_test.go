@@ -11,7 +11,7 @@ import (
 )
 
 // sameAsYAML holds the laid bytes to one reading: the values a JSON reader takes are the values a YAML reader takes.
-// golangci-lint reads golangci.yml as YAML, and the merge writes and reads it as JSON.
+// golangci-lint reads .golangci.yml as YAML, and the merge writes and reads it as JSON.
 func sameAsYAML(t *testing.T, laid []byte) {
 	t.Helper()
 	var asJSON, asYAML any
@@ -82,7 +82,7 @@ func TestTheLaidFileReadsTheSameAsJSONAndAsYAML(t *testing.T) {
 	}
 }
 
-// TestARulebooksNextLineIsNotLaid: settings.json's own text is held to the same as a project's, in a block that is kept
+// TestARulebooksNextLineIsNotLaid: settings.yml's own text is held to the same as a project's, in a block that is kept
 // and in one that is left out because its linter does not run.
 func TestARulebooksNextLineIsNotLaid(t *testing.T) {
 	for name, settings := range map[string]string{

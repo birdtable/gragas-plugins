@@ -8,10 +8,10 @@ import (
 	"testing"
 )
 
-// manifest is the bundle's manifest.json, read as JSON: what the manifest says is held by value, never by its spelling.
+// manifest is the bundle's plugin.json, read as JSON: what the manifest says is held by value, never by its spelling.
 func manifest(t *testing.T) map[string]any {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestGitleaksAnswers(t *testing.T) {
 	}
 	for key, w := range want {
 		if !reflect.DeepEqual(m[key], w) {
-			t.Errorf("manifest.json %s is %v, want %v", key, m[key], w)
+			t.Errorf("plugin.json %s is %v, want %v", key, m[key], w)
 		}
 	}
 }
