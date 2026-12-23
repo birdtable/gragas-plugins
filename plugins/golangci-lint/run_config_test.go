@@ -33,7 +33,7 @@ func TestARunRefusesAConfigBeforeAnyStep(t *testing.T) {
 		{"tests off, folded", "Run.Tests: false\n", "run.tests"},
 		{"slow linters dropped", "linters:\n  fast-only: true\n", "linters.fast-only"},
 		{"paths moved", "output:\n  path-prefix: out\n", "output.path-prefix"},
-		{"exclusions rebased", "run:\n  relative-path-mode: wd\n", "run.relative-path-mode"},
+		{"exclusions rebased", "run:\n  relative-path-mode: gomod\n", "run.relative-path-mode"},
 		{"ruleguard rules", "linters:\n  settings:\n    gocritic:\n      settings:\n        ruleguard:\n          rules: rules.go\n", "ruleguard"},
 		{"gocritic's settings as a list", "linters:\n  settings:\n    gocritic:\n      settings:\n        - ruleguard: {rules: rules.go}\n", "gocritic.settings"},
 	} {
@@ -73,7 +73,7 @@ func TestARunTakesAConfigThatWritesNothing(t *testing.T) {
 		"run:\n  modules-download-mode: \"\"\n",
 		"issues:\n  new: false\n  new-from-rev: \"\"\n",
 		"issues:\n  new: null\n  new-from-merge-base: null\n",
-		"run:\n  tests: true\n  relative-path-mode: gomod\n",
+		"run:\n  tests: true\n  relative-path-mode: wd\n",
 		"linters:\n  fast-only: false\noutput:\n  path-prefix: \"\"\n",
 	} {
 		req := runRequest([]string{"a/bad.go"}, 0)

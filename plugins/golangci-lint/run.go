@@ -21,6 +21,18 @@ const (
 // mostWhy bounds the tool's own error text in an answer, in runes.
 const mostWhy = 1000
 
+// outside is why a run with a finding outside the project did not run. It names no path: one there can hold the
+// machine's own folders.
+const outside = "golangci-lint reported a finding at a path outside the project, so the run's findings cannot be placed in it"
+
+// leaves is whether a finding's path is not below the project root. The tool on Windows can print either separator,
+// and a path that starts at a drive is not below the root.
+func leaves(f wire.Finding) bool {
+	p := path.Clean(strings.ReplaceAll(f.Path, `\`, "/"))
+	drive, _, ok := strings.Cut(p, ":")
+	return ok && len(drive) == 1 || path.IsAbs(p) || p == ".." || strings.HasPrefix(p, "../")
+}
+
 // foldersOf groups the files by folder, in the order the folders are first named.
 func foldersOf(files []string) [][]string {
 	var out [][]string
@@ -147,6 +159,10 @@ func (p *plug) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error)
 				r.Why = fmt.Sprintf("exit %d: %s", *res.Exit, text)
 			}
 			return r, nil
+		}
+		// Before any answer that names a finding's path.
+		if slices.ContainsFunc(r.Findings, leaves) {
+			return didNotRun(outside), nil
 		}
 		if len(req.Fixtures) > 0 && len(r.Findings) > 0 && !slices.ContainsFunc(r.Findings, func(f wire.Finding) bool { return f.Key != "typecheck" }) {
 			f := r.Findings[0]

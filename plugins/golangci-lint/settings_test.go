@@ -65,7 +65,7 @@ func TestThePresetIsSettingsJSONWithTheBindings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `{"issues":{"max-issues-per-linter":0,"max-same-issues":0,"uniq-by-line":false},"linters":{"enable":["depguard","forbidigo","funlen"],"exclusions":{"rules":[{"linters":["funlen"],"path":"_test\\.go"}]},"settings":{"depguard":{"rules":{"main":{"deny":[{"desc":"no","pkg":"os/exec"}]}}},"forbidigo":{"forbid":[{"pattern":"^print"}]},"funlen":{"lines":80},"govet":{"enable":["shadow"]}}},"run":{"relative-path-mode":"gomod","timeout":"5m"},"severity":{"default":"error"},"version":"2"}`
+	const want = `{"issues":{"max-issues-per-linter":0,"max-same-issues":0,"uniq-by-line":false},"linters":{"enable":["depguard","forbidigo","funlen"],"exclusions":{"rules":[{"linters":["funlen"],"path":"_test\\.go"}]},"settings":{"depguard":{"rules":{"main":{"deny":[{"desc":"no","pkg":"os/exec"}]}}},"forbidigo":{"forbid":[{"pattern":"^print"}]},"funlen":{"lines":80},"govet":{"enable":["shadow"]}}},"run":{"relative-path-mode":"wd","timeout":"5m"},"severity":{"default":"error"},"version":"2"}`
 	if string(got) != want {
 		t.Errorf("the preset is\n%s\nwant\n%s", got, want)
 	}
