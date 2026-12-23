@@ -26,9 +26,10 @@
 # red/ branch): a bundle with no RELEASES line
 # whose plugin test fails only checks that want what a first push cannot carry is accepted, and says so. A
 # new bundle's cases and recordings are added by a person; no workflow writes them on origin now.
-# A bundle whose plugin test ends "not ready" (4) has each check that was not run named with why, by gate/skips
-# from the --json document of a second run. C23 not run is red for a version RELEASES does not record: it stops at
-# the first preset it cannot read back, so the presets after it are not compared. A released one is only listed.
+# Each bundle is run once, with --json; one that ends red is run once more without it, for the log. Where the run
+# ends done (0) or "not ready" (4), gate/skips reads that document, names each check that was not run with why, and
+# is red when it cannot read it. C23 not run is red for a version RELEASES does not record: it stops at the first
+# preset it cannot read back, so the presets after it are not compared. A released one is only listed.
 # The checks are C6 (the cases) and C19 to C23 (the evidence of each operation), only when testdata/cases holds
 # no case, and C18 (the recordings) when it holds no case or testdata/recordings holds no file. Any other failed
 # check, or one of these where a case or a recording is there, stays red. A bundle RELEASES records is never
@@ -184,26 +185,28 @@ for d in "$root"/plugins/*/; do
       fi
     fi
     rc=0
-    asked=""
-    # Only a bundle with no RELEASES line, and only under PLUGINS_RED=1, reads the document.
-    if [ "$released" = 0 ] && [ "${PLUGINS_RED:-}" = 1 ]; then asked="--json"; fi
-    out="$(cd "$tmp" && XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin test "$ref" $asked 2>&1)" || rc=$?
+    (cd "$tmp" && XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin test "$ref" --json > "$tmp/doc.json" 2> "$tmp/errors") || rc=$?
     case "$rc" in
-      0) echo "plugins: $ref: plugin test passed" ;;
-      4) echo "plugins: $ref: plugin test: no check failed, and not every check was run (not ready, as the pinned gragas ends it)"
-        (cd "$tmp" && XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin test "$ref" --json > "$tmp/$ref.json") || true
-        "$tmp/bin/skips" "$ref" "$released" "$tmp/$ref.json" || bad=1 ;;
-      *)
-        if [ -n "$asked" ] && skipped="$(red_skips "$tmp/$ref" "$out")"; then
-          echo "plugins: $ref: skipped on a red/ branch:$skipped fail for want of a case or a recording, and no RELEASES line names $name/v$v: CI writes them on the branch"
-          # The checks not run are listed here too and hold nothing: the branch is there to record what they want.
-          case "$out" in
-            *'"not run"'*)
-              printf '%s\n' "$out" > "$tmp/$ref.json"
-              "$tmp/bin/skips" "$ref" 1 "$tmp/$ref.json" || bad=1 ;;
-          esac
+      0 | 4)
+        if [ "$rc" = 0 ]; then
+          echo "plugins: $ref: plugin test passed"
         else
-          echo "plugins: $ref: plugin test is red (exit $rc):" >&2; echo "$out" >&2; bad=1
+          echo "plugins: $ref: plugin test: no check failed, and not every check was run (not ready, as the pinned gragas ends it)"
+        fi
+        "$tmp/bin/skips" "$ref" "$released" "$tmp/doc.json" || { cat "$tmp/errors" >&2; bad=1; } ;;
+      *)
+        # Only a bundle with no RELEASES line, and only under PLUGINS_RED=1, may be accepted. The checks not
+        # run are listed there too and hold nothing: the branch is there to record what they want.
+        listed=""
+        if [ "$released" = 0 ] && [ "${PLUGINS_RED:-}" = 1 ] && skipped="$(red_skips "$tmp/$ref" "$(cat "$tmp/doc.json")")" && listed="$("$tmp/bin/skips" "$ref" 1 "$tmp/doc.json")"; then
+          [ -z "$listed" ] || printf '%s\n' "$listed"
+          echo "plugins: $ref: skipped on a red/ branch:$skipped fail for want of a case or a recording, and no RELEASES line names $name/v$v: CI writes them on the branch"
+        else
+          [ -z "$listed" ] || printf '%s\n' "$listed" >&2
+          # Run once more without --json, for the log alone: the verdict is the first run's.
+          echo "plugins: $ref: plugin test is red (exit $rc):" >&2
+          (cd "$tmp" && XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin test "$ref") >&2 || true
+          bad=1
         fi ;;
     esac
   done

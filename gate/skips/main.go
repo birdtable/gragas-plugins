@@ -1,15 +1,16 @@
-// Command skips reads the `plugin test --json` document of a bundle that ended not ready and prints every check
-// that was not run, with why. gate/plugins.sh builds and runs it; gate/plugins-plants.sh plants its cases.
+// Command skips reads the `plugin test --json` document of a bundle and prints every check that was not run,
+// with why. gate/plugins.sh builds and runs it; gate/plugins-plants.sh plants its cases.
 //
 // Usage: skips <bundle> <released: 0 or 1> <document>
 //
-// Exit 0: each check that was not run is listed. Exit 1: C23 was not run on a bundle RELEASES does not record:
-// C23 stops at the first preset it cannot read back, so a new version would go out with presets nobody compared.
-// Exit 2: the document cannot be read, or names no check that was not run, so what was skipped is not known.
+// Exit 0: each check that was not run is listed, if there is one. Exit 1: C23 was not run on a bundle RELEASES
+// does not record: C23 stops at the first preset it cannot read back, so a new version would go out with presets
+// nobody compared. Exit 2: the document cannot be read or holds no check, so what was skipped is not known.
 package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -37,22 +38,20 @@ func main() {
 	if err == nil {
 		err = json.Unmarshal(b, &doc)
 	}
+	if err == nil && len(doc.Checks) == 0 {
+		err = errors.New("the document holds no check")
+	}
 	if err != nil {
 		fmt.Printf("plugins: %s: the checks that were not run could not be read: %v\n", ref, err)
 		os.Exit(2)
 	}
-	listed, red := 0, false
+	red := false
 	for _, c := range doc.Checks {
 		if c.Status != "not run" {
 			continue
 		}
-		listed++
 		fmt.Printf("plugins: %s: C%d (%s) was not run: %s\n", ref, c.N, c.Name, strings.Join(c.What, "; "))
 		red = red || (c.N == roundTrip && !released)
-	}
-	if listed == 0 {
-		fmt.Printf("plugins: %s: the document names no check that was not run, so what was skipped is not known\n", ref)
-		os.Exit(2)
 	}
 	if red {
 		fmt.Printf("plugins: %s: C%d was not run and RELEASES does not record this version: a new version is released with every preset read back\n", ref, roundTrip)
