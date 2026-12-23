@@ -37,7 +37,8 @@ func TestAstGrepAnswers(t *testing.T) {
 		"place":             []any{"rules.yml"},
 		"setting":           map[string]any{"file": "rules.yml", "at": "/ruleDirs", "form": "list"},
 		"merge":             map[string]any{"project": "project.json", "file": "rules.yml"},
-		"wiring":            map[string]any{"install": []any{"npm", "install", "--save-dev", "--save-exact", "@ast-grep/cli@0.51.0"}},
+		"wiring": map[string]any{"run_line": "node_modules/.bin/ast-grep scan",
+			"install": []any{"npm", "install", "--save-dev", "--save-exact", "@ast-grep/cli@0.51.0"}},
 	}
 	for key, w := range want {
 		if !reflect.DeepEqual(m[key], w) {

@@ -14,7 +14,8 @@
   "config_loads_code": true,
   "code_configs": ["go.mod"],
   "wiring": {
-    "install": ["go", "get", "-tool", "{source}@v{version}"]
+    "run_line": "go vet -vettool $(go tool -modfile=tools/go.mod -n go-analyzers) ./...",
+    "install": ["go", "get", "-modfile=tools/go.mod", "-tool", "{source}@v{version}"]
   },
   "programs": [
     {

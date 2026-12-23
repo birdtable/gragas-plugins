@@ -27,6 +27,7 @@
   "code_configs": ["sgconfig.yml", "sgconfig.yaml"],
   "preset": {"path": "rules.yml", "inputs": [], "mark": true},
   "wiring": {
+    "run_line": "node_modules/.bin/ast-grep scan",
     "install": ["npm", "install", "--save-dev", "--save-exact", "@ast-grep/cli@0.51.0"]
   },
   "programs": [

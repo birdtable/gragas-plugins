@@ -13,6 +13,9 @@
   "warning": true,
   "config_loads_code": true,
   "code_configs": [],
+  "wiring": {
+    "run_line": "vale --config .gragas/presets/vale/shared.vale.ini ."
+  },
   "programs": [
     {
       "id": "vale",
