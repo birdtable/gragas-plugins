@@ -218,15 +218,16 @@ for d in "$root"/plugins/*/; do
     fi
     # A harness bundle is not run through `plugin test`, which reads a tool's manifest alone: its checks are LOST
     # for it, not made elsewhere. What is left is that gragas takes the bundle in (`plugin add`, into a throwaway
-    # project) and lists it, with the plugin.wasm held to the pinned Go's build above.
+    # project) and lists it. A bundle built here has the plugin.wasm of the pinned Go's build above; a RELEASED one is
+    # not built, and `plugin add` holds the plugin.wasm it carries to its manifest's digest.
     if ! road="$(sh "$(dirname "$0")/plugin-road.sh" "$tmp/$ref" "$name" 2>&1)"; then
       echo "plugins: $ref: $road" >&2; bad=1; continue
     fi
     if [ "$road" = harness ]; then
       root_h="$tmp/harness-$i"
       if git init -q "$root_h" &&
-        out="$(cd "$root_h" && GRAGAS_CONFIG="$tmp/settings.yaml" XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin add "$tmp/$ref" --apply 2>&1 &&
-          env -u COLUMNS GRAGAS_CONFIG="$tmp/settings.yaml" XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin list 2>&1)" &&
+        out="$(cd "$root_h" && GRAGAS_CONFIG="$tmp/settings.yaml" XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin add "$tmp/$ref" --apply 2>&1)" &&
+        out="$(cd "$root_h" && env -u COLUMNS GRAGAS_CONFIG="$tmp/settings.yaml" XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin list 2>&1)" &&
         printf '%s\n' "$out" | grep -q -E 'sha256:[0-9a-f]{64}'; then
         echo "plugins: $ref: a harness plugin: gragas took it in; plugin test does not read one and was not run"
       else

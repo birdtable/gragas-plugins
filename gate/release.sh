@@ -194,7 +194,11 @@ sum_b="$(digest_of b "$tmp/b/$bundle")"
 # A harness plugin (gate/plugin-road.sh) is not run through `plugin test`, which reads a tool's manifest alone.
 # Nothing stands for it: `plugin add` above was run for the digest already, so a harness release has ONE CHECK
 # FEWER than a tool's, taken away, not replaced.
-road="$(cd "$tmp/a" && sh gate/plugin-road.sh "$bundle" "$name")" || red "the manifest of $bundle and gate/harness-plugins disagree (above)"
+# A tree from before the harness road carries no gate/plugin-road.sh: its bundles are tools.
+road=tool
+if [ -f "$tmp/a/gate/plugin-road.sh" ]; then
+  road="$(cd "$tmp/a" && sh gate/plugin-road.sh "$bundle" "$name")" || red "the manifest of $bundle and gate/harness-plugins disagree (above)"
+fi
 if [ "$road" = tool ]; then
 rc=0
 said="$(cd "$tmp/a" && env -u COLUMNS XDG_STATE_HOME="$tmp/state" GRAGAS_CONFIG="$tmp/cfg/settings.yaml" "$tmp/bin/gragas" plugin test "$bundle" 2>&1)" || rc=$?
@@ -206,9 +210,10 @@ case "$rc" in
   4) echo "$said" >&2; red "gragas plugin test is not ready on $bundle (exit 4): a check did not run (above), and a release wants every check run" ;;
   *) echo "$said" >&2; red "gragas plugin test is red on $bundle (exit $rc)" ;;
 esac
-
-else
+elif [ "$road" = harness ]; then
   echo "release: $bundle is a harness plugin: plugin test does not read one and was not run"
+else
+  red "gate/plugin-road.sh named no road for $bundle"
 fi
 
 if [ "$mode" = plan ]; then

@@ -29,7 +29,7 @@
 #     to the released folder, are red in gate/ledger.sh; the ledger of the control passes.
 #     a released folder gone from the tree passes with its tag on origin, and is red with the tag away;
 #     the four unpublished lines gate/ledger.sh exempts may leave main's ledger, and a fifth line that leaves is red.
-# And one that must pass: workspace, a go.work at the root naming a module the tree lacks, which the
+# And two that must pass: harness, a harness bundle released without plugin test; and workspace, a go.work at the root naming a module the tree lacks, which the
 # bundle's build must not read, so plan prints the control's line.
 # A plant that passes, or is red for another reason, is red here.
 set -eu
@@ -60,7 +60,7 @@ git init -q --bare "$tmp/origin.git"
 git init -q "$tmp/work"
 w="$tmp/work"
 mkdir -p "$w/gate" "$w/plugins/fixture/0.0.1"
-for f in build-wasm.sh export.sh ledger.sh pins.conf read-pins.sh release.sh; do cp "$here/gate/$f" "$w/gate/$f"; done
+for f in build-wasm.sh export.sh harness-plugins ledger.sh pins.conf plugin-road.sh read-pins.sh release.sh; do cp "$here/gate/$f" "$w/gate/$f"; done
 c="$here/gate/testdata/release-control"
 cp -R "$c/0.0.1/." "$w/plugins/fixture/0.0.1/"
 cp "$c/go.mod.txt" "$w/plugins/fixture/go.mod"
@@ -260,6 +260,25 @@ for n in 14 15 16; do
 done
 [ ! -e "$tmp/not-run" ] || fail "not-run: the release was refused, and its bundle was copied out"
 untag fixture/v0.0.7
+
+# harness: the harness road of release.sh. The bundle and module of gate/testdata/plugins/harness-control, under the
+# name gate/harness-plugins lists, are planned, tagged and released without plugin test.
+h="$here/gate/testdata/plugins/harness-control/plugins/claude-code"
+mkdir -p plugins/claude-code/1.0.0
+cp "$h/1.0.0/manifest.json" plugins/claude-code/1.0.0/
+cp "$h/go.mod.txt" plugins/claude-code/go.mod
+cp "$h/main.go.txt" plugins/claude-code/main.go
+GO_PIN="$(sh gate/read-pins.sh GOTOOLCHAIN)" sh gate/build-wasm.sh plugins/claude-code "$w/plugins/claude-code/1.0.0/plugin.wasm" || fail "the harness's plugin.wasm did not build"
+git add -A && git commit -q -m "a harness bundle" && git push -q origin main
+plannedh="$(rel plan claude-code/v1.0.0)" || fail "the harness's plan is red: $plannedh"
+lineh="$(printf '%s\n' "$plannedh" | sed -n 's/^release: plan: claude-code\/v1\.0\.0 at [0-9a-f]*: //p')"
+tag claude-code/v1.0.0 HEAD "claude-code 1.0.0
+
+$lineh"
+releasedh="$(rel tagged claude-code/v1.0.0)" || fail "the harness's release is red: $releasedh"
+printf '%s\n' "$releasedh" | grep -F -q -- "is a harness plugin: plugin test does not read one and was not run" || { echo "$releasedh" >&2; fail "the harness's release did not take the harness road"; }
+echo "release-plants: the harness release passes"
+untag claude-code/v1.0.0
 
 # The ledger. A release of 0.0.5 is planned, tagged, released, and its line landed on main;
 # the ledger member passes. Then a tag of the name made again on another commit is red at tagged, at plan
