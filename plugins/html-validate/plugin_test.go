@@ -160,6 +160,11 @@ func TestRunJudgesConfig(t *testing.T) {
 	if err != nil || first.Final || len(first.Steps) != 1 || !strings.Contains(strings.Join(first.Steps[0].Run.Argv, " "), "--print-config") {
 		t.Fatalf("round 0: final %v, %v", first.Final, err)
 	}
+	// A file a step placed stays for the whole run, and gragas refuses a step that places it again.
+	second, err := plan(1, ran(0, `{"rules":{}}`, ""))
+	if err != nil || len(first.Steps[0].Run.Place) == 0 || len(second.Steps) != 1 || len(second.Steps[0].Run.Place) != 0 {
+		t.Fatalf("round 1 places what round 0 placed: %+v, %v", second.Steps, err)
+	}
 	for want, printed := range map[string]string{
 		"plugins":       `{"plugins":["x"],"rules":{}}`,
 		"transform":     `{"transform":{"\\.html$":"x"},"rules":{}}`,

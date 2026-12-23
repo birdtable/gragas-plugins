@@ -138,6 +138,8 @@ func (HTMLValidate) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		if _, err := configWide(printed); err != nil {
 			return wire.PlanResponse{}, err
 		}
+		// The root config the print step placed is still there, and a step places a file only where none is.
+		run.Place = nil
 	}
 	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
 }
