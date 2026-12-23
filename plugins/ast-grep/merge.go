@@ -29,6 +29,7 @@ var listKeys = map[string]string{"/rules": "id"}
 
 // merger is the plugin with its own merge: the preset's rules.yml and the project's own rules, sent at the same path, are each a list of
 // rules, merged by the SDK's Merge on id. A preset rule the merge changed is refused, and rules.yml is rendered again, one JSON object to a YAML document.
+// Entries the project's values complete are written into the preset's rules first (fill.go).
 type merger struct{ plugin.Plugin }
 
 // Merge answers the rendered rules.yml. The rendering is a format step: the merge itself is declarative.Merge.
@@ -65,6 +66,12 @@ func (m merger) Merge(r wire.MergeRequest) (wire.MergeResponse, error) {
 		var err error
 		if head, rules, err = readDocuments(string(base)); err != nil {
 			return wire.MergeResponse{}, plugin.Refusedf(fmt.Sprintf("/preset/%d", preset), "%v", err)
+		}
+	}
+	if len(r.Entries) > 0 {
+		var err error
+		if rules, err = m.withEntries(rules, r.ToolVersion, r.Entries); err != nil {
+			return wire.MergeResponse{}, err
 		}
 	}
 	merged, err := declarative.Merge(rules, theirs, listKeys)

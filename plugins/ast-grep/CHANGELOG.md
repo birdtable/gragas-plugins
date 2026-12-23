@@ -11,6 +11,10 @@ holds.
   package, or with a `project.json` of its own, has `rules.yml` placed as before.
 - The manifest says which config files ast-grep reads and how its rule files are named in them, so `gragas check` can
   compare a project's rules with the rulebook's.
+- A rule whose `ignores` list is empty, as when the project has not named what the rule would spare, is written without
+  it and holds everywhere.
+- A rule that the project's own values complete is written into the merged `rules.yml`, in the place of the rule of
+  its id.
 
 ## 3.1.3
 
