@@ -2,8 +2,34 @@ package main
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 )
+
+func TestTheBookHoldsNoPresetByHandForTheToolUnderTest(t *testing.T) {
+	t.Parallel()
+	row := func(tool, byHand string) string {
+		return `{"hand_written_presets":` + byHand + `,"tool_id":"` + tool + `"}` + "\n"
+	}
+	root := tree(t, map[string]string{
+		"rulebook/rules.jsonl": `{"rule_id":"a.b.1","status":"draft"}` + "\n",
+		"rulebook/tools.jsonl": row("a-tool", "true") + row("other", "true"),
+	})
+	if err := holdBook(root, "a.b.1", "a-tool"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(root, "rulebook", "tools.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := row("a-tool", "false") + row("other", "true"); string(got) != want {
+		t.Errorf("tools.jsonl:\n%swant:\n%s", got, want)
+	}
+	if err := holdBook(root, "a.b.1", "absent"); err == nil {
+		t.Error("a tool with no row was taken")
+	}
+}
 
 func TestOnlyACellThatPassedIsProven(t *testing.T) {
 	t.Parallel()

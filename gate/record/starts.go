@@ -222,7 +222,7 @@ func keptInPATH(dir string) error {
 
 // fetchBook makes dir the rule book at startBook, holding no plugin, with the rule active, so
 // that gragas writes its binding into the tool's config.
-func fetchBook(dir, rule string) error {
+func fetchBook(dir, rule, tool string) error {
 	for _, args := range [][]string{
 		{"init", "-q"},
 		{"fetch", "-q", "--depth", "1", "https://github.com/birdtable/rulebook", startBook},
@@ -235,18 +235,31 @@ func fetchBook(dir, rule string) error {
 	if err := os.RemoveAll(filepath.Join(dir, "plugins")); err != nil {
 		return err
 	}
-	rules := filepath.Join(dir, "rulebook", "rules.jsonl")
-	raw, err := os.ReadFile(rules)
-	if err != nil {
+	return holdBook(dir, rule, tool)
+}
+
+// holdBook sets the rule active in the book at dir, and takes tool off the presets written by hand:
+// gragas refuses a book that holds one by hand which an installed plugin serves.
+func holdBook(dir, rule, tool string) error {
+	// set writes to in place of was, in the one row of file that holds key.
+	set := func(file, key string, was *regexp.Regexp, to string) error {
+		path := filepath.Join(dir, "rulebook", file)
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		lines := strings.Split(string(raw), "\n")
+		at := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, key) })
+		if at < 0 {
+			return fmt.Errorf("%s holds no row with %s", file, key)
+		}
+		lines[at] = was.ReplaceAllLiteralString(lines[at], to)
+		return os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o600)
+	}
+	if err := set("rules.jsonl", `"rule_id":"`+rule+`"`, regexp.MustCompile(`"status":"[a-z]+"`), `"status":"active"`); err != nil {
 		return err
 	}
-	lines := strings.Split(string(raw), "\n")
-	at := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, `"rule_id":"`+rule+`"`) })
-	if at < 0 {
-		return fmt.Errorf("the book holds no rule %s", rule)
-	}
-	lines[at] = regexp.MustCompile(`"status":"[a-z]+"`).ReplaceAllLiteralString(lines[at], `"status":"active"`)
-	return os.WriteFile(rules, []byte(strings.Join(lines, "\n")), 0o600)
+	return set("tools.jsonl", `"tool_id":"`+tool+`"`, regexp.MustCompile(`"hand_written_presets":true`), `"hand_written_presets":false`)
 }
 
 // start is one plugin's run. line, when true, names the tool's script outside the book in a tool-paths line.
@@ -294,7 +307,7 @@ func start(root, gragas, plugin string, line bool) (o outcome, _ error) {
 	if err := json.Unmarshal(raw, &manifest); err != nil {
 		return o, err
 	}
-	if err := fetchBook(book, s.rule); err != nil {
+	if err := fetchBook(book, s.rule, calls.Tool); err != nil {
 		return o, err
 	}
 	// The package stands in the book, as a project holds it, and once more outside it: gragas starts no program
