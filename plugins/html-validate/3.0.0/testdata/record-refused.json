@@ -1,0 +1,3 @@
+{"tool":"html-validate","version":"11.29.0","calls":[
+  {"op":"findings","config":[".htmlvalidate.js"],"fixtures":["planted.html"]}
+]}

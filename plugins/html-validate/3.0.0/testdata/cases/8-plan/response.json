@@ -1,0 +1,38 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "html-validate",
+        "argv": [
+          "--config",
+          "{scratch}/gragas-printed.json",
+          "--dump-tokens",
+          "{scratch}/a.html"
+        ],
+        "place": [
+          {
+            "path": "gragas-printed.json",
+            "data": {
+              "text": "{\"root\":true,\"rules\":{\"no-inline-style\":2,\"no-raw-characters\":[\"warn\",{\"relaxed\":true}],\"no-unused-disable\":\"off\",\"void-style\":\"off\"}}"
+            }
+          }
+        ],
+        "level": "isolated"
+      },
+      {
+        "kind": "run",
+        "program": "html-validate",
+        "argv": [
+          "--config",
+          "{scratch}/gragas-printed.json",
+          "--formatter",
+          "json",
+          "{scratch}/a.html"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "record-html-validate",
+  "private": true,
+  "description": "The pin the plugin-record job installs html-validate from: package-lock.json holds each package's address and integrity.",
+  "dependencies": {
+    "html-validate": "11.29.0"
+  }
+}
