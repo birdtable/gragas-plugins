@@ -2,11 +2,14 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
 // realTool is the golangci-lint that gate/ci-prepare.sh and the Taskfile place from tools.yaml's row, seen from
@@ -21,7 +24,7 @@ const (
 func readByTool(t *testing.T, tool, config string) ([]byte, error) {
 	t.Helper()
 	dir := t.TempDir()
-	file := filepath.Join(dir, "golangci.json")
+	file := filepath.Join(dir, "golangci.yml")
 	if err := os.WriteFile(file, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -86,5 +89,65 @@ func TestTheToolReadsEveryRecordedPreset(t *testing.T) {
 	}
 	if held == 0 {
 		t.Fatalf("no recorded preset under %s, so the tool held nothing", bundle)
+	}
+}
+
+// TestAWholeNumberReachesRevive runs the pinned golangci-lint over the laid file under the name the plugin gives it.
+// Risk: revive's argument-limit takes a whole number alone, and golangci-lint reads every number of a file named .json
+// as a float, so revive does not start. The number is the rulebook's in one case and project.json's in the other. Each
+// run has a cache of its own, since a cache filled under one reading answers for the other.
+func TestAWholeNumberReachesRevive(t *testing.T) {
+	tool, err := exec.LookPath(realTool)
+	if err != nil {
+		if os.Getenv("CI") == "true" {
+			t.Fatalf("CI has no %s, so no number was held to the tool: %v", realTool, err)
+		}
+		t.Skipf("did not run: no %s, so no number was held to the tool", realTool)
+	}
+	if tool, err = filepath.Abs(tool); err != nil {
+		t.Fatal(err)
+	}
+	const limit = `{"linters": {"settings": {"revive": {"rules": [{"name": "argument-limit", "arguments": [6]}]}}}}`
+	for name, c := range map[string]struct{ settings, project string }{
+		"in settings.json": {settings: limit},
+		"in project.json":  {settings: `{}`, project: limit},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, err := presetWith(t, c.settings, "revive")
+			if err != nil {
+				t.Fatal(err)
+			}
+			laid, text := r.Files[0].Path, r.Files[0].Text
+			if c.project != "" {
+				resp, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
+					Preset:  []wire.File{{Path: laid, Data: wire.Bytes{Data: []byte(text)}}},
+					Project: []wire.File{{Path: laid, Data: wire.Bytes{Data: []byte(c.project)}}}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				text = resp.Files[0].Text
+			}
+			dir := t.TempDir()
+			for file, data := range map[string]string{
+				laid:     text,
+				"go.mod": "module example.test/p\n\ngo 1.22\n",
+				"a.go": "// Package p is a fixture.\npackage p\n\n" +
+					"// Six takes six.\nfunc Six(a, b, c, d, e, f int) {}\n\n" +
+					"// Seven takes seven.\nfunc Seven(a, b, c, d, e, f, g int) {}\n",
+			} {
+				if err := os.WriteFile(filepath.Join(dir, file), []byte(data), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cmd := exec.CommandContext(t.Context(), tool, "run", "-c", laid, "--show-stats=false")
+			cmd.Dir = dir
+			cmd.Env = append(os.Environ(), "GOLANGCI_LINT_CACHE="+t.TempDir(), "GOWORK=off")
+			out, err := cmd.CombinedOutput()
+			var exit *exec.ExitError
+			if !errors.As(err, &exit) || exit.ExitCode() != 1 || strings.Count(string(out), "max 6 but got") != 1 ||
+				!strings.Contains(string(out), "max 6 but got 7") {
+				t.Errorf("want Seven found and not Six under %s (%v):\n%s", laid, err, out)
+			}
+		})
 	}
 }

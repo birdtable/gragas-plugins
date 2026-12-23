@@ -15,7 +15,7 @@ import (
 // bundle is the version of the bundle this source builds, plugins/golangci-lint/<bundle>/: the newest folder. A
 // released folder never changes (gate/ledger.sh), so a change to the plugin is the next version's folder, and the
 // tests of the module read that one.
-const bundle = "4.1.0"
+const bundle = "5.0.0"
 
 // TestTheAdapterAndTheManifestAreTheBundlesVersion: the adapter the plugin embeds and the manifest beside the .wasm both
 // say the version of the folder. Risk: a folder whose plugin calls itself another version.
@@ -71,6 +71,11 @@ func TestManifestIsTheSchemasShape(t *testing.T) {
 		if _, ok := schema.Properties[k]; !ok && k != "code_configs" {
 			t.Errorf("manifest.json has the key %s, which the manifest schema does not know", k)
 		}
+	}
+	// gragas keeps no cache of the tool's between runs: a cache filled while the config was named golangci.json answers
+	// with no findings under golangci.yml, so no variable may name one that outlives a step.
+	if _, ok := m["cache_vars"]; ok {
+		t.Errorf("manifest.json has cache_vars: %v", m["cache_vars"])
 	}
 	if m["tool"] != "golangci-lint" || !slices.Equal(toStrings(m["provides"]), []string{"plan", "entries", "findings", "rank", "preset", "merge"}) {
 		t.Errorf("tool or provides: %v %v", m["tool"], m["provides"])

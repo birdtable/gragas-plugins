@@ -1,5 +1,30 @@
 # Changelog of the golangci-lint plugin
 
+## 5.0.0
+
+Since 4.1.0. A major version: the placed file has a new name.
+
+**Fixed**
+
+- A setting that a linter takes only as a whole number, such as `arguments: [6]` of revive's `argument-limit`, now
+  reaches it. Under 3.x and 4.x the placed file was named `golangci.json`, golangci-lint read each number of it as a
+  float, and revive did not start at all.
+
+**Changed**
+
+- The placed file is `.gragas/presets/golangci-lint/golangci.yml`, where it was `golangci.json`. Its text is the same
+  JSON. The rulebook's `settings.json` and your `project.json` keep their names.
+- A file that holds the character U+0085 is refused: golangci-lint would read it as a line break.
+
+**What a project changes by hand**
+
+- Every place that names `golangci.json` itself: a CI line, a hook, an editor's setting. gragas writes its own setting
+  anew.
+- A `golangci.json` that you changed by hand is refused by name on the update, and nothing is planned. Move what you
+  changed into `project.json`, delete the file, and run the update again.
+- If you ran 4.0.0's or 4.1.0's file by hand, run `golangci-lint cache clean` once. Without it the tool can report
+  nothing where there is something: its cache takes the old reading and the new one for the same settings.
+
 ## 4.1.0
 
 Since 4.0.0.
