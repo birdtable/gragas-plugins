@@ -15,8 +15,8 @@ The configs read are `.htmlvalidate.json`, `.js`, `.mjs` and `.cjs`. A config ma
 says `config_loads_code`.
 
 The config is printed from one of the plugin's own, which says `root: true` and extends the project's config, or
-`html-validate:recommended` where there is none; the check names the printed config, which says `root: true` and
-extends nothing. So no `.htmlvalidate.*` of a folder above is read.
+`html-validate:recommended` where there is none. With a project's config the check names the printed config, which says
+`root: true` and extends nothing; with none it names the plugin's own. So no `.htmlvalidate.*` of a folder above is read.
 Nor is one in a folder between that config and a checked file, so a rule it turns off there is still reported.
 
 A file html-validate cannot parse (`parser-error`) ends the run as not run, naming the file.
@@ -50,7 +50,7 @@ html-validate 11.29.0 crashes on a disable comment where the rule is not loaded.
 
 - `--dump-tokens` prints every token. Up to 15 files are listed one a step, and more in 15 groups; where a list passes
   the output cap, the run ends as not run and says so.
-- A flat `html-validate.config.*` file is refused.
+- A flat `html-validate.config.*` file is refused, and so is a config over 1 MiB.
 - A config that imports a file by a relative or absolute path is refused.
 - A fixture is refused where html-validate would read its name as a pattern, or where it is named like a
   `.htmlvalidate.*` config or ignore file. The key `__proto__` is refused anywhere in what `preset` writes.
