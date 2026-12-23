@@ -224,8 +224,8 @@ func (b ban) marked(o object, otherwise string) object {
 // syntaxDefault is ESLint's own message for a selector with none.
 func syntaxDefault(selector string) string { return "Using '" + selector + "' is not allowed." }
 
-// writeBans is the one setting of each rule with bans, and the notes of the bans left out: those switched off, and
-// those on trial beside a ban that is not, since a setting has one level.
+// writeBans is the one setting of each rule with bans, and the notes of the bans left out, those switched off. A
+// ban on trial beside one that is not is refused by its name, since a setting has one level.
 func writeBans(byRule map[string][]ban) (map[string]json.RawMessage, []string, error) {
 	out := map[string]json.RawMessage{}
 	var notes []string
@@ -244,8 +244,9 @@ func writeBans(byRule map[string][]ban) (map[string]json.RawMessage, []string, e
 		level := "error"
 		switch {
 		case len(on) > 0:
-			for _, b := range trial {
-				notes = append(notes, b.key+" is on trial and is not written: "+rule+" has one level, and its other bans are enforced")
+			if len(trial) > 0 {
+				b := trial[0]
+				return nil, nil, plugin.Refusedf(fmt.Sprintf("/entries/%d", b.at), "%s is on trial and cannot be switched on: %s has one level, and its other bans are enforced", b.key, rule)
 			}
 			if on[0].entry.Severity == wire.SeverityWarning {
 				level = "warn"
