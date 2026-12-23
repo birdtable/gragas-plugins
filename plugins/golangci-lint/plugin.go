@@ -118,6 +118,9 @@ func (p *plug) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	if err != nil {
 		return wire.PresetResponse{}, err
 	}
+	if s, err = s.withOptions(req.Entries); err != nil {
+		return wire.PresetResponse{}, err
+	}
 	resp, err := p.Plugin.Preset(each)
 	var we *wire.Error
 	if errors.As(err, &we) {
