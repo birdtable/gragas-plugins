@@ -47,7 +47,7 @@ func breaksLine(text []byte) bool {
 // at another path as a file of its own, and the preset alone as .golangci.yml. The SDK takes a list the project writes
 // whole, so the lists are then joined, or the project's file is refused with what it would take out (lists.go). The
 // project's file may not move where paths are read from, and the merged file may not hold two keys that are one to the
-// tool.
+// tool. Entries the project's values complete are written into the preset first (withEntries).
 func (p *plug) Merge(r wire.MergeRequest) (wire.MergeResponse, error) {
 	for i, f := range r.Project {
 		if f.Path != mergeFile {
@@ -75,6 +75,12 @@ func (p *plug) Merge(r wire.MergeRequest) (wire.MergeResponse, error) {
 			return wire.MergeResponse{}, plugin.Refusedf(where, "the file holds %s", lineBreakWhy)
 		}
 	}
+	if len(r.Entries) > 0 {
+		var err error
+		if base, err = p.withEntries(base, r.ToolVersion, r.Entries); err != nil {
+			return wire.MergeResponse{}, err
+		}
+	}
 	out, err := declarative.Merge(base, over, nil)
 	if err != nil {
 		return wire.MergeResponse{}, plugin.Refusedf(where, "%v", err)
@@ -97,7 +103,7 @@ func (p *plug) Merge(r wire.MergeRequest) (wire.MergeResponse, error) {
 	if movesPaths(theirs, "") {
 		return wire.MergeResponse{}, plugin.Refusedf("/project/0", "%s is %s in the rulebook's file, so a path is read from the project root: the project's file cannot say otherwise", pathModeKey, pathMode)
 	}
-	preset, err := document(r.Preset[at].Data.Raw())
+	preset, err := document(base)
 	if err != nil {
 		return wire.MergeResponse{}, plugin.Refusedf(fmt.Sprintf("/preset/%d", at), "%v", err)
 	}

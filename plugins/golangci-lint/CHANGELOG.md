@@ -9,6 +9,8 @@ the only version the folder holds.
 
 - The placed file is `.golangci.yml` at the project's root, where it was `golangci.yml` below `.gragas/`.
 - The rulebook's `settings.json` is `settings.yml` and the project's `project.json` is `project.yml`, both YAML.
+- A merge takes the entries the project's own values complete, and writes each in the place of the preset's entry of its
+  key. The project's file takes nothing of one out.
 - The preset writes each binding's `options` into `linters.settings`. Before, it left them out without a word. One key
   with two values is refused by name, and so are blocks of one linter that hold different keys.
 - An entry of depguard with no list from the settings or its options is refused by rule and linter, since with none it
