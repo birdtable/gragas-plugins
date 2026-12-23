@@ -137,7 +137,7 @@ func TestTheDefaultLintersAreTheOnesReadFromTheTool(t *testing.T) {
 	if got, want := standardLinters(), []string{"errcheck", "govet", "ineffassign", "staticcheck", "unused"}; !slices.Equal(got, want) {
 		t.Errorf("standard.yaml holds %v, and 2.15.0 runs %v", got, want)
 	}
-	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,10 +158,10 @@ func TestTheDefaultLintersAreTheOnesReadFromTheTool(t *testing.T) {
 	}
 }
 
-func TestSettingsJSONIsOneStrictJSONObject(t *testing.T) {
+func TestSettingsIsOneMappingReadStrictly(t *testing.T) {
 	for name, settings := range map[string]string{
-		"yaml":                    "run:\n  timeout: 5m\n",
-		"a comment":               "{} # no",
+		"two documents":           "run: {}\n---\nissues: {}\n",
+		"an alias":                "run: &r {}\nissues: *r\n",
 		"a list":                  `[]`,
 		"a key twice":             `{"run": {}, "run": {}}`,
 		"two keys as one":         `{"run": {"tests": true, "Tests": false}}`,

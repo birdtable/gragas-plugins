@@ -44,7 +44,7 @@ func TestTheLaidFileReadsTheSameAsJSONAndAsYAML(t *testing.T) {
 	}{
 		// "<<" is YAML's merge key, and JSON's quoted string.
 		{"a merge key", `{"linters": {"<<": {"disable": ["govet"]}}}`, laid},
-		{"not JSON", "run:\n  tests: true\n", refused},
+		{"YAML", "run:\n  tests: true\n", laid},
 		{"a duplicate key", `{"run": {"tests": true, "tests": true}}`, refused},
 		{"two values", `{} {}`, refused},
 		{"a surrogate pair", `{"run": {"build-tags": ["a\ud83d\ude00"]}}`, refused},

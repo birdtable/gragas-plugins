@@ -90,7 +90,7 @@ var oldNames = map[string]string{
 // Preset is the declarative preset, asked with one entry for each rule of an entry, so a linter's comment in the list
 // names every rule that binds it: the SDK's writer joins the rules of one key, and takes only the
 // first rule of an entry. Each of the copies carries its entry's key, value, options, severity and trial, so the list and
-// the settings are what the entry alone writes, and a note of an entry not shipped is one for each of its rules.
+// the settings are what the entry alone writes, and an entry the tool cannot switch on is refused (enable.go).
 // A refusal at a copy points into a request the engine never sent, so its pointer is turned back to the entry the copy
 // was made from.
 func (p *plug) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
@@ -119,6 +119,9 @@ func (p *plug) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 		return wire.PresetResponse{}, err
 	}
 	if s, err = s.withOptions(req.Entries); err != nil {
+		return wire.PresetResponse{}, err
+	}
+	if err := s.refuseUnlisted(req.Entries); err != nil {
 		return wire.PresetResponse{}, err
 	}
 	resp, err := p.Plugin.Preset(each)

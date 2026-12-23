@@ -22,8 +22,11 @@ func (s settings) withOptions(entries []wire.PresetEntry) (settings, error) {
 	if !slices.ContainsFunc(entries, hasOptions) {
 		return s, nil
 	}
-	var doc map[string]any
+	var doc, was map[string]any
 	if err := decodeObject(s.text, &doc); err != nil {
+		return s, s.refusef("%v", err)
+	}
+	if err := decodeObject(s.text, &was); err != nil {
 		return s, s.refusef("%v", err)
 	}
 	linters := objectAt(doc, "linters")
@@ -35,7 +38,7 @@ func (s settings) withOptions(entries []wire.PresetEntry) (settings, error) {
 		at := fmt.Sprintf("/entries/%d/options", i)
 		var opts map[string]any
 		if err := decodeObject(e.Options, &opts); err != nil {
-			return s, plugin.Refusedf(at, "the options of %s are its linters.settings block, an object", e.Key)
+			return s, plugin.Refusedf(at, "the options of %s are not an object, which this plugin writes", e.Key)
 		}
 		have, _ := blocks[e.Key].(map[string]any)
 		if have == nil {
@@ -51,6 +54,10 @@ func (s settings) withOptions(entries []wire.PresetEntry) (settings, error) {
 		if !slices.Contains(s.blocks, e.Key) {
 			s.blocks = append(slices.Clone(s.blocks), e.Key)
 		}
+	}
+	// Options that say what settings.yml says already leave its text, and its order, as they are.
+	if reflect.DeepEqual(was, doc) {
+		return s, nil
 	}
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)

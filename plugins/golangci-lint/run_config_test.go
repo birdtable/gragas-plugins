@@ -9,7 +9,7 @@ import (
 
 // A run gives the config to the tool too, so it is held to the read's refusals and to those of what only a run does:
 // gocritic's ruleguard opens the rule files the config names, and output.formats writes where the config says.
-// manifest.json states config_loads_code false, which rests on these.
+// plugin.json states config_loads_code false, which rests on these.
 func TestARunRefusesAConfigBeforeAnyStep(t *testing.T) {
 	custom := "linters:\n  settings:\n    custom:\n      x:\n        path: x.so\n"
 	for _, c := range []struct{ name, config, want string }{

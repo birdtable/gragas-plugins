@@ -13,7 +13,7 @@ import (
 // and no input, since the project's own lines are its project.yml, merged into it. Risk: an extends flag with no
 // import line, a setting that names a file nothing places, or a mark comment that the merge cannot read.
 func TestGolangciLintAnswers(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

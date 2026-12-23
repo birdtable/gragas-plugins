@@ -50,8 +50,8 @@ func readSettings(inputs []wire.File) (settings, error) {
 		return s, s.refusef("%v", err)
 	}
 	s.text = text
-	// Looked for in the file as written: leaving a block out writes the text anew, which folds such a character away.
-	if breaksLine(s.text) {
+	// Looked for in the file as written too: YAML folds such a character away without a word.
+	if bytes.ContainsAny(inputs[i].Data.Raw(), lineBreaks) || breaksLine(s.text) {
 		return s, s.refusef("the file holds %s", lineBreakWhy)
 	}
 	root, err := document(s.text)

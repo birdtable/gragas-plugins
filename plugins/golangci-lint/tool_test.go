@@ -177,7 +177,13 @@ func lint(t *testing.T, tool, laid, config, source string) (string, int) {
 	}
 	cmd := exec.CommandContext(t.Context(), tool, "run", "-c", laid, "--show-stats=false")
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GOLANGCI_LINT_CACHE="+t.TempDir(), "GOWORK=off")
+	cmd.Env = []string{"GOLANGCI_LINT_CACHE=" + t.TempDir(), "GOWORK=off"}
+	// The tool and go get the variables they need by name, and no more of the environment.
+	for _, name := range []string{"PATH", "HOME", "GOROOT", "GOCACHE", "GOPATH", "SystemRoot", "TEMP", "LocalAppData"} {
+		if v, ok := os.LookupEnv(name); ok {
+			cmd.Env = append(cmd.Env, name+"="+v)
+		}
+	}
 	out, err := cmd.CombinedOutput()
 	var exit *exec.ExitError
 	if err != nil && !errors.As(err, &exit) {

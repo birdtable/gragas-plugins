@@ -1,0 +1,20 @@
+{
+  "ok": {
+    "findings": [
+      {
+        "key": "errcheck",
+        "message": "the module has no such package (golangci-lint placed this at a path that is no file of the project)",
+        "severity": "error"
+      },
+      {
+        "column": 2,
+        "key": "errcheck",
+        "line": 3,
+        "message": "a result is not checked",
+        "path": "clean.go",
+        "severity": "error"
+      }
+    ],
+    "ran": true
+  }
+}

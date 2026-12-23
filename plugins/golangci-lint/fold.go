@@ -1,6 +1,9 @@
 package main
 
 import (
+	"io"
+	"errors"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -32,8 +35,13 @@ type folded map[string]kind
 // key, a tag) or writes a key twice.
 func document(data []byte) (*yaml.Node, error) {
 	var doc yaml.Node
-	if err := yaml.Unmarshal(data, &doc); err != nil {
+	d := yaml.NewDecoder(bytes.NewReader(data))
+	if err := d.Decode(&doc); err != nil && !errors.Is(err, io.EOF) {
 		return nil, fmt.Errorf("%s", firstLine(err.Error()))
+	}
+	// One document and nothing after it: what follows would be left out without a word.
+	if err := d.Decode(&yaml.Node{}); !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("the file holds more than one document")
 	}
 	if doc.Kind != yaml.DocumentNode || len(doc.Content) != 1 {
 		return nil, fmt.Errorf("the file holds no document")
@@ -205,19 +213,68 @@ func valueAt(m *yaml.Node, path []string) *yaml.Node {
 	return nil
 }
 
-// yamlJSON is the YAML document data as compact JSON, held to what document takes. A key written twice is refused.
+// yamlJSON is the YAML document data as compact JSON, held to what document takes, each mapping in the order it is
+// written. A key written twice is refused.
 func yamlJSON(data []byte) ([]byte, error) {
 	root, err := document(data)
 	if err != nil {
 		return nil, err
 	}
+	var b bytes.Buffer
+	if err := writeNode(&b, root); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), nil
+}
+
+// writeNode writes n as JSON. plain has held n to no alias, so each node is written once.
+func writeNode(b *bytes.Buffer, n *yaml.Node) error {
+	switch n.Kind {
+	case yaml.MappingNode:
+		b.WriteByte('{')
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			if k := n.Content[i]; k.Kind != yaml.ScalarNode || k.ShortTag() != "!!str" {
+				return fmt.Errorf("line %d: a key is not a string", k.Line)
+			}
+			if err := writeNode(b, n.Content[i]); err != nil {
+				return err
+			}
+			b.WriteByte(':')
+			if err := writeNode(b, n.Content[i+1]); err != nil {
+				return err
+			}
+		}
+		b.WriteByte('}')
+	case yaml.SequenceNode:
+		b.WriteByte('[')
+		for i, c := range n.Content {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			if err := writeNode(b, c); err != nil {
+				return err
+			}
+		}
+		b.WriteByte(']')
+	default:
+		return writeScalar(b, n)
+	}
+	return nil
+}
+
+func writeScalar(b *bytes.Buffer, n *yaml.Node) error {
 	var v any
-	if err := root.Decode(&v); err != nil {
-		return nil, fmt.Errorf("%s", firstLine(err.Error()))
+	if err := n.Decode(&v); err != nil {
+		return fmt.Errorf("%s", firstLine(err.Error()))
 	}
-	out, err := json.Marshal(v)
-	if err != nil {
-		return nil, fmt.Errorf("%s", firstLine(err.Error()))
+	enc := json.NewEncoder(b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return fmt.Errorf("%s", firstLine(err.Error()))
 	}
-	return out, nil
+	b.Truncate(b.Len() - 1)
+	return nil
 }

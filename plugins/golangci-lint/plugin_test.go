@@ -73,7 +73,7 @@ func TestNoConfigRunsOverTheDefaults(t *testing.T) {
 	if got := strings.Join(run.Argv, " "); got != "linters --json -c {scratch}/golangci.yml" {
 		t.Errorf("argv %q", got)
 	}
-	if len(run.Place) != 1 || run.Place[0].Path != ".golangci.yml" || string(run.Place[0].Data.Data) != "{\"version\": \"2\"}\n" {
+	if len(run.Place) != 1 || run.Place[0].Path != "golangci.yml" || string(run.Place[0].Data.Data) != "{\"version\": \"2\"}\n" {
 		t.Errorf("place %+v", run.Place)
 	}
 }

@@ -85,7 +85,7 @@ func TestMergeAfterAnUpgradeKeepsTheProjectsLines(t *testing.T) {
 func TestAValueThatWeakensTheRulesIsRefused(t *testing.T) {
 	_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
 		Preset:  []wire.File{file(".golangci.yml", mergeInput(t, "preset.json"))},
-		Project: []wire.File{file(".golangci.yml", mergeInput(t, "project-weakens.json"))}})
+		Project: []wire.File{file(".golangci.yml", mergeInput(t, "project-weakens.yml"))}})
 	var we *wire.Error
 	if err == nil || !asWire(err, &we) || we.Path != "/project/0" ||
 		!strings.Contains(we.Message, "turns off gocritic") || !strings.Contains(we.Message, "severity.rules would lose") {
@@ -98,11 +98,11 @@ func TestAProjectWithNoFileMergesToThePreset(t *testing.T) {
 	golden(t, "merge-none.golden", merged(t, mergeInput(t, "preset.json"), nil))
 }
 
-// TestAProjectFileThatIsNotJSONIsRefused: the merge reads JSON only, and a project file of YAML is refused at its place.
-func TestAProjectFileThatIsNotJSONIsRefused(t *testing.T) {
+// TestAProjectFileWithAnAliasIsRefused: the project's file is YAML, and one that reuses a value is refused at its place.
+func TestAProjectFileWithAnAliasIsRefused(t *testing.T) {
 	_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
 		Preset:  []wire.File{file(".golangci.yml", mergeInput(t, "preset.json"))},
-		Project: []wire.File{file(".golangci.yml", []byte("linters:\n  enable: [a]\n"))}})
+		Project: []wire.File{file(".golangci.yml", []byte("run:\n  build-tags: &t [a]\nissues:\n  other: *t\n"))}})
 	var we *wire.Error
 	if err == nil || !asWire(err, &we) || we.Path != "/project/0" {
 		t.Fatalf("want a refusal at /project/0, got %v", err)

@@ -13,7 +13,7 @@
 # the statistics are off, so stdout holds one document.
 format: 3
 tool: golangci-lint
-version: 5.0.0
+version: 6.0.0
 tool_versions: ">=2.15.0 <3.0.0"
 targets: [source]
 extends: false

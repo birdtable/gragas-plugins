@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "settings.yml: linters.enable is decided by the bindings and the plugin, so take it out of the file",
+    "path": "/inputs/0/data"
+  }
+}

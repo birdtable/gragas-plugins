@@ -43,7 +43,8 @@ func listOf(t *testing.T, r wire.PresetResponse) []string {
 // file carrying a comment the merge refuses.
 func TestALinterIsListedOnceWhateverBindsIt(t *testing.T) {
 	r, err := preset(t,
-		wire.PresetEntry{Key: "depguard", Target: "source", Severity: wire.SeverityError, Rules: []string{"tests.doubles.2", "arch.shared.7", "go.style.5", "arch.ports.11"}},
+		wire.PresetEntry{Key: "depguard", Target: "source", Severity: wire.SeverityError, Rules: []string{"tests.doubles.2", "arch.shared.7", "go.style.5", "arch.ports.11"},
+			Options: []byte(`{"rules": {"main": {"deny": [{"pkg": "os/exec", "desc": "no"}]}}}`)},
 		wire.PresetEntry{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1"}},
 		wire.PresetEntry{Key: "depguard", Target: "source", Severity: wire.SeverityError, Rules: []string{"cli.look.1", "arch.ports.24"}},
 	)
@@ -55,17 +56,15 @@ func TestALinterIsListedOnceWhateverBindsIt(t *testing.T) {
 	}
 }
 
-// An entry not shipped is noted once for each of its rules: each rule is told it is not written.
-func TestAnEntryNotShippedIsNotedForEachRule(t *testing.T) {
-	r, err := preset(t,
+// An entry of a target the tool does not cover is refused by name, never left out with a note.
+func TestAnEntryOfAnotherTargetIsRefused(t *testing.T) {
+	_, err := preset(t,
 		wire.PresetEntry{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1"}},
-		wire.PresetEntry{Key: "lychee", Target: "docs", Severity: wire.SeverityError, Rules: []string{"docs.links.2", "docs.links.1"}},
+		wire.PresetEntry{Key: "lychee", Target: "docs", Severity: wire.SeverityError, Rules: []string{"docs.links.1"}},
 	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(r.Notes) != 2 || !strings.HasPrefix(r.Notes[0], "docs.links.1: ") || !strings.HasPrefix(r.Notes[1], "docs.links.2: ") {
-		t.Errorf("notes %q, want one for docs.links.1 and one for docs.links.2", r.Notes)
+	var we *wire.Error
+	if !errors.As(err, &we) || we.Path != "/entries/1/target" || !strings.Contains(we.Message, "docs.links.1") {
+		t.Fatalf("want a refusal at /entries/1/target that names the rule, got %v", err)
 	}
 }
 

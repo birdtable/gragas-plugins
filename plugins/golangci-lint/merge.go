@@ -70,6 +70,10 @@ func (p *plug) Merge(r wire.MergeRequest) (wire.MergeResponse, error) {
 		if over, err = yamlJSON(r.Project[0].Data.Raw()); err != nil {
 			return wire.MergeResponse{}, plugin.Refusedf(where, "%v", err)
 		}
+		// YAML folds such a character away without a word, so it is looked for in the file as written.
+		if bytes.ContainsAny(r.Project[0].Data.Raw(), lineBreaks) {
+			return wire.MergeResponse{}, plugin.Refusedf(where, "the file holds %s", lineBreakWhy)
+		}
 	}
 	out, err := declarative.Merge(base, over, nil)
 	if err != nil {
