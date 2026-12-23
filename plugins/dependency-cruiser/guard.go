@@ -90,8 +90,8 @@ const unsupported = `(?:babelConfig|builtInModules|extraExtensionsToScan)`
 // as no-babelConfig, is not matched.
 var reached = regexp.MustCompile(`(?:^|[^\w-])` + unsupported + `(?:$|[^\w-])`)
 
-// assigned matches such a key given a value inside a text, as a text of YAML does.
-var assigned = regexp.MustCompile(`\b` + unsupported + `["']?\s*:`)
+// assigned matches such a key given a value inside a text, as a text of YAML or TOML does.
+var assigned = regexp.MustCompile(`\b` + unsupported + `["']?\s*[:=]`)
 
 // mayBeSet says whether a text's content may set an unsupported key: it names one as above, or holds a `{`, as a text of
 // JSON does.

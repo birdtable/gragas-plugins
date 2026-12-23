@@ -117,6 +117,7 @@ func TestUnsupportedKeyAlone(t *testing.T) {
 			"in a bracketed path":    "const set = require('set');\nmodule.exports = set({}, \"options['KEY']\", []);\n",
 			"in a slashed path":      "const set = require('set');\nmodule.exports = set({}, '/options/KEY', []);\n",
 			"in a text of YAML":      "const yaml = require('yaml');\nmodule.exports = yaml.parse(`options:\n  KEY: []\n`);\n",
+			"in a text of TOML":      "const toml = require('toml');\nmodule.exports = toml.parse(`[options]\nKEY = []\n`);\n",
 			"after a pattern":        "module.exports = {a: /'/, options: {KEY: {}}};\n",
 			"in a built text":        "module.exports = {a: `${1} KEY`};\n",
 			"after an HTML comment":  "module.exports = {options: {\n<!-- /*\n  KEY: {},\n<!-- */\n}};\n",

@@ -157,7 +157,7 @@ func TestAReportThatSaysExtraExtensionsIsNotRun(t *testing.T) {
 	}
 }
 
-// TestAModuleMarkedAsNodesOwnIsOnTheList:a module or a dependency the report marks as core has a name of Node's, with
+// TestAModuleMarkedAsNodesOwnIsOnTheList: a module or a dependency the report marks as core has a name of Node's, with
 // node: or without it; a name that only node: reaches needs it.
 func TestAModuleMarkedAsNodesOwnIsOnTheList(t *testing.T) {
 	over := func(more string) string {

@@ -268,7 +268,7 @@ func TestToolVersionsAgree(t *testing.T) {
 func TestManifestAnswers(t *testing.T) {
 	m := manifest(t)
 	if m["contract"] != float64(3) || m["kind"] != "tool" || m["name"] != "dependency-cruiser" || m["version"] != bundle {
-		t.Errorf("manifest.json is not dependency-cruiser "+bundle+" of contract 3:%v %v %v %v", m["contract"], m["kind"], m["name"], m["version"])
+		t.Errorf("manifest.json is not dependency-cruiser "+bundle+" of contract 3: %v %v %v %v", m["contract"], m["kind"], m["name"], m["version"])
 	}
 	if needs, _ := m["needs"].([]any); m["pair_trees"] != true || !slices.Contains(needs, any("pair-trees")) {
 		t.Errorf("an example of two modules is a folder: pair_trees %v, needs %v", m["pair_trees"], m["needs"])
