@@ -99,15 +99,16 @@ step gragas plugin upgrade "$plugins" golangci-lint@5.0.0 --apply
 step gragas plugin approve --from-lock --apply
 step gragas preset --apply
 step ls -a presets/golangci-lint
-# The book still declares the version before 2.0.0, and a min_engine older than 0.5.0: v0.5.0 refuses a release
-# over either.
-sed -e '1s/"version":"1\.5\.0"/"version":"2.0.0"/' -e '1s/"min_engine":"0\.4\.0"/"min_engine":"0.5.0"/' \
+# No rule differs from 2.0.0, so a release compared with it is "nothing to release": this one is cut as a first
+# release, which takes the version the book declares. The book declares 1.5.0, and a min_engine older than the
+# 0.5.0 that v0.5.0 releases at.
+sed -e '1s/"version":"1\.5\.0"/"version":"2.1.0"/' -e '1s/"min_engine":"0\.4\.0"/"min_engine":"0.5.0"/' \
 	rulebook/rulebook.jsonl >"$T/rulebook.jsonl" || exit 1
 mv "$T/rulebook.jsonl" rulebook/rulebook.jsonl || exit 1
 git add -A
 git commit -qm "the book with golangci-lint 5.0.0"
 step gragas validate
-step gragas release --releases "$T/releases" --previous "$T/releases/2.0.0" --apply
+step gragas release --releases "$T/releases" --apply
 new=$(ls "$T/releases" | grep -v '^2\.0\.0$' | tail -n 1)
 echo "== NEW RELEASE: ${new:-none}"
 if [ -z "$new" ]; then
