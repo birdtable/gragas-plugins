@@ -52,7 +52,7 @@ fetch() {
 fetch "$w/src" https://github.com/birdtable/gragas "$GRAGAS_PIN"
 # The version given here and GRAGAS_PIN move together: it is the release tagged on the pinned commit.
 env GOTOOLCHAIN="$GO_PIN" GOFLAGS=-mod=readonly GOWORK=off GOPRIVATE=github.com/birdtable CGO_ENABLED=1 go -C "$w/src" build -trimpath -buildvcs=true \
-  -ldflags "-X main.version=v0.3.0 -X main.commit=$GRAGAS_PIN" -o "$w/gragas" ./cmd/gragas
+  -ldflags "-X main.version=v0.5.0 -X main.commit=$GRAGAS_PIN" -o "$w/gragas" ./cmd/gragas
 fetch "$w/book" https://github.com/birdtable/rulebook "$book_sha"
 gragas="$w/gragas"
 git init -q "$w/added"
