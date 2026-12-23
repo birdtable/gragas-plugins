@@ -1,0 +1,1 @@
+{"error":{"code":"refused","message":"no-restricted-imports is bound by its plain key and by no-restricted-imports:lodash: ESLint holds one setting for the rule, so bind each ban under a name","path":"/entries/1/key"}}

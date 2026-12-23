@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -15,6 +16,9 @@ import (
 // unusedDirective is how ESLint's own messages of reportUnusedDisableDirectives open: a disable comment that
 // silences nothing, and an enable comment with no disable before it. ESLint gives them no ruleId.
 var unusedDirective = []string{"Unused eslint-disable directive", "Unused eslint-enable directive"}
+
+// waiverCited is the justification of a disable comment written in the form of manifest.json's waive.
+var waiverCited = regexp.MustCompile(`^gragas waiver \S`)
 
 // Findings is the declarative read of every file's result of a run, each finding on its file, with what ESLint prints
 // that is no rule's finding. An unused directive
@@ -166,6 +170,11 @@ func keyed(req wire.FindingsRequest) (wire.FindingsRequest, string, error) {
 	changed := false
 	for _, f := range files {
 		messages, _ := f["messages"].([]any)
+		if told := silenced(f); len(told) > 0 {
+			messages = append(slices.Clone(messages), told...)
+			f["messages"], changed = messages, true
+		}
+		delete(f, "suppressedMessages")
 		for _, m := range messages {
 			msg, ok := m.(object)
 			if !ok {
@@ -193,4 +202,39 @@ func keyed(req wire.FindingsRequest) (wire.FindingsRequest, string, error) {
 	req.Have = slices.Clone(req.Have)
 	req.Have[at].Stdout = &wire.Bytes{Data: data}
 	return req, "", nil
+}
+
+// silenced is the messages of one result that ESLint suppressed, each saying so after its own words, so that a ban's
+// mark stays where it is read. A waiver cited in a comment is said too and takes nothing away: whether it stands is not
+// seen here.
+func silenced(file map[string]any) []any {
+	suppressed, _ := file["suppressedMessages"].([]any)
+	var out []any
+	for _, m := range suppressed {
+		msg, ok := m.(object)
+		if !ok {
+			continue
+		}
+		msg["message"] = text(msg, "message") + " (silenced by " + silencedBy(msg) + ")"
+		delete(msg, "suppressions")
+		out = append(out, msg)
+	}
+	return out
+}
+
+// silencedBy names what suppressed the message: the suppressions file, or a disable comment with the waiver it cites.
+func silencedBy(msg object) string {
+	all, _ := msg["suppressions"].([]any)
+	by := "a disable comment"
+	for _, s := range all {
+		one, ok := s.(object)
+		switch {
+		case !ok:
+		case text(one, "kind") == "file":
+			return "the suppressions file"
+		case waiverCited.MatchString(text(one, "justification")):
+			by = "a disable comment: " + text(one, "justification")
+		}
+	}
+	return by
 }

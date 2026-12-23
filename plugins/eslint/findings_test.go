@@ -175,3 +175,31 @@ func TestARunEndedByASignalDidNotRun(t *testing.T) {
 		t.Fatalf("got ran %+v, want not run", got.Findings)
 	}
 }
+
+// TestFindingsOfADisableComment: every suppressed message is a finding, one that cites a waiver too, and a ban keeps
+// the key of its mark.
+func TestFindingsOfADisableComment(t *testing.T) {
+	by := func(kind, why string) string {
+		return `"suppressions":[{"kind":"` + kind + `","justification":"` + why + `"}]}`
+	}
+	out := `[{"filePath":"/s/a.js","messages":[],"suppressedMessages":[` +
+		`{"ruleId":"no-debugger","severity":2,"message":"one","line":2,"column":1,` + by("directive", "") + `,` +
+		`{"ruleId":"no-var","severity":2,"message":"two","line":4,"column":3,` + by("directive", "gragas waiver w-1") + `,` +
+		`{"ruleId":"no-alert","severity":1,"message":"three","line":6,"column":1,` + by("file", "") + `,` +
+		`{"ruleId":"no-restricted-syntax","severity":2,"message":"[book/for-in] four","line":8,"column":1,` + by("directive", "") + `]}]`
+	req := lint(out, "a.js")
+	req.Have[0].Exit = new(int)
+	got, err := built(t).Findings(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []wire.Finding{
+		{Key: "no-debugger", Message: "one (silenced by a disable comment)", Path: "a.js", Line: 2, Column: 1, Severity: wire.SeverityError},
+		{Key: "no-var", Message: "two (silenced by a disable comment: gragas waiver w-1)", Path: "a.js", Line: 4, Column: 3, Severity: wire.SeverityError},
+		{Key: "no-alert", Message: "three (silenced by the suppressions file)", Path: "a.js", Line: 6, Column: 1, Severity: wire.SeverityWarning},
+		{Key: "no-restricted-syntax:for-in", Message: "[book/for-in] four (silenced by a disable comment)", Path: "a.js", Line: 8, Column: 1, Severity: wire.SeverityError},
+	}
+	if !got.Ran || !reflect.DeepEqual(got.Findings, want) {
+		t.Fatalf("got ran %v %+v, want %+v", got.Ran, got.Findings, want)
+	}
+}

@@ -1,0 +1,88 @@
+{
+  "tool": "eslint",
+  "version": "10.16.0",
+  "calls": [
+    {
+      "op": "entries",
+      "config": [
+        "eslint.config.js"
+      ],
+      "fixtures": [],
+      "case": 47
+    },
+    {
+      "op": "entries",
+      "config": [
+        "eslint.config.mjs"
+      ],
+      "fixtures": [],
+      "case": 100
+    },
+    {
+      "op": "findings",
+      "config": [
+        "silenced.config.mjs"
+      ],
+      "fixtures": [
+        "silenced.js"
+      ],
+      "case": 51
+    },
+    {
+      "op": "entries",
+      "config": [
+        "scoped.config.mjs"
+      ],
+      "fixtures": [],
+      "case": 53
+    },
+    {
+      "op": "entries",
+      "config": [
+        "entries-3.config.mjs"
+      ],
+      "fixtures": [],
+      "case": 3
+    },
+    {
+      "op": "entries",
+      "config": [
+        "entries-12.config.mjs"
+      ],
+      "fixtures": [],
+      "case": 12
+    },
+    {
+      "op": "entries",
+      "config": [
+        "entries-14.config.mjs"
+      ],
+      "fixtures": [],
+      "case": 14
+    },
+    {
+      "op": "entries",
+      "config": [
+        "entries-38.config.mjs"
+      ],
+      "fixtures": [],
+      "case": 38
+    },
+    {
+      "op": "entries",
+      "config": [
+        "entries-39.config.mjs"
+      ],
+      "fixtures": [],
+      "case": 39
+    },
+    {
+      "op": "entries",
+      "config": [
+        "entries-41.config.mjs"
+      ],
+      "fixtures": [],
+      "case": 41
+    }
+  ]
+}
