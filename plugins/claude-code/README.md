@@ -50,5 +50,6 @@ shows a preview and the path of a file that holds the whole text.
 
 `NotebookEdit` is not matched.
 
-To take it away, run `gragas init --no-agents claude-code`, which removes the files gragas wrote. Take the hook out
-of `.claude/settings.json` yourself: gragas never wrote it, so it stays and goes on answering.
+To take it away, run `gragas init --no-agents claude-code` and then the command it prints. That removes the files
+gragas wrote; one you have changed since is left. Take the hook out of `.claude/settings.json` yourself: gragas never
+wrote it, so it stays and goes on answering.
