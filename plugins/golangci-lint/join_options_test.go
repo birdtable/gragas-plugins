@@ -36,14 +36,26 @@ func TestAnEntrysOptionsAreWritten(t *testing.T) {
 // another's.
 func TestAKeyWithTwoValuesIsRefused(t *testing.T) {
 	for second, want := range map[string]string{
-		`{"rules":{"one":{"deny":[{"pkg":"y"}]}}}`: "linters.settings.depguard.rules.one.deny",
-		`{"Rules":{"two":{}}}`:                     "one key to the tool",
-		`[1]`:                                      "",
+		`{"rules":{"one":{"deny":[{"pkg":"y"}]}}}`:          "linters.settings.depguard.rules.one ",
+		`{"rules":{"one":{"files":["a/**"]}}}`:              "linters.settings.depguard.rules.one ",
+		`{"list-mode":"strict"}`:                            "linters.settings.depguard.list-mode ",
+		`{"rules":{"one":{"deny":[{"pkg":"x"}]},"One":{}}}`: "one key to the tool",
+		`[1]`: "",
 	} {
 		_, err := preset(t, bound("a.b.1", `{"rules":{"one":{"deny":[{"pkg":"x"}]}}}`), bound("c.d.1", second))
 		var we *wire.Error
 		if !errors.As(err, &we) || we.Code != wire.CodeRefused || !strings.Contains(we.Message, want) {
 			t.Errorf("%s: %v, want a refusal that says %q", second, err, want)
 		}
+	}
+}
+
+// TestBlocksWithTheSameKeysJoin: a member of one name written the same twice is one member, and another name stands
+// beside it.
+func TestBlocksWithTheSameKeysJoin(t *testing.T) {
+	one := `{"rules":{"one":{"deny":[{"pkg":"x"}]}}}`
+	both := `{"rules":{"one":{"deny":[{"pkg":"x"}]},"two":{"deny":[{"pkg":"y"}]}}}`
+	if _, err := preset(t, bound("a.b.1", one), bound("c.d.1", both)); err != nil {
+		t.Error(err)
 	}
 }

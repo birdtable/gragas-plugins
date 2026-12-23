@@ -8,7 +8,8 @@ project's file is joined into the placed one by the plugin's merge; a file that 
 refusal says why. A whole number reaches the tool as one, from either file (`tool_test.go` holds both).
 
 A binding's `options` are its linter's `linters.settings` block. The preset joins them to `settings.yml`'s block key by
-key; one key with two values, lists too, is refused by name (`join_options.go`).
+key only when they hold the same keys; under one, a member of the same name is equal whole. Else it is refused by
+name (`join_options.go`).
 
 depguard with no list of its own refuses every import that is not of the standard library. Where neither
 `settings.yml` nor a binding's options give it one under `rules`, the preset refuses its entry by rule and linter

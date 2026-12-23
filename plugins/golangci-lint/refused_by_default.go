@@ -15,7 +15,7 @@ const listed = "depguard"
 // refuseUnlisted refuses the first entry of depguard that is on where the settings hold no list for it.
 func (s settings) refuseUnlisted(entries []wire.PresetEntry) error {
 	for i, e := range entries {
-		if e.Key == listed && e.Severity != "off" && !s.hasList() {
+		if e.Key == listed && !e.Off && !s.hasList() {
 			return plugin.Refusedf(fmt.Sprintf("/entries/%d/key", i), "%s: %s cannot be switched on, since neither %s nor its options give it a list, and with none it refuses every import that is not of the standard library", e.Rules[0], listed, settingsInput)
 		}
 	}

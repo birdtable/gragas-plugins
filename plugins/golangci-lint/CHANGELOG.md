@@ -10,7 +10,7 @@ the only version the folder holds.
 - The placed file is `.golangci.yml` at the project's root, where it was `golangci.yml` below `.gragas/`.
 - The rulebook's `settings.json` is `settings.yml` and the project's `project.json` is `project.yml`, both YAML.
 - The preset writes each binding's `options` into `linters.settings`. Before, it left them out without a word. One key
-  with two values is refused by name.
+  with two values is refused by name, and so are blocks of one linter that hold different keys.
 - An entry of depguard with no list from the settings or its options is refused by rule and linter, since with none it
   refuses every import that is not of the standard library. So is an entry of another target than source, which was
   left out with a note.

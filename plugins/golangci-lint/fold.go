@@ -1,11 +1,11 @@
 package main
 
 import (
-	"io"
-	"errors"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"sort"
 	"strings"
 
