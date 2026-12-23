@@ -1,0 +1,25 @@
+# start only, not for landing: what a project sees when it takes golangci-lint 5.0.0. It runs the branch's code on a
+# hosted runner, so its token reads the repository and nothing else, and it holds no secret.
+name: plugin-try
+
+on:
+  push:
+    branches: ["start/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - name: a project takes golangci-lint 5.0.0
+        run: sh gate/try-golangci.sh
