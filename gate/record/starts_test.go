@@ -175,7 +175,16 @@ func TestTheManifestsOwnInstallIsRun(t *testing.T) {
 
 func TestALevelTheRunnerCannotGiveIsSaidSo(t *testing.T) {
 	_, err := judge([]byte(`{"cells":[{"tool":"t","binding":"a.b.1#1","result":"not run","reason":"sandbox missing"}]}`), "t", "a.b.1")
-	if err == nil || !strings.Contains(err.Error(), "gives no sandbox") {
+	if err == nil || !strings.Contains(err.Error(), "could not set its network block") {
 		t.Errorf("judge = %v, want the runner's own words", err)
+	}
+}
+
+func TestTheSandboxedSampleAloneNamesTheBlock(t *testing.T) {
+	for plugin, s := range samples {
+		got := strings.Contains(settingsText(s, "/usr/bin/git"), "\nsandbox: netblock\n")
+		if want := plugin == "spectral"; got != want {
+			t.Errorf("%s: names the block = %t, want %t", plugin, got, want)
+		}
 	}
 }

@@ -95,7 +95,7 @@ func judge(grid []byte, tool, rule string) ([]cell, error) {
 	}
 	// A level the runner cannot give says nothing of the plugin, and is not to be read as a tool not found.
 	if slices.ContainsFunc(held, func(c cell) bool { return c.Reason == "sandbox missing" }) {
-		return held, errors.New("this runner gives no sandbox, so this job did not ask whether gragas starts the tool")
+		return held, errors.New("gragas could not set its network block on this runner, so this job did not ask whether it starts the tool")
 	}
 	switch {
 	case len(held) == 0:
@@ -420,6 +420,16 @@ func ownInstall(manifest map[string]any) []string {
 	return append(args[1:], "--ignore-scripts", "--no-audit", "--no-fund", "--registry="+registry)
 }
 
+// settingsText is the run's settings before its tool-paths line. gragas's sandboxed level has an adapter only under
+// sandbox: netblock, and its default is none.
+func settingsText(s sample, git string) string {
+	text := fmt.Sprintf("version: 1\nprograms:\n  git: %q\n", git)
+	if s.level == "sandboxed" {
+		text += "sandbox: netblock\n"
+	}
+	return text
+}
+
 // start is one plugin's run. line, when true, names the tool's script outside the book in a tool-paths line.
 func start(root, gragas, plugin string, line bool) (o outcome, _ error) {
 	s, ok := samples[plugin]
@@ -534,7 +544,7 @@ func start(root, gragas, plugin string, line bool) (o outcome, _ error) {
 	if git, err = filepath.EvalSymlinks(git); err != nil {
 		return o, err
 	}
-	settings := fmt.Sprintf("version: 1\nprograms:\n  git: %q\n", git)
+	settings := settingsText(s, git)
 	if line {
 		settings += fmt.Sprintf("tool-paths:\n  %q:\n    %q: %q\n", book, calls.Tool+"@"+calls.Version, script)
 	}
