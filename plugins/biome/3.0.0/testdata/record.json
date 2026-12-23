@@ -1,7 +1,7 @@
 {"tool":"biome","version":"2.6.11","calls":[
-  {"op":"entries","config":["biome.json","shared/base.json"]},
-  {"op":"findings","config":["biome.json","shared/base.json"],"fixtures":["planted.ts"]},
-  {"op":"findings","config":["biome.json","shared/base.json"],"fixtures":["control.ts"]},
+  {"op":"entries","config":["biome.json","base.json"]},
+  {"op":"findings","config":["biome.json","base.json"],"fixtures":["planted.ts"]},
+  {"op":"findings","config":["biome.json","base.json"],"fixtures":["control.ts"]},
   {"op":"findings","config":["left-out/biome.json"],"fixtures":["planted.ts"]},
   {"op":"entries","config":["javascript-off/biome.json"]},
   {"op":"findings","config":["fires/biome.json","fires/no-console.grit"],"fixtures":["fires/a.ts"]},
