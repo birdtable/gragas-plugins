@@ -81,6 +81,7 @@
     ]
   },
   "wiring": {
+    "run_line": "node_modules/.bin/syncpack lint --config .gragas/presets/syncpack/syncpackrc.json",
     "install": [
       "npm",
       "install",

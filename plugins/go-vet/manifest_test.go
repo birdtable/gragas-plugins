@@ -24,12 +24,12 @@ func manifest(t *testing.T) map[string]any {
 	return m
 }
 
-// TestInstallAnswer holds the install line the manifest prints: `go get -tool` of the module at the pin's version, and
-// no other word. Risk: an install that names a version the pin does not, or that runs `go install` (a binary outside
+// TestInstallAnswer holds the install line the manifest prints: `go get -tool` of the module at the pin's version,
+// into tools/go.mod, and no other word. Risk: an install that names a version the pin does not, or that runs `go install` (a binary outside
 // the project's tools/go.mod, which the plan reads).
 func TestInstallAnswer(t *testing.T) {
 	wiring, _ := manifest(t)["wiring"].(map[string]any)
-	want := []any{"go", "get", "-tool", "{source}@v{version}"}
+	want := []any{"go", "get", "-modfile=tools/go.mod", "-tool", "{source}@v{version}"}
 	if !reflect.DeepEqual(wiring["install"], want) {
 		t.Fatalf("plugin.json install is %v, want %v", wiring["install"], want)
 	}

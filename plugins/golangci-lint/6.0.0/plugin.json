@@ -54,6 +54,7 @@
     ]
   },
   "wiring": {
+    "run_line": "golangci-lint run --config .gragas/presets/golangci-lint/.golangci.yml",
     "install": [
       "go",
       "install",

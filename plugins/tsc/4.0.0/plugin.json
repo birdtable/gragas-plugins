@@ -15,6 +15,7 @@
   "code_configs": [],
   "preset": {"path": "tsconfig.json", "inputs": [], "mark": true},
   "wiring": {
+    "run_line": "node_modules/.bin/tsc --noEmit",
     "import": {"at": "/extends", "form": "string", "target": "{build}/presets/tsc/tsconfig.json"},
     "install": ["npm", "install", "--save-dev", "--save-exact", "typescript@6.0.3"]
   },

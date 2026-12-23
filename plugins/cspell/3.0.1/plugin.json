@@ -17,6 +17,7 @@
   "place": ["shared.cspell.jsonc"],
   "setting": {"file": "shared.cspell.jsonc", "argv": ["--config", "{file}"]},
   "wiring": {
+    "run_line": "node_modules/.bin/cspell lint --no-progress --config .gragas/presets/cspell/shared.cspell.jsonc .",
     "install": [
       "npm",
       "install",

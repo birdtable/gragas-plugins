@@ -20,6 +20,7 @@
   "extends": false,
   "warning": true,
   "wiring": {
+    "run_line": "actionlint",
     "install": [
       "go",
       "install",
