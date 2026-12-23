@@ -47,6 +47,7 @@ const under = (value, at) => {
   for (const [i, one] of list.entries()) {
     const here = Array.isArray(value) ? at + "." + i : at;
     if (typeof one === "string") named = true;
+    else if (Array.isArray(one)) found.push(here);
     else if (one && typeof one === "object") {
       if ("overrides" in one) found.push(here + ".overrides");
       if ("extends" in one) under(one.extends, here + ".extends");

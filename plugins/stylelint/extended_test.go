@@ -126,6 +126,15 @@ func TestExtendedUnread(t *testing.T) {
 	}
 }
 
+// TestWrapperNamesInnerList: a JavaScript config is walked by the wrapper alone, and a list inside a list under
+// `extends` is one it cannot read. A recorded call shows the wrapper naming it in a run.
+func TestWrapperNamesInnerList(t *testing.T) {
+	text := string(printing("stylelint.config.mjs").Place[1].Data.Data)
+	if !strings.Contains(text, "if (Array.isArray(one)) found.push(here);") {
+		t.Errorf("the wrapper passes over a list inside a list:\n%s", text)
+	}
+}
+
 // TestWordExtends: a JavaScript config whose text says `extends` is printed for each file, with or without the mark.
 func TestWordExtends(t *testing.T) {
 	config := conf("stylelint.config.mjs", "export default { extends: \"shared\" };\n")
