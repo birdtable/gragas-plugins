@@ -4,4 +4,4 @@
 
 Update from 3.0.0.
 
-- 3.0.0 can't start html-validate: its manifest names the script wrongly.
+- 3.0.1 names html-validate's script rightly in its manifest. gragas doesn't read that name to start the tool.

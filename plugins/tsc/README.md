@@ -61,3 +61,26 @@ compiler option is its value alone. `tsc --showConfig` never prints `all`, `init
 back, so an entry for one of these five is written and never shown.
 
 The preset is one file, `tsconfig.json`.
+
+## Setting TypeScript up for gragas
+
+gragas starts no program below the project, so a program in the project's own `node_modules` is refused, also when a
+`tool-paths` line names it. Install TypeScript in a folder of its own outside every project, at a version in the plugin's
+range (`>=6.0.3 <7.0.0`):
+
+```sh
+npm install --prefix /home/me/tools/tsc typescript@6.0.3
+```
+
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+
+```yaml
+version: 1
+tool-paths:
+  "/home/me/src/shop":
+    "tsc@6.0.3": "/home/me/tools/tsc/node_modules/.bin/tsc"
+```
+
+To name it for every project, write the `tsc@6.0.3` line in the tools file instead.
+Set `sandbox: netblock` in the same file: gragas reads this plugin's config only behind that block.
+gragas's `docs/settings.md`, "A node tool", says more.

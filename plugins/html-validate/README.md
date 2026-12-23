@@ -2,7 +2,7 @@
 
 The plugin for [html-validate](https://html-validate.org) 11, from 11.29.0.
 
-3.0.0 can't start html-validate: update to 3.0.1.
+3.0.1 names html-validate's script rightly in its manifest. gragas doesn't read that name to start the tool.
 
 - `entries` reads `html-validate --print-config` for one `.html` probe file. A rule's key is its id, as a report's
   `messages[].ruleId` carries it (`no-inline-style`).
@@ -56,3 +56,26 @@ html-validate 11.29.0 crashes on a disable comment where the rule is not loaded.
   `.htmlvalidate.*` config or ignore file. The key `__proto__` is refused anywhere in what `preset` writes.
 - Each file is handed over as an absolute path pattern, so where the scratch folder's own path holds a glob character
   every run ends as not run, with "No files matching patterns".
+
+## Setting html-validate up for gragas
+
+gragas starts no program below the project, so a program in the project's own `node_modules` is refused, also when a
+`tool-paths` line names it. Install html-validate in a folder of its own outside every project, at a version in the plugin's
+range (`>=11.29.0 <12.0.0`):
+
+```sh
+npm install --prefix /home/me/tools/html-validate html-validate@11.29.0
+```
+
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+
+```yaml
+version: 1
+tool-paths:
+  "/home/me/src/shop":
+    "html-validate@11.29.0": "/home/me/tools/html-validate/node_modules/.bin/html-validate"
+```
+
+To name it for every project, write the `html-validate@11.29.0` line in the tools file instead.
+Set `sandbox: netblock` in the same file: gragas reads this plugin's config only behind that block.
+gragas's `docs/settings.md`, "A node tool", says more.

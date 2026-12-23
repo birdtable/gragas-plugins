@@ -31,3 +31,26 @@ report does not count every fixture as read, or calls one skipped, did not run: 
 first, so a run places `gragas-reporter.mjs` and names that: it takes the package from the running cspell's own install,
 never from the folder that is checked. The recording is the config round of cspell 10.4.0 over no file, in
 the layout `gragas plugin record` writes.
+
+## Setting cspell up for gragas
+
+gragas starts no program below the project, so a program in the project's own `node_modules` is refused, also when a
+`tool-paths` line names it. Install cspell in a folder of its own outside every project, at a version in the plugin's
+range (`>=10.4.0 <11.0.0`):
+
+```sh
+npm install --prefix /home/me/tools/cspell cspell@10.4.0
+```
+
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+
+```yaml
+version: 1
+tool-paths:
+  "/home/me/src/shop":
+    "cspell@10.4.0": "/home/me/tools/cspell/node_modules/.bin/cspell"
+```
+
+To name it for every project, write the `cspell@10.4.0` line in the tools file instead.
+Set `sandbox: netblock` in the same file: gragas reads this plugin's config only behind that block.
+gragas's `docs/settings.md`, "A node tool", says more.

@@ -29,3 +29,26 @@ A run places `run.gragas.markdownlint-cli2.jsonc`, which turns on the JSON forma
 literal file with `--no-globs`. A finding is keyed by the first of its `ruleNames`, the MD number. So a project
 installs `markdownlint-cli2-formatter-json` beside the tool. A run that does not print that it linted as many files as it was given did not run. The recording is the config round of
 markdownlint-cli2 0.24.0 over no file, in the layout `gragas plugin record` writes.
+
+## Setting markdownlint-cli2 up for gragas
+
+gragas starts no program below the project, so a program in the project's own `node_modules` is refused, also when a
+`tool-paths` line names it. Install markdownlint-cli2 in a folder of its own outside every project, at a version in the plugin's
+range (`>=0.24.0 <0.24.1`):
+
+```sh
+npm install --prefix /home/me/tools/markdownlint-cli2 markdownlint-cli2@0.24.0 markdownlint-cli2-formatter-json@0.0.10
+```
+
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+
+```yaml
+version: 1
+tool-paths:
+  "/home/me/src/shop":
+    "markdownlint-cli2@0.24.0": "/home/me/tools/markdownlint-cli2/node_modules/.bin/markdownlint-cli2"
+```
+
+To name it for every project, write the `markdownlint-cli2@0.24.0` line in the tools file instead.
+Set `sandbox: netblock` in the same file: gragas reads this plugin's config only behind that block.
+gragas's `docs/settings.md`, "A node tool", says more.

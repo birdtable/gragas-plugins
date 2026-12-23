@@ -37,3 +37,26 @@ string too, is a finding at that line.
 Prettier names a file that differs and counts them. It names no clean file: a clean answer rests on the list above,
 which closes each way a file could be passed over. An error, a count that does not fit or a missing file means the
 check did not run.
+
+## Setting Prettier up for gragas
+
+gragas starts no program below the project, so a program in the project's own `node_modules` is refused, also when a
+`tool-paths` line names it. Install Prettier in a folder of its own outside every project, at a version in the plugin's
+range (`>=3.9.10 <3.10.0`):
+
+```sh
+npm install --prefix /home/me/tools/prettier prettier@3.9.10
+```
+
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+
+```yaml
+version: 1
+tool-paths:
+  "/home/me/src/shop":
+    "prettier@3.9.10": "/home/me/tools/prettier/node_modules/.bin/prettier"
+```
+
+To name it for every project, write the `prettier@3.9.10` line in the tools file instead.
+Set `sandbox: netblock` in the same file: gragas reads this plugin's config only behind that block.
+gragas's `docs/settings.md`, "A node tool", says more.
