@@ -28,5 +28,6 @@
   "preset": {"path": "shared.vale.ini", "inputs": [], "mark": true},
   "place": ["shared.vale.ini"],
   "setting": {"file": "shared.vale.ini", "argv": ["--config", "{file}"]},
+  "config": {"files": [".vale", "_vale", "vale.ini", ".vale.ini", "_vale.ini"]},
   "wasm": "sha256:8a89fc024b3a7e28323021401bb65e163dbd11e99987727d215eabf7fa8bacf4"
 }
