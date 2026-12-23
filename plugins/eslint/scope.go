@@ -16,7 +16,9 @@ import (
 const (
 	// notFor is the member a rule's options carry those folders under. No option of a rule has a dot in its name.
 	notFor = "scope.notFor"
-	// notLookedAtKey is the entry a read holds where a pattern names a folder behind a wildcard. No preset writes it.
+	// keptOptions is the member that holds them where they are no object: a text or a list.
+	keptOptions = "scope.options"
+	// notLookedAtKey is the entry a read holds where the config names what no probe answers. No preset writes it.
 	notLookedAtKey = "scope.notLookedAt"
 	// stepsInARound and rounds are what a plan holds.
 	stepsInARound = 16
@@ -33,6 +35,17 @@ var (
 	quoted = regexp.MustCompile(`"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|` + "`([^`\\\\$]*)`")
 	// folderName is a folder a probe is placed in.
 	folderName = regexp.MustCompile(`^[A-Za-z0-9_.@ /-]+/$`)
+	// followedForm is a pattern a probe answers: plain folders, then nothing, a folder, ** or *, or * with an extension,
+	// whose lists are in the groups.
+	followedForm = regexp.MustCompile(`^(?:[A-Za-z0-9_.@ -]+/)*(?:\.?[A-Za-z0-9_@ -]+|(?:\*\*/)?(?:\*\*|\*|\*\.(?:js|ts|\{([a-z,]+)\}|@\(([a-z|]+)\))))?$`)
+	// storyPattern and mainPattern are what storybook's probes answer, where a config names storybook.
+	storyPattern = regexp.MustCompile(`^(?:[A-Za-z0-9_.@ -]+/)*(?:\*\*/)?\*\.stor(?:y|ies)\.(?:js|ts|\{[a-z,]+\}|@\([a-z|]+\))$`)
+	mainPattern  = regexp.MustCompile(`^\.storybook/main\.(?:js|@\([a-z|]+\))$`)
+	// noise is what a list of written patterns holds beside its brackets and commas.
+	noise = regexp.MustCompile(`//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|` + "`[^`\\\\$]*`")
+	// shorthand is files or ignores given by a variable of that name, and basePath is the key, written or given so.
+	shorthand = regexp.MustCompile(`[{,]\s*(files|ignores)\s*[,}]`)
+	basePath  = regexp.MustCompile(`\bbasePath["']?\s*[:,}]`)
 )
 
 // listed is the text of the value that opens text: a list up to its closing bracket, or one quoted text.
@@ -103,26 +116,95 @@ func patterns(config []wire.Config) []string {
 	return out
 }
 
-// notFollowed says whether a pattern names a folder behind a wildcard, which no probe is placed in: of the parts from
-// the first with a glob sign to the one before the last, one that is not * or **. A leading **/ is passed over, and a
-// folder of made files is no matter.
-func notFollowed(pattern string) bool {
+// followed says whether a read looks at all a pattern names: its folders are written plainly, and what follows them
+// matches a probe of its kind. Every other form is named, so one nobody thought of is named by itself. A leading **/ is
+// passed over, and where a pattern only ignores, a folder of made files is no matter.
+func followed(pattern string, ignored bool) bool {
 	p := strings.TrimPrefix(strings.TrimPrefix(strings.TrimPrefix(pattern, "!"), "./"), "/")
 	for strings.HasPrefix(p, "**/") {
 		p = p[3:]
 	}
-	parts := strings.Split(strings.TrimSuffix(p, "/"), "/")
-	first := slices.IndexFunc(parts, func(s string) bool { return strings.ContainsAny(s, "*?[{(!") })
-	if first < 0 || slices.ContainsFunc(parts, func(s string) bool { return slices.Contains(madeFolders, s) }) {
+	if ignored && slices.ContainsFunc(strings.Split(p, "/"), func(s string) bool { return slices.Contains(madeFolders, s) }) {
+		return true
+	}
+	if strings.Contains("/"+p, "/../") || strings.Contains("/"+p, "/./") {
 		return false
 	}
-	// What is last is a file's pattern, or **.
-	return slices.ContainsFunc(parts[first:max(first, len(parts)-1)], func(s string) bool { return s != "*" && s != "**" })
+	m := followedForm.FindStringSubmatch(p)
+	if m == nil {
+		return false
+	}
+	// A list of extensions holds one a probe has.
+	list := m[1] + m[2]
+	return list == "" || slices.ContainsFunc(strings.FieldsFunc(list, func(r rune) bool { return r == ',' || r == '|' }),
+		func(s string) bool { return s == "js" || s == "ts" })
+}
+
+// underFiles is the patterns a files key names.
+func underFiles(config []wire.Config) map[string]bool {
+	out := map[string]bool{}
+	for _, f := range config {
+		if f.Data == nil {
+			continue
+		}
+		text := f.Data.Text()
+		for _, at := range scopeAt.FindAllStringIndex(text, -1) {
+			if !strings.HasPrefix(text[at[0]:], "files") {
+				continue
+			}
+			for _, m := range quoted.FindAllStringSubmatch(listed(text[at[1]:]), -1) {
+				out[m[1]+m[2]+m[3]] = true
+			}
+		}
+	}
+	return out
+}
+
+// unseen is what the config names a folder or a file by that no probe answers: a pattern that is not followed, files or
+// ignores that are built or imported, and a basePath, which moves the folder both are read from.
+func unseen(config []wire.Config) []string {
+	stories := len(rootProbes(config)) > len(probes)
+	passes := presetPasses(config, stories)
+	files := underFiles(config)
+	out := slices.DeleteFunc(patterns(config), func(p string) bool {
+		if ofPreset(p, stories) {
+			return passes[p]
+		}
+		return followed(p, !files[p])
+	})
+	for _, f := range config {
+		if f.Data == nil {
+			continue
+		}
+		text := f.Data.Text()
+		if basePath.MatchString(text) {
+			out = append(out, "basePath")
+		}
+		for _, at := range scopeAt.FindAllStringIndex(text, -1) {
+			name := "ignores"
+			if strings.HasPrefix(text[at[0]:], "files") {
+				name = "files"
+			}
+			value := text[at[1]:]
+			list := listed(value)
+			if list != "" && strings.Trim(noise.ReplaceAllString(list, ""), "[], \t\r\n") == "" {
+				continue
+			}
+			if !strings.HasPrefix(value, "[") || list == "" {
+				list = value[:len(value)-len(strings.TrimLeftFunc(value, func(r rune) bool { return !strings.ContainsRune(",})\n", r) }))]
+			}
+			out = append(out, name+": "+strings.TrimSpace(list))
+		}
+		for _, m := range shorthand.FindAllStringSubmatch(text, -1) {
+			out = append(out, m[1]+": "+m[1])
+		}
+	}
+	return out
 }
 
 // withNotLookedAt adds the entry that names the patterns the read does not follow, where the config has one.
 func withNotLookedAt(config []wire.Config, resp wire.EntriesResponse) (wire.EntriesResponse, error) {
-	named := slices.DeleteFunc(patterns(config), func(p string) bool { return !notFollowed(p) })
+	named := unseen(config)
 	if len(named) == 0 {
 		return resp, nil
 	}
@@ -239,10 +321,12 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, resp wire.Entries
 		}
 		slices.Sort(lost[entry.Key])
 		options := map[string]json.RawMessage{}
-		if len(entry.Options) > 0 {
+		if o := strings.TrimSpace(string(entry.Options)); strings.HasPrefix(o, "{") {
 			if err := json.Unmarshal(entry.Options, &options); err != nil {
 				return resp, plugin.Unreadablef("/have", "the options of %s are not an object: %v", entry.Key, err)
 			}
+		} else if o != "" && o != "null" {
+			options[keptOptions] = json.RawMessage(entry.Options)
 		}
 		said, err := marshal(lost[entry.Key])
 		if err != nil {

@@ -1,4 +1,5 @@
 export default [
-  { files: ["**/*.js"], rules: { "no-debugger": "error", "no-var": "error" } },
-  { files: ["scripts/**"], rules: { "no-var": "off" } },
+  { files: ["**/*.js"], rules: { eqeqeq: ["error", "always"], "no-debugger": "error", "no-var": "error" } },
+  { files: ["scripts/**"], rules: { eqeqeq: "off", "no-var": "off" } },
+  { files: ["packages/*/**"], rules: { "no-debugger": "off" } },
 ];

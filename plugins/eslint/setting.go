@@ -46,7 +46,11 @@ func refuseNoPlace(entries []wire.PresetEntry) error {
 			return err
 		}
 		var options map[string]json.RawMessage
-		if json.Unmarshal(e.Options, &options) == nil && options[notFor] != nil {
+		said := json.Unmarshal(e.Options, &options) == nil
+		if said && options[keptOptions] != nil {
+			return plugin.Refusedf(fmt.Sprintf("/entries/%d/options", i), "%s has %s among its options: the config read writes it, and it is no option of the rule", e.Key, keptOptions)
+		}
+		if said && options[notFor] != nil {
 			return plugin.Refusedf(fmt.Sprintf("/entries/%d/options", i), "%s has %s among its options: it says where the config read has the rule not on, and is no option of the rule", e.Key, notFor)
 		}
 		_, _, list := listOf(e)

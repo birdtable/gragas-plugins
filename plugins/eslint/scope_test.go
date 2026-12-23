@@ -95,7 +95,7 @@ func TestTheReadTellsWhereARuleIsNotOn(t *testing.T) {
 
 // TestThePresetRefusesAScope: the folders a read tells are the config's, and no option of the rule.
 func TestThePresetRefusesAScope(t *testing.T) {
-	err := refuseNoPlace([]wire.PresetEntry{{Key: "no-var", Severity: wire.SeverityError, Options: wire.Value(`{"scope.notFor":["tests/"]}`)}})
+	err := refuseNoPlace([]wire.PresetEntry{{Key: "no-var", Rules: []string{"r"}, Target: "source", Severity: wire.SeverityError, Options: wire.Value(`{"scope.notFor":["tests/"]}`)}})
 	if err == nil || !strings.Contains(err.Error(), notFor) {
 		t.Fatalf("got %v, want a refusal naming %s", err, notFor)
 	}
@@ -144,5 +144,114 @@ func TestTheReadNamesAPatternItDoesNotFollow(t *testing.T) {
 	want := `{"key":"` + notLookedAtKey + `","on":true,"severity":"error","options":{"patterns":["src/**/legacy/**","{a,b}/**"]}}`
 	if !strings.Contains(out, want) {
 		t.Errorf("want %s: %s", want, out)
+	}
+}
+
+// TestThePresetRefusesTheUnlookedEntry: the entry names patterns of one config, so no preset writes it and no book can
+// hold it.
+func TestThePresetRefusesTheUnlookedEntry(t *testing.T) {
+	err := refuseNoPlace([]wire.PresetEntry{{Key: notLookedAtKey, Severity: wire.SeverityError}})
+	if err == nil || !strings.Contains(err.Error(), notLookedAtKey) {
+		t.Fatalf("got %v, want a refusal naming %s", err, notLookedAtKey)
+	}
+}
+
+// TestTheReadNamesWhatItPutsNoProbeIn: what leaves a folder without a probe is named, so a read is not clean over it.
+func TestTheReadNamesWhatItPutsNoProbeIn(t *testing.T) {
+	p := `{"rules":{"no-var":[2]}}`
+	for _, c := range []struct{ name, config, want string }{
+		{"a folder that is any one", `[{files: ["packages/*/**"]}]`, `["packages/*/**"]`},
+		{"any folder of the root", `[{files: ["*/**"]}]`, `["*/**"]`},
+		{"files under any one folder", `[{files: ["packages/*/*.js"]}]`, `["packages/*/*.js"]`},
+		{"folders alone", `[{ignores: ["packages/*/"]}]`, `["packages/*/"]`},
+		{"a letter no probe takes", `[{files: ["src/größe/**"]}]`, `["src/größe/**"]`},
+		{"a plus", `[{files: ["packages/c++/**"]}]`, `["packages/c++/**"]`},
+		{"a dollar", `[{files: ["apps/$shop/**"]}]`, `["apps/$shop/**"]`},
+		{"an escape", `[{files: ["src/a\u0062/**"]}]`, `["src/a\\u0062/**"]`},
+		{"a base path", `[{basePath: "web", files: ["**/*.js"]}]`, `["basePath"]`},
+		{"a name", `[{files: legacy}]`, `["files: legacy"]`},
+		{"a spread", `[{ignores: [...tests]}]`, `["ignores: [...tests]"]`},
+		{"a made folder behind a wildcard, under files", `[{files: ["packages/*/build/**"]}]`, `["packages/*/build/**"]`},
+		{"the same, ignored", `[{ignores: ["packages/*/build/**"]}]`, ""},
+		{"a built list of ignores", `[globalIgnores(skipped)]`, `["ignores: skipped"]`},
+		{"a shorthand", `[{files, rules: {}}]`, `["files: files"]`},
+		{"nothing", "[{files: [\n// the tests\n[\"test/**\", \"**/*.ts\"], /* more */ `lib/**`]}, {ignores: \"dist/**\"}]", ""},
+	} {
+		config := "export default " + c.config
+		n := len(probed([]wire.Config{{Data: &wire.Bytes{Data: []byte(config)}}}))
+		out := readOf(t, config, slices.Repeat([]string{p}, n)...)
+		want := `{"key":"` + notLookedAtKey + `","on":true,"severity":"error","options":{"patterns":` + c.want + `}}`
+		if c.want == "" && strings.Contains(out, notLookedAtKey) {
+			t.Errorf("%s: named: %s", c.name, out)
+		} else if c.want != "" && !strings.Contains(out, want) {
+			t.Errorf("%s: want %s: %s", c.name, want, out)
+		}
+	}
+}
+
+// TestTheReadKeepsAnOptionThatIsNoObject: a rule a folder has off keeps a text or a list for its option beside the folders.
+func TestTheReadKeepsAnOptionThatIsNoObject(t *testing.T) {
+	config := `export default [{files: ["src/**"]}]`
+	for _, c := range []struct{ name, root, folder, want string }{
+		{"a text", `{"rules":{"eqeqeq":[2,"always"]}}`, `{"rules":{"eqeqeq":[0]}}`, `"scope.notFor":["src/"],"scope.options":"always"`},
+		{"an ignored folder", `{"rules":{"eqeqeq":[2,"always"]}}`, "undefined", `"scope.notFor":["src/"],"scope.options":"always"`},
+		{"a list", `{"rules":{"eqeqeq":[2,["a","b"]]}}`, `{"rules":{"eqeqeq":[0]}}`, `"scope.notFor":["src/"],"scope.options":["a","b"]`},
+	} {
+		out := readOf(t, config, c.root, c.root, c.folder, c.folder)
+		if !strings.Contains(out, c.want) {
+			t.Errorf("%s: want %s: %s", c.name, c.want, out)
+		}
+	}
+	err := refuseNoPlace([]wire.PresetEntry{{Key: "eqeqeq", Severity: wire.SeverityError, Options: wire.Value(`{"scope.options":"always"}`)}})
+	if err == nil || !strings.Contains(err.Error(), keptOptions) {
+		t.Errorf("got %v, want a refusal naming %s", err, keptOptions)
+	}
+}
+
+// TestTheReadNamesWhatAProjectWritesUnderThePresetsPatterns: the preset's own objects raise no entry, and a rule a
+// project switches off or weakens under the same pattern is named.
+func TestTheReadNamesWhatAProjectWritesUnderThePresetsPatterns(t *testing.T) {
+	p, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	preset, err := p.Preset(wire.PresetRequest{ToolVersion: "10.16.0", Entries: []wire.PresetEntry{
+		{Key: "no-var", Rules: []string{"r"}, Target: "source", Severity: wire.SeverityError},
+		{Key: "storybook/await-interactions", Rules: []string{"r"}, Target: "source", Severity: wire.SeverityWarning},
+		{Key: "storybook/no-uninstalled-addons", Rules: []string{"r"}, Target: "source", Severity: wire.SeverityError},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := preset.Files[0].Text
+	const jsx, story = `"**/*.{jsx,tsx}"`, `"**/*.story.@(ts|tsx|js|jsx|mjs|cjs)"`
+	const stories = `"**/*.stories.@(ts|tsx|js|jsx|mjs|cjs)"`
+	for _, c := range []struct{ name, added, want string }{
+		{"the preset as it is", "", ""},
+		{"a rule on under jsx", `{files: [` + jsx + `], rules: {"no-var": ["error"], eqeqeq: 2}}`, ""},
+		{"a rule off under jsx", `{files: [` + jsx + `], rules: {"no-var": "off"}}`, jsx},
+		{"a rule weaker under jsx", `{files: [` + jsx + `], rules: {"no-var": [1]}}`, jsx},
+		{"jsx ignored", `{ignores: [` + jsx + `]}`, jsx},
+		{"rules by name under jsx", `{files: [` + jsx + `], rules: relaxed}`, jsx},
+		{"rules by shorthand under jsx", `{files: [` + jsx + `], rules}`, jsx},
+		{"rules spread under jsx", `{files: [` + jsx + `], rules: {...relaxed}}`, jsx},
+		{"an object spread under jsx", `{files: [` + jsx + `], ...relaxed}`, jsx},
+		{"a rule off under story", `{files: [` + story + `], rules: {"no-var": "off"}}`, story},
+		{"a storybook rule off under story alone", `{files: [` + story + `], rules: {"storybook/await-interactions": "off"}}`, story},
+		{"a rule off under stories", `{files: [` + stories + `], rules: {"no-var": "off"}}`, stories},
+	} {
+		config := strings.Replace(own, "\n];\n", ",\n  "+c.added+"\n];\n", 1)
+		if c.added == "" {
+			config = own
+		}
+		n := len(probed([]wire.Config{{Data: &wire.Bytes{Data: []byte(config)}}}))
+		out := readOf(t, config, slices.Repeat([]string{`{"rules":{"no-var":[2]}}`}, n)...)
+		var want string
+		if c.want != "" {
+			want = `{"key":"` + notLookedAtKey + `","on":true,"severity":"error","options":{"patterns":[` + c.want + `]}}`
+		}
+		if want == "" && strings.Contains(out, notLookedAtKey) || !strings.Contains(out, want) {
+			t.Errorf("%s: want %q: %s", c.name, want, out)
+		}
 	}
 }

@@ -147,14 +147,20 @@ storybook takes them from the prints of such files, and then takes 21 folders at
 ## Folders with other rules
 
 A config read prints the config of a JavaScript and a TypeScript file at the root, and of one in each folder that
-`files`, `ignores` and `globalIgnores` name: the text of a pattern before its first glob sign, a leading `**/` passed
-over. A rule that is on at the root and not on in such a folder has the folder under `scope.notFor` in its options. A
+`files`, `ignores` and `globalIgnores` name plainly: the text of a pattern before its first glob sign, a leading `**/`
+passed over. A rule that is on at the root and not on in such a folder has the folder under `scope.notFor` in its options. A
 folder of made files that the config ignores as a whole is left out: `node_modules`, `dist`, `build`, `out`, `coverage`,
 `.next`, `.nuxt`, `.output`, `.svelte-kit`, `.turbo`, `.cache`, `.vercel`, `storybook-static`.
 
 A read takes 23 folders at most and refuses a config that names more. A rule that a folder holds at a weaker severity
-than the root has the folder under `scope.notFor` too. A pattern that names a folder behind a wildcard, as
-`src/**/legacy/**` does, is named in the read under the entry `scope.notLookedAt`.
+than the root has the folder under `scope.notFor` too, and options that are a text or a list are kept there under
+`scope.options`. A folder read compares whether a rule is on and its severity, not its options.
+
+Each folder that is named plainly is read, and the rest is listed in the read under the entry `scope.notLookedAt`: a
+pattern with a wildcard or another sign among its folders, one that names files other than by `js` or `ts`,
+`files` or `ignores` that are built or imported, and `basePath`. `gragas check` reports no finding for that entry;
+the project's tools listing shows it. What an imported
+config holds for its own folders and files is not seen and not named.
 
 ## Disable comments
 
@@ -229,4 +235,5 @@ The ESLint plugin wraps the SDK's plan: the config round runs `--print-config` o
 print; of any other rule that both prints hold, the weaker is read, and at one
 severity the JavaScript print's options are given: the TypeScript file's are not seen. A rule that one print alone holds
 is read from that print and not counted as off in the other, so a plain rule set for `**/*.ts` only reads as on although
-`.js` files are not held to it. What a config holds for other paths (`.tsx` or `test/` alone) is not seen.
+`.js` files are not held to it. What a config holds for `.tsx` files alone is not seen, and of a
+folder named plainly the read tells only where a rule is not on or is weaker.

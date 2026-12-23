@@ -15,8 +15,10 @@ Update from 3.2.1. A major version.
 **Added**
 
 - A rule on at the root and not on, or weaker, in a folder that the config's `files` or `ignores` name has that folder
-  under `scope.notFor` in its options. A read takes 23 such folders at most.
-- A pattern that names a folder behind a wildcard is named under the entry `scope.notLookedAt`.
+  under `scope.notFor` in its options. A read takes 23 such folders at most,
+  21 with storybook.
+- What the read does not look at is named under the entry `scope.notLookedAt`: a pattern it does not follow,
+  `files` or `ignores` that are built or imported, and `basePath`.
 - A config that sets `linterOptions.noInlineConfig` has the entry `linterOptions.noInlineConfig` in its read.
 
 ## 3.2.1
