@@ -96,3 +96,37 @@ func TestMarkedPrint(t *testing.T) {
 		t.Errorf("the mark is placed: %s", placed)
 	}
 }
+
+// TestEntriesExtended: `entries` refuses an object under `extends` with overrides of its own, as a run does.
+func TestEntriesExtended(t *testing.T) {
+	for name, text := range map[string]string{
+		".stylelintrc.json": `{"rules":{"color-no-hex":true},"extends":[{"overrides":[{"files":["src/**"],"rules":{"color-no-hex":null}}]}]}`,
+		".stylelintrc.yaml": "rules:\n  color-no-hex: true\nextends:\n  - overrides: []\n",
+	} {
+		_, err := Stylelint{}.Entries(wire.EntriesRequest{Gathered: gathered(conf(name, text), ran(0, `{"rules":{"color-no-hex":[true]}}`, "", "")), Target: "source"})
+		if err == nil || !strings.Contains(err.Error(), "extends.0.overrides") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// TestExtendedUnread: under `extends`, what the walk cannot read ends the run as not run, naming the member.
+func TestExtendedUnread(t *testing.T) {
+	config := conf(".stylelintrc.yaml", "extends:\n  - 1: x\n    overrides: []\nrules: {}\n")
+	got, err := Stylelint{}.Findings(wire.FindingsRequest{Gathered: gathered(config, ran(0, `{"rules":{}}`, "", ""), ran(0, "", control, "")), Fixtures: []string{sheet}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Ran || !strings.Contains(got.Why, "extends.0") {
+		t.Errorf("ran %v, %q", got.Ran, got.Why)
+	}
+}
+
+// TestWordExtends: a JavaScript config whose text says `extends` is printed for each file, with or without the mark.
+func TestWordExtends(t *testing.T) {
+	config := conf("stylelint.config.mjs", "export default { extends: \"shared\" };\n")
+	got, err := Stylelint{}.Plan(wire.PlanRequest{Gathered: gathered(config, ran(0, `{"rules":{}}`, "", "")), For: wire.ForRun, Target: "source", Fixtures: []string{sheet}, Round: 1})
+	if err != nil || got.Final || len(got.Steps) != 1 {
+		t.Errorf("no print of the file: %v %+v", err, got)
+	}
+}

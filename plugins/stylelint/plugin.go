@@ -150,6 +150,12 @@ func (Stylelint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) 
 	if err := overridden(name, text, at); err != nil {
 		return wire.EntriesResponse{}, err
 	}
+	// `entries` has no wrapper, so of a JavaScript config there is nothing to walk.
+	if !javascript(name) {
+		if _, why := underExtends(nil, req.Config, name); why != "" {
+			return wire.EntriesResponse{}, plugin.Refusedf(at, "%s", why)
+		}
+	}
 	run := lastRun(req.Have)
 	if run == nil {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "no run of Stylelint with the config in what was gathered")

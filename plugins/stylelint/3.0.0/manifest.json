@@ -64,5 +64,5 @@
   "waive": {
     "comment": "/* stylelint-disable-next-line {entry} -- gragas waiver {waiver} */"
   },
-  "wasm": "sha256:ba88f3918f31509b9b4abb4c3b7f9f61245e0f79f920f1ae4ddf315603e13bc2"
+  "wasm": "sha256:1381545d16875a4c07f70404da30ff9ed3e14760df89c1c35387d78740c7ae56"
 }

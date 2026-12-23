@@ -32,6 +32,10 @@ func extended(value any, at string, found *[]string) (named bool) {
 			here = fmt.Sprintf("%s.%d", at, i)
 		}
 		switch t := one.(type) {
+		case nil:
+		default:
+			// What the walk cannot read may hold overrides.
+			*found = append(*found, here)
 		case string:
 			named = true
 		case map[string]any:
@@ -53,7 +57,9 @@ func underExtends(print []byte, config []wire.Config, name string) (named bool, 
 			Named bool `json:"gragasPackaged"`
 		}
 		_ = json.Unmarshal(print, &doc)
-		return doc.Named, ""
+		// A missing mark does not show that no name was resolved, so the word in the text counts too.
+		_, text := ownData(config, name)
+		return doc.Named || strings.Contains(text, "extends"), ""
 	}
 	_, text := ownData(config, name)
 	own, ok := readDoc(text)
