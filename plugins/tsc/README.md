@@ -23,7 +23,7 @@ It refuses:
   with `..` in it, an `extends` that holds a `:` (a URL form), an `extends` of a file above the config's folder or of a glob, a file more than two bases
   behind the config, and a base that is not a tracked file. A base beside the config or in a folder below it (`./`,
   `../` back into the folder) is read with the config, and is held to these refusals too. An `extends` of a package
-  name is let through. That tsc finds the bases so placed is not shown yet: no hosted run has done it;
+  name is let through. Case 23 shows tsc reading a base so placed;
 - `references`, since each one is another project;
 - `compilerOptions.plugins`, which is code the run would load.
 
