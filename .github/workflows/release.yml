@@ -1,23 +1,24 @@
 # .github/workflows/release.yml: the plugin bundles' release, the tags pushed by birdtable/ci.
 # What each job does and every setting: birdtable/ci docs/tag-push.md
 #
-# A person with write access dispatches it on main. The proof job calls go-release-proof.yml: it finds a
+# A person with write access dispatches it on main and names one plugin: the input plugin is required, an empty
+# value skips the proof job and so the tags, and release-tags.sh refuses a value that is no folder under plugins/
+# before any tag is made. The proof job calls go-release-proof.yml: it finds a
 # green whole-tree run of the commit's tree among test.yml's runs, and reports Windows and macOS without
 # making them a condition. The tags job runs only on main once that says proved: tag-push.yml runs
-# task release-tags (gate/release-tags.sh: gate/release.sh plan for every bundle the ledger has no line
-# for, then the annotated tags and their RELEASES lines) with a token that reads, then pushes the tags
+# task release-tags (gate/release-tags.sh: gate/release.sh plan for each of that plugin's bundles the ledger
+# has no line for, then the annotated tags and their RELEASES lines) with a token that reads, then pushes the tags
 # together and atomically, and opens a pull request that lands the RELEASES lines; after the push it runs
 # task release-verify (each tag rebuilt from the tag origin holds) and task ledger, with a token that reads.
 # The release-verdict job always runs and is red when either job is red, cancelled or skipped: a dispatch off main, or
-# one with no proof, tags nothing and never ends green.
+# one with no plugin named or with no proof, tags nothing and never ends green.
 name: release
 on:
   workflow_dispatch:
     inputs:
       plugin:
-        description: 'The folder name of one plugin to release; empty releases every bundle with no RELEASES line'
-        required: false
-        default: ''
+        description: 'The folder name under plugins/ of the one plugin to release'
+        required: true
         type: string
 # birdtable/ci's standard concurrency block, skein's: a newer run of a drain's ready pull request, or of
 # a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
@@ -36,7 +37,9 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  # A dispatch that names no plugin proves nothing, so it tags nothing.
   proof:
+    if: ${{ inputs.plugin != '' }}
     permissions:
       contents: read
       actions: read
@@ -65,7 +68,7 @@ jobs:
       records: |
         RELEASES
       pr-title: Record the release in RELEASES
-      # A re-run names one plugin: task release-tags PLUGIN=<name>. Empty is every unreleased folder.
+      # task release-tags PLUGIN=<name>: that plugin's folders alone.
       task-vars: PLUGIN=${{ inputs.plugin }}
       # After the tags are pushed, with contents: read and no token: each tag rebuilt from the tag origin holds,
       # then the ledger. A red task cannot undo the push.

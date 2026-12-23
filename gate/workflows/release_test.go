@@ -75,7 +75,7 @@ func wholeTreeCallers(t *testing.T) []string {
 }
 
 // TestTheReleaseWorkflowTagsOnlyWhatPlanPassed holds the release workflow to its comment: a person
-// dispatches it on main alone; the proof job calls go-release-proof.yml at @main, reading only actions and
+// dispatches it on main alone, naming one plugin; the proof job, which runs only when one is named, calls go-release-proof.yml at @main, reading only actions and
 // contents, over test.yml's whole-tree runs, with Windows and macOS reported and never a condition; the
 // tags job runs only on main once the proof says proved, calls tag-push.yml at @main, with the
 // release-tags task alone, RELEASES as its one record, no source of a person's naming and no step of its own.
@@ -145,6 +145,9 @@ func TestTheReleaseWorkflowTagsOnlyWhatPlanPassed(t *testing.T) {
 			job(t, w, "release-verdict").Permissions = map[string]string{"contents": "write"}
 		}},
 		{"no proof job", func(t *testing.T, w *callerWorkflow) { delete(w.Jobs, "proof") }},
+		{"the plugin not required", releaseInput("required", false)},
+		{"the plugin with a default", releaseInput("default", "")},
+		{"the proof runs with no plugin named", func(t *testing.T, w *callerWorkflow) { job(t, w, "proof").If = "" }},
 		{"a job more", func(t *testing.T, w *callerWorkflow) { w.Jobs["extra"] = &callerJob{} }},
 		{"the proof by another branch", func(t *testing.T, w *callerWorkflow) { job(t, w, "proof").Uses = releaseProofCall + "dev" }},
 		{"another shared workflow proves", func(t *testing.T, w *callerWorkflow) {
@@ -289,6 +292,7 @@ func releaseProblems(w callerWorkflow, callers []string) []string {
 	if keys := slices.Sorted(maps.Keys(w.Jobs)); !slices.Equal(keys, []string{"proof", "release-verdict", "tags"}) {
 		return append(out, fmt.Sprintf("holds the jobs %v, not proof, tags and release-verdict", keys))
 	}
+	out = append(out, releaseInputProblems(w)...)
 	out = append(out, releaseProofProblems(w.Jobs["proof"], callers)...)
 	out = append(out, releaseTagsProblems(w.Jobs["tags"])...)
 	return append(out, releaseVerdictProblems(w.Jobs["release-verdict"])...)
@@ -325,8 +329,8 @@ func releaseProofProblems(j *callerJob, callers []string) []string {
 	if j.Uses != releaseProofCall+"main" {
 		out = append(out, fmt.Sprintf("the proof job calls %q, not %smain", j.Uses, releaseProofCall))
 	}
-	if j.If != "" {
-		out = append(out, "the proof job has an if: ("+j.If+")")
+	if got := conditions(j.If); !slices.Equal(got, conditions(releaseNamed)) {
+		out = append(out, "the proof job's if is "+j.If+", not "+releaseNamed)
 	}
 	if !maps.Equal(j.Permissions, map[string]string{"contents": "read", "actions": "read"}) {
 		out = append(out, fmt.Sprintf("the proof job's token is %v, not contents: read and actions: read alone", j.Permissions))
