@@ -94,8 +94,11 @@ jobs:
             find . -type f -print0 | sort -z | xargs -0 sha256sum > "../$name.sums"
             echo "== $name: the run"
             code=0
-            tsc || code=$?
+            tsc > "../$name.out" || code=$?
+            cat "../$name.out"
             echo "tsc exit $code"
+            # The config sets noCheck true: the planted type error shows only where the flag wins.
+            grep -q '^src/e\.ts(1,[0-9]*): error TS2322:' "../$name.out" || failed=1
             find . | sort | diff "../$name.names" - || failed=1
             find . -type f -print0 | sort -z | xargs -0 sha256sum | diff "../$name.sums" - || failed=1
           done
