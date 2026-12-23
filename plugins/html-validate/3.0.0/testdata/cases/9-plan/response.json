@@ -1,0 +1,38 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "html-validate",
+        "argv": [
+          "--config",
+          "{scratch}/gragas-htmlvalidate.json",
+          "--print-config",
+          "{scratch}/gragas-probe.html"
+        ],
+        "place": [
+          {
+            "path": "gragas-htmlvalidate.json",
+            "data": {
+              "text": "{\"extends\":[\"./gragas-print.mjs\"],\"root\":true}"
+            }
+          },
+          {
+            "path": "gragas-print.mjs",
+            "data": {
+              "text": "import * as loaded from \"./.htmlvalidate.mjs\";\n\nconst config = loaded.default ?? loaded;\nconst found = [];\nconst walk = (value, at, above) =\u003e {\n  if (value === null || value === undefined || typeof value === \"string\" || typeof value === \"boolean\") return;\n  if (typeof value === \"number\") {\n    if (!Number.isFinite(value)) found.push(at);\n    return;\n  }\n  const proto = typeof value === \"object\" ? Object.getPrototypeOf(value) : undefined;\n  const plain = Array.isArray(value) || proto === null || (proto !== undefined \u0026\u0026 Object.getPrototypeOf(proto) === null);\n  if (!plain || above.has(value)) {\n    found.push(at);\n    return;\n  }\n  above.add(value);\n  for (const key of Object.keys(value)) walk(value[key], at ? at + \".\" + key : key, above);\n  above.delete(value);\n};\nwalk(config, \"\", new Set());\nif (found.length) process.stderr.write(\"gragas-unprintable: \" + found.join(\", \") + \"\\n\");\n\nexport default config;\n"
+            }
+          },
+          {
+            "path": "gragas-probe.html",
+            "data": {
+              "text": ""
+            }
+          }
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": false
+  }
+}

@@ -6,7 +6,26 @@
         "program": "html-validate",
         "argv": [
           "--config",
-          "{scratch}/gragas-htmlvalidate.json",
+          "{scratch}/gragas-printed.json",
+          "--dump-tokens",
+          "{scratch}/a.html"
+        ],
+        "place": [
+          {
+            "path": "gragas-printed.json",
+            "data": {
+              "text": "{\"root\":true,\"rules\":{\"void-style\":\"off\",\"no-inline-style\":2,\"no-raw-characters\":[\"warn\",{\"relaxed\":true}]}}"
+            }
+          }
+        ],
+        "level": "isolated"
+      },
+      {
+        "kind": "run",
+        "program": "html-validate",
+        "argv": [
+          "--config",
+          "{scratch}/gragas-printed.json",
           "--formatter",
           "json",
           "{scratch}/a.html"

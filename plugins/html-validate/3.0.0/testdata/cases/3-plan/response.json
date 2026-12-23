@@ -7,8 +7,7 @@
         "argv": [
           "--config",
           "{scratch}/gragas-htmlvalidate.json",
-          "--formatter",
-          "json",
+          "--dump-tokens",
           "{scratch}/a.html"
         ],
         "place": [
@@ -18,6 +17,18 @@
               "text": "{\"extends\":[\"html-validate:recommended\"],\"root\":true}"
             }
           }
+        ],
+        "level": "isolated"
+      },
+      {
+        "kind": "run",
+        "program": "html-validate",
+        "argv": [
+          "--config",
+          "{scratch}/gragas-htmlvalidate.json",
+          "--formatter",
+          "json",
+          "{scratch}/a.html"
         ],
         "level": "isolated"
       }

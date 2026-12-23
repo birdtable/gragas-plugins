@@ -4,8 +4,9 @@ The plugin for [html-validate](https://html-validate.org) 11, from 11.29.0.
 
 - `entries` reads `html-validate --print-config` for one `.html` probe file. A rule's key is its id, as a report's
   `messages[].ruleId` carries it (`no-inline-style`).
-- `findings` reads the JSON formatter's report on standard output. With a project's config it reads the printed config
-  before it, and does not check where that config is refused (see below).
+- `findings` reads the JSON formatter's report on standard output. With a project's config the run takes the config
+  `--print-config` wrote, and does not check where that config is refused (see below). Before the check,
+  `--dump-tokens` lists what html-validate reads of each file.
 - `preset` writes `.htmlvalidate.mjs`, which a project's config takes with `extends`. It says `root: true`.
 
 The configs read are `.htmlvalidate.json`, `.js`, `.mjs` and `.cjs`. A config may be JavaScript, so the manifest
@@ -22,7 +23,9 @@ A file html-validate cannot parse (`parser-error`) ends the run as not run, nami
 `elements` other than `html5` alone, inline ones included, and `aria` change what rules report, so each rule that is on
 shows them in its options, as `configElements` and `configAria`. `preset` does not write them, and says so in a note.
 `entries` and `findings` refuse elements from a file or package, `plugins`, `transform` and a top key it does not know.
-A check of a project's config prints it first, so what it extends is held to the same.
+A check of a project's config prints it first and takes the printed config, so what it extends is held to the same.
+A JavaScript config of the project that holds a function or a regular expression cannot be printed whole, and the run
+is refused naming the member. What a config it extends holds beyond JSON is not in the print, and is not named.
 
 ## What a config can write or leave out
 
@@ -30,10 +33,14 @@ A check of a project's config prints it first, so what it extends is held to the
   command line options, and a run passes none of them.
 - `rules`, `extends` and `elements` change what is reported, and `entries` shows what they come to.
 - `plugins` and `transform` can change what is checked. `entries` and a run both refuse them.
-- A run reports nothing where an `html-validate-disable` comment switches a rule off, and does not say so.
+- Each `html-validate-disable` comment is reported as a warning, `html-validate-disable`, with its file and line.
+- A file html-validate leaves out, as an `.htmlvalidateignore` above the run's folder does, ends the run as not run,
+  naming it.
 
 ## Not covered
 
+- `--dump-tokens` prints every token. Up to 15 files are listed one a step, and more in 15 groups; where a list passes
+  the output cap, the run ends as not run and says so.
 - A flat `html-validate.config.*` file is refused.
 - A config that imports a file by a relative or absolute path is refused.
 - A fixture is refused where html-validate would read its name as a pattern, or where it is named like a

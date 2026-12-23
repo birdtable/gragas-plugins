@@ -18,6 +18,32 @@
         "round": 0,
         "step": 0,
         "kind": "run",
+        "exit": 0,
+        "stdout": {
+          "text": "{\"rules\":{\"void-style\":\"off\",\"no-inline-style\":2,\"no-raw-characters\":[\"warn\",{\"relaxed\":true}]}}"
+        },
+        "stderr": {
+          "text": ""
+        },
+        "files": []
+      },
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 0,
+        "stdout": {
+          "text": "TOKEN: EOF\n  Data: \"\"\n  Location: /scratch/a.html:2:1\n"
+        },
+        "stderr": {
+          "text": ""
+        },
+        "files": []
+      },
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
         "exit": 1,
         "stdout": {
           "text": "[{\"filePath\":\"/scratch/a.html\",\"messages\":[{\"ruleId\":\"no-inline-style\",\"severity\":2,\"message\":\"m\",\"line\":1,\"column\":4,\"ruleUrl\":\"https://html-validate.org/rules/no-inline-style.html\"}]}]"

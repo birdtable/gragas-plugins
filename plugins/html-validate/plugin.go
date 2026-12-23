@@ -76,7 +76,7 @@ func source(target wire.Target) error {
 }
 
 // Plan prints the config of a probe file, or checks the fixtures. A check of a project's config takes two rounds: the
-// config is printed first and judged, since what it extends does not show in the file. With no config the run takes
+// config is printed first and judged, and the check takes the printed one. With no config the check takes
 // html-validate's recommended preset, in one round.
 func (HTMLValidate) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err := source(req.Target); err != nil {
@@ -94,29 +94,32 @@ func (HTMLValidate) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round %d", req.Round, last)
 	}
 	of := "html-validate:recommended"
+	var own []wire.File
 	if name != "" {
 		of = "./" + name
+		if req.For != wire.ForConfig && javascript(name) {
+			of, own = "./"+wrapperName, []wire.File{wrapped(name)}
+		}
 	}
 	root, err := rootConfig(of)
 	if err != nil {
 		return wire.PlanResponse{}, err
 	}
-	run := &wire.Run{Program: "html-validate", Level: wire.LevelIsolated, Argv: []string{"--config", "{scratch}/" + rootName}, Place: []wire.File{root}}
-	printing := &wire.Run{Program: run.Program, Level: run.Level, Place: []wire.File{root, {Path: probeName, Data: wire.Bytes{Data: []byte{}}}}}
-	printing.Argv = append(slices.Clone(run.Argv), "--print-config", "{scratch}/"+probeName)
+	place := append([]wire.File{root}, own...)
+	printing := &wire.Run{Program: "html-validate", Level: wire.LevelIsolated, Place: append(slices.Clone(place), wire.File{Path: probeName, Data: wire.Bytes{Data: []byte{}}})}
+	printing.Argv = []string{"--config", "{scratch}/" + rootName, "--print-config", "{scratch}/" + probeName}
 	if req.For == wire.ForConfig {
 		return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: printing}}}, nil
 	}
 	if len(req.Fixtures) == 0 {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs an HTML file to check")
 	}
-	run.Argv = append(run.Argv, "--formatter", "json")
 	for i, f := range req.Fixtures {
 		at := fmt.Sprintf("/body/fixtures/%d", i)
 		if err := plugin.RefuseUnsafePath(0, f); err != nil {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is not a plain relative path inside the project", f)
 		}
-		if strings.EqualFold(f, name) || strings.EqualFold(f, rootName) {
+		if slices.ContainsFunc([]string{name, rootName, wrapperName, printedName}, func(taken string) bool { return strings.EqualFold(f, taken) }) {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is a config the run reads", f)
 		}
 		if asPattern(f) {
@@ -125,23 +128,28 @@ func (HTMLValidate) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		if base := path.Base(f); slices.ContainsFunc(ownFiles, func(own string) bool { return strings.EqualFold(base, own) }) {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is named like a config or ignore file of html-validate, which would change the run", f)
 		}
-		run.Argv = append(run.Argv, "{scratch}/"+f)
 	}
-	if req.Round < last {
+	if last == 0 {
+		return wire.PlanResponse{Final: true, Steps: checks(rootName, req.Fixtures, []wire.File{root})}, nil
+	}
+	if req.Round == 0 {
 		return wire.PlanResponse{Steps: []wire.Step{{Run: printing}}}, nil
 	}
-	if last == 1 {
-		printed, err := printedConfig(req.Have, req.Scratch)
-		if err != nil {
-			return wire.PlanResponse{}, err
-		}
-		if _, err := configWide(printed); err != nil {
-			return wire.PlanResponse{}, err
-		}
-		// The root config the print step placed is still there, and a step places a file only where none is.
-		run.Place = nil
+	print := lastRun(req.Have)
+	if print == nil {
+		return wire.PlanResponse{}, plugin.Unreadablef("/have", "no run of html-validate in what was gathered")
 	}
-	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+	printed, err := reprinted(print, req.Scratch)
+	if err != nil {
+		return wire.PlanResponse{}, err
+	}
+	return wire.PlanResponse{Final: true, Steps: checks(printedName, req.Fixtures, []wire.File{printed})}, nil
+}
+
+// javascript is true for a config Node runs.
+func javascript(name string) bool {
+	ext := path.Ext(name)
+	return ext == ".js" || ext == ".mjs" || ext == ".cjs"
 }
 
 // ownFiles are the names html-validate looks for in a checked file's folder and every one above it.
@@ -243,14 +251,19 @@ type result struct {
 	} `json:"messages"`
 }
 
-// Findings reads the report on stdout. A clean run prints an empty list.
+// Findings reads the dumps of the tokens and then the report of the check. A clean run prints an empty list.
 func (HTMLValidate) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
-	if _, err := configPath(req.Config); err != nil {
+	name, err := configPath(req.Config)
+	if err != nil {
 		return wire.FindingsResponse{}, err
 	}
 	run := lastRun(req.Have)
 	if run == nil {
 		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
+	}
+	shown, why := read(req, name)
+	if why != "" {
+		return notRun(why), nil
 	}
 	// 1 is a run with errors and also one that failed: the report tells them apart.
 	if run.Exit == nil || (*run.Exit != 0 && *run.Exit != 1) {
@@ -284,7 +297,10 @@ func (HTMLValidate) Findings(req wire.FindingsRequest) (wire.FindingsResponse, e
 	if *run.Exit == 1 && len(out) == 0 {
 		return notRun("html-validate failed and reported nothing: " + said(run, req.Scratch)), nil
 	}
-	return wire.FindingsResponse{Ran: true, Findings: out}, nil
+	if shown.why != "" {
+		return notRun(shown.why), nil
+	}
+	return wire.FindingsResponse{Ran: true, Findings: sorted(append(out, shown.comments...))}, nil
 }
 
 // Preset writes .htmlvalidate.mjs: a rule off is "off", and a rule on is its severity, with its options where the

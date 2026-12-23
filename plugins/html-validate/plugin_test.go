@@ -24,13 +24,16 @@ func TestAnswers(t *testing.T) {
 	for name, want := range map[string][]string{
 		"1-plan":      {`"--config","{scratch}/gragas-htmlvalidate.json","--print-config","{scratch}/gragas-probe.html"`, `{\"extends\":[\"./.htmlvalidate.json\"],\"root\":true}`, `"level":"isolated"`},
 		"2-plan":      {`"--config","{scratch}/gragas-htmlvalidate.json","--print-config","{scratch}/gragas-probe.html"`, `"final":false`},
-		"8-plan":      {`"--config","{scratch}/gragas-htmlvalidate.json","--formatter","json","{scratch}/a.html"`, `"final":true`},
+		"8-plan":      {`"--config","{scratch}/gragas-printed.json","--dump-tokens","{scratch}/a.html"`, `"--config","{scratch}/gragas-printed.json","--formatter","json","{scratch}/a.html"`, `"final":true`},
 		"3-plan":      {`"--config","{scratch}/gragas-htmlvalidate.json"`, `{\"extends\":[\"html-validate:recommended\"],\"root\":true}`},
 		"11-entries":  {`"key":"no-inline-style","on":true,"severity":"error"`, `"severity":"warning","options":{"relaxed":true}`, `"key":"void-style","on":false`},
 		"12-entries":  {`did not print the config: exit 1: bad config`},
 		"21-findings": {`"ran":true`, `"key":"no-inline-style"`, `"path":"a.html"`},
 		"22-findings": {`"ran":true,"findings":[]`},
 		"23-findings": {`"ran":false`, `bad config`},
+		"9-plan":      {`{\"extends\":[\"./gragas-print.mjs\"],\"root\":true}`, `"path":"gragas-print.mjs"`, `"final":false`},
+		"24-findings": {`"ran":true`, `"key":"html-validate-disable"`, `"line":1,"column":1,"severity":"warning"`},
+		"25-findings": {`"ran":false`, `did not read a.html: an .htmlvalidateignore`},
 		"31-preset":   {`\"void-style\": \"off\"`, `\"warn\"`, `export default`},
 	} {
 		got := answered(t, name)
@@ -69,7 +72,7 @@ func TestNotRun(t *testing.T) {
 		"another file":         ran(1, `[{"filePath":"/scratch/b.html","messages":[]}]`, ""),
 		"another exit":         ran(2, "[]", ""),
 	} {
-		got, err := HTMLValidate{}.Findings(wire.FindingsRequest{Gathered: gathered(conf(".htmlvalidate.json", rc), run), Fixtures: []string{page}})
+		got, err := HTMLValidate{}.Findings(wire.FindingsRequest{Gathered: gathered(conf(".htmlvalidate.json", rc), ran(0, printdd, ""), ran(0, dumpPage, ""), run), Fixtures: []string{page}})
 		if err != nil || got.Ran {
 			t.Errorf("%s: ran %v, %v", name, got.Ran, err)
 		}
@@ -144,7 +147,7 @@ func TestHidden(t *testing.T) {
 // TestParserError: html-validate stops reading a file it cannot parse, so the run did not check it.
 func TestParserError(t *testing.T) {
 	report := `[{"filePath":"/scratch/a.html","messages":[{"ruleId":"parser-error","severity":2,"message":"m","line":1,"column":1}]}]`
-	got, err := HTMLValidate{}.Findings(wire.FindingsRequest{Gathered: gathered(conf(".htmlvalidate.json", "{}"), ran(1, report, "")), Fixtures: []string{"a.html"}})
+	got, err := HTMLValidate{}.Findings(wire.FindingsRequest{Gathered: gathered(conf(".htmlvalidate.json", "{}"), ran(0, printdd, ""), ran(0, dumpPage, ""), ran(1, report, "")), Fixtures: []string{"a.html"}})
 	if err != nil || got.Ran || !strings.Contains(got.Why, "a.html") {
 		t.Errorf("ran %v, why %q, %v", got.Ran, got.Why, err)
 	}
@@ -162,8 +165,8 @@ func TestRunJudgesConfig(t *testing.T) {
 	}
 	// A file a step placed stays for the whole run, and gragas refuses a step that places it again.
 	second, err := plan(1, ran(0, `{"rules":{}}`, ""))
-	if err != nil || len(first.Steps[0].Run.Place) == 0 || len(second.Steps) != 1 || len(second.Steps[0].Run.Place) != 0 {
-		t.Fatalf("round 1 places what round 0 placed: %+v, %v", second.Steps, err)
+	if err != nil || len(first.Steps[0].Run.Place) == 0 || len(second.Steps) != 2 || len(second.Steps[0].Run.Place) != 1 || second.Steps[0].Run.Place[0].Path != printedName || len(second.Steps[1].Run.Place) != 0 {
+		t.Fatalf("round 1 places the printed config, once: %+v, %v", second.Steps, err)
 	}
 	for want, printed := range map[string]string{
 		"plugins":       `{"plugins":["x"],"rules":{}}`,
@@ -179,7 +182,7 @@ func TestRunJudgesConfig(t *testing.T) {
 		t.Errorf("a config that was not printed: %v", err)
 	}
 	got, err := plan(1, ran(0, `{"plugins":[],"transform":{},"elements":["html5",{"my-el":{}}],"aria":"1.3","rules":{}}`, ""))
-	if err != nil || !got.Final || len(got.Steps) != 1 || !strings.Contains(strings.Join(got.Steps[0].Run.Argv, " "), "--formatter json") {
+	if err != nil || !got.Final || len(got.Steps) != 2 || !strings.Contains(strings.Join(got.Steps[1].Run.Argv, " "), "--formatter json") {
 		t.Errorf("round 1 of a config that hides nothing: final %v, %v", got.Final, err)
 	}
 }
