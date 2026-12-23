@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
-// toolVersions is manifest.json's tool_versions: one release, since a release can add a kind.
+// toolVersions is plugin.json's tool_versions: one release, since a release can add a kind.
 const toolVersions = ">=1.7.12 <1.7.13"
 
 // New is the plugin: actionlint, behind the guard of the tool version range.
