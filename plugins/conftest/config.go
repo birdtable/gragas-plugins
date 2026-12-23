@@ -25,6 +25,16 @@ const signs = "*?[]{}:"
 // after a line break is read.
 const splitters = ",\"\r\n"
 
+// patterns are what makes Conftest 0.71.1 match a namespace as a pattern (runner/test.go), and the backslash that
+// escapes in one.
+const patterns = `*?[\`
+
+// unset is a text or a list with nothing in it.
+func unset(v any) bool {
+	list, isList := v.([]any)
+	return v == "" || isList && len(list) == 0
+}
+
 // settings is the part of conftest.toml the plugin reads: the keys are the flags' own names (Conftest's configuration
 // docs). A policy folder defaults to "policy" and the namespace to "main", as the tool does.
 type settings struct {
@@ -79,9 +89,42 @@ func readSettings(loc located, ok bool) (settings, error) {
 	if err != nil {
 		return s, err
 	}
-	for key, v := range raw {
+	for _, key := range slices.Sorted(maps.Keys(raw)) {
+		v := raw[key]
 		switch key {
-		case "policy", "namespace", "data", "update":
+		case "policy", "namespace":
+		// The keys below are the other flags of `conftest test` (0.71.1) that leave the findings as they are.
+		// The run's own --output and --no-color win over these two.
+		case "output", "no-color":
+		// A run that prints nothing did not run, and no-fail changes the exit code only: the findings are the JSON.
+		case "quiet", "no-fail":
+		// The JSON output looks at none of these.
+		case "suppress-exceptions", "junit-hide-message", "github-hide-passed":
+		// trace writes to stderr. strict, rego-version and show-builtin-errors can stop the tool, which then prints no
+		// results.
+		case "trace", "strict", "rego-version", "show-builtin-errors":
+		// tls is for fetching a policy, and stdin-filename names input the run does not give.
+		case "tls", "stdin-filename":
+		case "data", "update":
+			if list, err := words(v); err != nil || len(list) > 0 {
+				return s, plugin.Refusedf(loc.pointer, "%s sets %s: Conftest would fetch or read a file the plan does not place, so it is not served", configFile, key)
+			}
+		case "capabilities", "proto-file-dirs":
+			if !unset(v) {
+				return s, plugin.Refusedf(loc.pointer, "%s sets %s: Conftest would read a file the plan does not place, so it is not served: remove the key", configFile, key)
+			}
+		case "parser":
+			if v != "" {
+				return s, plugin.Refusedf(loc.pointer, "%s sets parser, which is not served: remove it, and give each file the extension Conftest reads it by", configFile)
+			}
+		case "ignore":
+			if v != "" {
+				return s, plugin.Refusedf(loc.pointer, "%s sets ignore, which is not served: remove it, and name only the files to test", configFile)
+			}
+		case "fail-on-warn":
+			if v != false {
+				return s, plugin.Refusedf(loc.pointer, "%s sets fail-on-warn, which is not served: remove it, since a warn rule is read as a warning", configFile)
+			}
 		case "all-namespaces":
 			b, isBool := v.(bool)
 			if !isBool {
@@ -94,13 +137,8 @@ func readSettings(loc located, ok bool) (settings, error) {
 				return s, plugin.Refusedf(loc.pointer, "%s: combine is %v, and it is true or false", configFile, v)
 			}
 			s.combine = b
-		}
-	}
-	for _, name := range []string{"update", "data"} {
-		if v, set := raw[name]; set {
-			if list, err := words(v); err != nil || len(list) > 0 {
-				return s, plugin.Refusedf(loc.pointer, "%s sets %s: Conftest would fetch or read a file the plan does not place, so it is not served", configFile, name)
-			}
+		default:
+			return s, plugin.Refusedf(loc.pointer, "%s sets %q, a key the plugin does not serve: remove it", configFile, key)
 		}
 	}
 	if v, set := raw["policy"]; set {
@@ -124,6 +162,11 @@ func readSettings(loc located, ok bool) (settings, error) {
 	for _, name := range slices.Concat(s.policy, s.namespaces) {
 		if strings.ContainsAny(name, splitters) {
 			return s, plugin.Refusedf(loc.pointer, "%s names the policy path or namespace %q, which holds a comma, a quote or a line break: Conftest splits a value there, and the plan reads it as written, so the two could check other rules", configFile, name)
+		}
+	}
+	for _, n := range s.namespaces {
+		if strings.ContainsAny(n, patterns) {
+			return s, plugin.Refusedf(loc.pointer, "%s names the namespace %q, which Conftest reads as a pattern: name each namespace in full, or set all-namespaces", configFile, n)
 		}
 	}
 	for _, p := range s.policy {
