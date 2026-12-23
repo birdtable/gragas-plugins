@@ -3,7 +3,7 @@
   "needs": [],
   "kind": "tool",
   "name": "zizmor",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "tool": "zizmor",
   "tool_versions": ">=1.32.0 <1.33.0",
   "targets": ["source"],
