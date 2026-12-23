@@ -10,7 +10,7 @@ import (
 )
 
 // planStub stands in for gate/release.sh in the throwaway repository: plan prints the line release-tags.sh
-// reads, and is red for a folder with no manifest.json, as the real one is. It builds nothing.
+// reads, and is red for a folder with no plugin.json, as the real one is. It builds nothing.
 const planStub = `#!/bin/sh
 set -eu
 folder="plugins/${2%%/*}/${2#*/v}"

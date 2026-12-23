@@ -63,8 +63,12 @@ for f in "$root"/plugins/*/*/manifest.json "$root"/plugins/*/*/plugin.yaml; do
 done
 for d in "$root"/plugins/*/; do
   n=0
-  for b in "$d"[0-9]*.[0-9]*.[0-9]*/; do
-    if [ -d "$b" ]; then n=$((n+1)); fi
+  for b in "$d"*/; do
+    [ -d "$b" ] || continue
+    case "$(basename "$b")" in
+      [0-9]*|v[0-9]*) n=$((n+1)) ;;
+      *) if [ -f "$b/plugin.json" ]; then n=$((n+1)); fi ;;
+    esac
   done
   if [ "$n" -gt 1 ]; then
     echo "plugins: plugins/$(basename "$d") holds $n version folders: a plugin holds one, its newest" >&2; older=1

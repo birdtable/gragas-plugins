@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -37,12 +38,8 @@ var floating = []string{}
 var peerWaived = map[string]string{
 	// The eslint entries end when eslint-plugin-react declares eslint 10 in its peer range: the live job's
 	// TestTheEslintPeerWaiverHasNotEnded (peerwaiver_live_test.go, build tag live) reads the registry and is red from that release on.
-	"plugins/eslint/3.0.0/plugin.json": "eslint-plugin-react 7.37.5 declares no eslint 10 (its peer range stops at ^9.7) and has no later release; ends when one declares eslint 10",
-	"plugins/eslint/3.1.0/plugin.json": "eslint-plugin-react 7.37.5 declares no eslint 10 (its peer range stops at ^9.7) and has no later release; ends when one declares eslint 10",
-	"plugins/eslint/3.2.0/plugin.json": "eslint-plugin-react 7.37.5 declares no eslint 10 (its peer range stops at ^9.7) and has no later release; ends when one declares eslint 10",
-	"plugins/eslint/3.2.1/plugin.json": "eslint-plugin-react 7.37.5 declares no eslint 10 (its peer range stops at ^9.7) and has no later release; ends when one declares eslint 10",
-	"plugins/eslint/4.0.0/plugin.json": "eslint-plugin-react 7.37.5 declares no eslint 10 (its peer range stops at ^9.7) and has no later release; ends when one declares eslint 10",
-	"plugins/eslint/adapter.yaml":        "the adapter embedded in eslint 4.0.0, which installs what that bundle installs; ends with the manifest's",
+	"plugins/eslint/4.0.1/plugin.json": "eslint-plugin-react 7.37.5 declares no eslint 10 (its peer range stops at ^9.7) and has no later release; ends when one declares eslint 10",
+	"plugins/eslint/adapter.yaml":      "the adapter embedded in eslint 4.0.1, which installs what that bundle installs; ends with the manifest's",
 }
 
 var (
@@ -300,6 +297,11 @@ func check(fsys fs.FS, floating []string, peerWaived map[string]string, today ti
 		}
 		bad = append(bad, words(m, name, install, table, used, peerWaived)...)
 	}
+	for _, key := range slices.Sorted(maps.Keys(peerWaived)) {
+		if _, err := fs.Stat(fsys, key); err != nil {
+			bad = append(bad, fmt.Sprintf("peerWaived names %s, which is not in the tree: drop it from the list", key))
+		}
+	}
 	for _, key := range floating {
 		name, version, _ := strings.Cut(key, "/")
 		if _, ok := installs[key]; !ok {
@@ -366,10 +368,10 @@ func clean() fstest.MapFS {
 `)},
 		"plugins/eslint/1.0.2/plugin.json":        {Data: []byte("{\"wiring\": {\"install\": [\"npm\", \"install\", \"--save-dev\", \"eslint@latest\", \"@eslint/js@latest\"]}}\n")},
 		"plugins/eslint/1.0.3/plugin.json":        {Data: []byte("{\"wiring\": {\"install\": [\"npm\", \"install\", \"--save-dev\", \"--save-exact\", \"eslint@10.16.0\", \"@eslint/js@10.0.1\"]}}\n")},
-		"plugins/eslint/adapter.yaml":               {Data: []byte("preset:\n  wiring:\n    install:\n      - npm\n      - install\n      - --save-dev\n      - --save-exact\n      - eslint@10.16.0\n      - \"@eslint/js@10.0.1\"\n")},
+		"plugins/eslint/adapter.yaml":             {Data: []byte("preset:\n  wiring:\n    install:\n      - npm\n      - install\n      - --save-dev\n      - --save-exact\n      - eslint@10.16.0\n      - \"@eslint/js@10.0.1\"\n")},
 		"plugins/golangci-lint/1.0.3/plugin.json": {Data: []byte("{\"wiring\": {\"install\": [\"go\", \"install\", \"github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0\"]}}\n")},
 		"plugins/go-vet/3.0.1/plugin.json":        {Data: []byte("{\"wiring\": {\"install\": [\"go\", \"get\", \"-tool\", \"{source}@v{version}\"]}}\n")},
-		"plugins/golangci-lint/adapter.yaml":        {Data: []byte("preset:\n  wiring:\n    install: [go, install, github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0]\n")},
+		"plugins/golangci-lint/adapter.yaml":      {Data: []byte("preset:\n  wiring:\n    install: [go, install, github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0]\n")},
 	}
 }
 
@@ -581,5 +583,13 @@ func TestANewFloatingBundleIsRefused(t *testing.T) {
 		return strings.HasPrefix(s, "plugins/eslint/1.0.4/plugin.json: ") && strings.Contains(s, `"eslint@latest"`)
 	}) {
 		t.Fatalf("a new floating bundle passes:\n%s", strings.Join(bad, "\n"))
+	}
+}
+
+// TestAPeerWaiverWithNoManifestIsRefused: a name on peerWaived whose folder is gone is red, as one on floating is.
+func TestAPeerWaiverWithNoManifestIsRefused(t *testing.T) {
+	bad := check(clean(), cleanFloating, map[string]string{"plugins/eslint/0.9.9/plugin.json": "a reason"}, cleanToday)
+	if !slices.Contains(bad, "peerWaived names plugins/eslint/0.9.9/plugin.json, which is not in the tree: drop it from the list") {
+		t.Fatalf("a peer waiver with no manifest passes:\n%s", strings.Join(bad, "\n"))
 	}
 }
