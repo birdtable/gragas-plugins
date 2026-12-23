@@ -21,9 +21,13 @@ are taken as the project's layout, held inside the project, and a `project` patt
 config in code is refused. knip loads the config files of the tools a package uses, which are code, so the manifest
 declares `config_loads_code` and every run is isolated.
 
-knip merges a `knip` member of `package.json` under the config it is given, so one is refused: the project's file is
-read for the config, and each run's own is collected. A config read sees the tracked file only, so an untracked
-`package.json` and its `knip` member are not seen. An `entry` pattern that names every file is refused; `src/**`,
+gragas places `knip.json` in `.gragas/presets/knip`, and a read of it is not given the project's `package.json`. knip
+merges a `knip` member of that file under the config, so an `ignore` or `exclude` there silences findings while gragas
+still shows the rule on. Keep no `knip` member in `package.json`. Only for a config that lies beside `package.json` is
+such a member refused: that file is read for the config, and each run's own is collected. That read sees the tracked
+file only, so an untracked `package.json` and its `knip` member are not seen there.
+
+An `entry` pattern that names every file is refused; `src/**`,
 `**/*.*` or a narrow `project` still leaves `files` and `exports` with nothing to report. So each entry says in its
 `options`, under `narrowed_by`, the config's `entry`, `project`, `paths` and `workspaces` as written. Every run takes
 `--no-gitignore`, so a `.gitignore` above the run cannot take files out of it, and a `.gitignore` fixture is refused.
