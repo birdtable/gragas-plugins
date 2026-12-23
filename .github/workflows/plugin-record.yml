@@ -1,0 +1,59 @@
+# record only, not for landing: write two locks on a hosted runner, tools/eslint's npm lock and the pnpm lock of
+# plugins/eslint/_pnpm/fixture. No package code runs and no release younger than 7 days is taken. It runs the
+# branch's code, so its token reads the repository and nothing else, and it holds no secret. It prints both locks
+# with their sums, uploads them and pushes nothing.
+name: plugin-record
+
+on:
+  push:
+    branches: ['record/eslint-lists']
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.4
+          package-manager-cache: false
+      - name: write the npm lock
+        env:
+          OUT: ${{ runner.temp }}/answers/npm
+        run: |
+          mkdir -p "$OUT"
+          go run ./gate/record eslint "$OUT" "2026-12-15T00:00:00Z"
+      - name: write the pnpm lock
+        working-directory: plugins/eslint/_pnpm/fixture
+        env:
+          OUT: ${{ runner.temp }}/answers/pnpm
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+        # 11520 minutes are 8 days.
+        run: |
+          corepack pnpm install --lockfile-only --ignore-scripts --config.minimumReleaseAge=11520 --config.minimumReleaseAgeStrict=true --registry=https://registry.npmjs.org/
+          mkdir -p "$OUT"
+          cp package.json pnpm-lock.yaml "$OUT"/
+      - name: print the locks and their sums
+        working-directory: ${{ runner.temp }}/answers
+        run: |
+          sha256sum npm/package.json npm/package-lock.json pnpm/package.json pnpm/pnpm-lock.yaml
+          cat npm/package-lock.json
+          cat pnpm/pnpm-lock.yaml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: answers-${{ github.run_id }}
+          path: ${{ runner.temp }}/answers
+          if-no-files-found: error
+          retention-days: 7
