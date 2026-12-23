@@ -267,8 +267,8 @@ func (Agnix) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	lines := map[string]string{} // id to level, "" for off
 	for i, e := range req.Entries {
 		at := fmt.Sprintf("/entries/%d", i)
-		if e.Target != "prose" {
-			continue
+		if err := target(e.Target); err != nil {
+			return wire.PresetResponse{}, plugin.Refusedf(at+"/target", "agnix checks prose alone, and %s is an entry of the %s target", e.Key, e.Target)
 		}
 		if _, known := rules[e.Key]; !known {
 			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "%s is no rule of agnix 0.62.0", e.Key)

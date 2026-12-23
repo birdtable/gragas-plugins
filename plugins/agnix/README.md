@@ -37,7 +37,7 @@ default, so a rule with no entry is turned off too.
 From the root of the repository:
 
 ```sh
-task wasm -- plugins/agnix "$PWD/plugins/agnix/3.0.0/plugin.wasm"
+task wasm -- plugins/agnix "$PWD/plugins/agnix/4.0.0/plugin.wasm"
 ```
 
-Then write the file's SHA-256 into `3.0.0/manifest.json`.
+Then write the file's SHA-256 into `4.0.0/plugin.json`.

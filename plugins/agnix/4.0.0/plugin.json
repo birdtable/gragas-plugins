@@ -3,7 +3,7 @@
   "needs": ["off-entries", "pair-trees"],
   "kind": "tool",
   "name": "agnix",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "tool": "agnix",
   "tool_versions": ">=0.62.0 <0.62.1",
   "targets": ["prose"],
@@ -26,6 +26,5 @@
   "preset": {"path": "shared.agnix.toml", "inputs": [], "mark": true},
   "place": ["shared.agnix.toml"],
   "setting": {"file": "shared.agnix.toml", "argv": ["--config", "{file}"]},
-  "waive": {"comment": "<!-- agnix-disable-next-line {entry} gragas waiver {waiver} -->"},
-  "wasm": "sha256:fb61f781b3bbaf3e6e1914ba447e17e438aff4b6ffe3baef3ceff4af3472238d"
+  "waive": {"comment": "<!-- agnix-disable-next-line {entry} gragas waiver {waiver} -->"}
 }
