@@ -1,0 +1,4 @@
+{"tool":"lychee","version":"0.24.2","calls":[
+  {"op":"entries","config":[]},
+  {"op":"findings","config":[],"fixtures":["planted.md","docs/clean.md"]}
+]}

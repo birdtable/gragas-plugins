@@ -1,0 +1,4 @@
+{"tool":"cspell","version":"10.4.0","calls":[
+  {"op":"entries","config":[]},
+  {"op":"findings","config":[],"fixtures":["planted.md"]}
+]}

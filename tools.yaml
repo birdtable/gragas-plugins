@@ -129,3 +129,17 @@ tools:
         archive: faf630348c2618d855cefa27ecb3b35dd72e3cc4b8d938b9bc3a6cc2689c7d38
         member: oasdiff
         sha256: 611d92dbf3ac25685ad019fdc8b7c639edfa308719cb74f1db6a7609df025286
+  # Recording only: the link checker the lychee plugin drives, on the system the record job runs on.
+  - id: lychee
+    why: the link checker the lychee plugin drives, run by the record job
+    version: 0.24.2
+    released: "2026-05-01"
+    from: release
+    run: [--version]
+    says: "lychee 0.24.2"
+    platforms:
+      linux/amd64:
+        url: https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz
+        archive: 1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a
+        member: lychee-x86_64-unknown-linux-gnu/lychee
+        sha256: 87e6e75195df5753f08c53b5c0a13694b8328edd8df009914ae9e29b5000162d
