@@ -5,6 +5,9 @@
     {"op": "entries", "config": [".spectral.yaml"], "case": 28},
     {"op": "findings", "config": [".spectral.yaml"], "fixtures": ["planted.yaml"], "case": 29},
     {"op": "findings", "config": [".spectral.yaml"], "fixtures": ["clean.yaml"], "case": 30},
-    {"op": "findings", "config": ["spectral.yaml"], "fixtures": ["empty.yaml"], "case": 31}
+    {"op": "findings", "config": ["spectral.yml"], "fixtures": ["empty.yaml"], "case": 31},
+    {"op": "findings", "config": ["spectral.yaml"], "fixtures": ["empty.yaml"], "case": 32},
+    {"op": "findings", "config": ["spectral.yaml"], "fixtures": ["object.yaml"], "case": 33},
+    {"op": "findings", "config": ["spectral.yaml"], "fixtures": ["asyncapi.yaml"], "case": 34}
   ]
 }
