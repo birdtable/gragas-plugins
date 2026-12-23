@@ -3,8 +3,8 @@
 The zizmor plugin of plugin contract 3, for zizmor 1.32.0. One entry for each of the 41 audits of that release; an entry's
 value lists the ignores the config holds for it, and the audit's own `config` where the config sets one. The run is
 offline and fails on a file it cannot parse, so that such a file never reads as clean. It reports what zizmor's default
-persona reports, and of the stricter `pedantic` persona the findings of `excessive-permissions` alone: that persona
-ranks a wide permissions block of a workflow with one job, or of one only called, below the default.
+persona reports, and of the stricter `pedantic` persona the findings of `excessive-permissions` alone: zizmor ranks a
+wide permissions block of a workflow with one job, or of one only called, below its default persona.
 
 An audit that cannot report in that run has its entry off: `impostor-commit`, `known-vulnerable-actions`,
 `ref-confusion` and `stale-action-refs` need the network, and `anonymous-definition`, `concurrency-limits`,
@@ -18,6 +18,9 @@ alone, so a run here does not report it.
 
 Known gap: zizmor honours a `# zizmor: ignore[<audit>]` comment in a workflow, and this bundle does not list it in an
 entry's value, so a finding waived that way is waived without being shown.
+
+zizmor's report holds the pedantic findings the run drops, so a project with many workflows reaches gragas's output
+cap sooner; a report that was cut short is a run that did not run, never a clean one.
 
 ## Setting zizmor up for gragas
 
