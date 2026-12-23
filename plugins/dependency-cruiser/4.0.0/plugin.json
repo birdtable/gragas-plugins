@@ -57,5 +57,6 @@
       "script_at": "/bin/depcruise",
       "interpreter": "node"
     }
-  ]
+  ],
+  "wasm": "sha256:6151faa70bbcd001ee13fbd501eee50bc15cbff7217faa26d9e58130bd2a9766"
 }

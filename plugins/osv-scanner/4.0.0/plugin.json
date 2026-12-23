@@ -23,5 +23,6 @@
       "version_argv": ["--version"],
       "path": ".tools/bin/osv-scanner"
     }
-  ]
+  ],
+  "wasm": "sha256:162c2e01c74b1d649e0cfdbfdef2ca9c7b4160c62b3ed67e19cbe057bf8cb969"
 }

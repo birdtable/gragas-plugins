@@ -55,5 +55,6 @@
         ]
       }
     ]
-  }
+  },
+  "wasm": "sha256:cc7fcd3dfe4dc3c70289f7ad2d8feec3771bb5d6fdfe003d6ff57c92855fe10f"
 }
