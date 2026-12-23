@@ -20,6 +20,11 @@ writes `shared.markdownlint.jsonc`, which `--config {file}` hands the tool and a
 the rules an entry names and no other, so a project gets no rule of the library under no rule id, line length among
 them. A project's own config is read as markdownlint reads it.
 
+No config that passes writes a file: `fix` and `outputFormatters` are refused. A config can hide a finding by turning a
+rule off or by loosening a rule's options, and the entries show both. A `markdownlint-disable` or
+`markdownlint-configure-file` comment in a checked file can hide findings too, and no entry shows it; `noInlineConfig`
+turns those comments off.
+
 A run places `run.gragas.markdownlint-cli2.jsonc`, which turns on the JSON formatter, and names each fixture as a
 literal file with `--no-globs`. A finding is keyed by the first of its `ruleNames`, the MD number. So a project
 installs `markdownlint-cli2-formatter-json` beside the tool. A run that does not print that it linted as many files as it was given did not run. The recording is the config round of

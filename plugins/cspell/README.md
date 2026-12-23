@@ -10,6 +10,15 @@ reads keys by an allowlist: a key is carried in the entry, or is listed in `conf
 check, or is refused, and so is a key the plugin does not know. The refused ones are `reporters`, `usePnP`,
 `pnpFiles`, `overrides`, `languageSettings`, `features` and `failFast`. A config of this tool can load code, so the manifest says `config_loads_code`.
 
+No config that passes writes a file: the run passes `--no-cache`, and `reporters` is refused. A config can hide a word
+from the check: by accepting words (`words`, `userWords`, `ignoreWords`, `dictionaries`, an imported
+`@cspell/dict-*` package, `allowCompoundWords`, `ignoreRegExpList` and the like) or by checking less
+(`includeRegExpList`, `maxNumberOfProblems`, `maxDuplicateProblems`, `minWordLength` and the like). The entry shows
+each of these, in its options or under `import`. A config that turns the check off (`enabled`) or that ignores a named
+file (`ignorePaths`) hides words from the project's own cspell; a run of this plugin over such a file did not run. A
+`cspell:` or `spell-checker:` comment in a checked file hides words too, by `disable`, `ignore`, `words` and the like,
+and no entry shows it.
+
 cspell has no id for a check, so there is one entry, `language`, whose value is the language the words are checked
 against (`en-GB`) and whose options are the settings that shape the check. A finding is one word, keyed `language`.
 The preset op writes `shared.cspell.jsonc`, which `--config {file}` hands the tool and a project's own config names
