@@ -3,7 +3,7 @@
   "needs": [],
   "kind": "tool",
   "name": "knip",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "tool": "knip",
   "tool_versions": ">=6.44.1 <7.0.0",
   "targets": [

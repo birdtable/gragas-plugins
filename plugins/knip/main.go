@@ -10,7 +10,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
-// toolVersions is manifest.json's tool_versions: a request for a tool version outside it answers unsupported (check
+// toolVersions is plugin.json's tool_versions: a request for a tool version outside it answers unsupported (check
 // C16). A test holds it to the manifest's.
 const toolVersions = ">=6.44.1 <7.0.0"
 
