@@ -83,6 +83,21 @@ func runPlan(req wire.PlanRequest, s settings) (wire.PlanResponse, error) {
 	if len(req.Fixtures) == 0 {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a file to test")
 	}
+	// The run holds each policy file to what Entries holds it to.
+	j := judgedBy(s, req.Have)
+	for _, r := range req.Have {
+		if r.Kind != wire.KindRead {
+			continue
+		}
+		for _, f := range r.Files {
+			if !strings.HasSuffix(f.Path, ".rego") {
+				continue
+			}
+			if _, _, err := readPolicy(f.Path, f.Data.Text(), j); err != nil {
+				return wire.PlanResponse{}, err
+			}
+		}
+	}
 	argv := []string{"test", "--output", "json", "--no-color"}
 	// Conftest reads conftest.<ext> from the folder it runs in when no config file is named to it. The run names
 	// conftest.toml when the project has one, so the tool reads the file the plan read; with none, a file it would find
@@ -169,10 +184,7 @@ func (Conftest) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	j := judged{all: s.allNamespaces, namespaces: s.namespaces}
-	if j.all {
-		j.namespaces = packagesIn(req.Have)
-	}
+	j := judgedBy(s, req.Have)
 	byKey := map[string]wire.Severity{}
 	for _, r := range req.Have {
 		if r.Kind != wire.KindRead {
@@ -203,6 +215,15 @@ func (Conftest) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		out = append(out, wire.Entry{Key: key, On: true, Severity: sev})
 	}
 	return wire.EntriesResponse{Entries: out}, nil
+}
+
+// judgedBy is the namespaces the run reads: with all-namespaces, the package of each policy file.
+func judgedBy(s settings, have []wire.Result) judged {
+	j := judged{all: s.allNamespaces, namespaces: s.namespaces}
+	if j.all {
+		j.namespaces = packagesIn(have)
+	}
+	return j
 }
 
 // packagesIn is the package of each policy file that was read. A file that cannot be read gives none, and readPolicy
@@ -246,10 +267,11 @@ func readPolicy(name, text string, j judged) (string, []rule, error) {
 
 // result is one file's result in the JSON `conftest test --output json` prints.
 type result struct {
-	Filename string    `json:"filename"`
-	Ns       string    `json:"namespace"`
-	Warnings []message `json:"warnings"`
-	Failures []message `json:"failures"`
+	Filename   string    `json:"filename"`
+	Ns         string    `json:"namespace"`
+	Warnings   []message `json:"warnings"`
+	Failures   []message `json:"failures"`
+	Exceptions []message `json:"exceptions"`
 }
 
 type message struct {
@@ -322,6 +344,9 @@ func (Conftest) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 		}
 	}
 	for _, r := range results {
+		if len(r.Exceptions) > 0 {
+			return notRun(fmt.Sprintf("conftest reported exceptions for %s, so a rule they name did not fire", scratch.Path(r.Filename, req.Scratch)))
+		}
 		add(r, r.Failures, wire.SeverityError, "deny")
 		add(r, r.Warnings, wire.SeverityWarning, "warn")
 	}

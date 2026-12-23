@@ -20,6 +20,17 @@ The run names `conftest.toml` with `--config-file` when the project has one, and
 refuses a `conftest.<ext>` at the root that Conftest would find for itself. Its recordings are made against Conftest 0.71.1
 (`gragas plugin record`, with the policy file brought in as a config file, so a recording's policy sits at the root).
 
+Keys of `conftest.toml`: `policy`, `namespace`, `all-namespaces` and `combine` are served. The run passes `--policy`,
+and `--namespace` or `--all-namespaces`, with what the plugin read. With `combine` the run wants one result, `Combined`.
+These are read past: `output` and `no-color` (the run's own `--output json` and `--no-color` win), `no-fail` (it changes
+the exit code only: the findings are read from the output), `quiet` (a run that prints no results did not run),
+`suppress-exceptions`, `junit-hide-message`, `github-hide-passed`, `trace`, `strict`, `rego-version`,
+`show-builtin-errors`, `tls` and `stdin-filename`. Every other key is refused by its name. Of those, `update`, `data`,
+`capabilities`, `proto-file-dirs`, `parser`, `ignore` and `fail-on-warn` pass at their default: empty, or `false`.
+A namespace that holds `*`, `?`, `[` or a backslash is refused: name each namespace in full, or set `all-namespaces`.
+
+A run is refused over a policy with exceptions, as the entries are, and an answer that holds exceptions did not run.
+
 ## What works today
 
 Installing this plugin does not make `gragas check` use it. check does not compare a project's Rego policies with its
