@@ -152,7 +152,9 @@ over. A rule that is on at the root and not on in such a folder has the folder u
 folder of made files that the config ignores as a whole is left out: `node_modules`, `dist`, `build`, `out`, `coverage`,
 `.next`, `.nuxt`, `.output`, `.svelte-kit`, `.turbo`, `.cache`, `.vercel`, `storybook-static`.
 
-A read takes 23 folders at most and refuses a config that names more.
+A read takes 23 folders at most and refuses a config that names more. A rule that a folder holds at a weaker severity
+than the root has the folder under `scope.notFor` too. A pattern that names a folder behind a wildcard, as
+`src/**/legacy/**` does, is named in the read under the entry `scope.notLookedAt`.
 
 ## Disable comments
 

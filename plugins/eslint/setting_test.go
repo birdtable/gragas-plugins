@@ -127,7 +127,7 @@ func readRules(t *testing.T, rules string) string {
 		t.Fatal(err)
 	}
 	have := `{"cut":false,"exit":0,"files":[],"kind":"run","round":0,"stderr":{"text":""},"stdout":{"text":` + string(printed) + `},"step":0}`
-	return string(answer(t, []byte(`{"body":{"config":[],"have":[`+have+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"entries"}`)))
+	return string(answer(t, []byte(`{"body":{"config":[],"have":[`+have+`,`+have+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"entries"}`)))
 }
 
 func wantEntries(t *testing.T, out string, want ...string) {

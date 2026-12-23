@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -97,5 +98,51 @@ func TestThePresetRefusesAScope(t *testing.T) {
 	err := refuseNoPlace([]wire.PresetEntry{{Key: "no-var", Severity: wire.SeverityError, Options: wire.Value(`{"scope.notFor":["tests/"]}`)}})
 	if err == nil || !strings.Contains(err.Error(), notFor) {
 		t.Fatalf("got %v, want a refusal naming %s", err, notFor)
+	}
+}
+
+func readOf(t *testing.T, config string, prints ...string) string {
+	t.Helper()
+	var have []string
+	for _, p := range prints {
+		b, err := json.Marshal(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		have = append(have, `{"cut":false,"exit":0,"files":[],"kind":"run","round":0,"stderr":{"text":""},"stdout":{"text":`+string(b)+`},"step":0}`)
+	}
+	return string(answer(t, []byte(`{"body":{"config":`+scoped(t, config)+`,"have":[`+strings.Join(have, ",")+
+		`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"entries"}`)))
+}
+
+// TestTheReadRefusesFewerPrintsThanItAskedFor: without every print, a folder's rules would pass for the root's.
+func TestTheReadRefusesFewerPrintsThanItAskedFor(t *testing.T) {
+	p := `{"rules":{"no-var":[2]}}`
+	out := readOf(t, `export default [{ignores: ["src/**"]}]`, p, p, p)
+	if !strings.Contains(out, `"code":"unreadable`) || !strings.Contains(out, "3 prints") || !strings.Contains(out, "4") {
+		t.Errorf("want a refusal that names 3 prints of 4: %s", out)
+	}
+}
+
+// TestTheReadTellsAWeakerSeverityInAFolder: a folder that takes a rule from error to warning is told, one that takes it
+// from warning to error is not.
+func TestTheReadTellsAWeakerSeverityInAFolder(t *testing.T) {
+	root, in := `{"rules":{"no-var":[2],"no-alert":[1]}}`, `{"rules":{"no-var":[1],"no-alert":[2]}}`
+	out := readOf(t, `export default [{files: ["src/**"]}]`, root, root, in, in)
+	if !strings.Contains(out, `{"key":"no-var","on":true,"severity":"error","options":{"scope.notFor":["src/"]}}`) ||
+		!strings.Contains(out, `{"key":"no-alert","on":true,"severity":"warning"}`) {
+		t.Errorf("got %s", out)
+	}
+}
+
+// TestTheReadNamesAPatternItDoesNotFollow: a folder named behind a wildcard is not looked at, and the read says which.
+func TestTheReadNamesAPatternItDoesNotFollow(t *testing.T) {
+	p := `{"rules":{"no-var":[2]}}`
+	config := `export default [{files: ["src/**/legacy/**", "**/*.ts", "lib/*.js"]}, {ignores: ["{a,b}/**", "packages/*/dist/**"]}]`
+	n := len(probed([]wire.Config{{Data: &wire.Bytes{Data: []byte(config)}}}))
+	out := readOf(t, config, slices.Repeat([]string{p}, n)...)
+	want := `{"key":"` + notLookedAtKey + `","on":true,"severity":"error","options":{"patterns":["src/**/legacy/**","{a,b}/**"]}}`
+	if !strings.Contains(out, want) {
+		t.Errorf("want %s: %s", want, out)
 	}
 }

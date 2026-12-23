@@ -16,6 +16,8 @@ import (
 const (
 	// notFor is the member a rule's options carry those folders under. No option of a rule has a dot in its name.
 	notFor = "scope.notFor"
+	// notLookedAtKey is the entry a read holds where a pattern names a folder behind a wildcard. No preset writes it.
+	notLookedAtKey = "scope.notLookedAt"
 	// stepsInARound and rounds are what a plan holds.
 	stepsInARound = 16
 	rounds        = 3
@@ -83,9 +85,9 @@ func folder(pattern string) string {
 	return p
 }
 
-// folders is the folders the config's text names under files and ignores, sorted. A pattern that is built or imported is
-// not seen.
-func folders(config []wire.Config) []string {
+// patterns is every text the config names under files, ignores and globalIgnores. One that is built or imported is not
+// among them.
+func patterns(config []wire.Config) []string {
 	var out []string
 	for _, f := range config {
 		if f.Data == nil {
@@ -94,10 +96,57 @@ func folders(config []wire.Config) []string {
 		text := f.Data.Text()
 		for _, at := range scopeAt.FindAllStringIndex(text, -1) {
 			for _, m := range quoted.FindAllStringSubmatch(listed(text[at[1]:]), -1) {
-				if dir := folder(m[1] + m[2] + m[3]); dir != "" {
-					out = append(out, dir)
-				}
+				out = append(out, m[1]+m[2]+m[3])
 			}
+		}
+	}
+	return out
+}
+
+// notFollowed says whether a pattern names a folder behind a wildcard, which no probe is placed in: of the parts from
+// the first with a glob sign to the one before the last, one that is not * or **. A leading **/ is passed over, and a
+// folder of made files is no matter.
+func notFollowed(pattern string) bool {
+	p := strings.TrimPrefix(strings.TrimPrefix(strings.TrimPrefix(pattern, "!"), "./"), "/")
+	for strings.HasPrefix(p, "**/") {
+		p = p[3:]
+	}
+	parts := strings.Split(strings.TrimSuffix(p, "/"), "/")
+	first := slices.IndexFunc(parts, func(s string) bool { return strings.ContainsAny(s, "*?[{(!") })
+	if first < 0 || slices.ContainsFunc(parts, func(s string) bool { return slices.Contains(madeFolders, s) }) {
+		return false
+	}
+	// What is last is a file's pattern, or **.
+	return slices.ContainsFunc(parts[first:max(first, len(parts)-1)], func(s string) bool { return s != "*" && s != "**" })
+}
+
+// withNotLookedAt adds the entry that names the patterns the read does not follow, where the config has one.
+func withNotLookedAt(config []wire.Config, resp wire.EntriesResponse) (wire.EntriesResponse, error) {
+	named := slices.DeleteFunc(patterns(config), func(p string) bool { return !notFollowed(p) })
+	if len(named) == 0 {
+		return resp, nil
+	}
+	slices.Sort(named)
+	list, err := marshal(slices.Compact(named))
+	if err != nil {
+		return resp, err
+	}
+	options, err := marshal(map[string]json.RawMessage{"patterns": list})
+	if err != nil {
+		return resp, err
+	}
+	resp.Entries = append(resp.Entries, wire.Entry{Key: notLookedAtKey, On: true, Severity: wire.SeverityError, Options: wire.Value(options)})
+	slices.SortFunc(resp.Entries, func(a, b wire.Entry) int { return strings.Compare(a.Key, b.Key) })
+	return resp, nil
+}
+
+// folders is the folders the config's text names under files and ignores, sorted. A pattern that is built or imported is
+// not seen.
+func folders(config []wire.Config) []string {
+	var out []string
+	for _, p := range patterns(config) {
+		if dir := folder(p); dir != "" {
+			out = append(out, dir)
 		}
 	}
 	slices.Sort(out)
@@ -124,9 +173,10 @@ func refuseTooManyFolders(config []wire.Config) error {
 	return nil
 }
 
-// onIn is the rules of the print at index at of have that are on, or none for the word undefined; said is false there.
-func (e Eslint) onIn(req wire.EntriesRequest, at int) (on map[string]bool, said bool, err error) {
-	on = map[string]bool{}
+// onIn is how strong each rule that is on is in the print at index at of have, or none for the word undefined; said is
+// false there.
+func (e Eslint) onIn(req wire.EntriesRequest, at int) (on map[string]int, said bool, err error) {
+	on = map[string]int{}
 	if r := req.Have[at]; r.Exit != nil && *r.Exit == 0 && r.Stdout != nil && strings.TrimSpace(string(r.Stdout.Raw())) == "undefined" {
 		return on, false, nil
 	}
@@ -137,14 +187,14 @@ func (e Eslint) onIn(req wire.EntriesRequest, at int) (on map[string]bool, said 
 	}
 	for _, entry := range resp.Entries {
 		if entry.On {
-			on[entry.Key] = true
+			on[entry.Key] = int(strength(entry))
 		}
 	}
 	return on, true, nil
 }
 
-// withScope adds to each rule that is on the folders where one of the probes has it not on, while the root's print of
-// that probe's kind has it on. runs are the indexes in have of the prints, in the order of probed.
+// withScope adds to each rule that is on the folders where one of the probes has it not on, or weaker than the root's
+// print of that probe's kind has it. runs are the indexes in have of the prints, in the order of probed.
 func (e Eslint) withScope(req wire.EntriesRequest, runs []int, resp wire.EntriesResponse) (wire.EntriesResponse, error) {
 	dirs := folders(req.Config)
 	if len(dirs) == 0 {
@@ -177,7 +227,7 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, resp wire.Entries
 				if probes[kind] == "probe.js" && (typed || typeScriptAlone(key)) {
 					continue
 				}
-				if !on[key] && !slices.Contains(lost[key], dir) {
+				if on[key] < root[key] && !slices.Contains(lost[key], dir) {
 					lost[key] = append(lost[key], dir)
 				}
 			}

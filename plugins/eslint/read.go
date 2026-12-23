@@ -56,10 +56,11 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 			runs = append(runs, i)
 		}
 	}
-	if len(runs) < len(probes) {
-		return e.printed(req)
+	asked := len(probed(req.Config))
+	if len(runs) < asked {
+		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "the read holds %d prints and asks for %d, so it is not read", len(runs), asked)
 	}
-	runs = runs[max(0, len(runs)-len(probed(req.Config))):]
+	runs = runs[len(runs)-asked:]
 	first, second := runs[0], runs[1]
 	js := req
 	js.Have = req.Have[:first+1]
@@ -77,7 +78,7 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		}
 	}
 	both, err := merged(out, ts)
-	if err != nil || len(runs) < len(probed(req.Config)) {
+	if err != nil {
 		return both, err
 	}
 	if len(rootProbes(req.Config)) > len(probes) {
@@ -85,7 +86,11 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 			return both, err
 		}
 	}
-	return e.withScope(req, runs, both)
+	scoped, err := e.withScope(req, runs, both)
+	if err != nil {
+		return scoped, err
+	}
+	return withNotLookedAt(req.Config, scoped)
 }
 
 // printed is the entries of the last print in have.
