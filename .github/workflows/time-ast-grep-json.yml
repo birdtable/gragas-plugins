@@ -1,0 +1,226 @@
+# A measurement, run by a push to its own branch and never merged: how long the merge call of the ast-grep plugin takes
+# under wazero's interpreter, over the rulebook's ast-grep rules, for two builds: main's and one that reads a JSON preset
+# without YAML. Two runners, each timing a fixed loop between the builds, so that the runners can be told apart. Then
+# the same bytes are asked of a doubled rule file, the two reads of a preset are fuzzed, and the plugin is linted and
+# its merge is tested. It reads two public repositories and writes only its log.
+name: time-ast-grep-json
+on:
+  push:
+    branches: [time-ast-grep-json]
+permissions:
+  contents: read
+jobs:
+  time:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          path: old
+          ref: 0f74a57785ee821c3cc42e0cd8c036fb7a6b6f99
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          path: b
+          ref: 0b6b02a0aa2fde0241b574d20aad90d73791820f
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: birdtable/rulebook
+          path: rulebook
+          ref: 1af04f192587e2fd5a8d299d7b594260608a21a3
+          persist-credentials: false
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version-file: b/plugins/ast-grep/go.mod
+          cache: false
+      - name: Build both
+        run: |
+          set -euo pipefail
+          for side in old b; do
+            (cd "$side/plugins/ast-grep" &&
+              GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-buildid= -s -w" -o "$RUNNER_TEMP/$side.wasm" .)
+          done
+          sha256sum "$RUNNER_TEMP/old.wasm" "$RUNNER_TEMP/b.wasm"
+      - name: Write the requests
+        run: |
+          set -euo pipefail
+          # One JSON document to a rule, as the plugin's merge renders rules.yml.
+          jq -r 'select(.tool_id == "ast-grep") | {id: .entry, rule: .entry_value, severity: .severity} + (.options // {}) | tojson' \
+            rulebook/rulebook/bindings.jsonl |
+            awk 'BEGIN { print "# gragas:preset" } NR > 1 { print "---" } { print }' > "$RUNNER_TEMP/rules.yml"
+          # The same rules twice over, the second set under ids of its own.
+          { cat "$RUNNER_TEMP/rules.yml"; echo '---'; tail -n +2 "$RUNNER_TEMP/rules.yml" | sed 's/^{"id":"/{"id":"second-/'; } > "$RUNNER_TEMP/rules-doubled.yml"
+          for f in rules rules-doubled; do
+            echo "$f: $(grep -c '^{' "$RUNNER_TEMP/$f.yml") rules, $(wc -c < "$RUNNER_TEMP/$f.yml") bytes"
+          done
+          own='[{path: "rules.yml", data: {text: ({rules: [{id: "own-rule", language: "JavaScript", severity: "hint", rule: {pattern: "own()"}}]} | tojson)}}]'
+          for f in rules rules-doubled; do
+            for p in own none; do
+              project=$own
+              [ "$p" = own ] || project='[]'
+              jq -cn --rawfile rules "$RUNNER_TEMP/$f.yml" '{contract: 3, features: [], op: "merge", body: {
+                tool_version: "0.51.0", preset: [{path: "rules.yml", data: {text: $rules}}], project: '"$project"'}}' > "$RUNNER_TEMP/merge-$f-$p.json"
+            done
+          done
+          cp "$RUNNER_TEMP/merge-rules-own.json" "$RUNNER_TEMP/merge.json"
+      - name: Whether the JSON read takes each file
+        run: |
+          set -euo pipefail
+          cat > b/plugins/ast-grep/zz_taken_test.go <<'EOF'
+          package main
+
+          import (
+          	"fmt"
+          	"os"
+          	"testing"
+          )
+
+          func TestZZTaken(t *testing.T) {
+          	for _, f := range []string{"rules.yml", "rules-doubled.yml"} {
+          		text, err := os.ReadFile(os.Getenv("RUNNER_TEMP") + "/" + f)
+          		if err != nil {
+          			t.Fatal(err)
+          		}
+          		_, _, ok := jsonDocuments(string(text))
+          		fmt.Printf("%s: the JSON read took the text: %v\n", f, ok)
+          	}
+          }
+          EOF
+          (cd b/plugins/ast-grep && go test -count=1 -v -run '^TestZZTaken$' . && rm zz_taken_test.go)
+      - name: Time the merge
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/loop" "$RUNNER_TEMP/timer"
+          cd "$RUNNER_TEMP/loop"
+          cat > main.go <<'EOF'
+          // A fixed loop, run under the same interpreter as the plugin: its time is the speed of this runner.
+          package main
+
+          import "fmt"
+
+          func main() {
+          	var x uint64 = 1
+          	for i := range 20_000_000 {
+          		x = x*6364136223846793005 + uint64(i)
+          	}
+          	fmt.Print(`{"ok":`, x, `}`)
+          }
+          EOF
+          go mod init loop
+          GOWORK=off GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -o "$RUNNER_TEMP/loop.wasm" .
+          cd "$RUNNER_TEMP/timer"
+          cat > main.go <<'EOF'
+          // Times one call of a plugin module as gragas runs it: wazero's interpreter, the module compiled once, a fresh
+          // instance a call. It sets no time limit, so a call past gragas's limit is still measured.
+          package main
+
+          import (
+          	"bytes"
+          	"context"
+          	"fmt"
+          	"os"
+          	"time"
+
+          	"github.com/tetratelabs/wazero"
+          	"github.com/tetratelabs/wazero/api"
+          	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
+          )
+
+          func must[T any](v T, err error) T {
+          	if err != nil {
+          		panic(err)
+          	}
+          	return v
+          }
+
+          var ctx = context.Background()
+
+          func open(path string) (wazero.Runtime, wazero.CompiledModule) {
+          	rt := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfigInterpreter().
+          		WithCoreFeatures(api.CoreFeaturesV2&^api.CoreFeatureReferenceTypes).
+          		WithMemoryLimitPages(1<<16).
+          		WithCloseOnContextDone(true))
+          	wasi_snapshot_preview1.MustInstantiate(ctx, rt)
+          	return rt, must(rt.CompileModule(ctx, must(os.ReadFile(path))))
+          }
+
+          func call(rt wazero.Runtime, module wazero.CompiledModule, request []byte) ([]byte, float64) {
+          	var out bytes.Buffer
+          	config := wazero.NewModuleConfig().WithName("").WithStdin(bytes.NewReader(request)).
+          		WithStdout(&out).WithStderr(os.Stderr)
+          	start := time.Now()
+          	instance, err := rt.InstantiateModule(ctx, module, config)
+          	took := time.Since(start)
+          	if err != nil {
+          		panic(err)
+          	}
+          	_ = instance.Close(ctx)
+          	if !bytes.HasPrefix(out.Bytes(), []byte(`{"ok":`)) {
+          		panic(fmt.Sprintf("%.500s", out.String()))
+          	}
+          	return out.Bytes(), took.Seconds()
+          }
+
+          func main() {
+          	dir := os.Args[1]
+          	loopRuntime, loop := open(dir + "/loop.wasm")
+          	speed := func(when string) {
+          		_, took := call(loopRuntime, loop, nil)
+          		fmt.Printf("loop %s %.2fs\n", when, took)
+          	}
+          	speed("before")
+          	var answer []byte
+          	request := must(os.ReadFile(dir + "/merge.json"))
+          	for _, side := range []string{"old", "b"} {
+          		rt, module := open(dir + "/" + side + ".wasm")
+          		for n := 1; n <= 3; n++ {
+          			out, took := call(rt, module, request)
+          			fmt.Printf("%s merge call %d %.2fs\n", side, n, took)
+          			if answer != nil && !bytes.Equal(answer, out) {
+          				panic("merge: the answers differ")
+          			}
+          			answer = out
+          		}
+          		speed("after " + side)
+          	}
+          	fmt.Println("both builds answered the same bytes")
+          	// Once each, only for the bytes: the rule file and the doubled one, with a rule of the project's own and without.
+          	for _, name := range []string{"rules-own", "rules-none", "rules-doubled-own", "rules-doubled-none"} {
+          		request := must(os.ReadFile(dir + "/merge-" + name + ".json"))
+          		var first []byte
+          		for _, side := range []string{"old", "b"} {
+          			rt, module := open(dir + "/" + side + ".wasm")
+          			out, took := call(rt, module, request)
+          			if first != nil && !bytes.Equal(first, out) {
+          				panic(name + ": the answers differ")
+          			}
+          			first = out
+          			fmt.Printf("%s merge %s %.2fs, %d bytes\n", side, name, took, len(out))
+          		}
+          		fmt.Printf("merge %s: both answered the same bytes\n", name)
+          	}
+          }
+          EOF
+          go mod init timer
+          go get github.com/tetratelabs/wazero@v1.12.0
+          GOWORK=off go run . "$RUNNER_TEMP"
+      - name: Fuzz the two reads of a preset
+        if: always()
+        run: |
+          set -euo pipefail
+          cd b/plugins/ast-grep
+          go test -run '^$' -fuzz '^FuzzJSONDocuments$' -fuzztime 4m .
+      - name: Lint the plugin and test its merge
+        if: always()
+        run: |
+          set -euo pipefail
+          cd b/plugins/ast-grep
+          go vet ./...
+          go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
+          go test -count=1 -run '^(TestJSONDocumentsTakesWhatYAMLReadsTheSame|TestJSONDocumentsLeavesTheRestToYAML|FuzzJSONDocuments|TestChanged|TestMergeRefusesAPresetIDWrittenAgain|TestMergeAddsByID|TestMergeRefusals|TestMergeReadsThePresetAsThePresetWritesIt)$' .
+          echo "lint and merge tests green"
