@@ -10,8 +10,8 @@ fi
 
 plugins=$PWD/plugins
 commit=3c9a1fa43e4023389f3d4521dff12ff25bdc41a9
-# The rulebook's main before v2.0.0 was cut, as the start check holds it.
-book_commit=63cf2713214d7684fcfdd92de9598fd4c0608c88
+# The rulebook's main commit v2.0.0 was cut from, its parent.
+book_commit=76b20b8b19f032c4fa19ea4326aaaeb96d05bef8
 T=$(mktemp -d "$RUNNER_TEMP/try-XXXXXX") || exit 1
 chmod 700 "$T"
 mkdir "$T/bin" "$T/tools" "$T/releases" "$T/releases/2.0.0" "$T/state" "$T/project" || exit 1
@@ -95,9 +95,13 @@ echo "######## 3: a release that places golangci.yml"
 cd "$T/book" || exit 1
 git checkout -q "$book_commit"
 step gragas plugin upgrade "$plugins" golangci-lint@5.0.0 --apply
-approve golangci-lint@5.0.0
+# preset writes the book's presets only with every plugin of its lock approved.
+step gragas plugin approve --from-lock --apply
 step gragas preset --apply
 step ls -a presets/golangci-lint
+# The book still declares the version before 2.0.0; a release after 2.0.0 is refused over it.
+sed '1s/"version":"1\.5\.0"/"version":"2.0.0"/' rulebook/rulebook.jsonl >"$T/rulebook.jsonl" || exit 1
+mv "$T/rulebook.jsonl" rulebook/rulebook.jsonl || exit 1
 git add -A
 git commit -qm "the book with golangci-lint 5.0.0"
 step gragas validate
