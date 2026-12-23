@@ -70,6 +70,9 @@ func (c Cruiser) Findings(req wire.FindingsRequest) (wire.FindingsResponse, erro
 	if v, ok := report.Summary.OptionsUsed["babelConfig"]; ok && string(v) != "null" {
 		return no("the config sets babelConfig, which is not supported: take the key out")
 	}
+	if v, ok := report.Summary.OptionsUsed["extraExtensionsToScan"]; ok && string(v) != "null" && string(v) != "[]" {
+		return no("the config sets extraExtensionsToScan, which is not supported: take the key out")
+	}
 	for _, m := range report.Modules {
 		name, own := m.Source, !m.CoreModule || isNodes(m.Source)
 		for _, d := range m.Dependencies {

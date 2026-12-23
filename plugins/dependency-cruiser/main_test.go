@@ -20,7 +20,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "3.1.0"
+const bundle = "3.1.1"
 
 var update = flag.Bool("update", false, "write each case's response.json from the plugin's answer; a person reads the diff")
 
@@ -267,8 +267,8 @@ func TestToolVersionsAgree(t *testing.T) {
 // Risk: a bundle whose wiring names another file, leaving the project's config extending nothing.
 func TestManifestAnswers(t *testing.T) {
 	m := manifest(t)
-	if m["contract"] != float64(3) || m["kind"] != "tool" || m["name"] != "dependency-cruiser" || m["version"] != "3.1.0" {
-		t.Errorf("manifest.json is not dependency-cruiser 3.1.0 of contract 3: %v %v %v %v", m["contract"], m["kind"], m["name"], m["version"])
+	if m["contract"] != float64(3) || m["kind"] != "tool" || m["name"] != "dependency-cruiser" || m["version"] != bundle {
+		t.Errorf("manifest.json is not dependency-cruiser "+bundle+" of contract 3: %v %v %v %v", m["contract"], m["kind"], m["name"], m["version"])
 	}
 	if needs, _ := m["needs"].([]any); m["pair_trees"] != true || !slices.Contains(needs, any("pair-trees")) {
 		t.Errorf("an example of two modules is a folder: pair_trees %v, needs %v", m["pair_trees"], m["needs"])
