@@ -105,6 +105,22 @@ func reprinted(print *wire.Result, dir string) (wire.File, error) {
 	}
 	delete(doc, "extends")
 	doc["root"] = json.RawMessage("true")
+	// html-validate 11.29.0 crashes on a disable comment where the rule no-unused-disable is not loaded. Off, it is
+	// loaded and reports nothing.
+	rules := map[string]json.RawMessage{}
+	if raw, ok := doc["rules"]; ok {
+		if err := json.Unmarshal(raw, &rules); err != nil {
+			return wire.File{}, plugin.Unreadablef("/have", "the printed rules are no object: %v", err)
+		}
+	}
+	if _, ok := rules["no-unused-disable"]; !ok {
+		rules["no-unused-disable"] = json.RawMessage(`"off"`)
+	}
+	with, err := json.Marshal(rules)
+	if err != nil {
+		return wire.File{}, plugin.Bugf("the printed rules did not encode: %v", err)
+	}
+	doc["rules"] = with
 	body, err := json.Marshal(doc)
 	if err != nil {
 		return wire.File{}, plugin.Bugf("the printed config did not encode: %v", err)

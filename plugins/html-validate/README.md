@@ -29,6 +29,9 @@ function or a regular expression cannot be printed whole, and the run is refused
 an `extends` name does not load as a config of its own, a name a plugin defines among them. No recording has shown yet
 that a package resolves in the run.
 
+The printed config that the check takes also sets `no-unused-disable` to `off` where the config does not name that rule:
+html-validate 11.29.0 crashes on a disable comment where the rule is not loaded.
+
 ## What a config can write or leave out
 
 - No config key html-validate documents makes a run write a file. `--fix`, a formatter's output file and `--init` are

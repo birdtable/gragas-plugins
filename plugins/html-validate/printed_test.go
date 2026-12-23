@@ -17,7 +17,7 @@ func TestPrinted(t *testing.T) {
 	}
 	whole := ran(0, `{"extends":["./x"],"rules":{}}`, "")
 	file, err := reprinted(&whole, "/scratch")
-	if err != nil || file.Data.Text() != `{"root":true,"rules":{}}` {
+	if err != nil || file.Data.Text() != `{"root":true,"rules":{"no-unused-disable":"off"}}` {
 		t.Errorf("the config the check takes: %q, %v", file.Data.Text(), err)
 	}
 }
@@ -60,6 +60,21 @@ func TestDumps(t *testing.T) {
 		got, err := HTMLValidate{}.Findings(wire.FindingsRequest{Gathered: gathered(conf(".htmlvalidate.json", rc), have...), Fixtures: []string{page}})
 		if err != nil || got.Ran || !strings.Contains(got.Why, want) {
 			t.Errorf("%s: ran %v, why %q, %v", want, got.Ran, got.Why, err)
+		}
+	}
+}
+
+// TestUnusedDisable: html-validate crashes on a disable comment where no-unused-disable is not loaded, so the config the
+// check takes has it, off unless the config names it itself.
+func TestUnusedDisable(t *testing.T) {
+	for printed, want := range map[string]string{
+		`{"rules":{}}`: `"no-unused-disable":"off"`,
+		`{"rules":{"no-unused-disable":"error"}}`: `"no-unused-disable":"error"`,
+	} {
+		print := ran(0, printed, "")
+		file, err := reprinted(&print, "/scratch")
+		if err != nil || !strings.Contains(file.Data.Text(), want) {
+			t.Errorf("%s: %q, %v", printed, file.Data.Text(), err)
 		}
 	}
 }

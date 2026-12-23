@@ -4,5 +4,6 @@
   {"op":"findings","config":[".htmlvalidate.json"],"fixtures":["control.html"]},
   {"op":"findings","config":[".htmlvalidate.mjs"],"fixtures":["planted.html"]},
   {"op":"findings","config":[".htmlvalidate.json"],"fixtures":["disabled.html"]},
-  {"op":"findings","config":[".htmlvalidate.cjs"],"fixtures":["planted.html","ignored.html"]}
+  {"op":"findings","config":[".htmlvalidate.cjs"],"fixtures":["planted.html","ignored.html"]},
+  {"op":"findings","config":[".htmlvalidate.js"],"fixtures":["planted.html"]}
 ]}
