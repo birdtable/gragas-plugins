@@ -47,7 +47,7 @@ func (p *plug) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		return p.planRun(req)
 	}
 	if len(req.Config) == 0 {
-		name := presetStem + ".json"
+		name := presetStem + ".yml"
 		return wire.PlanResponse{Steps: []wire.Step{{Run: &wire.Run{
 			Program: "golangci-lint",
 			Argv:    []string{"linters", "--json", "-c", "{scratch}/" + name},
@@ -134,6 +134,9 @@ func (p *plug) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 		}
 		if resp.Files[i].Text, werr = withFixedKeys(joined); werr != nil {
 			return wire.PresetResponse{}, werr
+		}
+		if breaksLine([]byte(resp.Files[i].Text)) {
+			return wire.PresetResponse{}, plugin.Refusedf("/inputs/0/data", "%s holds %s", settingsInput, lineBreakWhy)
 		}
 	}
 	return resp, err

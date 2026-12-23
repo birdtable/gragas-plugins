@@ -19,11 +19,11 @@ The config is read as JSON, from `.syncpackrc`, `.syncpackrc.json` or `syncpackr
 value the plugin does not know to leave the checks as they are is refused by name: among them `packages`,
 `dependencyTypes` and `specifierTypes` in a version group (each splits the instances of a dependency between groups, and
 a group compares only its own), `snapTo` (it compares nothing where no snap target holds the dependency), a suspect code
-raised to `error` by a group that does not claim every instance, `isIgnored`, a severity of `warn`, the `sameRange`,
-`sameMinor` and `semverRangeOnly` policies, `dependencyGroups`, a `source` pattern that leaves the project or starts
-with `!`, and any key a later syncpack adds. The keys that only `syncpack format` or `syncpack update` read are taken,
-since a run is neither. `source` and `sourceMode` are taken as the project's layout. A config in code or YAML is
-refused. The manifest declares `config_loads_code`, so every read of a config is sandboxed.
+raised to `error` by a group that does not claim every instance, `isIgnored`, `isDisabled` in a semver group, a severity
+of `warn`, the `sameRange`, `sameMinor` and `semverRangeOnly` policies, `dependencyGroups`, a `source` pattern that
+leaves the project or starts with `!`, and any key a later syncpack adds. The keys that only `syncpack format` or
+`syncpack update` read are taken, since a run is neither. `source` and `sourceMode` are taken as the project's layout.
+A config in code or YAML is refused. The manifest declares `config_loads_code`, so every read of a config is sandboxed.
 
 A run is `syncpack json`, one JSON object a line for each instance, valid ones too, and asks no registry. Exit 0, and
 exit 1 with a report that ends in syncpack saying it found issues, are runs; anything else is a run that did not

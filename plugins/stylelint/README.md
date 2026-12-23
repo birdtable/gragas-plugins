@@ -12,7 +12,9 @@ The plugin for [Stylelint](https://stylelint.io) 18, from 18.2.0.
   in an override of a JavaScript config; a `customSyntax` or `plugins` in an override of a JSON or YAML one.
 - `preset` writes `stylelint.config.mjs`, which a project's config takes with `extends`.
 
-A Stylelint config may be JavaScript, so the manifest says `config_loads_code`.
+The configs read are `.stylelintrc`, `.stylelintrc.{json,yaml,yml,js,mjs,cjs}` and `stylelint.config.{js,mjs,cjs}`.
+A TypeScript config and the `stylelint` key of `package.json` are not read.
+A config may be JavaScript, so the manifest says `config_loads_code`.
 
 A `stylelint-disable` comment (also `-line` and `-next-line`) switches a rule off where it stands. No entry shows it:
 `reportDescriptionlessDisables` reports one without a description, and with `ignoreDisables` a run reports as if no comment stood there.
@@ -64,7 +66,8 @@ own properties, and it names its rule ids.
   written over it.
 - A fixture whose name holds a brace is refused, and so is the key `__proto__` anywhere in what `preset` writes.
 - A config that imports a file by a relative or absolute path is refused.
-- A rule of a Stylelint plugin (`scope/name`) is not written into the preset.
+- A rule of a Stylelint plugin (`scope/name`) makes `preset` refuse the whole preset.
+- A config over 1 MiB is refused.
 
 ## Setting Stylelint up for gragas
 

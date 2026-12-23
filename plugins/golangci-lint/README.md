@@ -1,10 +1,15 @@
 # golangci-lint
 
-The golangci-lint plugin. It does not extend: it places `golangci.json` (under `.gragas/presets/golangci-lint/`), and the setting is
-`golangci-lint run --config <the placed file>`. The tool reads a JSON config (see
-https://golangci-lint.run/docs/configuration/file/, which lists a JSON file, `.golangci.json` by default, beside the YAML, TOML and HCL forms).
+The golangci-lint plugin. It does not extend: it places `golangci.yml` (under `.gragas/presets/golangci-lint/`), and the setting is
+`golangci-lint run --config <the placed file>`. The text of the file is strict JSON, which YAML reads alike, and the name
+is `.yml` because golangci-lint takes the format from it (https://golangci-lint.run/docs/configuration/file/). Under
+`.json` it reads every number as a float, and a setting that takes a whole number alone, such as revive's
+`argument-limit`, stops revive from starting.
 
-From v0.2.0 gragas reads `project.json`: it hands the file to the plugin's merge, and the placed `golangci.json` holds the
+From 5.0.0 a whole number reaches the tool as one, whether the rulebook's `settings.json` or the project's
+`project.json` writes it (`tool_test.go` holds both).
+
+From v0.2.0 gragas reads `project.json`: it hands the file to the plugin's merge, and the placed `golangci.yml` holds the
 rulebook's settings with the project's joined to them. A file that the merge refuses is not joined, and the refusal says
 why.
 
@@ -33,11 +38,20 @@ one the rulebook has on, since the first row that matches wins.
 Beside its lists, the merge refuses what would switch off or hide what the rulebook holds (see Entries); what else a
 project adds is taken.
 
+A file whose keys or strings hold the character U+0085, U+2028 or U+2029 is refused, the rulebook's and the project's:
+golangci-lint may read it in a `.yml` file as a line break, so it would read another value than the one written.
+
 Turn a rule off by gragas's exemption or rung. The engine sends `project.json` to the merge at the path of the
-manifest's `merge.file`, `golangci.json`; the merge refuses a project file at any other path (`merge.go`).
+manifest's `merge.file`, `golangci.yml`; the merge refuses a project file at any other path (`merge.go`).
 Its standard rule set is `standard.yaml`, folded into the project's entries by `fold.go`. The manifest's answer is
 held by `answers_test.go`, its cases by `cases_test.go`, and the merge by `merge_test.go`, `lists_test.go` and the
-goldens of `4.1.0/testdata/golden`.
+goldens of `5.0.0/testdata/golden`.
+
+## Moving from 3.x or 4.x
+
+Those versions place `golangci.json`. In them a `project.json`, or a `settings.json`, that writes a setting a linter takes
+only as a whole number (revive's `argument-limit` is one) gets a run that fails. The changelog's 5.0.0 entry says what
+to change by hand on the update.
 
 ## The rulebook's settings.json
 
@@ -133,5 +147,5 @@ project is "did not run" too.
 
 ## Not yet tested at the pinned gragas
 
-`gragas plugin test` has not been run on the 4.1.0 bundle at the gragas commit that `gate/pins.conf` names. The first run is
+`gragas plugin test` has not been run on the 5.0.0 bundle at the gragas commit that `gate/pins.conf` names. The first run is
 CI's plugins job; take this section out once it has passed.

@@ -194,8 +194,8 @@ func TestAProjectIsHeldToWhatSettingsJSONSays(t *testing.T) {
 	}
 	merge := func(project string) (wire.MergeResponse, error) {
 		return newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
-			Preset:  []wire.File{{Path: "golangci.json", Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
-			Project: []wire.File{{Path: "golangci.json", Data: wire.Bytes{Data: []byte(project)}}}})
+			Preset:  []wire.File{{Path: "golangci.yml", Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
+			Project: []wire.File{{Path: "golangci.yml", Data: wire.Bytes{Data: []byte(project)}}}})
 	}
 	added, err := merge(`{"linters": {"settings": {
 		"depguard": {"rules": {"main": {"deny": [{"pkg": "unsafe", "desc": "too"}]}}},
@@ -239,8 +239,8 @@ func TestAProjectAddsRowsToTheRulebooksExclusionsAndBlockedModules(t *testing.T)
 	}
 	merge := func(project string) (wire.MergeResponse, error) {
 		return newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
-			Preset:  []wire.File{{Path: "golangci.json", Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
-			Project: []wire.File{{Path: "golangci.json", Data: wire.Bytes{Data: []byte(project)}}}})
+			Preset:  []wire.File{{Path: "golangci.yml", Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
+			Project: []wire.File{{Path: "golangci.yml", Data: wire.Bytes{Data: []byte(project)}}}})
 	}
 	added, err := merge(`{"linters": {
 		"settings": {"gomodguard_v2": {"blocked": [{"module": "github.com/old/lib", "reason": "retired"}]}},
@@ -277,8 +277,8 @@ func TestAProjectsExclusionRowSparesNamedFindingsInOnePlace(t *testing.T) {
 	}
 	merge := func(row string) error {
 		_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
-			Preset:  []wire.File{{Path: "golangci.json", Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
-			Project: []wire.File{{Path: "golangci.json", Data: wire.Bytes{Data: []byte(`{"linters": {"exclusions": {"rules": [` + row + `]}}}`)}}}})
+			Preset:  []wire.File{{Path: "golangci.yml", Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
+			Project: []wire.File{{Path: "golangci.yml", Data: wire.Bytes{Data: []byte(`{"linters": {"exclusions": {"rules": [` + row + `]}}}`)}}}})
 		return err
 	}
 	for _, row := range []string{

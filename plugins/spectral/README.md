@@ -1,6 +1,6 @@
 # spectral
 
-The Spectral plugin lints OpenAPI documents, for the `api-spec` target. It takes `@stoplight/spectral-cli` 6.17. The
+The Spectral plugin lints OpenAPI documents, for the `api-spec` target. It takes `@stoplight/spectral-cli` 6.17, from 6.17.1. The
 rules of `spectral:oas` its entries list (`rules.go`) are those of `@stoplight/spectral-rulesets` 1.23.1, and the three
 codes of Spectral's own those of `@stoplight/spectral-core` 1.24.1. The command line asks for both by a range, so the
 wiring installs all three at exact versions, and every round first runs Spectral with a ruleset of the plugin's that
@@ -13,7 +13,7 @@ A ruleset named `gragas-spectral-guard.json` or `.mjs` is refused: the plugin pl
 
 It reads one ruleset, in YAML or JSON.
 Spectral reads a ruleset with its own parsers and drops their errors, so one they could read otherwise is refused: a
-`.json` file that is not strict JSON; a `<<` key, quoted or not; a duplicate key; in YAML also a tag, a key that is
+`.json` file that is not strict JSON; a `<<` key, quoted or not; a `__proto__` key; a duplicate key; in YAML also a tag, a key that is
 no string, a second document and the line breaks U+0085, U+2028 and U+2029. A plain `off` is the severity; `no` and
 `on` are words to both and are no severity. A file name with a brace is refused.
 A number or a date that is not a plain decimal (`010`, `1_000`, `0x1F`, `2024-01-01`, `1e999`), and a whole
@@ -61,3 +61,28 @@ the part a rule looks at is clean.
 
 The release brings `@scarf/scarf` 1.4.0, whose install script reports the install to its maker when the package is
 installed without `--ignore-scripts`.
+
+## Setting Spectral up for gragas
+
+gragas starts no program below the project, so a program in the project's own `node_modules` is refused, also when a
+`tool-paths` line names it. Install Spectral in a folder of its own outside every project, with the other two packages
+at the versions above. `--ignore-scripts` keeps the install script above from running:
+
+```sh
+npm install --prefix /home/me/tools/spectral --save-exact --ignore-scripts \
+  @stoplight/spectral-cli@6.17.1 @stoplight/spectral-rulesets@1.23.1 @stoplight/spectral-core@1.24.1
+```
+
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+
+```yaml
+version: 1
+sandbox: netblock
+tool-paths:
+  "/home/me/src/shop":
+    "spectral@6.17.1": "/home/me/tools/spectral/node_modules/.bin/spectral"
+```
+
+To name it for every project, write the `spectral@6.17.1` line in the tools file instead.
+Keep `sandbox: netblock` in the settings file: gragas runs Spectral only behind that block.
+gragas's `docs/settings.md`, "A node tool", says more.

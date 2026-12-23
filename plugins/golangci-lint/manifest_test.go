@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,7 +16,7 @@ import (
 // bundle is the version of the bundle this source builds, plugins/golangci-lint/<bundle>/: the newest folder. A
 // released folder never changes (gate/ledger.sh), so a change to the plugin is the next version's folder, and the
 // tests of the module read that one.
-const bundle = "4.1.0"
+const bundle = "5.0.0"
 
 // TestTheAdapterAndTheManifestAreTheBundlesVersion: the adapter the plugin embeds and the manifest beside the .wasm both
 // say the version of the folder. Risk: a folder whose plugin calls itself another version.
@@ -72,6 +73,11 @@ func TestManifestIsTheSchemasShape(t *testing.T) {
 			t.Errorf("manifest.json has the key %s, which the manifest schema does not know", k)
 		}
 	}
+	// gragas keeps no cache of the tool's between runs: a cache filled while the config was named golangci.json answers
+	// with no findings under golangci.yml, so no variable may name one that outlives a step.
+	if ids := cacheVarGrants(m); len(ids) > 0 {
+		t.Errorf("manifest.json grants cache_vars to %v", ids)
+	}
 	if m["tool"] != "golangci-lint" || !slices.Equal(toStrings(m["provides"]), []string{"plan", "entries", "findings", "rank", "preset", "merge"}) {
 		t.Errorf("tool or provides: %v %v", m["tool"], m["provides"])
 	}
@@ -83,4 +89,27 @@ func toStrings(v any) []string {
 		out = append(out, e.(string))
 	}
 	return out
+}
+
+// cacheVarGrants are the ids of the programs whose grant has cache_vars.
+func cacheVarGrants(m map[string]any) []string {
+	var ids []string
+	programs, _ := m["programs"].([]any)
+	for _, p := range programs {
+		grant, _ := p.(map[string]any)
+		if _, ok := grant["cache_vars"]; ok {
+			ids = append(ids, fmt.Sprint(grant["id"]))
+		}
+	}
+	return ids
+}
+
+func TestAGrantWithCacheVarsIsFound(t *testing.T) {
+	named := map[string]any{"programs": []any{map[string]any{"id": "a"}, map[string]any{"id": "b", "cache_vars": []any{"X"}}}}
+	if got := cacheVarGrants(named); !slices.Equal(got, []string{"b"}) {
+		t.Errorf("got %v, want b", got)
+	}
+	if got := cacheVarGrants(map[string]any{"programs": []any{map[string]any{"id": "a"}}}); len(got) != 0 {
+		t.Errorf("got %v, want none", got)
+	}
 }
