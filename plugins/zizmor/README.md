@@ -23,6 +23,17 @@ entry's value, so a finding waived that way is waived without being shown.
 zizmor's report holds the pedantic findings the run drops, so a project with many workflows reaches gragas's output
 cap sooner; a report that was cut short is a run that did not run, never a clean one.
 
+## The preset and the list of paths
+
+`preset` writes `zizmor.yml` from the entries: an entry off disables its audit, a warning or an info remaps the
+severity. `unpinned-uses` has one option, `any-ref`: the paths a workflow may use at any ref, each
+`owner/repository/path` to one workflow or action. The plugin writes the policies and always ends them with
+`"*": hash-pin`. An owner alone, a repository alone, a wildcard, a ref, an empty line and a path listed twice are
+refused. No list, or an empty one, is the strict form. `entries` reads the list back in byte order.
+
+`merge` puts the entries a project's values complete in their places and merges the project's own config over them.
+A note names each audit the project's file switches off, ignores or lets something through.
+
 ## Setting zizmor up for gragas
 
 The manifest names no install command, and its place for zizmor is `.tools/bin/zizmor` in the project. gragas starts no
