@@ -120,7 +120,7 @@ merge the two. A project that sets `no-restricted-imports` after the preset ther
 and a read reports each one missing. To add bans and keep the preset's, take the preset's setting and extend it:
 
 ```js
-import preset from "./gragas.eslint.config.js";
+import preset from "<package>/presets/eslint/eslint.config.js"; // <package>: the package your release is installed as
 
 const held = preset.findLast((c) => c.rules?.["no-restricted-syntax"]).rules["no-restricted-syntax"];
 
@@ -179,7 +179,7 @@ reads no disable comment.
 The project's own `eslint.config.js` spreads the preset and adds its own objects after it:
 
 ```js
-import preset from "./gragas.eslint.config.js";
+import preset from "<package>/presets/eslint/eslint.config.js"; // <package>: the package your release is installed as
 
 export default [...preset /* , the project's own objects */];
 ```

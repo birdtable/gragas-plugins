@@ -28,8 +28,9 @@ change; so the bundle takes 8.30.1 alone, since a patch release may add a defaul
 ## A run
 
 The run is `gitleaks dir --redact` with a JSON report on stdout. A finding takes its rule's description as its
-message, and the plugin never reads the text a rule matched. Nothing gitleaks writes to stderr is in an answer. A
-leak in the config is not a finding; a leak anywhere else that is not a fixture makes the run one that did not run.
+message, and the plugin never reads the text a rule matched. Of what gitleaks writes to stderr, an answer holds only a
+file path taken from its log, in the reason of a run that did not run. A leak in the config is not a finding; a leak
+anywhere else that is not a fixture makes the run one that did not run.
 
 **A file that was not scanned is never clean.** The run is at debug level, where gitleaks says what it skipped. A
 binary file, a path the default allowlist skips (a picture or a PDF is one), a file it may not read and a file it failed on
@@ -44,7 +45,8 @@ leak that starts on that line. The comment without `gragas waiver` and an id wai
 the line above.
 
 The plugin reads the line from the file as the run had it: after the scan, a second round runs `gitleaks version` and
-collects the files with leaks, 256 at most. A line it cannot read holds no waiver, so the leak stands; a collected file over 1 MiB, or more than 8 MiB of files in one run, ends the run in an error.
+collects the files with leaks, 256 at most, 16 to a run. A line it cannot read holds no waiver, so the leak stands; a
+collected file over 1 MiB, or 16 that are more than 8 MiB together, ends the run in an error. Both limits are gragas's.
 
 ## The preset
 
@@ -66,3 +68,25 @@ calls.
 - `gragas prove` runs the rules' example pairs with that preset. If it says that it leaves the tool out, name the
   level with `--level`.
 - `gragas plugin record` records a run of the tool.
+
+## Setting gitleaks up for gragas
+
+gragas starts no program below the project, so a gitleaks in `.tools/bin` there is not taken, also when a `tool-paths`
+line names it. Install gitleaks 8.30.1 in a folder of its own outside every project:
+
+```sh
+GOBIN=/home/me/tools/gitleaks go install -tags=gore2regex -ldflags=-X=github.com/zricethezav/gitleaks/v8/version.Version=8.30.1 github.com/zricethezav/gitleaks/v8@v8.30.1
+```
+
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute, the project's as `pwd -P` prints it:
+
+```yaml
+version: 1
+tool-paths:
+  "/home/me/src/shop":
+    "gitleaks@8.30.1": "/home/me/tools/gitleaks/gitleaks"
+```
+
+To name it for every project, write the `gitleaks@8.30.1` line in the tools file instead.
+Set `sandbox: netblock` in the settings file: a read of `.gitleaks.toml` through this plugin needs that block.
+gragas's `docs/settings.md`, "Which reads need the block", says more.

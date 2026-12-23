@@ -14,5 +14,23 @@ An audit that cannot report in that run has its entry off: `impostor-commit`, `k
 Known gap: zizmor honours a `# zizmor: ignore[<audit>]` comment in a workflow, and this bundle does not list it in an
 entry's value, so a finding waived that way is waived without being shown.
 
-The manifest names no install command. Install the release where the grant looks for it:
-`cargo install --locked --version 1.32.0 --root .tools zizmor`.
+## Setting zizmor up for gragas
+
+The manifest names no install command, and its place for zizmor is `.tools/bin/zizmor` in the project. gragas starts no
+program below the project, so a zizmor there is not taken, also when a `tool-paths` line names it. Install zizmor 1.32.0
+in a folder of its own outside every project:
+
+```sh
+cargo install --locked --version 1.32.0 --root /home/me/tools/zizmor zizmor
+```
+
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute, the project's as `pwd -P` prints it:
+
+```yaml
+version: 1
+tool-paths:
+  "/home/me/src/shop":
+    "zizmor@1.32.0": "/home/me/tools/zizmor/bin/zizmor"
+```
+
+To name it for every project, write the `zizmor@1.32.0` line in the tools file instead.
