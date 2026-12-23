@@ -1,0 +1,30 @@
+TOKEN: TAG_OPEN
+  Data: "<p"
+  Location: /scratch/control.html:1:1
+TOKEN: WHITESPACE
+  Data: " "
+  Location: /scratch/control.html:1:3
+TOKEN: ATTR_NAME
+  Data: "class"
+  Location: /scratch/control.html:1:4
+TOKEN: ATTR_VALUE
+  Data: "=\"note\""
+  Location: /scratch/control.html:1:9
+TOKEN: TAG_CLOSE
+  Data: ">"
+  Location: /scratch/control.html:1:16
+TOKEN: TEXT
+  Data: "a &gt; b"
+  Location: /scratch/control.html:1:17
+TOKEN: TAG_OPEN
+  Data: "</p"
+  Location: /scratch/control.html:1:25
+TOKEN: TAG_CLOSE
+  Data: ">"
+  Location: /scratch/control.html:1:28
+TOKEN: WHITESPACE
+  Data: "\n"
+  Location: /scratch/control.html:1:29
+TOKEN: EOF
+  Data: ""
+  Location: /scratch/control.html:2:1

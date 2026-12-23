@@ -1,0 +1,1 @@
+{"ok":{"findings":[{"column":1,"key":"html-validate-disable","line":1,"message":"a comment switches rules off here: <!-- [html-validate-disable-next no-inline-style] -->","path":"disabled.html","severity":"warning"}],"ran":true}}

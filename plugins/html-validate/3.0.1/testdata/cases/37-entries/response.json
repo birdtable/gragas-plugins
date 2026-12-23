@@ -1,0 +1,1 @@
+{"ok":{"entries":[{"key":"no-inline-style","on":true,"severity":"error"},{"key":"no-raw-characters","on":true,"options":{"relaxed":true},"severity":"warning"},{"key":"void-style","on":false}]}}

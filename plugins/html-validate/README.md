@@ -2,6 +2,8 @@
 
 The plugin for [html-validate](https://html-validate.org) 11, from 11.29.0.
 
+3.0.0 can't start html-validate: update to 3.0.1.
+
 - `entries` reads `html-validate --print-config` for one `.html` probe file. A rule's key is its id, as a report's
   `messages[].ruleId` carries it (`no-inline-style`).
 - `findings` reads the JSON formatter's report on standard output. With a project's config the run takes the config

@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "html-validate printed no report: exit 1: bad config",
+    "findings": []
+  }
+}
