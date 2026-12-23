@@ -27,6 +27,8 @@ versions it could report no finding where `go vet` found some: upgrade, and run 
 Not here: the cgo check of a project's tag naming a C library. The wire carries no field for a project's tags, so the
 check waits for a tags field on the plan request.
 
+The install line names birdtable's analyzers, so a rulebook with analyzers of its own is not served by it.
+
 ## What works today
 
 Installing this plugin does not make `gragas check` use it. go vet takes no config file, so check compares nothing

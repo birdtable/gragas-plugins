@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -24,12 +25,17 @@ func manifest(t *testing.T) map[string]any {
 	return m
 }
 
-// TestInstallAnswer holds the install line the manifest prints: `go get -tool` of the module at the pin's version,
-// into tools/go.mod, and no other word. Risk: an install that names a version the pin does not, or that runs `go install` (a binary outside
+// rulebookMajor is the major of the rulebook this bundle is for. The analyzers are a module of that rulebook's
+// repository, tagged with its release, so the module's path ends in it.
+const rulebookMajor = 3
+
+// TestInstallAnswer holds the install line the manifest prints: `go get -tool` of the analyzers' module at the pin's
+// version, into tools/go.mod, and no other word. Risk: an install that names a version the pin does not, or that runs `go install` (a binary outside
 // the project's tools/go.mod, which the plan reads).
 func TestInstallAnswer(t *testing.T) {
 	wiring, _ := manifest(t)["wiring"].(map[string]any)
-	want := []any{"go", "get", "-modfile=tools/go.mod", "-tool", "{source}@v{version}"}
+	want := []any{"go", "get", "-modfile=tools/go.mod", "-tool",
+		fmt.Sprintf("github.com/birdtable/rulebook/checkers/go-analyzers/v%d@v{version}", rulebookMajor)}
 	if !reflect.DeepEqual(wiring["install"], want) {
 		t.Fatalf("plugin.json install is %v, want %v", wiring["install"], want)
 	}

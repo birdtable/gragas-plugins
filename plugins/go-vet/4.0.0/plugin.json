@@ -15,7 +15,7 @@
   "code_configs": ["go.mod"],
   "wiring": {
     "run_line": "go vet -vettool $(go tool -modfile=tools/go.mod -n go-analyzers) ./...",
-    "install": ["go", "get", "-modfile=tools/go.mod", "-tool", "{source}@v{version}"]
+    "install": ["go", "get", "-modfile=tools/go.mod", "-tool", "github.com/birdtable/rulebook/checkers/go-analyzers/v3@v{version}"]
   },
   "programs": [
     {
