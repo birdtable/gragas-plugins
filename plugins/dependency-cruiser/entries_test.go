@@ -39,6 +39,28 @@ func TestAnEntrySaysWhatTheConfigLeavesOut(t *testing.T) {
 	}
 }
 
+// TestAReadWithNoScratchFolderTakesTheConfigsFolder: a read-back may name no scratch folder. The baseDir the tool
+// prints is then its own where it is the folder of the config it was given, and said where it is another.
+func TestAReadWithNoScratchFolderTakesTheConfigsFolder(t *testing.T) {
+	read := func(base string) string {
+		report, err := json.Marshal(`{"modules":[],"summary":{"violations":[],"optionsUsed":{"baseDir":"` + base + `",` +
+			`"rulesFile":"/s/c"},"ruleSetUsed":{"forbidden":[{"name":"a","severity":"error","from":{"path":"."},` +
+			`"to":{"circular":true}}]}}}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(answer(t, []byte(`{"body":{"config":[],"have":[{"cut":false,"exit":0,"files":[],"kind":"run","round":0,`+
+			`"stderr":{"text":""},"stdout":{"text":`+string(report)+`},"step":0}],"target":"source",`+
+			`"tool_version":"18.9.0"},"contract":3,"features":[],"op":"entries"}`)))
+	}
+	if out := read("/s"); strings.Contains(out, "config.options") || !strings.Contains(out, `"path":"."`) {
+		t.Errorf("the tool's own baseDir is said: %s", out)
+	}
+	if out := read("/s/sub"); !strings.Contains(out, `"config.options":{"baseDir":"/s/sub"}`) {
+		t.Errorf("a moved baseDir is not said: %s", out)
+	}
+}
+
 // TestNoCacheAndNoHiddenOption: every cruise has --no-cache, and builtInModules is refused by name.
 func TestNoCacheAndNoHiddenOption(t *testing.T) {
 	plan := func(config, on string) string {

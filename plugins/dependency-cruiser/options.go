@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
@@ -60,11 +61,17 @@ func (c Cruiser) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) 
 		if err := json.Unmarshal(req.Have[i].Stdout.Data, &printed); err != nil {
 			return resp, plugin.Unreadablef(where, "the report's options do not read: %v", err)
 		}
+		// The tool's own baseDir is the folder it ran in, the scratch folder; a config can move it. A read-back may
+		// name no scratch folder: it is then the folder of the config the run was given.
+		ran := req.Scratch
+		var rules string
+		if ran == "" && json.Unmarshal(printed.Summary.OptionsUsed["rulesFile"], &rules) == nil {
+			ran = path.Dir(rules)
+		}
 		said := map[string]json.RawMessage{}
 		for name, v := range printed.Summary.OptionsUsed {
-			// The tool's own baseDir is the folder it ran in, the scratch folder; a config can move it.
 			var dir string
-			if name == "baseDir" && json.Unmarshal(v, &dir) == nil && dir == req.Scratch {
+			if name == "baseDir" && json.Unmarshal(v, &dir) == nil && dir == ran {
 				continue
 			}
 			if !slices.Contains(wholeGraph, name) && !atDefault(name, v) {
