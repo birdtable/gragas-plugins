@@ -135,6 +135,11 @@ func readRule(raw json.RawMessage) (any, string, error) {
 // readDocuments reads the preset's rules.yml: the comment lines that open it (the mark), kept as they are, and the
 // rules, each document one mapping, as {"rules":[...]} in JSON with each mapping's keys in the file's order.
 func readDocuments(text string) (head string, rules []byte, err error) {
+	return walkDocuments(text, func(*yaml.Node) error { return nil })
+}
+
+// walkDocuments is readDocuments with a check of each rule's mapping, whose error ends the read.
+func walkDocuments(text string, check func(*yaml.Node) error) (head string, rules []byte, err error) {
 	lines := strings.SplitAfter(text, "\n")
 	n := 0
 	for n < len(lines) && strings.HasPrefix(lines[n], "#") {
@@ -153,6 +158,9 @@ func readDocuments(text string) (head string, rules []byte, err error) {
 		}
 		if len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
 			return "", nil, fmt.Errorf("document %d is not one rule, a mapping", i+1)
+		}
+		if err := check(&doc); err != nil {
+			return "", nil, fmt.Errorf("document %d: %w", i+1, err)
 		}
 		if i > 0 {
 			b.WriteString(",")
@@ -215,6 +223,27 @@ func nodeJSON(b *bytes.Buffer, n *yaml.Node) error {
 	return nil
 }
 
+// planRules is the rules of a rules.yml a plan takes, as readDocuments gives them, or why it takes none. A rule file
+// with nothing against it is parsed once, since the interpreter a plugin runs in pays for each parse by the rule. Any
+// other is read again by namesCustomLanguages and readDocuments, which say what is wrong with it.
+func planRules(at, text string) ([]byte, error) {
+	if _, rules, err := walkDocuments(text, loadsNoCode); err == nil {
+		return rules, nil
+	}
+	custom, err := namesCustomLanguages(text)
+	if custom {
+		return nil, plugin.Refusedf(at, "%s holds customLanguages, which names code ast-grep would load", rulesFile)
+	}
+	_, rules, bad := readDocuments(text)
+	if bad != nil {
+		err = bad
+	}
+	if err != nil {
+		return nil, plugin.Refusedf(at, "%s is not one rule to a YAML document: %v", rulesFile, err)
+	}
+	return rules, nil
+}
+
 // Plan refuses a config this plugin does not write, before the SDK's plan reads it: the one config file is rules.yml, and
 // it is one rule to a YAML document. Anything else is not what the preset places or the merge renders, and ast-grep would
 // read it as a rule or as nothing. It also refuses what names code ast-grep would load: customLanguages in the config,
@@ -223,6 +252,7 @@ func (m merger) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
 	if r.For == wire.ForRun && len(r.Config) > 1 {
 		return wire.PlanResponse{}, plugin.Refusedf("/config", "a run takes one %s, and was given %d config files", rulesFile, len(r.Config))
 	}
+	var rules []byte
 	for i, c := range r.Config {
 		at := fmt.Sprintf("/config/%d", i)
 		if c.Path != rulesFile {
@@ -235,15 +265,9 @@ func (m merger) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
 		if c.Data != nil {
 			text = string(c.Data.Data)
 		}
-		custom, err := namesCustomLanguages(text)
-		if custom {
-			return wire.PlanResponse{}, plugin.Refusedf(at+"/data/text", "%s holds customLanguages, which names code ast-grep would load", rulesFile)
-		}
-		if _, _, bad := readDocuments(text); bad != nil {
-			err = bad
-		}
-		if err != nil {
-			return wire.PlanResponse{}, plugin.Refusedf(at+"/data/text", "%s is not one rule to a YAML document: %v", rulesFile, err)
+		var err error
+		if rules, err = planRules(at+"/data/text", text); err != nil {
+			return wire.PlanResponse{}, err
 		}
 	}
 	for i, f := range r.Fixtures {
@@ -252,7 +276,7 @@ func (m merger) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
 		}
 	}
 	if r.For == wire.ForRun && len(r.Config) == 1 {
-		read := readExtensions(string(r.Config[0].Data.Data))
+		read := readExtensions(rules)
 		for i, f := range r.Fixtures {
 			if !read[extension(f)] {
 				return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/fixtures/%d", i), "no rule reads this file's language: %s", f)

@@ -1,5 +1,14 @@
 # Changelog of the ast-grep plugin
 
+## 3.1.2
+
+Update from 3.1.1.
+
+**Changed**
+
+- A plan parses a `rules.yml` it takes once, not three times. A project with many rules waits less for each run. What
+  the plan answers is the same, byte for byte.
+
 ## 3.1.1
 
 Update from 3.1.0.
