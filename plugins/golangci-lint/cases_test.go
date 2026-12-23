@@ -69,10 +69,24 @@ func cases() []kase {
 			{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1"}},
 			{Key: "gocritic", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.2"}}}}},
 		{"22-preset", "preset", wire.PresetRequest{ToolVersion: "2.15.0", Mark: "", Inputs: settingsOfText(`{"linters":{"enable":["govet"]}}`), Entries: []wire.PresetEntry{}}},
+		// Two depguard entries that a project's values filled, each with a list of its own, where settings.yml holds no
+		// depguard block.
+		{"25-preset", "preset", wire.PresetRequest{ToolVersion: "2.15.0", Mark: "", Inputs: noSettings(), Entries: filledLists()}},
+		// The same two entries merged: the preset as 25-preset answers it, and a list of the project's own.
+		{"26-merge", "merge", wire.MergeRequest{ToolVersion: "2.15.0", Entries: filledLists(),
+			Preset:  []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte(`{"version":"2","linters":{"enable":["depguard"],"settings":{"depguard":{"rules":{"one":{"deny":[{"desc":"d","pkg":"x"}]},"two":{"deny":[{"desc":"d","pkg":"y"}]}}}}},"severity":{"default":"error"},"issues":{"max-issues-per-linter":0,"max-same-issues":0,"uniq-by-line":false},"run":{"relative-path-mode":"wd"}}` + "\n")}}},
+			Project: []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte(`{"linters":{"settings":{"depguard":{"rules":{"own":{"deny":[{"desc":"d","pkg":"z"}]}}}}}}` + "\n")}}}}},
 		{"13-rank", "rank", wire.RankRequest{ToolVersion: "2.15.0", Pairs: []wire.Pair{
 			{Key: "govet", Aspect: wire.AspectValue, Preset: json.RawMessage(`true`), Found: json.RawMessage(`false`)},
 			{Key: "govet", Aspect: wire.AspectValue, Preset: json.RawMessage(`false`), Found: json.RawMessage(`true`)},
 			{Key: "govet", Aspect: wire.AspectValue, Preset: json.RawMessage(`true`), Found: json.RawMessage(`true`)}}}},
+	}
+}
+
+func filledLists() []wire.PresetEntry {
+	return []wire.PresetEntry{
+		bound("go.deps.1", `{"rules":{"one":{"deny":[{"desc":"d","pkg":"x"}]}}}`),
+		bound("go.deps.2", `{"rules":{"two":{"deny":[{"desc":"d","pkg":"y"}]}}}`),
 	}
 }
 

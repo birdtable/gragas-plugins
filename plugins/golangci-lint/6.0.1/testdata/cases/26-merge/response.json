@@ -1,0 +1,11 @@
+{
+  "ok": {
+    "merged": true,
+    "files": [
+      {
+        "path": ".golangci.yml",
+        "text": "{\"version\":\"2\",\"linters\":{\"enable\":[\"depguard\"],\"settings\":{\"depguard\":{\"rules\":{\"one\":{\"deny\":[{\"desc\":\"d\",\"pkg\":\"x\"}]},\"two\":{\"deny\":[{\"desc\":\"d\",\"pkg\":\"y\"}]},\"own\":{\"deny\":[{\"desc\":\"d\",\"pkg\":\"z\"}]}}}}},\"severity\":{\"default\":\"error\"},\"issues\":{\"max-issues-per-linter\":0,\"max-same-issues\":0,\"uniq-by-line\":false},\"run\":{\"relative-path-mode\":\"wd\"}}\n"
+      }
+    ]
+  }
+}

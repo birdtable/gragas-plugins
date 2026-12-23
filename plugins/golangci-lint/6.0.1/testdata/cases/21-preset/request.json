@@ -1,0 +1,57 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "preset",
+  "body": {
+    "tool_version": "2.15.0",
+    "inputs": [
+      {
+        "path": "settings.yml",
+        "data": {
+          "text": "{\"linters\":{\"settings\":{\"depguard\":{\"rules\":{\"main\":{\"deny\":[{\"pkg\":\"os/exec\",\"desc\":\"no\"}]}}}}}}"
+        }
+      }
+    ],
+    "entries": [
+      {
+        "key": "depguard",
+        "target": "source",
+        "severity": "error",
+        "options": {
+          "rules": {
+            "main": {
+              "deny": [
+                {
+                  "desc": "no",
+                  "pkg": "os/exec"
+                }
+              ]
+            }
+          }
+        },
+        "trial": false,
+        "rules": [
+          "go.deps.1"
+        ]
+      },
+      {
+        "key": "errcheck",
+        "target": "source",
+        "severity": "error",
+        "trial": false,
+        "rules": [
+          "go.err.1"
+        ]
+      },
+      {
+        "key": "gocritic",
+        "target": "source",
+        "severity": "error",
+        "trial": false,
+        "rules": [
+          "go.err.2"
+        ]
+      }
+    ]
+  }
+}

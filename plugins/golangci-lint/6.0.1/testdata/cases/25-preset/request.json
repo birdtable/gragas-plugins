@@ -1,0 +1,62 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "preset",
+  "body": {
+    "tool_version": "2.15.0",
+    "inputs": [
+      {
+        "path": "settings.yml",
+        "data": {
+          "text": "{}\n"
+        }
+      }
+    ],
+    "entries": [
+      {
+        "key": "depguard",
+        "target": "source",
+        "severity": "error",
+        "value": true,
+        "options": {
+          "rules": {
+            "one": {
+              "deny": [
+                {
+                  "desc": "d",
+                  "pkg": "x"
+                }
+              ]
+            }
+          }
+        },
+        "trial": false,
+        "rules": [
+          "go.deps.1"
+        ]
+      },
+      {
+        "key": "depguard",
+        "target": "source",
+        "severity": "error",
+        "value": true,
+        "options": {
+          "rules": {
+            "two": {
+              "deny": [
+                {
+                  "desc": "d",
+                  "pkg": "y"
+                }
+              ]
+            }
+          }
+        },
+        "trial": false,
+        "rules": [
+          "go.deps.2"
+        ]
+      }
+    ]
+  }
+}

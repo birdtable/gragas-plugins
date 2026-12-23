@@ -107,6 +107,11 @@ func (p *plug) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 		for _, r := range e.Rules {
 			one := e
 			one.Rules = []string{r}
+			// withOptions writes every entry's options, joined by name, so the SDK is not asked to: it keeps one
+			// entry's options of a key and would note the others as not written.
+			if hasOptions(one) {
+				one.Options = nil
+			}
 			each.Entries = append(each.Entries, one)
 			from = append(from, i)
 		}

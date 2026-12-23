@@ -81,3 +81,37 @@ func TestAnEmptyBlockIsABlock(t *testing.T) {
 		t.Errorf("got %v, want a refusal that names the key", err)
 	}
 }
+
+// TestOnlyAClashIsNoted: two entries of one linter whose options join are written whole and no note says otherwise;
+// two that state the severity otherwise are noted.
+func TestOnlyAClashIsNoted(t *testing.T) {
+	one := bound("a.b.1", `{"rules":{"one":{}}}`)
+	two := bound("c.d.1", `{"rules":{"two":{}}}`)
+	r, err := preset(t, one, two)
+	if err != nil || len(r.Notes) != 0 {
+		t.Fatalf("got %v and notes %q, want neither", err, r.Notes)
+	}
+	two.Severity = wire.SeverityWarning
+	r, err = preset(t, one, two)
+	if err != nil || !strings.Contains(strings.Join(r.Notes, "\n"), "severity") {
+		t.Errorf("got %v and notes %q, want the severity noted", err, r.Notes)
+	}
+}
+
+// TestABlockThatFallsIsSaid: the only binding of depguard waits for a project's values, so the preset holds no entry
+// of it. settings.yml's block is left out, the preset says so, and the filled entry's merge does not bring it back.
+func TestABlockThatFallsIsSaid(t *testing.T) {
+	built, err := newTest(t).Preset(wire.PresetRequest{ToolVersion: "2.15.0", Entries: []wire.PresetEntry{},
+		Inputs: []wire.File{{Path: "settings.yml", Data: wire.Bytes{Data: []byte(`{"linters":{"settings":{"depguard":{"rules":{"book":{}}}}}}`)}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(built.Notes, "\n"), "linters.settings.depguard is left out of the file") ||
+		!strings.Contains(strings.Join(built.Notes, "\n"), "not this block") {
+		t.Errorf("notes %q do not say that the block falls", built.Notes)
+	}
+	got, err := mergeFilled(t, built.Files[0].Text, filled("depguard", `{"rules":{"own":{}}}`))
+	if err != nil || strings.Contains(got, `"book"`) {
+		t.Errorf("got %v and %s, want the filled entry alone", err, got)
+	}
+}
