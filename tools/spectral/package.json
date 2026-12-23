@@ -1,0 +1,8 @@
+{
+  "name": "record-spectral",
+  "private": true,
+  "description": "The pin the plugin-record job installs Spectral from: package-lock.json holds each package's address and integrity.",
+  "dependencies": {
+    "@stoplight/spectral-cli": "6.17.1"
+  }
+}

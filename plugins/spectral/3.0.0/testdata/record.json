@@ -1,0 +1,10 @@
+{
+  "tool": "spectral",
+  "version": "6.17.1",
+  "calls": [
+    {"op": "entries", "config": [".spectral.yaml"], "case": 20},
+    {"op": "findings", "config": [".spectral.yaml"], "fixtures": ["planted.yaml"], "case": 21},
+    {"op": "findings", "config": [".spectral.yaml"], "fixtures": ["clean.yaml"], "case": 22},
+    {"op": "findings", "config": ["spectral.yaml"], "fixtures": ["empty.yaml"], "case": 28}
+  ]
+}

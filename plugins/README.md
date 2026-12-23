@@ -50,6 +50,7 @@ Each manifest answers how its tool is wired in, and `answers_test.go` of each pl
 | lychee | no | places `shared.lychee.toml`; the setting is `--config <the placed file>`; no install command and no suppression comment |
 | vale | no | places `shared.vale.ini`; the setting is `--config <the placed file>`; no install command and no suppression comment |
 | agnix | no | places `shared.agnix.toml`; the setting is `--config <the placed file>`; the suppression comment is `agnix-disable-next-line`; no install command |
+| spectral | no | places `spectral.yaml`; the setting is `--ruleset <the placed file>` |
 | squawk | no | places `squawk.toml`; the setting is `--config <the placed file>` |
 | oasdiff | no | places `oasdiff-severity-levels.txt`; the setting is `--severity-levels <the placed file>` |
 
