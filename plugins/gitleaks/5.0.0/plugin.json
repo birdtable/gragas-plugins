@@ -3,7 +3,7 @@
   "needs": [],
   "kind": "tool",
   "name": "gitleaks",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "tool": "gitleaks",
   "tool_versions": ">=8.30.1 <8.30.2",
   "targets": ["source"],
@@ -34,5 +34,25 @@
   "place": ["gitleaks.toml"],
   "setting": {"file": "gitleaks.toml", "argv": ["--config", "{file}"]},
   "waive": {"comment": "// gitleaks:allow gragas waiver {waiver}"},
-  "wasm": "sha256:c49e8f309f56e69b7261d29a733561a0d1f59775aa1b22bb720aeaa3d287df58"
+  "config": {
+    "files": [
+      ".gitleaks.toml"
+    ]
+  },
+  "counted": {
+    "directives": [
+      {
+        "kind": "gitleaks\u003aallow",
+        "words": [
+          "gitleaks\u003aallow"
+        ],
+        "after": [
+          "any"
+        ],
+        "files": [
+          "*"
+        ]
+      }
+    ]
+  }
 }
