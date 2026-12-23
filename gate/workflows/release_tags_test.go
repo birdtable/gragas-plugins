@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // planStub stands in for gate/release.sh in the throwaway repository: plan prints the line release-tags.sh
@@ -107,6 +109,50 @@ func TestTheReleaseTagsOnlyVersionFolders(t *testing.T) {
 	said, tags, ledger, err := r.releaseTags(t, "fixture")
 	if err == nil || len(tags) != 0 || len(ledger) != 0 || !strings.Contains(said, "the plan of fixture/v1.1.0 is red") {
 		t.Errorf("a version folder with no plugin.json: %v, tags %q, ledger %q, want a red plan and neither\n%s", err, tags, ledger, said)
+	}
+}
+
+// listTemplate is how the release tasks name the value of PLUGIN.
+const listTemplate = `{{default "" .PLUGIN}}`
+
+// asTask runs the Taskfile's task in the repository as task fills it: the value written in place of its
+// template, in the command's text and in the task's variables of the environment.
+func (r tagsRepo) asTask(t *testing.T, name, plugin string) (string, error) {
+	t.Helper()
+	var f struct {
+		Tasks map[string]map[string]any `yaml:"tasks"`
+	}
+	if err := yaml.Unmarshal([]byte(read(t, "Taskfile.yml")), &f); err != nil {
+		t.Fatal(err)
+	}
+	cmds, _ := f.Tasks[name]["cmds"].([]any)
+	if len(cmds) != 1 {
+		t.Fatalf("the %s task is not one command", name)
+	}
+	step, _ := cmds[0].(map[string]any)
+	text, _ := step["cmd"].(string)
+	cmd := exec.Command("sh", "-c", strings.ReplaceAll(text, listTemplate, plugin))
+	cmd.Dir, cmd.Env = r.dir, slices.Clone(r.env)
+	env, _ := f.Tasks[name]["env"].(map[string]any)
+	for key, value := range env {
+		s, _ := value.(string)
+		cmd.Env = append(cmd.Env, key+"="+strings.ReplaceAll(s, listTemplate, plugin))
+	}
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+// TestAQuoteMarkInAReleaseNameRunsNothing: a name that ends a quoting and goes on as a command reaches the
+// script as one name, which refuses it, so nothing it says is run. Risk: a task that writes the name into its
+// command's text.
+func TestAQuoteMarkInAReleaseNameRunsNothing(t *testing.T) {
+	t.Parallel()
+	for task, refusal := range map[string]string{releaseTask: "release-tags: ", "release-verify": "release-verify: "} {
+		r := newTagsRepo(t, "plugins/b/2.0.0/plugin.json")
+		said, err := r.asTask(t, task, "b'; : > ran; : '")
+		if _, statErr := os.Stat(filepath.Join(r.dir, "ran")); err == nil || statErr == nil || !strings.HasPrefix(said, refusal) {
+			t.Errorf("%s with a quote mark: %v, the planted command ran %t, want a refusal and no run\n%s", task, err, statErr == nil, said)
+		}
 	}
 }
 
