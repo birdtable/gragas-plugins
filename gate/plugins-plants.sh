@@ -35,7 +35,8 @@
 # way; findings-bundle-red provides findings too, so C19 is accepted with C18; bad-case-red holds a case that is not
 # JSON, and is red at C6 even on red/; released-bundle-red is named by RELEASES, with no case, and is red at C18
 # even on red/: a released bundle is never accepted so.
-# older-form-red holds a manifest.json beside its plugin.json, and two-versions-red a second version folder: each is
+# older-form-red holds a manifest.json beside its plugin.json, two-versions-red a second version folder and
+# two-versions-v-red one whose name begins with v: each is
 # refused before a bundle is read.
 # The harness road (gate/plugin-road.sh): harness-control is a harness bundle gate/harness-plugins names, taken in and
 # not run through plugin test. harness-tool-field-red holds a tool's field and harness-digest-red a digest that is not

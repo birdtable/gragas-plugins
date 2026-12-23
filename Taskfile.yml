@@ -261,8 +261,8 @@ tasks:
         timeout: 5m
 
   # hatch leak is what gragas's push runs: its hooks, public-text, names and secrets steps over the pushed head, and a
-  # binary is read raw by its blob (hatch v0.26.0 by its pinned commit), up to 60 MiB a file: a binary past that is refused by
-  # its place and size, never passed unread (hatch's internal/leak/binary.go:13, binaryCap = 60 << 20, at 54a11f19). So a
+  # binary is read raw by its blob (hatch v0.28.0 by its pinned commit), up to 60 MiB a file: a binary past that is refused by
+  # its place and size, never passed unread (hatch's internal/leak/binary.go:13, binaryCap = 60 << 20, at 75a2f3de). So a
   # plugin.wasm a push adds or changes that carries a name is refused, with no .hatch-exempt line. The secrets step's rules
   # are the copy of gate/leaks-plugins.toml (--secrets-config) at the clone's refs/remotes/origin/main, hatch's default base
   # ref, since no --base-ref is passed: a stale fetch reads a stale allow-list. The names list is private: hatch is handed the NAME of the
@@ -586,14 +586,20 @@ tasks:
 
   release-tags:
     desc: "The tags of a release for birdtable/ci's tag-push.yml: each bundle of the plugins PLUGIN names (a comma between them) that the ledger has no line for planned, tagged on HEAD, and its RELEASES line appended; an empty PLUGIN is refused; it pushes nothing (gate/release-tags.sh)"
+    env:
+      # through the environment: a name is never written into the command's text
+      PLUGIN_LIST: '{{default "" .PLUGIN}}'
     cmds:
-      - cmd: sh gate/release-tags.sh '{{default "" .PLUGIN}}'
+      - cmd: sh gate/release-tags.sh "$PLUGIN_LIST"
         timeout: 50m
 
   release-verify:
     desc: "Rebuilds each tag a release pushed from the tag origin holds, for birdtable/ci's tag-push.yml after its push, for the plugins PLUGIN names alone when it is set (gate/release-verify.sh)"
+    env:
+      # through the environment: a name is never written into the command's text
+      PLUGIN_LIST: '{{default "" .PLUGIN}}'
     cmds:
-      - cmd: sh gate/release-verify.sh '{{default "" .PLUGIN}}'
+      - cmd: sh gate/release-verify.sh "$PLUGIN_LIST"
         timeout: 50m
 
   release-plants:

@@ -15,7 +15,7 @@ import (
 )
 
 // unnamedBin are the released bundles whose script_at names no bin of their package. The list only shrinks.
-var unnamedBin = []string{"plugins/html-validate/3.0.0/plugin.json"}
+var unnamedBin = []string{}
 
 // scriptAtProblems names each program of a manifest whose script_at is not a pointer to the bin entry of its package's
 // package.json: "/bin/<name>", or "/bin" where bin is one string. A file name there points at nothing. Where the tool's

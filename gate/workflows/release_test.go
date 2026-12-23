@@ -206,7 +206,7 @@ func TestTheReleaseWorkflowTagsOnlyWhatPlanPassed(t *testing.T) {
 	}
 	for name, p := range map[string][2]string{
 		"the task runs another script":    {"sh gate/release-tags.sh", "sh gate/release-plants.sh"},
-		"a failure ignored":               {"sh gate/release-tags.sh '{{default \"\" .PLUGIN}}'\n        timeout", "sh gate/release-tags.sh '{{default \"\" .PLUGIN}}'\n        ignore_error: true\n        timeout"},
+		"a failure ignored":               {"sh gate/release-tags.sh \"$PLUGIN_LIST\"\n        timeout", "sh gate/release-tags.sh \"$PLUGIN_LIST\"\n        ignore_error: true\n        timeout"},
 		"no plan before the tags":         {`sh gate/release.sh plan "$tag"`, `true "$tag"`},
 		"a tag pushed by the script":      {`done < "$plans"`, "git push origin --tags\ndone < \"$plans\""},
 		"a token read by the script":      {`red() {`, `GH_TOKEN="${GITHUB_TOKEN:-}"; red() {`},
@@ -234,6 +234,12 @@ func TestTheReleaseWorkflowTagsOnlyWhatPlanPassed(t *testing.T) {
 	}
 }
 
+// listInEnv is whether the task hands PLUGIN to its command through the environment.
+func listInEnv(task map[string]any) bool {
+	env, _ := task["env"].(map[string]any)
+	return env["PLUGIN_LIST"] == listTemplate
+}
+
 // releaseTaskProblems is what is wrong with the Taskfile's release-tags task and the script it runs: one
 // command, which runs the script and ignores no failure, and a script that makes no tag before every plan,
 // pushes nothing, reads no token, tags annotated, records each line in RELEASES, and skips a bundle the ledger
@@ -250,7 +256,7 @@ func releaseTaskProblems(taskfile, script string) []string {
 	if len(cmds) != 1 {
 		return append(out, "the "+releaseTask+" task is not one command")
 	}
-	if m, ok := cmds[0].(map[string]any); !ok || m["cmd"] != "sh "+releaseScript+" '{{default \"\" .PLUGIN}}'" || m["ignore_error"] != nil {
+	if m, ok := cmds[0].(map[string]any); !ok || m["cmd"] != "sh "+releaseScript+` "$PLUGIN_LIST"` || m["ignore_error"] != nil || !listInEnv(f.Tasks[releaseTask]) {
 		out = append(out, fmt.Sprintf("the command is %v, not sh %s alone with no failure ignored", cmds[0], releaseScript))
 	}
 	for _, bad := range []string{"git push", " push ", "GH_TOKEN", "GITHUB_TOKEN", "x-access-token", "http.extraheader"} {
@@ -420,7 +426,7 @@ func releaseVerifyProblems(taskfile, script string) []string {
 	if len(cmds) != 1 {
 		return []string{"the release-verify task is not one command"}
 	}
-	if m, ok := cmds[0].(map[string]any); !ok || m["cmd"] != "sh "+verifyScript+" '{{default \"\" .PLUGIN}}'" || m["ignore_error"] != nil {
+	if m, ok := cmds[0].(map[string]any); !ok || m["cmd"] != "sh "+verifyScript+` "$PLUGIN_LIST"` || m["ignore_error"] != nil || !listInEnv(f.Tasks["release-verify"]) {
 		out = append(out, fmt.Sprintf("the command is %v, not sh %s alone with no failure ignored", cmds[0], verifyScript))
 	}
 	for _, bad := range []string{"git push", " push ", "git tag ", "GH_TOKEN", "GITHUB_TOKEN", "x-access-token", ">> RELEASES"} {

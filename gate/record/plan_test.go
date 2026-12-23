@@ -37,7 +37,7 @@ func tree(t *testing.T, change map[string]string) string {
 		"RELEASES":                               "# released\nother/v3.0.0 abc\n",
 		"tools.yaml":                             "tools:\n  - id: rowed\n    version: 1.0.0\n",
 		"tools/a-tool.mod":                       "module tools\n\ntool example.test/m/v2/cmd/a-tool\n\nrequire (\n\texample.test/m/v2 v1.2.3 // indirect\n)\n",
-		"plugins/a/3.0.0/plugin.json":          `{"tool":"a-tool"}`,
+		"plugins/a/3.0.0/plugin.json":            `{"tool":"a-tool"}`,
 		"plugins/a/3.0.0/testdata/record.json":   goodCalls,
 		"plugins/a/3.0.0/testdata/record/a.toml": "x",
 		"plugins/a/3.0.0/testdata/record/src/x":  "x",
@@ -110,7 +110,7 @@ func npmTree(input string) map[string]string {
 		"tools/a-tool/package.json": `{"name":"the-pinned-install"}`,
 		"tools/a-tool/package-lock.json": `{"lockfileVersion":3,"packages":{"node_modules/@s/a-cli":{"version":"1.2.3",` +
 			`"resolved":"https://registry.npmjs.org/@s/a-cli/-/a-cli-1.2.3.tgz","integrity":"sha512-x"}}}`,
-		"plugins/a/3.0.0/plugin.json":            `{"tool":"a-tool","programs":[{"id":"a-tool","manifest":"node_modules/@s/a-cli/package.json"}]}`,
+		"plugins/a/3.0.0/plugin.json":              `{"tool":"a-tool","programs":[{"id":"a-tool","manifest":"node_modules/@s/a-cli/package.json"}]}`,
 		"plugins/a/3.0.0/testdata/record/" + input: `{"name":"a-fixture"}`,
 	}
 }
@@ -282,7 +282,7 @@ func TestAReleasedBundleIsPassedOver(t *testing.T) {
 	t.Parallel()
 	next := map[string]string{
 		"RELEASES":                               "a/v3.0.0 abc\n",
-		"plugins/a/3.1.0/plugin.json":          `{"tool":"a-tool"}`,
+		"plugins/a/3.1.0/plugin.json":            `{"tool":"a-tool"}`,
 		"plugins/a/3.1.0/testdata/record.json":   goodCalls,
 		"plugins/a/3.1.0/testdata/record/a.toml": "x",
 		"plugins/a/3.1.0/testdata/record/src/x":  "x",
