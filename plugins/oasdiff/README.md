@@ -14,13 +14,17 @@ did not run. A `$ref` to another file or a URL is never followed (`--allow-exter
 makes a run that did not run.
 
 A finding is keyed by oasdiff's rule id and names the example file. Where oasdiff places the change in the revision,
-its line is the line of the example file; a change it places only in the base, such as a removal, has no line. oasdiff
-itself passes over some breaking changes in an operation marked `x-stability-level: draft` or `alpha`.
+its line is the line of the example file; a change it places only in the base, such as a removal, has no line. A run
+passes `--stability-level draft`, so it compares the operations of every `x-stability-level`, `draft` and `alpha`
+included.
 
 The config is a severity levels file (`.txt`): a rule id and `err`, `warn`, `info` or `none` on each line. An
 `.oasdiff` or `oasdiff` config file is served only when it sets nothing: each of its keys can hide findings or decide
 what fails, or names a file that does, so it is refused by name. The run always names its own empty config, so oasdiff
 looks none up. oasdiff runs no config file as code, so `code_configs` is empty.
+
+Of the environment, oasdiff 1.45.0 reads `OASDIFF_CONFIG`, a config file's path, which the run's `--config` wins over,
+and variables that serve `--open`, which a run never passes.
 
 The plugin knows the rules of 1.45.0 and does not ask the binary.
 

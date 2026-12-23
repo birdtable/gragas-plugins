@@ -194,7 +194,7 @@ func TestAnswers(t *testing.T) {
 	for name, want := range map[string][]string{
 		"1-plan":      {`"argv":["breaking"`, `"--severity-levels","{scratch}/oasdiff-severity-levels.txt"`, `"--allow-external-refs=false"`},
 		"2-plan":      {`"glob":"api.yaml"`, `"final":false`},
-		"3-plan":      {`"{scratch}/oasdiff-base.yaml","{scratch}/oasdiff-revision.yaml"`, `"--config"`, `"--allow-external-refs=false"`},
+		"3-plan":      {`"{scratch}/oasdiff-base.yaml","{scratch}/oasdiff-revision.yaml"`, `"--config"`, `"--allow-external-refs=false"`, `"--stability-level","draft"`},
 		"4-plan":      {`"{scratch}/oasdiff-base.yaml"`},
 		"5-plan":      {`"refused"`, "holds 1"},
 		"6-plan":      {`"refused"`, "holds 3"},

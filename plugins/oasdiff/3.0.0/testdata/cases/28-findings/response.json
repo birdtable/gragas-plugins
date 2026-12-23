@@ -1,0 +1,1 @@
+{"ok":{"findings":[{"key":"response-optional-property-removed","message":"removed the optional property `tag` from the response with the `200` status","path":"draft.yaml","severity":"error"}],"ran":true}}

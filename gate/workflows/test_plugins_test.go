@@ -23,7 +23,7 @@ const testFile = ".github/workflows/test.yml"
 var shards = shardTasks()
 
 // pluginsChecks are the extra checks' tasks in Taskfile.yml, in the order test.yml lists them.
-var pluginsChecks = append(slices.Clone(shards), "plugins-plants", "plugins-pnpm", "ledger", "plugins-configs")
+var pluginsChecks = append(slices.Clone(shards), "plugins-plants", "plugins-pnpm", "plugins-oasdiff-rules", "ledger", "plugins-configs")
 
 // configsSystems are the systems plugins-configs runs on; no other extra check names any.
 const configsSystems = "[ubuntu-latest windows-latest]"
@@ -34,9 +34,10 @@ var extraChecks = append(slices.Clone(pluginsChecks), "go-tests", "go-tests-alon
 // pluginsTaskLines is the one command of each member's task: each shard of the member without the red/ switch, with the
 // pinned Go and gragas, numbered from 1 with no gap, and its plants.
 var pluginsTaskLines = withShards(map[string]string{
-	"plugins-plants":  "env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins-plants.sh",
-	"plugins-pnpm":    "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C plugins/eslint test -count=1 ./_pnpm",
-	"plugins-configs": "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -v ./_configs",
+	"plugins-plants":        "env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins-plants.sh",
+	"plugins-pnpm":          "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C plugins/eslint test -count=1 ./_pnpm",
+	"plugins-oasdiff-rules": "sh gate/ci-prepare.sh oasdiff && env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C plugins/oasdiff test -count=1 ./_rules",
+	"plugins-configs":       "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -v ./_configs",
 })
 
 // shardTasks reads the shard tasks from Taskfile.yml. With none, or none it can read, it gives one that is not there.

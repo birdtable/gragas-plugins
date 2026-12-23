@@ -12,7 +12,9 @@
           "{scratch}/oasdiff-plugin.yaml",
           "--format",
           "json",
-          "--allow-external-refs=false"
+          "--allow-external-refs=false",
+          "--stability-level",
+          "draft"
         ],
         "place": [
           {
