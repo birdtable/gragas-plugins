@@ -57,7 +57,7 @@
         "--version"
       ],
       "manifest": "node_modules/stylelint/package.json",
-      "script_at": "/bin/stylelint.mjs",
+      "script_at": "/bin/stylelint",
       "interpreter": "node"
     }
   ],
