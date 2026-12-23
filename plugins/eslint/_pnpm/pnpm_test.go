@@ -152,6 +152,21 @@ func TestPresetRunsUnderPnpmIsolated(t *testing.T) {
 	if code, out := pnpm(t, project, home, "exec", "node", "typed_rules.mjs"); code != 0 || out != string(held) {
 		t.Fatalf("typed_rules.json is not what the installed typescript-eslint says (exit %d): make it again with typed_rules.mjs:\n%s", code, out)
 	}
+	// The lists of the other plugins' rules are what the installed packages hold.
+	script, err = os.ReadFile("listed_rules.mjs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(project, "listed_rules.mjs"), script, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	listed, err := os.ReadFile("listed_rules.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, out := pnpm(t, project, home, "exec", "node", "listed_rules.mjs"); code != 0 || out != string(listed) {
+		t.Fatalf("listed_rules.json is not what the installed plugins say (exit %d): they print:\n%s", code, out)
+	}
 	control := regexp.MustCompile(`(?s)    "plugins": \{.*?\n    \},\n`).ReplaceAllString(preset, "")
 	if control == preset {
 		t.Fatal("the control changed nothing")
