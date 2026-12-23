@@ -69,6 +69,13 @@ calls.
   level with `--level`.
 - `gragas plugin record` records a run of the tool.
 
+## In CI
+
+The hook's line reads staged changes alone. CI runs `gitleaks git --redact` over the whole history instead, so a
+project with an old secret in its history is red from the first run. To mend it, change that secret where it was
+issued, then name the finding in `.gitleaksignore`: taking the line out of the files does not take it out of the
+history.
+
 ## Setting gitleaks up for gragas
 
 gragas starts no program below the project, so a gitleaks in `.tools/bin` there is not taken, also when a `tool-paths`

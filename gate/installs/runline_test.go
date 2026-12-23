@@ -69,8 +69,27 @@ type runLined struct {
 		Argv []string `json:"argv"`
 	} `json:"setting"`
 	Wiring *struct {
-		RunLine string `json:"run_line"`
+		RunLine    string `json:"run_line"`
+		RunLineAll string `json:"run_line_all"`
 	} `json:"wiring"`
+}
+
+// judgeRunLineAll says what is wrong with the command over the whole tree, which CI runs: it stands beside a run
+// line that reads staged changes alone, and is held to the same words.
+func judgeRunLineAll(name string, m runLined) []string {
+	if m.Wiring == nil || m.Wiring.RunLineAll == "" {
+		return nil
+	}
+	line := m.Wiring.RunLineAll
+	staged := strings.Split(m.Wiring.RunLine, " ")
+	words := strings.Split(line, " ")
+	switch {
+	case !slices.Contains(staged, "--staged"):
+		return []string{name + " has a run_line_all and no run_line with --staged"}
+	case slices.Contains(words, "--staged") || slices.Contains(words, "--pre-commit"):
+		return []string{name + ": run_line_all reads staged changes alone"}
+	}
+	return judgeWords(name, starts[name], m, line)
 }
 
 // judgeRunLine says what is wrong with the run line of the plugin name.
@@ -93,6 +112,11 @@ func judgeRunLine(name string, m runLined) []string {
 		}
 		return nil
 	}
+	return judgeWords(name, start, m, line)
+}
+
+// judgeWords holds one line to its first word, its setting, the plain words and the words it needs.
+func judgeWords(name, start string, m runLined, line string) []string {
 	words := strings.Split(line, " ")
 	if words[0] != start {
 		return []string{name + ": the line starts " + words[0] + ", not " + start}
@@ -147,7 +171,7 @@ func TestRunLines(t *testing.T) {
 		}
 		name := filepath.Base(filepath.Dir(filepath.Dir(f)))
 		seen[name] = true
-		for _, b := range judgeRunLine(name, m) {
+		for _, b := range append(judgeRunLine(name, m), judgeRunLineAll(name, m)...) {
 			t.Error(b)
 		}
 	}
@@ -159,6 +183,24 @@ func TestRunLines(t *testing.T) {
 	for name := range noLine {
 		if !seen[name] {
 			t.Errorf("noLine names %s, which has no plugin.json", name)
+		}
+	}
+}
+
+func TestEachBadRunLineAllIsRefused(t *testing.T) {
+	for _, c := range []struct{ line, all string }{
+		{"gitleaks git --redact", "gitleaks git --redact"},
+		{"gitleaks git --staged --redact", "gitleaks git --staged --redact"},
+		{"gitleaks git --staged --redact", "gitleaks git"},
+		{"gitleaks git --staged --redact", "gitleaks git --redact --log-opts=-1"},
+	} {
+		var m runLined
+		text := `{"tool":"gitleaks","wiring":{"run_line":"` + c.line + `","run_line_all":"` + c.all + `"}}`
+		if err := json.Unmarshal([]byte(text), &m); err != nil {
+			t.Fatal(err)
+		}
+		if len(judgeRunLineAll("gitleaks", m)) == 0 {
+			t.Errorf("%q beside %q passes", c.all, c.line)
 		}
 	}
 }
