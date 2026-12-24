@@ -84,10 +84,15 @@ func (t Tsc) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 var sources = []string{".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"}
 
 // onProject is req with the sent config as its one fixture where a fixture is a source file, as the example pairs of
-// gragas prove are: `tsc -p <file>` reads the file as its project. A folder or a tsconfig stays as it was sent.
+// gragas prove are: `tsc -p <file>` reads the file as its project. A folder or a tsconfig stays as it was sent, and
+// one beside a source file is refused: the config would take its place and it would read as clean.
 func onProject(req wire.PlanRequest) (wire.PlanRequest, error) {
-	if !slices.ContainsFunc(req.Fixtures, func(f string) bool { return slices.Contains(sources, path.Ext(f)) }) {
+	source := func(f string) bool { return slices.Contains(sources, path.Ext(f)) }
+	if !slices.ContainsFunc(req.Fixtures, source) {
 		return req, nil
+	}
+	if slices.ContainsFunc(req.Fixtures, func(f string) bool { return !source(f) }) {
+		return req, plugin.Refusedf("/fixtures", "source files are sent beside a folder or a project file, and one run takes one kind: send them apart")
 	}
 	if len(req.Config) == 0 {
 		return req, plugin.Refusedf("/config", "the examples are source files and no config was sent: tsc runs them as a project, so send its tsconfig.json")
