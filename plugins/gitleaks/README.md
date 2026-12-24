@@ -32,6 +32,9 @@ message, and the plugin never reads the text a rule matched. Of what gitleaks wr
 file path taken from its log, in the reason of a run that did not run. A leak in the config is not a finding; a leak
 anywhere else that is not a fixture makes the run one that did not run.
 
+The run reads files, not the git history. A shallow checkout, which holds the files of the last commit, is enough for
+it, and a secret that only an earlier commit holds is not found.
+
 **A file that was not scanned is never clean.** The run is at debug level, where gitleaks says what it skipped. A
 binary file, a path the default allowlist skips (a picture or a PDF is one), a file it may not read and a file it failed on
 each make the run one that did not run, and its why lists the leaks found and then each file with the reason, ten of

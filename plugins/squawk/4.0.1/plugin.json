@@ -3,7 +3,7 @@
   "needs": ["off-entries"],
   "kind": "tool",
   "name": "squawk",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "tool": "squawk",
   "tool_versions": ">=2.75.0 <2.76.0",
   "targets": ["migration"],
@@ -37,5 +37,6 @@
   "place": ["squawk.toml"],
   "setting": {"file": "squawk.toml", "argv": ["--config", "{file}"]},
   "waive": {"comment": "-- squawk-ignore {entry} -- gragas waiver {waiver}"},
+  "config": {"files": [".squawk.toml"]},
   "wasm": "sha256:7433c88f868beea4d158ddcbce5f4c5dbcf0a7ddc61be72746a6cb3496418d9a"
 }
