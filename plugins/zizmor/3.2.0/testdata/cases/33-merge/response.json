@@ -1,0 +1,14 @@
+{
+  "ok": {
+    "merged": true,
+    "files": [
+      {
+        "path": "zizmor.yml",
+        "text": "{\"rules\":{\"template-injection\":{\"disable\":true},\"unpinned-uses\":{\"config\":{\"policies\":{\"*\":\"hash-pin\"}}}}}\n"
+      }
+    ],
+    "notes": [
+      "template-injection: the project's file switches the audit off"
+    ]
+  }
+}

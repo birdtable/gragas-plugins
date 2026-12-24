@@ -1,0 +1,10 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "zizmor.yml",
+        "text": "{\"rules\":{\"template-injection\":{\"disable\":true}}}\n"
+      }
+    ]
+  }
+}

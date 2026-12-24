@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -12,7 +13,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// Zizmor provides plan, entries and findings. It has no rank and no preset.
+// Zizmor provides plan, entries, findings, preset and merge. It has no rank.
 type Zizmor struct{ plugin.Unsupported }
 
 const (
@@ -91,19 +92,11 @@ func (Zizmor) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	out := make([]wire.Entry, 0, len(audits))
 	for _, id := range audits {
 		r := f.Rules[id]
-		ignore := r.Ignore
-		if ignore == nil {
-			ignore = []string{}
-		}
-		value, err := json.Marshal(struct {
-			Ignore []string       `json:"ignore"`
-			Config map[string]any `json:"config,omitempty"`
-		}{ignore, r.Config})
+		value, options, err := shownAs(id, r)
 		if err != nil {
-			// YAML takes a key that is no string, and JSON does not.
-			return wire.EntriesResponse{}, plugin.Refusedf("/config/0/data", "%s: its config cannot be shown in the entry: %v", id, err)
+			return wire.EntriesResponse{}, err
 		}
-		e := wire.Entry{Key: id, On: !r.Disable && reports(id, r), Value: value}
+		e := wire.Entry{Key: id, On: !r.Disable && reports(id, r), Value: value, Options: options}
 		if e.On {
 			e.Severity = wire.SeverityError
 			if s, ok := severities[r.Remap.Severity]; ok {
@@ -113,6 +106,57 @@ func (Zizmor) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		out = append(out, e)
 	}
 	return wire.EntriesResponse{Entries: out}, nil
+}
+
+// shownAs is an entry's value and options: the policies Preset writes are read back as the any-ref list, and the
+// ignores and any other config are the value. With neither there is none, as in a preset's entry.
+func shownAs(id string, r rule) (value, options wire.Value, err error) {
+	config := r.Config
+	if paths, ok := anyRefOf(config); ok && id == unpinned {
+		// "*" alone is the strict form, which an entry says with no option.
+		if len(paths) > 0 {
+			if options, err = json.Marshal(map[string][]string{anyRef: paths}); err != nil {
+				return nil, nil, plugin.Bugf("the options of %s did not encode: %v", id, err)
+			}
+		}
+		config = maps.Clone(config)
+		delete(config, "policies")
+	}
+	if len(r.Ignore) == 0 && len(config) == 0 {
+		return nil, options, nil
+	}
+	ignore := r.Ignore
+	if ignore == nil {
+		ignore = []string{}
+	}
+	value, err = json.Marshal(struct {
+		Ignore []string       `json:"ignore"`
+		Config map[string]any `json:"config,omitempty"`
+	}{ignore, config})
+	if err != nil {
+		// YAML takes a key that is no string, and JSON does not.
+		return nil, nil, plugin.Refusedf("/config/0/data", "%s: its config cannot be shown in the entry: %v", id, err)
+	}
+	return value, options, nil
+}
+
+// anyRefOf is the list a policies map says when it is one Preset writes: everything by hash, and exact paths by ref.
+func anyRefOf(config map[string]any) ([]string, bool) {
+	policies, ok := config["policies"].(map[string]any)
+	if !ok || policies["*"] != "hash-pin" {
+		return nil, false
+	}
+	var paths []string
+	for _, p := range slices.Sorted(maps.Keys(policies)) {
+		if p == "*" {
+			continue
+		}
+		if policies[p] != "ref-pin" || noExactPath(p) != "" {
+			return nil, false
+		}
+		paths = append(paths, p)
+	}
+	return paths, true
 }
 
 // finding is one row of zizmor's JSON report: the fields the plugin reads.
