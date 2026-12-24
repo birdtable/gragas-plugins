@@ -17,7 +17,7 @@ fi
 : "${GO_PIN:?load: GO_PIN is not set (run through the Taskfile)}"
 : "${GRAGAS_PIN:?load: GRAGAS_PIN is not set (run through the Taskfile)}"
 # The one line to change for another head of the rule book.
-book_sha=23fca920f4dbbc904d6e64fc3cb2fcd52a9d83c7
+book_sha=5e144e2fe2e3a8706737ee7775fd8d3eeea7e706
 
 root=$(pwd -P)
 base=$(git merge-base origin/main HEAD)
