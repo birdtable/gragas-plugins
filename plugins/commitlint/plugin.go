@@ -1,108 +1,234 @@
 package main
 
 import (
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/scratch"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
+	"go.yaml.in/yaml/v3"
 )
 
-// Commitlint provides plan, entries and preset.
+// Commitlint provides plan, entries, findings and preset.
 type Commitlint struct{ plugin.Unsupported }
 
+// formatter is the one program the plugin places: commitlint 21 has no report of its own that a program reads. The
+// wasm holds its bytes, so the bundle's digest covers them.
+//
+//go:embed formatter.mjs
+var formatter []byte
+
 const (
-	program    = "commitlint"
-	entry      = "body-empty"
-	presetName = ".commitlintrc.json"
+	program       = "commitlint"
+	entry         = "body-empty"
+	presetName    = ".commitlintrc.json"
+	formatterName = "gragas-commitlint-formatter.mjs"
 )
 
-// Plan is one round: commitlint prints the config it resolves over the project's config files. It reads no
-// commit message and no git history for it.
-func (Commitlint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
-	if req.Target != "source" {
-		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin serves the source target, not %s", req.Target)
-	}
-	if req.For != wire.ForConfig {
-		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin reads a config and lints nothing")
-	}
-	if req.Round != 0 {
-		return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round 0", req.Round)
-	}
-	run := &wire.Run{Program: program, Level: wire.LevelIsolated, Argv: []string{"--print-config=json", "--cwd", "{scratch}"}}
-	for i, c := range req.Config {
-		if c.Data == nil {
-			continue
-		}
-		if why := unread(c.Path, c.Data.Data); why != "" {
-			return wire.PlanResponse{}, plugin.Unreadablef(fmt.Sprintf("/body/config/%d", i), "%s: %s", c.Path, why)
-		}
-		if plugin.RefuseUnsafePath(0, c.Path) != nil {
-			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/body/config/%d", i), "the config %q is not a plain relative path inside the project", c.Path)
-		}
-		run.Place = append(run.Place, wire.File{Path: c.Path, Data: *c.Data})
-	}
-	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+// imported matches an import, a dynamic import or a require of a file by a relative or an absolute specifier.
+var imported = regexp.MustCompile(`(?:\bfrom|\bimport|\brequire)\s*\(?\s*["']((?:\.{1,2}/|/)[^"']*)["']`)
+
+// scripts are the endings of the config files commitlint runs as code.
+var scripts = []string{".js", ".cjs", ".mjs", ".ts", ".cts", ".mts"}
+
+// named is whether a value of a data config names a file and no package.
+func named(s string) bool {
+	return strings.HasPrefix(s, ".") || strings.HasPrefix(s, "/") || strings.HasPrefix(s, "file:") || strings.Contains(s, `\`)
 }
 
-// unread says why a config file is not handed to commitlint, empty where it is. No code of the project's is
-// loaded: a config is read as JSON alone, and it names packages alone, never a file.
-func unread(name string, data []byte) string {
-	switch path.Base(name) {
-	case ".commitlintrc", ".commitlintrc.json", "package.json":
-	default:
-		return "only .commitlintrc, .commitlintrc.json and package.json are read: a script is code, and YAML is not read"
-	}
-	var doc map[string]json.RawMessage
-	if json.Unmarshal(data, &doc) != nil {
-		return "it is not a JSON object"
-	}
-	if path.Base(name) == "package.json" {
-		own, ok := doc["commitlint"]
-		if !ok {
-			return ""
+// fileIn is the first file a value of a data config names: the value itself, one of its list, or the path or name
+// of an object.
+func fileIn(v any) string {
+	switch v := v.(type) {
+	case string:
+		if named(v) {
+			return v
 		}
-		doc = nil
-		if json.Unmarshal(own, &doc) != nil {
-			return "its commitlint key is not a JSON object"
+	case []any:
+		for _, one := range v {
+			if f := fileIn(one); f != "" {
+				return f
+			}
 		}
-	}
-	for _, key := range []string{"extends", "plugins", "parserPreset", "formatter"} {
-		raw, ok := doc[key]
-		if !ok {
-			continue
-		}
-		var names []string
-		var one string
-		switch {
-		case json.Unmarshal(raw, &one) == nil:
-			names = []string{one}
-		case json.Unmarshal(raw, &names) != nil:
-			return key + " is not a package's name or a list of them"
-		}
-		for _, n := range names {
-			if strings.HasPrefix(n, ".") || strings.HasPrefix(n, "/") || strings.Contains(n, `\`) {
-				return key + " names a file, which would be run"
+	case map[string]any:
+		for _, key := range []string{"path", "name"} {
+			if f := fileIn(v[key]); f != "" {
+				return f
 			}
 		}
 	}
 	return ""
 }
 
-// resolved reads the rules commitlint printed: name to [level, "always" or "never", value], the last two optional.
+// elsewhere says why a config file cannot be read from the one file the plan places, empty where it can. A config
+// that is code is run behind gragas's block, so only an import of another file of the project stops it. A data
+// config is JSON or YAML, and names another file through extends, plugins, parserPreset, formatter or $import.
+func elsewhere(name string, data []byte) string {
+	if slices.Contains(scripts, path.Ext(name)) {
+		if m := imported.FindSubmatch(data); m != nil {
+			return fmt.Sprintf("it imports %q, and the run places the config files alone", m[1])
+		}
+		return ""
+	}
+	var doc map[string]any
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return "it is not one JSON or YAML mapping"
+	}
+	switch path.Base(name) {
+	case "package.json", "package.yaml":
+		own, ok := doc["commitlint"]
+		if !ok {
+			return ""
+		}
+		if doc, ok = own.(map[string]any); !ok {
+			return "its commitlint key is not a mapping"
+		}
+	}
+	for _, key := range []string{"extends", "plugins", "parserPreset", "formatter", "$import"} {
+		if f := fileIn(doc[key]); f != "" {
+			return fmt.Sprintf("%s names the file %q, and the run places the config files alone", key, f)
+		}
+	}
+	return ""
+}
+
+// placed are the config files as a run places them. One with no bytes, one at a path that leaves the project, and
+// one that needs another file are refused: a config that is not read is never taken for no config.
+func placed(config []wire.Config) ([]wire.File, error) {
+	if err := plugin.RefuseUnsafePaths(config); err != nil {
+		return nil, err
+	}
+	files := []wire.File{}
+	for i, c := range config {
+		at := fmt.Sprintf("/body/config/%d", i)
+		if c.Data == nil {
+			return nil, plugin.Refusedf(at, "%s came with no bytes, so the config is not read", c.Path)
+		}
+		if why := elsewhere(c.Path, c.Data.Raw()); why != "" {
+			return nil, plugin.Unreadablef(at, "%s: %s", c.Path, why)
+		}
+		files = append(files, wire.File{Path: c.Path, Data: *c.Data})
+	}
+	return files, nil
+}
+
+func commitlint(place []wire.File, argv ...string) *wire.Run {
+	return &wire.Run{
+		Program: program, Level: wire.LevelIsolated, Place: place,
+		Argv: append(argv, "--cwd", "{scratch}"),
+	}
+}
+
+// Plan asks commitlint for the config it resolves, for the entries. For a run it reads each commit message in
+// round 0 and lints each, on stdin, in round 1. No git history is read.
+func (Commitlint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
+	if req.Target != "source" {
+		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin serves the source target, not %s", req.Target)
+	}
+	files, err := placed(req.Config)
+	if err != nil {
+		return wire.PlanResponse{}, err
+	}
+	if req.For == wire.ForConfig {
+		if req.Round != 0 {
+			return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round 0", req.Round)
+		}
+		run := commitlint(files, "--print-config=json")
+		return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+	}
+	return messages(req, files)
+}
+
+// messages is the plan of a run over the commit message files.
+func messages(req wire.PlanRequest, files []wire.File) (wire.PlanResponse, error) {
+	if len(req.Fixtures) == 0 {
+		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a commit message to check")
+	}
+	for i, f := range req.Fixtures {
+		at := fmt.Sprintf("/body/fixtures/%d", i)
+		if plugin.RefuseUnsafePath(0, f) != nil || strings.ContainsAny(f, `*?[]{}\`) {
+			return wire.PlanResponse{}, plugin.Refusedf(at, "the file %q is not a plain relative path inside the project", f)
+		}
+	}
+	for i, c := range files {
+		if strings.EqualFold(c.Path, formatterName) {
+			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/body/config/%d", i), "the config %q has the name of a file the run uses", c.Path)
+		}
+	}
+	steps := []wire.Step{}
+	switch req.Round {
+	case 0:
+		for _, f := range req.Fixtures {
+			steps = append(steps, wire.Step{Read: &wire.Read{Glob: f}})
+		}
+		return wire.PlanResponse{Steps: steps}, nil
+	case 1:
+		for _, f := range req.Fixtures {
+			message, ok := read(req.Have, f)
+			if !ok {
+				return wire.PlanResponse{}, plugin.Unreadablef("/have", "the file %s was asked for and not given", f)
+			}
+			place := append(slices.Clone(files), wire.File{Path: formatterName, Data: wire.Bytes{Data: formatter}})
+			run := commitlint(place, "--format", "{scratch}/"+formatterName)
+			run.Stdin = &wire.Bytes{Data: message}
+			steps = append(steps, wire.Step{Run: run})
+		}
+		return wire.PlanResponse{Final: true, Steps: steps}, nil
+	}
+	return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round 1", req.Round)
+}
+
+func read(have []wire.Result, file string) ([]byte, bool) {
+	for _, r := range have {
+		if r.Kind != wire.KindRead {
+			continue
+		}
+		for _, f := range r.Files {
+			if f.Path == file {
+				return f.Data.Raw(), true
+			}
+		}
+	}
+	return nil, false
+}
+
+func runsOf(have []wire.Result) []wire.Result {
+	runs := []wire.Result{}
+	for _, r := range have {
+		if r.Kind == wire.KindRun {
+			runs = append(runs, r)
+		}
+	}
+	return runs
+}
+
+func complete(run wire.Result) bool {
+	return run.Exit != nil && run.Stdout != nil && (run.Cut == nil || !*run.Cut)
+}
+
+// resolved reads the config commitlint printed: its rules, name to [level, "always" or "never", value], the last
+// two optional. A config that sets ignores is refused: a message they match is linted by no rule, and no entry
+// says so.
 func resolved(out []byte) (map[string][]json.RawMessage, error) {
 	var doc struct {
-		Rules map[string][]json.RawMessage `json:"rules"`
+		Rules   map[string][]json.RawMessage `json:"rules"`
+		Ignores []json.RawMessage            `json:"ignores"`
 	}
 	if err := json.Unmarshal(out, &doc); err != nil {
 		return nil, err
 	}
 	if doc.Rules == nil {
 		return nil, fmt.Errorf("the document holds no rules")
+	}
+	if len(doc.Ignores) > 0 {
+		return nil, fmt.Errorf("the config sets ignores, which let a message pass every rule")
 	}
 	return doc.Rules, nil
 }
@@ -117,10 +243,7 @@ func entryOf(name string, rule []json.RawMessage) (wire.Entry, error) {
 	if level == 0 {
 		return e, nil
 	}
-	e.On, e.Severity = true, wire.SeverityError
-	if level == 1 {
-		e.Severity = wire.SeverityWarning
-	}
+	e.On, e.Severity = true, severity(level)
 	// The value is the rest of the rule, as the book writes it: ["never"], or ["always", 72].
 	rest := rule[1:]
 	if len(rest) == 0 {
@@ -131,22 +254,28 @@ func entryOf(name string, rule []json.RawMessage) (wire.Entry, error) {
 	return e, err
 }
 
-// Entries are the rules of the resolved config, sorted by name, and body-empty as off where no config names it.
-// A run that did not exit 0 or printed something else is unreadable, never a config with every rule off.
+func severity(level int) wire.Severity {
+	if level == 1 {
+		return wire.SeverityWarning
+	}
+	return wire.SeverityError
+}
+
+// Entries are the rules of the resolved config, sorted by name, and body-empty as off where no config names it,
+// which is commitlint's own default. A run that did not exit 0 or printed something else is unreadable, never a
+// config with every rule off.
 func (Commitlint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if req.Target != "source" {
 		return wire.EntriesResponse{}, plugin.Unsupportedf("this plugin serves the source target, not %s", req.Target)
 	}
-	var run *wire.Result
-	for i := range req.Have {
-		if req.Have[i].Kind == wire.KindRun {
-			run = &req.Have[i]
-		}
+	if _, err := placed(req.Config); err != nil {
+		return wire.EntriesResponse{}, err
 	}
-	if run == nil || run.Exit == nil || *run.Exit != 0 || run.Stdout == nil || (run.Cut != nil && *run.Cut) {
+	runs := runsOf(req.Have)
+	if len(runs) == 0 || !complete(runs[len(runs)-1]) || *runs[len(runs)-1].Exit != 0 {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "commitlint did not print its config")
 	}
-	rules, err := resolved([]byte(strings.TrimSpace(run.Stdout.Text())))
+	rules, err := resolved([]byte(strings.TrimSpace(runs[len(runs)-1].Stdout.Text())))
 	if err != nil {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "commitlint's printed config is not read: %v", err)
 	}
@@ -162,6 +291,71 @@ func (Commitlint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error)
 		out = append(out, e)
 	}
 	return wire.EntriesResponse{Entries: out}, nil
+}
+
+// report is commitlint 21's report object, as the placed formatter prints it.
+type report struct {
+	Valid   *bool `json:"valid"`
+	Results []struct {
+		Errors   []problem `json:"errors"`
+		Warnings []problem `json:"warnings"`
+	} `json:"results"`
+}
+
+type problem struct {
+	Level   int    `json:"level"`
+	Name    string `json:"name"`
+	Message string `json:"message"`
+}
+
+// reportOf is the report of a run, and whether the run is one that linted: commitlint exits 0 for a message with no
+// error and 1 for one with errors.
+func reportOf(run wire.Result) (report, bool) {
+	var r report
+	if !complete(run) || json.Unmarshal(run.Stdout.Raw(), &r) != nil || r.Valid == nil || len(r.Results) != 1 {
+		return r, false
+	}
+	return r, (*run.Exit == 0 && *r.Valid) || (*run.Exit == 1 && !*r.Valid && len(r.Results[0].Errors) > 0)
+}
+
+// Findings reads one report for each commit message, in the messages' order. A run whose output is not the report
+// is a check that did not run, never a clean one.
+func (Commitlint) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
+	if _, err := placed(req.Config); err != nil {
+		return wire.FindingsResponse{}, err
+	}
+	runs := runsOf(req.Have)
+	if len(runs) == 0 || len(runs) != len(req.Fixtures) {
+		return wire.FindingsResponse{}, plugin.Unreadablef("/have", "not one run for each message in what was gathered")
+	}
+	out := []wire.Finding{}
+	for i, run := range runs {
+		r, ok := reportOf(run)
+		if !ok {
+			return wire.FindingsResponse{Why: said(run, req.Scratch), Findings: []wire.Finding{}}, nil
+		}
+		for _, p := range slices.Concat(r.Results[0].Errors, r.Results[0].Warnings) {
+			out = append(out, wire.Finding{Key: p.Name, Message: p.Message, Path: req.Fixtures[i], Severity: severity(p.Level)})
+		}
+	}
+	return wire.FindingsResponse{Ran: true, Findings: out}, nil
+}
+
+// said is why a run gave no report: its exit and the first line of the tool's own text.
+func said(run wire.Result, dir string) string {
+	why := "commitlint gave no exit and no report"
+	if run.Exit != nil {
+		why = fmt.Sprintf("commitlint exited %d without its report", *run.Exit)
+	}
+	for _, b := range []*wire.Bytes{run.Stderr, run.Stdout} {
+		if b == nil {
+			continue
+		}
+		if line, _, _ := strings.Cut(strings.TrimSpace(b.Text()), "\n"); line != "" {
+			return why + ": " + scratch.Text(line, dir)
+		}
+	}
+	return why
 }
 
 // given is whether a request's value or options hold anything but null.

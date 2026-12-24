@@ -12,13 +12,36 @@
   "provides": [
     "plan",
     "entries",
+    "findings",
     "preset"
   ],
   "delivery": "place",
   "extends": false,
   "warning": true,
-  "config_loads_code": false,
-  "code_configs": [],
+  "config_loads_code": true,
+  "code_configs": [
+    "package.json",
+    "package.yaml",
+    "commitlint.config.js",
+    "commitlint.config.cjs",
+    "commitlint.config.mjs",
+    "commitlint.config.ts",
+    "commitlint.config.cts",
+    "commitlint.config.mts",
+    ".commitlintrc.js",
+    ".commitlintrc.cjs",
+    ".commitlintrc.mjs",
+    ".commitlintrc.ts",
+    ".commitlintrc.cts",
+    ".commitlintrc.mts",
+    "config.json",
+    "config.yaml",
+    "config.yml",
+    "config.js",
+    "config.ts",
+    "config.cjs",
+    "config.mjs"
+  ],
   "wiring": {
     "install": [
       "npm",

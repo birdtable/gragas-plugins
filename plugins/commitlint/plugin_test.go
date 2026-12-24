@@ -24,6 +24,9 @@ func TestARuleIsReadByItsLevel(t *testing.T) {
 	if _, err := resolved([]byte(`{}`)); err == nil {
 		t.Error("a document with no rules was read")
 	}
+	if _, err := resolved([]byte(`{"rules":{},"ignores":[null]}`)); err == nil {
+		t.Error("a config that sets ignores was read")
+	}
 }
 
 func TestThePresetIsBodyEmptyNever(t *testing.T) {
@@ -34,20 +37,47 @@ func TestThePresetIsBodyEmptyNever(t *testing.T) {
 	}
 }
 
-func TestNoCodeOfTheProjectIsLoaded(t *testing.T) {
+func TestAConfigThatNamesAnotherFileIsNotRead(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		path, data string
 		read       bool
 	}{
 		"json":              {".commitlintrc.json", `{"extends":["@commitlint/config-conventional"]}`, true},
-		"a script":          {"commitlint.config.js", `export default {}`, false},
-		"a local extends":   {".commitlintrc.json", `{"extends":"./x.js"}`, false},
-		"a local plugin":    {"package.json", `{"commitlint":{"plugins":["../p"]}}`, false},
+		"yaml":              {".commitlintrc.yml", "extends:\n  - '@commitlint/config-conventional'\n", true},
+		"a script":          {"commitlint.config.js", `export default { extends: ["@commitlint/config-conventional"] }`, true},
 		"no commitlint key": {"package.json", `{"name":"x"}`, true},
+		"a script's import": {"commitlint.config.mjs", `import base from "./base.mjs"; export default base`, false},
+		"a local extends":   {".commitlintrc.json", `{"extends":"./x.js"}`, false},
+		"a local yaml":      {".commitlintrc", "parserPreset:\n  path: ../preset.js\n", false},
+		"a local plugin":    {"package.json", `{"commitlint":{"plugins":["../p"]}}`, false},
+		"an import":         {".commitlintrc.json", `{"$import":"./x.json"}`, false},
+		"no mapping":        {".commitlintrc.json", `[1]`, false},
 	} {
-		if got := unread(c.path, []byte(c.data)); (got == "") != c.read {
+		if got := elsewhere(c.path, []byte(c.data)); (got == "") != c.read {
 			t.Errorf("%s: %q", name, got)
+		}
+	}
+}
+
+func TestAReportIsReadByItsExit(t *testing.T) {
+	t.Parallel()
+	clean := `{"valid":true,"results":[{"errors":[],"warnings":[]}]}`
+	bad := `{"valid":false,"results":[{"errors":[{"level":2,"name":"body-empty","message":"body may not be empty"}],"warnings":[]}]}`
+	for name, c := range map[string]struct {
+		exit int
+		out  string
+		ran  bool
+	}{
+		"clean":          {0, clean, true},
+		"findings":       {1, bad, true},
+		"a missed exit":  {9, clean, false},
+		"no report":      {1, "Error: Cannot find module", false},
+		"a clean exit 1": {1, clean, false},
+	} {
+		run := wire.Result{Kind: wire.KindRun, Exit: &c.exit, Stdout: &wire.Bytes{Data: []byte(c.out)}}
+		if _, ran := reportOf(run); ran != c.ran {
+			t.Errorf("%s: ran %v", name, ran)
 		}
 	}
 }
