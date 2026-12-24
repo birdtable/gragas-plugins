@@ -2,7 +2,12 @@
 # The release's tags, made for birdtable/ci's tag-push.yml (task release-tags), run from the root of a clone
 # at the commit the release is of, with origin readable and no write token:
 #
-#   sh gate/release-tags.sh <name>[,<name>...]
+#   sh gate/release-tags.sh <name>[,<name>...] [<expect>]
+#   sh gate/release-tags.sh --plan-only <name>[,<name>...]
+#
+# --plan-only (plan.yml) prints each plan and stops there: no tag, no ledger line. <expect>, when it is not
+# empty, is <name>/v<version>@<64 hex> for every bundle planned, a comma between them: a plan that prints
+# another digest, a bundle with no entry or an entry with no bundle is red before any tag is made.
 #
 # The bundles to release are those a person has landed on main and the ledger has no line for: every
 # plugins/<name>/<version>/ folder whose tag <name>/v<version> is neither a line of RELEASES nor a tag origin
@@ -24,8 +29,15 @@ set -eu
 GIT_NO_REPLACE_OBJECTS=1
 export GIT_NO_REPLACE_OBJECTS
 red() { echo "release-tags: $*" >&2; exit 1; }
-[ $# -le 1 ] || red "usage: sh gate/release-tags.sh <name>[,<name>...]"
+plan_only=""
+if [ "${1:-}" = --plan-only ]; then
+  plan_only=yes
+  shift
+  [ $# -le 1 ] || red "usage: sh gate/release-tags.sh --plan-only <name>[,<name>...]"
+fi
+[ $# -le 2 ] || red "usage: sh gate/release-tags.sh <name>[,<name>...] [<expect>]"
 only="${1:-}"
+expect="${2:-}"
 names=" "
 case "$only" in
   "") red "no plugin named: a release names its plugins, each by its folder name under plugins/" ;;
@@ -66,6 +78,16 @@ for dir in plugins/*/*/; do
   printf '%s %s\n' "$tag" "$line" >> "$plans"
 done
 [ -s "$plans" ] || red "no bundle to release: every version folder of $only has a RELEASES line or a tag on origin"
+
+if [ -n "$expect" ]; then
+  want="$(printf '%s\n' "$expect" | tr ',' '\n' | LC_ALL=C sort)"
+  got="$(sed -e 's/ sha256:/@/' "$plans" | LC_ALL=C sort)"
+  [ "$want" = "$got" ] || red "the plans are not the expected digests: planned $(echo $got), expected $(printf '%s' "$expect" | tr ',' ' ')"
+fi
+if [ -n "$plan_only" ]; then
+  echo "release-tags: planned only: no tag made, no line recorded"
+  exit 0
+fi
 
 commit="$(git rev-parse --verify 'HEAD^{commit}')"
 git config user.name "github-actions[bot]"

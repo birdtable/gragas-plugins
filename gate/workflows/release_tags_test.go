@@ -73,9 +73,9 @@ func (r tagsRepo) git(t *testing.T, args ...string) string {
 
 // releaseTags runs release-tags.sh for the plugin and returns what it said, the tags the repository then
 // holds and the tags its ledger names.
-func (r tagsRepo) releaseTags(t *testing.T, plugin string) (said string, tags, ledger []string, err error) {
+func (r tagsRepo) releaseTags(t *testing.T, args ...string) (said string, tags, ledger []string, err error) {
 	t.Helper()
-	cmd := exec.Command("sh", releaseScript, plugin)
+	cmd := exec.Command("sh", append([]string{releaseScript}, args...)...)
 	cmd.Dir, cmd.Env = r.dir, r.env
 	out, err := cmd.CombinedOutput()
 	b, readErr := os.ReadFile(filepath.Join(r.dir, releaseRecords))
@@ -115,6 +115,9 @@ func TestTheReleaseTagsOnlyVersionFolders(t *testing.T) {
 // listTemplate is how the release tasks name the value of PLUGIN.
 const listTemplate = `{{default "" .PLUGIN}}`
 
+// expectTemplate is how release-tags names the value of EXPECT.
+const expectTemplate = `{{default "" .EXPECT}}`
+
 // asTask runs the Taskfile's task in the repository as task fills it: the value written in place of its
 // template, in the command's text and in the task's variables of the environment.
 func (r tagsRepo) asTask(t *testing.T, name, plugin string) (string, error) {
@@ -136,7 +139,7 @@ func (r tagsRepo) asTask(t *testing.T, name, plugin string) (string, error) {
 	env, _ := f.Tasks[name]["env"].(map[string]any)
 	for key, value := range env {
 		s, _ := value.(string)
-		cmd.Env = append(cmd.Env, key+"="+strings.ReplaceAll(s, listTemplate, plugin))
+		cmd.Env = append(cmd.Env, key+"="+strings.ReplaceAll(strings.ReplaceAll(s, listTemplate, plugin), expectTemplate, ""))
 	}
 	out, err := cmd.CombinedOutput()
 	return string(out), err
@@ -188,5 +191,37 @@ func TestTheReleaseTakesAList(t *testing.T) {
 	said, tags, ledger, err = r.releaseTags(t, "a-1,b,other")
 	if err == nil || len(tags) != 0 || len(ledger) != 0 || !strings.Contains(said, "the plan of b/v2.0.0 is red") {
 		t.Errorf("one red plan among green ones: %v, tags %q, ledger %q, want neither\n%s", err, tags, ledger, said)
+	}
+}
+
+// TestTheReleaseTagsOnlyTheExpectedDigests: --plan-only prints the plan and tags nothing; with digests expected,
+// the tags are made when every plan prints its own, and none is made for another digest, a bundle with no
+// entry or an entry with no bundle.
+func TestTheReleaseTagsOnlyTheExpectedDigests(t *testing.T) {
+	t.Parallel()
+	const sum = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	files := []string{"plugins/a/1.0.0/plugin.json", "plugins/b/2.0.0/plugin.json"}
+
+	said, tags, ledger, err := newTagsRepo(t, files...).releaseTags(t, "--plan-only", "a,b")
+	if err != nil || len(tags) != 0 || len(ledger) != 0 || strings.Count(said, "bundle: sha256:"+sum) != 2 {
+		t.Errorf("plan only: %v, tags %q, ledger %q, want two plans and neither\n%s", err, tags, ledger, said)
+	}
+
+	said, tags, ledger, err = newTagsRepo(t, files...).releaseTags(t, "a,b", "b/v2.0.0@"+sum+",a/v1.0.0@"+sum)
+	if err != nil || len(tags) != 2 || len(ledger) != 2 {
+		t.Errorf("the expected digests: %v, tags %q, ledger %q, want both\n%s", err, tags, ledger, said)
+	}
+
+	other := strings.Repeat("f", 64)
+	for _, expect := range []string{
+		"a/v1.0.0@" + other + ",b/v2.0.0@" + sum,
+		"a/v1.0.0@" + sum,
+		"a/v1.0.0@" + sum + ",b/v2.0.0@" + sum + ",c/v1.0.0@" + sum,
+		sum,
+	} {
+		said, tags, ledger, err := newTagsRepo(t, files...).releaseTags(t, "a,b", expect)
+		if err == nil || len(tags) != 0 || len(ledger) != 0 || !strings.Contains(said, "not the expected digests") {
+			t.Errorf("expected %q: %v, tags %q, ledger %q, want a refusal and neither\n%s", expect, err, tags, ledger, said)
+		}
 	}
 }

@@ -8,7 +8,7 @@ import (
 // releaseNamed is the proof job's if: a dispatch with an empty plugin proves nothing and so tags nothing.
 const releaseNamed = "inputs.plugin != ''"
 
-// TestTheReleaseWorkflowTakesPluginsByName: release.yml's input plugin is required and has no default, and
+// TestTheReleaseWorkflowTakesPluginsByName: release.yml's input plugin is required and has no default, its input digest optional, and
 // release-tags.sh ends with 0 for a folder under plugins/ alone: every other value, the empty one included,
 // is red with no tag made and no line recorded.
 func TestTheReleaseWorkflowTakesPluginsByName(t *testing.T) {
@@ -35,10 +35,14 @@ func releaseInputProblems(w callerWorkflow) []string {
 	dispatch, _ := w.On["workflow_dispatch"].(map[string]any)
 	inputs, _ := dispatch["inputs"].(map[string]any)
 	in, ok := inputs["plugin"].(map[string]any)
-	if len(inputs) != 1 || !ok {
-		return []string{"the inputs are not plugin alone"}
+	digest, hasDigest := inputs["digest"].(map[string]any)
+	if len(inputs) != 2 || !ok || !hasDigest {
+		return []string{"the inputs are not plugin and digest"}
 	}
 	var out []string
+	if digest["required"] == true || digest["type"] != "string" {
+		out = append(out, "the input digest is not an optional string")
+	}
 	if in["required"] != true {
 		out = append(out, "the input plugin is not required")
 	}

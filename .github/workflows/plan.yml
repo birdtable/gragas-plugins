@@ -1,0 +1,44 @@
+# .github/workflows/plan.yml: the release's plan alone, so a bundle's digest is seen before its tag.
+#
+# A person dispatches it on main and names plugins as for release.yml. It runs gate/release.sh plan for each of
+# their bundles the ledger has no line for, which builds the bundle twice, loads it and prints its digest line.
+# Its token only reads: it makes no tag, records nothing and opens no pull request. Give the digest to
+# release.yml's input digest, as <name>/v<version>@<64 hex>.
+name: plan
+on:
+  workflow_dispatch:
+    inputs:
+      plugin:
+        description: 'The folder names under plugins/ of the plugins to plan, a comma between them, no space'
+        required: true
+        type: string
+# birdtable/ci's standard concurrency block, skein's: a newer run of a drain's ready pull request, or of
+# a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
+# group starts with this file's name. A run that pushes is never cancelled by it. What it reads:
+# birdtable/ci docs/own-ci.md
+concurrency:
+  group: >-
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('plan-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('plan-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('plan-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('plan-unread-{0}', github.run_id)
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('plan-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('plan-ci-full-{0}', github.ref)
+    || format('plan-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+permissions:
+  contents: read
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: plan the release
+        env:
+          PLUGIN_LIST: ${{ inputs.plugin }}
+        run: sh gate/release-tags.sh --plan-only "$PLUGIN_LIST"

@@ -585,12 +585,13 @@ tasks:
         timeout: 5m
 
   release-tags:
-    desc: "The tags of a release for birdtable/ci's tag-push.yml: each bundle of the plugins PLUGIN names (a comma between them) that the ledger has no line for planned, tagged on HEAD, and its RELEASES line appended; an empty PLUGIN is refused; it pushes nothing (gate/release-tags.sh)"
+    desc: "The tags of a release for birdtable/ci's tag-push.yml: each bundle of the plugins PLUGIN names (a comma between them) that the ledger has no line for planned, tagged on HEAD, and its RELEASES line appended; an empty PLUGIN is refused, and so is a plan that is not the digest EXPECT names; it pushes nothing (gate/release-tags.sh)"
     env:
       # through the environment: a name is never written into the command's text
       PLUGIN_LIST: '{{default "" .PLUGIN}}'
+      EXPECT_LIST: '{{default "" .EXPECT}}'
     cmds:
-      - cmd: sh gate/release-tags.sh "$PLUGIN_LIST"
+      - cmd: sh gate/release-tags.sh "$PLUGIN_LIST" "$EXPECT_LIST"
         timeout: 50m
 
   release-verify:
