@@ -9,13 +9,14 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
-const bundle = "4.0.1"
+const bundle = "4.0.2"
 
 var update = flag.Bool("update", false, "write each case's response.json from the plugin's answer; a person reads the diff")
 
@@ -171,7 +172,7 @@ func TestManifestDeclaresConfigLoadsCode(t *testing.T) {
 func TestManifestNeedsOffEntries(t *testing.T) {
 	needs := func(m map[string]any) bool {
 		list, _ := m["needs"].([]any)
-		return len(list) == 1 && list[0] == "off-entries"
+		return slices.Contains(list, any("off-entries"))
 	}
 	m := manifest(t)
 	if !needs(m) {

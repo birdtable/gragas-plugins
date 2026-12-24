@@ -1,5 +1,9 @@
 # Changelog of the eslint plugin
 
+## 4.0.2
+
+Update from 4.0.1. The manifest says how ESLint's own suppressions file (`eslint-suppressions.json`) is counted: the sum of each file's and rule's `count`. A project's baseline that names that file is now counted. The manifest needs `tool-baseline`.
+
 ## 4.0.1
 
 Update from 4.0.0. The manifest file is `plugin.json`. Nothing else changes.
