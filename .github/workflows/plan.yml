@@ -1,8 +1,8 @@
 # .github/workflows/plan.yml: the release's plan alone, so a bundle's digest is seen before its tag.
 #
 # A person dispatches it on main. It takes no input: gate/plan.sh plans every bundle the ledger has no line for,
-# which builds each twice, loads it and prints its digest line. It is one call of birdtable/ci's content.yml, whose
-# token only reads: it makes no tag, records nothing and opens no pull request. Off main, gate/release.sh plan
+# which builds each twice, loads it and prints its digest line. The bundles are dealt to four shards, each a call of
+# birdtable/ci's content.yml with a log of its own, so one job's 90 minutes need not hold them all. Its token only reads: it makes no tag, records nothing and opens no pull request. Off main, gate/release.sh plan
 # refuses. Give the digests of the plugins you release to release.yml's input digest, as <name>/v<version>@<64 hex>.
 name: plan
 on:
@@ -25,10 +25,14 @@ permissions:
   contents: read
 jobs:
   plan:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     uses: birdtable/ci/.github/workflows/content.yml@main
     with:
       select: 'off'
-      validate: sh gate/plan.sh
+      validate: sh gate/plan.sh ${{ matrix.shard }} ${{ strategy.job-total }}
       validate-minutes: 90
       links: false
       secrets-range: false

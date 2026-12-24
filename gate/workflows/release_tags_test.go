@@ -38,7 +38,7 @@ func newTagsRepo(t *testing.T, files ...string) tagsRepo {
 		}
 	}
 	r.env = append(r.env, "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
-	contents := map[string]string{releaseScript: read(t, releaseScript), "gate/release-verify.sh": read(t, "gate/release-verify.sh"), "gate/release.sh": planStub, releaseRecords: "# the ledger\n"}
+	contents := map[string]string{releaseScript: read(t, releaseScript), "gate/release-verify.sh": read(t, "gate/release-verify.sh"), "gate/release.sh": planStub, "gate/plugins.sh": read(t, "gate/plugins.sh"), "gate/shard-times.txt": read(t, "gate/shard-times.txt"), releaseRecords: "# the ledger\n"}
 	for _, f := range files {
 		contents[f] = "{}\n"
 	}

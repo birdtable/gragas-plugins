@@ -87,6 +87,7 @@ type callerJob struct {
 	Env         map[string]any    `yaml:"env"`
 	Secrets     any               `yaml:"secrets"`
 	Steps       []callerStep      `yaml:"steps"`
+	Strategy    map[string]any    `yaml:"strategy"`
 }
 
 type callerWorkflow struct {

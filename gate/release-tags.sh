@@ -4,11 +4,16 @@
 #
 #   sh gate/release-tags.sh <name>[,<name>...] [<expect>]
 #   sh gate/release-tags.sh --plan-only [<name>[,<name>...]]
+#   sh gate/release-tags.sh --plan-only --shard <n> <of>
 #
 # --plan-only (gate/plan.sh) prints each plan and stops there: no tag, no ledger line. With no name it plans
-# every plugin's, and a red
-# plan does not stop it: it goes on, names each red one and ends red. <expect>, when it is not empty, is <name>/v<version>@<64 hex> for every bundle planned, a comma between them: a plan that prints
-# another digest, a bundle with no entry or an entry with no bundle is red before any tag is made.
+# every plugin's, and a red plan does not stop it: it goes on, names each red one and ends red. With --shard it
+# plans shard <n> of <of>: the version folders with no RELEASES line are dealt by gate/plugins.sh's shard_bundles
+# and gate/shard-times.txt, so every shard of a commit deals them the same way and each is in exactly one. A shard
+# that gets none is green.
+#
+# <expect>, when it is not empty, is <name>/v<version>@<64 hex> for every bundle planned, a comma between them: a
+# plan that prints another digest, a bundle with no entry or an entry with no bundle is red before any tag is made.
 #
 # The bundles to release are those a person has landed on main and the ledger has no line for: every
 # plugins/<name>/<version>/ folder whose tag <name>/v<version> is neither a line of RELEASES nor a tag origin
@@ -32,9 +37,20 @@ GIT_NO_REPLACE_OBJECTS=1
 export GIT_NO_REPLACE_OBJECTS
 red() { echo "release-tags: $*" >&2; exit 1; }
 plan_only=""
+shard=""
+of=""
 if [ "${1:-}" = --plan-only ]; then
   plan_only=yes
   shift
+  if [ "${1:-}" = --shard ]; then
+    [ $# -eq 3 ] || red "usage: sh gate/release-tags.sh --plan-only --shard <n> <of>"
+    shard="$2"; of="$3"
+    for n in "$shard" "$of"; do
+      case "$n" in ""|0*|*[!0-9]*) red "the shard $shard of $of is not two numbers from 1" ;; esac
+    done
+    [ "$shard" -le "$of" ] || red "there is no shard $shard of $of"
+    shift 3
+  fi
   [ $# -le 1 ] || red "usage: sh gate/release-tags.sh --plan-only [<name>[,<name>...]]"
 fi
 [ $# -le 2 ] || red "usage: sh gate/release-tags.sh <name>[,<name>...] [<expect>]"
@@ -63,7 +79,9 @@ case "$only" in
 esac
 
 plans="$(mktemp)"
-trap 'rm -f "$plans"' EXIT HUP INT TERM
+list="$(mktemp)"
+mine="$(mktemp)"
+trap 'rm -f "$plans" "$list" "$mine"' EXIT HUP INT TERM
 reds=""
 # red_plan <tag> <what>: a release stops here; --plan-only notes the tag and plans the rest.
 red_plan() {
@@ -80,17 +98,37 @@ for dir in plugins/*/*/; do
     [0-9]*) ;;
     *) [ -f "$dir/plugin.json" ] || continue ;;
   esac
+  if awk -v t="$name/v$version" '$1 == t { found = 1 } END { exit !found }' RELEASES; then continue; fi
+  echo "$name/$version" >> "$list"
+done
+# Dealt before origin's tags are read: the folders and the ledger are the commit's, so every shard deals one list.
+if [ -n "$shard" ] && [ -s "$list" ]; then
+  deal="$(sed -n '/^shard_bundles() {$/,/^}$/p' gate/plugins.sh)"
+  [ -n "$deal" ] || red "gate/plugins.sh has no shard_bundles"
+  eval "$deal"
+  shard_bundles gate/shard-times.txt "$shard" "$of" < "$list" > "$mine" || red "the bundles of shard $shard could not be dealt"
+  if [ ! -s "$mine" ]; then
+    echo "release-tags: shard $shard of $of has no bundle to plan"
+    exit 0
+  fi
+  cp "$mine" "$list"
+fi
+while read -r bundle; do
+  name="${bundle%/*}"; version="${bundle##*/}"
   tag="$name/v$version"
-  if awk -v t="$tag" '$1 == t { found = 1 } END { exit !found }' RELEASES; then continue; fi
   seen="$(git ls-remote origin "refs/tags/$tag" </dev/null)" || red "origin could not be read"
   [ -z "$seen" ] || continue
-  said="$(sh gate/release.sh plan "$tag")" || { red_plan "$tag" "the plan of $tag is red"; continue; }
+  said="$(sh gate/release.sh plan "$tag" </dev/null)" || { red_plan "$tag" "the plan of $tag is red"; continue; }
   echo "$said"
   line="$(printf '%s\n' "$said" | sed -n -E 's/^release: plan: [^ ]+ at [0-9a-f]+: bundle: (sha256:[0-9a-f]{64})$/\1/p')"
   [ -n "$line" ] || { red_plan "$tag" "the plan of $tag printed no bundle line"; continue; }
   printf '%s %s\n' "$tag" "$line" >> "$plans"
-done
+done < "$list"
 [ -z "$reds" ] || red "red plans:$reds"
+if [ -n "$shard" ] && [ ! -s "$plans" ]; then
+  echo "release-tags: shard $shard of $of has no bundle to plan: each has its tag on origin"
+  exit 0
+fi
 [ -s "$plans" ] || red "no bundle to release: every version folder of ${only:-every plugin} has a RELEASES line or a tag on origin"
 
 if [ -n "$expect" ]; then
