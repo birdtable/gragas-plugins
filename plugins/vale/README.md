@@ -10,6 +10,9 @@ One of `.vale.ini`, `_vale.ini`, `vale.ini`, `.config/vale.ini` or `shared.vale.
 - one section, `[*]`, `[*.md]` or `[*.{md,markdown}]`: `BasedOnStyles`, and a line `Style.Rule = YES`, `NO`,
   `suggestion`, `warning` or `error` for each rule it sets.
 
+The plugin's manifest names no config file, so `gragas explain` and `gragas check` do not compare a project's own
+Vale config, `.config/vale.ini` included, with the rule book.
+
 Everything else is refused, because it would take text out of the check (`BlockIgnores`, `TokenIgnores`,
 `IgnoredScopes` and the like), run a program over the files (`Transform`, script rules), fetch styles the plugin has
 not read (`Packages`), give some files other rules, or is a key the plugin does not know. A line is refused too where
