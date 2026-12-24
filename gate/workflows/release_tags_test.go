@@ -194,7 +194,7 @@ func TestTheReleaseTakesAList(t *testing.T) {
 	}
 }
 
-// TestTheReleaseTagsOnlyTheExpectedDigests: --plan-only prints the plan and tags nothing; with digests expected,
+// TestTheReleaseTagsOnlyTheExpectedDigests: --plan-only, with names or with none, prints the plans and tags nothing; with digests expected,
 // the tags are made when every plan prints its own, and none is made for another digest, a bundle with no
 // entry or an entry with no bundle.
 func TestTheReleaseTagsOnlyTheExpectedDigests(t *testing.T) {
@@ -205,6 +205,16 @@ func TestTheReleaseTagsOnlyTheExpectedDigests(t *testing.T) {
 	said, tags, ledger, err := newTagsRepo(t, files...).releaseTags(t, "--plan-only", "a,b")
 	if err != nil || len(tags) != 0 || len(ledger) != 0 || strings.Count(said, "bundle: sha256:"+sum) != 2 {
 		t.Errorf("plan only: %v, tags %q, ledger %q, want two plans and neither\n%s", err, tags, ledger, said)
+	}
+
+	said, tags, ledger, err = newTagsRepo(t, files...).releaseTags(t, "--plan-only")
+	if err != nil || len(tags) != 0 || len(ledger) != 0 || strings.Count(said, "bundle: sha256:"+sum) != 2 {
+		t.Errorf("plan only, no name: %v, tags %q, ledger %q, want every plan and neither\n%s", err, tags, ledger, said)
+	}
+
+	said, tags, ledger, err = newTagsRepo(t, files...).releaseTags(t, "a,b")
+	if err != nil || len(tags) != 2 || !strings.Contains(said, "no digest was expected") {
+		t.Errorf("no digest: %v, tags %q, ledger %q, want both and the line that says so\n%s", err, tags, ledger, said)
 	}
 
 	said, tags, ledger, err = newTagsRepo(t, files...).releaseTags(t, "a,b", "b/v2.0.0@"+sum+",a/v1.0.0@"+sum)

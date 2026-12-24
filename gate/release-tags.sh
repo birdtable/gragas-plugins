@@ -3,9 +3,10 @@
 # at the commit the release is of, with origin readable and no write token:
 #
 #   sh gate/release-tags.sh <name>[,<name>...] [<expect>]
-#   sh gate/release-tags.sh --plan-only <name>[,<name>...]
+#   sh gate/release-tags.sh --plan-only [<name>[,<name>...]]
 #
-# --plan-only (plan.yml) prints each plan and stops there: no tag, no ledger line. <expect>, when it is not
+# --plan-only (gate/plan.sh) prints each plan and stops there: no tag, no ledger line. With no name it plans
+# every plugin's. <expect>, when it is not
 # empty, is <name>/v<version>@<64 hex> for every bundle planned, a comma between them: a plan that prints
 # another digest, a bundle with no entry or an entry with no bundle is red before any tag is made.
 #
@@ -33,14 +34,18 @@ plan_only=""
 if [ "${1:-}" = --plan-only ]; then
   plan_only=yes
   shift
-  [ $# -le 1 ] || red "usage: sh gate/release-tags.sh --plan-only <name>[,<name>...]"
+  [ $# -le 1 ] || red "usage: sh gate/release-tags.sh --plan-only [<name>[,<name>...]]"
 fi
 [ $# -le 2 ] || red "usage: sh gate/release-tags.sh <name>[,<name>...] [<expect>]"
 only="${1:-}"
 expect="${2:-}"
 names=" "
+every=""
 case "$only" in
-  "") red "no plugin named: a release names its plugins, each by its folder name under plugins/" ;;
+  "")
+    [ -n "$plan_only" ] || red "no plugin named: a release names its plugins, each by its folder name under plugins/"
+    every=yes
+    ;;
   ,*|*,|*,,*) red "the list '$only' holds an empty name" ;;
   *)
     set -f
@@ -62,7 +67,7 @@ for dir in plugins/*/*/; do
   [ -d "$dir" ] || continue
   dir="${dir%/}"
   version="${dir##*/}"; name="${dir#plugins/}"; name="${name%/*}"
-  case "$names" in *" $name "*) ;; *) continue ;; esac
+  [ -n "$every" ] || case "$names" in *" $name "*) ;; *) continue ;; esac
   case "$version" in
     [0-9]*) ;;
     *) [ -f "$dir/plugin.json" ] || continue ;;
@@ -77,12 +82,14 @@ for dir in plugins/*/*/; do
   [ -n "$line" ] || red "the plan of $tag printed no bundle line"
   printf '%s %s\n' "$tag" "$line" >> "$plans"
 done
-[ -s "$plans" ] || red "no bundle to release: every version folder of $only has a RELEASES line or a tag on origin"
+[ -s "$plans" ] || red "no bundle to release: every version folder of ${only:-every plugin} has a RELEASES line or a tag on origin"
 
 if [ -n "$expect" ]; then
   want="$(printf '%s\n' "$expect" | tr ',' '\n' | LC_ALL=C sort)"
   got="$(sed -e 's/ sha256:/@/' "$plans" | LC_ALL=C sort)"
   [ "$want" = "$got" ] || red "the plans are not the expected digests: planned $(echo $got), expected $(printf '%s' "$expect" | tr ',' ' ')"
+elif [ -z "$plan_only" ]; then
+  echo "release-tags: no digest was expected: the plans were held to none"
 fi
 if [ -n "$plan_only" ]; then
   echo "release-tags: planned only: no tag made, no line recorded"
