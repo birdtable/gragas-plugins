@@ -71,7 +71,7 @@ func TestPresetRefusesAnOptionNoAuditHas(t *testing.T) {
 func TestMergeTakesTheFilledEntryAndNamesWhatTheProjectLoosens(t *testing.T) {
 	res, err := Zizmor{}.Merge(wire.MergeRequest{
 		Preset:  []wire.File{{Path: placedName, Data: wire.Bytes{Data: []byte(`{"rules":{"unpinned-uses":{},"template-injection":{}}}`)}}},
-		Project: []wire.File{{Path: mergedFrom, Data: wire.Bytes{Data: []byte("rules:\n  template-injection:\n    disable: true\n")}}},
+		Project: []wire.File{{Path: placedName, Data: wire.Bytes{Data: []byte("rules:\n  template-injection:\n    disable: true\n")}}},
 		Entries: pinEntry(`{"any-ref":["o/r/a"]}`).Entries,
 	})
 	if err != nil {
@@ -100,7 +100,7 @@ func TestMergeNamesASeverityTheProjectLowers(t *testing.T) {
 	} {
 		res, err := Zizmor{}.Merge(wire.MergeRequest{
 			Preset:  []wire.File{{Path: placedName, Data: wire.Bytes{Data: []byte(`{"rules":{"template-injection":` + c.preset + "}}")}}},
-			Project: []wire.File{{Path: mergedFrom, Data: wire.Bytes{Data: []byte("rules:\n  template-injection:\n    remap:\n      severity: " + c.project + "\n")}}},
+			Project: []wire.File{{Path: placedName, Data: wire.Bytes{Data: []byte("rules:\n  template-injection:\n    remap:\n      severity: " + c.project + "\n")}}},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -121,7 +121,7 @@ func TestMergeKeepsTheHashPinUnderTheProjectsPolicies(t *testing.T) {
 		"a path of its own": {"o/r/b: ref-pin", "hash-pin", "what is let through"},
 		"everything":        {`"*": any`, "any", "lets everything through"},
 	} {
-		got, err := Zizmor{}.Merge(wire.MergeRequest{Preset: preset, Project: []wire.File{{Path: mergedFrom, Data: wire.Bytes{Data: []byte("rules:\n  unpinned-uses:\n    config:\n      policies:\n        " + c.policies + "\n")}}}})
+		got, err := Zizmor{}.Merge(wire.MergeRequest{Preset: preset, Project: []wire.File{{Path: placedName, Data: wire.Bytes{Data: []byte("rules:\n  unpinned-uses:\n    config:\n      policies:\n        " + c.policies + "\n")}}}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -131,6 +131,16 @@ func TestMergeKeepsTheHashPinUnderTheProjectsPolicies(t *testing.T) {
 		if len(got.Notes) != 1 || !strings.Contains(got.Notes[0], c.note) {
 			t.Errorf("%s: the notes are %q, want one that says %q", name, got.Notes, c.note)
 		}
+	}
+}
+
+func TestMergeRefusesTheProjectsFileAtAnotherPath(t *testing.T) {
+	_, err := Zizmor{}.Merge(wire.MergeRequest{
+		Preset:  []wire.File{{Path: placedName, Data: wire.Bytes{Data: []byte(`{"rules":{}}`)}}},
+		Project: []wire.File{{Path: "project.yml", Data: wire.Bytes{Data: []byte("rules: {}\n")}}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "sent once, at "+placedName) {
+		t.Errorf("%v, want a refusal", err)
 	}
 }
 
@@ -148,7 +158,7 @@ func TestMergeRefusesTwoEntriesOfOneKey(t *testing.T) {
 func TestANullOfTheProjectsFileLeavesTheHashPin(t *testing.T) {
 	preset := []wire.File{{Path: placedName, Data: wire.Bytes{Data: []byte(`{"rules":{"unpinned-uses":{"config":{"policies":{"*":"hash-pin"}}}}}`)}}}
 	for _, under := range []string{"config: null", "config:\n      policies: null", "config:\n      policies:\n        \"*\": null"} {
-		got, err := Zizmor{}.Merge(wire.MergeRequest{Preset: preset, Project: []wire.File{{Path: mergedFrom, Data: wire.Bytes{Data: []byte("rules:\n  unpinned-uses:\n    " + under + "\n")}}}})
+		got, err := Zizmor{}.Merge(wire.MergeRequest{Preset: preset, Project: []wire.File{{Path: placedName, Data: wire.Bytes{Data: []byte("rules:\n  unpinned-uses:\n    " + under + "\n")}}}})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -31,7 +31,7 @@ severity. `unpinned-uses` has one option, `any-ref`: the paths a workflow may us
 `"*": hash-pin`. An owner alone, a repository alone, a wildcard, a ref, an empty line and a path listed twice are
 refused. No list, or an empty one, is the strict form. `entries` reads the list back in byte order.
 
-`merge` puts the entries a project's values complete in their places and merges the project's own config over them.
+`merge` merges the project's own config over the preset. An entry sent with the request takes its key's place first.
 A note names each audit the project's file switches off, ignores, ranks lower or lets something through.
 
 ## Setting zizmor up for gragas

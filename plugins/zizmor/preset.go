@@ -18,9 +18,8 @@ import (
 
 const (
 	// anyRef is the one option of the plugin, of unpinned-uses: the paths a workflow may use at any ref.
-	anyRef     = "any-ref"
-	unpinned   = "unpinned-uses"
-	mergedFrom = "project.yml"
+	anyRef   = "any-ref"
+	unpinned = "unpinned-uses"
 )
 
 // remapped is the severity the config writes for an entry's. An error is what a finding is without one.
@@ -142,8 +141,8 @@ func noExactPath(p string) string {
 	return ""
 }
 
-// Merge merges the project's own config into the preset, after the entries the project's values complete have taken
-// their keys' places. The project wins, and what it switches off or lets through is named in a note.
+// Merge merges the project's own config into the preset, after the entries the request holds have taken their keys'
+// places. The project wins, and what it switches off or lets through is named in a note.
 func (Zizmor) Merge(req wire.MergeRequest) (wire.MergeResponse, error) {
 	base, err := presetRules(req.Preset)
 	if err != nil {
@@ -198,8 +197,8 @@ func projectConfig(project []wire.File, base map[string]any) ([]byte, []string, 
 	if len(project) == 0 {
 		return []byte("{}"), nil, nil
 	}
-	if len(project) > 1 || project[0].Path != mergedFrom {
-		return nil, nil, plugin.Refusedf("/project", "the project's file is sent once, at %s", mergedFrom)
+	if len(project) > 1 || project[0].Path != placedName {
+		return nil, nil, plugin.Refusedf("/project", "the project's file is sent once, at %s", placedName)
 	}
 	raw := project[0].Data.Raw()
 	_, f, err := readConfig([]wire.Config{{Path: placedName, Data: &wire.Bytes{Data: raw}}})

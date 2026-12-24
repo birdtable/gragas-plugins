@@ -14,7 +14,7 @@
     ],
     "project": [
       {
-        "path": "project.yml",
+        "path": "zizmor.yml",
         "data": {
           "text": "rules:\n  template-injection:\n    disable: true\n"
         }

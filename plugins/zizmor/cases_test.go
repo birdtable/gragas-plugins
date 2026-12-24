@@ -55,7 +55,7 @@ func cases() []kase {
 	loosens := wire.MergeRequest{
 		ToolVersion: "1.32.0",
 		Preset:      sent(placedName, `{"rules":{"template-injection":{},"unpinned-uses":{"config":{"policies":{"*":"hash-pin"}}}}}`+"\n"),
-		Project:     sent(mergedFrom, "rules:\n  template-injection:\n    disable: true\n"),
+		Project:     sent(placedName, "rules:\n  template-injection:\n    disable: true\n"),
 	}
 	return []kase{
 		{"1-plan", "plan", pl(wire.ForConfig, gathered(cfg))},
