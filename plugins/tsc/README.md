@@ -5,13 +5,14 @@ The TypeScript compiler plugin, the SDK's `declarative` one over `adapter.yaml`,
 from the package's `package.json` through the manifest's `locate`. The manifest's answer is held by `answers_test.go`.
 
 An entry is a member of `compilerOptions`, keyed by the option's name. The plugin reads the effective options from
-`tsc --showConfig -p <config>`. A run is `tsc -p <fixtures> --pretty false`, and tsc's exit codes 0, 1 and 2 count as a
+`tsc --showConfig -p <config>`. A run is `tsc -p <fixtures> --pretty false`; where the fixtures are
+source files, as in `gragas prove`, it is `tsc -p` on the config that was sent, and a request without one is refused. tsc's exit codes 0, 1 and 2 count as a
 run. A finding is a diagnostic line that names a file, a line and a column, `path(line,column): error TSnnnn: message`.
 The answer is that the tool did not run, with the line, where a line holds `error TSnnnn:` and is not read as a finding,
 such as a diagnostic that names no file; and where tsc exits 1 or 2 and no finding is read.
 
-An example project whose own tsconfig leaves one of its files out (`include`, `files` or `exclude`) still counts as run:
-the plugin is given only the folder, so it cannot tell that a file was not read.
+A file that the project's own tsconfig leaves out (`include`, `files` or `exclude`, or a `.js` file without `allowJs`)
+still counts as run: the plugin cannot tell that the file was not read.
 
 It refuses:
 

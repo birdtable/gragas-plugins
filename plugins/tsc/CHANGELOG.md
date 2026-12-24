@@ -8,6 +8,8 @@ holds. The manifest names the tool's config file and the comments that turn a fi
 The preset refuses an entry it cannot write (another target, or one of two that set a key otherwise), by name, where
 it left it out with a note.
 
+A run over source files, as `gragas prove` hands them, runs `tsc` on the sent config, not on a file.
+
 ## 3.1.1
 
 Update from 3.0.0.

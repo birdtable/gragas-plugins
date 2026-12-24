@@ -6,7 +6,9 @@ import (
 	_ "embed"
 	"fmt"
 	"os"
+	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/declarative"
@@ -48,6 +50,10 @@ func (t Tsc) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		if err := refuseReachingConfig(req.Config); err != nil {
 			return wire.PlanResponse{}, err
 		}
+		req, err := onProject(req)
+		if err != nil {
+			return wire.PlanResponse{}, err
+		}
 		res, err := t.Plugin.Plan(req)
 		for _, s := range res.Steps {
 			if s.Run != nil {
@@ -72,6 +78,22 @@ func (t Tsc) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		req.Round = 0
 	}
 	return t.Plugin.Plan(req)
+}
+
+// sources are the endings of a file tsc compiles.
+var sources = []string{".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"}
+
+// onProject is req with the sent config as its one fixture where a fixture is a source file, as the example pairs of
+// gragas prove are: `tsc -p <file>` reads the file as its project. A folder or a tsconfig stays as it was sent.
+func onProject(req wire.PlanRequest) (wire.PlanRequest, error) {
+	if !slices.ContainsFunc(req.Fixtures, func(f string) bool { return slices.Contains(sources, path.Ext(f)) }) {
+		return req, nil
+	}
+	if len(req.Config) == 0 {
+		return req, plugin.Refusedf("/config", "the examples are source files and no config was sent: tsc runs them as a project, so send its tsconfig.json")
+	}
+	req.Fixtures = []string{req.Config[0].Path}
+	return req, nil
 }
 
 // finding is the adapter's pattern, of a line the SDK reads as a finding; a test holds it to adapter.yaml's.
