@@ -94,6 +94,11 @@ jq --slurpfile added "$w/added/plugins/lock.json" \
    | .plugins = ((.plugins | map(select(.name as $n | $n != "ast-grep" and ($new | index($n) | not)))) + $added[0].plugins | sort_by(.name))' \
   plugins/lock.json >"$w/lock.json"
 cp "$w/lock.json" plugins/lock.json
+# With no plugin for it, the book's ast-grep rules need its preset named hand-written, in this run's copy
+# alone (2026-12-23, out with ast-grep 4.0.0).
+jq '.hand_written_presets = ((.hand_written_presets // []) + ["ast-grep"] | unique)' \
+  rulebook/rulebook.json >"$w/identity.json"
+cp "$w/identity.json" rulebook/rulebook.json
 
 echo "================ approved for this run, by name, version and digest"
 jq -r '.plugins[] | "\(.name) \(.version) \(.digest)"' plugins/lock.json >"$w/approve.txt"
