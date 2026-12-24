@@ -1,0 +1,72 @@
+# .github/workflows/plugin-build.yml: build the plugin.wasm of tsc on the build/plugins-next branch.
+# main does not hold this file and the branch never lands. It builds the module at this commit's parent with
+# gate/build-wasm.sh and the pin of gate/pins.conf, and beside it, as the control, tsc as main at 270ed854 holds it,
+# which has to give the digest of the manifest committed there. It uploads both with their sha256, then runs the
+# module's recorded cases with the old main.go, where the new ones have to fail by name, and with the new one. It
+# pushes nothing: the bundle's author commits the file, and the full run still rebuilds it and compares byte for byte.
+name: plugin-build
+on:
+  push:
+    branches: ['build/plugins-next']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 270ed85435c2addd9822f29d71ab276c4a6cbb12
+          path: control
+          persist-credentials: false
+      - name: the parent is the source
+        run: |
+          changed="$(git diff --name-only HEAD^ HEAD)"
+          [ "$changed" = .github/workflows/plugin-build.yml ] || { echo "::error::this commit changes more than the workflow, so its parent is not the source"; exit 1; }
+          [ "$(git rev-parse 'HEAD^^{tree}')" = "$(git rev-parse 'HEAD^^2^{tree}')" ] || { echo "::error::the parent's tree is not the source commit's"; exit 1; }
+      - name: build
+        run: |
+          set -eu
+          pin="$(sh gate/read-pins.sh GOTOOLCHAIN)"
+          mkdir -p "$RUNNER_TEMP/bundle/tsc/4.0.0" "$RUNNER_TEMP/bundle/control/tsc/4.0.0"
+          GO_PIN="$pin" sh gate/build-wasm.sh plugins/tsc "$RUNNER_TEMP/bundle/tsc/4.0.0/plugin.wasm"
+          GO_PIN="$pin" sh gate/build-wasm.sh control/plugins/tsc "$RUNNER_TEMP/bundle/control/tsc/4.0.0/plugin.wasm"
+          (cd "$RUNNER_TEMP/bundle" && sha256sum tsc/4.0.0/plugin.wasm control/tsc/4.0.0/plugin.wasm | tee plugin.wasm.sha256)
+          echo "source commit: $(git rev-parse 'HEAD^^2')"
+          echo "source tree: $(git rev-parse 'HEAD^^{tree}')"
+          echo "control module tree: $(git -C control rev-parse HEAD:plugins/tsc)"
+          echo "go: $(GOTOOLCHAIN="$pin" go version)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundles-plugins-next
+          path: ${{ runner.temp }}/bundle/
+          if-no-files-found: error
+          retention-days: 7
+      - name: the control build gives the committed digest
+        run: |
+          want="$(grep -o 'sha256:[0-9a-f]\{64\}' control/plugins/tsc/4.0.0/plugin.json)"
+          got="sha256:$(sha256sum "$RUNNER_TEMP/bundle/control/tsc/4.0.0/plugin.wasm" | cut -d' ' -f1)"
+          echo "control: manifest $want, built $got"
+          [ "$want" = "$got" ] || { echo "::error::tsc at 270ed854 does not give its committed digest"; exit 1; }
+      - name: the new cases are red on the old main.go and green on the new
+        run: |
+          set -eu
+          pin="$(sh gate/read-pins.sh GOTOOLCHAIN)"
+          cases() { (cd "$1" && env GOTOOLCHAIN="$pin" GOWORK=off GOPRIVATE=github.com/birdtable go test -count=1 -run '^TestCases$' -v . 2>&1); }
+          cp -R plugins/tsc "$RUNNER_TEMP/old"
+          cp control/plugins/tsc/main.go "$RUNNER_TEMP/old/main.go"
+          if old="$(cases "$RUNNER_TEMP/old")"; then echo "$old"; echo "::error::the cases are green on the old main.go"; exit 1; fi
+          echo "$old"
+          for c in 25-plan 27-plan 28-plan 29-plan; do
+            grep -qF -- "--- FAIL: TestCases/$c " <<<"$old" || { echo "::error::$c did not fail by name on the old main.go"; exit 1; }
+          done
+          new="$(cases plugins/tsc)" || { echo "$new"; echo "::error::the cases are red on the new main.go"; exit 1; }
+          echo "$new"
+          for c in 25-plan 26-findings 27-plan 28-plan 29-plan; do
+            grep -qF -- "--- PASS: TestCases/$c " <<<"$new" || { echo "::error::$c did not pass by name on the new main.go"; exit 1; }
+          done
