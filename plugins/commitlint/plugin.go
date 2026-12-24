@@ -127,7 +127,7 @@ func commitlint(place []wire.File, argv ...string) *wire.Run {
 }
 
 // Plan asks commitlint for the config it resolves, for the entries. For a run it reads each commit message in
-// round 0 and lints each, on stdin, in round 1. No git history is read.
+// round 0; round 1 asks for the resolved config, then lints each message on stdin. No git history is read.
 func (Commitlint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.Target != "source" {
 		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin serves the source target, not %s", req.Target)
@@ -140,11 +140,13 @@ func (Commitlint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		if req.Round != 0 {
 			return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round 0", req.Round)
 		}
-		run := commitlint(files, "--print-config=json")
+		run := printConfig(files)
 		return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
 	}
 	return messages(req, files)
 }
+
+func printConfig(files []wire.File) *wire.Run { return commitlint(files, "--print-config=json") }
 
 // messages is the plan of a run over the commit message files.
 func messages(req wire.PlanRequest, files []wire.File) (wire.PlanResponse, error) {
@@ -170,6 +172,8 @@ func messages(req wire.PlanRequest, files []wire.File) (wire.PlanResponse, error
 		}
 		return wire.PlanResponse{Steps: steps}, nil
 	case 1:
+		// A config can pass a message before any rule sees it, so a run asks what it resolves to as well.
+		steps = append(steps, wire.Step{Run: printConfig(files)})
 		for _, f := range req.Fixtures {
 			message, ok := read(req.Have, f)
 			if !ok {
@@ -261,9 +265,21 @@ func severity(level int) wire.Severity {
 	return wire.SeverityError
 }
 
+// printed is the rules of the config a --print-config run printed. A run that did not exit 0 or printed something
+// else is an error, never a config with every rule off.
+func printed(run wire.Result) (map[string][]json.RawMessage, error) {
+	if !complete(run) || *run.Exit != 0 {
+		return nil, fmt.Errorf("commitlint did not print its config")
+	}
+	rules, err := resolved([]byte(strings.TrimSpace(run.Stdout.Text())))
+	if err != nil {
+		return nil, fmt.Errorf("commitlint's printed config is not read: %w", err)
+	}
+	return rules, nil
+}
+
 // Entries are the rules of the resolved config, sorted by name, and body-empty as off where no config names it,
-// which is commitlint's own default. A run that did not exit 0 or printed something else is unreadable, never a
-// config with every rule off.
+// which is commitlint's own default. A config that was not printed or cannot be read is unreadable.
 func (Commitlint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if req.Target != "source" {
 		return wire.EntriesResponse{}, plugin.Unsupportedf("this plugin serves the source target, not %s", req.Target)
@@ -272,12 +288,12 @@ func (Commitlint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error)
 		return wire.EntriesResponse{}, err
 	}
 	runs := runsOf(req.Have)
-	if len(runs) == 0 || !complete(runs[len(runs)-1]) || *runs[len(runs)-1].Exit != 0 {
+	if len(runs) == 0 {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "commitlint did not print its config")
 	}
-	rules, err := resolved([]byte(strings.TrimSpace(runs[len(runs)-1].Stdout.Text())))
+	rules, err := printed(runs[len(runs)-1])
 	if err != nil {
-		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "commitlint's printed config is not read: %v", err)
+		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "%v", err)
 	}
 	if _, ok := rules[entry]; !ok {
 		rules[entry] = []json.RawMessage{json.RawMessage("0")}
@@ -318,18 +334,25 @@ func reportOf(run wire.Result) (report, bool) {
 	return r, (*run.Exit == 0 && *r.Valid) || (*run.Exit == 1 && !*r.Valid && len(r.Results[0].Errors) > 0)
 }
 
-// Findings reads one report for each commit message, in the messages' order. A run whose output is not the report
-// is a check that did not run, never a clean one.
+// Findings reads the resolved config, then one report for each commit message, in the messages' order. A config
+// that cannot be read, and a run whose output is not the report, are a check that did not run, never a clean one.
 func (Commitlint) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	if _, err := placed(req.Config); err != nil {
 		return wire.FindingsResponse{}, err
 	}
 	runs := runsOf(req.Have)
-	if len(runs) == 0 || len(runs) != len(req.Fixtures) {
-		return wire.FindingsResponse{}, plugin.Unreadablef("/have", "not one run for each message in what was gathered")
+	if len(runs) != 1+len(req.Fixtures) {
+		return wire.FindingsResponse{}, plugin.Unreadablef("/have", "not the config's run and one run for each message in what was gathered")
+	}
+	if _, err := printed(runs[0]); err != nil {
+		why := err.Error()
+		if !complete(runs[0]) || *runs[0].Exit != 0 {
+			why = said(runs[0], req.Scratch)
+		}
+		return wire.FindingsResponse{Why: why, Findings: []wire.Finding{}}, nil
 	}
 	out := []wire.Finding{}
-	for i, run := range runs {
+	for i, run := range runs[1:] {
 		r, ok := reportOf(run)
 		if !ok {
 			return wire.FindingsResponse{Why: said(run, req.Scratch), Findings: []wire.Finding{}}, nil

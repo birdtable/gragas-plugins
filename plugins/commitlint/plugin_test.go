@@ -60,6 +60,30 @@ func TestAConfigThatNamesAnotherFileIsNotRead(t *testing.T) {
 	}
 }
 
+func TestARunReadsItsConfigBeforeItsMessages(t *testing.T) {
+	t.Parallel()
+	ran := func(out string) wire.Result {
+		exit := 0
+		return wire.Result{Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte(out)}}
+	}
+	config := ran(`{"rules":{}}`)
+	clean := ran(`{"valid":true,"results":[{"errors":[],"warnings":[]}]}`)
+	for name, c := range map[string]struct {
+		have            []wire.Result
+		ran, unreadable bool
+	}{
+		"clean":            {[]wire.Result{config, clean}, true, false},
+		"it sets ignores":  {[]wire.Result{ran(`{"rules":{},"ignores":[null]}`), clean}, false, false},
+		"one run short":    {[]wire.Result{config}, false, true},
+		"one run too many": {[]wire.Result{config, clean, clean}, false, true},
+	} {
+		got, err := Commitlint{}.Findings(wire.FindingsRequest{Fixtures: []string{"msg"}, Have: c.have})
+		if got.Ran != c.ran || (err != nil) != c.unreadable {
+			t.Errorf("%s: %+v, %v", name, got, err)
+		}
+	}
+}
+
 func TestAReportIsReadByItsExit(t *testing.T) {
 	t.Parallel()
 	clean := `{"valid":true,"results":[{"errors":[],"warnings":[]}]}`
