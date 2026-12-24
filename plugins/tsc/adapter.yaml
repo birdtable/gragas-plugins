@@ -11,7 +11,7 @@
 # warning level (S53): a diagnostic is an error, so the adapter names none.
 #
 # The run is `tsc -p <fixture project>`: the compiler refuses a project and
-# files together, so the fixture is a folder with its own tsconfig. The
+# files together, so the fixture is a folder with its own tsconfig; for source files the plan names the sent config. The
 # plain, non-decorated print has one diagnostic to a line; there is no
 # machine form for it, which only_form says (arch.ports.20).
 format: 3
