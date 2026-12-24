@@ -1,0 +1,10 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "zizmor.yml",
+        "text": "{\"rules\":{\"unpinned-uses\":{\"config\":{\"policies\":{\"*\":\"hash-pin\",\"o/r/setup\":\"ref-pin\"}}}}}\n"
+      }
+    ]
+  }
+}

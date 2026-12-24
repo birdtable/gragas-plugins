@@ -37,4 +37,4 @@ syncpack/3.0.0 334
 tsc/3.0.0 28
 tsc/3.1.1 28
 vale/3.0.1 275
-zizmor/3.1.1 13
+zizmor/3.2.0 13
