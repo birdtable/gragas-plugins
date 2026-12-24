@@ -1,0 +1,358 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "golangci-lint",
+  "version": "6.0.0",
+  "tool": "golangci-lint",
+  "tool_versions": ">=2.15.0 <3.0.0",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "plan",
+    "entries",
+    "findings",
+    "rank",
+    "preset",
+    "merge"
+  ],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": false,
+  "code_configs": [],
+  "preset": {
+    "path": ".golangci.yml",
+    "inputs": [
+      "settings.yml"
+    ],
+    "mark": false,
+    "readback": {
+      "severity": false,
+      "defaults": [
+        "govet",
+        "ineffassign",
+        "staticcheck",
+        "unused"
+      ]
+    }
+  },
+  "merge": {
+    "project": "project.yml",
+    "file": ".golangci.yml"
+  },
+  "place": [
+    ".golangci.yml"
+  ],
+  "setting": {
+    "file": ".golangci.yml",
+    "argv": [
+      "run",
+      "--config",
+      "{file}"
+    ]
+  },
+  "wiring": {
+    "run_line": "golangci-lint run --config .gragas/presets/golangci-lint/.golangci.yml",
+    "install": [
+      "go",
+      "install",
+      "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0"
+    ]
+  },
+  "programs": [
+    {
+      "id": "golangci-lint",
+      "versions": ">=2.15.0 <3.0.0",
+      "version_argv": [
+        "--version"
+      ],
+      "path": ".tools/bin/golangci-lint"
+    }
+  ],
+  "waive": {
+    "comment": "//nolint:{entry} // gragas waiver {waiver}"
+  },
+  "config": {
+    "files": [
+      ".golangci.json",
+      ".golangci.toml",
+      ".golangci.yaml",
+      ".golangci.yml"
+    ],
+    "beside": [
+      ".golangci.properties",
+      ".golangci.props",
+      ".golangci.prop",
+      ".golangci.hcl",
+      ".golangci.tfvars",
+      ".golangci.dotenv",
+      ".golangci.env",
+      ".golangci.ini"
+    ],
+    "sets": {
+      "default": [
+        "linters",
+        "default"
+      ],
+      "enable": [
+        "linters",
+        "enable"
+      ],
+      "disable": [
+        "linters",
+        "disable"
+      ],
+      "unset": "standard",
+      "every": "all",
+      "of": [
+        {
+          "word": "none",
+          "names": []
+        },
+        {
+          "word": "standard",
+          "names": [
+            "errcheck",
+            "govet",
+            "ineffassign",
+            "staticcheck",
+            "unused"
+          ]
+        },
+        {
+          "word": "all",
+          "names": [
+            "arangolint",
+            "asasalint",
+            "asciicheck",
+            "bidichk",
+            "bodyclose",
+            "canonicalheader",
+            "clickhouselint",
+            "containedctx",
+            "contextcheck",
+            "copyloopvar",
+            "cyclop",
+            "decorder",
+            "depguard",
+            "dogsled",
+            "dupl",
+            "dupword",
+            "durationcheck",
+            "embeddedstructfieldcheck",
+            "errcheck",
+            "errchkjson",
+            "errname",
+            "errorlint",
+            "err113",
+            "exhaustive",
+            "exhaustruct",
+            "exhaustruct_v5",
+            "exptostd",
+            "fatcontext",
+            "forbidigo",
+            "forcetypeassert",
+            "funcorder",
+            "funlen",
+            "ginkgolinter",
+            "gocheckcompilerdirectives",
+            "gochecknoglobals",
+            "gochecknoinits",
+            "gochecksumtype",
+            "gocognit",
+            "goconst",
+            "gocritic",
+            "gocyclo",
+            "godoclint",
+            "godot",
+            "godox",
+            "goheader",
+            "gomoddirectives",
+            "gomodguard",
+            "gomodguard_v2",
+            "goprintffuncname",
+            "gosec",
+            "gosmopolitan",
+            "govet",
+            "grouper",
+            "iface",
+            "importas",
+            "inamedparam",
+            "ineffassign",
+            "interfacebloat",
+            "intrange",
+            "iotamixing",
+            "ireturn",
+            "lll",
+            "loggercheck",
+            "maintidx",
+            "makezero",
+            "mirror",
+            "misspell",
+            "mnd",
+            "modernize",
+            "musttag",
+            "nakedret",
+            "nestif",
+            "nilerr",
+            "nilnesserr",
+            "nilnil",
+            "nlreturn",
+            "noctx",
+            "noinlineerr",
+            "nolintlint",
+            "nonamedreturns",
+            "nosprintfhostport",
+            "paralleltest",
+            "perfsprint",
+            "prealloc",
+            "predeclared",
+            "promlinter",
+            "protogetter",
+            "reassign",
+            "recvcheck",
+            "revive",
+            "rowserrcheck",
+            "sloglint",
+            "spancheck",
+            "sqlclosecheck",
+            "staticcheck",
+            "tagalign",
+            "tagliatelle",
+            "testableexamples",
+            "testifylint",
+            "testpackage",
+            "thelper",
+            "tparallel",
+            "unconvert",
+            "unparam",
+            "unqueryvet",
+            "unused",
+            "usestdlibvars",
+            "usetesting",
+            "varnamelen",
+            "wastedassign",
+            "whitespace",
+            "wrapcheck",
+            "wsl",
+            "wsl_v5",
+            "zerologlint"
+          ]
+        }
+      ]
+    }
+  },
+  "counted": {
+    "fold_keys": true,
+    "exclusions": [
+      [
+        "linters",
+        "exclusions",
+        "rules"
+      ],
+      [
+        "linters",
+        "exclusions",
+        "paths"
+      ],
+      [
+        "formatters",
+        "exclusions",
+        "paths"
+      ],
+      [
+        "linters",
+        "exclusions",
+        "presets"
+      ],
+      [
+        "issues",
+        "exclude-rules"
+      ],
+      [
+        "issues",
+        "exclude"
+      ],
+      [
+        "issues",
+        "exclude-dirs"
+      ],
+      [
+        "issues",
+        "exclude-files"
+      ],
+      [
+        "run",
+        "skip-dirs"
+      ],
+      [
+        "run",
+        "skip-files"
+      ]
+    ],
+    "loosening": [
+      {
+        "at": [
+          "linters",
+          "exclusions",
+          "generated"
+        ],
+        "unless": "strict"
+      },
+      {
+        "at": [
+          "linters",
+          "exclusions",
+          "paths-except"
+        ],
+        "unless": "[]"
+      },
+      {
+        "at": [
+          "run",
+          "tests"
+        ],
+        "unless": "true"
+      },
+      {
+        "at": [
+          "run",
+          "issues-exit-code"
+        ],
+        "unless": "1"
+      },
+      {
+        "at": [
+          "issues",
+          "new"
+        ],
+        "unless": "false"
+      },
+      {
+        "at": [
+          "issues",
+          "new-from-rev"
+        ],
+        "unless": ""
+      },
+      {
+        "at": [
+          "issues",
+          "new-from-merge-base"
+        ],
+        "unless": ""
+      },
+      {
+        "at": [
+          "issues",
+          "new-from-patch"
+        ],
+        "unless": ""
+      }
+    ],
+    "directive": "nolint"
+  },
+  "wasm": "sha256:1bbb5b5a9a18311ea2e2eb9625881792c9dd9d62ed71fbb2eff12041c2fae5ab"
+}

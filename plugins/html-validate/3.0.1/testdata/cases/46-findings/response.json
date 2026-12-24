@@ -1,1 +1,0 @@
-{"ok":{"findings":[],"ran":false,"why":"html-validate did not read ignored.html: an .htmlvalidateignore leaves it out, so it was not checked"}}

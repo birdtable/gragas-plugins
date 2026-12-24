@@ -1,0 +1,143 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "tsc",
+  "version": "4.0.0",
+  "tool": "tsc",
+  "tool_versions": ">=6.0.3 <7.0.0",
+  "targets": ["source"],
+  "provides": ["plan", "entries", "findings", "rank", "preset"],
+  "delivery": "extend",
+  "extends": true,
+  "warning": false,
+  "config_loads_code": false,
+  "code_configs": [],
+  "preset": {"path": "tsconfig.json", "inputs": [], "mark": true},
+  "wiring": {
+    "run_line": "node_modules/.bin/tsc --noEmit",
+    "import": {"at": "/extends", "form": "string", "target": "{build}/presets/tsc/tsconfig.json"},
+    "install": ["npm", "install", "--save-dev", "--save-exact", "typescript@6.0.3"]
+  },
+  "resolve_from": "node_modules",
+  "locate": {"manifest": "package.json", "name": "/name", "version": "/version"},
+  "programs": [
+    {
+      "id": "tsc",
+      "versions": ">=6.0.3 <7.0.0",
+      "version_argv": ["--version"],
+      "manifest": "node_modules/typescript/package.json",
+      "script_at": "/bin/tsc",
+      "interpreter": "node"
+    }
+  ],
+  "waive": {"comment": "// @ts-expect-error gragas waiver {waiver}"},
+  "config": {
+    "files": [
+      "tsconfig.json"
+    ]
+  },
+  "counted": {
+    "directives": [
+      {
+        "kind": "ts-ignore",
+        "words": [
+          "@ts-ignore",
+          "@ts-expect-error"
+        ],
+        "after": [
+          "//"
+        ],
+        "files": [
+          "*.js",
+          "*.jsx",
+          "*.mjs",
+          "*.cjs",
+          "*.ts",
+          "*.tsx",
+          "*.mts",
+          "*.cts",
+          "*.vue",
+          "*.svelte",
+          "*.astro"
+        ]
+      },
+      {
+        "kind": "ts-ignore",
+        "words": [
+          "@ts-ignore",
+          "@ts-expect-error"
+        ],
+        "after": [
+          "/*",
+          "line"
+        ],
+        "between": "stars",
+        "closed": true,
+        "files": [
+          "*.js",
+          "*.jsx",
+          "*.mjs",
+          "*.cjs",
+          "*.ts",
+          "*.tsx",
+          "*.mts",
+          "*.cts",
+          "*.vue",
+          "*.svelte",
+          "*.astro"
+        ]
+      },
+      {
+        "kind": "ts-nocheck",
+        "words": [
+          "@ts-nocheck"
+        ],
+        "after": [
+          "//"
+        ],
+        "leading": true,
+        "whole_word": true,
+        "any_case": true,
+        "files": [
+          "*.js",
+          "*.jsx",
+          "*.mjs",
+          "*.cjs",
+          "*.ts",
+          "*.tsx",
+          "*.mts",
+          "*.cts",
+          "*.vue",
+          "*.svelte",
+          "*.astro"
+        ]
+      },
+      {
+        "kind": "ts-nocheck",
+        "words": [
+          "@ts-nocheck:"
+        ],
+        "after": [
+          "//"
+        ],
+        "leading": true,
+        "any_case": true,
+        "files": [
+          "*.js",
+          "*.jsx",
+          "*.mjs",
+          "*.cjs",
+          "*.ts",
+          "*.tsx",
+          "*.mts",
+          "*.cts",
+          "*.vue",
+          "*.svelte",
+          "*.astro"
+        ]
+      }
+    ]
+  },
+  "wasm": "sha256:b78ab304ffe67c17fcac45d8eeae2b95696a66910be88d25447cbbf8266d552a"
+}

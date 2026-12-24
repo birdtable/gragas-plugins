@@ -44,7 +44,7 @@ which the preset does not write, so it refuses them, as it refuses a rule `Vale`
 From the root of the repository:
 
 ```sh
-task wasm -- plugins/vale "$PWD/plugins/vale/3.0.0/plugin.wasm"
+task wasm -- plugins/vale "$PWD/plugins/vale/3.0.1/plugin.wasm"
 ```
 
-Then write the file's SHA-256 into `3.0.0/manifest.json`.
+Then write the file's SHA-256 into `3.0.1/plugin.json`.

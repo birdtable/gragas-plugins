@@ -1,0 +1,17 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "preset",
+  "body": {
+    "tool_version": "2.15.0",
+    "inputs": [
+      {
+        "path": "settings.yml",
+        "data": {
+          "text": "{\"linters\":{\"enable\":[\"govet\"]}}"
+        }
+      }
+    ],
+    "entries": []
+  }
+}

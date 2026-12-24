@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// presetWith is the preset over the rulebook's settings.json of this text, for one error entry of each linter named.
+// presetWith is the preset over the rulebook's settings.yml of this text, for one error entry of each linter named.
 func presetWith(t *testing.T, settings string, linters ...string) (wire.PresetResponse, error) {
 	t.Helper()
 	var entries []wire.PresetEntry
@@ -20,10 +20,10 @@ func presetWith(t *testing.T, settings string, linters ...string) (wire.PresetRe
 		entries = append(entries, wire.PresetEntry{Key: k, Target: "source", Severity: wire.SeverityError, Rules: []string{"r." + k}})
 	}
 	return newTest(t).Preset(wire.PresetRequest{ToolVersion: "2.15.0", Mark: "", Entries: entries,
-		Inputs: []wire.File{{Path: "settings.json", Data: wire.Bytes{Data: []byte(settings)}}}})
+		Inputs: []wire.File{{Path: "settings.yml", Data: wire.Bytes{Data: []byte(settings)}}}})
 }
 
-// refusedIn holds err to a refusal at settings.json that says each of the words.
+// refusedIn holds err to a refusal at settings.yml that says each of the words.
 func refusedIn(t *testing.T, err error, words ...string) {
 	t.Helper()
 	var we *wire.Error
@@ -31,7 +31,7 @@ func refusedIn(t *testing.T, err error, words ...string) {
 		t.Errorf("want a refusal at /inputs/0/data, got %v", err)
 		return
 	}
-	for _, w := range append([]string{"settings.json"}, words...) {
+	for _, w := range append([]string{"settings.yml"}, words...) {
 		if !strings.Contains(we.Message, w) {
 			t.Errorf("the refusal does not say %q: %s", w, we.Message)
 		}
@@ -53,7 +53,7 @@ const theirSettings = `{
 
 var theirLinters = []string{"depguard", "forbidigo", "funlen"}
 
-// TestThePresetIsSettingsJSONWithTheBindings: the placed file holds what the rulebook's settings.json says, the list and
+// TestThePresetIsSettingsJSONWithTheBindings: the placed file holds what the rulebook's settings.yml says, the list and
 // the severities of the bindings, and the fixed keys.
 func TestThePresetIsSettingsJSONWithTheBindings(t *testing.T) {
 	r, err := presetWith(t, theirSettings, theirLinters...)
@@ -74,8 +74,8 @@ func TestThePresetIsSettingsJSONWithTheBindings(t *testing.T) {
 func TestAPresetWithoutSettingsJSONIsRefused(t *testing.T) {
 	_, err := newTest(t).Preset(wire.PresetRequest{ToolVersion: "2.15.0", Inputs: []wire.File{}})
 	var we *wire.Error
-	if !errors.As(err, &we) || we.Code != wire.CodeRefused || we.Path != "/inputs" || !strings.Contains(we.Message, "settings.json") {
-		t.Errorf("want a refusal at /inputs naming settings.json, got %v", err)
+	if !errors.As(err, &we) || we.Code != wire.CodeRefused || we.Path != "/inputs" || !strings.Contains(we.Message, "settings.yml") {
+		t.Errorf("want a refusal at /inputs naming settings.yml, got %v", err)
 	}
 }
 
@@ -137,7 +137,7 @@ func TestTheDefaultLintersAreTheOnesReadFromTheTool(t *testing.T) {
 	if got, want := standardLinters(), []string{"errcheck", "govet", "ineffassign", "staticcheck", "unused"}; !slices.Equal(got, want) {
 		t.Errorf("standard.yaml holds %v, and 2.15.0 runs %v", got, want)
 	}
-	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,15 +153,15 @@ func TestTheDefaultLintersAreTheOnesReadFromTheTool(t *testing.T) {
 	if !strings.HasPrefix(m.ToolVersions, ">=2.15.0 ") {
 		t.Errorf("the manifest serves %q: read the tool's default linters at its lowest version", m.ToolVersions)
 	}
-	if !slices.Equal(m.Preset.Inputs, []string{"settings.json"}) {
+	if !slices.Equal(m.Preset.Inputs, []string{"settings.yml"}) {
 		t.Errorf("the manifest's preset.inputs is %v", m.Preset.Inputs)
 	}
 }
 
-func TestSettingsJSONIsOneStrictJSONObject(t *testing.T) {
+func TestSettingsIsOneMappingReadStrictly(t *testing.T) {
 	for name, settings := range map[string]string{
-		"yaml":                    "run:\n  timeout: 5m\n",
-		"a comment":               "{} # no",
+		"two documents":           "run: {}\n---\nissues: {}\n",
+		"an alias":                "run: &r {}\nissues: *r\n",
 		"a list":                  `[]`,
 		"a key twice":             `{"run": {}, "run": {}}`,
 		"two keys as one":         `{"run": {"tests": true, "Tests": false}}`,
@@ -185,7 +185,7 @@ func TestSettingsJSONIsOneStrictJSONObject(t *testing.T) {
 	}
 }
 
-// TestAProjectIsHeldToWhatSettingsJSONSays: what settings.json sets is the rulebook's, so project.json adds to it and
+// TestAProjectIsHeldToWhatSettingsJSONSays: what settings.yml sets is the rulebook's, so project.yml adds to it and
 // takes nothing out.
 func TestAProjectIsHeldToWhatSettingsJSONSays(t *testing.T) {
 	r, err := presetWith(t, theirSettings, theirLinters...)
@@ -194,8 +194,8 @@ func TestAProjectIsHeldToWhatSettingsJSONSays(t *testing.T) {
 	}
 	merge := func(project string) (wire.MergeResponse, error) {
 		return newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
-			Preset:  []wire.File{{Path: "golangci.yml", Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
-			Project: []wire.File{{Path: "golangci.yml", Data: wire.Bytes{Data: []byte(project)}}}})
+			Preset:  []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
+			Project: []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte(project)}}}})
 	}
 	added, err := merge(`{"linters": {"settings": {
 		"depguard": {"rules": {"main": {"deny": [{"pkg": "unsafe", "desc": "too"}]}}},
@@ -239,8 +239,8 @@ func TestAProjectAddsRowsToTheRulebooksExclusionsAndBlockedModules(t *testing.T)
 	}
 	merge := func(project string) (wire.MergeResponse, error) {
 		return newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
-			Preset:  []wire.File{{Path: "golangci.yml", Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
-			Project: []wire.File{{Path: "golangci.yml", Data: wire.Bytes{Data: []byte(project)}}}})
+			Preset:  []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
+			Project: []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte(project)}}}})
 	}
 	added, err := merge(`{"linters": {
 		"settings": {"gomodguard_v2": {"blocked": [{"module": "github.com/old/lib", "reason": "retired"}]}},
@@ -277,8 +277,8 @@ func TestAProjectsExclusionRowSparesNamedFindingsInOnePlace(t *testing.T) {
 	}
 	merge := func(row string) error {
 		_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
-			Preset:  []wire.File{{Path: "golangci.yml", Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
-			Project: []wire.File{{Path: "golangci.yml", Data: wire.Bytes{Data: []byte(`{"linters": {"exclusions": {"rules": [` + row + `]}}}`)}}}})
+			Preset:  []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
+			Project: []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte(`{"linters": {"exclusions": {"rules": [` + row + `]}}}`)}}}})
 		return err
 	}
 	for _, row := range []string{

@@ -4,7 +4,7 @@
 #   sh gate/release.sh plan <name>/v<version>
 #   sh gate/release.sh tagged <name>/v<version> [<out folder>]
 #
-# A bundle is plugins/<name>/<version>/ (manifest.json, plugin.wasm, testdata/), and its tag is
+# A bundle is plugins/<name>/<version>/ (plugin.json, plugin.wasm, testdata/), and its tag is
 # <name>/v<version>, annotated, on a commit of main. The tag's message carries the bundle's digest as
 # one line, `bundle: sha256:<64 hex>`. The digest is gragas's own (pluginbundle.Digest, every file of
 # the folder): the pinned gragas writes it into a lock with `plugin add --apply` in a throwaway root,
@@ -129,7 +129,7 @@ trap 'exit 1' HUP INT TERM
 for side in a b; do
   sh gate/export.sh "$commit" "$tmp/$side" || red "the tree of $commit could not be exported"
 done
-[ -f "$tmp/a/$bundle/manifest.json" ] || red "the tag $tag names $bundle/, and the tree of $commit holds no $bundle/manifest.json"
+[ -f "$tmp/a/$bundle/plugin.json" ] || red "the tag $tag names $bundle/, and the tree of $commit holds no $bundle/plugin.json"
 [ -f "$tmp/a/plugins/$name/go.mod" ] || red "the tree of $commit holds no plugins/$name/go.mod: a plugin is a Go module"
 [ -f "$tmp/a/gate/build-wasm.sh" ] || red "the tree of $commit has no gate/build-wasm.sh: it predates the release of a bundle"
 go_pin="$(cd "$tmp/a" && sh gate/read-pins.sh GOTOOLCHAIN)" || red "the pins of $commit are refused"

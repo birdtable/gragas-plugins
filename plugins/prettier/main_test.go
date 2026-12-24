@@ -14,7 +14,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
-const bundle = "3.0.0"
+const bundle = "3.0.1"
 
 var update = flag.Bool("update", false, "write each case's response.json from the plugin's answer; a person reads the diff")
 
@@ -94,13 +94,13 @@ func TestManifestDigest(t *testing.T) {
 	sum := sha256.Sum256(wasm)
 	want := "sha256:" + hex.EncodeToString(sum[:])
 	if got := manifest(t)["wasm"]; got != want {
-		t.Fatalf("manifest.json carries %v, not %q: rebuild plugin.wasm (see README.md) and write its digest", got, want)
+		t.Fatalf("plugin.json carries %v, not %q: rebuild plugin.wasm (see README.md) and write its digest", got, want)
 	}
 }
 
 func manifest(t *testing.T) map[string]any {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	b, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,14 @@
+{
+  "tool": "golangci-lint",
+  "version": "2.15.0",
+  "calls": [
+    {
+      "op": "entries",
+      "config": [
+        ".golangci.yml"
+      ],
+      "fixtures": [],
+      "case": 1
+    }
+  ]
+}

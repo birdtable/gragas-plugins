@@ -9,14 +9,14 @@ import (
 	"testing"
 )
 
-// TestManifestDigest holds manifest.json's wasm to the plugin.wasm beside it. The module is rebuilt with
-// gate/build-wasm.sh, which holds the Go pin and the flags, and the digest of the new file is written to manifest.json.
+// TestManifestDigest holds plugin.json's wasm to the plugin.wasm beside it. The module is rebuilt with
+// gate/build-wasm.sh, which holds the Go pin and the flags, and the digest of the new file is written to plugin.json.
 // A go build by hand does not give the script's bytes where a go.work is above the module, unless it sets GOWORK=off.
 // The script's -buildvcs=false is needed: without it the build stamps the commit and its dirty flag into the module, so
 // the digest changes with the tree it was built in; -s -w leave out the symbol table and the DWARF data. The folder is the
 // bundle's (manifest_test.go); a released folder keeps the .wasm and the digest it was released with.
 func TestManifestDigest(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,6 +32,6 @@ func TestManifestDigest(t *testing.T) {
 	}
 	sum := sha256.Sum256(wasm)
 	if want := "sha256:" + hex.EncodeToString(sum[:]); m.Wasm != want {
-		t.Errorf("manifest.json names wasm %s, plugin.wasm is %s", m.Wasm, want)
+		t.Errorf("plugin.json names wasm %s, plugin.wasm is %s", m.Wasm, want)
 	}
 }

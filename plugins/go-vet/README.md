@@ -11,7 +11,7 @@ The plan has three rounds: read the two files; ask `go list` for the files go an
 which `go get -tool` raises it to, and the tool range is `>=1.24.0 <2.0.0` for the same reason.
 
 The plugin imports `golang.org/x/mod` (BSD-3-Clause, see `NOTICES`) and copies nothing from gragas. The fixture
-analyzers in `3.0.1/testdata/analyzers` are used by the tests only.
+analyzers in `4.0.0/testdata/analyzers` are used by the tests only.
 
 `go vet` exits 0 over the files it has when it leaves others out, so a `.go` or `.s` fixture that `go list` does not name (left
 out by a build line or its name, in a `testdata` folder or in a nested module) ends the run as not run, with the file's
@@ -26,6 +26,8 @@ versions it could report no finding where `go vet` found some: upgrade, and run 
 
 Not here: the cgo check of a project's tag naming a C library. The wire carries no field for a project's tags, so the
 check waits for a tags field on the plan request.
+
+The install line names birdtable's analyzers, so a rulebook with analyzers of its own is not served by it.
 
 ## What works today
 

@@ -12,14 +12,14 @@ import (
 // file, leaving the project's config extending nothing.
 func TestEslintAnswers(t *testing.T) {
 	m := manifest(t)
-	if m["contract"] != float64(3) || m["kind"] != "tool" || m["version"] != "4.0.0" {
-		t.Errorf("manifest.json is not eslint 4.0.0 of contract 3: %v %v %v", m["contract"], m["kind"], m["version"])
+	if m["contract"] != float64(3) || m["kind"] != "tool" || m["version"] != "4.0.1" {
+		t.Errorf("plugin.json is not eslint 4.0.1 of contract 3: %v %v %v", m["contract"], m["kind"], m["version"])
 	}
 	if m["extends"] != true || m["delivery"] != "extend" {
 		t.Errorf("eslint extends the installed build: extends %v, delivery %v", m["extends"], m["delivery"])
 	}
 	if _, placed := m["place"]; placed {
-		t.Errorf("eslint places nothing, and manifest.json holds place")
+		t.Errorf("eslint places nothing, and plugin.json holds place")
 	}
 	wiring, _ := m["wiring"].(map[string]any)
 	wantImport := map[string]any{"at": "/extends", "form": "list", "target": "{build}/presets/eslint/eslint.config.js"}

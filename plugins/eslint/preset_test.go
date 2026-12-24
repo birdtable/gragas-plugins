@@ -132,7 +132,7 @@ func TestEveryRegisteredPluginHasAnInstallRow(t *testing.T) {
 			t.Fatalf("%s: plugins/installs.yaml has no eslint row for %s", prefix, r.pkg)
 		}
 		if !slices.Contains(install, r.pkg+"@"+row[1]) {
-			t.Fatalf("%s: manifest.json's install does not name %s@%s", prefix, r.pkg, row[1])
+			t.Fatalf("%s: plugin.json's install does not name %s@%s", prefix, r.pkg, row[1])
 		}
 	}
 }

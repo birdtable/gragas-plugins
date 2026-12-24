@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "the fixture \"a{b}.html\" has a name that html-validate reads as a pattern, so it would not check that file",
-    "path": "/body/fixtures/0"
-  }
-}

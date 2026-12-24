@@ -25,6 +25,21 @@ var banRules = []string{"no-restricted-imports", "no-restricted-syntax"}
 
 const syntaxRule = "no-restricted-syntax"
 
+// trialPrefix is the second name of a core rule that holds its bans on trial beside enforced ones: a rule has one
+// level, and a ban on trial is reported without blocking. builtinImport brings in the rules that second name runs.
+const (
+	trialPrefix   = "trial-bans"
+	builtinImport = "import { builtinRules } from \"eslint/use-at-your-own-risk\";\n"
+)
+
+// coreRule is a rule's id without the prefix of the bans on trial.
+func coreRule(id string) string {
+	if rule, ok := strings.CutPrefix(id, trialPrefix+"/"); ok && slices.Contains(banRules, rule) {
+		return rule
+	}
+	return id
+}
+
 var (
 	banName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	ruleID  = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
@@ -143,6 +158,10 @@ func readBan(i int, e wire.PresetEntry) (ban, error) {
 func readBans(entries []wire.PresetEntry) (map[string][]ban, error) {
 	out := map[string][]ban{}
 	for i, e := range entries {
+		// the second name is the preset's own to write: an entry keyed under it would be written over
+		if strings.HasPrefix(e.Key, trialPrefix+"/") {
+			return nil, plugin.Refusedf(fmt.Sprintf("/entries/%d/key", i), "%s: a key under %s is written by the preset alone", e.Key, trialPrefix)
+		}
 		if _, _, ok := splitBan(e.Key); !ok {
 			continue
 		}
@@ -224,8 +243,8 @@ func (b ban) marked(o object, otherwise string) object {
 // syntaxDefault is ESLint's own message for a selector with none.
 func syntaxDefault(selector string) string { return "Using '" + selector + "' is not allowed." }
 
-// writeBans is the one setting of each rule with bans, and the notes of the bans left out: those switched off, and
-// those on trial beside a ban that is not, since a setting has one level.
+// writeBans is the one setting of each rule with bans, and the notes of the bans left out, those switched off. Bans
+// on trial beside enforced ones are the setting of the rule under its second name, at warn.
 func writeBans(byRule map[string][]ban) (map[string]json.RawMessage, []string, error) {
 	out := map[string]json.RawMessage{}
 	var notes []string
@@ -241,21 +260,25 @@ func writeBans(byRule map[string][]ban) (map[string]json.RawMessage, []string, e
 				on = append(on, b)
 			}
 		}
+		// a trial ban's severity is not its level: it is written as warn
+		for i := range trial {
+			trial[i].entry.Severity = wire.SeverityWarning
+		}
 		level := "error"
 		switch {
 		case len(on) > 0:
-			for _, b := range trial {
-				notes = append(notes, b.key+" is on trial and is not written: "+rule+" has one level, and its other bans are enforced")
+			if len(trial) > 0 {
+				v, err := writeRule(rule, "warn", trial)
+				if err != nil {
+					return nil, nil, err
+				}
+				out[trialPrefix+"/"+rule] = v
 			}
 			if on[0].entry.Severity == wire.SeverityWarning {
 				level = "warn"
 			}
 		case len(trial) > 0:
 			on, level = trial, "warn"
-			// a trial ban's severity is not its level: it is written as warn
-			for i := range on {
-				on[i].entry.Severity = wire.SeverityWarning
-			}
 		default:
 			v, err := marshal("off")
 			if err != nil {
@@ -264,40 +287,49 @@ func writeBans(byRule map[string][]ban) (map[string]json.RawMessage, []string, e
 			out[rule] = v
 			continue
 		}
-		if err := contradiction(on); err != nil {
-			return nil, nil, err
-		}
-		written := []any{level}
-		if rule == syntaxRule {
-			for _, b := range on {
-				written = append(written, b.marked(b.selector, syntaxDefault(text(b.selector, "selector"))))
-			}
-		} else {
-			options := object{}
-			var paths, patterns []object
-			for _, b := range on {
-				for _, p := range b.paths {
-					paths = append(paths, b.marked(p, ""))
-				}
-				for _, p := range b.patterns {
-					patterns = append(patterns, b.marked(p, ""))
-				}
-			}
-			if len(paths) > 0 {
-				options["paths"] = paths
-			}
-			if len(patterns) > 0 {
-				options["patterns"] = patterns
-			}
-			written = append(written, options)
-		}
-		v, err := marshal(written)
+		v, err := writeRule(rule, level, on)
 		if err != nil {
 			return nil, nil, err
 		}
 		out[rule] = v
 	}
 	return out, notes, nil
+}
+
+// writeRule is the setting of one rule that holds these bans at this level.
+func writeRule(rule, level string, on []ban) (json.RawMessage, error) {
+	if err := contradiction(on); err != nil {
+		return nil, err
+	}
+	written := []any{level}
+	if rule == syntaxRule {
+		for _, b := range on {
+			written = append(written, b.marked(b.selector, syntaxDefault(text(b.selector, "selector"))))
+		}
+	} else {
+		options := object{}
+		var paths, patterns []object
+		for _, b := range on {
+			for _, p := range b.paths {
+				paths = append(paths, b.marked(p, ""))
+			}
+			for _, p := range b.patterns {
+				patterns = append(patterns, b.marked(p, ""))
+			}
+		}
+		if len(paths) > 0 {
+			options["paths"] = paths
+		}
+		if len(patterns) > 0 {
+			options["patterns"] = patterns
+		}
+		written = append(written, options)
+	}
+	v, err := marshal(written)
+	if err != nil {
+		return nil, err
+	}
+	return v, nil
 }
 
 // unmarked is the ban's name a member's message is marked with and the member without the mark, or "" and the member
@@ -393,27 +425,40 @@ func readArgs(resp wire.EntriesResponse, have []wire.Result) (wire.EntriesRespon
 		return resp, err
 	}
 	var out []wire.Entry
+	// the keys the core rules give: where a ban stands under both names, the core rule's entry is the one given
+	core := map[string]bool{}
+	var second []wire.Entry
 	for _, e := range resp.Entries {
 		var args []json.RawMessage
 		if r := rules[e.Key]; len(r) > 1 {
 			args = r[1:]
 		}
-		if slices.Contains(banRules, e.Key) {
-			parts, found, err := split(e.Key, args)
+		if rule := coreRule(e.Key); slices.Contains(banRules, rule) {
+			parts, found, err := split(rule, args)
 			if err != nil {
 				return resp, err
 			}
 			if found {
 				for name, v := range parts {
 					part := e
+					part.Key = rule
 					if name != "" {
-						part.Key = e.Key + ":" + name
+						part.Key = rule + ":" + name
 					}
 					options, err := marshal(v)
 					if err != nil {
 						return resp, err
 					}
 					part.Value, part.Options = nil, wire.Value(options)
+					// a project may register anything under the second name, so what stands there never counts above a warning
+					if rule != e.Key {
+						if part.On {
+							part.Severity = wire.SeverityWarning
+						}
+						second = append(second, part)
+						continue
+					}
+					core[part.Key] = true
 					out = append(out, part)
 				}
 				continue
@@ -423,7 +468,13 @@ func readArgs(resp wire.EntriesResponse, have []wire.Result) (wire.EntriesRespon
 		if err != nil {
 			return resp, err
 		}
+		core[e.Key] = true
 		out = append(out, e)
+	}
+	for _, e := range second {
+		if !core[e.Key] {
+			out = append(out, e)
+		}
 	}
 	if out != nil {
 		slices.SortFunc(out, func(a, b wire.Entry) int { return strings.Compare(a.Key, b.Key) })

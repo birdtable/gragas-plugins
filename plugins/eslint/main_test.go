@@ -15,7 +15,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
-const bundle = "4.0.0"
+const bundle = "4.0.1"
 
 var update = flag.Bool("update", false, "write each case's response.json from the plugin's answer; a person reads the diff")
 
@@ -95,7 +95,7 @@ func TestManifestDigest(t *testing.T) {
 	sum := sha256.Sum256(wasm)
 	want := "sha256:" + hex.EncodeToString(sum[:])
 	if got := manifest(t)["wasm"]; got != want {
-		t.Fatalf("manifest.json carries %v, not %q: rebuild plugin.wasm (see README.md) and write its digest", got, want)
+		t.Fatalf("plugin.json carries %v, not %q: rebuild plugin.wasm (see README.md) and write its digest", got, want)
 	}
 }
 
@@ -132,16 +132,16 @@ func TestPresetGolden(t *testing.T) {
 	}
 }
 
-// manifest is the manifest.json of the bundle, read as JSON.
+// manifest is the plugin.json of the bundle, read as JSON.
 func manifest(t *testing.T) map[string]any {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var m map[string]any
 	if err := json.Unmarshal(data, &m); err != nil {
-		t.Fatalf("manifest.json is not JSON: %v", err)
+		t.Fatalf("plugin.json is not JSON: %v", err)
 	}
 	return m
 }
@@ -153,7 +153,7 @@ func TestManifestDeclaresConfigLoadsCode(t *testing.T) {
 	declares := func(m map[string]any) bool { return m["config_loads_code"] == true }
 	m := manifest(t)
 	if !declares(m) {
-		t.Fatalf("manifest.json does not declare config_loads_code: true")
+		t.Fatalf("plugin.json does not declare config_loads_code: true")
 	}
 	m["config_loads_code"] = false
 	if declares(m) {
@@ -175,7 +175,7 @@ func TestManifestNeedsOffEntries(t *testing.T) {
 	}
 	m := manifest(t)
 	if !needs(m) {
-		t.Fatalf("manifest.json does not need off-entries")
+		t.Fatalf("plugin.json does not need off-entries")
 	}
 	m["needs"] = []any{}
 	if needs(m) {

@@ -8,10 +8,10 @@ import (
 // releaseNamed is the proof job's if: a dispatch with an empty plugin proves nothing and so tags nothing.
 const releaseNamed = "inputs.plugin != ''"
 
-// TestTheReleaseWorkflowTakesOnePluginByName: release.yml's input plugin is required and has no default, and
+// TestTheReleaseWorkflowTakesPluginsByName: release.yml's input plugin is required and has no default, and
 // release-tags.sh ends with 0 for a folder under plugins/ alone: every other value, the empty one included,
 // is red with no tag made and no line recorded.
-func TestTheReleaseWorkflowTakesOnePluginByName(t *testing.T) {
+func TestTheReleaseWorkflowTakesPluginsByName(t *testing.T) {
 	t.Parallel()
 	w, err := parseCaller(read(t, releaseFile))
 	if err != nil {
@@ -22,7 +22,7 @@ func TestTheReleaseWorkflowTakesOnePluginByName(t *testing.T) {
 	}
 
 	for _, plugin := range []string{"", " ", "a-2", "a-1 ", "a-1\na-1", "a-1/1.0.0", "..", "*", "-a", "A-1"} {
-		r := newTagsRepo(t, "plugins/a-1/1.0.0/manifest.json")
+		r := newTagsRepo(t, "plugins/a-1/1.0.0/plugin.json")
 		said, tags, ledger, err := r.releaseTags(t, plugin)
 		if err == nil || len(tags) != 0 || len(ledger) != 0 || !strings.HasPrefix(said, "release-tags: ") {
 			t.Errorf("plugin %q: %v, tags %q, ledger %q, want a refusal and neither\n%s", plugin, err, tags, ledger, said)

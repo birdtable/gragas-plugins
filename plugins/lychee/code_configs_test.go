@@ -12,8 +12,8 @@ func TestManifestCodeConfigs(t *testing.T) {
 	var m struct {
 		CodeConfigs []string `json:"code_configs"`
 	}
-	if err := json.Unmarshal(read(t, bundle, "manifest.json"), &m); err != nil {
-		t.Fatalf("manifest.json is not JSON: %v", err)
+	if err := json.Unmarshal(read(t, bundle, "plugin.json"), &m); err != nil {
+		t.Fatalf("plugin.json is not JSON: %v", err)
 	}
 	if !reflect.DeepEqual(m.CodeConfigs, want) {
 		t.Errorf("code_configs is %q, want %q", m.CodeConfigs, want)

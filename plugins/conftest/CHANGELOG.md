@@ -1,5 +1,9 @@
 # Changelog of the Conftest plugin
 
+## 3.0.4
+
+Update from 3.0.3. The manifest file is `plugin.json`. Nothing else changes.
+
 ## 3.0.3
 
 Update from 3.0.1.

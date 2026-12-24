@@ -1,1 +1,0 @@
-{"ok":{"entries":[{"key":"@typescript-eslint/ban-ts-comment","on":true,"options":{"ts-expect-error":{"descriptionFormat":"^: .+$"}},"severity":"error"},{"key":"linterOptions.reportUnusedDisableDirectives","on":true,"severity":"error"}]}}

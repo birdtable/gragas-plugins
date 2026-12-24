@@ -17,7 +17,7 @@ fi
 : "${GO_PIN:?load: GO_PIN is not set (run through the Taskfile)}"
 : "${GRAGAS_PIN:?load: GRAGAS_PIN is not set (run through the Taskfile)}"
 # The one line to change for another head of the rule book.
-book_sha=2dd06c182643fb9214b3893c637103eff65dfe7a
+book_sha=23fca920f4dbbc904d6e64fc3cb2fcd52a9d83c7
 
 root=$(pwd -P)
 base=$(git merge-base origin/main HEAD)
@@ -28,6 +28,8 @@ printf '%s\n' "$plan" | sed -n 's/^none \(.*\)/load: \1 is touched, and this job
 # between them, so that each ends within an extra check's ten minutes.
 names=
 for name in $(printf '%s\n' "$plan" | sed -n 's/^load //p'); do
+  # 2026-12-23: ast-grep alone is not loaded until 4.0.0, which removes this.
+  if [ "$name" = ast-grep ]; then echo "load: ast-grep is not loaded until 4.0.0 (2026-12-23)"; continue; fi
   case " $* " in *" $name "*) names="$names$name " ;; esac
 done
 if [ -z "$names" ]; then
@@ -57,10 +59,10 @@ fetch "$w/book" https://github.com/birdtable/rulebook "$book_sha"
 gragas="$w/gragas"
 git init -q "$w/added"
 
-# Each touched plugin's newest bundle, added to an empty folder first, so that gragas states its digest.
+# Each touched plugin's one bundle, added to an empty folder first, so that gragas states its digest.
 for name in $names; do
   # A preset of another tool is not removed or checked, so each name is one of the four here.
-  version=$(for m in "plugins/$name"/*/manifest.json; do basename "$(dirname "$m")"; done | sort -V | tail -n 1)
+  version=$(for m in "plugins/$name"/*/plugin.json; do basename "$(dirname "$m")"; done)
   bundle="$w/bundle/$name/$version"
   mkdir -p "$w/bundle/$name"
   cp -R "plugins/$name/$version" "$bundle"
@@ -85,11 +87,22 @@ for name in $names; do
   mkdir -p "plugins/$name"
   cp -R "$w/added/plugins/$name/." "plugins/$name/"
 done
+# The book's own ast-grep bundle is 4.0.0, which GRAGAS_PIN does not read in full (2026-12-24, out with the
+# ast-grep 4.0.0 of this repository).
+rm -rf plugins/ast-grep
 jq --slurpfile added "$w/added/plugins/lock.json" \
   '($added[0].plugins | map(.name)) as $new
-   | .plugins = ((.plugins | map(select(.name as $n | $new | index($n) | not))) + $added[0].plugins | sort_by(.name))' \
+   | .plugins = ((.plugins | map(select(.name as $n | $n != "ast-grep" and ($new | index($n) | not)))) + $added[0].plugins | sort_by(.name))' \
   plugins/lock.json >"$w/lock.json"
 cp "$w/lock.json" plugins/lock.json
+# Two changes to this run's copy of the book alone. It keeps no generated preset, so gragas would write none:
+# the tools below load what gragas writes, so the copy keeps them. And with no plugin for it, the book's
+# ast-grep rules need its preset named hand-written in its tools table (2026-12-24, out with the ast-grep
+# 4.0.0 of this repository).
+jq '.presets_in_tree = true' rulebook/rulebook.json >"$w/identity.json"
+cp "$w/identity.json" rulebook/rulebook.json
+jq -c 'if .tool_id == "ast-grep" then .hand_written_presets = true else . end' rulebook/tools.jsonl >"$w/tools.jsonl"
+cp "$w/tools.jsonl" rulebook/tools.jsonl
 
 echo "================ approved for this run, by name, version and digest"
 jq -r '.plugins[] | "\(.name) \(.version) \(.digest)"' plugins/lock.json >"$w/approve.txt"
@@ -103,7 +116,7 @@ preset_of() {
   case "$1" in
     ast-grep) echo presets/ast-grep/rules.yml ;;
     eslint) echo presets/eslint/eslint.config.js ;;
-    golangci-lint) echo presets/golangci-lint/golangci.yml ;;
+    golangci-lint) echo presets/golangci-lint/.golangci.yml ;;
     tsc) echo presets/tsc/tsconfig.json ;;
     *) echo "load: no preset path for $1" >&2; return 1 ;;
   esac
@@ -121,7 +134,7 @@ npm_install() {
   before=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
   # shellcheck disable=SC2046 # one word to a package
   npm install --prefix "$2" --save-exact --legacy-peer-deps --ignore-scripts --before="$before" --no-audit --no-fund \
-    --registry=https://registry.npmjs.org/ $(jq -r '[.. | .install? // empty | .[]] | .[] | select(test("[^-]@[0-9]"))' "$1/manifest.json")
+    --registry=https://registry.npmjs.org/ $(jq -r '[.. | .install? // empty | .[]] | .[] | select(test("[^-]@[0-9]"))' "$1/plugin.json")
 }
 fail() { echo "::error::$1"; return 1; }
 

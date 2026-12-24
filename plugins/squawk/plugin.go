@@ -238,6 +238,9 @@ func given(v wire.Value) bool {
 func (Squawk) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	var included, excluded []string
 	for i, e := range req.Entries {
+		if e.Target != "migration" {
+			return wire.PresetResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/target", i), "squawk checks migrations alone, and %s is an entry of the %s target", e.Key, e.Target)
+		}
 		at := fmt.Sprintf("/entries/%d", i)
 		name := canonical(e.Key)
 		switch {

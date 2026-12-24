@@ -2,7 +2,7 @@
 // the plants that read RELEASES build 0.0.1's plugin.wasm from the clean control's source, and
 // this source builds other bytes. A plugin of a made-up tool that provides entries alone, on the SDK's Serve, so
 // every contract case the pinned gragas runs is answered as a plugin answers it.
-// Its entries are always none, for a tool version in manifest.json's tool_versions (">=10.13.0 <11.0.0"); a
+// Its entries are always none, for a tool version in plugin.json's tool_versions (">=10.13.0 <11.0.0"); a
 // version outside it answers unsupported (check C16), and the other operations answer unsupported.
 package main
 

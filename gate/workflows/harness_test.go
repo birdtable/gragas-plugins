@@ -30,7 +30,7 @@ func harnessNamed() ([]string, error) {
 	return names, nil
 }
 
-// harnessManifest judges the manifest at file (plugins/<name>/<version>/manifest.json) by its kind. notTool says the
+// harnessManifest judges the manifest at file (plugins/<name>/<version>/plugin.json) by its kind. notTool says the
 // rules of a tool's manifest are not asked of it: it is a harness's, held here to its own schema's keys, or of a kind
 // no one knows. A manifest with no kind, or "tool", stays under the tool's rules. The kind and gate/harness-plugins
 // must agree both ways.
@@ -72,7 +72,7 @@ func harnessManifest(file string, data []byte) (notTool bool, problems []string)
 // both of the manifest checks.
 func TestEveryManifestIsOfAKnownKind(t *testing.T) {
 	t.Parallel()
-	files, err := fs.Glob(os.DirFS(root), "plugins/*/*/manifest.json")
+	files, err := fs.Glob(os.DirFS(root), "plugins/*/*/plugin.json")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no manifest: %v", err)
 	}
@@ -96,7 +96,7 @@ func TestEveryManifestIsOfAKnownKind(t *testing.T) {
 		"a listed name, a tool":  {"claude-code", `{"kind": "tool", "contract": 3, "config_loads_code": false, "code_configs": []}`},
 		"a listed name, no kind": {"claude-code", `{"contract": 3, "config_loads_code": false, "code_configs": []}`},
 	} {
-		file := "plugins/" + plant.plugin + "/1.0.0/manifest.json"
+		file := "plugins/" + plant.plugin + "/1.0.0/plugin.json"
 		tree := fstest.MapFS{file: {Data: []byte(plant.manifest)}}
 		fields, _ := manifestProblems(tree)
 		configs, _ := codeConfigsProblems(tree)

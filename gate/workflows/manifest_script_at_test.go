@@ -15,7 +15,7 @@ import (
 )
 
 // unnamedBin are the released bundles whose script_at names no bin of their package. The list only shrinks.
-var unnamedBin = []string{"plugins/html-validate/3.0.0/manifest.json"}
+var unnamedBin = []string{}
 
 // scriptAtProblems names each program of a manifest whose script_at is not a pointer to the bin entry of its package's
 // package.json: "/bin/<name>", or "/bin" where bin is one string. A file name there points at nothing. Where the tool's
@@ -23,7 +23,7 @@ var unnamedBin = []string{"plugins/html-validate/3.0.0/manifest.json"}
 // it one bin under its own name: npm's lock writes a one-string bin so. The lock cannot tell the two forms apart there.
 // unlocked are the manifests no lock holds, held to the form alone.
 func scriptAtProblems(fsys fs.FS) (problems, unlocked []string, held int) {
-	files, err := fs.Glob(fsys, "plugins/*/*/manifest.json")
+	files, err := fs.Glob(fsys, "plugins/*/*/plugin.json")
 	if err != nil {
 		return []string{err.Error()}, nil, 0
 	}
@@ -117,7 +117,7 @@ func TestEveryManifestPointsItsScriptAtABinEntry(t *testing.T) {
 		"a-file": "/bin.mjs", "b-path": "/js/bin/x", "c-empty": "/bin/", "d-deeper": "/bin/x/y",
 		"e-named": "/bin/x", "f-string": "/bin",
 	} {
-		plant["plugins/"+name+"/1.0.0/manifest.json"] = &fstest.MapFile{Data: []byte(`{"programs": [{"script_at": "` + at + `"}]}`)}
+		plant["plugins/"+name+"/1.0.0/plugin.json"] = &fstest.MapFile{Data: []byte(`{"programs": [{"script_at": "` + at + `"}]}`)}
 	}
 	for name, c := range map[string]struct{ at, bins string }{
 		"g-named":   {"/bin/x", `{"x": "x.mjs"}`},
@@ -126,7 +126,7 @@ func TestEveryManifestPointsItsScriptAtABinEntry(t *testing.T) {
 		"j-other":   {"/bin", `{"y": "y.mjs"}`},
 		"k-two":     {"/bin", `{"x": "x.mjs", "y": "y.mjs"}`},
 	} {
-		plant["plugins/"+name+"/1.0.0/manifest.json"] = &fstest.MapFile{Data: []byte(
+		plant["plugins/"+name+"/1.0.0/plugin.json"] = &fstest.MapFile{Data: []byte(
 			`{"programs": [{"manifest": "node_modules/@s/x/package.json", "script_at": "` + c.at + `"}]}`)}
 		plant["tools/"+name+"/package-lock.json"] = &fstest.MapFile{Data: []byte(
 			`{"packages": {"node_modules/@s/x": {"bin": ` + c.bins + `}}}`)}

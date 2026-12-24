@@ -24,7 +24,7 @@
 # A plant with a `link` file names a bundle whose plugin.wasm is a symlink, to the clean control's build outside the
 # bundle: the bytes it names are the right ones, so symlinked-wasm is red on the link alone.
 # A plant with a `symlink` file names paths of it, one to a line, that are moved outside the case and linked back:
-# symlinked-yaml links a bundle's manifest.json, symlinked-testdata a file under its testdata, symlinked-bundle
+# symlinked-yaml links a bundle's plugin.json, symlinked-testdata a file under its testdata, symlinked-bundle
 # the bundle folder itself, symlinked-source a module's main.go, symlinked-plugin the plugin folder, and
 # symlinked-plugins the plugins folder. Each holds the clean control's source and bundle, so it is red on the
 # link alone, in the one walk the member makes over plugins/ before it reads anything.
@@ -35,6 +35,9 @@
 # way; findings-bundle-red provides findings too, so C19 is accepted with C18; bad-case-red holds a case that is not
 # JSON, and is red at C6 even on red/; released-bundle-red is named by RELEASES, with no case, and is red at C18
 # even on red/: a released bundle is never accepted so.
+# older-form-red holds a manifest.json beside its plugin.json, two-versions-red a second version folder and
+# two-versions-v-red one whose name begins with v: each is
+# refused before a bundle is read.
 # The harness road (gate/plugin-road.sh): harness-control is a harness bundle gate/harness-plugins names, taken in and
 # not run through plugin test. harness-tool-field-red holds a tool's field and harness-digest-red a digest that is not
 # the module's, each refused by `plugin add`; tool-says-harness-red is a tool that calls itself a harness to leave
