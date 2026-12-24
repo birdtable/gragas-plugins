@@ -1,1 +1,1 @@
-{"error":{"code":"refused","message":"source files are sent beside a folder or a project file, and one run takes one kind: send them apart","path":"/fixtures"}}
+{"error":{"code":"refused","message":"\"bad\" is sent beside source files, and one run takes one kind: send it apart","path":"/fixtures"}}

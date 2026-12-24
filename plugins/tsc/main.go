@@ -91,11 +91,14 @@ func onProject(req wire.PlanRequest) (wire.PlanRequest, error) {
 	if !slices.ContainsFunc(req.Fixtures, source) {
 		return req, nil
 	}
-	if slices.ContainsFunc(req.Fixtures, func(f string) bool { return !source(f) }) {
-		return req, plugin.Refusedf("/fixtures", "source files are sent beside a folder or a project file, and one run takes one kind: send them apart")
+	if i := slices.IndexFunc(req.Fixtures, func(f string) bool { return !source(f) }); i >= 0 {
+		return req, plugin.Refusedf("/fixtures", "%q is sent beside source files, and one run takes one kind: send it apart", req.Fixtures[i])
 	}
 	if len(req.Config) == 0 {
 		return req, plugin.Refusedf("/config", "the examples are source files and no config was sent: tsc runs them as a project, so send its tsconfig.json")
+	}
+	if len(req.Config) > 1 {
+		return req, plugin.Refusedf("/config", "more than one config file was sent with source files, and their order does not say which is the project: send one tsconfig.json")
 	}
 	req.Fixtures = []string{req.Config[0].Path}
 	return req, nil
