@@ -1,0 +1,1 @@
+{"error":{"code":"refused","message":"more than one config file was sent with source files, and their order does not say which is the project: send one tsconfig.json","path":"/config"}}

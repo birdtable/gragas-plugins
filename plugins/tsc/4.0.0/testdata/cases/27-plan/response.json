@@ -1,0 +1,1 @@
+{"error":{"code":"refused","message":"the examples are source files and no config was sent: tsc runs them as a project, so send its tsconfig.json","path":"/config"}}

@@ -29,6 +29,7 @@
     "mark": true
   },
   "wiring": {
+    "run_line": "node_modules/.bin/eslint .",
     "import": {
       "at": "/extends",
       "form": "list",

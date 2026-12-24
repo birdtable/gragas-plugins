@@ -30,6 +30,7 @@
     "mark": true
   },
   "wiring": {
+    "run_line": "node_modules/.bin/html-validate .",
     "import": {
       "at": "/extends",
       "form": "list",

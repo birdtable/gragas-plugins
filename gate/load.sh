@@ -17,7 +17,7 @@ fi
 : "${GO_PIN:?load: GO_PIN is not set (run through the Taskfile)}"
 : "${GRAGAS_PIN:?load: GRAGAS_PIN is not set (run through the Taskfile)}"
 # The one line to change for another head of the rule book.
-book_sha=2dd06c182643fb9214b3893c637103eff65dfe7a
+book_sha=5e144e2fe2e3a8706737ee7775fd8d3eeea7e706
 
 root=$(pwd -P)
 base=$(git merge-base origin/main HEAD)
@@ -28,8 +28,6 @@ printf '%s\n' "$plan" | sed -n 's/^none \(.*\)/load: \1 is touched, and this job
 # between them, so that each ends within an extra check's ten minutes.
 names=
 for name in $(printf '%s\n' "$plan" | sed -n 's/^load //p'); do
-  # 2026-12-23: ast-grep alone is not loaded until 4.0.0, which removes this.
-  if [ "$name" = ast-grep ]; then echo "load: ast-grep is not loaded until 4.0.0 (2026-12-23)"; continue; fi
   case " $* " in *" $name "*) names="$names$name " ;; esac
 done
 if [ -z "$names" ]; then
@@ -87,13 +85,15 @@ for name in $names; do
   mkdir -p "plugins/$name"
   cp -R "$w/added/plugins/$name/." "plugins/$name/"
 done
-# The book's own ast-grep bundle is of the older form (2026-12-23, out with ast-grep 4.0.0).
-rm -rf plugins/ast-grep
 jq --slurpfile added "$w/added/plugins/lock.json" \
   '($added[0].plugins | map(.name)) as $new
-   | .plugins = ((.plugins | map(select(.name as $n | $n != "ast-grep" and ($new | index($n) | not)))) + $added[0].plugins | sort_by(.name))' \
+   | .plugins = ((.plugins | map(select(.name as $n | $new | index($n) | not))) + $added[0].plugins | sort_by(.name))' \
   plugins/lock.json >"$w/lock.json"
 cp "$w/lock.json" plugins/lock.json
+# One change to this run's copy of the book alone. It keeps no generated preset, so gragas would write none:
+# the tools below load what gragas writes, so the copy keeps them.
+jq '.presets_in_tree = true' rulebook/rulebook.json >"$w/identity.json"
+cp "$w/identity.json" rulebook/rulebook.json
 
 echo "================ approved for this run, by name, version and digest"
 jq -r '.plugins[] | "\(.name) \(.version) \(.digest)"' plugins/lock.json >"$w/approve.txt"
@@ -107,7 +107,7 @@ preset_of() {
   case "$1" in
     ast-grep) echo presets/ast-grep/rules.yml ;;
     eslint) echo presets/eslint/eslint.config.js ;;
-    golangci-lint) echo presets/golangci-lint/golangci.yml ;;
+    golangci-lint) echo presets/golangci-lint/.golangci.yml ;;
     tsc) echo presets/tsc/tsconfig.json ;;
     *) echo "load: no preset path for $1" >&2; return 1 ;;
   esac

@@ -13,6 +13,9 @@
   "warning": true,
   "config_loads_code": false,
   "code_configs": [],
+  "wiring": {
+    "run_line": "zizmor --offline ."
+  },
   "programs": [
     {
       "id": "zizmor",

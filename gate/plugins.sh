@@ -59,8 +59,6 @@ fi
 older=0
 for f in "$root"/plugins/*/*/manifest.json "$root"/plugins/*/*/plugin.yaml; do
   [ -e "$f" ] || continue
-  # 2026-12-23: ast-grep alone is not loaded until 4.0.0, which removes this.
-  case "${f#"$root"/}" in plugins/ast-grep/3.1.3/manifest.json) echo "plugins: ast-grep is not loaded until 4.0.0 (2026-12-23)"; continue ;; esac
   echo "plugins: ${f#"$root"/}: a plugin is plugin.json and plugin.wasm: this file is of an older form" >&2; older=1
 done
 for d in "$root"/plugins/*/; do
@@ -275,15 +273,7 @@ for d in "$root"/plugins/*/; do
         fi ;;
     esac
   done
-  # 2026-12-23: ast-grep alone is not loaded until 4.0.0, which removes this. Its plugin.wasm is still
-  # held to the digest its manifest states.
-  old="$root/plugins/ast-grep/3.1.3"
-  if [ "$n" -eq 0 ] && [ "$name" = ast-grep ] && [ -f "$old/manifest.json" ]; then
-    echo "plugins: ast-grep is not loaded until 4.0.0 (2026-12-23)"
-    stated=$(jq -r .wasm "$old/manifest.json")
-    held=$(sha256sum "$old/plugin.wasm" | awk '{ print "sha256:" $1 }')
-    [ "$stated" = "$held" ] || { echo "plugins: ast-grep/3.1.3: plugin.wasm is not the bytes its manifest states" >&2; bad=1; }
-  elif [ "$n" -eq 0 ]; then
+  if [ "$n" -eq 0 ]; then
     # The rule: a plugin folder with no bundle passes only while RELEASES names no release of it on the
     # current contract. A tag <name>/v<contract>.<minor>.<patch> is a release on contract 3 (a plugin's major
     # is the contract it speaks). Once one is recorded, a missing bundle is red.

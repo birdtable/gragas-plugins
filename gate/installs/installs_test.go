@@ -98,6 +98,9 @@ func adapterInstallOf(b []byte) ([]string, error) {
 	return nil, nil
 }
 
+// analyzers is the one module `go get -tool` may name: the rulebook's own, at the release the project pins.
+const analyzers = "github.com/birdtable/rulebook/checkers/go-analyzers/v3@v{version}"
+
 // released reads RELEASES: the first field of each line that is not a comment or a blank, <name>/v<version>.
 func released(fsys fs.FS) (map[string]bool, error) {
 	b, err := fs.ReadFile(fsys, "RELEASES")
@@ -229,12 +232,12 @@ func words(where, name string, install []string, table []row, used map[int]bool,
 		if modules == 0 {
 			bad = append(bad, fmt.Sprintf("%s: the install %q names no module", where, install))
 		}
-	case install[0] == "go" && install[1] == "get" && install[2] == "-tool":
-		// The one `go get -tool` read is the project's own tool: exactly these four words, the module and the version both
-		// the placeholders gragas fills from the project's pin (an exact semver tag), so it needs no row. A literal
-		// module, a dist-tag or branch in the version, and any other word are refused.
-		if !slices.Equal(install, []string{"go", "get", "-tool", "{source}@v{version}"}) {
-			bad = append(bad, fmt.Sprintf("%s: the install %q is not exactly go get -tool {source}@v{version}, the only go get -tool this check reads", where, install))
+	case install[0] == "go" && install[1] == "get":
+		// The one `go get -tool` read is go-vet's analyzers, into tools/go.mod: exactly these five words. The module is
+		// written out and the version is the placeholder gragas fills from the rulebook's pin (an exact semver tag), so it
+		// needs no row. Another module, a dist-tag or branch in the version, and any other word are refused.
+		if !slices.Equal(install, []string{"go", "get", "-modfile=tools/go.mod", "-tool", analyzers}) || name != "go-vet" {
+			bad = append(bad, fmt.Sprintf("%s: the install %q is not go-vet's go get -modfile=tools/go.mod -tool %s, the only go get this check reads", where, install, analyzers))
 		}
 	default:
 		bad = append(bad, fmt.Sprintf("%s: the install %q is not an npm install or a go install, which is all this check reads", where, install))
@@ -370,7 +373,7 @@ func clean() fstest.MapFS {
 		"plugins/eslint/1.0.3/plugin.json":        {Data: []byte("{\"wiring\": {\"install\": [\"npm\", \"install\", \"--save-dev\", \"--save-exact\", \"eslint@10.16.0\", \"@eslint/js@10.0.1\"]}}\n")},
 		"plugins/eslint/adapter.yaml":             {Data: []byte("preset:\n  wiring:\n    install:\n      - npm\n      - install\n      - --save-dev\n      - --save-exact\n      - eslint@10.16.0\n      - \"@eslint/js@10.0.1\"\n")},
 		"plugins/golangci-lint/1.0.3/plugin.json": {Data: []byte("{\"wiring\": {\"install\": [\"go\", \"install\", \"github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0\"]}}\n")},
-		"plugins/go-vet/3.0.1/plugin.json":        {Data: []byte("{\"wiring\": {\"install\": [\"go\", \"get\", \"-tool\", \"{source}@v{version}\"]}}\n")},
+		"plugins/go-vet/3.0.1/plugin.json":        {Data: []byte("{\"wiring\": {\"install\": [\"go\", \"get\", \"-modfile=tools/go.mod\", \"-tool\", \"" + analyzers + "\"]}}\n")},
 		"plugins/golangci-lint/adapter.yaml":      {Data: []byte("preset:\n  wiring:\n    install: [go, install, github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0]\n")},
 	}
 }
@@ -482,17 +485,20 @@ func TestEachPlantIsRefused(t *testing.T) {
 			return edit(t, bundle, "\"--save-dev\", ", "\"--save-dev\", \"--registry=https://registry.example\", ")
 		}, `passes "--registry=https://registry.example", a flag this check does not allow`},
 		{"go get -tool at latest", func(t *testing.T) fstest.MapFS {
-			return edit(t, goVet, "{source}@v{version}", "{source}@latest")
-		}, "is not exactly go get -tool {source}@v{version}"},
+			return edit(t, goVet, "@v{version}", "@latest")
+		}, "is not go-vet's go get -modfile=tools/go.mod -tool " + analyzers},
 		{"go get -tool at a branch", func(t *testing.T) fstest.MapFS {
-			return edit(t, goVet, "{source}@v{version}", "{source}@{branch}")
-		}, "is not exactly go get -tool {source}@v{version}"},
+			return edit(t, goVet, "@v{version}", "@{branch}")
+		}, "is not go-vet's go get -modfile=tools/go.mod -tool " + analyzers},
 		{"go get -tool of a literal module with no row", func(t *testing.T) fstest.MapFS {
-			return edit(t, goVet, "{source}@v{version}", "example.test/analyzers/cmd/vetlint@v1.0.0")
-		}, "is not exactly go get -tool {source}@v{version}"},
+			return edit(t, goVet, analyzers, "example.test/analyzers/cmd/vetlint@v1.0.0")
+		}, "is not go-vet's go get -modfile=tools/go.mod -tool " + analyzers},
 		{"go get -tool with an extra argument", func(t *testing.T) fstest.MapFS {
-			return edit(t, goVet, "{source}@v{version}\"", "{source}@v{version}\", \"-u\"")
-		}, "is not exactly go get -tool {source}@v{version}"},
+			return edit(t, goVet, "@v{version}\"", "@v{version}\", \"-u\"")
+		}, "is not go-vet's go get -modfile=tools/go.mod -tool " + analyzers},
+		{"go get -tool into the project's own go.mod", func(t *testing.T) fstest.MapFS {
+			return edit(t, goVet, "\"-modfile=tools/go.mod\", ", "")
+		}, "is not go-vet's go get -modfile=tools/go.mod -tool " + analyzers},
 		{"a go flag beyond -ldflags and -tags", func(t *testing.T) fstest.MapFS {
 			return edit(t, golang, "[\"go\", \"install\", ", "[\"go\", \"install\", \"-modfile=other.mod\", ")
 		}, `passes "-modfile=other.mod", a flag this check does not allow`},

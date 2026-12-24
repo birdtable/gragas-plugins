@@ -14,7 +14,8 @@
   "config_loads_code": true,
   "code_configs": ["go.mod"],
   "wiring": {
-    "install": ["go", "get", "-tool", "{source}@v{version}"]
+    "run_line": "go vet -vettool $(go tool -modfile=tools/go.mod -n go-analyzers) ./...",
+    "install": ["go", "get", "-modfile=tools/go.mod", "-tool", "github.com/birdtable/rulebook/checkers/go-analyzers/v3@v{version}"]
   },
   "programs": [
     {
@@ -22,5 +23,6 @@
       "versions": ">=1.24.0 <2.0.0",
       "version_argv": ["version"]
     }
-  ]
+  ],
+  "wasm": "sha256:95e051b7326f3acaa32583a040d838f682dd8660b381b76b0164babab0f317fe"
 }
