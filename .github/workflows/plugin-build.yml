@@ -1,0 +1,101 @@
+# .github/workflows/plugin-build.yml: build the plugin.wasm of agnix 4.0.1, squawk 4.0.1 and zizmor 3.2.0 on the
+# build/plugins-next branch. main does not hold this file and the branch never lands. It builds each module at this
+# commit's parent with gate/build-wasm.sh and the pin of gate/pins.conf, and beside them, as the control, tsc as main
+# at 56e88fdd holds it, which has to give the digest of the manifest committed there. It uploads all four with their
+# sha256, then vets, lints and tests the three modules, with zizmor and golangci-lint placed by the sha256 of
+# tools.yaml. It pushes nothing: the bundles' author commits the files.
+name: plugin-build
+on:
+  push:
+    branches: ['build/plugins-next']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 56e88fddb42206ca10654dc6949ea6a86a653eee
+          path: control
+          persist-credentials: false
+      - name: the parent is the source
+        run: |
+          changed="$(git diff --name-only HEAD^ HEAD)"
+          [ "$changed" = .github/workflows/plugin-build.yml ] || { echo "::error::this commit changes more than the workflow, so its parent is not the source"; exit 1; }
+          [ "$(git rev-parse 'HEAD^^{tree}')" = "$(git rev-parse 'HEAD^^1^{tree}')" ] || { echo "::error::the parent's tree is not the source commit's"; exit 1; }
+      - name: build
+        run: |
+          set -eu
+          pin="$(sh gate/read-pins.sh GOTOOLCHAIN)"
+          for b in agnix/4.0.1 squawk/4.0.1 zizmor/3.2.0; do
+            mkdir -p "$RUNNER_TEMP/bundle/$b"
+            GO_PIN="$pin" sh gate/build-wasm.sh "plugins/${b%/*}" "$RUNNER_TEMP/bundle/$b/plugin.wasm"
+          done
+          mkdir -p "$RUNNER_TEMP/bundle/control/tsc/4.0.0"
+          GO_PIN="$pin" sh gate/build-wasm.sh control/plugins/tsc "$RUNNER_TEMP/bundle/control/tsc/4.0.0/plugin.wasm"
+          (cd "$RUNNER_TEMP/bundle" && sha256sum agnix/4.0.1/plugin.wasm squawk/4.0.1/plugin.wasm zizmor/3.2.0/plugin.wasm control/tsc/4.0.0/plugin.wasm | tee plugin.wasm.sha256)
+          echo "source commit: $(git rev-parse 'HEAD^^1')"
+          echo "source tree: $(git rev-parse 'HEAD^^{tree}')"
+          echo "control module tree: $(git -C control rev-parse HEAD:plugins/tsc)"
+          echo "go: $(GOTOOLCHAIN="$pin" go version)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundles-plugins-next
+          path: ${{ runner.temp }}/bundle/
+          if-no-files-found: error
+          retention-days: 7
+      - name: the control build gives the committed digest
+        run: |
+          want="$(grep -o 'sha256:[0-9a-f]\{64\}' control/plugins/tsc/4.0.0/plugin.json)"
+          got="sha256:$(sha256sum "$RUNNER_TEMP/bundle/control/tsc/4.0.0/plugin.wasm" | cut -d' ' -f1)"
+          echo "control: manifest $want, built $got"
+          [ "$want" = "$got" ] || { echo "::error::tsc at 56e88fdd does not give its committed digest"; exit 1; }
+      - name: vet, lint and test the three
+        # The manifests carry no digest yet, and each module's tests hold one. It is written into the runner's own
+        # copy of plugin.json, which is thrown away: the bundle's commit carries the digest.
+        run: |
+          set -eu
+          pin="$(sh gate/read-pins.sh GOTOOLCHAIN)"
+          sh gate/ci-prepare.sh zizmor golangci-lint
+          lint="$PWD/.tools/bin/golangci-lint"
+          export GOTOOLCHAIN="$pin" GOWORK=off GOPRIVATE=github.com/birdtable
+          red=0
+          for b in agnix/4.0.1 squawk/4.0.1 zizmor/3.2.0; do
+            p="${b%/*}"
+            cp "$RUNNER_TEMP/bundle/$b/plugin.wasm" "plugins/$b/plugin.wasm"
+            sum="sha256:$(sha256sum "plugins/$b/plugin.wasm" | cut -d' ' -f1)"
+            jq --arg wasm "$sum" '.wasm = $wasm' "plugins/$b/plugin.json" >"$RUNNER_TEMP/plugin.json"
+            cp "$RUNNER_TEMP/plugin.json" "plugins/$b/plugin.json"
+            [ "$(jq -r .wasm "plugins/$b/plugin.json")" = "$sum" ] || { echo "::error::$p: the digest was not written"; exit 1; }
+            echo "== $p: vet"
+            (cd "plugins/$p" && go vet .) || { echo "::error::$p: vet"; red=1; }
+            echo "== $p: lint"
+            (cd "plugins/$p" && "$lint" run .) || { echo "::error::$p: lint"; red=1; }
+            echo "== $p: test"
+            (cd "plugins/$p" && go test -count=1 -v .) || { echo "::error::$p: test"; red=1; }
+          done
+          exit "$red"
+      - name: which config zizmor takes where a project has two
+        # A print, holding nothing: each file in turn switches unpinned-uses off, and the findings show which was read.
+        if: ${{ !cancelled() }}
+        run: |
+          set -u
+          zizmor="$PWD/.tools/bin/zizmor"
+          d="$RUNNER_TEMP/both"
+          mkdir -p "$d/.github/workflows"
+          printf 'on: push\npermissions: {}\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/setup-go@v5\n' >"$d/.github/workflows/a.yml"
+          off='rules:\n  unpinned-uses:\n    disable: true\n'
+          for under in root .github; do
+            printf 'rules: {}\n' >"$d/zizmor.yml"
+            printf 'rules: {}\n' >"$d/.github/zizmor.yml"
+            [ "$under" = root ] && printf "$off" >"$d/zizmor.yml"
+            [ "$under" = .github ] && printf "$off" >"$d/.github/zizmor.yml"
+            echo "== the file that disables: $under"
+            (cd "$d" && "$zizmor" --offline --no-progress . 2>&1) || true
+          done
