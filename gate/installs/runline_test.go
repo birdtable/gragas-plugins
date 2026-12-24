@@ -21,7 +21,6 @@ const vetLine = "go vet -vettool $(go tool -modfile=tools/go.mod -n go-analyzers
 
 // starts is each line's first word: a tool a package manager installs is named at its place in the project, and any
 // other by its name alone.
-// ast-grep is not here while it has no plugin.json: its 4.0.0 brings its line and its row (2026-12-24).
 var starts = map[string]string{
 	"actionlint":    "actionlint",
 	"agnix":         "agnix",
@@ -41,6 +40,7 @@ var starts = map[string]string{
 
 // noLine is the plugins with no run line, each with why.
 var noLine = map[string]string{
+	"ast-grep":           "its 4.0.0 states none, and no run has tried one",
 	"claude-code":        "a harness, not a linter",
 	"conftest":           "only the project knows its inputs",
 	"dependency-cruiser": "only the project knows its source folders",
