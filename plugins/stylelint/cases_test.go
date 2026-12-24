@@ -58,7 +58,59 @@ const (
 	named         = `[{"source":"/scratch/a.css","deprecations":[],"invalidOptionWarnings":[],"parseErrors":[],"errored":true,"warnings":[{"line":2,"column":33,"endLine":2,"endColumn":34,"rule":"declaration-property-value-allowed-list","severity":"warning","text":"Not allowed \"z-index: 9\" [r.1/stacking: z-index] (declaration-property-value-allowed-list)"},{"line":1,"column":13,"endLine":1,"endColumn":17,"rule":"declaration-property-value-disallowed-list","severity":"error","text":"Disallowed \"margin: -1px\" [r.1/named-color: /color$/; r.1/negative: margin] (declaration-property-value-disallowed-list)"},{"line":2,"column":19,"endLine":2,"endColumn":22,"rule":"declaration-property-value-disallowed-list","severity":"error","text":"Disallowed \"border-color: red\" [r.1/named-color: /color$/; r.1/negative: margin] (declaration-property-value-disallowed-list)"},{"line":3,"column":1,"endLine":3,"endColumn":23,"rule":"--report-descriptionless-disables","severity":"error","text":"Disable for \"all\" is missing a description"}]}]`
 	planted       = `[{"source":"/scratch/a.css","invalidOptionWarnings":[],"warnings":[{"line":2,"column":10,"rule":"color-no-hex","severity":"error","text":"t"}]}]`
 	unparsed      = `[{"source":"/scratch/a.css","invalidOptionWarnings":[],"parseErrors":[{"line":1,"column":1,"rule":"selector-max-id","severity":"error","text":"Cannot parse selector (parseError)","stylelintType":"parseError"}],"warnings":[]}]`
-	control       = `[{"source":"/scratch/a.css","invalidOptionWarnings":[],"warnings":[]}]`
+	// boundPrint has every entry rulebook 4c990e4d binds to Stylelint, in the form of a print. It is written by hand, not
+	// recorded from Stylelint.
+	boundPrint = `{"rules":{` +
+		`"annotation-no-unknown":[true,{"severity":"error"}],` +
+		`"at-charset-rule-no-invalid":[true,{"severity":"error"}],` +
+		`"at-rule-descriptor-no-unknown":[true,{"severity":"error"}],` +
+		`"at-rule-descriptor-value-no-unknown":[true,{"severity":"error"}],` +
+		`"at-rule-no-deprecated":[true,{"severity":"error"}],` +
+		`"block-no-empty":[true,{"severity":"error"}],` +
+		`"color-named":["never",{"severity":"error"}],` +
+		`"color-no-hex":[true,{"severity":"error"}],` +
+		`"comment-no-empty":[true,{"severity":"error"}],` +
+		`"custom-property-no-missing-var-function":[true,{"severity":"error"}],` +
+		`"declaration-block-no-duplicate-custom-properties":[true,{"severity":"error"}],` +
+		`"declaration-block-no-duplicate-properties":[true,{"severity":"error"}],` +
+		`"declaration-block-no-shorthand-property-overrides":[true,{"severity":"error"}],` +
+		`"declaration-no-important":[true,{"severity":"error"}],` +
+		`"declaration-property-unit-disallowed-list":[{"/^margin/":["px","rem","em","pt","pc","cm","mm","in","ex","ch","lh","rlh","vw","vh","vmin","vmax"],"/^padding/":["px","rem","em","pt","pc","cm","mm","in","ex","ch","lh","rlh","vw","vh","vmin","vmax"],"/gap$/":["px","rem","em","pt","pc","cm","mm","in","ex","ch","lh","rlh","vw","vh","vmin","vmax"],"/radius$/":["px","rem","em","pt","pc","cm","mm","in","ex","ch","lh","rlh","vw","vh","vmin","vmax"],"font-size":["px","rem","em","pt","pc","cm","mm","in","ex","ch","lh","rlh","vw","vh","vmin","vmax"]},{"severity":"error"}],` +
+		`"declaration-property-value-allowed-list":[{"box-shadow":["none","/^var\\(--[\\w-]+\\)(\\s*,\\s*var\\(--[\\w-]+\\))*$/"]},{"severity":"error"}],` +
+		`"declaration-property-value-disallowed-list":[{"height":["/100vh/"],"max-height":["/100vh/"],"min-height":["/100vh/"]},{"severity":"error"}],` +
+		`"declaration-property-value-keyword-no-deprecated":[true,{"severity":"error"}],` +
+		`"font-family-no-duplicate-names":[true,{"severity":"error"}],` +
+		`"font-family-no-missing-generic-family-keyword":[true,{"severity":"error"}],` +
+		`"function-calc-no-unspaced-operator":[true,{"severity":"error"}],` +
+		`"function-disallowed-list":[["rgb","rgba","hsl","hsla","hwb","lab","lch","oklab","oklch","color","color-mix"],{"severity":"error"}],` +
+		`"keyframe-block-no-duplicate-selectors":[true,{"severity":"error"}],` +
+		`"keyframe-declaration-no-important":[true,{"severity":"error"}],` +
+		`"media-feature-name-no-unknown":[true,{"severity":"error"}],` +
+		`"media-feature-name-value-no-unknown":[true,{"severity":"error"}],` +
+		`"media-query-no-invalid":[true,{"severity":"error"}],` +
+		`"media-type-no-deprecated":[true,{"severity":"error"}],` +
+		`"named-grid-areas-no-invalid":[true,{"severity":"error"}],` +
+		`"nesting-selector-no-missing-scoping-root":[true,{"severity":"error"}],` +
+		`"no-descending-specificity":[true,{"severity":"error"}],` +
+		`"no-duplicate-at-import-rules":[true,{"severity":"error"}],` +
+		`"no-duplicate-selectors":[true,{"severity":"error"}],` +
+		`"no-empty-source":[true,{"severity":"error"}],` +
+		`"no-invalid-double-slash-comments":[true,{"severity":"error"}],` +
+		`"no-invalid-position-at-import-rule":[true,{"severity":"error"}],` +
+		`"no-invalid-position-declaration":[true,{"severity":"error"}],` +
+		`"no-irregular-whitespace":[true,{"severity":"error"}],` +
+		`"property-disallowed-list":[["margin-left","margin-right","padding-left","padding-right","border-left","border-right","left","right"],{"severity":"error"}],` +
+		`"property-no-deprecated":[true,{"severity":"error"}],` +
+		`"property-no-unknown":[true,{"severity":"error"}],` +
+		`"selector-anb-no-unmatchable":[true,{"severity":"error"}],` +
+		`"selector-no-deprecated":[true,{"severity":"error"}],` +
+		`"selector-no-invalid":[true,{"severity":"error"}],` +
+		`"selector-no-unmatchable":[true,{"severity":"error"}],` +
+		`"selector-pseudo-class-no-unknown":[true,{"severity":"error"}],` +
+		`"selector-pseudo-element-no-unknown":[true,{"severity":"error"}],` +
+		`"syntax-string-no-invalid":[true,{"severity":"error"}],` +
+		`"value-no-invalid":[true,{"severity":"error"}]}}`
+	control = `[{"source":"/scratch/a.css","invalidOptionWarnings":[],"warnings":[]}]`
 )
 
 // second is a plan asked for round 1, after the print.
@@ -102,6 +154,7 @@ func cases() []kase {
 		{"11-entries", "entries", wire.EntriesRequest{Gathered: gathered(conf(presetName, "export default {};\n"), ran(0, printedPreset, "", "")), Target: "source"}},
 		{"12-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(78, "", "", "bad config")), Target: "source"}},
 		{"13-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(0, printdd, "", "")), Target: "source"}},
+		{"14-entries", "entries", wire.EntriesRequest{Gathered: gathered(cfg, ran(0, boundPrint, "", "")), Target: "source"}},
 		{"21-findings", "findings", fd(ran(2, "", planted, ""))},
 		{"22-findings", "findings", fd(ran(0, "", control, ""))},
 		{"23-findings", "findings", fd(ran(78, "", "", "bad config"))},

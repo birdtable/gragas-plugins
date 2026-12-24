@@ -1,0 +1,34 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "entries",
+  "body": {
+    "tool_version": "18.2.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".stylelintrc.json",
+        "data": {
+          "text": "{\"rules\":{\"color-no-hex\":true}}"
+        }
+      }
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 0,
+        "stdout": {
+          "text": "{\"rules\":{\"annotation-no-unknown\":[true,{\"severity\":\"error\"}],\"at-charset-rule-no-invalid\":[true,{\"severity\":\"error\"}],\"at-rule-descriptor-no-unknown\":[true,{\"severity\":\"error\"}],\"at-rule-descriptor-value-no-unknown\":[true,{\"severity\":\"error\"}],\"at-rule-no-deprecated\":[true,{\"severity\":\"error\"}],\"block-no-empty\":[true,{\"severity\":\"error\"}],\"color-named\":[\"never\",{\"severity\":\"error\"}],\"color-no-hex\":[true,{\"severity\":\"error\"}],\"comment-no-empty\":[true,{\"severity\":\"error\"}],\"custom-property-no-missing-var-function\":[true,{\"severity\":\"error\"}],\"declaration-block-no-duplicate-custom-properties\":[true,{\"severity\":\"error\"}],\"declaration-block-no-duplicate-properties\":[true,{\"severity\":\"error\"}],\"declaration-block-no-shorthand-property-overrides\":[true,{\"severity\":\"error\"}],\"declaration-no-important\":[true,{\"severity\":\"error\"}],\"declaration-property-unit-disallowed-list\":[{\"/^margin/\":[\"px\",\"rem\",\"em\",\"pt\",\"pc\",\"cm\",\"mm\",\"in\",\"ex\",\"ch\",\"lh\",\"rlh\",\"vw\",\"vh\",\"vmin\",\"vmax\"],\"/^padding/\":[\"px\",\"rem\",\"em\",\"pt\",\"pc\",\"cm\",\"mm\",\"in\",\"ex\",\"ch\",\"lh\",\"rlh\",\"vw\",\"vh\",\"vmin\",\"vmax\"],\"/gap$/\":[\"px\",\"rem\",\"em\",\"pt\",\"pc\",\"cm\",\"mm\",\"in\",\"ex\",\"ch\",\"lh\",\"rlh\",\"vw\",\"vh\",\"vmin\",\"vmax\"],\"/radius$/\":[\"px\",\"rem\",\"em\",\"pt\",\"pc\",\"cm\",\"mm\",\"in\",\"ex\",\"ch\",\"lh\",\"rlh\",\"vw\",\"vh\",\"vmin\",\"vmax\"],\"font-size\":[\"px\",\"rem\",\"em\",\"pt\",\"pc\",\"cm\",\"mm\",\"in\",\"ex\",\"ch\",\"lh\",\"rlh\",\"vw\",\"vh\",\"vmin\",\"vmax\"]},{\"severity\":\"error\"}],\"declaration-property-value-allowed-list\":[{\"box-shadow\":[\"none\",\"/^var\\\\(--[\\\\w-]+\\\\)(\\\\s*,\\\\s*var\\\\(--[\\\\w-]+\\\\))*$/\"]},{\"severity\":\"error\"}],\"declaration-property-value-disallowed-list\":[{\"height\":[\"/100vh/\"],\"max-height\":[\"/100vh/\"],\"min-height\":[\"/100vh/\"]},{\"severity\":\"error\"}],\"declaration-property-value-keyword-no-deprecated\":[true,{\"severity\":\"error\"}],\"font-family-no-duplicate-names\":[true,{\"severity\":\"error\"}],\"font-family-no-missing-generic-family-keyword\":[true,{\"severity\":\"error\"}],\"function-calc-no-unspaced-operator\":[true,{\"severity\":\"error\"}],\"function-disallowed-list\":[[\"rgb\",\"rgba\",\"hsl\",\"hsla\",\"hwb\",\"lab\",\"lch\",\"oklab\",\"oklch\",\"color\",\"color-mix\"],{\"severity\":\"error\"}],\"keyframe-block-no-duplicate-selectors\":[true,{\"severity\":\"error\"}],\"keyframe-declaration-no-important\":[true,{\"severity\":\"error\"}],\"media-feature-name-no-unknown\":[true,{\"severity\":\"error\"}],\"media-feature-name-value-no-unknown\":[true,{\"severity\":\"error\"}],\"media-query-no-invalid\":[true,{\"severity\":\"error\"}],\"media-type-no-deprecated\":[true,{\"severity\":\"error\"}],\"named-grid-areas-no-invalid\":[true,{\"severity\":\"error\"}],\"nesting-selector-no-missing-scoping-root\":[true,{\"severity\":\"error\"}],\"no-descending-specificity\":[true,{\"severity\":\"error\"}],\"no-duplicate-at-import-rules\":[true,{\"severity\":\"error\"}],\"no-duplicate-selectors\":[true,{\"severity\":\"error\"}],\"no-empty-source\":[true,{\"severity\":\"error\"}],\"no-invalid-double-slash-comments\":[true,{\"severity\":\"error\"}],\"no-invalid-position-at-import-rule\":[true,{\"severity\":\"error\"}],\"no-invalid-position-declaration\":[true,{\"severity\":\"error\"}],\"no-irregular-whitespace\":[true,{\"severity\":\"error\"}],\"property-disallowed-list\":[[\"margin-left\",\"margin-right\",\"padding-left\",\"padding-right\",\"border-left\",\"border-right\",\"left\",\"right\"],{\"severity\":\"error\"}],\"property-no-deprecated\":[true,{\"severity\":\"error\"}],\"property-no-unknown\":[true,{\"severity\":\"error\"}],\"selector-anb-no-unmatchable\":[true,{\"severity\":\"error\"}],\"selector-no-deprecated\":[true,{\"severity\":\"error\"}],\"selector-no-invalid\":[true,{\"severity\":\"error\"}],\"selector-no-unmatchable\":[true,{\"severity\":\"error\"}],\"selector-pseudo-class-no-unknown\":[true,{\"severity\":\"error\"}],\"selector-pseudo-element-no-unknown\":[true,{\"severity\":\"error\"}],\"syntax-string-no-invalid\":[true,{\"severity\":\"error\"}],\"value-no-invalid\":[true,{\"severity\":\"error\"}]}}"
+        },
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": []
+      }
+    ],
+    "target": "source"
+  }
+}

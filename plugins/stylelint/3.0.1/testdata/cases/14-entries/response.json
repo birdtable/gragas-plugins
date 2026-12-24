@@ -1,0 +1,427 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "annotation-no-unknown",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "at-charset-rule-no-invalid",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "at-rule-descriptor-no-unknown",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "at-rule-descriptor-value-no-unknown",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "at-rule-no-deprecated",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "block-no-empty",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "color-named",
+        "on": true,
+        "severity": "error",
+        "value": "never"
+      },
+      {
+        "key": "color-no-hex",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "comment-no-empty",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "custom-property-no-missing-var-function",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "declaration-block-no-duplicate-custom-properties",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "declaration-block-no-duplicate-properties",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "declaration-block-no-shorthand-property-overrides",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "declaration-no-important",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "declaration-property-unit-disallowed-list",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "/^margin/": [
+            "px",
+            "rem",
+            "em",
+            "pt",
+            "pc",
+            "cm",
+            "mm",
+            "in",
+            "ex",
+            "ch",
+            "lh",
+            "rlh",
+            "vw",
+            "vh",
+            "vmin",
+            "vmax"
+          ],
+          "/^padding/": [
+            "px",
+            "rem",
+            "em",
+            "pt",
+            "pc",
+            "cm",
+            "mm",
+            "in",
+            "ex",
+            "ch",
+            "lh",
+            "rlh",
+            "vw",
+            "vh",
+            "vmin",
+            "vmax"
+          ],
+          "/gap$/": [
+            "px",
+            "rem",
+            "em",
+            "pt",
+            "pc",
+            "cm",
+            "mm",
+            "in",
+            "ex",
+            "ch",
+            "lh",
+            "rlh",
+            "vw",
+            "vh",
+            "vmin",
+            "vmax"
+          ],
+          "/radius$/": [
+            "px",
+            "rem",
+            "em",
+            "pt",
+            "pc",
+            "cm",
+            "mm",
+            "in",
+            "ex",
+            "ch",
+            "lh",
+            "rlh",
+            "vw",
+            "vh",
+            "vmin",
+            "vmax"
+          ],
+          "font-size": [
+            "px",
+            "rem",
+            "em",
+            "pt",
+            "pc",
+            "cm",
+            "mm",
+            "in",
+            "ex",
+            "ch",
+            "lh",
+            "rlh",
+            "vw",
+            "vh",
+            "vmin",
+            "vmax"
+          ]
+        }
+      },
+      {
+        "key": "declaration-property-value-allowed-list",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "box-shadow": [
+            "none",
+            "/^var\\(--[\\w-]+\\)(\\s*,\\s*var\\(--[\\w-]+\\))*$/"
+          ]
+        }
+      },
+      {
+        "key": "declaration-property-value-disallowed-list",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "height": [
+            "/100vh/"
+          ],
+          "max-height": [
+            "/100vh/"
+          ],
+          "min-height": [
+            "/100vh/"
+          ]
+        }
+      },
+      {
+        "key": "declaration-property-value-keyword-no-deprecated",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "font-family-no-duplicate-names",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "font-family-no-missing-generic-family-keyword",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "function-calc-no-unspaced-operator",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "function-disallowed-list",
+        "on": true,
+        "severity": "error",
+        "value": [
+          "rgb",
+          "rgba",
+          "hsl",
+          "hsla",
+          "hwb",
+          "lab",
+          "lch",
+          "oklab",
+          "oklch",
+          "color",
+          "color-mix"
+        ]
+      },
+      {
+        "key": "keyframe-block-no-duplicate-selectors",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "keyframe-declaration-no-important",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "media-feature-name-no-unknown",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "media-feature-name-value-no-unknown",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "media-query-no-invalid",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "media-type-no-deprecated",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "named-grid-areas-no-invalid",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "nesting-selector-no-missing-scoping-root",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "no-descending-specificity",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "no-duplicate-at-import-rules",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "no-duplicate-selectors",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "no-empty-source",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "no-invalid-double-slash-comments",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "no-invalid-position-at-import-rule",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "no-invalid-position-declaration",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "no-irregular-whitespace",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "property-disallowed-list",
+        "on": true,
+        "severity": "error",
+        "value": [
+          "margin-left",
+          "margin-right",
+          "padding-left",
+          "padding-right",
+          "border-left",
+          "border-right",
+          "left",
+          "right"
+        ]
+      },
+      {
+        "key": "property-no-deprecated",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "property-no-unknown",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "selector-anb-no-unmatchable",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "selector-no-deprecated",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "selector-no-invalid",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "selector-no-unmatchable",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "selector-pseudo-class-no-unknown",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "selector-pseudo-element-no-unknown",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "syntax-string-no-invalid",
+        "on": true,
+        "severity": "error",
+        "value": true
+      },
+      {
+        "key": "value-no-invalid",
+        "on": true,
+        "severity": "error",
+        "value": true
+      }
+    ]
+  }
+}
