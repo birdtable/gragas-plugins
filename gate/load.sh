@@ -17,7 +17,7 @@ fi
 : "${GO_PIN:?load: GO_PIN is not set (run through the Taskfile)}"
 : "${GRAGAS_PIN:?load: GRAGAS_PIN is not set (run through the Taskfile)}"
 # The one line to change for another head of the rule book.
-book_sha=2dd06c182643fb9214b3893c637103eff65dfe7a
+book_sha=23fca920f4dbbc904d6e64fc3cb2fcd52a9d83c7
 
 root=$(pwd -P)
 base=$(git merge-base origin/main HEAD)
@@ -87,16 +87,18 @@ for name in $names; do
   mkdir -p "plugins/$name"
   cp -R "$w/added/plugins/$name/." "plugins/$name/"
 done
-# The book's own ast-grep bundle is of the older form (2026-12-23, out with ast-grep 4.0.0).
+# The book's own ast-grep bundle is 4.0.0, which GRAGAS_PIN does not read in full (2026-12-24, out with the
+# ast-grep 4.0.0 of this repository).
 rm -rf plugins/ast-grep
 jq --slurpfile added "$w/added/plugins/lock.json" \
   '($added[0].plugins | map(.name)) as $new
    | .plugins = ((.plugins | map(select(.name as $n | $n != "ast-grep" and ($new | index($n) | not)))) + $added[0].plugins | sort_by(.name))' \
   plugins/lock.json >"$w/lock.json"
 cp "$w/lock.json" plugins/lock.json
-# With no plugin for it, the book's ast-grep rules need its preset named hand-written, in this run's copy
-# alone (2026-12-23, out with ast-grep 4.0.0).
-jq '.hand_written_presets = ((.hand_written_presets // []) + ["ast-grep"] | unique)' \
+# Two changes to this run's copy of the book alone. It keeps no generated preset, so gragas would write none:
+# the tools below load what gragas writes, so the copy keeps them. And with no plugin for it, the book's
+# ast-grep rules need its preset named hand-written (2026-12-24, out with the ast-grep 4.0.0 of this repository).
+jq '.presets_in_tree = true | .hand_written_presets = ((.hand_written_presets // []) + ["ast-grep"] | unique)' \
   rulebook/rulebook.json >"$w/identity.json"
 cp "$w/identity.json" rulebook/rulebook.json
 
