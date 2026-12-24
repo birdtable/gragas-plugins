@@ -1,0 +1,71 @@
+{
+  "contract": 3,
+  "needs": ["off-entries"],
+  "kind": "tool",
+  "name": "zizmor",
+  "version": "3.2.0",
+  "tool": "zizmor",
+  "tool_versions": ">=1.32.0 <1.33.0",
+  "targets": ["source"],
+  "provides": ["plan", "entries", "findings", "preset", "merge"],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": false,
+  "code_configs": [],
+  "wiring": {
+    "run_line": "zizmor --offline ."
+  },
+  "preset": {
+    "path": "zizmor.yml",
+    "inputs": [],
+    "mark": false,
+    "readback": {
+      "defaults": [
+        "adhoc-packages",
+        "archived-uses",
+        "artipacked",
+        "bot-conditions",
+        "cache-poisoning",
+        "dangerous-triggers",
+        "dependabot-cooldown",
+        "dependabot-execution",
+        "excessive-permissions",
+        "github-app",
+        "github-env",
+        "hardcoded-container-credentials",
+        "insecure-commands",
+        "insecure-url-scheme",
+        "misfeature",
+        "obfuscation",
+        "overprovisioned-secrets",
+        "ref-version-mismatch",
+        "secrets-inherit",
+        "self-repository",
+        "superfluous-actions",
+        "template-injection",
+        "typosquat-uses",
+        "unpinned-images",
+        "unpinned-tools",
+        "unpinned-uses",
+        "unredacted-secrets",
+        "unsound-condition",
+        "unsound-contains",
+        "unsound-ternary",
+        "use-trusted-publishing"
+      ]
+    }
+  },
+  "merge": {"project": "project.yml", "file": "zizmor.yml"},
+  "place": ["zizmor.yml"],
+  "setting": {"file": "zizmor.yml", "argv": ["--config", "{file}"]},
+  "programs": [
+    {
+      "id": "zizmor",
+      "versions": ">=1.32.0 <1.33.0",
+      "version_argv": ["--version"],
+      "path": ".tools/bin/zizmor"
+    }
+  ],
+  "wasm": "sha256:5e9308ed4ce0e950b6c2afafa922383248e531f9600c270632577d6aaf2d8e24"
+}
