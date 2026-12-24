@@ -1,10 +1,13 @@
 # jscpd
 
-The jscpd plugin of plugin contract 3. It provides `plan`, `findings` and `preset`, for the source target.
+The jscpd plugin of plugin contract 3. It provides `plan`, `entries`, `findings` and `preset`, for the source
+target.
 
-One run reads every file it is handed, with the plugin's own config: a clone counts from 80 tokens and 10 lines.
-The config is named on the command line, so a project's `.jscpd.json` or `package.json` key is not read. Each clone
-is one error with the key `duplicate-code`, at its first place, and the message names the second.
+One run reads every file it is handed. The two thresholds, `minTokens` and `minLines`, are the config's: the
+preset writes them from the rule book's options, and `entries` tells the project's, with jscpd's own 50 and 5
+where a file names none. A config key that may narrow what jscpd looks at (`ignore`, `format`, `path`, `mode`,
+`maxSize` and the like) is refused. The run names a config of its own that holds the two numbers alone, so
+nothing else of a file reaches it. Each clone is one error with the key `jscpd/duplicate-code`, at its first place.
 
 `jscpd:ignore-start` and `jscpd:ignore-end` comments take a block out of the run. The plugin does not see them.
 

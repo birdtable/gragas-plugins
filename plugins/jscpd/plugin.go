@@ -4,9 +4,9 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -14,19 +14,18 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// Jscpd provides plan, findings and preset.
+// Jscpd provides plan, entries, findings and preset.
 type Jscpd struct{ plugin.Unsupported }
 
 const (
 	program = "jscpd"
-	// The one entry: a block that stands twice.
-	entry = "duplicate-code"
-	// The thresholds a clone must reach. They are the rule's, so no file and no flag of the project's moves them.
-	minTokens, minLines = 80, 10
+	// The one entry, under the rule book's key: a block that stands twice.
+	entry = "jscpd/duplicate-code"
+	// jscpd's own thresholds, where a config names none.
+	defaultTokens, defaultLines = 50, 5
 	// jscpd skips a file over its size limit with a warning alone, 1mb by default.
 	maxSize = "100mb"
-	// The config the run names. jscpd reads the first config it finds, and a named one comes first, so the
-	// project's own is not read.
+	// The config the run names. jscpd reads the first config it finds, and a named one comes first.
 	ownConfig  = "gragas-jscpd.json"
 	reportDir  = "gragas-jscpd-report"
 	reportFile = reportDir + "/jscpd-report.json"
@@ -37,8 +36,74 @@ const (
 	globMeta = "*?[]{}"
 )
 
-func thresholds() []byte {
-	return []byte(fmt.Sprintf("{\n  \"minTokens\": %d,\n  \"minLines\": %d\n}\n", minTokens, minLines))
+// thresholds are what a clone must reach, as a config or an entry's options give them.
+type thresholds struct {
+	MinTokens int `json:"minTokens"`
+	MinLines  int `json:"minLines"`
+}
+
+func (t thresholds) text() []byte {
+	return []byte(fmt.Sprintf("{\n  \"minTokens\": %d,\n  \"minLines\": %d\n}\n", t.MinTokens, t.MinLines))
+}
+
+// configs are the files jscpd reads a config from, the first that is there.
+var configs = []string{presetName, ".config/jscpd.json", ".config/.jscpd.json", "package.json"}
+
+// harmless are the keys that change neither which files are read nor what counts as a clone. Every other key is
+// refused, never passed over.
+var harmless = []string{"$schema", "minTokens", "minLines", "reporters", "output", "silent"}
+
+// numbers reads the two thresholds of obj, each whole and above 0; a key in no allowed set is refused. A missing
+// threshold is left at what t holds.
+func numbers(obj map[string]json.RawMessage, allowed []string, t *thresholds) error {
+	for _, key := range slices.Sorted(maps.Keys(obj)) {
+		if !slices.Contains(allowed, key) {
+			return fmt.Errorf("the key %q is not read by this plugin, and it may narrow what jscpd looks at", key)
+		}
+	}
+	for key, to := range map[string]*int{"minTokens": &t.MinTokens, "minLines": &t.MinLines} {
+		raw, ok := obj[key]
+		if !ok {
+			continue
+		}
+		var n int
+		if json.Unmarshal(raw, &n) != nil || n < 1 {
+			return fmt.Errorf("%s is not a whole number above 0", key)
+		}
+		*to = n
+	}
+	return nil
+}
+
+// readConfig is the thresholds the project's config gives: of the first file jscpd would read, its own defaults
+// for what it does not name. A file that cannot be read is an error, never no config.
+func readConfig(files []wire.Config) (thresholds, error) {
+	t := thresholds{defaultTokens, defaultLines}
+	for _, name := range configs {
+		at := slices.IndexFunc(files, func(c wire.Config) bool { return c.Path == name && c.Data != nil })
+		if at < 0 {
+			continue
+		}
+		var obj map[string]json.RawMessage
+		if err := json.Unmarshal(files[at].Data.Data, &obj); err != nil || obj == nil {
+			return t, plugin.Unreadablef("/body/config", "%s is not a JSON object", name)
+		}
+		if name == "package.json" {
+			own, ok := obj["jscpd"]
+			if !ok {
+				return t, nil
+			}
+			obj = nil
+			if err := json.Unmarshal(own, &obj); err != nil || obj == nil {
+				return t, plugin.Unreadablef("/body/config", "the jscpd key of package.json is not a JSON object")
+			}
+		}
+		if err := numbers(obj, harmless, &t); err != nil {
+			return t, plugin.Unreadablef("/body/config", "%s: %v", name, err)
+		}
+		return t, nil
+	}
+	return t, nil
 }
 
 // Plan is one round: jscpd over every fixture at once, its report written below scratch and collected.
@@ -46,11 +111,16 @@ func (Jscpd) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.Target != "source" {
 		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin serves the source target, not %s", req.Target)
 	}
-	if req.For == wire.ForConfig {
-		return wire.PlanResponse{}, plugin.Unsupportedf("jscpd's thresholds are the rule's, so this plugin reads no config")
+	t, err := readConfig(req.Config)
+	if err != nil {
+		return wire.PlanResponse{}, err
 	}
 	if req.Round != 0 {
 		return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round 0", req.Round)
+	}
+	// The config is data this plugin reads itself, so asking for it runs nothing.
+	if req.For == wire.ForConfig {
+		return wire.PlanResponse{Final: true, Steps: []wire.Step{}}, nil
 	}
 	if len(req.Fixtures) == 0 {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a file to read")
@@ -60,7 +130,7 @@ func (Jscpd) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	}
 	argv := []string{
 		"--config", "{scratch}/" + ownConfig,
-		"--min-tokens", strconv.Itoa(minTokens), "--min-lines", strconv.Itoa(minLines), "--max-size", maxSize,
+		"--max-size", maxSize,
 		"--reporters", "json", "--output", "{scratch}/" + reportDir, "--absolute", "--no-gitignore", "--exit-code", "0", "--silent",
 	}
 	for i, f := range req.Fixtures {
@@ -77,7 +147,7 @@ func (Jscpd) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	}
 	run := &wire.Run{
 		Program: program, Level: wire.LevelIsolated, Argv: argv,
-		Place:   []wire.File{{Path: ownConfig, Data: wire.Bytes{Data: thresholds()}}},
+		Place:   []wire.File{{Path: ownConfig, Data: wire.Bytes{Data: t.text()}}},
 		Collect: []string{reportFile},
 	}
 	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
@@ -163,10 +233,22 @@ func given(v wire.Value) bool {
 	return t != "" && t != "null"
 }
 
-// Preset writes .jscpd.json with the thresholds, for a run of jscpd outside gragas. An entry is on or off and takes
-// no value: a number here would not reach the run.
+// Entries tells the one check, on with the thresholds the config gives.
+func (Jscpd) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
+	if req.Target != "source" {
+		return wire.EntriesResponse{}, plugin.Unsupportedf("this plugin serves the source target, not %s", req.Target)
+	}
+	t, err := readConfig(req.Config)
+	if err != nil {
+		return wire.EntriesResponse{}, err
+	}
+	options := fmt.Sprintf(`{"minLines":%d,"minTokens":%d}`, t.MinLines, t.MinTokens)
+	return wire.EntriesResponse{Entries: []wire.Entry{{Key: entry, On: true, Severity: wire.SeverityError, Options: wire.Value(options)}}}, nil
+}
+
+// Preset writes .jscpd.json with the thresholds the rule book's entry gives, each needed.
 func (Jscpd) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
-	var on bool
+	var held *thresholds
 	for i, e := range req.Entries {
 		at := fmt.Sprintf("/entries/%d", i)
 		switch {
@@ -174,13 +256,29 @@ func (Jscpd) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 			return wire.PresetResponse{}, plugin.Refusedf(at+"/target", "jscpd reads source alone, and %s is an entry of the %s target", e.Key, e.Target)
 		case e.Key != entry:
 			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "%q is no entry of this plugin, which has %s alone", e.Key, entry)
-		case given(e.Options) || given(e.Value):
-			return wire.PresetResponse{}, plugin.Refusedf(at, "the thresholds are fixed at %d tokens and %d lines, and %s takes no value", minTokens, minLines, e.Key)
+		case given(e.Value):
+			return wire.PresetResponse{}, plugin.Refusedf(at+"/value", "%s takes its numbers as options, not as a value", e.Key)
+		case e.Off:
+			continue
 		}
-		on = on || !e.Off
+		var obj map[string]json.RawMessage
+		var t thresholds
+		if json.Unmarshal([]byte(e.Options), &obj) != nil {
+			return wire.PresetResponse{}, plugin.Refusedf(at+"/options", "%s needs the options minTokens and minLines", e.Key)
+		}
+		if err := numbers(obj, []string{"minTokens", "minLines"}, &t); err != nil {
+			return wire.PresetResponse{}, plugin.Refusedf(at+"/options", "%v", err)
+		}
+		if t.MinTokens == 0 || t.MinLines == 0 {
+			return wire.PresetResponse{}, plugin.Refusedf(at+"/options", "%s needs both minTokens and minLines", e.Key)
+		}
+		if held != nil && *held != t {
+			return wire.PresetResponse{}, plugin.Refusedf(at+"/options", "%s is bound twice with two sets of numbers", e.Key)
+		}
+		held = &t
 	}
-	if !on {
+	if held == nil {
 		return wire.PresetResponse{Files: []wire.PresetFile{}}, nil
 	}
-	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: string(thresholds())}}}, nil
+	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: string(held.text())}}}, nil
 }

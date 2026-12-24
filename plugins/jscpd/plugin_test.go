@@ -59,15 +59,34 @@ func TestACloneIsAFindingAndAnythingElseDidNotRun(t *testing.T) {
 	}
 }
 
-func TestThePresetTakesNoNumber(t *testing.T) {
+func TestThePresetTakesBothNumbersFromTheEntry(t *testing.T) {
 	t.Parallel()
-	e := wire.PresetEntry{Key: entry, Target: "source"}
-	got, err := Jscpd{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{e}})
-	if err != nil || len(got.Files) != 1 {
-		t.Fatalf("%+v, %v", got, err)
+	ask := func(options string) (wire.PresetResponse, error) {
+		return Jscpd{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{{Key: entry, Target: "source", Options: wire.Value(options)}}})
 	}
-	e.Value = wire.Value("5")
-	if _, err := (Jscpd{}).Preset(wire.PresetRequest{Entries: []wire.PresetEntry{e}}); err == nil {
-		t.Error("a value was taken")
+	got, err := ask(`{"minLines":10,"minTokens":80}`)
+	if err != nil || len(got.Files) != 1 || got.Files[0].Text != "{\n  \"minTokens\": 80,\n  \"minLines\": 10\n}\n" {
+		t.Errorf("%+v, %v", got, err)
+	}
+	for _, bad := range []string{``, `{"minTokens":80}`, `{"minTokens":0,"minLines":10}`, `{"minTokens":80,"minLines":10,"mode":"weak"}`} {
+		if _, err := ask(bad); err == nil {
+			t.Errorf("options %q were taken", bad)
+		}
+	}
+}
+
+func TestAConfigThatNarrowsOrCannotBeReadIsAnError(t *testing.T) {
+	t.Parallel()
+	file := func(name, data string) []wire.Config {
+		return []wire.Config{{Path: name, Data: &wire.Bytes{Data: []byte(data)}}}
+	}
+	got, err := readConfig(file(".jscpd.json", `{"minTokens":80}`))
+	if err != nil || got != (thresholds{80, defaultLines}) {
+		t.Errorf("%+v, %v", got, err)
+	}
+	for _, c := range [][]wire.Config{file(".jscpd.json", `{"ignore":["a"]}`), file(".jscpd.json", `[`), file("package.json", `{"jscpd":{"maxSize":"1kb"}}`)} {
+		if _, err := readConfig(c); err == nil {
+			t.Errorf("%s was read", c[0].Data.Data)
+		}
 	}
 }

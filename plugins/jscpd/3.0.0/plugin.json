@@ -3,7 +3,7 @@
   "needs": [],
   "kind": "tool",
   "name": "jscpd",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "tool": "jscpd",
   "tool_versions": ">=5.4.4 <5.5.0",
   "targets": [
@@ -11,6 +11,7 @@
   ],
   "provides": [
     "plan",
+    "entries",
     "findings",
     "preset"
   ],
