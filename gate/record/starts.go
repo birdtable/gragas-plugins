@@ -7,6 +7,7 @@ package main
 
 import (
 	"cmp"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -196,6 +197,19 @@ func newestBundle(root, plugin string) (string, error) {
 		return "", fmt.Errorf("plugins/%s: %w", plugin, fs.ErrNotExist)
 	}
 	return "plugins/" + plugin + "/" + slices.MaxFunc(held, func(a, b string) int { return slices.Compare(version(a), version(b)) }), nil
+}
+
+// wasmOf names the newest bundle's plugin.wasm and its sha256.
+func wasmOf(root, plugin string) (string, error) {
+	rel, err := newestBundle(root, plugin)
+	if err != nil {
+		return "", err
+	}
+	b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel), "plugin.wasm"))
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("-- %s: %s/plugin.wasm sha256:%x", plugin, rel, sha256.Sum256(b)), nil
 }
 
 // scriptOf is the file the manifest's first program names below the project: script_at is a pointer into
@@ -582,6 +596,13 @@ func starts(dir string, plugins []string) error {
 	var failed bool
 	for _, plugin := range plugins {
 		s := samples[plugin]
+		// The bytes started, to be held against the commit a tag is cut from.
+		if said, err := wasmOf(root, plugin); err != nil {
+			failed = true
+			fmt.Printf("RED %s: %v\n", plugin, err)
+		} else {
+			fmt.Println(said)
+		}
 		o, err := start(root, gragas, plugin, true)
 		if err == nil {
 			err = reported(o.said, s.toolOf(plugin), s)
