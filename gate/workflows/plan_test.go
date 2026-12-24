@@ -13,13 +13,12 @@ const (
 	planCall   = "birdtable/ci/.github/workflows/content.yml@main"
 )
 
-// planWith is every input plan.yml gives content.yml: no command of its own but gate/plan.sh.
+// planWith is every input plan.yml gives content.yml but validate-minutes: no command but gate/plan.sh.
 var planWith = map[string]any{
 	"select":        "off",
-	"validate":      "true",
+	"validate":      "sh " + planScript,
 	"links":         false,
 	"secrets-range": false,
-	"extra-checks":  `[{"run":"gate/plan.sh","timeout":60,"go-version-file":"go.work"}]`,
 }
 
 // planProblems is what is wrong with plan.yml: a person dispatches it with no input, its token only reads, and
@@ -45,7 +44,12 @@ func planProblems(w callerWorkflow) []string {
 	if j.Uses != planCall {
 		out = append(out, "the plan job calls "+j.Uses+", not "+planCall)
 	}
-	if !maps.Equal(j.With, planWith) {
+	with := maps.Clone(j.With)
+	if m, ok := with["validate-minutes"].(int); !ok || m < 1 || m > 90 {
+		out = append(out, "validate-minutes is not a whole number from 1 to 90, which content.yml takes")
+	}
+	delete(with, "validate-minutes")
+	if !maps.Equal(with, planWith) {
 		out = append(out, "the plan job's inputs are not the plan's")
 	}
 	return out
@@ -66,9 +70,12 @@ func TestThePlanWorkflowOnlyPlans(t *testing.T) {
 			job(t, w, "plan").Steps = []callerStep{{Uses: "actions/checkout@v7"}}
 		}},
 		{"another workflow", func(t *testing.T, w *callerWorkflow) { job(t, w, "plan").Uses = tagPushCall + "main" }},
-		{"another check", func(t *testing.T, w *callerWorkflow) {
+		{"another command", func(t *testing.T, w *callerWorkflow) { job(t, w, "plan").With["validate"] = "sh " + releaseScript }},
+		{"an extra check", func(t *testing.T, w *callerWorkflow) {
 			job(t, w, "plan").With["extra-checks"] = `[{"run":"gate/release-tags.sh"}]`
 		}},
+		{"more minutes than content.yml takes", func(t *testing.T, w *callerWorkflow) { job(t, w, "plan").With["validate-minutes"] = 91 }},
+		{"no minutes of its own", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "plan").With, "validate-minutes") }},
 		{"another input of the call", func(t *testing.T, w *callerWorkflow) { job(t, w, "plan").With["prepare"] = "gate/ci-prepare.sh" }},
 	})
 	var code []string

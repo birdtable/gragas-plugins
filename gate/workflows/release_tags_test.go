@@ -235,3 +235,13 @@ func TestTheReleaseTagsOnlyTheExpectedDigests(t *testing.T) {
 		}
 	}
 }
+
+// TestPlanOnlyGoesOnPastARedPlan: with --plan-only a red plan does not hide the plans after it; each red one is
+// named and the run ends red. a/1.1.0 and b/2.0.0 have no plugin.json, so their plans are red.
+func TestPlanOnlyGoesOnPastARedPlan(t *testing.T) {
+	t.Parallel()
+	said, tags, ledger, err := newTagsRepo(t, "plugins/a/1.1.0/testdata/case.json", "plugins/b/2.0.0/testdata/case.json", "plugins/c/1.0.0/plugin.json").releaseTags(t, "--plan-only")
+	if err == nil || len(tags) != 0 || len(ledger) != 0 || !strings.Contains(said, "red plans: a/v1.1.0 b/v2.0.0") || !strings.Contains(said, "plan: c/v1.0.0") {
+		t.Errorf("a red plan first: %v, tags %q, ledger %q, want the later plan, both reds named and neither\n%s", err, tags, ledger, said)
+	}
+}

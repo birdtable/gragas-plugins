@@ -28,7 +28,7 @@ jobs:
     uses: birdtable/ci/.github/workflows/content.yml@main
     with:
       select: 'off'
-      validate: 'true'
+      validate: sh gate/plan.sh
+      validate-minutes: 90
       links: false
       secrets-range: false
-      extra-checks: '[{"run":"gate/plan.sh","timeout":60,"go-version-file":"go.work"}]'
