@@ -16,7 +16,7 @@ func TestProjectDecisions(t *testing.T) {
 		t.Fatal(err)
 	}
 	entry := func(key string, options string, rules ...string) scopedEntry {
-		e := scopedEntry{PresetEntry: wire.PresetEntry{Key: key, Severity: "error", Rules: rules}}
+		e := scopedEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "source", Severity: "error", Rules: rules}}
 		if options != "" {
 			e.Options = wire.Value(options)
 		}
