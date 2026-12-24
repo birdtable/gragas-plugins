@@ -13,7 +13,7 @@
 # the statistics are off, so stdout holds one document.
 format: 3
 tool: golangci-lint
-version: 5.0.0
+version: 6.0.0
 tool_versions: ">=2.15.0 <3.0.0"
 targets: [source]
 extends: false
@@ -65,7 +65,7 @@ severities:
   warning: warning
 # The preset (golangci-lint.run/docs/configuration/file/), with the enabled linters in the list linters.enable and the
 # severity overrides in severity.rules. The text is strict JSON and holds no mark comment, since gragas merges the
-# project's own project.json into it and the merge reads JSON only. The file is named golangci.yml: golangci-lint takes
+# project's own project.yml into it and the merge reads JSON only. The file is named .golangci.yml: golangci-lint takes
 # the format from the name, reads every number of a .json file as a float, and revive's argument-limit takes a whole
 # number alone, so under .json the setting stops revive from starting. The config page states no way
 # for one config to extend another, so extends is false and there is no import. Install is the Go module's own, from
@@ -74,7 +74,7 @@ severities:
 # severity.rules is a list of items, each a map of linters, a list of names, and severity (the same page, the severity
 # section).
 preset:
-  path: golangci.yml
+  path: .golangci.yml
   format: jsonc
   comment: slash
   lines:

@@ -85,6 +85,9 @@ func (c Cruiser) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	if err != nil {
 		return resp, err
 	}
+	if err := refuseDropped(resp); err != nil {
+		return wire.PresetResponse{}, err
+	}
 	for i, f := range resp.Files {
 		text, err := writeRules(f.Text, req.Entries)
 		if err != nil {

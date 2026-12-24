@@ -177,10 +177,13 @@ var projects = []project{
 	},
 }
 
+// notLoaded is the one plugin not loaded until its 4.0.0 (2026-12-23), which removes this.
+const notLoaded = "ast-grep"
+
 // TestEveryPluginHasAProject: a plugin added to the tree without a project here
 // is red. Risk: a new tool whose ordinary config nobody reads.
 func TestEveryPluginHasAProject(t *testing.T) {
-	manifests, err := filepath.Glob(filepath.Join(root, "plugins", "*", "*", "manifest.json"))
+	manifests, err := filepath.Glob(filepath.Join(root, "plugins", "*", "*", "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +192,9 @@ func TestEveryPluginHasAProject(t *testing.T) {
 		tree = append(tree, filepath.Base(filepath.Dir(filepath.Dir(m))))
 	}
 	for _, p := range projects {
-		held = append(held, p.plugin)
+		if p.plugin != notLoaded {
+			held = append(held, p.plugin)
+		}
 	}
 	// A harness takes no tool's config, so it has no project here.
 	list, err := os.ReadFile(filepath.Join(root, "gate", "harness-plugins"))
@@ -221,6 +226,9 @@ func TestCheckWithAnOrdinaryConfig(t *testing.T) {
 	onHostedRunner(t)
 	for _, p := range projects {
 		t.Run(p.name, func(t *testing.T) {
+			if p.plugin == notLoaded {
+				t.Skip("ast-grep is not loaded until 4.0.0 (2026-12-23)")
+			}
 			t.Parallel()
 			out := check(t, p, bundle(t, p.plugin))
 			if err := judge(p, out); err != nil {
@@ -243,7 +251,7 @@ func TestAManifestThatSaysItsConfigLoadsCodeIsRed(t *testing.T) {
 	if err := os.CopyFS(dir, os.DirFS(from)); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(dir, "manifest.json")
+	path := filepath.Join(dir, "plugin.json")
 	manifest := readManifest(t, dir)
 	manifest["config_loads_code"] = true
 	data, err := json.MarshalIndent(manifest, "", "  ")
@@ -484,7 +492,7 @@ func bundle(t *testing.T, plugin string) string {
 
 // newest is the manifest of the plugin's highest version.
 func newest(plugin string) (string, error) {
-	manifests, err := filepath.Glob(filepath.Join(root, "plugins", plugin, "*", "manifest.json"))
+	manifests, err := filepath.Glob(filepath.Join(root, "plugins", plugin, "*", "plugin.json"))
 	if err != nil || len(manifests) == 0 {
 		return "", fmt.Errorf("no bundle of %s: %w", plugin, errors.Join(err, fs.ErrNotExist))
 	}
@@ -501,7 +509,7 @@ func newest(plugin string) (string, error) {
 
 func readManifest(t *testing.T, dir string) map[string]any {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
+	data, err := os.ReadFile(filepath.Join(dir, "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -533,7 +541,7 @@ func TestMain(m *testing.M) {
 func install(name string, argv []string) (string, error) {
 	dir := filepath.Join(built, name)
 	cmd := exec.Command(argv[0], argv[1:]...)
-	cmd.Env = append(os.Environ(), "GOBIN="+dir, "GOWORK=off", "GOFLAGS=")
+	cmd.Env = childEnv("GOBIN="+dir, "GOWORK=off", "GOFLAGS=")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("%s: %w\n%s", strings.Join(argv, " "), err, out)
 	}
@@ -671,4 +679,14 @@ func run(t *testing.T, dir string, env []string, name string, args ...string) {
 	if out, code := try(dir, env, name, args...); code != 0 {
 		t.Fatalf("%s %s ended %d\n%s", name, strings.Join(args, " "), code, out)
 	}
+}
+
+// childEnv is the environment a test's child process gets: more, and the few of this process's variables it needs.
+func childEnv(more ...string) []string {
+	for _, k := range []string{"PATH", "SystemRoot", "TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE", "LOCALAPPDATA", "GOCACHE", "GOMODCACHE", "GOPATH", "GOPROXY", "GOSUMDB", "GOPRIVATE", "GOTOOLCHAIN"} {
+		if v, ok := os.LookupEnv(k); ok {
+			more = append(more, k+"="+v)
+		}
+	}
+	return more
 }

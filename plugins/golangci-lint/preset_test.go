@@ -17,8 +17,8 @@ func preset(t *testing.T, entries ...wire.PresetEntry) (wire.PresetResponse, err
 // parsed is the preset's one file as strict JSON: it fails where the file holds anything the merge would refuse.
 func parsed(t *testing.T, r wire.PresetResponse) map[string]any {
 	t.Helper()
-	if len(r.Files) != 1 || r.Files[0].Path != "golangci.yml" {
-		t.Fatalf("files %v, want golangci.yml alone", r.Files)
+	if len(r.Files) != 1 || r.Files[0].Path != ".golangci.yml" {
+		t.Fatalf("files %v, want .golangci.yml alone", r.Files)
 	}
 	var doc map[string]any
 	if err := json.Unmarshal([]byte(r.Files[0].Text), &doc); err != nil {
@@ -43,7 +43,8 @@ func listOf(t *testing.T, r wire.PresetResponse) []string {
 // file carrying a comment the merge refuses.
 func TestALinterIsListedOnceWhateverBindsIt(t *testing.T) {
 	r, err := preset(t,
-		wire.PresetEntry{Key: "depguard", Target: "source", Severity: wire.SeverityError, Rules: []string{"tests.doubles.2", "arch.shared.7", "go.style.5", "arch.ports.11"}},
+		wire.PresetEntry{Key: "depguard", Target: "source", Severity: wire.SeverityError, Rules: []string{"tests.doubles.2", "arch.shared.7", "go.style.5", "arch.ports.11"},
+			Options: []byte(`{"rules": {"main": {"deny": [{"pkg": "os/exec", "desc": "no"}]}}}`)},
 		wire.PresetEntry{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1"}},
 		wire.PresetEntry{Key: "depguard", Target: "source", Severity: wire.SeverityError, Rules: []string{"cli.look.1", "arch.ports.24"}},
 	)
@@ -55,17 +56,15 @@ func TestALinterIsListedOnceWhateverBindsIt(t *testing.T) {
 	}
 }
 
-// An entry not shipped is noted once for each of its rules: each rule is told it is not written.
-func TestAnEntryNotShippedIsNotedForEachRule(t *testing.T) {
-	r, err := preset(t,
+// An entry of a target the tool does not cover is refused by name, never left out with a note.
+func TestAnEntryOfAnotherTargetIsRefused(t *testing.T) {
+	_, err := preset(t,
 		wire.PresetEntry{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1"}},
-		wire.PresetEntry{Key: "lychee", Target: "docs", Severity: wire.SeverityError, Rules: []string{"docs.links.2", "docs.links.1"}},
+		wire.PresetEntry{Key: "lychee", Target: "docs", Severity: wire.SeverityError, Rules: []string{"docs.links.1"}},
 	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(r.Notes) != 2 || !strings.HasPrefix(r.Notes[0], "docs.links.1: ") || !strings.HasPrefix(r.Notes[1], "docs.links.2: ") {
-		t.Errorf("notes %q, want one for docs.links.1 and one for docs.links.2", r.Notes)
+	var we *wire.Error
+	if !errors.As(err, &we) || we.Path != "/entries/1/target" || !strings.Contains(we.Message, "docs.links.1") {
+		t.Fatalf("want a refusal at /entries/1/target that names the rule, got %v", err)
 	}
 }
 
@@ -142,12 +141,12 @@ func TestEntryOfTurnsACopysPointerBack(t *testing.T) {
 // noSettings is the input of a rulebook that sets nothing by hand.
 func noSettings() []wire.File { return settingsOfText("{}\n") }
 
-// settingsOfText is the input of a rulebook whose settings.json holds text.
+// settingsOfText is the input of a rulebook whose settings.yml holds text.
 func settingsOfText(text string) []wire.File {
-	return []wire.File{{Path: "settings.json", Data: wire.Bytes{Data: []byte(text)}}}
+	return []wire.File{{Path: "settings.yml", Data: wire.Bytes{Data: []byte(text)}}}
 }
 
-// A settings.json that no run would be given, or that writes a key as one dotted name, is refused when the preset is
+// A settings.yml that no run would be given, or that writes a key as one dotted name, is refused when the preset is
 // written.
 func TestSettingsRefusedAtThePreset(t *testing.T) {
 	for _, k := range []struct{ name, text, said string }{

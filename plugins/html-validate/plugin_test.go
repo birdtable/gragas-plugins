@@ -132,15 +132,11 @@ func TestHidden(t *testing.T) {
 			}
 		}
 	}
-	got, err := HTMLValidate{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{
-		{Key: "a", Target: "source", Options: wire.Value(`{"configElements":[],"configAria":"1.3"}`)},
-		{Key: "b", Target: "source", Options: wire.Value(`{"configElements":[],"relaxed":true}`)},
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if text := got.Files[0].Text; strings.Contains(text, "config") || !strings.Contains(text, `"a": "error"`) || !strings.Contains(text, "relaxed") || len(got.Notes) != 2 {
-		t.Errorf("notes %v and preset %s", got.Notes, got.Files[0].Text)
+	for _, key := range []string{"configElements", "configAria"} {
+		_, err := HTMLValidate{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{{Key: "a", Target: "source", Options: wire.Value(`{"` + key + `":[],"relaxed":true}`)}}})
+		if err == nil || !strings.Contains(err.Error(), key) || !strings.Contains(err.Error(), "/entries/0/options") {
+			t.Errorf("%s: the preset took it, or did not name it: %v", key, err)
+		}
 	}
 }
 

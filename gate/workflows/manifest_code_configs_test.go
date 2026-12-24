@@ -26,7 +26,7 @@ var noList = map[string]struct {
 
 // codeConfigsProblems names each contract 3 manifest of the tree that does not state code_configs as a list of names.
 func codeConfigsProblems(fsys fs.FS) (problems []string, held int) {
-	files, err := fs.Glob(fsys, "plugins/*/*/manifest.json")
+	files, err := fs.Glob(fsys, "plugins/*/*/plugin.json")
 	if err != nil {
 		return []string{err.Error()}, 0
 	}
@@ -56,6 +56,7 @@ func codeConfigsProblems(fsys fs.FS) (problems []string, held int) {
 			continue
 		}
 		if m.Contract != 3 {
+			problems = append(problems, f+" is not on contract 3, the one contract there is")
 			continue
 		}
 		held++
@@ -86,7 +87,7 @@ func codeConfigsProblems(fsys fs.FS) (problems []string, held int) {
 // TestEveryManifestNamesTheConfigFilesItsToolRunsAsCode: every contract 3 manifest states the list, empty or not, but
 // those named above. Planted failures: the field left out, the field as something else than a list, an empty list for a
 // named exception, a preset for one whose row allows none, each half of what a row with a preset holds by, and a name
-// with no row that states both halves.
+// with no row that states both halves, and a manifest of another contract.
 func TestEveryManifestNamesTheConfigFilesItsToolRunsAsCode(t *testing.T) {
 	t.Parallel()
 	problems, held := codeConfigsProblems(os.DirFS(root))
@@ -110,6 +111,7 @@ func TestEveryManifestNamesTheConfigFilesItsToolRunsAsCode(t *testing.T) {
 		"knip-no-resolve":    `{"contract": 3, "name": "knip", "config_loads_code": true, "preset": {}}`,
 		"knip-empty-resolve": `{"contract": 3, "name": "knip", "config_loads_code": true, "resolve_from": "", "preset": {}}`,
 		"knip-empty-list":    `{"contract": 3, "name": "knip", "config_loads_code": true, "resolve_from": "node_modules", "code_configs": []}`,
+		"older":              `{"contract": 2, "name": "other"}`,
 		"third-name":         `{"contract": 3, "name": "other", "config_loads_code": true, "resolve_from": "node_modules", "preset": {}}`,
 	}
 	green := map[string]string{
@@ -117,16 +119,15 @@ func TestEveryManifestNamesTheConfigFilesItsToolRunsAsCode(t *testing.T) {
 		"listed": `{"contract": 3, "name": "other", "code_configs": ["x.js"]}`,
 		"except": `{"contract": 3, "name": "conftest"}`,
 		"knip":   `{"contract": 3, "name": "knip", "config_loads_code": true, "resolve_from": "node_modules", "preset": {}, "provides": ["preset"]}`,
-		"older":  `{"contract": 2, "name": "other"}`,
 	}
 	for name, manifest := range red {
-		got, _ := codeConfigsProblems(fstest.MapFS{"plugins/p/1.0.0/manifest.json": {Data: []byte(manifest)}})
+		got, _ := codeConfigsProblems(fstest.MapFS{"plugins/p/1.0.0/plugin.json": {Data: []byte(manifest)}})
 		if len(got) != 1 {
 			t.Errorf("the plant %s: got %v, want one problem", name, got)
 		}
 	}
 	for name, manifest := range green {
-		got, _ := codeConfigsProblems(fstest.MapFS{"plugins/p/1.0.0/manifest.json": {Data: []byte(manifest)}})
+		got, _ := codeConfigsProblems(fstest.MapFS{"plugins/p/1.0.0/plugin.json": {Data: []byte(manifest)}})
 		if len(got) != 0 {
 			t.Errorf("the plant %s: got %v, want no problem", name, got)
 		}

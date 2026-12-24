@@ -21,9 +21,25 @@ const (
 // mostWhy bounds the tool's own error text in an answer, in runes.
 const mostWhy = 1000
 
-// outside is why a run with a finding outside the project did not run. It names no path: one there can hold the
-// machine's own folders.
-const outside = "golangci-lint reported a finding at a path outside the project, so the run's findings cannot be placed in it"
+// unplaced follows the message of a finding whose path is no file of the project. The path is not said: one there can
+// hold the machine's own folders.
+const unplaced = " (golangci-lint placed this at a path that is no file of the project)"
+
+// placed is the finding at its file of the project. A path that leaves the project, or is its root, is no file of it:
+// the finding keeps the tool's message and loses its place, so it hides no other and the answer is one the host takes.
+func placed(f wire.Finding) wire.Finding {
+	if f.Path == "" {
+		return f
+	}
+	p := path.Clean(strings.ReplaceAll(f.Path, `\`, "/"))
+	if leaves(f) || p == "." {
+		f.Path, f.Line, f.Column = "", 0, 0
+		f.Message += unplaced
+		return f
+	}
+	f.Path = p
+	return f
+}
 
 // leaves is whether a finding's path is not below the project root. The tool on Windows can print either separator,
 // and a path that starts at a drive is not below the root.
@@ -161,12 +177,16 @@ func (p *plug) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error)
 			return r, nil
 		}
 		// Before any answer that names a finding's path.
-		if slices.ContainsFunc(r.Findings, leaves) {
-			return didNotRun(outside), nil
+		for i, f := range r.Findings {
+			r.Findings[i] = placed(f)
 		}
 		if len(req.Fixtures) > 0 && len(r.Findings) > 0 && !slices.ContainsFunc(r.Findings, func(f wire.Finding) bool { return f.Key != "typecheck" }) {
 			f := r.Findings[0]
-			return didNotRun(fmt.Sprintf("typecheck: %s (%s)", f.Message, f.Path)), nil
+			why := "typecheck: " + f.Message
+			if f.Path != "" {
+				why += " (" + f.Path + ")"
+			}
+			return didNotRun(why), nil
 		}
 		out.Findings = append(out.Findings, r.Findings...)
 	}

@@ -19,7 +19,7 @@ func folderFiles(n int) []string {
 
 func runRequest(files []string, round int) wire.PlanRequest {
 	return wire.PlanRequest{
-		Gathered: wire.Gathered{ToolVersion: "2.15.0", Config: []wire.Config{cfg("golangci.yml", noConfig)}},
+		Gathered: wire.Gathered{ToolVersion: "2.15.0", Config: []wire.Config{cfg(".golangci.yml", noConfig)}},
 		For:      wire.ForRun, Target: "source", Round: round, Fixtures: files,
 	}
 }

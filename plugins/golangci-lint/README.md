@@ -1,34 +1,30 @@
 # golangci-lint
 
-The golangci-lint plugin. It does not extend: it places `golangci.yml` (under `.gragas/presets/golangci-lint/`), and the setting is
-`golangci-lint run --config <the placed file>`. The text of the file is strict JSON, which YAML reads alike, and the name
-is `.yml` because golangci-lint takes the format from it (https://golangci-lint.run/docs/configuration/file/). Under
-`.json` it reads every number as a float, and a setting that takes a whole number alone, such as revive's
-`argument-limit`, stops revive from starting.
+The golangci-lint plugin. It does not extend: it places `.golangci.yml` at the project's root, and golangci-lint finds
+it there. The text of the file is strict JSON, which YAML reads alike.
 
-5.0.0 needs a rulebook release that ships `golangci.yml`: on rulebook 2.0.0 its preset is not placed. Use 3.1.0 there,
-the version that release pins. It has the fault too that 5.0.0 mends, through `project.json`: a setting a linter takes
-only as a whole number, written there, gets a run that fails. Don't use 4.0.0 or 4.1.0: no rulebook release pins them,
-and in them the rulebook's `settings.json` is read that way too.
+From 6.0.0 the rulebook writes `presets/golangci-lint/settings.yml` and the project writes `project.yml`, both YAML. The
+project's file is joined into the placed one by the plugin's merge; a file that the merge refuses is not joined, and the
+refusal says why. A whole number reaches the tool as one, from either file (`tool_test.go` holds both).
 
-From 5.0.0 a whole number reaches the tool as one, whether the rulebook's `settings.json` or the project's
-`project.json` writes it (`tool_test.go` holds both).
+A binding's `options` are its linter's `linters.settings` block. The preset joins them to `settings.yml`'s block key by
+key only when they hold the same keys; under one, a member of the same name is equal whole. Else it is refused by
+name (`join_options.go`).
 
-From v0.2.0 gragas reads `project.json`: it hands the file to the plugin's merge, and the placed `golangci.yml` holds the
-rulebook's settings with the project's joined to them. A file that the merge refuses is not joined, and the refusal says
-why.
+depguard with no list of its own refuses every import that is not of the standard library. Where neither
+`settings.yml` nor a binding's options give it one under `rules`, the preset refuses its entry by rule and linter
+(`refused_by_default.go`). So is an entry of another target than source.
 
 The placed file sets `run.relative-path-mode` to `wd`, so a path in it, and a finding's path, is read from the project
-root, where the tool runs, and not from the file's own folder below `.gragas/`. A `project.json` that sets another mode
+root, where the tool runs, and not from the file's own folder below `.gragas/`. A `project.yml` that sets another mode
 is refused. In a `go.work` project, write a path with the module's folder. A project with no `go.mod` or `go.work` at
 its root is "did not run".
 
 It also sets `issues.max-issues-per-linter` and `max-same-issues` to 0 and `uniq-by-line` to false, so a run of the
 placed file shows every finding.
 
-The preset is strict JSON with no mark comment, since gragas merges the project's own `project.json` into it with the
-plugin's `Merge`, and the merge reads JSON only. Objects join key by key, the project winning a value. The rulebook's
-lists hold their entries whatever the project writes (`lists.go`):
+The preset is strict JSON with no mark comment, which YAML reads alike. In the merge, objects join key by key, the
+project winning a value. The rulebook's lists hold their entries whatever the project writes (`lists.go`):
 
 - `linters.enable`, depguard's `deny`, forbidigo's `forbid`, revive's `rules`, gomodguard_v2's `blocked` and
   `linters.exclusions.rules` are joined, the rulebook's entries first.
@@ -46,27 +42,24 @@ project adds is taken.
 A file whose keys or strings hold the character U+0085, U+2028 or U+2029 is refused, the rulebook's and the project's:
 golangci-lint may read it in a `.yml` file as a line break, so it would read another value than the one written.
 
-Turn a rule off by gragas's exemption or rung. The engine sends `project.json` to the merge at the path of the
+Turn a rule off by gragas's exemption or rung. The engine sends `project.yml` to the merge at the path of the
 manifest's `merge.file`, `golangci.yml`; the merge refuses a project file at any other path (`merge.go`).
 Its standard rule set is `standard.yaml`, folded into the project's entries by `fold.go`. The manifest's answer is
 held by `answers_test.go`, its cases by `cases_test.go`, and the merge by `merge_test.go`, `lists_test.go` and the
-goldens of `5.0.0/testdata/golden`.
+goldens of `6.0.0/testdata/golden`.
 
-## Moving from 3.x or 4.x
+## Moving from 5.0.0 or earlier
 
-Those versions place `golangci.json`. In them a `project.json` that writes a setting a linter takes only as a whole
-number (revive's `argument-limit` is one) gets a run that fails, and in 4.x a `settings.json` that writes one does too.
+The placed file is `.golangci.yml` at the root, where 5.0.0 placed `golangci.yml` below `.gragas/`. The rulebook's
+`settings.yml` is `settings.yml`, and the project's `project.yml` is `project.yml`; JSON text is YAML, so renaming
+the files is enough. A command in CI or a hook that names the old file with `--config` can drop the flag.
 
-On the update, `gragas upgrade` takes away a `golangci.json` that nobody changed and places `golangci.yml`. One changed
-by hand stops the upgrade, which names it: move it away or delete it, then upgrade again. A command in CI or a hook
-that names `golangci.json` with `--config` has to name `golangci.yml` after the upgrade; golangci-lint finds neither
-file by itself. The changelog's 5.0.0 entry says what else to change by hand.
+## The rulebook's settings.yml
 
-## The rulebook's settings.json
-
-The rulebook keeps `presets/golangci-lint/settings.json` by hand, for what a binding has no place for: settings blocks,
+The rulebook keeps `presets/golangci-lint/settings.yml` by hand, for what a binding has no place for: settings blocks,
 exclusions, `run` keys. The preset is that file, with `linters.enable` and the severities from the bindings and the
-fixed keys above (`settings.go`). The file is one strict JSON object, `{}` for no settings. Refused by name, since the
+fixed keys above (`settings.go`). The file is one YAML mapping, `{}` for no settings, with no alias, anchor, tag, merge
+key or second document. Refused by name, since the
 bindings and the plugin decide them: `version`, `severity`, `linters.enable`, `linters.disable`, `linters.default`,
 `linters.fast-only`, `issues.max-issues-per-linter`, `issues.max-same-issues`, `issues.uniq-by-line` and
 `run.relative-path-mode`. So is a dotted key in the root or in `linters`: write nested objects. A block under `linters.settings` whose linter does not run (no binding has it on, and it is
@@ -74,15 +67,9 @@ none of the five the tool runs by default) is left out of the file, and the answ
 linter's is refused. The preset also refuses an entry whose key is no linter the
 tool can enable, such as a formatter or `typecheck` (`enable.go`).
 
-### Moving from 3.x
-
-1. Write `presets/golangci-lint/settings.json` in the rulebook, `{}` or the settings your hand-kept config holds, with
-   none of the refused keys.
-2. Then add 5.0.0. It refuses a rulebook without the file.
-
 ## A project's exceptions
 
-One form: a row the project adds to `linters.exclusions.rules` in `project.json`. A row has a path that does not match
+One form: a row the project adds to `linters.exclusions.rules` in `project.yml`. A row has a path that does not match
 everything and names its linters. For depguard, forbidigo, revive and gomodguard_v2, where the rulebook sets them, it
 also has a `text` or `source` that does not match every finding:
 
@@ -118,7 +105,7 @@ A disable of `gosimple` or `stylecheck` counts as one of `staticcheck`, and what
 or `linters.exclusions` is not the project's to change: its report caps and `generated` among them. `issues.new` false
 and an empty `new-from` key hide nothing and are taken.
 
-`formatters` in the rulebook's `settings.json` can turn a formatter on with no binding: it adds findings that no rule
+`formatters` in the rulebook's `settings.yml` can turn a formatter on with no binding: it adds findings that no rule
 names, and hides none.
 
 ## Refused configs
@@ -151,5 +138,5 @@ A file with `//go:build go1.22` is such a file, though most Go versions build it
 holds one
 `ran` for all the runs. It is false where a named file is not `.go`, where a run failed (the answer then says the tool's
 own error text), and where a folder has `typecheck` findings alone, since the tool runs no other linter over code it
-cannot type-check. A run over the whole project names no file and is one run. A run with a finding at a path outside the
-project is "did not run" too.
+cannot type-check. A run over the whole project names no file and is one run. A finding at a path that is no file of the
+project, outside it or its root, keeps the tool's message and has no path, line or column.

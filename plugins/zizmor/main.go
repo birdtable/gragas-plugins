@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
-// toolVersions is manifest.json's tool_versions: one release, since a patch can add an audit.
+// toolVersions is plugin.json's tool_versions: one release, since a patch can add an audit.
 const toolVersions = ">=1.32.0 <1.33.0"
 
 // New is the plugin: zizmor, behind the guard of the tool version range.

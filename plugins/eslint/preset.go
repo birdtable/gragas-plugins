@@ -176,7 +176,7 @@ func reshape(text string, entries []wire.PresetEntry, merged map[string]json.Raw
 		if i := strings.LastIndex(key, "/"); i >= 0 {
 			prefix = key[:i]
 		}
-		if _, ok := registry[prefix]; prefix != "" && !ok {
+		if _, ok := registry[prefix]; prefix != "" && !ok && (prefix != trialPrefix || merged[key] == nil) {
 			at := slices.IndexFunc(entries, func(e wire.PresetEntry) bool { return e.Key == key })
 			return "", plugin.Refusedf(fmt.Sprintf("/entries/%d/key", max(at, 0)), "the rule %q is of the plugin %q, which this plugin does not register: it has no row in plugins/installs.yaml, so the preset cannot import it", key, prefix)
 		}
@@ -215,7 +215,17 @@ func reshape(text string, entries []wire.PresetEntry, merged map[string]json.Raw
 			quoted[i] = quote(f)
 		}
 		o.WriteString("  {\n    \"files\": [\n      " + strings.Join(quoted, ",\n      ") + "\n    ],\n" + language)
-		if prefix != "" {
+		if prefix == trialPrefix {
+			if !slices.Contains(imports, builtinImport) {
+				imports = append(imports, builtinImport)
+			}
+			var rules []string
+			for _, k := range keys {
+				name := quote(coreRule(k))
+				rules = append(rules, name+": builtinRules.get("+name+")")
+			}
+			o.WriteString("    \"plugins\": {\n      " + quote(prefix) + ": { \"rules\": { " + strings.Join(rules, ", ") + " } }\n    },\n")
+		} else if prefix != "" {
 			r := registry[prefix]
 			if line := "import " + r.ident + " from " + quote(r.pkg) + ";\n"; !slices.Contains(imports, line) {
 				imports = append(imports, line)

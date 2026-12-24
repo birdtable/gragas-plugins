@@ -29,7 +29,7 @@ holds() {
   [ "$got" = "$3" ] || { echo "load-plan: plant '$1': '$got', not '$3'" >&2; bad=1; }
 }
 all="load ast-grep,load eslint,load golangci-lint,load tsc,"
-holds "one plugin" 'plugins/eslint/main.go\nplugins/eslint/3.1.0/manifest.json\n' "load eslint,"
+holds "one plugin" 'plugins/eslint/main.go\nplugins/eslint/3.1.0/plugin.json\n' "load eslint,"
 holds "two plugins" 'plugins/tsc/main.go\nplugins/ast-grep/merge.go\n' "load ast-grep,load tsc,"
 holds "a plugin with no step" 'plugins/gitleaks/main.go\n' "none gitleaks,"
 holds "a file beside the plugins" 'plugins/README.md\nplugins/installs.yaml\nREADME.md\n' ""

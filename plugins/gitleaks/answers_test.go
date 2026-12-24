@@ -8,10 +8,10 @@ import (
 	"testing"
 )
 
-// manifest is the bundle's manifest.json, read as JSON: what the manifest says is held by value, never by its spelling.
+// manifest is the bundle's plugin.json, read as JSON: what the manifest says is held by value, never by its spelling.
 func manifest(t *testing.T) map[string]any {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,12 +36,13 @@ func TestGitleaksAnswers(t *testing.T) {
 		"setting":           map[string]any{"file": "gitleaks.toml", "argv": []any{"--config", "{file}"}},
 		"preset":            map[string]any{"path": "gitleaks.toml", "inputs": []any{}, "mark": true},
 		"provides":          []any{"plan", "entries", "findings", "preset"},
-		"wiring": map[string]any{"install": []any{"go", "install", "-tags=gore2regex",
-			"-ldflags=-X=github.com/zricethezav/gitleaks/v8/version.Version=8.30.1", "github.com/zricethezav/gitleaks/v8@v8.30.1"}},
+		"wiring": map[string]any{"run_line": "gitleaks git --pre-commit --staged --redact --config .gragas/presets/gitleaks/gitleaks.toml",
+			"install": []any{"go", "install", "-tags=gore2regex",
+				"-ldflags=-X=github.com/zricethezav/gitleaks/v8/version.Version=8.30.1", "github.com/zricethezav/gitleaks/v8@v8.30.1"}},
 	}
 	for key, w := range want {
 		if !reflect.DeepEqual(m[key], w) {
-			t.Errorf("manifest.json %s is %v, want %v", key, m[key], w)
+			t.Errorf("plugin.json %s is %v, want %v", key, m[key], w)
 		}
 	}
 }

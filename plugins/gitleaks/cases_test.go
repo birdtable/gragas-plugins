@@ -17,7 +17,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "4.0.0"
+const bundle = "5.0.0"
 
 var update = flag.Bool("update", false, "write the testdata/cases and default-rules.txt that this package makes; a person reads the diff")
 
@@ -391,7 +391,7 @@ func TestEntriesOfTheDefaults(t *testing.T) {
 	}
 }
 
-// TestManifestDigest holds manifest.json's wasm to the plugin.wasm beside it (README.md of plugins/ gives the build).
+// TestManifestDigest holds plugin.json's wasm to the plugin.wasm beside it (README.md of plugins/ gives the build).
 func TestManifestDigest(t *testing.T) {
 	wasm, err := os.ReadFile(filepath.Join(bundle, "plugin.wasm"))
 	if err != nil {
@@ -400,7 +400,7 @@ func TestManifestDigest(t *testing.T) {
 	sum := sha256.Sum256(wasm)
 	want := "sha256:" + hex.EncodeToString(sum[:])
 	if got := manifest(t)["wasm"]; got != want {
-		t.Fatalf("manifest.json carries %v, not %q: rebuild plugin.wasm and write its digest", got, want)
+		t.Fatalf("plugin.json carries %v, not %q: rebuild plugin.wasm and write its digest", got, want)
 	}
 }
 
@@ -408,7 +408,7 @@ func TestManifestDigest(t *testing.T) {
 func TestRangeIsTheManifests(t *testing.T) {
 	m := manifest(t)
 	if m["tool_versions"] != toolVersions {
-		t.Errorf("manifest.json tool_versions is %v, want %q", m["tool_versions"], toolVersions)
+		t.Errorf("plugin.json tool_versions is %v, want %q", m["tool_versions"], toolVersions)
 	}
 	progs, _ := m["programs"].([]any)
 	if len(progs) != 1 {

@@ -30,8 +30,8 @@ func TestAProjectCannotMoveWherePathsAreReadFrom(t *testing.T) {
 		`{"run":{"relative-path-mode":null}}`,
 	} {
 		_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
-			Preset:  []wire.File{file("golangci.yml", mergeInput(t, "preset.json"))},
-			Project: []wire.File{file("golangci.yml", []byte(project))}})
+			Preset:  []wire.File{file(".golangci.yml", mergeInput(t, "preset.json"))},
+			Project: []wire.File{file(".golangci.yml", []byte(project))}})
 		var we *wire.Error
 		if err == nil || !asWire(err, &we) || we.Path != "/project/0" || !strings.Contains(we.Message, "relative-path-mode") {
 			t.Errorf("%s: want a refusal at /project/0 naming relative-path-mode, got %v", project, err)
@@ -41,24 +41,23 @@ func TestAProjectCannotMoveWherePathsAreReadFrom(t *testing.T) {
 	merged(t, mergeInput(t, "preset.json"), []byte(`{"run":{"relative-path-mode":"wd"}}`))
 }
 
-// A module below the root, named by go.work, has its findings' paths from the root. A path that leaves the project is
-// no file of it, so the run did not run, over named files and over the whole project, and the answer names no path.
-func TestAFindingOutsideTheProjectDidNotRun(t *testing.T) {
-	if r := findingsOf(t, []string{"svc/a.go"}, ran(0, 1, "", [2]string{"errcheck", "svc/a.go"})); !r.Ran || len(r.Findings) != 1 || r.Findings[0].Path != "svc/a.go" {
-		t.Fatalf("%+v", r)
+// A module below the root, named by go.work, has its findings' paths from the root. A path that leaves the project, or
+// is its root, is no file of it: the finding stays with the tool's message and no place, and hides no other.
+func TestAFindingAtNoFileOfTheProjectKeepsItsMessage(t *testing.T) {
+	// The tool on Windows can print either separator, and a path may go up and come back.
+	for _, at := range []string{"svc/a.go", `svc\a.go`, "svc/b/../a.go"} {
+		if r := findingsOf(t, []string{"svc/a.go"}, ran(0, 1, "", [2]string{"errcheck", at})); !r.Ran || len(r.Findings) != 1 || r.Findings[0].Path != "svc/a.go" {
+			t.Errorf("%s: %+v", at, r)
+		}
 	}
-	// The tool on Windows can print either separator, so both are read.
-	if r := findingsOf(t, []string{"svc/a.go"}, ran(0, 1, "", [2]string{"errcheck", `svc\a.go`})); !r.Ran || len(r.Findings) != 1 {
-		t.Fatalf("%+v", r)
-	}
-	for _, at := range []string{"../a.go", "svc/../../a.go", "..", "/elsewhere/a.go", `..\a.go`, `svc\..\..\a.go`, `C:\work\a.go`} {
-		for _, files := range [][]string{{"svc/a.go"}, nil} {
-			for _, key := range []string{"errcheck", "typecheck"} {
-				r := findingsOf(t, files, ran(0, 1, "", [2]string{key, at}))
-				if r.Ran || len(r.Findings) != 0 || r.Why != outside {
-					t.Errorf("%s %s %v: %+v", key, at, files, r)
-				}
-			}
+	for _, at := range []string{"../a.go", "svc/../../a.go", "..", ".", "/elsewhere/a.go", `..\a.go`, `svc\..\..\a.go`, `C:\work\a.go`} {
+		r := findingsOf(t, []string{"svc/a.go"}, ran(0, 1, "", [2]string{"errcheck", at}, [2]string{"errcheck", "svc/a.go"}))
+		if !r.Ran || len(r.Findings) != 2 || r.Findings[0].Path != "" || r.Findings[0].Line != 0 || r.Findings[0].Message != "m"+unplaced || r.Findings[1].Path != "svc/a.go" {
+			t.Errorf("%s: %+v", at, r)
+		}
+		// Type errors alone still did not run, in the tool's words and with no such path.
+		if r := findingsOf(t, []string{"svc/a.go"}, ran(0, 1, "", [2]string{"typecheck", at})); r.Ran || r.Why != "typecheck: m"+unplaced {
+			t.Errorf("typecheck %s: %+v", at, r)
 		}
 	}
 }

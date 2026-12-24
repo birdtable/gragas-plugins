@@ -1,5 +1,31 @@
 # Changelog of the golangci-lint plugin
 
+## 6.0.0
+
+Since 5.0.0. A major version: the manifest is `plugin.json` of the next contract, and the files have other names. It is
+the only version the folder holds.
+
+**Changed**
+
+- The placed file is `.golangci.yml` at the project's root, where it was `golangci.yml` below `.gragas/`.
+- The rulebook's `settings.json` is `settings.yml` and the project's `project.json` is `project.yml`, both YAML.
+- A merge takes the entries the project's own values complete, and writes each in the place of the preset's entry of its
+  key, its severity too. The project's file takes nothing of one out. A block and an entry that hold different keys
+  are refused by path.
+- The preset writes each binding's `options` into `linters.settings`. Before, it left them out without a word. One key
+  with two values is refused by name, and so are blocks of one linter that hold different keys.
+- An entry of depguard with no list from the settings or its options is refused by rule and linter, since with none it
+  refuses every import that is not of the standard library. So is an entry of another target than source, which was
+  left out with a note.
+- A finding at a path outside the project, or at its root, keeps the tool's message and has no place. Before, such a
+  run was "did not run", which hid every other finding.
+- The manifest names golangci-lint's own config files and the comment that turns a finding off.
+
+**What a project changes by hand**
+
+- Rename `project.json` to `project.yml`; its text stays.
+- A CI line or a hook with `--config` and the old file's path can drop the flag.
+
 ## 5.0.0
 
 Since 4.1.0. A major version: the placed file has a new name. It needs a rulebook release that ships `golangci.yml`: on

@@ -1,5 +1,9 @@
 # Changelog of the eslint plugin
 
+## 4.0.1
+
+Update from 4.0.0. The manifest file is `plugin.json`. Nothing else changes.
+
 ## 4.0.0
 
 Update from 3.2.1. A major version.

@@ -20,7 +20,7 @@ func TestARunTakesAGoVersionFrom122Alone(t *testing.T) {
 	} {
 		p := newTest(t)
 		req := runRequest([]string{"a/bad.go"}, 0)
-		req.Config = []wire.Config{cfg("golangci.yml", "run:\n  go: "+c.value+"\n")}
+		req.Config = []wire.Config{cfg(".golangci.yml", "run:\n  go: "+c.value+"\n")}
 		_, err := p.Plan(req)
 		switch {
 		case c.taken && err != nil:

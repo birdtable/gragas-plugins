@@ -120,7 +120,7 @@ func readPlan(root, plugin string) (plan, error) {
 		return p, err
 	}
 	if p.Pin.Package != "" {
-		manifest, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(p.Bundle), "manifest.json"))
+		manifest, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(p.Bundle), "plugin.json"))
 		if err != nil {
 			return p, err
 		}
@@ -203,12 +203,12 @@ func readCalls(root, bundle string) (c calls, locked string, _ error) {
 			Manifest string `json:"manifest"`
 		} `json:"programs"`
 	}
-	m, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
+	m, err := os.ReadFile(filepath.Join(dir, "plugin.json"))
 	if err != nil {
 		return c, "", err
 	}
 	if err := json.Unmarshal(m, &manifest); err != nil {
-		return c, "", fmt.Errorf("manifest.json: %w", err)
+		return c, "", fmt.Errorf("plugin.json: %w", err)
 	}
 	if !toolName.MatchString(c.Tool) || c.Tool != manifest.Tool {
 		return c, "", fmt.Errorf("record.json's tool %q is not the manifest's %q", c.Tool, manifest.Tool)
@@ -337,7 +337,7 @@ func npmPin(lock []byte, locked, tool, version string) (pin, error) {
 		}
 	}
 	if locked == "" {
-		return pin{}, fmt.Errorf("manifest.json names no program %s with its package.json below node_modules/, so %s cannot be held to a version", tool, file)
+		return pin{}, fmt.Errorf("plugin.json names no program %s with its package.json below node_modules/, so %s cannot be held to a version", tool, file)
 	}
 	if got := l.Packages[locked].Version; got != version {
 		return pin{}, fmt.Errorf("%s pins %s %q, and record.json asks %s", file, locked, got, version)

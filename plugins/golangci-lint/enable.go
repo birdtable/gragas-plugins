@@ -30,11 +30,15 @@ var enableable = strings.Fields(`
 	varnamelen wastedassign whitespace wrapcheck wsl wsl_v5 zerologlint
 `)
 
-// refuseUnknown refuses, by name, an entry of the source whose key golangci-lint cannot enable: the preset writes
-// every key into linters.enable, and the tool refuses the whole file for one it does not know.
+// refuseUnknown refuses, by name, an entry that cannot be switched on: one of another target than source, which the
+// tool does not cover, and one whose key golangci-lint cannot enable, since the preset writes every key into
+// linters.enable and the tool refuses the whole file for one it does not know.
 func refuseUnknown(entries []wire.PresetEntry) error {
 	for i, e := range entries {
-		if e.Target == "source" && !slices.Contains(enableable, e.Key) {
+		if e.Target != "source" {
+			return plugin.Refusedf(fmt.Sprintf("/entries/%d/target", i), "%s: golangci-lint does not cover the target %s, so %s cannot be switched on", e.Rules[0], e.Target, e.Key)
+		}
+		if !slices.Contains(enableable, e.Key) {
 			return plugin.Refusedf(fmt.Sprintf("/entries/%d/key", i), "%s is not a linter golangci-lint %s can enable, so it would refuse the whole file: a formatter and typecheck are none", e.Key, enableableAt)
 		}
 	}

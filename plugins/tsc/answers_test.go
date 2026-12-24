@@ -8,10 +8,10 @@ import (
 	"testing"
 )
 
-// manifest is the bundle's manifest.json, read as JSON: what the manifest says is held by value, never by its spelling.
+// manifest is the bundle's plugin.json, read as JSON: what the manifest says is held by value, never by its spelling.
 func manifest(t *testing.T) map[string]any {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,14 +33,15 @@ func TestTscAnswers(t *testing.T) {
 		// false: tsc loads no code from its config, and a config that names compiler plugins is refused.
 		"config_loads_code": false,
 		"wiring": map[string]any{
-			"import":  map[string]any{"at": "/extends", "form": "string", "target": "{build}/presets/tsc/tsconfig.json"},
-			"install": []any{"npm", "install", "--save-dev", "--save-exact", "typescript@6.0.3"},
+			"run_line": "node_modules/.bin/tsc --noEmit",
+			"import":   map[string]any{"at": "/extends", "form": "string", "target": "{build}/presets/tsc/tsconfig.json"},
+			"install":  []any{"npm", "install", "--save-dev", "--save-exact", "typescript@6.0.3"},
 		},
 		"locate": map[string]any{"manifest": "package.json", "name": "/name", "version": "/version"},
 	}
 	for key, w := range want {
 		if !reflect.DeepEqual(m[key], w) {
-			t.Errorf("manifest.json %s is %v, want %v", key, m[key], w)
+			t.Errorf("plugin.json %s is %v, want %v", key, m[key], w)
 		}
 	}
 }

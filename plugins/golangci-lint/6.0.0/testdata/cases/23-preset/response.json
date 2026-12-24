@@ -1,0 +1,29 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": ".golangci.yml",
+        "text": "{\n  \"version\": \"2\",\n  \"run\": {\n    \"tests\": true,\n    \"relative-path-mode\": \"wd\"\n  },\n  \"linters\": {\n    \"settings\": {\n      \"errcheck\": {\n        \"check-type-assertions\": true,\n        \"check-blank\": true\n      },\n      \"govet\": {\n        \"enable\": [\n          \"waitgroup\"\n        ]\n      },\n      \"staticcheck\": {\n        \"checks\": [\n          \"all\",\n          \"-ST1000\",\n          \"-ST1016\",\n          \"-ST1020\",\n          \"-ST1021\",\n          \"-ST1022\"\n        ]\n      }\n    },\n    \"exclusions\": {\n      \"presets\": [],\n      \"generated\": \"disable\",\n      \"rules\": [\n        {\n          \"path\": \"_test\\\\.go$\",\n          \"linters\": [\n            \"dupl\",\n            \"errcheck\",\n            \"exhaustive\",\n            \"gocognit\"\n          ]\n        },\n        {\n          \"path\": \"_test\\\\.go$\",\n          \"linters\": [\n            \"gosec\"\n          ],\n          \"text\": \"G(101|104|115|122|301|302|304|306|703):\"\n        },\n        {\n          \"path\": \"_test\\\\.go$\",\n          \"linters\": [\n            \"forbidigo\"\n          ],\n          \"text\": \"row mode-on-made:\"\n        },\n        {\n          \"path\": \"(^|/)cmd/|_test\\\\.go$\",\n          \"linters\": [\n            \"forbidigo\"\n          ],\n          \"text\": \"go\\\\.errors\\\\.[34]:\"\n        },\n        {\n          \"path\": \"(^|/)cmd/[^/]+/main\\\\.go$|_test\\\\.go$\",\n          \"linters\": [\n            \"forbidigo\"\n          ],\n          \"text\": \"go\\\\.concurrency\\\\.1:\"\n        },\n        {\n          \"path\": \"(^|/)cmd/[^/]+/main\\\\.go$|(^|/)internal/config/[^/]+\\\\.go$|_test\\\\.go$\",\n          \"linters\": [\n            \"forbidigo\"\n          ],\n          \"text\": \"cli\\\\.config\\\\.3:\"\n        },\n        {\n          \"path\": \"_test\\\\.go$\",\n          \"linters\": [\n            \"forbidigo\"\n          ],\n          \"text\": \"cli\\\\.process\\\\.1: a program starts through the runner\"\n        },\n        {\n          \"linters\": [\n            \"forbidigo\"\n          ],\n          \"text\": \"arch\\\\.ports\\\\.24, go\\\\.concurrency\\\\.4: no syscall name\",\n          \"source\": \"^\\\\s*(return\\\\s+|\\\\w+(,\\\\s*\\\\w+)*\\\\s*:?=\\\\s*)?signal\\\\.(Notify|NotifyContext|Ignore)\\\\(((os\\\\.\\\\w+|context\\\\.\\\\w+\\\\(\\\\)|\\\\w+(\\\\(\\\\))?),\\\\s*)*syscall\\\\.SIGTERM(,\\\\s*(os\\\\.\\\\w+|\\\\w+))*\\\\)\\\\s*(//.*)?$\"\n        },\n        {\n          \"path\": \"(^|/)cmd/[^/]+/main\\\\.go$\",\n          \"linters\": [\n            \"forbidigo\"\n          ],\n          \"text\": \"cli\\\\.errors\\\\.3:\"\n        },\n        {\n          \"path-except\": \"(^|/)cmd/|(^|/)internal/cli/\",\n          \"linters\": [\n            \"forbidigo\"\n          ],\n          \"text\": \"cli\\\\.output\\\\.2:\"\n        },\n        {\n          \"path-except\": \"_test\\\\.go$\",\n          \"linters\": [\n            \"forbidigo\"\n          ],\n          \"text\": \"tests\\\\.(admission\\\\.5|isolation\\\\.6):\"\n        }\n      ]\n    }\n  },\n  \"severity\": {\n    \"default\": \"error\"\n  },\n  \"issues\": {\n    \"max-issues-per-linter\": 0,\n    \"max-same-issues\": 0,\n    \"uniq-by-line\": false\n  }\n}\n"
+      }
+    ],
+    "notes": [
+      "settings.yml: linters.settings.depguard is left out of the file, since no binding has depguard on",
+      "settings.yml: linters.settings.dupl is left out of the file, since no binding has dupl on",
+      "settings.yml: linters.settings.exhaustive is left out of the file, since no binding has exhaustive on",
+      "settings.yml: linters.settings.forbidigo is left out of the file, since no binding has forbidigo on",
+      "settings.yml: linters.settings.gocognit is left out of the file, since no binding has gocognit on",
+      "settings.yml: linters.settings.gocritic is left out of the file, since no binding has gocritic on",
+      "settings.yml: linters.settings.gocyclo is left out of the file, since no binding has gocyclo on",
+      "settings.yml: linters.settings.gomoddirectives is left out of the file, since no binding has gomoddirectives on",
+      "settings.yml: linters.settings.gomodguard_v2 is left out of the file, since no binding has gomodguard_v2 on",
+      "settings.yml: linters.settings.gosec is left out of the file, since no binding has gosec on",
+      "settings.yml: linters.settings.iface is left out of the file, since no binding has iface on",
+      "settings.yml: linters.settings.interfacebloat is left out of the file, since no binding has interfacebloat on",
+      "settings.yml: linters.settings.nolintlint is left out of the file, since no binding has nolintlint on",
+      "settings.yml: linters.settings.paralleltest is left out of the file, since no binding has paralleltest on",
+      "settings.yml: linters.settings.revive is left out of the file, since no binding has revive on",
+      "settings.yml: linters.settings.sloglint is left out of the file, since no binding has sloglint on",
+      "settings.yml: linters.settings.thelper is left out of the file, since no binding has thelper on"
+    ]
+  }
+}

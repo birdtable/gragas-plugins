@@ -16,7 +16,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "3.0.0"
+const bundle = "3.0.1"
 
 // answer is what the plugin says to one request: the same ServeIO the wasm module runs on its stdin and stdout.
 func answer(t *testing.T, request []byte) []byte {
@@ -77,18 +77,18 @@ func TestManifest(t *testing.T) {
 		ToolVersions    string `json:"tool_versions"`
 		ConfigLoadsCode bool   `json:"config_loads_code"`
 	}
-	if err := json.Unmarshal(read(t, bundle, "manifest.json"), &m); err != nil {
-		t.Fatalf("manifest.json is not JSON: %v", err)
+	if err := json.Unmarshal(read(t, bundle, "plugin.json"), &m); err != nil {
+		t.Fatalf("plugin.json is not JSON: %v", err)
 	}
 	sum := sha256.Sum256(read(t, bundle, "plugin.wasm"))
 	if want := "sha256:" + hex.EncodeToString(sum[:]); m.Wasm != want {
-		t.Errorf("manifest.json carries %s, not %s: rebuild plugin.wasm and write its digest", m.Wasm, want)
+		t.Errorf("plugin.json carries %s, not %s: rebuild plugin.wasm and write its digest", m.Wasm, want)
 	}
 	if m.ToolVersions != toolVersions {
-		t.Errorf("manifest.json serves %q, the plugin %q", m.ToolVersions, toolVersions)
+		t.Errorf("plugin.json serves %q, the plugin %q", m.ToolVersions, toolVersions)
 	}
 	if !m.ConfigLoadsCode {
-		t.Error("manifest.json does not declare config_loads_code: true")
+		t.Error("plugin.json does not declare config_loads_code: true")
 	}
 }
 

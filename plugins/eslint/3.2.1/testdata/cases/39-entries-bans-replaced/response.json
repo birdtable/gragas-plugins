@@ -1,1 +1,0 @@
-{"ok":{"entries":[{"key":"no-restricted-imports","on":true,"severity":"error","value":["mine","theirs"]},{"key":"no-restricted-syntax","on":true,"severity":"error","value":"WithStatement"}]}}

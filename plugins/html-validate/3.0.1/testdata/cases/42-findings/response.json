@@ -1,1 +1,0 @@
-{"ok":{"findings":[{"column":4,"key":"no-inline-style","line":1,"message":"Inline style is not allowed","path":"planted.html","severity":"error","url":"https://html-validate.org/rules/no-inline-style.html"}],"ran":true}}

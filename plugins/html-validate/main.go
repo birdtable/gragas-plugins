@@ -10,7 +10,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
-// toolVersions is manifest.json's tool_versions.
+// toolVersions is plugin.json's tool_versions.
 const toolVersions = ">=11.29.0 <12.0.0"
 
 // New is the plugin: html-validate, behind the guard of the tool version range.

@@ -18,7 +18,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "3.0.0"
+const bundle = "4.0.0"
 
 var update = flag.Bool("update", false, "write the testdata/cases that this package makes; a person reads the diff")
 
@@ -304,7 +304,7 @@ func TestEntries(t *testing.T) {
 // rules, so the entries of the preset would never be the ones asked for.
 func TestPresetRefusesTheAlias(t *testing.T) {
 	for _, off := range []bool{false, true} {
-		_, err := Squawk{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{{Key: alias, Off: off, Severity: wire.SeverityError}}})
+		_, err := Squawk{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{{Key: alias, Target: "migration", Off: off, Severity: wire.SeverityError}}})
 		if err == nil || !strings.Contains(err.Error(), "require-lock-timeout and require-statement-timeout") {
 			t.Errorf("off %v: %v, want a refusal that names the two rules", off, err)
 		}
@@ -315,7 +315,7 @@ func TestPresetRefusesTheAlias(t *testing.T) {
 // syntax-error and unused-ignore, which no config sets.
 func TestReadBack(t *testing.T) {
 	resp, err := Squawk{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{
-		{Key: "require-lock-timeout", Severity: wire.SeverityError}, {Key: "require-statement-timeout", Severity: wire.SeverityError}, {Key: "require-table-schema", Severity: wire.SeverityError}, {Key: "prefer-robust-stmts", Off: true}}})
+		{Key: "require-lock-timeout", Target: "migration", Severity: wire.SeverityError}, {Key: "require-statement-timeout", Target: "migration", Severity: wire.SeverityError}, {Key: "require-table-schema", Target: "migration", Severity: wire.SeverityError}, {Key: "prefer-robust-stmts", Target: "migration", Off: true}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -339,7 +339,7 @@ func TestReadBack(t *testing.T) {
 
 func manifest(t *testing.T) map[string]any {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,7 +377,7 @@ func TestManifest(t *testing.T) {
 			Readback struct{ Defaults []string }
 		}
 	}
-	data, err := os.ReadFile(filepath.Join(bundle, "manifest.json"))
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err == nil {
 		err = json.Unmarshal(data, &got)
 	}
@@ -393,7 +393,7 @@ func TestManifest(t *testing.T) {
 	}
 	sum := sha256.Sum256(wasm)
 	if want := "sha256:" + hex.EncodeToString(sum[:]); m["wasm"] != want {
-		t.Errorf("manifest.json carries %v, not %q: rebuild plugin.wasm and write its digest", m["wasm"], want)
+		t.Errorf("plugin.json carries %v, not %q: rebuild plugin.wasm and write its digest", m["wasm"], want)
 	}
 }
 
@@ -407,15 +407,15 @@ func TestUnreadName(t *testing.T) {
 		}
 	}
 	for name, entries := range map[string][]wire.PresetEntry{
-		"unbound": {{Key: "ban-drop-column", Severity: wire.SeverityError}},
-		"bound":   {{Key: "unused-ignore", Severity: wire.SeverityError}},
+		"unbound": {{Key: "ban-drop-column", Target: "migration", Severity: wire.SeverityError}},
+		"bound":   {{Key: "unused-ignore", Target: "migration", Severity: wire.SeverityError}},
 	} {
 		resp, err := Squawk{}.Preset(wire.PresetRequest{Entries: entries})
 		if err != nil || strings.Contains(resp.Files[0].Text, "unused-ignore") {
 			t.Errorf("%s: %v, %+v, want a preset without the name", name, err, resp.Files)
 		}
 	}
-	if _, err := (Squawk{}).Preset(wire.PresetRequest{Entries: []wire.PresetEntry{{Key: "unused-ignore", Off: true}}}); err == nil {
+	if _, err := (Squawk{}).Preset(wire.PresetRequest{Entries: []wire.PresetEntry{{Key: "unused-ignore", Target: "migration", Off: true}}}); err == nil {
 		t.Error("the preset switches unused-ignore off, which no config can")
 	}
 }

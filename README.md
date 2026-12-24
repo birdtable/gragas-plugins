@@ -8,13 +8,13 @@
 
 The plugins that connect [gragas](https://github.com/birdtable/gragas) to each tool: `actionlint`, `agnix`, `ast-grep`, `conftest`, `cspell`, `dependency-cruiser`, `eslint`, `gitleaks`, `go-vet`, `golangci-lint`, `html-validate`, `knip`, `lychee`, `markdownlint`, `oasdiff`, `osv-scanner`, `prettier`, `spectral`, `squawk`, `stylelint`, `syncpack`, `tsc`, `vale` and `zizmor`.
 
-gragas names no tool. A plugin is a WebAssembly module with a `plugin.yaml` manifest. It answers gragas's five operations (`plan`, `entries`, `findings`, `rank` and `preset`) for one tool, and gragas runs it with [wazero](https://wazero.io). The plugins are written with [gragas-plugin-sdk](https://github.com/birdtable/gragas-plugin-sdk); its `declarative` package covers a tool whose rules are a flat list, with no code of your own.
+gragas names no tool. A plugin is a WebAssembly module with a `plugin.json` manifest. It answers gragas's five operations (`plan`, `entries`, `findings`, `rank` and `preset`) for one tool, and gragas runs it with [wazero](https://wazero.io). The plugins are written with [gragas-plugin-sdk](https://github.com/birdtable/gragas-plugin-sdk); its `declarative` package covers a tool whose rules are a flat list, with no code of your own.
 
 ## Layout
 
 A plugin is a Go module at `plugins/<name>/` whose main package builds for `wasip1`. A release of it is a bundle, `plugins/<name>/<version>/`:
 
-    plugin.yaml          the manifest, with the digest of plugin.wasm
+    plugin.json          the manifest, with the digest of plugin.wasm
     plugin.wasm          the module, built for wasip1
     testdata/cases       a request and its response, one folder a case
     testdata/fixtures    the planted and the clean files a run reads
@@ -42,7 +42,7 @@ A case's answer is written by its test's `-update` flag, which no gate passes. T
 
 A bundle's tag is `<name>/v<version>`, annotated, on a commit of `main`, and its message carries the bundle's digest. `RELEASES` lists each release with its tag object, commit and digest, so a tag moved or made again is caught. `gate/release.sh` makes and checks them.
 
-To release on CI, dispatch `.github/workflows/release.yml` on `main`, with the `plugin` to release: the input is required, has no default and takes the folder name of one plugin under `plugins/`. An empty value proves and tags nothing, and a value that is no such folder is refused before any tag is made. The run releases that plugin's version folders whose tag has no `RELEASES` line and is not on origin. `task release-tags` (`gate/release-tags.sh`) runs `gate/release.sh plan` for each first, and makes no tag if one plan is red; it then tags each one, annotated, with the digest line, and appends its `RELEASES` line. birdtable/ci's tag-push.yml pushes the tags together in one atomic push and opens the pull request that lands the `RELEASES` lines. After the push, `task release-verify` (`gate/release-verify.sh`) rebuilds each pushed tag from the tag origin holds with `gate/release.sh tagged`, and `task ledger` holds the ledger, with a token that only reads; a red one turns the run red and cannot undo the push.
+To release on CI, dispatch `.github/workflows/release.yml` on `main`, with the `plugin` to release: the input is required, has no default and takes the folder name of a plugin under `plugins/`, or a list of them with a comma and no space between two (`a,b`). An empty value proves and tags nothing, and a value that names no such folder is refused before any tag is made. The run releases those plugins' version folders whose tag has no `RELEASES` line and is not on origin. `task release-tags` (`gate/release-tags.sh`) runs `gate/release.sh plan` for each first, and makes no tag if one plan is red; it then tags each one, annotated, with the digest line, and appends its `RELEASES` line. birdtable/ci's tag-push.yml pushes the tags together in one atomic push and opens the pull request that lands the `RELEASES` lines. After the push, `task release-verify` (`gate/release-verify.sh`) rebuilds each pushed tag from the tag origin holds with `gate/release.sh tagged`, and `task ledger` holds the ledger, with a token that only reads; a red one turns the run red and cannot undo the push.
 
 ## Contributing and security
 

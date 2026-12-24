@@ -1,7 +1,7 @@
 #!/bin/sh
 # sh gate/plugins.sh <root>: the `plugins` member. <root> holds a plugins/ folder; each plugin is
 # plugins/<name>/, a Go module whose main package builds for wasip1, and each bundle is
-# plugins/<name>/<version>/, holding manifest.json and testdata/ (the layout `gragas plugin test` reads).
+# plugins/<name>/<version>/, holding plugin.json and testdata/ (the layout `gragas plugin test` reads).
 # For each bundle it copies the folder to a temporary one, builds plugin.wasm into the copy with the
 # pinned Go from the module's main package, and runs `gragas plugin test` on the copy with the
 # pinned gragas. A committed plugin.wasm is replaced by that build, so the bytes tested are the ones
@@ -54,6 +54,29 @@ if [ -d "$root/plugins" ]; then
     exit 1
   fi
 fi
+# One form and one version. A manifest.json or a plugin.yaml is an older form, and a second version folder an older
+# version: neither stands beside the newest.
+older=0
+for f in "$root"/plugins/*/*/manifest.json "$root"/plugins/*/*/plugin.yaml; do
+  [ -e "$f" ] || continue
+  # 2026-12-23: ast-grep alone is not loaded until 4.0.0, which removes this.
+  case "${f#"$root"/}" in plugins/ast-grep/3.1.3/manifest.json) echo "plugins: ast-grep is not loaded until 4.0.0 (2026-12-23)"; continue ;; esac
+  echo "plugins: ${f#"$root"/}: a plugin is plugin.json and plugin.wasm: this file is of an older form" >&2; older=1
+done
+for d in "$root"/plugins/*/; do
+  n=0
+  for b in "$d"*/; do
+    [ -d "$b" ] || continue
+    case "$(basename "$b")" in
+      [0-9]*|v[0-9]*) n=$((n+1)) ;;
+      *) if [ -f "$b/plugin.json" ]; then n=$((n+1)); fi ;;
+    esac
+  done
+  if [ "$n" -gt 1 ]; then
+    echo "plugins: plugins/$(basename "$d") holds $n version folders: a plugin holds one, its newest" >&2; older=1
+  fi
+done
+[ "$older" = 0 ] || exit 1
 found=0
 for d in "$root"/plugins/*/; do
   [ -d "$d" ] || continue
@@ -126,7 +149,7 @@ if [ -n "${PLUGINS_SHARD:-}" ]; then
   esac
   [ "$PLUGINS_SHARD" -le "$shards" ] || { echo "plugins: PLUGINS_SHARD is ${PLUGINS_SHARD}, not 1 to $shards or empty" >&2; exit 2; }
   for b in "$root"/plugins/*/*/; do
-    [ -f "$b/manifest.json" ] || continue
+    [ -f "$b/plugin.json" ] || continue
     printf '%s/%s\n' "$(basename "$(dirname "$b")")" "$(basename "$b")"
   done > "$tmp/bundles"
   shard_bundles "$(dirname "$0")/shard-times.txt" "$PLUGINS_SHARD" "$shards" < "$tmp/bundles" > "$tmp/mine" ||
@@ -181,7 +204,7 @@ for d in "$root"/plugins/*/; do
   fi
   n=0
   for b in "$d"*/; do
-    [ -f "$b/manifest.json" ] || continue
+    [ -f "$b/plugin.json" ] || continue
     n=$((n+1))
     v="$(basename "$b")"
     if [ -n "${PLUGINS_SHARD:-}" ] && ! grep -q -x -F -- "$name/$v" "$tmp/mine"; then continue; fi
@@ -252,7 +275,15 @@ for d in "$root"/plugins/*/; do
         fi ;;
     esac
   done
-  if [ "$n" -eq 0 ]; then
+  # 2026-12-23: ast-grep alone is not loaded until 4.0.0, which removes this. Its plugin.wasm is still
+  # held to the digest its manifest states.
+  old="$root/plugins/ast-grep/3.1.3"
+  if [ "$n" -eq 0 ] && [ "$name" = ast-grep ] && [ -f "$old/manifest.json" ]; then
+    echo "plugins: ast-grep is not loaded until 4.0.0 (2026-12-23)"
+    stated=$(jq -r .wasm "$old/manifest.json")
+    held=$(sha256sum "$old/plugin.wasm" | awk '{ print "sha256:" $1 }')
+    [ "$stated" = "$held" ] || { echo "plugins: ast-grep/3.1.3: plugin.wasm is not the bytes its manifest states" >&2; bad=1; }
+  elif [ "$n" -eq 0 ]; then
     # The rule: a plugin folder with no bundle passes only while RELEASES names no release of it on the
     # current contract. A tag <name>/v<contract>.<minor>.<patch> is a release on contract 3 (a plugin's major
     # is the contract it speaks). Once one is recorded, a missing bundle is red.
@@ -261,7 +292,7 @@ for d in "$root"/plugins/*/; do
     grep -q -E -- "^$name/v$CONTRACT\\." "$tmp/released" || rel=$?
     case "$rel" in
       0)
-      echo "plugins: plugins/$name holds no bundle (plugins/$name/<version>/manifest.json), and RELEASES names a release of it on contract $CONTRACT: a released plugin keeps its bundle" >&2; bad=1
+      echo "plugins: plugins/$name holds no bundle (plugins/$name/<version>/plugin.json), and RELEASES names a release of it on contract $CONTRACT: a released plugin keeps its bundle" >&2; bad=1
         ;;
       1)
       echo "plugins: plugins/$name: no bundle yet, and RELEASES names no release of it on contract $CONTRACT"
