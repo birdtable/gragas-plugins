@@ -490,6 +490,12 @@ func start(root, gragas, plugin string, line bool) (o outcome, _ error) {
 		if err := placeInBook(book, built, manifest); err != nil {
 			return o, err
 		}
+		// gragas keys a proof by the packages of the install line, so the book holds them for a fetched tool too.
+		if args := ownInstall(manifest); args != nil {
+			if _, err := run(book, nil, "npm", args...); err != nil {
+				return o, err
+			}
+		}
 		if line {
 			script = built
 		}
