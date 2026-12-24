@@ -28,8 +28,6 @@ printf '%s\n' "$plan" | sed -n 's/^none \(.*\)/load: \1 is touched, and this job
 # between them, so that each ends within an extra check's ten minutes.
 names=
 for name in $(printf '%s\n' "$plan" | sed -n 's/^load //p'); do
-  # 2026-12-23: ast-grep alone is not loaded until 4.0.0, which removes this.
-  if [ "$name" = ast-grep ]; then echo "load: ast-grep is not loaded until 4.0.0 (2026-12-23)"; continue; fi
   case " $* " in *" $name "*) names="$names$name " ;; esac
 done
 if [ -z "$names" ]; then
@@ -87,22 +85,15 @@ for name in $names; do
   mkdir -p "plugins/$name"
   cp -R "$w/added/plugins/$name/." "plugins/$name/"
 done
-# The book's own ast-grep bundle is 4.0.0, which GRAGAS_PIN does not read in full (2026-12-24, out with the
-# ast-grep 4.0.0 of this repository).
-rm -rf plugins/ast-grep
 jq --slurpfile added "$w/added/plugins/lock.json" \
   '($added[0].plugins | map(.name)) as $new
-   | .plugins = ((.plugins | map(select(.name as $n | $n != "ast-grep" and ($new | index($n) | not)))) + $added[0].plugins | sort_by(.name))' \
+   | .plugins = ((.plugins | map(select(.name as $n | $new | index($n) | not))) + $added[0].plugins | sort_by(.name))' \
   plugins/lock.json >"$w/lock.json"
 cp "$w/lock.json" plugins/lock.json
-# Two changes to this run's copy of the book alone. It keeps no generated preset, so gragas would write none:
-# the tools below load what gragas writes, so the copy keeps them. And with no plugin for it, the book's
-# ast-grep rules need its preset named hand-written in its tools table (2026-12-24, out with the ast-grep
-# 4.0.0 of this repository).
+# One change to this run's copy of the book alone. It keeps no generated preset, so gragas would write none:
+# the tools below load what gragas writes, so the copy keeps them.
 jq '.presets_in_tree = true' rulebook/rulebook.json >"$w/identity.json"
 cp "$w/identity.json" rulebook/rulebook.json
-jq -c 'if .tool_id == "ast-grep" then .hand_written_presets = true else . end' rulebook/tools.jsonl >"$w/tools.jsonl"
-cp "$w/tools.jsonl" rulebook/tools.jsonl
 
 echo "================ approved for this run, by name, version and digest"
 jq -r '.plugins[] | "\(.name) \(.version) \(.digest)"' plugins/lock.json >"$w/approve.txt"
