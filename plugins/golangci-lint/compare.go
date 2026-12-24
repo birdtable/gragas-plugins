@@ -190,7 +190,11 @@ func linterOf(path []string) string {
 func (c comparison) item(n *yaml.Node, path []string) {
 	at := strings.Join(path, ".")
 	linter := linterOf(path)
-	if c.twice(n, linter, at+"\x00"+text(n)) {
+	named := linter
+	if at == "linters.enable" || at == "linters.disable" {
+		named = linterName(n.Value)
+	}
+	if c.twice(n, named, at+"\x00"+text(n)) {
 		return
 	}
 	switch at {
