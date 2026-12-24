@@ -20,6 +20,9 @@ import (
 type lists struct {
 	lost    []string
 	changed bool
+	// own is the join of build: a row the project writes over one of the rulebook's takes its place, and compare
+	// answers what it weakens.
+	own bool
 }
 
 // joinLists writes into merged the lists of preset and theirs, the project's file, and answers what is refused.
@@ -118,7 +121,7 @@ func (l *lists) list(preset, theirs, merged *yaml.Node, at []string) {
 	path := strings.Join(at, ".")
 	var key func(*yaml.Node) string
 	switch {
-	case path == "linters.enable":
+	case path == "linters.enable", l.own && path == "linters.disable":
 		key = text
 	case len(at) == 6 && strings.Join(at[:4], ".") == "linters.settings.depguard.rules" && at[5] == "deny":
 		key = members("pkg")
@@ -142,6 +145,8 @@ func (l *lists) list(preset, theirs, merged *yaml.Node, at []string) {
 		switch {
 		case i < 0:
 			joined = append(joined, t)
+		case text(joined[i]) != text(t) && l.own:
+			joined[i] = t
 		case text(joined[i]) != text(t):
 			l.lost = append(l.lost, fmt.Sprintf("%s holds %s, and the project's file writes it as %s", path, text(joined[i]), text(t)))
 		}
