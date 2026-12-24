@@ -222,6 +222,11 @@
         "severity": "error"
       },
       {
+        "key": "default-set",
+        "on": true,
+        "severity": "error"
+      },
+      {
         "key": "defined-networking-api-token",
         "on": true,
         "severity": "error"

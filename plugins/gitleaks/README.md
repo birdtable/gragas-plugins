@@ -21,7 +21,8 @@ folder, and must name the other TOML file of the config set. That file is held t
 another. An absolute path and one that leaves the folder are refused.
 
 Entries are keyed by gitleaks's rule id: the default rules of the release less those in `disabledRules`, and the
-config's own `[[rules]]`. The list of default ids, `default-rules.txt`, is written by `TestDefaultRules -update` from
+config's own `[[rules]]`, and one, `default-set`, for the whole set: on where `disabledRules` names nothing. The preset
+writes nothing for it and refuses it as off. The list of default ids, `default-rules.txt`, is written by `TestDefaultRules -update` from
 the `config/gitleaks.toml` that gitleaks 8.30.1 compiles in, and the test reds when the file's digest or its rules
 change; so the bundle takes 8.30.1 alone, since a patch release may add a default rule.
 

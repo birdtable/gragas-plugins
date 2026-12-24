@@ -370,7 +370,7 @@ func TestEntriesOfTheDefaults(t *testing.T) {
 					t.Errorf("%s: on %v with severity %q", e.Key, e.On, e.Severity)
 				}
 			}
-			want := map[string]bool{}
+			want := map[string]bool{defaultSetKey: cfg == nil}
 			for _, id := range defaults {
 				want[id] = true
 			}

@@ -15,6 +15,11 @@ const defaultsDigest = "e163e53b9e7e8a8511e77271e2b323ed057759542a6d988258afe3a1
 //go:embed default-rules.txt
 var defaultsText string
 
+// defaultSetKey is the one entry for the whole default set: on where the config read takes gitleaks's default rules and
+// switches none out. readConfig refuses a config without useDefault, and readRule one that writes a default id anew, so
+// disabledRules is what is left to look at. No rule of a project's takes the name.
+const defaultSetKey = "default-set"
+
 // defaultRules is the ids of gitleaks's default rules: what a config with useDefault, or no config, gives the tool.
 func defaultRules() []string {
 	var out []string

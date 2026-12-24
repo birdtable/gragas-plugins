@@ -280,6 +280,9 @@ func readRule(v any, at string, i int) (rule, error) {
 	if slices.Contains(defaultRules(), id) {
 		return rule{}, plugin.Refusedf(at, "rule %s has the id of a default rule, which gitleaks would merge it into and change what that rule reports: give it an id of its own", id)
 	}
+	if id == defaultSetKey {
+		return rule{}, plugin.Refusedf(at, "rule %s has the name of the entry for the default set: give it an id of its own", id)
+	}
 	r := rule{id: id}
 	if v, set := fields["skipreport"]; set {
 		b, ok := v.(bool)

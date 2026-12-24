@@ -48,8 +48,8 @@ func TestRelativeExtendPathResolvesInside(t *testing.T) {
 	for _, e := range resp.Entries {
 		on[e.Key] = e.On
 	}
-	if _, helper := on["helper"]; helper || len(on) != len(defaultRules())+2 || !on["planted"] || !on["mine"] {
-		t.Errorf("%d entries, want the defaults, planted and mine", len(on))
+	if _, helper := on["helper"]; helper || len(on) != len(defaultRules())+3 || !on["planted"] || !on["mine"] {
+		t.Errorf("%d entries, want the defaults, planted, mine and the set", len(on))
 	}
 	// With no such file in the config set the path is refused, naming it.
 	if _, err := planOf(t, conf(".gitleaks.toml", extendsBase)); err == nil || !strings.Contains(err.Error(), "base.toml") {

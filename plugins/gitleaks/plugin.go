@@ -135,6 +135,7 @@ func (Gitleaks) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	for _, r := range s.rules {
 		on[r.id] = !r.skip
 	}
+	on[defaultSetKey] = len(s.disabled) == 0
 	out := make([]wire.Entry, 0, len(on))
 	for id, isOn := range on {
 		e := wire.Entry{Key: id, On: isOn}
@@ -311,6 +312,9 @@ func (Gitleaks) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	for i, e := range req.Entries {
 		if e.Target != "source" {
 			return wire.PresetResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/target", i), "gitleaks checks source alone, and %s is an entry of the %s target", e.Key, e.Target)
+		}
+		if e.Key == defaultSetKey && e.Off {
+			return wire.PresetResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d", i), "%s is no rule of gitleaks, so there is nothing to switch off: switch off a rule by its own id", e.Key)
 		}
 		if given(e.Options) {
 			return wire.PresetResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/options", i), "gitleaks has no options for a rule, and the plugin writes none of %s", e.Key)
