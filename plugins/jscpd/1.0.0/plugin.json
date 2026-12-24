@@ -1,0 +1,57 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "jscpd",
+  "version": "1.0.0",
+  "tool": "jscpd",
+  "tool_versions": ">=5.4.4 <5.5.0",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "plan",
+    "findings",
+    "preset"
+  ],
+  "delivery": "place",
+  "extends": false,
+  "warning": false,
+  "config_loads_code": false,
+  "code_configs": [],
+  "wiring": {
+    "install": [
+      "npm",
+      "install",
+      "--save-dev",
+      "--save-exact",
+      "jscpd@5.4.4"
+    ]
+  },
+  "resolve_from": "node_modules",
+  "locate": {
+    "manifest": "package.json",
+    "name": "/name",
+    "version": "/version"
+  },
+  "programs": [
+    {
+      "id": "jscpd",
+      "versions": ">=5.4.4 <5.5.0",
+      "version_argv": [
+        "--version"
+      ],
+      "manifest": "node_modules/jscpd/package.json",
+      "script_at": "/bin/jscpd",
+      "interpreter": "node"
+    }
+  ],
+  "preset": {
+    "path": ".jscpd.json",
+    "inputs": [],
+    "mark": false
+  },
+  "place": [
+    ".jscpd.json"
+  ]
+}

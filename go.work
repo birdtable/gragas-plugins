@@ -18,6 +18,7 @@ use (
 	./plugins/go-vet
 	./plugins/golangci-lint
 	./plugins/html-validate
+	./plugins/jscpd
 	./plugins/knip
 	./plugins/lychee
 	./plugins/markdownlint
