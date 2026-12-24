@@ -14,7 +14,7 @@
   "config_loads_code": false,
   "code_configs": [],
   "wiring": {
-    "run_line": "zizmor --offline ."
+    "run_line": "zizmor --offline --config .gragas/presets/zizmor/zizmor.yml ."
   },
   "preset": {
     "path": "zizmor.yml",
