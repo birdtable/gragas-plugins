@@ -34,6 +34,16 @@ func TestNoListIsTheStrictForm(t *testing.T) {
 	}
 }
 
+func TestPresetDisablesTheAuditOfAnEntryThatIsOff(t *testing.T) {
+	res, err := Zizmor{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{{Key: "template-injection", Off: true}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"rules":{"template-injection":{"disable":true}}}` + "\n"; res.Files[0].Text != want {
+		t.Errorf("the preset is %s, not %s", res.Files[0].Text, want)
+	}
+}
+
 func TestPresetRefusesEveryListThatIsNotOfExactPaths(t *testing.T) {
 	for line, why := range map[string]string{
 		`"o"`: "owner alone", `"o/r"`: "repository alone", `"o/r/*"`: "wildcard", `"*"`: "wildcard", `""`: "empty",

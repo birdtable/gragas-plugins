@@ -41,6 +41,22 @@ func cases() []kase {
 	fd := func(have wire.Result) wire.FindingsRequest {
 		return wire.FindingsRequest{Gathered: gathered(cfg, have), Fixtures: []string{workflow}}
 	}
+	entry := func(key, options string) wire.PresetEntry {
+		return wire.PresetEntry{Key: key, Target: "source", Severity: wire.SeverityError, Options: wire.Value(options), Rules: []string{"zizmor." + key}}
+	}
+	off := entry("template-injection", "")
+	off.Severity, off.Off = "", true
+	pr := func(e wire.PresetEntry) wire.PresetRequest {
+		return wire.PresetRequest{ToolVersion: "1.32.0", Inputs: []wire.File{}, Entries: []wire.PresetEntry{e}}
+	}
+	sent := func(path, text string) []wire.File {
+		return []wire.File{{Path: path, Data: wire.Bytes{Data: []byte(text)}}}
+	}
+	loosens := wire.MergeRequest{
+		ToolVersion: "1.32.0",
+		Preset:      sent(placedName, `{"rules":{"template-injection":{},"unpinned-uses":{"config":{"policies":{"*":"hash-pin"}}}}}`+"\n"),
+		Project:     sent(mergedFrom, "rules:\n  template-injection:\n    disable: true\n"),
+	}
 	return []kase{
 		{"1-plan", "plan", pl(wire.ForConfig, gathered(cfg))},
 		{"2-plan", "plan", pl(wire.ForRun, gathered(nil), workflow)},
@@ -52,6 +68,10 @@ func cases() []kase {
 		{"25-findings", "findings", fd(ran(0, "[]")[0])},
 		{"26-findings", "findings", fd(ran(13, row)[0])},
 		{"27-findings", "findings", fd(ran(1, "")[0])},
+		{"31-preset", "preset", pr(entry(unpinned, `{"any-ref":["o/r/setup"]}`))},
+		{"32-preset", "preset", pr(entry(unpinned, `{"any-ref":["o/r"]}`))},
+		{"33-merge", "merge", loosens},
+		{"34-preset", "preset", pr(off)},
 	}
 }
 

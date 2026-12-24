@@ -1,0 +1,24 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "merge",
+  "body": {
+    "tool_version": "1.32.0",
+    "preset": [
+      {
+        "path": "zizmor.yml",
+        "data": {
+          "text": "{\"rules\":{\"template-injection\":{},\"unpinned-uses\":{\"config\":{\"policies\":{\"*\":\"hash-pin\"}}}}}\n"
+        }
+      }
+    ],
+    "project": [
+      {
+        "path": "project.yml",
+        "data": {
+          "text": "rules:\n  template-injection:\n    disable: true\n"
+        }
+      }
+    ]
+  }
+}

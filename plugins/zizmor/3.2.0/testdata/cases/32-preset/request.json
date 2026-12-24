@@ -1,0 +1,25 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "preset",
+  "body": {
+    "tool_version": "1.32.0",
+    "inputs": [],
+    "entries": [
+      {
+        "key": "unpinned-uses",
+        "target": "source",
+        "severity": "error",
+        "options": {
+          "any-ref": [
+            "o/r"
+          ]
+        },
+        "trial": false,
+        "rules": [
+          "zizmor.unpinned-uses"
+        ]
+      }
+    ]
+  }
+}

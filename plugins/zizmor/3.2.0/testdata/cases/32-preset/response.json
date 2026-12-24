@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "\"o/r\" is a repository alone: a path is owner/repository/path to one workflow or action",
+    "path": "/entries/0/options/any-ref/0"
+  }
+}

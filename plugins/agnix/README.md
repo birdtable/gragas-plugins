@@ -40,4 +40,4 @@ From the root of the repository:
 task wasm -- plugins/agnix "$PWD/plugins/agnix/4.0.1/plugin.wasm"
 ```
 
-Then write the file's SHA-256 into `4.0.0/plugin.json`.
+Then write the file's SHA-256 into `4.0.1/plugin.json`.

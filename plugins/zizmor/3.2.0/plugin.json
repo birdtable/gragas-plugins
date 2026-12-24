@@ -1,6 +1,6 @@
 {
   "contract": 3,
-  "needs": [],
+  "needs": ["off-entries"],
   "kind": "tool",
   "name": "zizmor",
   "version": "3.2.0",
