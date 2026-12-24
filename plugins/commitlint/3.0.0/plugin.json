@@ -1,0 +1,57 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "commitlint",
+  "version": "3.0.0",
+  "tool": "commitlint",
+  "tool_versions": ">=21.3.0 <21.4.0",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "plan",
+    "entries",
+    "preset"
+  ],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": false,
+  "code_configs": [],
+  "wiring": {
+    "install": [
+      "npm",
+      "install",
+      "--save-dev",
+      "--save-exact",
+      "@commitlint/cli@21.3.0"
+    ]
+  },
+  "resolve_from": "node_modules",
+  "locate": {
+    "manifest": "package.json",
+    "name": "/name",
+    "version": "/version"
+  },
+  "programs": [
+    {
+      "id": "commitlint",
+      "versions": ">=21.3.0 <21.4.0",
+      "version_argv": [
+        "--version"
+      ],
+      "manifest": "node_modules/@commitlint/cli/package.json",
+      "script_at": "/bin/commitlint",
+      "interpreter": "node"
+    }
+  ],
+  "preset": {
+    "path": ".commitlintrc.json",
+    "inputs": [],
+    "mark": false
+  },
+  "place": [
+    ".commitlintrc.json"
+  ]
+}

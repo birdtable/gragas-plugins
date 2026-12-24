@@ -10,6 +10,7 @@ use (
 	./plugins/agnix
 	./plugins/ast-grep
 	./plugins/claude-code
+	./plugins/commitlint
 	./plugins/conftest
 	./plugins/cspell
 	./plugins/dependency-cruiser
