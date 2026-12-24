@@ -97,10 +97,12 @@ jq --slurpfile added "$w/added/plugins/lock.json" \
 cp "$w/lock.json" plugins/lock.json
 # Two changes to this run's copy of the book alone. It keeps no generated preset, so gragas would write none:
 # the tools below load what gragas writes, so the copy keeps them. And with no plugin for it, the book's
-# ast-grep rules need its preset named hand-written (2026-12-24, out with the ast-grep 4.0.0 of this repository).
-jq '.presets_in_tree = true | .hand_written_presets = ((.hand_written_presets // []) + ["ast-grep"] | unique)' \
-  rulebook/rulebook.json >"$w/identity.json"
+# ast-grep rules need its preset named hand-written in its tools table (2026-12-24, out with the ast-grep
+# 4.0.0 of this repository).
+jq '.presets_in_tree = true' rulebook/rulebook.json >"$w/identity.json"
 cp "$w/identity.json" rulebook/rulebook.json
+jq -c 'if .tool_id == "ast-grep" then .hand_written_presets = true else . end' rulebook/tools.jsonl >"$w/tools.jsonl"
+cp "$w/tools.jsonl" rulebook/tools.jsonl
 
 echo "================ approved for this run, by name, version and digest"
 jq -r '.plugins[] | "\(.name) \(.version) \(.digest)"' plugins/lock.json >"$w/approve.txt"
