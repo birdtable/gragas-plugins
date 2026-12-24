@@ -66,9 +66,12 @@ func TestProjectDecisions(t *testing.T) {
 
 	own := "linters:\n  settings:\n    lll:\n      line-length: 160\n"
 	stricterOwn := "linters:\n  settings:\n    lll:\n      line-length: 100\n"
-	for _, c := range []struct{ own, verdict, looser string }{
-		{own, verdictWeaker, "theirs"},
-		{stricterOwn, verdictStricter, "ours"},
+	for _, c := range []struct {
+		own, verdict string
+		looser       bool
+	}{
+		{own, verdictWeaker, true},
+		{stricterOwn, verdictStricter, false},
 	} {
 		file := wire.File{Path: "project.yml", Data: wire.Bytes{Data: []byte(c.own)}}
 		req.Own = []wire.File{file}
@@ -86,13 +89,43 @@ func TestProjectDecisions(t *testing.T) {
 		}
 		var said []string
 		for _, l := range got.Lines {
-			said = append(said, l.Rule+" "+l.Verdict+" "+l.Looser+" "+strconv.Itoa(l.Line))
+			said = append(said, l.Rule+" "+l.Verdict+" "+strconv.FormatBool(l.Looser != nil && *l.Looser)+" "+strconv.Itoa(l.Line))
 		}
-		if want := "lines " + c.verdict + " " + c.looser + " 4"; !slices.Equal(said, []string{want}) {
+		// The own file does not enable lll, so the rule of it is missing from it; errcheck and unused run by themselves.
+		if len(got.Missing) != 1 || got.Missing[0].Rule != "lines" {
+			t.Errorf("missing = %+v, want lines alone", got.Missing)
+		}
+		if want := "lines " + c.verdict + " " + strconv.FormatBool(c.looser) + " 4"; !slices.Equal(said, []string{want}) {
 			t.Errorf("compare = %q, want %q; unread %+v", said, want, got.Unread)
 		}
 		if !strings.Contains(after.Files[0].Text, "line-length") {
 			t.Errorf("the built file lost the setting:\n%s", after.Files[0].Text)
+		}
+	}
+
+	// The same thing said twice: the first keeps its verdict and only the second is twice. Two values of one setting
+	// keep their own, so a weaker one never stands behind a twice.
+	for _, c := range []struct {
+		own  string
+		want []string
+	}{
+		{"linters:\n  enable: [errcheck, errcheck]\n", []string{"errors covered", "resources covered", "errors twice", "resources twice"}},
+		{"linters:\n  settings:\n    lll:\n      line-length: 160\n      Line-Length: 100\n", []string{"lines weaker", "lines stricter"}},
+	} {
+		got, err := p.compare(compareRequest{
+			Packages: packages,
+			Built:    []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(text)}}},
+			Own:      []wire.File{{Path: "project.yml", Data: wire.Bytes{Data: []byte(c.own)}}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var said []string
+		for _, l := range got.Lines {
+			said = append(said, l.Rule+" "+l.Verdict)
+		}
+		if !slices.Equal(said, c.want) {
+			t.Errorf("compare = %q, want %q; unread %+v", said, c.want, got.Unread)
 		}
 	}
 }

@@ -61,26 +61,40 @@ type buildResponse struct {
 }
 
 type compareRequest struct {
-	Packages []packageEntries `json:"packages"`
-	Built    []wire.File      `json:"built"`
-	Own      []wire.File      `json:"own"`
+	ToolVersion string           `json:"tool_version"`
+	Packages    []packageEntries `json:"packages"`
+	Built       []wire.File      `json:"built"`
+	Own         []wire.File      `json:"own"`
 }
 
+// comparedLine is one line of an own file. Looser is true where the project's value is the looser of the two, false
+// where ours is, and left out where they are equal or neither is known to be.
 type comparedLine struct {
 	File    string   `json:"file"`
 	Line    int      `json:"line"`
 	EndLine int      `json:"end_line"`
-	Rule    string   `json:"rule,omitempty"`
+	Rule    string   `json:"rule"`
 	Folders []string `json:"folders"`
 	Verdict string   `json:"verdict"`
-	Ours    string   `json:"ours,omitempty"`
-	Theirs  string   `json:"theirs"`
-	Looser  string   `json:"looser,omitempty"`
+	Ours    any      `json:"ours,omitempty"`
+	Theirs  any      `json:"theirs,omitempty"`
+	Looser  *bool    `json:"looser,omitempty"`
+}
+
+type missingRule struct {
+	Rule    string   `json:"rule"`
+	Folders []string `json:"folders"`
+}
+
+type unreadFile struct {
+	File string `json:"file"`
+	Why  string `json:"why"`
 }
 
 type compareResponse struct {
-	Lines  []comparedLine `json:"lines"`
-	Unread []comparedLine `json:"unread"`
+	Lines   []comparedLine `json:"lines"`
+	Missing []missingRule  `json:"missing"`
+	Unread  []unreadFile   `json:"unread"`
 }
 
 const (

@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -21,12 +20,12 @@ type comparison struct {
 	file  string
 	on    []string
 	rules map[string][]string
-	seen  map[string]int
+	seen  map[string]bool
 	resp  *compareResponse
 }
 
 func (p *plug) compare(r compareRequest) (compareResponse, error) {
-	resp := compareResponse{Lines: []comparedLine{}, Unread: []comparedLine{}}
+	resp := compareResponse{Lines: []comparedLine{}, Missing: []missingRule{}, Unread: []unreadFile{}}
 	at := slices.IndexFunc(r.Built, func(f wire.File) bool { return f.Path == mergeFile })
 	if at < 0 {
 		return resp, plugin.Refusedf("/built", "the built files hold no %s", mergeFile)
@@ -45,40 +44,93 @@ func (p *plug) compare(r compareRequest) (compareResponse, error) {
 			rules[e.Key] = append(rules[e.Key], e.Rules...)
 		}
 	}
-	seen := map[string]int{}
+	seen := map[string]bool{}
 	for _, f := range r.Own {
 		theirs, err := document(f.Data.Raw())
 		if err != nil {
-			resp.Unread = append(resp.Unread, comparedLine{File: f.Path, Line: 1, EndLine: 1, Folders: []string{}, Theirs: err.Error()})
+			resp.Unread = append(resp.Unread, unreadFile{File: f.Path, Why: err.Error()})
 			continue
 		}
 		c := comparison{ours: ours, file: f.Path, on: rulebookLinters(ours, folded), rules: rules, seen: seen, resp: &resp}
 		c.walk(theirs, nil)
+		resp.Missing = append(resp.Missing, missingFrom(theirs, r.Packages, c.on)...)
 	}
 	return resp, nil
 }
 
 // line answers one line of the own file: a finding for each rule of linter, and one with no rule where it names none.
 func (c comparison) line(n *yaml.Node, linter, verdict, ours, theirs, looser string) {
-	out := comparedLine{File: c.file, Line: n.Line, EndLine: lastLine(n), Folders: []string{}, Verdict: verdict, Ours: ours, Theirs: theirs, Looser: looser}
-	add := func(to *[]comparedLine) {
-		rules := slices.Clone(c.rules[linter])
-		slices.Sort(rules)
-		if len(rules) == 0 {
-			*to = append(*to, out)
-			return
-		}
-		for _, r := range slices.Compact(rules) {
-			one := out
-			one.Rule = r
-			*to = append(*to, one)
-		}
-	}
+	// A line with no verdict is one that cannot be judged, and it is never counted as held.
 	if verdict == "" {
-		add(&c.resp.Unread)
+		c.resp.Unread = append(c.resp.Unread, unreadFile{File: c.file, Why: fmt.Sprintf("line %d: whether %s is looser than the rulebook's is not known", n.Line, theirs)})
 		return
 	}
-	add(&c.resp.Lines)
+	out := comparedLine{File: c.file, Line: n.Line, EndLine: lastLine(n), Folders: []string{}, Verdict: verdict, Theirs: theirs}
+	if ours != "" {
+		out.Ours = ours
+	}
+	if looser != "" {
+		its := looser == "theirs"
+		out.Looser = &its
+	}
+	rules := slices.Clone(c.rules[linter])
+	slices.Sort(rules)
+	if len(rules) == 0 {
+		c.resp.Lines = append(c.resp.Lines, out)
+		return
+	}
+	for _, r := range slices.Compact(rules) {
+		one := out
+		one.Rule = r
+		c.resp.Lines = append(c.resp.Lines, one)
+	}
+}
+
+// missingFrom are the rules whose linter the own file does not run: one it disables, or one it does not enable and
+// that golangci-lint does not run by itself.
+func missingFrom(theirs *yaml.Node, packages []packageEntries, on []string) []missingRule {
+	names := func(path ...string) []string {
+		var out []string
+		if n := valueAt(theirs, path); n != nil {
+			for _, item := range n.Content {
+				out = append(out, linterName(item.Value))
+			}
+		}
+		return out
+	}
+	enabled, disabled := names("linters", "enable"), names("linters", "disable")
+	byDefault := valueAt(theirs, []string{"linters", "default"})
+	runs := func(key string) bool {
+		name := linterName(key)
+		switch {
+		case slices.Contains(disabled, name):
+			return false
+		case slices.Contains(enabled, name):
+			return true
+		case byDefault != nil && strings.EqualFold(byDefault.Value, "all"):
+			return true
+		case byDefault != nil && !strings.EqualFold(byDefault.Value, "standard"):
+			return false
+		}
+		return slices.Contains(standardLinters(), name)
+	}
+	var out []missingRule
+	for _, pkg := range packages {
+		for _, e := range pkg.Entries {
+			if runs(e.Key) || !slices.ContainsFunc(on, func(l string) bool { return strings.EqualFold(l, e.Key) }) {
+				continue
+			}
+			for _, rule := range e.Rules {
+				i := slices.IndexFunc(out, func(m missingRule) bool { return m.Rule == rule })
+				if i < 0 {
+					out = append(out, missingRule{Rule: rule, Folders: []string{pkg.Folder}})
+				} else if !slices.Contains(out[i].Folders, pkg.Folder) {
+					out[i].Folders = append(out[i].Folders, pkg.Folder)
+				}
+			}
+		}
+	}
+	return out
 }
 
 func lastLine(n *yaml.Node) int {
@@ -118,11 +170,11 @@ func (c comparison) walk(n *yaml.Node, at []string) {
 
 // twice is whether the own files have said this already.
 func (c comparison) twice(n *yaml.Node, linter, said string) bool {
-	if first, ok := c.seen[said]; ok {
-		c.line(n, linter, verdictTwice, "first at line "+strconv.Itoa(first), text(n), "")
+	if c.seen[said] {
+		c.line(n, linter, verdictTwice, "", text(n), "")
 		return true
 	}
-	c.seen[said] = n.Line
+	c.seen[said] = true
 	return false
 }
 
@@ -214,7 +266,7 @@ func (c comparison) row(n *yaml.Node, at string) {
 func (c comparison) value(key, n *yaml.Node, path []string) {
 	at := strings.Join(path, ".")
 	linter := linterOf(path)
-	if c.twice(key, linter, at) {
+	if c.twice(key, linter, at+"\x00"+text(n)) {
 		return
 	}
 	now := text(n)
