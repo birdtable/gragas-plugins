@@ -425,6 +425,9 @@ func withOwn(base []byte, own []wire.File) ([]byte, error) {
 		}
 		l := lists{own: true}
 		l.walk(preset, theirs, merged, nil)
+		// golangci-lint takes no linter that is in both lists, and the project's word is the one that stays.
+		drop(merged, theirs, "enable", "disable")
+		drop(merged, theirs, "disable", "enable")
 		folded, err := fold(merged)
 		if err != nil {
 			return nil, plugin.Refusedf(at, "%v", err)
@@ -441,6 +444,23 @@ func withOwn(base []byte, own []wire.File) ([]byte, error) {
 		base = b.Bytes()
 	}
 	return base, nil
+}
+
+// drop takes out of merged's linters.<from> each linter that theirs names in linters.<named>.
+func drop(merged, theirs *yaml.Node, named, from string) {
+	list := func(root *yaml.Node, key string) *yaml.Node {
+		if linters := child(root, "linters"); linters != nil {
+			return child(linters, key)
+		}
+		return nil
+	}
+	said, at := list(theirs, named), list(merged, from)
+	if said == nil || at == nil {
+		return
+	}
+	at.Content = slices.DeleteFunc(at.Content, func(n *yaml.Node) bool {
+		return slices.ContainsFunc(said.Content, func(t *yaml.Node) bool { return linterName(t.Value) == linterName(n.Value) })
+	})
 }
 
 // shownText is the second file: the decisions that are not in the built one, as data. False is none.

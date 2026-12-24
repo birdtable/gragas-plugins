@@ -53,6 +53,17 @@ func TestProjectDecisions(t *testing.T) {
 		t.Errorf("not_done = %+v, want errors alone", built.NotDone)
 	}
 
+	// The project's own word on a linter stays, and the file never names it in both lists.
+	req.Own = []wire.File{{Path: "project.yml", Data: wire.Bytes{Data: []byte("linters:\n  disable: [lll]\n  enable: [unused]\n")}}}
+	flipped, err := p.build(req)
+	if err != nil {
+		t.Fatalf("build with the project's own lists: %v", err)
+	}
+	both := strings.ReplaceAll(flipped.Files[0].Text, " ", "")
+	if !strings.Contains(both, `"disable":["lll"]`) || !strings.Contains(both, `"enable":["errcheck","unused"]`) {
+		t.Errorf("the lists are not the project's:\n%s", flipped.Files[0].Text)
+	}
+
 	own := "linters:\n  settings:\n    lll:\n      line-length: 160\n"
 	stricterOwn := "linters:\n  settings:\n    lll:\n      line-length: 100\n"
 	for _, c := range []struct{ own, verdict, looser string }{
