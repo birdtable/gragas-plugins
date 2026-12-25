@@ -8,8 +8,6 @@ import (
 	"reflect"
 	"slices"
 	"testing"
-
-	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
 // TestTheAnswerHoldsTheBooksSettings: with every linter bound that the settings.yml of case 23-build configures, each of its
