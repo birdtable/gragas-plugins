@@ -4,6 +4,8 @@
 
 Since 4.0.0.
 
+- The manifest is of plugin contract 4 and provides `compare`. `tsconfig.json` takes in the built one, so there is no
+  `build.own`.
 - A config read ends for a project whose `tsconfig.json` names its sources by `include`, where it stopped with
   `TS18003: No inputs were found`. The read prints a config of the plugin's own that extends the project's and names one
   empty file.
