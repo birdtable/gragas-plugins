@@ -1,6 +1,7 @@
 package main
 
 import (
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -80,9 +81,10 @@ func TestProjectDecisions(t *testing.T) {
 		if err != nil {
 			t.Fatalf("build with the project's own value: %v", err)
 		}
+		// The built file as gragas has it, with the project's line in it.
 		got, err := p.compare(compareRequest{
 			Packages: packages,
-			Built:    []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(text)}}},
+			Built:    []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(after.Files[0].Text)}}},
 			Own:      []wire.File{file},
 		})
 		if err != nil {
@@ -92,9 +94,9 @@ func TestProjectDecisions(t *testing.T) {
 		for _, l := range got.Lines {
 			said = append(said, l.Rule+" "+l.Verdict+" "+strconv.FormatBool(l.Looser != nil && *l.Looser)+" "+strconv.Itoa(l.Line))
 		}
-		// The own file does not enable lll, so the rule of it is missing from it; errcheck and unused run by themselves.
-		if len(got.Missing) != 1 || got.Missing[0].Rule != "lines" {
-			t.Errorf("missing = %+v, want lines alone", got.Missing)
+		// The built file runs every linter with the entry's value or the project's.
+		if len(got.Missing) != 0 {
+			t.Errorf("missing = %+v, want none", got.Missing)
 		}
 		if want := "lines " + c.verdict + " " + strconv.FormatBool(c.looser) + " 4"; !slices.Equal(said, []string{want}) {
 			t.Errorf("compare = %q, want %q; unread %+v", said, want, got.Unread)
@@ -130,5 +132,118 @@ func TestProjectDecisions(t *testing.T) {
 		if !slices.Equal(said, c.want) {
 			t.Errorf("compare = %q, want %q; unread %+v", said, c.want, got.Unread)
 		}
+	}
+
+	compared := func(of []packageEntries, built, own string) (said []string, got compareResponse) {
+		t.Helper()
+		got, err := p.compare(compareRequest{
+			Packages: of,
+			Built:    []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(built)}}},
+			Own:      []wire.File{{Path: "project.yml", Data: wire.Bytes{Data: []byte(own)}}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, l := range got.Lines {
+			said = append(said, l.Rule+" "+l.Verdict)
+		}
+		return said, got
+	}
+	// A setting the built file lacks, or holds at a value that is neither side's, is missing.
+	for _, built := range []string{
+		`{"linters":{"enable":["errcheck","lll","unused"]}}`,
+		`{"linters":{"enable":["errcheck","lll","unused"],"settings":{"lll":{"line-length":999}}}}`,
+		`{"linters":{"enable":["errcheck","unused"],"settings":{"lll":{"line-length":120}}}}`,
+	} {
+		if _, got := compared(packages, built, "linters:\n  settings:\n    lll:\n      line-length: 160\n"); len(got.Missing) != 1 || got.Missing[0].Rule != "lines" {
+			t.Errorf("%s: missing = %+v, want lines alone", built, got.Missing)
+		}
+	}
+	for _, c := range []struct {
+		own    string
+		want   []string
+		unread int
+	}{
+		{"linters:\n  disable: [lll]\n", []string{"lines weaker"}, 0},
+		{"linters:\n  settings:\n    errcheck:\n      exclude-functions: [os.Remove]\n", nil, 1},
+		{"issues:\n  max-same-issues: 3\n", []string{" weaker"}, 0},
+		{"linters:\n  exclusions:\n    generated: lax\n", []string{" weaker"}, 0},
+		{"severity:\n  rules:\n    - linters: [lll]\n      severity: error\n", []string{"lines covered"}, 0},
+	} {
+		said, got := compared(packages, text, c.own)
+		if !slices.Equal(said, c.want) || len(got.Unread) != c.unread {
+			t.Errorf("%q: compare = %q with %d unread, want %q with %d: %+v", c.own, said, len(got.Unread), c.want, c.unread, got.Unread)
+		}
+	}
+	// The same weaker line in a second module's file is in force there too.
+	twice, err := p.compare(compareRequest{Packages: packages,
+		Built: []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(text)}}},
+		Own: []wire.File{
+			{Path: "a/project.yml", Data: wire.Bytes{Data: []byte("linters:\n  disable: [lll]\n")}},
+			{Path: "b/project.yml", Data: wire.Bytes{Data: []byte("linters:\n  disable: [lll]\n")}},
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(twice.Lines) != 2 || twice.Lines[1].Verdict != verdictWeaker {
+		t.Errorf("two files: %+v", twice.Lines)
+	}
+
+	// Two entries of one linter in one package, one at warning: the row would take the error one's findings too.
+	warn := entry("lll", "", "soft")
+	warn.Severity, warn.Files = "warning", []string{"**/*_gen.go"}
+	hard := entry("lll", "", "lines")
+	hard.Files = []string{"**/*.go"}
+	two, err := p.build(buildRequest{ToolVersion: "2.15.0", Inputs: req.Inputs, Packages: []packageEntries{{Folder: "services/api", Entries: []scopedEntry{hard, warn}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(two.Files[0].Text, `"severity":"warning"`) || len(two.NotDone) != 1 || two.NotDone[0].What != "level-warn" {
+		t.Errorf("a warning row over an error's files: %+v\n%s", two.NotDone, two.Files[0].Text)
+	}
+
+	// The second package's stricter value wins, and not_done names each rule in its own folder.
+	joined, err := p.build(buildRequest{ToolVersion: "2.15.0", Inputs: req.Inputs, Packages: []packageEntries{
+		{Folder: "a", Entries: []scopedEntry{entry("lll", `{"line-length":120}`, "loose")}},
+		{Folder: "b", Entries: []scopedEntry{entry("lll", `{"line-length":100}`, "tight")}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var named []string
+	for _, n := range joined.NotDone {
+		named = append(named, n.Rule+" "+strings.Join(n.Folders, ","))
+	}
+	if !slices.Equal(named, []string{"loose a", "tight b"}) {
+		t.Errorf("not_done = %q", named)
+	}
+
+	// A glob at any depth whose first name is the package's own folder's holds the whole package.
+	for _, c := range []struct{ glob, path string }{
+		{"**/internal/**", "services/internal/api/a.go"},
+		{"**/internal/api/*.go", "services/internal/api/a.go"},
+		{"**/internal/**", "services/internal/api/deep/a.go"},
+	} {
+		re, ok := within(c.glob, "services/internal/api")
+		if !ok || !regexp.MustCompile(anyOf([]string{re})).MatchString(c.path) {
+			t.Errorf("%s does not hold %s: %q %v", c.glob, c.path, re, ok)
+		}
+	}
+
+	// The paths are counted from the folder the file stands in.
+	for at, want := range map[string]string{
+		".gragas/presets/golangci-lint": `^(?:\.\./\.\./\.\./services/api/.*)$`,
+		"services":                      `^(?:api/.*)$`,
+		"services/api":                  `^(?:(?:[^.]|\.[^.]).*)$`,
+		"services/web":                  `^(?:\.\./api/.*)$`,
+	} {
+		if got := anyOf(counted(at, []string{folderRegexp("services/api")})); got != want {
+			t.Errorf("from %s: %s, want %s", at, got, want)
+		}
+	}
+
+	// A run takes the built file's path mode.
+	if err := judgeRunConfigs(wire.Gathered{Config: []wire.Config{cfg(mergeFile, text)}}); err != nil {
+		t.Errorf("the run refuses the built file: %v", err)
 	}
 }

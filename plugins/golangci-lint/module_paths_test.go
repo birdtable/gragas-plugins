@@ -76,6 +76,36 @@ func TestThePathsHoldFromAModuleBelowTheRoot(t *testing.T) {
 		t.Errorf("the module below the root: want unused and no errcheck:\n%s\n%s", out, built.Files[0].Text)
 	}
 
+	// The same file where gragas places a preset, its paths counted from there.
+	const placedAt = ".gragas/presets/golangci-lint"
+	at := placedAt
+	below, err := p.build(buildRequest{
+		ToolVersion: "2.15.0",
+		Inputs:      []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}},
+		Packages:    []packageEntries{{Folder: "", Entries: []scopedEntry{entry("errcheck", "errors"), entry("unused", "dead")}}},
+		LeftOut:     []decision{{Rule: "errors", Folders: []string{"sub"}}},
+		StandsAt:    &at,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(placedAt+"/.golangci.yml", below.Files[0].Text)
+	placedLint := func(folder string) string {
+		t.Helper()
+		cmd := exec.CommandContext(t.Context(), tool, "run", "--allow-parallel-runners", "-c", filepath.Join(root, placedAt, ".golangci.yml"), "./...")
+		cmd.Dir = filepath.Join(root, folder)
+		cmd.Env = append(os.Environ(), "GOWORK=off", "GOLANGCI_LINT_CACHE="+t.TempDir())
+		out, _ := cmd.CombinedOutput()
+		return string(out)
+	}
+	// Findings counts a finding's path from the file's folder, so the tool has to write it from there.
+	if out := placedLint("."); !strings.Contains(out, "(errcheck)") || !strings.Contains(out, "../../../a.go") {
+		t.Errorf("placed below .gragas: want errcheck at ../../../a.go:\n%s\n%s", out, below.Files[0].Text)
+	}
+	if out := placedLint("sub"); strings.Contains(out, "(errcheck)") || !strings.Contains(out, "(unused)") {
+		t.Errorf("placed below .gragas, the module below the root: want unused and no errcheck:\n%s\n%s", out, below.Files[0].Text)
+	}
+
 	wd := strings.Replace(built.Files[0].Text, `"relative-path-mode":"cfg"`, `"relative-path-mode":"wd"`, 1)
 	if wd == built.Files[0].Text {
 		t.Fatalf("the built file holds no path mode to change:\n%s", wd)

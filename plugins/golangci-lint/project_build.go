@@ -152,7 +152,7 @@ func joinUses(r buildRequest, key string, uses []use) (wire.PresetEntry, []notDo
 	out.Rules, out.Options = nil, nil
 	var missed []notDone
 	options := map[string]any{}
-	from := map[string]string{}
+	from := map[string]use{}
 	for _, u := range uses {
 		if u.entry.Severity == "error" {
 			out.Severity = "error"
@@ -184,18 +184,19 @@ func joinUses(r buildRequest, key string, uses []use) (wire.PresetEntry, []notDo
 		for _, name := range slices.Sorted(maps.Keys(own)) {
 			have, held := options[name]
 			if !held {
-				options[name], from[name] = own[name], u.live[0]
+				options[name], from[name] = own[name], u
 				continue
 			}
 			if reflect.DeepEqual(have, own[name]) {
 				continue
 			}
-			if side, known := stricter(key+"."+name, own[name], have); known && side < 0 {
-				options[name] = own[name]
+			first := from[name]
+			why := fmt.Sprintf("golangci-lint holds one %s.%s for every file, and %s and %s want different ones", key, name, first.live[0], u.live[0])
+			for _, one := range []use{first, u} {
+				missed = append(missed, notDone{Rule: one.live[0], What: "change-folder", Folders: []string{one.folder}, Why: why})
 			}
-			why := fmt.Sprintf("golangci-lint holds one %s.%s for every file, and %s and %s want different ones", key, name, from[name], u.live[0])
-			for _, rule := range []string{from[name], u.live[0]} {
-				missed = append(missed, notDone{Rule: rule, What: "change-folder", Folders: []string{u.folder}, Why: why})
+			if side, known := stricter(key+"."+name, own[name], have); known && side < 0 {
+				options[name], from[name] = own[name], u
 			}
 		}
 	}
@@ -232,7 +233,7 @@ func excludedPaths(r buildRequest, key string, uses []use) ([]map[string]any, []
 		}
 	}
 	if !all {
-		rows = append(rows, map[string]any{"path-except": anyOf(held), "linters": []string{key}})
+		rows = append(rows, map[string]any{"path-except": anyOf(counted(standsAt(r), held)), "linters": []string{key}})
 	}
 	var out []string
 	for i, u := range uses {
@@ -277,7 +278,7 @@ func excludedPaths(r buildRequest, key string, uses []use) ([]map[string]any, []
 		}
 	}
 	if len(out) > 0 {
-		rows = append(rows, map[string]any{"path": anyOf(out), "linters": []string{key}})
+		rows = append(rows, map[string]any{"path": anyOf(counted(standsAt(r), out)), "linters": []string{key}})
 	}
 	return rows, missed
 }
@@ -287,19 +288,26 @@ func excludedPaths(r buildRequest, key string, uses []use) ([]map[string]any, []
 func warnedPaths(r buildRequest, key string, uses []use, strictest wire.Severity) ([]map[string]any, []notDone) {
 	var paths []string
 	var missed []notDone
-	row := func(rule, folder string) {
-		clash := slices.ContainsFunc(uses, func(u use) bool {
-			return u.entry.Severity == "error" && u.folder != folder && overlaps(u.folder, folder)
+	// warnedToo is whether the project set every rule of the use to warn in folder.
+	warnedToo := func(u use, folder string) bool {
+		return !slices.ContainsFunc(u.live, func(rule string) bool {
+			return !slices.ContainsFunc(r.Level, func(d decision) bool { return d.Rule == rule && d.Level == "warn" && everywhere(d, folder) })
 		})
+	}
+	row := func(own int, rule, folder string) {
+		clash := false
+		for i, u := range uses {
+			clash = clash || i != own && u.entry.Severity == "error" && overlaps(u.folder, folder) && !warnedToo(u, folder)
+		}
 		if clash {
 			missed = append(missed, notDone{Rule: rule, What: "level-warn", Folders: []string{folder}, Why: key + " is an error for another rule on the same files"})
 			return
 		}
 		paths = append(paths, folderRegexp(folder))
 	}
-	for _, u := range uses {
+	for i, u := range uses {
 		if strictest == "error" && u.entry.Severity == "warning" {
-			row(u.live[0], u.folder)
+			row(i, u.live[0], u.folder)
 		}
 		for _, d := range r.Level {
 			if d.Level != "warn" || !slices.Contains(u.live, d.Rule) {
@@ -310,12 +318,12 @@ func warnedPaths(r buildRequest, key string, uses []use, strictest wire.Severity
 				continue
 			}
 			if everywhere(d, u.folder) {
-				row(d.Rule, u.folder)
+				row(i, d.Rule, u.folder)
 				continue
 			}
 			for _, f := range d.Folders {
 				if under(f, u.folder) {
-					row(d.Rule, f)
+					row(i, d.Rule, f)
 				}
 			}
 		}
@@ -323,7 +331,7 @@ func warnedPaths(r buildRequest, key string, uses []use, strictest wire.Severity
 	if len(paths) == 0 {
 		return nil, missed
 	}
-	return []map[string]any{{"linters": []string{key}, "path": anyOf(paths), "severity": "warning"}}, missed
+	return []map[string]any{{"linters": []string{key}, "path": anyOf(counted(standsAt(r), paths)), "severity": "warning"}}, missed
 }
 
 // rootPaths sets the built file's path mode, last: the project's lines are checked against the file as preset writes it.
