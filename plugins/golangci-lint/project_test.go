@@ -176,6 +176,10 @@ func TestProjectDecisions(t *testing.T) {
 			t.Errorf("%q: compare = %q with %d unread, want %q with %d: %+v", c.own, said, len(got.Unread), c.want, c.unread, got.Unread)
 		}
 	}
+	// An untouched project has nothing that is not judged.
+	if said, got := compared(packages, text, "version: \"2\"\n"); len(said) != 0 || len(got.Missing) != 0 || len(got.Unread) != 0 {
+		t.Errorf("an untouched project: %q %+v", said, got)
+	}
 	// The same weaker line in a second module's file is in force there too.
 	twice, err := p.compare(compareRequest{Packages: packages,
 		Built: []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(text)}}},
