@@ -1,5 +1,13 @@
 # tsc
 
+## 5.0.0
+
+Since 4.0.0.
+
+- A config read ends for a project whose `tsconfig.json` names its sources by `include`, where it stopped with
+  `TS18003: No inputs were found`. The read prints a config of the plugin's own that extends the project's and names one
+  empty file.
+
 ## 4.0.0
 
 Since 3.1.1. A major version: the manifest is plugin.json, where it was manifest.json. It is the only version the folder

@@ -210,6 +210,37 @@ load_tsc() (
   if cmp -s tsconfig.json broken.json; then fail "tsc: no broken copy was made"; fi
   code=0; node "$tsc" -p broken.json --noEmit --pretty false >broken.log 2>&1 || code=$?
   [ "$code" != 0 ] && grep -q -F 'noUncheckedIndexedAcces' broken.log || fail "tsc: the broken option is not refused"
+  tsc_reads "$p/$tsc"
+)
+
+# tsc_reads: the plugin's config read, run on the tool itself. gragas reads a config in a folder of config files
+# alone, where the plugin prints a config of its own that extends the project's and names one empty file. That print
+# must hold the compiler options of the project's own print, and a broken config must still be refused.
+tsc_reads() (
+  tsc=$1
+  mkdir -p project/src project/types alone
+  printf 'export const one = 1;\n' >project/src/one.ts
+  printf '{"compilerOptions": {"strict": true, "rootDir": "./src", "outDir": "./out", "typeRoots": ["./types"], "paths": {"@/*": ["./src/*"]}}, "include": ["src"]}\n' >project/base.json
+  printf '{"extends": "./base.json"}\n' >project/chain.json
+  printf '{"extends": "./chain.json", "compilerOptions": {"noUnusedLocals": true}}\n' >project/include.json
+  printf '{"extends": "./base.json", "files": ["src/one.ts"]}\n' >project/files.json
+  printf '{"extends": "./base.json", "references": [{"path": "./referred.json"}]}\n' >project/references.json
+  printf '{"compilerOptions": {"composite": true}, "files": []}\n' >project/referred.json
+  cp project/*.json alone/
+  : >alone/gragas-showconfig.ts
+  for name in include files references; do
+    node "$tsc" --showConfig -p "project/$name.json" | jq -S .compilerOptions >"$name.full"
+    printf '{"extends":"./%s.json","files":["gragas-showconfig.ts"]}' "$name" >alone/gragas-showconfig.json
+    node "$tsc" --showConfig -p alone/gragas-showconfig.json | jq -S .compilerOptions >"$name.alone"
+    diff "$name.full" "$name.alone" || fail "tsc: the read of $name.json gives other compiler options"
+  done
+  for broken in '{"compilerOptions": {' '{"extends": "./not-there.json"}'; do
+    printf '%s\n' "$broken" >alone/broken.json
+    printf '{"extends":"./broken.json","files":["gragas-showconfig.ts"]}' >alone/gragas-showconfig.json
+    code=0; node "$tsc" --showConfig -p alone/gragas-showconfig.json >read.log 2>&1 || code=$?
+    cat read.log
+    [ "$code" != 0 ] && grep -q -E 'error TS[0-9]+' read.log || fail "tsc: a broken config is read: $broken"
+  done
 )
 
 # Each plugin is loaded, whatever another's result: one run names every fault. Each load runs as its own
