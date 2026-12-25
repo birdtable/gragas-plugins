@@ -26,7 +26,11 @@ func TestProjectDecisions(t *testing.T) {
 	}
 	text := doc("same", "error", "eval($A)") + "---\n" + doc("soft", "warning", "eval($A)") + "---\n" +
 		doc("other", "error", "exec($A)") + "---\n" + doc("mine", "error", "exec($A)")
-	got := compare(compareRequest{Packages: packages, Own: []wire.File{{Path: "rules/own.yml", Data: wire.Bytes{Data: []byte(text)}}}})
+	file := func(name, text string) wire.File {
+		return wire.File{Path: name, Data: wire.Bytes{Data: []byte(text)}}
+	}
+	config := file("sgconfig.yml", "ruleDirs: [rules]\n")
+	got := compare(compareRequest{Packages: packages, Own: []wire.File{config, file("rules/own.yml", text)}})
 	var said []string
 	for _, l := range got.Lines {
 		said = append(said, l.Rule+" "+l.Verdict+" "+strconv.FormatBool(l.Looser != nil && *l.Looser)+" "+strconv.Itoa(l.Line))
@@ -60,5 +64,42 @@ func TestProjectDecisions(t *testing.T) {
 	}
 	if len(missed) != 1 || missed[0].Rule != "a" {
 		t.Errorf("not_done = %+v, want a alone", missed)
+	}
+
+	// A rule no config loads is in no package's effect; one in a file that cannot be read is unread, not missing.
+	alone := []packageEntries{{Folder: "apps/web", Entries: []wire.PresetEntry{entry("same", "a")}}}
+	for name, row := range map[string]struct {
+		own                    []wire.File
+		lines, missing, unread int
+	}{
+		"not loaded":   {[]wire.File{config, file("apps/api/rules/own.yml", doc("same", "error", "eval($A)"))}, 0, 1, 0},
+		"no config":    {[]wire.File{file("rules/own.yml", doc("same", "error", "eval($A)"))}, 0, 0, 1},
+		"key twice":    {[]wire.File{config, file("rules/own.yml", doc("same", "error", "eval($A)")+"severity: off\n")}, 0, 0, 1},
+		"nearest wins": {[]wire.File{config, file("apps/web/sgconfig.yml", "ruleDirs: [r]\n"), file("apps/web/r/own.yml", doc("same", "off", "eval($A)"))}, 1, 0, 0},
+	} {
+		got := compare(compareRequest{Packages: alone, Own: row.own})
+		if len(got.Lines) != row.lines || len(got.Missing) != row.missing || len(got.Unread) != row.unread {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+
+	// An id stays on where another rule or package needs it, goes where every rule on it is left out, and a folder's
+	// name is not read as a glob.
+	two := []packageEntries{
+		{Folder: "", Entries: []wire.PresetEntry{entry("one", "a"), entry("one", "b"), entry("root", "r")}},
+		{Folder: "apps/web", Entries: []wire.PresetEntry{entry("root", "s"), entry("both", "c", "d")}},
+	}
+	_, ignores, missed = leaveOut(two, []decision{
+		{Rule: "a"}, {Rule: "r"}, {Rule: "c", Folders: []string{"apps/web/[id]"}}, {Rule: "d", Folders: []string{"apps/web/[id]"}},
+	})
+	if !maps.EqualFunc(ignores, map[string][]string{"both": {"apps/web/[[]id[]]/**"}}, slices.Equal) {
+		t.Errorf("ignores = %v", ignores)
+	}
+	var not []string
+	for _, n := range missed {
+		not = append(not, n.Rule)
+	}
+	if !slices.Equal(not, []string{"a", "r"}) {
+		t.Errorf("not_done = %q", not)
 	}
 }

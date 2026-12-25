@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"path"
 	"reflect"
 	"slices"
 	"strings"
@@ -90,6 +91,9 @@ func ownRules(f wire.File) ([]ownRule, error) {
 			return nil, errors.New("a document is not one rule, a mapping")
 		}
 		n := doc.Content[0]
+		if twice(n) {
+			return nil, errors.New("a key is written twice")
+		}
 		var b bytes.Buffer
 		if err := nodeJSON(&b, n); err != nil {
 			return nil, err
@@ -104,6 +108,78 @@ func ownRules(f wire.File) ([]ownRule, error) {
 			}
 		}
 		out = append(out, r)
+	}
+}
+
+// twice is whether a mapping of the document has a key twice, where which one counts cannot be told.
+func twice(n *yaml.Node) bool {
+	if n.Kind == yaml.MappingNode {
+		seen := map[string]bool{}
+		for i := 0; i < len(n.Content); i += 2 {
+			if seen[n.Content[i].Value] {
+				return true
+			}
+			seen[n.Content[i].Value] = true
+		}
+	}
+	return slices.ContainsFunc(n.Content, twice)
+}
+
+// configName is the file that says which folders' rules ast-grep loads. A run takes the nearest one at or above the
+// folder it starts in.
+const configName = "sgconfig.yml"
+
+// loading is what one of the project's configs loads: the folders, from the repository's root.
+type loading struct {
+	dirs   []string
+	broken bool
+}
+
+func folderOf(file string) string {
+	if dir := path.Dir(file); dir != "." {
+		return dir
+	}
+	return ""
+}
+
+func configs(own []wire.File) (map[string]loading, []unreadFile) {
+	out := map[string]loading{}
+	var unread []unreadFile
+	for _, f := range own {
+		if path.Base(f.Path) != configName {
+			continue
+		}
+		var config struct {
+			RuleDirs []string `yaml:"ruleDirs"`
+		}
+		dir := folderOf(f.Path)
+		if err := yaml.Unmarshal(f.Data.Raw(), &config); err != nil {
+			out[dir] = loading{broken: true}
+			unread = append(unread, unreadFile{File: f.Path, Why: err.Error()})
+			continue
+		}
+		c := loading{}
+		for _, d := range config.RuleDirs {
+			joined := path.Join(dir, d)
+			if joined == "." {
+				joined = ""
+			}
+			c.dirs = append(c.dirs, joined)
+		}
+		out[dir] = c
+	}
+	return out, unread
+}
+
+func configFor(all map[string]loading, folder string) (loading, bool) {
+	for {
+		if c, ok := all[folder]; ok {
+			return c, true
+		}
+		if folder == "" {
+			return loading{}, false
+		}
+		folder = folderOf(folder)
 	}
 }
 
@@ -137,18 +213,43 @@ func sameMatch(ours wire.PresetEntry, theirs map[string]any) bool {
 
 func compare(r compareRequest) compareResponse {
 	out := compareResponse{Lines: []comparedLine{}, Missing: []missingRule{}, Unread: []unreadFile{}}
-	var own []ownRule
+	all, unread := configs(r.Own)
+	out.Unread = append(out.Unread, unread...)
+	var files []string
+	rules := map[string][]ownRule{}
+	broken := map[string]bool{}
 	for _, f := range r.Own {
-		rules, err := ownRules(f)
-		if err != nil {
-			out.Unread = append(out.Unread, unreadFile{File: f.Path, Why: err.Error()})
+		if path.Base(f.Path) == configName {
 			continue
 		}
-		own = append(own, rules...)
+		files = append(files, f.Path)
+		read, err := ownRules(f)
+		if err != nil {
+			out.Unread = append(out.Unread, unreadFile{File: f.Path, Why: err.Error()})
+			broken[f.Path] = true
+			continue
+		}
+		rules[f.Path] = read
 	}
 	asked := map[string]bool{}
+	loaded := map[string]bool{}
 	for _, pkg := range r.Packages {
 		folders := []string{pkg.Folder}
+		config, configured := configFor(all, pkg.Folder)
+		// blind: a rule that is not found may be one that could not be read.
+		blind := config.broken
+		var own []ownRule
+		for _, f := range files {
+			switch {
+			case !configured:
+				blind = true
+				out.Unread = append(out.Unread, unreadFile{File: f, Why: pkg.Folder + ": no " + configName + " at or above the package says that ast-grep loads it"})
+			case slices.ContainsFunc(config.dirs, func(d string) bool { return under(f, d) }):
+				loaded[f] = true
+				blind = blind || broken[f]
+				own = append(own, rules[f]...)
+			}
+		}
 		for _, ours := range pkg.Entries {
 			asked[ours.Key] = true
 			if ours.Off {
@@ -187,16 +288,18 @@ func compare(r compareRequest) compareResponse {
 					out.Lines = append(out.Lines, line)
 				}
 			}
-			if !found {
+			if !found && !blind {
 				for _, rule := range ours.Rules {
 					out.Missing = append(out.Missing, missingRule{Rule: rule, Folders: folders})
 				}
 			}
 		}
 	}
-	for _, o := range own {
-		if id, _ := o.members["id"].(string); !asked[id] && o.members["severity"] != "off" {
-			out.Lines = append(out.Lines, comparedLine{File: o.file, Line: o.line, EndLine: o.end, Folders: []string{}, Verdict: verdictExtra, Theirs: id})
+	for _, f := range files {
+		for _, o := range rules[f] {
+			if id, _ := o.members["id"].(string); loaded[f] && !asked[id] && o.members["severity"] != "off" {
+				out.Lines = append(out.Lines, comparedLine{File: o.file, Line: o.line, EndLine: o.end, Folders: []string{}, Verdict: verdictExtra, Theirs: id})
+			}
 		}
 	}
 	return out
