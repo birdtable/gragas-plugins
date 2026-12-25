@@ -260,12 +260,16 @@ func nodeJSON(b *bytes.Buffer, n *yaml.Node) error {
 	return nil
 }
 
-// planRules is the rules of a rules.yml a plan takes, as readDocuments gives them, or why it takes none. A rule file
-// with nothing against it is parsed once, since the interpreter a plugin runs in pays for each parse by the rule. Any
+// planRules is the rules of a rules.yml a plan takes, as readDocuments gives them, or why it takes none. A config read
+// parses the file again in the SDK's plan, so a preset of one JSON object to a line is read here without YAML
+// (jsonDocuments), and any other file with nothing against it is parsed once, since the interpreter a plugin runs in pays for each parse by the rule. Any
 // other is read again by namesCustomLanguages and readDocuments, which say what is wrong with it. So is one whose
 // opening comment lines are not plain, and one that is not UTF-8 throughout.
 func planRules(at, text string) ([]byte, error) {
 	if utf8.ValidString(text) && plainOpening(text) {
+		if _, rules, ok := jsonDocuments(text); ok && !jsonCustomLanguages(rules) {
+			return rules, nil
+		}
 		if _, rules, err := walkDocuments(text, loadsNoCode); err == nil {
 			return rules, nil
 		}
@@ -282,6 +286,25 @@ func planRules(at, text string) ([]byte, error) {
 		return nil, plugin.Refusedf(at, "%s is not one rule to a YAML document: %v", rulesFile, err)
 	}
 	return rules, nil
+}
+
+// jsonCustomLanguages is holdsCustomLanguages of the rules jsonDocuments gives. It says true of what it cannot read, so
+// that the YAML read says what is wrong.
+func jsonCustomLanguages(rules []byte) bool {
+	var doc struct {
+		Rules []map[string]json.RawMessage `json:"rules"`
+	}
+	if json.Unmarshal(rules, &doc) != nil {
+		return true
+	}
+	for _, r := range doc.Rules {
+		for k := range r {
+			if strings.EqualFold(k, "customLanguages") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // plainOpening is whether every comment line the text opens with is one line to YAML too, of characters it takes, and

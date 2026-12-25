@@ -4,7 +4,7 @@
 # row here only balances the shards better.
 actionlint/3.0.0 20
 agnix/3.0.0 94
-ast-grep/4.0.0 34
+ast-grep/5.0.0 34
 conftest/3.0.3 25
 cspell/3.0.1 146
 dependency-cruiser/3.0.1 30

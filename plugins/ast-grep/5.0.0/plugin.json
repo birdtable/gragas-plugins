@@ -1,13 +1,13 @@
 {
-  "contract": 3,
+  "contract": 4,
   "needs": [],
   "kind": "tool",
   "name": "ast-grep",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "tool": "ast-grep",
   "tool_versions": ">=0.51.0 <0.52.0",
   "targets": ["source"],
-  "provides": ["plan", "entries", "findings", "preset", "merge"],
+  "provides": ["plan", "entries", "findings", "preset", "compare"],
   "delivery": "place",
   "extends": true,
   "resolve_from": "node_modules",
@@ -39,6 +39,5 @@
   ],
   "place": ["rules.yml"],
   "setting": {"file": "rules.yml", "at": "/ruleDirs", "form": "list"},
-  "merge": {"project": "project.json", "file": "rules.yml"},
   "wasm": "sha256:d4aa35196bfb0ba84da6c533250a5aeff8081b077872aaa220d086d635cba163"
 }

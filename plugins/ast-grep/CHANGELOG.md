@@ -1,5 +1,14 @@
 # Changelog of the ast-grep plugin
 
+## 5.0.0
+
+Since 4.0.0. A major version: the manifest is of plugin contract 4. It is the only version the folder holds.
+
+**Changed**
+
+- `merge` is gone from the manifest and `compare` is in it. ast-grep's config takes in the built rules, so the
+  project's own rule files are its own file.
+
 ## 4.0.0
 
 Since 3.1.3. A major version: the manifest is `plugin.json` of the next contract. It is the only version the folder
