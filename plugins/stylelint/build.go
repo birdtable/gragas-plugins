@@ -128,6 +128,15 @@ func globbed(folder string) string {
 	return b.String()
 }
 
+// folderGlob is all of a folder below the package, as the package's config reads it. The names are escaped after the
+// package's part is cut off, so an escaped name never has to be matched against a plain one.
+func folderGlob(pkg, folder string) string {
+	if pkg != "" {
+		folder = strings.TrimPrefix(folder, pkg+"/")
+	}
+	return globbed(folder) + "/**"
+}
+
 func target(folder string) string {
 	to := path.Join(presetsDir, folder, builtName)
 	if folder == "" {
@@ -325,7 +334,7 @@ func onePackage(req buildRequest, pkg packageEntries) (map[string]any, []notDone
 				}
 			}
 			if len(off) > 0 {
-				overrides = append(overrides, map[string]any{"files": []string{inside(pkg.Folder, globbed(f)+"/**")}, "rules": off})
+				overrides = append(overrides, map[string]any{"files": []string{folderGlob(pkg.Folder, f)}, "rules": off})
 			}
 			if !changed {
 				continue
@@ -354,7 +363,7 @@ func onePackage(req buildRequest, pkg packageEntries) (map[string]any, []notDone
 			return nil, nil, err
 		}
 		if diff := differing(base, here); len(diff) > 0 {
-			diff["files"] = []string{inside(pkg.Folder, globbed(f)+"/**")}
+			diff["files"] = []string{folderGlob(pkg.Folder, f)}
 			overrides = append(overrides, diff)
 		}
 	}
