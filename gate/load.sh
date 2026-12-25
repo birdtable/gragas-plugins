@@ -214,11 +214,14 @@ load_tsc() (
 )
 
 # tsc_reads: the plugin's config read, run on the tool itself. gragas reads a config in a folder of config files
-# alone, where the plugin prints a config of its own that extends the project's and names one empty file. That print
-# must hold the compiler options of the project's own print, and a broken config must still be refused.
+# alone, so the step the plugin plans (its case 1-plan, which its Go tests hold to the plugin) is run here in such a
+# folder: the files it places, then the arguments it gives. That print must hold the compiler options of the project's
+# own print, and a broken config must still be refused.
 tsc_reads() (
   tsc=$1
-  mkdir -p project/src project/types alone
+  plan=$(echo "$root"/plugins/tsc/*/testdata/cases/1-plan/response.json)
+  config=$(jq -r '.ok.steps[0].argv[-1] | ltrimstr("{scratch}/")' "$plan")
+  mkdir -p project/src project/types
   printf 'export const one = 1;\n' >project/src/one.ts
   printf '{"compilerOptions": {"strict": true, "rootDir": "./src", "outDir": "./out", "typeRoots": ["./types"], "paths": {"@/*": ["./src/*"]}}, "include": ["src"]}\n' >project/base.json
   printf '{"extends": "./base.json"}\n' >project/chain.json
@@ -226,20 +229,30 @@ tsc_reads() (
   printf '{"extends": "./base.json", "files": ["src/one.ts"]}\n' >project/files.json
   printf '{"extends": "./base.json", "references": [{"path": "./referred.json"}]}\n' >project/references.json
   printf '{"compilerOptions": {"composite": true}, "files": []}\n' >project/referred.json
-  cp project/*.json alone/
-  : >alone/gragas-showconfig.ts
+  printf '{"compilerOptions": {\n' >project/unparsed.json
+  printf '{"extends": "./not-there.json"}\n' >project/missing.json
+  # read_alone <name>: the planned step, with the project's <name>.json as its tsconfig.json.
+  read_alone() {
+    dir="alone-$1"
+    mkdir "$dir"
+    cp project/*.json "$dir/"
+    cp "project/$1.json" "$dir/tsconfig.json"
+    for placed in $(jq -r '.ok.steps[0].place // [] | .[].path' "$plan"); do
+      jq -j --arg path "$placed" '.ok.steps[0].place[] | select(.path == $path) | .data.text' "$plan" >"$dir/$placed"
+    done
+    node "$tsc" --showConfig -p "$dir/$config"
+  }
   for name in include files references; do
     node "$tsc" --showConfig -p "project/$name.json" | jq -S .compilerOptions >"$name.full"
-    printf '{"extends":"./%s.json","files":["gragas-showconfig.ts"]}' "$name" >alone/gragas-showconfig.json
-    node "$tsc" --showConfig -p alone/gragas-showconfig.json | jq -S .compilerOptions >"$name.alone"
+    code=0; read_alone "$name" >"$name.read" || code=$?
+    [ "$code" = 0 ] || { cat "$name.read"; fail "tsc: the read of $name.json is refused (exit $code)"; }
+    jq -S .compilerOptions "$name.read" >"$name.alone"
     diff "$name.full" "$name.alone" || fail "tsc: the read of $name.json gives other compiler options"
   done
-  for broken in '{"compilerOptions": {' '{"extends": "./not-there.json"}'; do
-    printf '%s\n' "$broken" >alone/broken.json
-    printf '{"extends":"./broken.json","files":["gragas-showconfig.ts"]}' >alone/gragas-showconfig.json
-    code=0; node "$tsc" --showConfig -p alone/gragas-showconfig.json >read.log 2>&1 || code=$?
-    cat read.log
-    [ "$code" != 0 ] && grep -q -E 'error TS[0-9]+' read.log || fail "tsc: a broken config is read: $broken"
+  for name in unparsed missing; do
+    code=0; read_alone "$name" >"$name.read" 2>&1 || code=$?
+    cat "$name.read"
+    [ "$code" != 0 ] && grep -q -E 'error TS[0-9]+' "$name.read" || fail "tsc: a broken config is read: $name"
   done
 )
 
