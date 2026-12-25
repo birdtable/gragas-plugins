@@ -125,4 +125,44 @@ func TestProjectDecisions(t *testing.T) {
 			t.Errorf("%s %q: compare = %q, want %q: %+v", c.entry.Key, c.prints, said, c.want, got)
 		}
 	}
+
+	// Our own file's print fills in the defaults, a ban the project wrote without our mark is found item by item, and a
+	// folder the config names that holds less is unread.
+	print := func(rules string) []wire.Result {
+		one := printed
+		one.Stdout = &wire.Bytes{Data: []byte(`{"rules":` + rules + `}`)}
+		return []wire.Result{one}
+	}
+	ban := entry("no-restricted-syntax:with", "", "with")
+	ban.Options = wire.Value(`{"selector":"WithStatement","message":"no"}`)
+	filledIn := []packageEntries{{Folder: "apps/web", Entries: []packageEntry{entry("no-console", "", "logs"), ban}}}
+	const ourRules = `{"no-console":[2,{"allow":[]}],"no-restricted-syntax":[2,{"selector":"WithStatement","message":"[with/with] no"}]}`
+	ofConfig := []wire.Config{{Path: "eslint.config.js", Data: &wire.Bytes{Data: []byte(`export default [{ files: ["apps/web/src/dev/**"] }];`)}}}
+	for name, c := range map[string]struct {
+		rules, dev      string
+		want            []string
+		missing, unread int
+	}{
+		"untouched":       {ourRules, ourRules, []string{"logs covered", "with covered"}, 0, 0},
+		"another default": {`{"no-console":[2,{"allow":["log"]}],"no-restricted-syntax":[2,"WithStatement"]}`, "", []string{"with covered"}, 0, 2},
+		"an item more":    {`{"no-console":[2,{"allow":[]}],"no-restricted-syntax":[2,"WithStatement","ForInStatement"]}`, ourRules, []string{"logs covered", "with covered", " extra"}, 0, 0},
+		"an item less":    {`{"no-console":[2,{"allow":[]}],"no-restricted-syntax":[2,"ForInStatement"]}`, ourRules, []string{"logs covered", " extra"}, 1, 0},
+		"a folder looser": {ourRules, `{"no-console":[0]}`, nil, 0, 2},
+	} {
+		prints := map[string][]wire.Result{"apps/web": print(c.rules)}
+		if c.dev != "" {
+			prints["apps/web/src/dev"] = print(c.dev)
+		}
+		got := e.compare(compareRequest{
+			ToolVersion: "10.16.0", Config: ofConfig, Packages: filledIn,
+			Printed: prints, Placed: map[string][]wire.Result{"apps/web": print(ourRules)},
+		})
+		var said []string
+		for _, l := range got.Lines {
+			said = append(said, l.Rule+" "+l.Verdict)
+		}
+		if !slices.Equal(said, c.want) || len(got.Missing) != c.missing || len(got.Unread) != c.unread {
+			t.Errorf("%s: compare = %q, want %q: %+v", name, said, c.want, got)
+		}
+	}
 }

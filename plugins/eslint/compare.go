@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"maps"
+	"path"
 	"reflect"
 	"slices"
 	"strings"
@@ -37,9 +38,12 @@ type compareRequest struct {
 	Config      []wire.Config
 	Packages    []packageEntries
 	Own         []wire.File
-	// Printed is, by package folder, the prints of the config in effect there: one, or one for a JavaScript file and
-	// one for a TypeScript file.
+	// Printed is, by folder, the prints of the config in effect there: one, or one for a JavaScript file and one for a
+	// TypeScript file. It holds each package's folder and each folder below one that the config names.
 	Printed map[string][]wire.Result
+	// Placed is the same of our own placed file alone, which holds the rule book's entries and nothing of the
+	// project's: ESLint fills in a rule's defaults there as it does in the project's.
+	Placed map[string][]wire.Result
 }
 
 type comparedLine struct {
@@ -102,15 +106,135 @@ func (e Eslint) inEffect(r compareRequest, prints []wire.Result) (map[string][]w
 	return byKey, nil
 }
 
+// read is an entry with a rule's one option as its value, which is how the rule book writes it.
+func read(ours wire.PresetEntry, theirs wire.Entry) wire.Entry {
+	if len(ours.Value) > 0 && len(theirs.Value) == 0 && isScalar(theirs.Options) {
+		theirs.Value, theirs.Options = theirs.Options, nil
+	}
+	return theirs
+}
+
+// holds is whether a print states everything the rule book's entry does, whatever it has beside it.
+func holds(stated, printed any) bool {
+	a, ok := stated.(map[string]any)
+	if !ok {
+		return reflect.DeepEqual(stated, printed)
+	}
+	b, ok := printed.(map[string]any)
+	if !ok {
+		return false
+	}
+	for member := range a {
+		if !holds(a[member], b[member]) {
+			return false
+		}
+	}
+	return true
+}
+
+// filled is the rule book's entry as ESLint prints our own file, defaults and all, and false where our file does not
+// give the linter what the entry says.
+func filled(ours wire.PresetEntry, printed wire.Entry) (wire.PresetEntry, bool) {
+	printed = read(ours, printed)
+	for _, pair := range [][2]wire.Value{{ours.Value, printed.Value}, {ours.Options, printed.Options}} {
+		if len(pair[0]) == 0 {
+			continue
+		}
+		var a, b any
+		if json.Unmarshal(pair[0], &a) != nil || json.Unmarshal(pair[1], &b) != nil || !holds(a, b) {
+			return ours, false
+		}
+	}
+	ours.Value, ours.Options = printed.Value, printed.Options
+	return ours, true
+}
+
+// items is a list of bans one by one, each without its message, which bans nothing.
+func items(rule string, stated wire.Value) []string {
+	var v any
+	if json.Unmarshal(stated, &v) != nil {
+		return nil
+	}
+	var out []string
+	add := func(kind, member string, m any) {
+		o, ok := m.(map[string]any)
+		if s, text := m.(string); text {
+			o, ok = map[string]any{member: s}, true
+		}
+		if !ok {
+			return
+		}
+		o = maps.Clone(o)
+		delete(o, "message")
+		b, _ := json.Marshal(o)
+		out = append(out, kind+string(b))
+	}
+	list, ok := v.([]any)
+	if !ok {
+		list = []any{v}
+	}
+	for _, m := range list {
+		o, object := m.(map[string]any)
+		switch {
+		case rule == syntaxRule:
+			add("", "selector", m)
+		case object && (o["paths"] != nil || o["patterns"] != nil):
+			for _, kind := range []string{"paths", "patterns"} {
+				each, _ := o[kind].([]any)
+				for _, item := range each {
+					add(kind+" ", "name", item)
+				}
+			}
+		default:
+			add("paths ", "name", m)
+		}
+	}
+	return out
+}
+
+// beside is the entry of the plain key that holds a ban the project wrote without our mark: every print that runs the
+// rule has to hold it.
+func beside(ours wire.PresetEntry, rule string, plain []wire.Entry) ([]wire.Entry, []string) {
+	want := items(rule, ours.Options)
+	if len(want) == 0 || len(plain) == 0 {
+		return nil, nil
+	}
+	var out []wire.Entry
+	for _, entry := range plain {
+		got := items(rule, entry.Options)
+		if !entry.On || slices.ContainsFunc(want, func(w string) bool { return !slices.Contains(got, w) }) {
+			return nil, nil
+		}
+		entry.Value, entry.Options = ours.Value, ours.Options
+		out = append(out, entry)
+	}
+	return out, want
+}
+
+// named is the folders below a package's that the config's files and ignores name, which the print of one file in the
+// package does not speak for.
+func named(config []wire.Config, pkg string, packages []packageEntries) []string {
+	var out []string
+	for _, f := range config {
+		for _, dir := range folders([]wire.Config{f}) {
+			dir = path.Join(path.Dir(f.Path), dir)
+			made := slices.ContainsFunc(strings.Split(dir, "/"), func(s string) bool { return slices.Contains(madeFolders, s) })
+			own := slices.ContainsFunc(packages, func(p packageEntries) bool { return p.Folder == dir })
+			if !made && !own && dir != pkg && under(dir, pkg) {
+				out = append(out, dir)
+			}
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
 // loosest is the one of theirs that stands lowest against ours. It is unknown where one of them cannot be compared and
 // none is looser.
 func loosest(ours wire.PresetEntry, theirs []wire.Entry) (wire.Entry, int, bool) {
 	at, side, unknown := theirs[0], 0, false
 	for i, entry := range theirs {
-		// A rule's one option reads back as its options, and the rule book writes it as its value.
-		if len(ours.Value) > 0 && len(entry.Value) == 0 && isScalar(entry.Options) {
-			entry.Value, entry.Options = entry.Options, nil
-		}
+		entry = read(ours, entry)
 		got, known := compareEntry(ours, entry)
 		switch {
 		case !known:
@@ -145,26 +269,83 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 			unread(err.Error())
 			continue
 		}
+		var placed map[string][]wire.Entry
+		if ourPrints := r.Placed[pkg.Folder]; len(ourPrints) > 0 {
+			if placed, err = e.inEffect(r, ourPrints); err != nil {
+				unread(err.Error())
+				continue
+			}
+		}
+		// below is what is in effect in each folder the config names, nil where no file there was printed.
+		below := map[string]map[string][]wire.Entry{}
+		for _, dir := range named(r.Config, pkg.Folder, r.Packages) {
+			below[dir] = nil
+			if there := r.Printed[dir]; len(there) > 0 {
+				if below[dir], err = e.inEffect(r, there); err != nil {
+					unread(err.Error())
+				}
+			}
+			if below[dir] == nil {
+				unread("the config names " + dir + ", and what is in effect there was not read")
+			}
+		}
 		asked := map[string]bool{}
+		matched := map[string][]string{}
 		for _, ours := range pkg.Entries {
 			asked[ours.Key] = true
 			if ours.Off {
 				continue
 			}
+			missing := func() {
+				for _, rule := range ours.Rules {
+					out.Missing = append(out.Missing, missingRule{Rule: rule, Folders: folders})
+				}
+			}
+			want := ours.PresetEntry
+			if printed := placed[ours.Key]; placed != nil {
+				ok := len(printed) > 0 && printed[0].On
+				if ok {
+					want, ok = filled(want, printed[0])
+				}
+				if !ok {
+					missing()
+					continue
+				}
+			}
 			found := have[ours.Key]
+			if rule, _, ban := splitBan(ours.Key); ban && len(found) == 0 {
+				var got []string
+				found, got = beside(want, rule, have[rule])
+				matched[rule] = append(matched[rule], got...)
+			}
 			if len(found) == 0 || !found[0].On {
 				if len(ours.Files) > 0 || len(ours.Exempt) > 0 {
 					unread("the config printed is for one file, and " + ours.Key + " does not hold in every file")
 					continue
 				}
-				for _, rule := range ours.Rules {
-					out.Missing = append(out.Missing, missingRule{Rule: rule, Folders: folders})
-				}
+				missing()
 				continue
 			}
-			theirs, side, known := loosest(ours.PresetEntry, found)
+			theirs, side, known := loosest(want, found)
 			if !known {
 				unread("the value of " + ours.Key + " cannot be compared")
+				continue
+			}
+			// Never covered where a folder the config names holds less.
+			loose := ""
+			for _, dir := range slices.Sorted(maps.Keys(below)) {
+				if below[dir] == nil || side < 0 {
+					continue
+				}
+				there := below[dir][ours.Key]
+				if len(there) == 0 || !there[0].On {
+					loose = dir
+				} else if _, at, ok := loosest(want, there); at < 0 || !ok {
+					loose = dir
+				}
+			}
+			if loose != "" {
+				unread(ours.Key + " is not the same under " + loose + ", which the config names")
 				continue
 			}
 			line := comparedLine{File: file, Folders: folders, Verdict: verdictCovered, Ours: shownEntry(ours.Severity, ours.Value, ours.Options), Theirs: shownEntry(theirs.Severity, theirs.Value, theirs.Options)}
@@ -182,7 +363,19 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 			}
 		}
 		for _, key := range slices.Sorted(maps.Keys(have)) {
-			if theirs := have[key][0]; theirs.On && !asked[key] {
+			theirs := have[key][0]
+			// What stands beside our bans in the rule's list is the project's own.
+			if ours := matched[key]; len(ours) > 0 {
+				rest := slices.DeleteFunc(items(key, theirs.Options), func(item string) bool { return slices.Contains(ours, item) })
+				if len(rest) == 0 {
+					continue
+				}
+				theirs.Value, theirs.Options = nil, nil
+				if b, err := json.Marshal(rest); err == nil {
+					theirs.Options = wire.Value(b)
+				}
+			}
+			if theirs.On && !asked[key] {
 				out.Lines = append(out.Lines, comparedLine{File: file, Folders: folders, Verdict: verdictExtra, Theirs: shownEntry(theirs.Severity, theirs.Value, theirs.Options)})
 			}
 		}
