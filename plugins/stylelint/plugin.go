@@ -338,27 +338,40 @@ func (Stylelint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 	if strings.ContainsAny(req.Mark, "\r\n\u2028\u2029") {
 		return wire.PresetResponse{}, plugin.Refusedf("/body/mark", "the mark is one line")
 	}
+	config, notes, err := settings(req.Entries)
+	if err != nil {
+		return wire.PresetResponse{}, err
+	}
+	text, err := written(req.Mark, config)
+	if err != nil {
+		return wire.PresetResponse{}, err
+	}
+	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: text}}, Notes: notes}, nil
+}
+
+// settings is the config the entries say, and the notes of what it leaves out.
+func settings(entries []wire.PresetEntry) (map[string]any, []string, error) {
 	rules := map[string]any{}
 	config := map[string]any{"rules": rules}
 	shared := map[string][]part{}
 	plain := map[string]bool{}
 	seen := map[string]bool{}
-	for i, e := range req.Entries {
+	for i, e := range entries {
 		at := fmt.Sprintf("/entries/%d", i)
 		if err := source(e.Target); err != nil {
-			return wire.PresetResponse{}, err
+			return nil, nil, err
 		}
 		if strings.Contains(e.Key, "/") {
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "the rule %q is a Stylelint plugin's, and the preset loads none", e.Key)
+			return nil, nil, plugin.Refusedf(at+"/key", "the rule %q is a Stylelint plugin's, and the preset loads none", e.Key)
 		}
 		if seen[e.Key] {
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "the rule %q is set twice", e.Key)
+			return nil, nil, plugin.Refusedf(at+"/key", "the rule %q is set twice", e.Key)
 		}
 		seen[e.Key] = true
 		if e.Key == directives {
 			setting, err := writeDirectives(i, e)
 			if err != nil {
-				return wire.PresetResponse{}, err
+				return nil, nil, err
 			}
 			config[directives] = setting
 			continue
@@ -366,13 +379,13 @@ func (Stylelint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 		if rule, _, ok := splitPart(e.Key); ok {
 			p, err := readPart(i, e)
 			if err != nil {
-				return wire.PresetResponse{}, err
+				return nil, nil, err
 			}
 			shared[rule] = append(shared[rule], p)
 			continue
 		}
 		if strings.Contains(e.Key, ":") {
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "%q takes no name: the rules set one part at a time are %v", e.Key, slices.Sorted(maps.Keys(sharedRules)))
+			return nil, nil, plugin.Refusedf(at+"/key", "%q takes no name: the rules set one part at a time are %v", e.Key, slices.Sorted(maps.Keys(sharedRules)))
 		}
 		plain[e.Key] = true
 		if e.Off {
@@ -384,23 +397,23 @@ func (Stylelint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 			value = json.RawMessage("true")
 		}
 		if string(value) == "null" {
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/value", "the value null switches %s off, and the entry is on", e.Key)
+			return nil, nil, plugin.Refusedf(at+"/value", "the value null switches %s off, and the entry is on", e.Key)
 		}
 		secondary := map[string]json.RawMessage{}
 		if len(e.Options) > 0 {
 			if err := json.Unmarshal(e.Options, &secondary); err != nil || secondary == nil {
-				return wire.PresetResponse{}, plugin.Refusedf(at+"/options", "the options of %s are Stylelint's secondary options, an object", e.Key)
+				return nil, nil, plugin.Refusedf(at+"/options", "the options of %s are Stylelint's secondary options, an object", e.Key)
 			}
 		}
 		if _, ok := secondary["severity"]; ok {
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/options/severity", "the severity of %s is the entry's, not an option", e.Key)
+			return nil, nil, plugin.Refusedf(at+"/options/severity", "the severity of %s is the entry's, not an option", e.Key)
 		}
 		switch e.Severity {
 		case "":
 		case wire.SeverityError, wire.SeverityWarning:
 			secondary["severity"] = json.RawMessage(`"` + string(e.Severity) + `"`)
 		default:
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/severity", "Stylelint has no severity %q", e.Severity)
+			return nil, nil, plugin.Refusedf(at+"/severity", "Stylelint has no severity %q", e.Severity)
 		}
 		if len(secondary) == 0 {
 			rules[e.Key] = []any{value}
@@ -408,28 +421,33 @@ func (Stylelint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 			rules[e.Key] = []any{value, secondary}
 		}
 	}
-	settings, notes, err := writeShared(shared)
+	merged, notes, err := writeShared(shared)
 	if err != nil {
-		return wire.PresetResponse{}, err
+		return nil, nil, err
 	}
-	for _, rule := range slices.Sorted(maps.Keys(settings)) {
+	for _, rule := range slices.Sorted(maps.Keys(merged)) {
 		if plain[rule] {
-			return wire.PresetResponse{}, plugin.Refusedf("/entries", "%s is set whole and by named parts, and one setting cannot be both", rule)
+			return nil, nil, plugin.Refusedf("/entries", "%s is set whole and by named parts, and one setting cannot be both", rule)
 		}
-		rules[rule] = settings[rule]
+		rules[rule] = merged[rule]
 	}
+	return config, notes, nil
+}
+
+// written is the module that exports the config.
+func written(mark string, config map[string]any) (string, error) {
 	body, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
-		return wire.PresetResponse{}, plugin.Refusedf("/entries", "an entry's value is no JSON: %v", err)
+		return "", plugin.Refusedf("/entries", "an entry's value is no JSON: %v", err)
 	}
 	if err := refuseProto(body); err != nil {
-		return wire.PresetResponse{}, err
+		return "", err
 	}
 	head := ""
-	if req.Mark != "" {
-		head = "// " + req.Mark + "\n"
+	if mark != "" {
+		head = "// " + mark + "\n"
 	}
-	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: head + "export default " + string(body) + ";\n"}}, Notes: notes}, nil
+	return head + "export default " + string(body) + ";\n", nil
 }
 
 // refuseProto refuses the key __proto__ anywhere in the config to write: in a JavaScript object literal it sets the
