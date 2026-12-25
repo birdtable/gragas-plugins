@@ -30,8 +30,30 @@ func under(folder, above string) bool {
 	return above == "" || folder == above || strings.HasPrefix(folder, above+"/")
 }
 
+// globbed is the folder as a glob of itself alone: a folder's name can hold what a glob reads as its own.
+func globbed(folder string) string {
+	var b strings.Builder
+	for _, c := range folder {
+		if strings.ContainsRune(`*?[]{}()!+@|\`, c) {
+			b.WriteByte('\\')
+		}
+		b.WriteRune(c)
+	}
+	return b.String()
+}
+
+// kept is an entry of a package as the decisions leave it: the rules that still need it, and the folders below in which
+// none of them does.
+type kept struct {
+	folder string
+	entry  packageEntry
+	live   []string
+	off    []string
+}
+
 // leaveOut is the packages without the entries no rule needs any more, the objects that switch a rule off below a
-// package's folder, and what could not be left out.
+// package's folder, and what could not be left out. An object switches off a key, whichever entry wrote it, so a key is
+// off in a folder only where no entry of it is needed there.
 func leaveOut(packages []packageEntries, left []decision) ([]packageEntries, []offBlock, []notDone) {
 	whole := func(rule, folder string) bool {
 		return slices.ContainsFunc(left, func(d decision) bool {
@@ -52,47 +74,77 @@ func leaveOut(packages []packageEntries, left []decision) ([]packageEntries, []o
 		}
 		return out
 	}
-	var kept []packageEntries
-	var blocks []offBlock
-	missed := []notDone{}
+	var all []kept
 	for _, pkg := range packages {
-		out := packageEntries{Folder: pkg.Folder}
 		for _, e := range pkg.Entries {
-			live := slices.DeleteFunc(slices.Clone(e.Rules), func(rule string) bool { return whole(rule, pkg.Folder) })
-			if len(live) == 0 {
-				continue
-			}
-			stays := func(rule string, folders []string) {
-				missed = append(missed, notDone{Rule: rule, What: "leave-out-folder", Folders: folders, Why: e.Key + " stays on there for another rule"})
-			}
-			for _, rule := range e.Rules {
-				if !slices.Contains(live, rule) && len(live) > 0 {
-					stays(rule, []string{pkg.Folder})
-				}
-			}
-			// A folder is off where every rule that needs the entry is left out of it.
-			var common []string
-			for n, rule := range live {
+			k := kept{folder: pkg.Folder, entry: e}
+			k.live = slices.DeleteFunc(slices.Clone(e.Rules), func(rule string) bool { return whole(rule, pkg.Folder) })
+			for n, rule := range k.live {
 				folders := below(rule, pkg.Folder)
 				if n == 0 {
-					common = folders
+					k.off = folders
 					continue
 				}
-				common = slices.DeleteFunc(common, func(f string) bool { return !slices.Contains(folders, f) })
+				k.off = slices.DeleteFunc(k.off, func(f string) bool { return !slices.Contains(folders, f) })
 			}
-			for _, rule := range live {
-				for _, f := range below(rule, pkg.Folder) {
-					if !slices.Contains(common, f) {
-						stays(rule, []string{f})
-					}
+			all = append(all, k)
+		}
+	}
+	// needed is whether another entry of the key still holds it somewhere in folder.
+	needed := func(i int, folder string) bool {
+		for j, other := range all {
+			if i == j || other.entry.Key != all[i].entry.Key || len(other.live) == 0 {
+				continue
+			}
+			if (under(folder, other.folder) || under(other.folder, folder)) && !slices.ContainsFunc(other.off, func(f string) bool { return under(folder, f) }) {
+				return true
+			}
+		}
+		return false
+	}
+	missed := []notDone{}
+	stays := func(e packageEntry, rule, folder string) {
+		missed = append(missed, notDone{Rule: rule, What: "leave-out-folder", Folders: []string{folder}, Why: e.Key + " stays on there for another rule"})
+	}
+	var blocks []offBlock
+	for i, k := range all {
+		if len(k.live) == 0 {
+			if needed(i, k.folder) {
+				for _, rule := range k.entry.Rules {
+					stays(k.entry, rule, k.folder)
 				}
 			}
-			for _, f := range common {
-				blocks = append(blocks, offBlock{Files: f + "/**", Key: e.Key})
-			}
-			out.Entries = append(out.Entries, e)
+			continue
 		}
-		kept = append(kept, out)
+		for _, rule := range k.entry.Rules {
+			if !slices.Contains(k.live, rule) {
+				stays(k.entry, rule, k.folder)
+			}
+		}
+		for _, rule := range k.live {
+			for _, f := range below(rule, k.folder) {
+				if !slices.Contains(k.off, f) || needed(i, f) {
+					stays(k.entry, rule, f)
+				}
+			}
+		}
+		for _, f := range k.off {
+			if block := (offBlock{Files: globbed(f) + "/**", Key: k.entry.Key}); !needed(i, f) && !slices.Contains(blocks, block) {
+				blocks = append(blocks, block)
+			}
+		}
 	}
-	return kept, blocks, missed
+	var out []packageEntries
+	i := 0
+	for _, pkg := range packages {
+		one := packageEntries{Folder: pkg.Folder}
+		for range pkg.Entries {
+			if len(all[i].live) > 0 {
+				one.Entries = append(one.Entries, all[i].entry)
+			}
+			i++
+		}
+		out = append(out, one)
+	}
+	return out, blocks, missed
 }

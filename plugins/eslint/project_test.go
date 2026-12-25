@@ -68,4 +68,61 @@ func TestProjectDecisions(t *testing.T) {
 	if len(missed) != 1 || missed[0].Rule != "vars" {
 		t.Errorf("not_done = %+v, want vars alone", missed)
 	}
+
+	// One of two entries of a key is left out: the key stays on, and not_done says so.
+	two := []packageEntries{{Folder: "apps/web", Entries: []packageEntry{entry("eqeqeq", "", "strict"), entry("eqeqeq", "", "loose")}}}
+	_, blocks, missed = leaveOut(two, []decision{{Rule: "strict", Folders: []string{"apps/web/src"}}})
+	if len(blocks) != 0 || len(missed) != 1 || missed[0].Rule != "strict" {
+		t.Errorf("two entries, one left out below: %+v %+v", blocks, missed)
+	}
+	// The same in a package below the root's: its rule holds, so the root's off object is not written over it.
+	nested := []packageEntries{
+		{Folder: "", Entries: []packageEntry{entry("eqeqeq", "", "strict")}},
+		{Folder: "apps/web", Entries: []packageEntry{entry("eqeqeq", "", "loose")}},
+	}
+	_, blocks, missed = leaveOut(nested, []decision{{Rule: "strict", Folders: []string{"apps/web"}}})
+	if len(blocks) != 0 || len(missed) != 1 || missed[0].Rule != "strict" {
+		t.Errorf("a nested package still needs the key: %+v %+v", blocks, missed)
+	}
+	// A folder's name is not read as a glob.
+	_, blocks, _ = leaveOut(packages, []decision{{Rule: "logs", Folders: []string{"apps/web/app/[id]"}}})
+	if !slices.Equal(blocks, []offBlock{{Files: `apps/web/app/\[id\]/**`, Key: "no-console"}}) {
+		t.Errorf("off blocks = %+v", blocks)
+	}
+
+	exempt := entry("no-debugger", "", "debug")
+	exempt.Exempt = []string{"apps/web/scripts/**"}
+	for _, c := range []struct {
+		entry  packageEntry
+		prints []string
+		want   []string
+		unread int
+	}{
+		// An option the rule book does not set, or a member it does not write, may loosen the rule.
+		{entry("no-console", "", "logs"), []string{`[2,{"allow":["log"]}]`}, nil, 1},
+		{packageEntry{PresetEntry: wire.PresetEntry{Key: "max-lines", Target: "source", Severity: wire.SeverityError, Rules: []string{"logs"}, Options: wire.Value(`{"max":300}`)}}, []string{`[2,{"max":300,"skipComments":true}]`}, nil, 1},
+		// The looser of the JavaScript and the TypeScript value is the answer.
+		{entry("complexity", "10", "size"), []string{`[2,10]`, `[2,20]`}, []string{"size weaker"}, 0},
+		// The file printed may be an exempt one.
+		{exempt, []string{`[0]`}, nil, 1},
+	} {
+		var prints []wire.Result
+		for _, rule := range c.prints {
+			one := printed
+			one.Stdout = &wire.Bytes{Data: []byte(`{"rules":{"` + c.entry.Key + `":` + rule + `}}`)}
+			prints = append(prints, one)
+		}
+		got := e.compare(compareRequest{
+			ToolVersion: "10.16.0",
+			Packages:    []packageEntries{{Folder: "apps/web", Entries: []packageEntry{c.entry}}},
+			Printed:     map[string][]wire.Result{"apps/web": prints},
+		})
+		var said []string
+		for _, l := range got.Lines {
+			said = append(said, l.Rule+" "+l.Verdict)
+		}
+		if !slices.Equal(said, c.want) || len(got.Unread) != c.unread || len(got.Missing) != 0 {
+			t.Errorf("%s %q: compare = %q, want %q: %+v", c.entry.Key, c.prints, said, c.want, got)
+		}
+	}
 }

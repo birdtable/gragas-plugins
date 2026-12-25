@@ -70,28 +70,58 @@ type compareResponse struct {
 	Unread  []unreadFile   `json:"unread"`
 }
 
-// inEffect is the entries of a folder's prints, by key.
-func (e Eslint) inEffect(r compareRequest, prints []wire.Result) (map[string]wire.Entry, error) {
+// inEffect is what a folder's prints hold of each key: the entry of the two read as one first, which says whether it
+// runs, and then each print's own where it is on, since a JavaScript and a TypeScript file can hold two values.
+func (e Eslint) inEffect(r compareRequest, prints []wire.Result) (map[string][]wire.Entry, error) {
 	req := wire.EntriesRequest{Gathered: wire.Gathered{ToolVersion: r.ToolVersion, Config: r.Config, Have: prints[:1]}, Target: "source"}
 	out, err := e.printed(req)
 	if err != nil {
 		return nil, err
 	}
+	read := []wire.EntriesResponse{out}
 	if len(prints) > 1 {
 		req.Have = prints[:2]
 		ts, err := e.printed(req)
 		if err != nil {
 			return nil, err
 		}
-		if out, err = merged(out, ts); err != nil {
+		both, err := merged(out, ts)
+		if err != nil {
 			return nil, err
 		}
+		read = []wire.EntriesResponse{both, out, ts}
 	}
-	byKey := map[string]wire.Entry{}
-	for _, entry := range out.Entries {
-		byKey[entry.Key] = entry
+	byKey := map[string][]wire.Entry{}
+	for i, one := range read {
+		for _, entry := range one.Entries {
+			if i == 0 || entry.On {
+				byKey[entry.Key] = append(byKey[entry.Key], entry)
+			}
+		}
 	}
 	return byKey, nil
+}
+
+// loosest is the one of theirs that stands lowest against ours. It is unknown where one of them cannot be compared and
+// none is looser.
+func loosest(ours wire.PresetEntry, theirs []wire.Entry) (wire.Entry, int, bool) {
+	at, side, unknown := theirs[0], 0, false
+	for i, entry := range theirs {
+		// A rule's one option reads back as its options, and the rule book writes it as its value.
+		if len(ours.Value) > 0 && len(entry.Value) == 0 && isScalar(entry.Options) {
+			entry.Value, entry.Options = entry.Options, nil
+		}
+		got, known := compareEntry(ours, entry)
+		switch {
+		case !known:
+			unknown = true
+		case got < 0:
+			return entry, -1, true
+		case i == 0 || got > side:
+			at, side = entry, got
+		}
+	}
+	return at, side, !unknown
 }
 
 func (e Eslint) compare(r compareRequest) compareResponse {
@@ -121,10 +151,10 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 			if ours.Off {
 				continue
 			}
-			theirs, held := have[ours.Key]
-			if !held || !theirs.On {
-				if len(ours.Files) > 0 {
-					unread("the config printed is for one file, and " + ours.Key + " holds in some files only")
+			found := have[ours.Key]
+			if len(found) == 0 || !found[0].On {
+				if len(ours.Files) > 0 || len(ours.Exempt) > 0 {
+					unread("the config printed is for one file, and " + ours.Key + " does not hold in every file")
 					continue
 				}
 				for _, rule := range ours.Rules {
@@ -132,11 +162,7 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 				}
 				continue
 			}
-			// A rule's one option reads back as its options, and the rule book writes it as its value.
-			if len(ours.Value) > 0 && len(theirs.Value) == 0 && isScalar(theirs.Options) {
-				theirs.Value, theirs.Options = theirs.Options, nil
-			}
-			side, known := compareEntry(ours.PresetEntry, theirs)
+			theirs, side, known := loosest(ours.PresetEntry, found)
 			if !known {
 				unread("the value of " + ours.Key + " cannot be compared")
 				continue
@@ -156,7 +182,7 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 			}
 		}
 		for _, key := range slices.Sorted(maps.Keys(have)) {
-			if theirs := have[key]; theirs.On && !asked[key] {
+			if theirs := have[key][0]; theirs.On && !asked[key] {
 				out.Lines = append(out.Lines, comparedLine{File: file, Folders: folders, Verdict: verdictExtra, Theirs: shownEntry(theirs.Severity, theirs.Value, theirs.Options)})
 			}
 		}
@@ -186,26 +212,32 @@ func compareEntry(ours wire.PresetEntry, theirs wire.Entry) (int, bool) {
 		}
 		sides = append(sides, side)
 	}
-	// ESLint prints a rule's default options beside what was set, so only what the rule book sets is held to.
+	// ESLint prints a rule's default options beside what was set, and they are not known here: what the rule book does
+	// not set cannot be judged.
+	unknown := false
 	for _, pair := range [][2]wire.Value{{ours.Value, theirs.Value}, {ours.Options, theirs.Options}} {
 		if len(pair[0]) == 0 {
+			unknown = unknown || len(pair[1]) > 0
 			continue
 		}
 		var a, b any
 		if json.Unmarshal(pair[0], &a) != nil || json.Unmarshal(pair[1], &b) != nil {
-			return 0, false
+			unknown = true
+			continue
 		}
 		side, known := compareValue(ours.Key, "", a, b)
-		if !known {
-			return 0, false
+		unknown = unknown || !known
+		if known {
+			sides = append(sides, side)
 		}
-		sides = append(sides, side)
 	}
-	if len(sides) == 0 {
-		return 0, true
-	}
-	if slices.Min(sides) < 0 {
+	switch {
+	case len(sides) > 0 && slices.Min(sides) < 0:
 		return -1, true
+	case unknown:
+		return 0, false
+	case len(sides) == 0:
+		return 0, true
 	}
 	return slices.Max(sides), true
 }
@@ -217,20 +249,24 @@ func compareValue(key, name string, ours, theirs any) (int, bool) {
 		if !ok {
 			return 0, false
 		}
-		side := 0
+		side, unknown := 0, false
 		for _, member := range slices.Sorted(maps.Keys(a)) {
 			got, known := compareValue(key, member, a[member], b[member])
-			if !known {
-				return 0, false
-			}
-			if got < 0 || side == 0 {
+			switch {
+			case !known:
+				unknown = true
+			case got < 0:
+				return -1, true
+			case got > 0:
 				side = got
 			}
-			if side < 0 {
-				break
-			}
 		}
-		return side, true
+		// A member the rule book does not write may loosen the rule.
+		for member := range b {
+			_, said := a[member]
+			unknown = unknown || !said
+		}
+		return side, !unknown
 	}
 	if reflect.DeepEqual(ours, theirs) {
 		return 0, true
