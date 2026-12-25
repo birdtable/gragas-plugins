@@ -76,7 +76,7 @@ func TestThePathsHoldFromAModuleBelowTheRoot(t *testing.T) {
 		t.Errorf("the module below the root: want unused and no errcheck:\n%s\n%s", out, built.Files[0].Text)
 	}
 
-	wd := strings.Replace(built.Files[0].Text, `"relative-path-mode": "cfg"`, `"relative-path-mode": "wd"`, 1)
+	wd := strings.Replace(built.Files[0].Text, `"relative-path-mode":"cfg"`, `"relative-path-mode":"wd"`, 1)
 	if wd == built.Files[0].Text {
 		t.Fatalf("the built file holds no path mode to change:\n%s", wd)
 	}

@@ -155,10 +155,10 @@ func (c comparison) walk(n *yaml.Node, at []string) {
 			continue
 		}
 		path := append(slices.Clone(at), segs...)
-		switch {
-		case v.Kind == yaml.MappingNode:
+		switch v.Kind {
+		case yaml.MappingNode:
 			c.walk(v, path)
-		case v.Kind == yaml.SequenceNode:
+		case yaml.SequenceNode:
 			for _, item := range v.Content {
 				c.item(item, path)
 			}
