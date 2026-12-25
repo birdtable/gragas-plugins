@@ -229,8 +229,8 @@ tsc_reads() (
   printf '{"extends": "./base.json", "files": ["src/one.ts"]}\n' >project/files.json
   printf '{"extends": "./base.json", "references": [{"path": "./referred.json"}]}\n' >project/references.json
   printf '{"compilerOptions": {"composite": true}, "files": []}\n' >project/referred.json
-  printf '{"compilerOptions": {\n' >project/unparsed.json
-  printf '{"extends": "./not-there.json"}\n' >project/missing.json
+  printf '{"compilerOptions": {"noSuchOption": true}, "include": ["src"]}\n' >project/unknown.json
+  printf '{"extends": "./unknown.json"}\n' >project/inherited.json
   # read_alone <name>: the planned step, with the project's <name>.json as its tsconfig.json.
   read_alone() {
     dir="alone-$1"
@@ -249,10 +249,10 @@ tsc_reads() (
     jq -S .compilerOptions "$name.read" >"$name.alone"
     diff "$name.full" "$name.alone" || fail "tsc: the read of $name.json gives other compiler options"
   done
-  for name in unparsed missing; do
+  for name in unknown inherited; do
     code=0; read_alone "$name" >"$name.read" 2>&1 || code=$?
     cat "$name.read"
-    [ "$code" != 0 ] && grep -q -E 'error TS[0-9]+' "$name.read" || fail "tsc: a broken config is read: $name"
+    [ "$code" != 0 ] && grep -q -F 'error TS5023' "$name.read" || fail "tsc: a broken config is read: $name"
   done
 )
 

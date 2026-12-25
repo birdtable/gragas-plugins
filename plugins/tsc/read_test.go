@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -55,5 +56,40 @@ func TestAConfigReadNeverWritesOverAProjectFile(t *testing.T) {
 	base := []wire.Result{{Kind: wire.KindRead, Files: []wire.File{{Path: readSource, Data: wire.Bytes{Data: []byte(`{}`)}}}}}
 	if _, err := readPlan(t, "tsconfig.json", `{"extends":"./`+readSource+`"}`, 1, base); err == nil {
 		t.Errorf("a base named %s is read", readSource)
+	}
+}
+
+// TestAConfigWithReferencesIsRead: tsc --showConfig opens no referenced project.
+func TestAConfigWithReferencesIsRead(t *testing.T) {
+	res, err := readPlan(t, "tsconfig.json", `{"references":[{"path":"./b"}],"include":["src"]}`, 0, []wire.Result{})
+	if err != nil || len(res.Steps) != 1 || res.Steps[0].Run == nil {
+		t.Fatalf("steps %v, err %v, want one run", res.Steps, err)
+	}
+}
+
+// TestAnEmptyFilesListIsRefused: tsc refuses it with TS18002, and the placed config would hide that.
+func TestAnEmptyFilesListIsRefused(t *testing.T) {
+	_, err := readPlan(t, "tsconfig.json", `{"files":[]}`, 0, []wire.Result{})
+	if err == nil || !strings.Contains(err.Error(), "TS18002") {
+		t.Errorf("err %v, want TS18002", err)
+	}
+	if _, err := readPlan(t, "tsconfig.json", `{"files":[],"references":[{"path":"./b"}]}`, 0, []wire.Result{}); err != nil {
+		t.Errorf("a config that only references is refused: %v", err)
+	}
+}
+
+// TestAFailedPrintGivesTheWordsOfTsc: tsc writes its errors to stdout, and the placed name is not shown.
+func TestAFailedPrintGivesTheWordsOfTsc(t *testing.T) {
+	p, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	exit := 1
+	_, err = p.Entries(wire.EntriesRequest{
+		Config: []wire.Config{{Path: "tsconfig.json"}},
+		Have:   []wire.Result{{Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte("gragas-showconfig.json(1,2): error TS5023: Unknown compiler option 'x'.\n")}}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "TS5023") || strings.Contains(err.Error(), readConfig) {
+		t.Errorf("err %v, want TS5023 of tsconfig.json", err)
 	}
 }

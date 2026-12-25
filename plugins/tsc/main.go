@@ -71,6 +71,9 @@ func (t Tsc) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		}
 	}
 	if len(req.Config) > 0 {
+		if err := refuseEmptyFiles(req.Config[0].Data.Raw()); err != nil {
+			return wire.PlanResponse{}, err
+		}
 		steps, err := closure(req.Config[0], req.Round, req.Have)
 		if err != nil || len(steps) > 0 {
 			return wire.PlanResponse{Steps: steps}, err
@@ -92,6 +95,47 @@ const (
 	readConfig = "gragas-showconfig.json"
 	readSource = "gragas-showconfig.ts"
 )
+
+// refuseEmptyFiles refuses what tsc refuses with TS18002, which the placed config's own "files" would hide: an empty
+// "files" in a config that extends nothing and references nothing. A text that is no object is closure's to refuse.
+func refuseEmptyFiles(data []byte) error {
+	top, _, err := members(plain(data))
+	if err != nil {
+		return nil
+	}
+	var files, references []json.RawMessage
+	_, extends := top["extends"]
+	_ = json.Unmarshal(top["references"], &references)
+	if json.Unmarshal(top["files"], &files) == nil && files != nil && len(files) == 0 && !extends && len(references) == 0 {
+		return plugin.Refusedf(refusedAt, "TS18002: the 'files' list in the config file is empty")
+	}
+	return nil
+}
+
+// printedLines is how much of tsc's output a failed config read gives.
+const printedLines = 3
+
+// Entries says why where tsc did not print the config, in tsc's own words, which it writes to stdout; else it is the
+// declarative read.
+func (t Tsc) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
+	for i, r := range req.Have {
+		if r.Kind != wire.KindRun || r.Exit == nil || *r.Exit == 0 || r.Stdout == nil {
+			continue
+		}
+		text := strings.TrimSpace(string(r.Stdout.Raw()))
+		if text == "" {
+			continue
+		}
+		lines := strings.Split(text, "\n")
+		text = strings.Join(lines[:min(len(lines), printedLines)], "\n")
+		// The placed names are the plugin's, so the message names the project's config.
+		if len(req.Config) > 0 {
+			text = strings.ReplaceAll(text, readConfig, path.Base(req.Config[0].Path))
+		}
+		return wire.EntriesResponse{}, plugin.Unreadablef(fmt.Sprintf("/have/%d/stdout", i), "the tool exited %d printing its config: %s", *r.Exit, text)
+	}
+	return t.Plugin.Entries(req)
+}
 
 // withoutSources is res with each print of the project's config taken through readConfig.
 func withoutSources(req wire.PlanRequest, res wire.PlanResponse) (wire.PlanResponse, error) {
