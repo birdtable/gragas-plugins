@@ -16,12 +16,12 @@ use (
 	./plugins/dependency-cruiser
 	./plugins/eslint
 	./plugins/gitleaks
-	./plugins/go-vet
+	./plugins/go
 	./plugins/golangci-lint
 	./plugins/html-validate
 	./plugins/knip
 	./plugins/lychee
-	./plugins/markdownlint
+	./plugins/markdownlint-cli2
 	./plugins/oasdiff
 	./plugins/osv-scanner
 	./plugins/prettier

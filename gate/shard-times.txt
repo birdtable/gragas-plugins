@@ -16,7 +16,7 @@ eslint/3.2.1 75
 eslint/4.0.0 99
 gitleaks/3.0.0 6
 gitleaks/4.0.0 38
-go-vet/3.0.1 7
+go/4.0.0 7
 golangci-lint/3.0.0 90
 golangci-lint/3.1.0 195
 golangci-lint/4.0.0 58
@@ -26,7 +26,7 @@ html-validate/3.0.0 99
 html-validate/3.0.1 184
 knip/3.0.0 240
 lychee/3.0.0 156
-markdownlint/3.0.0 166
+markdownlint-cli2/3.0.2 166
 oasdiff/3.0.0 88
 osv-scanner/3.0.0 23
 prettier/3.0.1 146

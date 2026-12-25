@@ -2,7 +2,7 @@
   "contract": 3,
   "needs": [],
   "kind": "tool",
-  "name": "go-vet",
+  "name": "go",
   "version": "4.0.0",
   "tool": "go",
   "tool_versions": ">=1.24.0 <2.0.0",

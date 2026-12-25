@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
-const bundle = "3.0.1"
+const bundle = "3.0.2"
 
 // rulesDigest is rules.txt as taken from markdownlint 0.42.0's lib/rules.mjs. A new tool release is a new list and a
 // new digest, never an edit of one rule.

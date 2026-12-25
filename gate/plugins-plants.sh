@@ -38,6 +38,7 @@
 # older-form-red holds a manifest.json beside its plugin.json, two-versions-red a second version folder and
 # two-versions-v-red one whose name begins with v: each is
 # refused before a bundle is read.
+# name-tool-differ-red is the clean control with another tool than its name and folder.
 # The harness road (gate/plugin-road.sh): harness-control is a harness bundle gate/harness-plugins names, taken in and
 # not run through plugin test. harness-tool-field-red holds a tool's field and harness-digest-red a digest that is not
 # the module's, each refused by `plugin add`; tool-says-harness-red is a tool that calls itself a harness to leave
