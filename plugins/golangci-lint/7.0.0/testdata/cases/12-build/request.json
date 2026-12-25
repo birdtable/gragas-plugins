@@ -1,0 +1,46 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "2.15.0",
+    "version_from": "installed",
+    "inputs": [
+      {
+        "path": "settings.yml",
+        "data": {
+          "text": "{}\n"
+        }
+      }
+    ],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "govet",
+            "target": "source",
+            "severity": "error",
+            "value": true,
+            "options": [
+              1
+            ],
+            "trial": false,
+            "rules": [
+              "go.govet.1"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [],
+    "left_out": [],
+    "level": [],
+    "changed": [],
+    "shown": []
+  }
+}
