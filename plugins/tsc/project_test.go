@@ -68,4 +68,28 @@ func TestProjectDecisions(t *testing.T) {
 	if !slices.Equal(not, []string{"libs leave-out-folder", "unused leave-out-folder", "target leave-out"}) {
 		t.Errorf("not_done = %q", not)
 	}
+
+	// A member of strict set off by itself takes checks away, and a value that cannot be read is unread.
+	loose := printed
+	loose.Stdout = &wire.Bytes{Data: []byte(`{"compilerOptions":{"strict":true,"strictNullChecks":false}}`)}
+	got = compare(compareRequest{
+		Packages: []packageEntries{{Folder: "apps/web", Entries: []wire.PresetEntry{entry("strict", "true", "strict"), entry("noImplicitAny", "", "any")}}},
+		Printed:  map[string]wire.Result{"apps/web": loose},
+	})
+	if len(got.Lines) != 1 || got.Lines[0].Verdict != verdictWeaker || len(got.Unread) != 1 {
+		t.Errorf("strict with a member off: %+v", got)
+	}
+
+	// Two entries of one option, one left out: it stays. So does a member that strict holds for another rule.
+	_, offs, missed = leaveOut([]packageEntries{{Folder: "apps/web", Entries: []wire.PresetEntry{
+		entry("noUnusedLocals", "true", "a"), entry("noUnusedLocals", "true", "b"),
+		entry("strict", "true", "strict"), entry("noImplicitAny", "true", "any"),
+	}}}, []decision{{Rule: "a"}, {Rule: "any"}})
+	not = nil
+	for _, n := range missed {
+		not = append(not, n.Rule)
+	}
+	if len(offs) != 0 || !slices.Equal(not, []string{"a", "any"}) {
+		t.Errorf("off options = %+v, not_done = %q", offs, not)
+	}
 }

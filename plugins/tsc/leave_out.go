@@ -45,6 +45,19 @@ func leaveOut(packages []packageEntries, left []decision) ([]packageEntries, []o
 				return d.Rule == rule && (len(d.Folders) == 0 || slices.ContainsFunc(d.Folders, func(f string) bool { return under(pkg.Folder, f) }))
 			})
 		}
+		// An option stays where an entry of it still has a rule, and strict holds each of its family.
+		held := map[string]bool{}
+		for _, e := range pkg.Entries {
+			if !slices.ContainsFunc(e.Rules, func(rule string) bool { return !whole(rule) }) {
+				continue
+			}
+			held[e.Key] = true
+			if e.Key == "strict" && string(e.Value) == "true" {
+				for _, member := range strictFamily {
+					held[member] = true
+				}
+			}
+		}
 		for _, e := range pkg.Entries {
 			live := slices.DeleteFunc(slices.Clone(e.Rules), whole)
 			for _, rule := range e.Rules {
@@ -68,8 +81,14 @@ func leaveOut(packages []packageEntries, left []decision) ([]packageEntries, []o
 				out.Entries = append(out.Entries, e)
 				continue
 			}
-			if strict, known := stricterWhen[e.Key]; known {
-				offs = append(offs, offOption{Folder: pkg.Folder, Key: e.Key, Value: !strict})
+			if held[e.Key] {
+				for _, rule := range e.Rules {
+					missed = append(missed, notDone{Rule: rule, What: "leave-out-folder", Folders: []string{pkg.Folder}, Why: e.Key + " stays on there for another rule"})
+				}
+			} else if strict, known := stricterWhen[e.Key]; known {
+				if off := (offOption{Folder: pkg.Folder, Key: e.Key, Value: !strict}); !slices.Contains(offs, off) {
+					offs = append(offs, off)
+				}
 			} else {
 				for _, rule := range e.Rules {
 					missed = append(missed, notDone{Rule: rule, What: "leave-out", Folders: []string{pkg.Folder}, Why: e.Key + " has no value that turns it off"})

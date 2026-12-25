@@ -114,7 +114,11 @@ func compare(r compareRequest) compareResponse {
 		for _, ours := range pkg.Entries {
 			asked[ours.Key] = true
 			var want any
-			if ours.Off || json.Unmarshal(ours.Value, &want) != nil {
+			if ours.Off {
+				continue
+			}
+			if json.Unmarshal(ours.Value, &want) != nil {
+				unread("the rule book's value of " + ours.Key + " cannot be read")
 				continue
 			}
 			got, set := have[ours.Key]
@@ -145,6 +149,20 @@ func compare(r compareRequest) compareResponse {
 				line.Verdict = verdictStricter
 				if looser {
 					line.Verdict = verdictWeaker
+				}
+			}
+			// strict holds while each of its family does: a member set off by itself takes its checks away.
+			if ours.Key == "strict" && want == true && got == true {
+				theirs := map[string]any{}
+				for _, member := range strictFamily {
+					if have[member] == false {
+						theirs[member] = false
+					}
+				}
+				if len(theirs) > 0 {
+					theirs["strict"] = true
+					looser := true
+					line.Theirs, line.Looser, line.Verdict = theirs, &looser, verdictWeaker
 				}
 			}
 			for _, rule := range ours.Rules {
