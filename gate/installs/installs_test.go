@@ -373,7 +373,7 @@ func clean() fstest.MapFS {
 		"plugins/eslint/1.0.3/plugin.json":        {Data: []byte("{\"wiring\": {\"install\": [\"npm\", \"install\", \"--save-dev\", \"--save-exact\", \"eslint@10.16.0\", \"@eslint/js@10.0.1\"]}}\n")},
 		"plugins/eslint/adapter.yaml":             {Data: []byte("preset:\n  wiring:\n    install:\n      - npm\n      - install\n      - --save-dev\n      - --save-exact\n      - eslint@10.16.0\n      - \"@eslint/js@10.0.1\"\n")},
 		"plugins/golangci-lint/1.0.3/plugin.json": {Data: []byte("{\"wiring\": {\"install\": [\"go\", \"install\", \"github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0\"]}}\n")},
-		"plugins/go/3.0.1/plugin.json":        {Data: []byte("{\"wiring\": {\"install\": [\"go\", \"get\", \"-modfile=tools/go.mod\", \"-tool\", \"" + analyzers + "\"]}}\n")},
+		"plugins/go/3.0.1/plugin.json":            {Data: []byte("{\"wiring\": {\"install\": [\"go\", \"get\", \"-modfile=tools/go.mod\", \"-tool\", \"" + analyzers + "\"]}}\n")},
 		"plugins/golangci-lint/adapter.yaml":      {Data: []byte("preset:\n  wiring:\n    install: [go, install, github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0]\n")},
 	}
 }

@@ -46,7 +46,7 @@ var noLine = map[string]string{
 	"dependency-cruiser": "only the project knows its source folders",
 	"lychee":             "asks the network",
 	"markdownlint-cli2":  "needs a glob, which the form cannot hold",
-	"oasdiff":           "only the project knows the two specs",
+	"oasdiff":            "only the project knows the two specs",
 	"osv-scanner":        "asks the network",
 	"spectral":           "only the project knows its API files",
 	"squawk":             "only the project knows its migrations",
