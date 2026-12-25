@@ -5,6 +5,7 @@ use (
 	./gate/installs
 	./gate/record
 	./gate/taskfile
+	./gate/wasm
 	./gate/workflows
 	./plugins/actionlint
 	./plugins/agnix
