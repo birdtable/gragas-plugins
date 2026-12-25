@@ -10,6 +10,7 @@
 # A plugin folder with no bundle passes ("no bundle yet") only while RELEASES names no release of it on contract 3
 # (a tag <name>/v3.*: a plugin's major version is its contract); once RELEASES names one, a plugin that holds no bundle
 # is red, so a released plugin keeps its bundle. This rule is permanent, not a step of the move to contract 3.
+# A bundle of kind tool whose plugin.json names another name or tool than its folder is red: gragas releases none.
 # A bundle <root>/RELEASES records (<name>/v<version> as a line's first word) is released, and is not built
 # here: the module's source is the next version's, and the released folder, its manifest's wasm digest
 # included, never changes (gate/ledger.sh holds it to the commit it was released from, and `task release`
@@ -207,6 +208,10 @@ for d in "$root"/plugins/*/; do
     v="$(basename "$b")"
     if [ -n "${PLUGINS_SHARD:-}" ] && ! grep -q -x -F -- "$name/$v" "$tmp/mine"; then continue; fi
     ref="plugins/$name/$v"
+    # gragas releases a plugin of kind tool only when its name, its tool and its folder are one word.
+    if ! jq -s -e --arg n "$name" 'length == 1 and (.[0] | .kind != "tool" or (.name == $n and .tool == $n))' "$b/plugin.json" >/dev/null 2>&1; then
+      echo "plugins: $ref: a tool plugin's name, tool and folder are one word, and plugin.json's name or tool is not $name" >&2; bad=1
+    fi
     mkdir -p "$tmp/$ref"
     cp -R "$b/." "$tmp/$ref/"
     released=0

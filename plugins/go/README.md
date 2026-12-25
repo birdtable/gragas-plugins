@@ -1,6 +1,6 @@
-# go-vet
+# go
 
-The Go analyzers plugin, as its own tool: `go vet -vettool=<the installed build>`. The manifest's delivery is `none`:
+The Go analyzers plugin, named for its tool: `go vet -vettool=<the installed build>`. The manifest's delivery is `none`:
 the analyzers are code, so there is nothing to place and nothing to extend, and the manifest names no analyzers module,
 because that is the project's choice. The project's `tools/go.mod` holds it as a `tool` line, which `go get -tool`
 writes, and the plugin reads that one line with `golang.org/x/mod/modfile` (the module path checked with

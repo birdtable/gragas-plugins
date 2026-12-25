@@ -27,8 +27,8 @@ var starts = map[string]string{
 	"cspell":        "node_modules/.bin/cspell",
 	"eslint":        "node_modules/.bin/eslint",
 	"gitleaks":      "gitleaks",
+	"go":            "go",
 	"golangci-lint": "golangci-lint",
-	"go-vet":        "go",
 	"html-validate": "node_modules/.bin/html-validate",
 	"knip":          "node_modules/.bin/knip",
 	"prettier":      "node_modules/.bin/prettier",
@@ -45,8 +45,8 @@ var noLine = map[string]string{
 	"conftest":           "only the project knows its inputs",
 	"dependency-cruiser": "only the project knows its source folders",
 	"lychee":             "asks the network",
-	"markdownlint":       "needs a glob, which the form cannot hold",
-	"oasdiff":            "only the project knows the two specs",
+	"markdownlint-cli2":  "needs a glob, which the form cannot hold",
+	"oasdiff":           "only the project knows the two specs",
 	"osv-scanner":        "asks the network",
 	"spectral":           "only the project knows its API files",
 	"squawk":             "only the project knows its migrations",
@@ -87,7 +87,7 @@ func judgeRunLine(name string, m runLined) []string {
 		return []string{name + " has no run_line and no reason in noLine"}
 	case !known || noLine[name] != "":
 		return []string{name + " has a run_line, and it is not in starts or is in noLine too"}
-	case name == "go-vet":
+	case name == "go":
 		if line != vetLine {
 			return []string{name + ": the line is not " + vetLine}
 		}
@@ -179,9 +179,9 @@ func TestEachBadRunLineIsRefused(t *testing.T) {
 		{"knip", knip, "node_modules/.bin/knip " + own + " " + own},
 		{"gitleaks", "", "gitleaks git --staged"},
 		{"zizmor", "", "zizmor ."},
-		{"go-vet", "", "go vet ./..."},
-		{"go-vet", "", "go vet -vettool=$(go tool -modfile=tools/go.mod -n go-analyzers) ./..."},
-		{"go-vet", "", "go run example.com/x@latest ./..."},
+		{"go", "", "go vet ./..."},
+		{"go", "", "go vet -vettool=$(go tool -modfile=tools/go.mod -n go-analyzers) ./..."},
+		{"go", "", "go run example.com/x@latest ./..."},
 		{"lychee", "", "lychee ."},
 		{"a-new-plugin", "", ""},
 	} {
