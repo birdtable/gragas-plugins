@@ -77,9 +77,6 @@ var matching = []string{"language", "constraints", "utils", "transform", "files"
 var strengths = map[string]int{"off": 0, "hint": 1, "info": 1, "warning": 2, "error": 3}
 
 func ownRules(f wire.File) ([]ownRule, error) {
-	if f.Data == nil {
-		return nil, errors.New("sent without its bytes")
-	}
 	var out []ownRule
 	dec := yaml.NewDecoder(bytes.NewReader(f.Data.Raw()))
 	for {

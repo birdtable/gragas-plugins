@@ -26,7 +26,7 @@ func TestProjectDecisions(t *testing.T) {
 	}
 	text := doc("same", "error", "eval($A)") + "---\n" + doc("soft", "warning", "eval($A)") + "---\n" +
 		doc("other", "error", "exec($A)") + "---\n" + doc("mine", "error", "exec($A)")
-	got := compare(compareRequest{Packages: packages, Own: []wire.File{{Path: "rules/own.yml", Data: &wire.Bytes{Data: []byte(text)}}}})
+	got := compare(compareRequest{Packages: packages, Own: []wire.File{{Path: "rules/own.yml", Data: wire.Bytes{Data: []byte(text)}}}})
 	var said []string
 	for _, l := range got.Lines {
 		said = append(said, l.Rule+" "+l.Verdict+" "+strconv.FormatBool(l.Looser != nil && *l.Looser)+" "+strconv.Itoa(l.Line))
