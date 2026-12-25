@@ -40,6 +40,24 @@ func TestBuild(t *testing.T) {
 	if b, _ := json.Marshal(config); string(b) != want {
 		t.Errorf("config: %s", b)
 	}
+	scoped := entry("unit-allowed-list", "units", `["rem"]`)
+	scoped.Files = []string{"apps/web/theme/**"}
+	only, err := Stylelint{}.build(buildRequest{
+		Packages: []packageEntries{{Folder: "apps/web", Entries: []packageEntry{scoped}}},
+		LeftOut:  []decision{{Rule: "units", Folders: []string{"apps/web/legacy"}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(only.Files) != 1 || len(only.NotDone) != 0 {
+		t.Fatalf("scoped: %+v", only)
+	}
+	// the later override switches the rule off in the folder, and the files it holds in keep it elsewhere
+	text := strings.Join(strings.Fields(only.Files[0].Text), "")
+	first, then := strings.Index(text, `"theme/**"`), strings.Index(text, `"legacy/**"`)
+	if first < 0 || then < first || !strings.Contains(text, `"unit-allowed-list":null`) {
+		t.Errorf("scoped: %s", only.Files[0].Text)
+	}
 	if len(got.Lines) != 1 || got.Lines[0].Target != "../../.gragas/presets/stylelint/apps/web/stylelint.config.mjs" || got.Lines[0].File != "apps/web/.stylelintrc.json" {
 		t.Errorf("lines: %+v", got.Lines)
 	}

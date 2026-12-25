@@ -292,8 +292,42 @@ func onePackage(req buildRequest, pkg packageEntries) (map[string]any, []notDone
 			}
 			overrides = append(overrides, map[string]any{"files": globs(entries[0].Exempt), "rules": off})
 		}
-		for _, f := range decidedBelow(req, pkg.Folder) {
-			if reflect.DeepEqual(at(req, entries, f), at(req, entries, pkg.Folder)) {
+	}
+	below := decidedBelow(req, pkg.Folder)
+	// Of a scoped entry, a folder can only switch a rule off: a later override does that, and the project's own setting
+	// still wins over it. Another value would need "these files within that folder", which Stylelint cannot name.
+	for _, key := range scopes {
+		entries := scoped[key]
+		was, _, err := settings(at(req, entries, pkg.Folder))
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, f := range below {
+			here, _, err := settings(at(req, entries, f))
+			if err != nil {
+				return nil, nil, err
+			}
+			plainHere, _, err := settings(at(req, plain, f))
+			if err != nil {
+				return nil, nil, err
+			}
+			off := map[string]any{}
+			changed := !reflect.DeepEqual(was[directives], here[directives])
+			for rule, value := range was["rules"].(map[string]any) {
+				now, ok := here["rules"].(map[string]any)[rule]
+				switch {
+				case !ok || now == nil && value != nil:
+					if plainHere["rules"].(map[string]any)[rule] == nil {
+						off[rule] = nil
+					}
+				case !reflect.DeepEqual(now, value):
+					changed = true
+				}
+			}
+			if len(off) > 0 {
+				overrides = append(overrides, map[string]any{"files": []string{inside(pkg.Folder, globbed(f)+"/**")}, "rules": off})
+			}
+			if !changed {
 				continue
 			}
 			for _, e := range entries {
@@ -303,7 +337,6 @@ func onePackage(req buildRequest, pkg packageEntries) (map[string]any, []notDone
 			}
 		}
 	}
-	below := decidedBelow(req, pkg.Folder)
 	for _, f := range below {
 		here, _, err := settings(at(req, plain, f))
 		if err != nil {
