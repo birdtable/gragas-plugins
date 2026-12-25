@@ -16,7 +16,7 @@ import (
 // off there and on elsewhere, and the project's own line for that folder still wins. It installs a package, so it runs
 // on a hosted runner only.
 func TestBuiltConfigInARealProject(t *testing.T) {
-	if os.Getenv("CI") != "true" {
+	if os.Getenv("GITHUB_ACTIONS") != "true" {
 		t.Skip("did not run: it installs Stylelint, which only a hosted runner does")
 	}
 	entry := func(key, rule, value string, files ...string) packageEntry {
@@ -96,6 +96,7 @@ func TestBuiltConfigInARealProject(t *testing.T) {
 		"theme/d.css color-no-hex",
 		"theme/d.css unit-allowed-list",
 		"theme/old/e.css color-no-hex",
+		"theme/old/e.css unit-allowed-list",
 	}
 	if !slices.Equal(found, want) {
 		t.Errorf("found:\n%s\nbuilt:\n%s", strings.Join(found, "\n"), got.Files[0].Text)
