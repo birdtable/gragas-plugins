@@ -109,10 +109,10 @@ var projects = []project{
 		files: map[string]string{".dependency-cruiser.json": `{"forbidden":[]}` + "\n"},
 	},
 	{
-		name: "go-vet", plugin: "go-vet", want: noFile, met: "one", missed: "two",
+		name: "go", plugin: "go", want: noFile, met: "one", missed: "two",
 	},
 	{
-		name: "markdownlint", plugin: "markdownlint", want: noReader, met: "one", missed: "two",
+		name: "markdownlint-cli2", plugin: "markdownlint-cli2", want: noReader, met: "one", missed: "two",
 		files: map[string]string{".markdownlint-cli2.jsonc": `{"config":{"MD013":false}}` + "\n"},
 	},
 	{

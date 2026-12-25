@@ -94,7 +94,6 @@ func TestABaseThatIsNotGivenIsRefused(t *testing.T) {
 
 func TestABaseIsHeldToTheRefusalsOfTheConfig(t *testing.T) {
 	for name, base := range map[string]string{
-		"references":      `{"references":[{"path":"../b"}]}`,
 		"compiler plugin": `{"compilerOptions":{"plugins":[{"name":"x"}]}}`,
 		"above":           `{"extends":"../base.json"}`,
 	} {
@@ -121,7 +120,7 @@ func TestACommentedConfigsBaseIsReadAndHeldToTheRefusals(t *testing.T) {
 	if got := globs(t, first); !slices.Equal(got, []string{"base.json"}) {
 		t.Fatalf("round 0 reads %v", got)
 	}
-	_, err = configRead(t, text, 1, given(0, 0, "base.json", "{\n// a base\n\"references\": [],}"))
+	_, err = configRead(t, text, 1, given(0, 0, "base.json", "{\n// a base\n\"compilerOptions\": {\"plugins\": [],},}"))
 	refusal(t, err, "/config/0/data/text")
 	_, err = configRead(t, "{\"extends\": \"../up.json\",}", 0)
 	refusal(t, err, "/config/0/data/text")

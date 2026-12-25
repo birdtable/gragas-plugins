@@ -1,4 +1,4 @@
-# markdownlint
+# markdownlint-cli2
 
 The markdownlint-cli2 plugin is written on the SDK's `plugin` package, for the `source` target. markdownlint prints
 no effective config, so the plugin reads the project's data config itself (`.jsonc`, `.json`, `.yaml`, `.yml`), in
