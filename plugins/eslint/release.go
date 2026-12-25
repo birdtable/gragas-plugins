@@ -33,13 +33,11 @@ var tables = []table{
 }
 
 func typescriptHas(rule string) (bool, error) {
-	var doc struct {
-		Rules map[string]bool `json:"rules"`
-	}
-	if err := json.Unmarshal(typedRulesFile, &doc); err != nil {
+	rules, err := typedRules()
+	if err != nil {
 		return false, plugin.Bugf("typed_rules.json: %v", err)
 	}
-	_, ok := doc.Rules[rule]
+	_, ok := rules[rule]
 	return ok, nil
 }
 
