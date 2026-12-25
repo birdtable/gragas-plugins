@@ -46,6 +46,7 @@ type buildRequest struct {
 	Level       []levelled
 	Changed     []changedValue
 	Shown       []changedValue
+	StandsAt    string // the folder of the project's own ESLint config, "" for the root
 }
 
 type builtFile struct {
@@ -120,26 +121,81 @@ func (g *groups) add(at scope, e wire.PresetEntry) {
 	found.entries = append(found.entries, e)
 }
 
+// fromConfig is a glob from the repository's root as the config in stands reads it: ESLint counts the globs of an
+// imported object from the folder of the project's own config. False where no file it names is below that folder.
+func fromConfig(stands, glob string) (string, bool) {
+	if stands == "" || strings.HasPrefix(glob, "**/") {
+		return glob, true
+	}
+	return strings.CutPrefix(glob, globbed(stands)+"/")
+}
+
+// allOf is every file of a folder as the config in stands names it, "" where that is every file the config reads. The
+// folder is cut before it is escaped. False where the folder is not below the config's.
+func allOf(stands, folder string) (string, bool) {
+	if under(stands, folder) {
+		return "", true
+	}
+	if stands != "" {
+		rest, ok := strings.CutPrefix(folder, stands+"/")
+		if !ok {
+			return "", false
+		}
+		folder = rest
+	}
+	return globbed(folder) + "/**", true
+}
+
 // scopeOf is where an entry of a package holds: its files, or the package's folder, and below folder where one is named.
-func scopeOf(pkg string, e packageEntry, folder string) scope {
-	at := scope{exempt: e.Exempt}
-	globs := e.Files
-	if len(globs) == 0 && pkg != "" {
-		globs = []string{pkg + "/**"}
+// False where it holds in nothing the config in stands reads.
+func scopeOf(stands, pkg string, e packageEntry, folder string) (scope, bool) {
+	var at scope
+	for _, g := range e.Exempt {
+		if rel, ok := fromConfig(stands, g); ok {
+			at.exempt = append(at.exempt, rel)
+		}
 	}
-	for _, g := range globs {
-		at.within = append(at.within, []string{g})
+	for _, g := range e.Files {
+		if rel, ok := fromConfig(stands, g); ok {
+			at.within = append(at.within, []string{rel})
+		}
 	}
-	if folder == "" || folder == pkg {
-		return at
+	if len(e.Files) > 0 && len(at.within) == 0 {
+		return at, false
+	}
+	narrowed := folder
+	if narrowed == "" && len(e.Files) == 0 {
+		narrowed = pkg
+	}
+	if narrowed == "" || (narrowed == pkg && len(e.Files) > 0) {
+		return at, true
+	}
+	all, ok := allOf(stands, narrowed)
+	if !ok || all == "" {
+		return at, ok
 	}
 	if len(at.within) == 0 {
 		at.within = [][]string{{}}
 	}
 	for i := range at.within {
-		at.within[i] = append([]string{folder + "/**"}, at.within[i]...)
+		at.within[i] = append([]string{all}, at.within[i]...)
 	}
-	return at
+	return at, true
+}
+
+// unglobbed is the folder a glob of leaveOut names.
+func unglobbed(glob string) string {
+	var b strings.Builder
+	escaped := false
+	for _, c := range strings.TrimSuffix(glob, "/**") {
+		if c == '\\' && !escaped {
+			escaped = true
+			continue
+		}
+		escaped = false
+		b.WriteRune(c)
+	}
+	return b.String()
 }
 
 // reached is the folders of a package a decision holds in: the package's own where the decision is of it or of a folder
@@ -180,7 +236,9 @@ func (e Eslint) build(req buildRequest) (buildResponse, error) {
 	var base, changed, warned groups
 	for _, pkg := range packages {
 		for _, entry := range pkg.Entries {
-			base.add(scopeOf(pkg.Folder, entry, ""), entry.PresetEntry)
+			if at, ok := scopeOf(req.StandsAt, pkg.Folder, entry, ""); ok {
+				base.add(at, entry.PresetEntry)
+			}
 		}
 	}
 	for _, pkg := range packages {
@@ -196,7 +254,9 @@ func (e Eslint) build(req buildRequest) (buildResponse, error) {
 				}
 				entry := pkg.Entries[at].PresetEntry
 				entry.Value = c.Value
-				changed.add(scopeOf(pkg.Folder, pkg.Entries[at], folder), entry)
+				if held, ok := scopeOf(req.StandsAt, pkg.Folder, pkg.Entries[at], folder); ok {
+					changed.add(held, entry)
+				}
 			}
 		}
 		for _, l := range req.Level {
@@ -212,7 +272,9 @@ func (e Eslint) build(req buildRequest) (buildResponse, error) {
 						out.NotDone = append(out.NotDone, notDone{Rule: l.Rule, What: "level-warn", Folders: []string{folder}, Why: entry.Key + " is not written as a rule of its own"})
 						continue
 					}
-					warned.add(scopeOf(pkg.Folder, entry, folder), wire.PresetEntry{Key: entry.Key})
+					if held, ok := scopeOf(req.StandsAt, pkg.Folder, entry, folder); ok {
+						warned.add(held, wire.PresetEntry{Key: entry.Key})
+					}
 				}
 			}
 		}
@@ -268,11 +330,19 @@ func (e Eslint) build(req buildRequest) (buildResponse, error) {
 		config.objects = append(config.objects, "  {\n"+g.at.head([]string{flatFiles})+"    \"rules\": {\n"+strings.Join(slices.Compact(rules), ",\n")+"\n    }\n  }")
 	}
 	for _, off := range offs {
+		folder := unglobbed(off.Files)
 		if !oneRule(off.Key) {
-			out.NotDone = append(out.NotDone, notDone{Rule: off.Key, What: "leave-out-folder", Folders: []string{strings.TrimSuffix(off.Files, "/**")}, Why: "it is not written as a rule of its own"})
+			out.NotDone = append(out.NotDone, notDone{Rule: off.Key, What: "leave-out-folder", Folders: []string{folder}, Why: "it is not written as a rule of its own"})
 			continue
 		}
-		config.objects = append(config.objects, "  {\n"+scope{}.head([]string{off.Files})+"    \"rules\": {\n      "+quote(off.Key)+": \"off\"\n    }\n  }")
+		files, ok := allOf(req.StandsAt, folder)
+		if !ok {
+			continue
+		}
+		if files == "" {
+			files = "**/*"
+		}
+		config.objects = append(config.objects, "  {\n"+scope{}.head([]string{files})+"    \"rules\": {\n      "+quote(off.Key)+": \"off\"\n    }\n  }")
 	}
 
 	if len(config.objects) > 0 {
@@ -281,7 +351,11 @@ func (e Eslint) build(req buildRequest) (buildResponse, error) {
 		if len(req.Own) == 1 {
 			file = req.Own[0].Path
 		}
-		out.Lines = append(out.Lines, addedLine{File: file, Form: "module", Target: builtTarget})
+		target := builtTarget
+		if req.StandsAt != "" {
+			target = strings.Repeat("../", strings.Count(req.StandsAt, "/")+1) + strings.TrimPrefix(builtTarget, "./")
+		}
+		out.Lines = append(out.Lines, addedLine{Folder: req.StandsAt, File: file, Form: "module", Target: target})
 	}
 	shown, err := shownFile(req)
 	if err != nil {
