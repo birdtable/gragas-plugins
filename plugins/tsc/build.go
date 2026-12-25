@@ -145,7 +145,7 @@ func (t Tsc) build(req buildRequest) (buildResponse, error) {
 			if off.Value {
 				value = wire.Value("true")
 			}
-			entries = append(entries, wire.PresetEntry{Key: off.Key, Target: "source", Severity: wire.SeverityError, Value: value, Rules: []string{}})
+			entries = append(entries, wire.PresetEntry{Key: off.Key, Target: "source", Severity: wire.SeverityError, Value: value, Rules: []string{off.Key}})
 		}
 		if entries == nil {
 			entries = []wire.PresetEntry{}
