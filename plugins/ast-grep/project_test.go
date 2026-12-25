@@ -68,6 +68,12 @@ func TestProjectDecisions(t *testing.T) {
 		t.Errorf("not_done = %+v, want a alone", missed)
 	}
 
+	// A built file that gives the rule another severity does not give it.
+	soft := file("rules.yml", doc("same", "warning", "eval($A)"))
+	if got := compare(compareRequest{Packages: []packageEntries{{Folder: "apps/web", Entries: []wire.PresetEntry{entry("same", "a")}}}, Built: []wire.File{soft}}); len(got.Missing) != 1 {
+		t.Errorf("built at another severity: %+v", got)
+	}
+
 	// A rule no config loads is in no package's effect; one in a file that cannot be read is unread, not missing.
 	alone := []packageEntries{{Folder: "apps/web", Entries: []wire.PresetEntry{entry("same", "a")}}}
 	for name, row := range map[string]struct {
