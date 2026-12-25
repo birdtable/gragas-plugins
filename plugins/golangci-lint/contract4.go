@@ -59,9 +59,8 @@ type notDone struct {
 }
 
 type requirement struct {
-	Name     string   `json:"name"`
-	Versions string   `json:"versions"`
-	Rules    []string `json:"rules"`
+	Name  string   `json:"name"`
+	Rules []string `json:"rules"`
 }
 
 type addLine struct {

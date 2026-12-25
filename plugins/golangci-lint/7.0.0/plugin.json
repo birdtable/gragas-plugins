@@ -1,9 +1,9 @@
 {
-  "contract": 3,
+  "contract": 4,
   "needs": [],
   "kind": "tool",
   "name": "golangci-lint",
-  "version": "6.0.0",
+  "version": "7.0.0",
   "tool": "golangci-lint",
   "tool_versions": ">=2.15.0 <3.0.0",
   "targets": [
@@ -15,7 +15,8 @@
     "findings",
     "rank",
     "preset",
-    "merge"
+    "build",
+    "compare"
   ],
   "delivery": "place",
   "extends": false,
@@ -38,9 +39,16 @@
       ]
     }
   },
-  "merge": {
-    "project": "project.yml",
-    "file": ".golangci.yml"
+  "build": {
+    "names": [
+      ".golangci.yml",
+      "shown.yml"
+    ],
+    "inputs": [
+      "settings.yml"
+    ],
+    "mark": false,
+    "own": "project.yml"
   },
   "place": [
     ".golangci.yml"

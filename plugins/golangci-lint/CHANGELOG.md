@@ -1,5 +1,14 @@
 # Changelog of the golangci-lint plugin
 
+## 7.0.0
+
+Since 6.0.0. A major version: the manifest is of plugin contract 4. It is the only version the folder holds.
+
+**Changed**
+
+- `merge` is gone from the manifest. `build` writes the placed `.golangci.yml`, and `compare` reads the project's own
+  `project.yml`, which `build.own` names.
+
 ## 6.0.0
 
 Since 5.0.0. A major version: the manifest is `plugin.json` of the next contract, and the files have other names. It is

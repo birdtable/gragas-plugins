@@ -46,7 +46,7 @@ Turn a rule off by gragas's exemption or rung. The engine sends `project.yml` to
 manifest's `merge.file`, `golangci.yml`; the merge refuses a project file at any other path (`merge.go`).
 Its standard rule set is `standard.yaml`, folded into the project's entries by `fold.go`. The manifest's answer is
 held by `answers_test.go`, its cases by `cases_test.go`, and the merge by `merge_test.go`, `lists_test.go` and the
-goldens of `6.0.0/testdata/golden`.
+goldens of `7.0.0/testdata/golden`.
 
 ## Moving from 5.0.0 or earlier
 
