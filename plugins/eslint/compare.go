@@ -192,19 +192,38 @@ func items(rule string, stated wire.Value) []string {
 	return out
 }
 
-// beside is the entry of the plain key that holds a ban the project wrote without our mark: every print that runs the
-// rule has to hold it.
-func beside(ours wire.PresetEntry, rule string, plain []wire.Entry) ([]wire.Entry, []string) {
+// printedItems is the bans one print holds under a rule that runs. It is read from the print itself: an entry keeps
+// only the first of several objects.
+func printedItems(rule string, print wire.Result) []string {
+	rules, err := printedRules([]wire.Result{print})
+	args := rules[rule]
+	if err != nil || len(args) < 2 {
+		return nil
+	}
+	if level := string(args[0]); level == "0" || level == `"off"` {
+		return nil
+	}
+	list, err := marshal(args[1:])
+	if err != nil {
+		return nil
+	}
+	return items(rule, wire.Value(list))
+}
+
+// beside is the entry of the plain key that holds a ban the project wrote without our mark: every print has to hold it.
+func beside(ours wire.PresetEntry, rule string, plain []wire.Entry, prints []wire.Result) ([]wire.Entry, []string) {
 	want := items(rule, ours.Options)
 	if len(want) == 0 || len(plain) == 0 {
 		return nil, nil
 	}
-	var out []wire.Entry
-	for _, entry := range plain {
-		got := items(rule, entry.Options)
-		if !entry.On || slices.ContainsFunc(want, func(w string) bool { return !slices.Contains(got, w) }) {
+	for _, print := range prints {
+		got := printedItems(rule, print)
+		if slices.ContainsFunc(want, func(w string) bool { return !slices.Contains(got, w) }) {
 			return nil, nil
 		}
+	}
+	var out []wire.Entry
+	for _, entry := range plain {
 		entry.Value, entry.Options = ours.Value, ours.Options
 		out = append(out, entry)
 	}
@@ -315,7 +334,7 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 			found := have[ours.Key]
 			if rule, _, ban := splitBan(ours.Key); ban && len(found) == 0 {
 				var got []string
-				found, got = beside(want, rule, have[rule])
+				found, got = beside(want, rule, have[rule], prints)
 				matched[rule] = append(matched[rule], got...)
 			}
 			if len(found) == 0 || !found[0].On {
@@ -366,7 +385,14 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 			theirs := have[key][0]
 			// What stands beside our bans in the rule's list is the project's own.
 			if ours := matched[key]; len(ours) > 0 {
-				rest := slices.DeleteFunc(items(key, theirs.Options), func(item string) bool { return slices.Contains(ours, item) })
+				var rest []string
+				for _, print := range prints {
+					for _, item := range printedItems(key, print) {
+						if !slices.Contains(ours, item) && !slices.Contains(rest, item) {
+							rest = append(rest, item)
+						}
+					}
+				}
 				if len(rest) == 0 {
 					continue
 				}
