@@ -4,19 +4,19 @@ The golangci-lint plugin. It does not extend: it places `.golangci.yml` at the p
 it there. The text of the file is strict JSON, which YAML reads alike.
 
 From 6.0.0 the rulebook writes `presets/golangci-lint/settings.yml` and the project writes `project.yml`, both YAML. The
-project's file is joined into the placed one by the plugin's merge; a file that the merge refuses is not joined, and the
-refusal says why. A whole number reaches the tool as one, from either file (`tool_test.go` holds both).
+plugin's `build` writes the placed file with the project's own lines in it (`project_build.go`); lines it refuses are not
+joined, and the refusal says why. `compare` answers each line of `project.yml` against the rulebook's (`compare.go`). A whole number reaches the tool as one, from either file (`tool_test.go` holds both).
 
-A binding's `options` are its linter's `linters.settings` block. The preset joins them to `settings.yml`'s block key by
+A binding's `options` are its linter's `linters.settings` block. `build` joins them to `settings.yml`'s block key by
 key only when they hold the same keys; under one, a member of the same name is equal whole. Else it is refused by
 name (`join_options.go`).
 
 depguard with no list of its own refuses every import that is not of the standard library. Where neither
-`settings.yml` nor a binding's options give it one under `rules`, the preset refuses its entry by rule and linter
+`settings.yml` nor a binding's options give it one under `rules`, `build` refuses its entry by rule and linter
 (`refused_by_default.go`). So is an entry of another target than source.
 
-The placed file sets `run.relative-path-mode` to `wd`, so a path in it, and a finding's path, is read from the project
-root, where the tool runs, and not from the file's own folder below `.gragas/`. A `project.yml` that sets another mode
+The placed file sets `run.relative-path-mode` to `cfg`, so a path in it is read from the folder the file stands in, the
+project root, also when the tool starts in a module below it. A run that reads another file sets `wd`. A `project.yml` that sets another mode
 is refused. In a `go.work` project, write a path with the module's folder. A project with no `go.mod` or `go.work` at
 its root is "did not run".
 
@@ -42,11 +42,14 @@ project adds is taken.
 A file whose keys or strings hold the character U+0085, U+2028 or U+2029 is refused, the rulebook's and the project's:
 golangci-lint may read it in a `.yml` file as a line break, so it would read another value than the one written.
 
-Turn a rule off by gragas's exemption or rung. The engine sends `project.yml` to the merge at the path of the
-manifest's `merge.file`, `golangci.yml`; the merge refuses a project file at any other path (`merge.go`).
+Turn a rule off by gragas's exemption or rung. The engine sends `project.yml` to `build` and `compare`
+as `own`, the file the manifest's `build.own` names.
 Its standard rule set is `standard.yaml`, folded into the project's entries by `fold.go`. The manifest's answer is
-held by `answers_test.go`, its cases by `cases_test.go`, and the merge by `merge_test.go`, `lists_test.go` and the
-goldens of `7.0.0/testdata/golden`.
+held by `answers_test.go`, its cases by `cases_test.go`, and the joining of lists by
+`merge_test.go`, `lists_test.go` and the goldens of `7.0.0/testdata/golden`.
+
+The plugin SDK speaks plugin contract 3, so `bridge.go` speaks contract 4 over it: it answers `build` and `compare`
+itself and hands the other four operations to the SDK. It goes when the SDK speaks contract 4.
 
 ## Moving from 5.0.0 or earlier
 

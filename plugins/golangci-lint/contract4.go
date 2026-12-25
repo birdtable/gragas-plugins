@@ -2,8 +2,7 @@ package main
 
 import "github.com/birdtable/gragas-plugin-sdk/wire"
 
-// The calls build and compare of plugin contract 4, as its plan writes them. The types are the plugin's own until the
-// SDK has them.
+// The calls build and compare of plugin contract 4. The types are the plugin's own until the SDK has them.
 
 type scopedEntry struct {
 	wire.PresetEntry
@@ -32,7 +31,7 @@ type decision struct {
 type buildRequest struct {
 	ToolVersion string           `json:"tool_version"`
 	VersionFrom string           `json:"version_from"`
-	Mark        *string          `json:"mark"`
+	Mark        *string          `json:"mark,omitempty"`
 	Inputs      []wire.File      `json:"inputs"`
 	Places      map[string]any   `json:"places"`
 	Packages    []packageEntries `json:"packages"`
@@ -41,7 +40,7 @@ type buildRequest struct {
 	Level       []decision       `json:"level"`
 	Changed     []decision       `json:"changed"`
 	Shown       []decision       `json:"shown"`
-	StandsAt    *string          `json:"stands_at"`
+	StandsAt    *string          `json:"stands_at,omitempty"`
 }
 
 type builtFile struct {
@@ -77,7 +76,6 @@ type buildResponse struct {
 	Requires []requirement `json:"requires"`
 	Lines    []addLine     `json:"lines"`
 	NotDone  []notDone     `json:"not_done"`
-	Notes    []string      `json:"notes,omitempty"`
 }
 
 type compareRequest struct {
@@ -85,6 +83,7 @@ type compareRequest struct {
 	Packages    []packageEntries `json:"packages"`
 	Built       []wire.File      `json:"built"`
 	Own         []wire.File      `json:"own"`
+	Results     []wire.Result    `json:"results"`
 }
 
 // comparedLine is one line of an own file. Looser is true where the project's value is the looser of the two, false

@@ -1,9 +1,10 @@
 {
-  "contract": 3,
+  "contract": 4,
   "features": [],
-  "op": "preset",
+  "op": "build",
   "body": {
     "tool_version": "2.15.0",
+    "version_from": "installed",
     "inputs": [
       {
         "path": "settings.yml",
@@ -12,6 +13,18 @@
         }
       }
     ],
-    "entries": []
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": []
+      }
+    ],
+    "own": [],
+    "left_out": [],
+    "level": [],
+    "changed": [],
+    "shown": []
   }
 }

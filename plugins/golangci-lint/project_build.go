@@ -3,10 +3,12 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -29,6 +31,8 @@ const builtPathMode = "cfg"
 
 // use is one entry of one package, with the rules of it that are in the built file.
 type use struct {
+	// at is the entry's pointer in the request.
+	at     string
 	folder string
 	entry  scopedEntry
 	live   []string
@@ -76,9 +80,13 @@ func (p *plug) build(r buildRequest) (buildResponse, error) {
 	resp := buildResponse{Files: []builtFile{}, Requires: []requirement{}, Lines: []addLine{}, NotDone: []notDone{}}
 	uses := map[string][]use{}
 	var gone []string
-	for _, pkg := range r.Packages {
-		for _, e := range pkg.Entries {
-			u := use{folder: pkg.Folder, entry: e}
+	for i, pkg := range r.Packages {
+		for j, e := range pkg.Entries {
+			u := use{at: fmt.Sprintf("/packages/%d/entries/%d", i, j), folder: pkg.Folder, entry: e}
+			var options map[string]any
+			if len(e.Options) > 0 && decodeObject(e.Options, &options) != nil {
+				return buildResponse{}, plugin.Refusedf(u.at+"/options", "the options of %s are not an object, which this plugin writes", e.Key)
+			}
 			for _, rule := range e.Rules {
 				if !off(r, rule, pkg.Folder) {
 					u.live = append(u.live, rule)
@@ -103,10 +111,12 @@ func (p *plug) build(r buildRequest) (buildResponse, error) {
 	}
 	var entries []wire.PresetEntry
 	var exclusions, severities []map[string]any
+	var from []string
 	for _, key := range slices.Sorted(maps.Keys(uses)) {
 		entry, more := joinUses(r, key, uses[key])
 		resp.NotDone = append(resp.NotDone, more...)
 		entries = append(entries, entry)
+		from = append(from, uses[key][0].at)
 		rows, more := excludedPaths(r, key, uses[key])
 		resp.NotDone = append(resp.NotDone, more...)
 		exclusions = append(exclusions, rows...)
@@ -116,9 +126,8 @@ func (p *plug) build(r buildRequest) (buildResponse, error) {
 	}
 	written, err := p.Preset(wire.PresetRequest{ToolVersion: r.ToolVersion, Inputs: r.Inputs, Entries: entries})
 	if err != nil {
-		return buildResponse{}, err
+		return buildResponse{}, asked(err, from)
 	}
-	resp.Notes = written.Notes
 	text := []byte(written.Files[0].Text)
 	// A standard linter runs without being enabled, so one the project left out everywhere is disabled by name.
 	var disabled []string
@@ -142,6 +151,30 @@ func (p *plug) build(r buildRequest) (buildResponse, error) {
 		resp.Files = append(resp.Files, builtFile{Path: shownFile, Text: shown, Role: roleShown})
 	}
 	return resp, nil
+}
+
+// asked is an error of preset with its pointer into the entries preset was given turned into the pointer of the
+// request: entry n is the join of a linter's uses, and the first of them stands for it.
+func asked(err error, from []string) error {
+	var we *wire.Error
+	if !errors.As(err, &we) {
+		return err
+	}
+	rest, ok := strings.CutPrefix(we.Path, "/entries/")
+	if !ok {
+		return err
+	}
+	n, below, deeper := strings.Cut(rest, "/")
+	i, bad := strconv.Atoi(n)
+	if bad != nil || i < 0 || i >= len(from) {
+		return err
+	}
+	out := *we
+	out.Path = from[i]
+	if deeper {
+		out.Path += "/" + below
+	}
+	return &out
 }
 
 // joinUses is the one entry of a linter. It is at error where any use is, and its options are those of every use: two

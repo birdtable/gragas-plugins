@@ -6,8 +6,12 @@ Since 6.0.0. A major version: the manifest is of plugin contract 4. It is the on
 
 **Changed**
 
-- `merge` is gone from the manifest. `build` writes the placed `.golangci.yml`, and `compare` reads the project's own
-  `project.yml`, which `build.own` names.
+- `preset` and `merge` are gone, as operations and from the manifest. `build` writes the placed `.golangci.yml`, with
+  the project's own `project.yml` (`build.own`) in it, and `compare` reads that file line by line.
+- What `preset.readback` declared is `build.readback`.
+- The plugin answers contract 4 alone.
+- `build` answers no notes: a block of `settings.yml` for a linter that no binding has on is left out of the file
+  without a word.
 
 ## 6.0.0
 

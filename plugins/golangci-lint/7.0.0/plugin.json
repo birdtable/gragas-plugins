@@ -14,7 +14,6 @@
     "entries",
     "findings",
     "rank",
-    "preset",
     "build",
     "compare"
   ],
@@ -23,22 +22,6 @@
   "warning": true,
   "config_loads_code": false,
   "code_configs": [],
-  "preset": {
-    "path": ".golangci.yml",
-    "inputs": [
-      "settings.yml"
-    ],
-    "mark": false,
-    "readback": {
-      "severity": false,
-      "defaults": [
-        "govet",
-        "ineffassign",
-        "staticcheck",
-        "unused"
-      ]
-    }
-  },
   "build": {
     "names": [
       ".golangci.yml",
@@ -48,7 +31,16 @@
       "settings.yml"
     ],
     "mark": false,
-    "own": "project.yml"
+    "own": "project.yml",
+    "readback": {
+      "severity": false,
+      "defaults": [
+        "govet",
+        "ineffassign",
+        "staticcheck",
+        "unused"
+      ]
+    }
   },
   "place": [
     ".golangci.yml"

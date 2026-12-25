@@ -43,7 +43,7 @@
     "scratch": "/scratch",
     "tool_version": "2.15.0"
   },
-  "contract": 3,
+  "contract": 4,
   "features": [],
   "op": "findings"
 }

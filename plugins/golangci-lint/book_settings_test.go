@@ -12,15 +12,15 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// TestTheAnswerHoldsTheBooksSettings: with every linter bound that the settings.yml of case 23 configures, each of its
+// TestTheAnswerHoldsTheBooksSettings: with every linter bound that the settings.yml of case 23-build configures, each of its
 // linters.settings blocks stands in the answer as it is written there.
 func TestTheAnswerHoldsTheBooksSettings(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join(bundle, "testdata", "cases", "23-preset", "request.json"))
+	data, err := os.ReadFile(filepath.Join(bundle, "testdata", "cases", "23-build", "request.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var req struct {
-		Body wire.PresetRequest
+		Body buildRequest
 	}
 	if err := json.Unmarshal(data, &req); err != nil {
 		t.Fatal(err)

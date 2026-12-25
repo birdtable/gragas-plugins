@@ -58,7 +58,7 @@ func TestTheToolReadsEveryRecordedPreset(t *testing.T) {
 	if out, err := readByTool(t, tool, `{"version":"2","linters":{"enable":["gocritic"]},"severity":{"rules":[{"linters":["gocritic"],"severity":"warning"}]}}`); err == nil || !strings.Contains(string(out), "no default severity defined") {
 		t.Fatalf("the tool does not refuse severity rules with no default severity (%v): %s", err, out)
 	}
-	answers, err := filepath.Glob(filepath.Join(bundle, "testdata", "cases", "*-preset", "response.json"))
+	answers, err := filepath.Glob(filepath.Join(bundle, "testdata", "cases", "*-build", "response.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
