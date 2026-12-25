@@ -85,11 +85,13 @@ func TestAFailedPrintGivesTheWordsOfTsc(t *testing.T) {
 		t.Fatal(err)
 	}
 	exit := 1
+	const scratchDir = "/tmp/gragas-scratch-1"
 	_, err = p.Entries(wire.EntriesRequest{
+		ToolVersion: "6.0.3", Scratch: scratchDir,
 		Config: []wire.Config{{Path: "tsconfig.json"}},
-		Have:   []wire.Result{{Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte("gragas-showconfig.json(1,2): error TS5023: Unknown compiler option 'x'.\n")}}},
+		Have:   []wire.Result{{Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte("gragas-showconfig.json(1,2): error TS5023: Unknown compiler option '" + scratchDir + "/x'.\n")}}},
 	})
-	if err == nil || !strings.Contains(err.Error(), "TS5023") || strings.Contains(err.Error(), readConfig) {
+	if err == nil || !strings.Contains(err.Error(), "TS5023") || strings.Contains(err.Error(), readConfig) || strings.Contains(err.Error(), scratchDir) {
 		t.Errorf("err %v, want TS5023 of tsconfig.json", err)
 	}
 }

@@ -97,10 +97,11 @@ const (
 )
 
 // refuseEmptyFiles refuses what tsc refuses with TS18002, which the placed config's own "files" would hide: an empty
-// "files" in a config that extends nothing and references nothing. A text that is no object is closure's to refuse.
+// "files" in a config that extends nothing and references nothing. A text that is no object, or holds a key twice, is
+// closure's to refuse.
 func refuseEmptyFiles(data []byte) error {
-	top, _, err := members(plain(data))
-	if err != nil {
+	top, twice, err := members(plain(data))
+	if err != nil || twice != "" {
 		return nil
 	}
 	var files, references []json.RawMessage
@@ -132,7 +133,8 @@ func (t Tsc) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		if len(req.Config) > 0 {
 			text = strings.ReplaceAll(text, readConfig, path.Base(req.Config[0].Path))
 		}
-		return wire.EntriesResponse{}, plugin.Unreadablef(fmt.Sprintf("/have/%d/stdout", i), "the tool exited %d printing its config: %s", *r.Exit, text)
+		why := fmt.Sprintf("the tool exited %d printing its config: %s", *r.Exit, text)
+		return wire.EntriesResponse{}, plugin.Unreadablef(fmt.Sprintf("/have/%d/stdout", i), "%s", strings.ToValidUTF8(scratch.Text(why, req.Scratch), "?"))
 	}
 	return t.Plugin.Entries(req)
 }
