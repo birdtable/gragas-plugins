@@ -72,7 +72,7 @@ type compareResponse struct {
 
 // inEffect is the entries of a folder's prints, by key.
 func (e Eslint) inEffect(r compareRequest, prints []wire.Result) (map[string]wire.Entry, error) {
-	req := wire.EntriesRequest{Gathered: wire.Gathered{ToolVersion: r.ToolVersion, Config: r.Config, Have: prints[:1]}}
+	req := wire.EntriesRequest{Gathered: wire.Gathered{ToolVersion: r.ToolVersion, Config: r.Config, Have: prints[:1]}, Target: "source"}
 	out, err := e.printed(req)
 	if err != nil {
 		return nil, err
@@ -131,6 +131,10 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 					out.Missing = append(out.Missing, missingRule{Rule: rule, Folders: folders})
 				}
 				continue
+			}
+			// A rule's one option reads back as its options, and the rule book writes it as its value.
+			if len(ours.Value) > 0 && len(theirs.Value) == 0 && isScalar(theirs.Options) {
+				theirs.Value, theirs.Options = theirs.Options, nil
 			}
 			side, known := compareEntry(ours.PresetEntry, theirs)
 			if !known {
