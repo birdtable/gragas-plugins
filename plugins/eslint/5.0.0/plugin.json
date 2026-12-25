@@ -1,11 +1,11 @@
 {
-  "contract": 3,
+  "contract": 4,
   "needs": [
     "off-entries"
   ],
   "kind": "tool",
   "name": "eslint",
-  "version": "4.0.1",
+  "version": "5.0.0",
   "tool": "eslint",
   "tool_versions": ">=10.13.0 <11.0.0",
   "targets": [
@@ -16,7 +16,8 @@
     "entries",
     "findings",
     "rank",
-    "preset"
+    "preset",
+    "compare"
   ],
   "delivery": "extend",
   "extends": true,
