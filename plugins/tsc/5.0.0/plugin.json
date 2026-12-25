@@ -3,7 +3,7 @@
   "needs": [],
   "kind": "tool",
   "name": "tsc",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "tool": "tsc",
   "tool_versions": ">=6.0.3 <7.0.0",
   "targets": ["source"],
@@ -139,5 +139,5 @@
       }
     ]
   },
-  "wasm": "sha256:75b5337d4519f897da10ebe222b5dc91d9b0da5928ce18767d6a2b9ea2b1c512"
+  "wasm": "sha256:8c547c93ca5a41eec47bed5b378246205c4c593f9bf72fbfc72e5bd76886de00"
 }

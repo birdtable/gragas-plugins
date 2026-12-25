@@ -4,6 +4,7 @@ package main
 
 import (
 	_ "embed"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path"
@@ -70,6 +71,9 @@ func (t Tsc) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		}
 	}
 	if len(req.Config) > 0 {
+		if err := refuseEmptyFiles(req.Config[0].Data.Raw()); err != nil {
+			return wire.PlanResponse{}, err
+		}
 		steps, err := closure(req.Config[0], req.Round, req.Have)
 		if err != nil || len(steps) > 0 {
 			return wire.PlanResponse{Steps: steps}, err
@@ -77,7 +81,104 @@ func (t Tsc) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		// The declarative plan is one round: the run it plans comes after the reads, and is asked for as round 0.
 		req.Round = 0
 	}
-	return t.Plugin.Plan(req)
+	res, err := t.Plugin.Plan(req)
+	if err != nil {
+		return res, err
+	}
+	return withoutSources(req, res)
+}
+
+// gragas reads a config in a folder that holds the config files alone, where an "include" matches nothing and tsc
+// stops with TS18003. So the print is of a config of the plugin's own, beside the project's, that extends it and
+// names one empty file under "files": the options are the same, and relative paths are read from the same folder.
+const (
+	readConfig = "gragas-showconfig.json"
+	readSource = "gragas-showconfig.ts"
+)
+
+// refuseEmptyFiles refuses what tsc refuses with TS18002, which the placed config's own "files" would hide: an empty
+// "files" in a config that extends nothing and references nothing. A text that is no object, or holds a key twice, is
+// closure's to refuse.
+func refuseEmptyFiles(data []byte) error {
+	top, twice, err := members(plain(data))
+	if err != nil || twice != "" {
+		return nil
+	}
+	var files, references []json.RawMessage
+	_, extends := top["extends"]
+	_ = json.Unmarshal(top["references"], &references)
+	if json.Unmarshal(top["files"], &files) == nil && files != nil && len(files) == 0 && !extends && len(references) == 0 {
+		return plugin.Refusedf(refusedAt, "TS18002: the 'files' list in the config file is empty")
+	}
+	return nil
+}
+
+// printedLines is how much of tsc's output a failed config read gives.
+const printedLines = 3
+
+// Entries says why where tsc did not print the config, in tsc's own words, which it writes to stdout; else it is the
+// declarative read.
+func (t Tsc) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
+	for i, r := range req.Have {
+		if r.Kind != wire.KindRun || r.Exit == nil || *r.Exit == 0 || r.Stdout == nil {
+			continue
+		}
+		text := strings.TrimSpace(string(r.Stdout.Raw()))
+		if text == "" {
+			continue
+		}
+		lines := strings.Split(text, "\n")
+		text = strings.Join(lines[:min(len(lines), printedLines)], "\n")
+		// The placed names are the plugin's, so the message names the project's config.
+		if len(req.Config) > 0 {
+			text = strings.ReplaceAll(text, readConfig, path.Base(req.Config[0].Path))
+		}
+		why := fmt.Sprintf("the tool exited %d printing its config: %s", *r.Exit, text)
+		return wire.EntriesResponse{}, plugin.Unreadablef(fmt.Sprintf("/have/%d/stdout", i), "%s", strings.ToValidUTF8(scratch.Text(why, req.Scratch), "?"))
+	}
+	return t.Plugin.Entries(req)
+}
+
+// withoutSources is res with each print of the project's config taken through readConfig.
+func withoutSources(req wire.PlanRequest, res wire.PlanResponse) (wire.PlanResponse, error) {
+	if len(req.Config) == 0 {
+		return res, nil
+	}
+	project := req.Config[0].Path
+	dir := path.Dir(project)
+	config, source := path.Join(dir, readConfig), path.Join(dir, readSource)
+	held := []string{}
+	for _, c := range req.Config {
+		held = append(held, c.Path)
+	}
+	for _, r := range req.Have {
+		for _, f := range r.Files {
+			held = append(held, f.Path)
+		}
+	}
+	for _, name := range held {
+		if name == config || name == source {
+			return wire.PlanResponse{}, plugin.Refusedf("/config/0/path", "%q is a name the config read writes itself: rename the file", name)
+		}
+	}
+	extends, err := json.Marshal(map[string]any{"extends": "./" + path.Base(project), "files": []string{readSource}})
+	if err != nil {
+		return wire.PlanResponse{}, err
+	}
+	for _, s := range res.Steps {
+		if s.Run == nil {
+			continue
+		}
+		i := slices.Index(s.Run.Argv, "{scratch}/"+project)
+		if i < 0 {
+			return wire.PlanResponse{}, plugin.Bugf("the config read's arguments do not name %s: %q", project, s.Run.Argv)
+		}
+		s.Run.Argv[i] = "{scratch}/" + config
+		s.Run.Place = append(s.Run.Place,
+			wire.File{Path: config, Data: wire.Bytes{Data: extends}},
+			wire.File{Path: source, Data: wire.Bytes{Data: []byte{}}})
+	}
+	return res, nil
 }
 
 // sources are the endings of a file tsc compiles.

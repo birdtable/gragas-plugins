@@ -5,7 +5,8 @@ The TypeScript compiler plugin, the SDK's `declarative` one over `adapter.yaml`,
 from the package's `package.json` through the manifest's `locate`. The manifest's answer is held by `answers_test.go`.
 
 An entry is a member of `compilerOptions`, keyed by the option's name. The plugin reads the effective options from
-`tsc --showConfig -p <config>`. A run is `tsc -p <fixtures> --pretty false`; where the fixtures are source files, as
+`tsc --showConfig -p` on a config the plugin places beside the project's, `gragas-showconfig.json`, which extends it and
+names one empty file, so that an `include` that matches nothing where the config is read does not stop tsc. A run is `tsc -p <fixtures> --pretty false`; where the fixtures are source files, as
 in `gragas prove`, it is `tsc -p` on the config that was sent, and a request without exactly one is refused. An
 example for tsc holds source files alone: a folder or a tsconfig beside them is refused. tsc's exit codes 0, 1 and 2
 count as a run. A finding is a diagnostic line that names a file, a line and a column, `path(line,column): error
@@ -26,7 +27,9 @@ It refuses:
   behind the config, and a base that is not a tracked file. A base beside the config or in a folder below it (`./`,
   `../` back into the folder) is read with the config, and is held to these refusals too. An `extends` of a package
   name is let through. Case 23 shows tsc reading a base so placed;
-- `references`, since each one is another project;
+- `references` in a run, since each one is another project; a config read takes them;
+- in a config read, an empty `files` in a config that extends and references nothing, as tsc does (TS18002), and a
+  config or a base named `gragas-showconfig.json` or `gragas-showconfig.ts`;
 - `compilerOptions.plugins`, which is code the run would load.
 
 A preset also refuses `noCheck`, `composite`, `tsBuildInfoFile`, `generateTrace`, `generateCpuProfile` and
