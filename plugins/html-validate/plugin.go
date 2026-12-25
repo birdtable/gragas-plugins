@@ -303,21 +303,35 @@ func (HTMLValidate) Preset(req wire.PresetRequest) (wire.PresetResponse, error) 
 	if strings.ContainsAny(req.Mark, "\r\n\u2028\u2029") {
 		return wire.PresetResponse{}, plugin.Refusedf("/body/mark", "the mark is one line")
 	}
+	rules, err := settings(req.Entries)
+	if err != nil {
+		return wire.PresetResponse{}, err
+	}
+	// root stops html-validate taking a config from a folder above the project's.
+	text, err := written(req.Mark, map[string]any{"root": true, "rules": rules})
+	if err != nil {
+		return wire.PresetResponse{}, err
+	}
+	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: text}}}, nil
+}
+
+// settings is each entry's rule as the config says it.
+func settings(entries []wire.PresetEntry) (map[string]any, error) {
 	rules := map[string]any{}
-	for i, e := range req.Entries {
+	for i, e := range entries {
 		at := fmt.Sprintf("/entries/%d", i)
 		if err := source(e.Target); err != nil {
-			return wire.PresetResponse{}, err
+			return nil, err
 		}
 		if _, twice := rules[e.Key]; twice {
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "the rule %q is set twice", e.Key)
+			return nil, plugin.Refusedf(at+"/key", "the rule %q is set twice", e.Key)
 		}
 		if e.Off {
 			rules[e.Key] = "off"
 			continue
 		}
 		if len(e.Value) > 0 {
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/value", "html-validate's rules take options and no value, and %s has one", e.Key)
+			return nil, plugin.Refusedf(at+"/value", "html-validate's rules take options and no value, and %s has one", e.Key)
 		}
 		severity := "error"
 		switch e.Severity {
@@ -325,15 +339,15 @@ func (HTMLValidate) Preset(req wire.PresetRequest) (wire.PresetResponse, error) 
 		case wire.SeverityWarning:
 			severity = "warn"
 		default:
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/severity", "html-validate has no severity %q", e.Severity)
+			return nil, plugin.Refusedf(at+"/severity", "html-validate has no severity %q", e.Severity)
 		}
 		if err := ownOptions(e, at); err != nil {
-			return wire.PresetResponse{}, err
+			return nil, err
 		}
 		options := e.Options
 		var given any
 		if json.Unmarshal(options, &given) == nil && hasProto(given) {
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/options", noProto)
+			return nil, plugin.Refusedf(at+"/options", noProto)
 		}
 		if len(options) == 0 {
 			rules[e.Key] = severity
@@ -341,19 +355,23 @@ func (HTMLValidate) Preset(req wire.PresetRequest) (wire.PresetResponse, error) 
 			rules[e.Key] = []any{severity, options}
 		}
 	}
-	// root stops html-validate taking a config from a folder above the project's.
-	body, err := json.MarshalIndent(map[string]any{"root": true, "rules": rules}, "", "  ")
+	return rules, nil
+}
+
+// written is the module that exports the config.
+func written(mark string, config map[string]any) (string, error) {
+	body, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
-		return wire.PresetResponse{}, plugin.Refusedf("/entries", "an entry's options are no JSON: %v", err)
+		return "", plugin.Refusedf("/entries", "an entry's options are no JSON: %v", err)
 	}
 	if err := refuseProto(body); err != nil {
-		return wire.PresetResponse{}, err
+		return "", err
 	}
 	head := ""
-	if req.Mark != "" {
-		head = "// " + req.Mark + "\n"
+	if mark != "" {
+		head = "// " + mark + "\n"
 	}
-	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: head + "export default " + string(body) + ";\n"}}}, nil
+	return head + "export default " + string(body) + ";\n", nil
 }
 
 const noProto = "no key may be __proto__: the written JavaScript would read it as the object's prototype"
