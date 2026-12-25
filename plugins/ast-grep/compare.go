@@ -15,7 +15,8 @@ import (
 )
 
 // compare holds the project's own rule documents against the rule book's entries, a rule by its id. ast-grep prints no
-// config in effect, so the files are what is read.
+// config in effect, so the files are what is read. Ours is what the entries say; the built file answers one question
+// only: whether ast-grep really gets it.
 
 const (
 	verdictCovered  = "covered"
@@ -32,6 +33,7 @@ type packageEntries struct {
 type compareRequest struct {
 	Packages []packageEntries
 	Own      []wire.File
+	Built    []wire.File
 }
 
 type comparedLine struct {
@@ -125,14 +127,27 @@ func twice(n *yaml.Node) bool {
 	return slices.ContainsFunc(n.Content, twice)
 }
 
+// built is whether a built file's rules give ast-grep what the entry says: the id, what it matches and its severity.
+// Where it is left out of folders the built file says so itself, which is no difference.
+func built(ours wire.PresetEntry, rules []ownRule) bool {
+	var value any
+	if json.Unmarshal(ours.Value, &value) != nil {
+		return false
+	}
+	return slices.ContainsFunc(rules, func(r ownRule) bool {
+		id, _ := r.members["id"].(string)
+		severity, _ := r.members["severity"].(string)
+		return id == ours.Key && severity == string(ours.Severity) && reflect.DeepEqual(value, r.members["rule"])
+	})
+}
+
 // configName is the file that says which folders' rules ast-grep loads. A run takes the nearest one at or above the
 // folder it starts in.
 const configName = "sgconfig.yml"
 
 // loading is what one of the project's configs loads: the folders, from the repository's root.
 type loading struct {
-	dirs   []string
-	broken bool
+	dirs []string
 }
 
 func folderOf(file string) string {
@@ -154,7 +169,7 @@ func configs(own []wire.File) (map[string]loading, []unreadFile) {
 		}
 		dir := folderOf(f.Path)
 		if err := yaml.Unmarshal(f.Data.Raw(), &config); err != nil {
-			out[dir] = loading{broken: true}
+			out[dir] = loading{}
 			unread = append(unread, unreadFile{File: f.Path, Why: err.Error()})
 			continue
 		}
@@ -215,9 +230,16 @@ func compare(r compareRequest) compareResponse {
 	out := compareResponse{Lines: []comparedLine{}, Missing: []missingRule{}, Unread: []unreadFile{}}
 	all, unread := configs(r.Own)
 	out.Unread = append(out.Unread, unread...)
+	var given []ownRule
+	for _, f := range r.Built {
+		read, err := ownRules(f)
+		if err != nil {
+			out.Unread = append(out.Unread, unreadFile{File: f.Path, Why: err.Error()})
+		}
+		given = append(given, read...)
+	}
 	var files []string
 	rules := map[string][]ownRule{}
-	broken := map[string]bool{}
 	for _, f := range r.Own {
 		if path.Base(f.Path) == configName {
 			continue
@@ -226,7 +248,6 @@ func compare(r compareRequest) compareResponse {
 		read, err := ownRules(f)
 		if err != nil {
 			out.Unread = append(out.Unread, unreadFile{File: f.Path, Why: err.Error()})
-			broken[f.Path] = true
 			continue
 		}
 		rules[f.Path] = read
@@ -236,17 +257,13 @@ func compare(r compareRequest) compareResponse {
 	for _, pkg := range r.Packages {
 		folders := []string{pkg.Folder}
 		config, configured := configFor(all, pkg.Folder)
-		// blind: a rule that is not found may be one that could not be read.
-		blind := config.broken
 		var own []ownRule
 		for _, f := range files {
 			switch {
 			case !configured:
-				blind = true
 				out.Unread = append(out.Unread, unreadFile{File: f, Why: pkg.Folder + ": no " + configName + " at or above the package says that ast-grep loads it"})
 			case slices.ContainsFunc(config.dirs, func(d string) bool { return under(f, d) }):
 				loaded[f] = true
-				blind = blind || broken[f]
 				own = append(own, rules[f]...)
 			}
 		}
@@ -255,12 +272,16 @@ func compare(r compareRequest) compareResponse {
 			if ours.Off {
 				continue
 			}
-			found := false
+			if !built(ours, given) {
+				for _, rule := range ours.Rules {
+					out.Missing = append(out.Missing, missingRule{Rule: rule, Folders: folders})
+				}
+				continue
+			}
 			for _, o := range own {
 				if id, _ := o.members["id"].(string); id != ours.Key {
 					continue
 				}
-				found = true
 				if !sameMatch(ours, o.members) {
 					out.Unread = append(out.Unread, unreadFile{File: o.file, Why: pkg.Folder + ": " + ours.Key + " matches something else than the rulebook's rule, and the two cannot be compared"})
 					continue
@@ -286,11 +307,6 @@ func compare(r compareRequest) compareResponse {
 				for _, rule := range ours.Rules {
 					line.Rule = rule
 					out.Lines = append(out.Lines, line)
-				}
-			}
-			if !found && !blind {
-				for _, rule := range ours.Rules {
-					out.Missing = append(out.Missing, missingRule{Rule: rule, Folders: folders})
 				}
 			}
 		}

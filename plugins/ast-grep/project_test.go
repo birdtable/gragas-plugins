@@ -30,7 +30,9 @@ func TestProjectDecisions(t *testing.T) {
 		return wire.File{Path: name, Data: wire.Bytes{Data: []byte(text)}}
 	}
 	config := file("sgconfig.yml", "ruleDirs: [rules]\n")
-	got := compare(compareRequest{Packages: packages, Own: []wire.File{config, file("rules/own.yml", text)}})
+	// The built file holds every rule but gone's.
+	rules := file("rules.yml", doc("same", "error", "eval($A)")+"---\n"+doc("soft", "error", "eval($A)")+"---\n"+doc("other", "error", "eval($A)"))
+	got := compare(compareRequest{Packages: packages, Built: []wire.File{rules}, Own: []wire.File{config, file("rules/own.yml", text)}})
 	var said []string
 	for _, l := range got.Lines {
 		said = append(said, l.Rule+" "+l.Verdict+" "+strconv.FormatBool(l.Looser != nil && *l.Looser)+" "+strconv.Itoa(l.Line))
@@ -72,12 +74,13 @@ func TestProjectDecisions(t *testing.T) {
 		own                    []wire.File
 		lines, missing, unread int
 	}{
-		"not loaded":   {[]wire.File{config, file("apps/api/rules/own.yml", doc("same", "error", "eval($A)"))}, 0, 1, 0},
+		"untouched":    {nil, 0, 0, 0},
+		"not loaded":   {[]wire.File{config, file("apps/api/rules/own.yml", doc("same", "off", "eval($A)"))}, 0, 0, 0},
 		"no config":    {[]wire.File{file("rules/own.yml", doc("same", "error", "eval($A)"))}, 0, 0, 1},
 		"key twice":    {[]wire.File{config, file("rules/own.yml", doc("same", "error", "eval($A)")+"severity: off\n")}, 0, 0, 1},
 		"nearest wins": {[]wire.File{config, file("apps/web/sgconfig.yml", "ruleDirs: [r]\n"), file("apps/web/r/own.yml", doc("same", "off", "eval($A)"))}, 1, 0, 0},
 	} {
-		got := compare(compareRequest{Packages: alone, Own: row.own})
+		got := compare(compareRequest{Packages: alone, Built: []wire.File{rules}, Own: row.own})
 		if len(got.Lines) != row.lines || len(got.Missing) != row.missing || len(got.Unread) != row.unread {
 			t.Errorf("%s: %+v", name, got)
 		}
