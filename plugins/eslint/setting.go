@@ -134,12 +134,12 @@ func asValues(resp wire.EntriesResponse) wire.EntriesResponse {
 
 // directivesObject is the config object that holds the setting, from what the declarative writer made of its entry:
 // an array of the severity alone.
-func directivesObject(written json.RawMessage) (string, error) {
+func directivesObject(written json.RawMessage, at scope) (string, error) {
 	var value []json.RawMessage
 	if err := json.Unmarshal(written, &value); err != nil || len(value) != 1 {
 		return "", plugin.Bugf("preset: %s was not written as a severity alone: %s", directivesKey, written)
 	}
-	return "  {\n    \"files\": [\n      " + quote(flatFiles) + "\n    ],\n" +
+	return "  {\n" + at.head([]string{flatFiles}) +
 		"    \"linterOptions\": {\n      \"reportUnusedDisableDirectives\": " + string(value[0]) + "\n    }\n  }", nil
 }
 

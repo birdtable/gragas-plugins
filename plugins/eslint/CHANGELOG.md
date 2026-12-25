@@ -1,5 +1,13 @@
 # Changelog of the eslint plugin
 
+## 5.0.0
+
+Since 4.0.1. A major version: the manifest is of plugin contract 4. It is the only version the folder holds.
+
+**Changed**
+
+- `compare` is in the manifest. ESLint's config takes in the built one, so there is no `build.own`.
+
 ## 4.0.1
 
 Update from 4.0.0. The manifest file is `plugin.json`. Nothing else changes.
