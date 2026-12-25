@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": ".golangci.yml",
+        "text": "{\"version\":\"2\",\"linters\":{\"enable\":[\"depguard\",\"errcheck\",\"gocritic\"],\"settings\":{\"depguard\":{\"rules\":{\"main\":{\"deny\":[{\"pkg\":\"os/exec\",\"desc\":\"no\"}]}}}}},\"severity\":{\"default\":\"error\"},\"issues\":{\"max-issues-per-linter\":0,\"max-same-issues\":0,\"uniq-by-line\":false},\"run\":{\"relative-path-mode\":\"cfg\"}}\n",
+        "role": "built",
+        "folder": ""
+      }
+    ],
+    "requires": [],
+    "lines": [],
+    "not_done": []
+  }
+}

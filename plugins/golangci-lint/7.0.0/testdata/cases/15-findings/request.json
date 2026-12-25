@@ -1,0 +1,49 @@
+{
+  "body": {
+    "config": [
+      {
+        "path": ".golangci.yml",
+        "data": {
+          "text": "{\n  \"version\": \"2\",\n  \"linters\": {\n    \"default\": \"standard\",\n    \"enable\": [\n      \"revive\"\n    ],\n    \"settings\": {\n      \"revive\": {\n        \"rules\": []\n      }\n    }\n  }\n}\n"
+        }
+      }
+    ],
+    "fixtures": [
+      "clean.go"
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "read",
+        "files": [
+          {
+            "path": "clean.go",
+            "data": {
+              "text": "package planted\n"
+            }
+          }
+        ]
+      },
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": ""
+        },
+        "stdout": {
+          "text": "{\"version\":\"2.1.0\",\"$schema\":\"https://schemastore.azurewebsites.net/schemas/json/sarif-2.1.0-rtm.6.json\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"golangci-lint\"}},\"results\":[]}]}\n"
+        },
+        "step": 1
+      }
+    ],
+    "scratch": "/scratch",
+    "tool_version": "2.15.0"
+  },
+  "contract": 4,
+  "features": [],
+  "op": "findings"
+}

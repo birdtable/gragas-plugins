@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": ".golangci.yml",
+        "text": "{\"version\":\"2\",\"run\":{\"tests\":true,\"relative-path-mode\":\"cfg\"},\"linters\":{\"settings\":{\"errcheck\":{\"check-type-assertions\":true,\"check-blank\":true},\"govet\":{\"enable\":[\"waitgroup\"]},\"staticcheck\":{\"checks\":[\"all\",\"-ST1000\",\"-ST1016\",\"-ST1020\",\"-ST1021\",\"-ST1022\"]}},\"exclusions\":{\"presets\":[],\"generated\":\"disable\",\"rules\":[{\"path\":\"_test\\\\.go$\",\"linters\":[\"dupl\",\"errcheck\",\"exhaustive\",\"gocognit\"]},{\"path\":\"_test\\\\.go$\",\"linters\":[\"gosec\"],\"text\":\"G(101|104|115|122|301|302|304|306|703):\"},{\"path\":\"_test\\\\.go$\",\"linters\":[\"forbidigo\"],\"text\":\"row mode-on-made:\"},{\"path\":\"(^|/)cmd/|_test\\\\.go$\",\"linters\":[\"forbidigo\"],\"text\":\"go\\\\.errors\\\\.[34]:\"},{\"path\":\"(^|/)cmd/[^/]+/main\\\\.go$|_test\\\\.go$\",\"linters\":[\"forbidigo\"],\"text\":\"go\\\\.concurrency\\\\.1:\"},{\"path\":\"(^|/)cmd/[^/]+/main\\\\.go$|(^|/)internal/config/[^/]+\\\\.go$|_test\\\\.go$\",\"linters\":[\"forbidigo\"],\"text\":\"cli\\\\.config\\\\.3:\"},{\"path\":\"_test\\\\.go$\",\"linters\":[\"forbidigo\"],\"text\":\"cli\\\\.process\\\\.1: a program starts through the runner\"},{\"linters\":[\"forbidigo\"],\"text\":\"arch\\\\.ports\\\\.24, go\\\\.concurrency\\\\.4: no syscall name\",\"source\":\"^\\\\s*(return\\\\s+|\\\\w+(,\\\\s*\\\\w+)*\\\\s*:?=\\\\s*)?signal\\\\.(Notify|NotifyContext|Ignore)\\\\(((os\\\\.\\\\w+|context\\\\.\\\\w+\\\\(\\\\)|\\\\w+(\\\\(\\\\))?),\\\\s*)*syscall\\\\.SIGTERM(,\\\\s*(os\\\\.\\\\w+|\\\\w+))*\\\\)\\\\s*(//.*)?$\"},{\"path\":\"(^|/)cmd/[^/]+/main\\\\.go$\",\"linters\":[\"forbidigo\"],\"text\":\"cli\\\\.errors\\\\.3:\"},{\"path-except\":\"(^|/)cmd/|(^|/)internal/cli/\",\"linters\":[\"forbidigo\"],\"text\":\"cli\\\\.output\\\\.2:\"},{\"path-except\":\"_test\\\\.go$\",\"linters\":[\"forbidigo\"],\"text\":\"tests\\\\.(admission\\\\.5|isolation\\\\.6):\"}]}},\"severity\":{\"default\":\"error\"},\"issues\":{\"max-issues-per-linter\":0,\"max-same-issues\":0,\"uniq-by-line\":false}}\n",
+        "role": "built",
+        "folder": ""
+      }
+    ],
+    "requires": [],
+    "lines": [],
+    "not_done": []
+  }
+}

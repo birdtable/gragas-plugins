@@ -1,0 +1,30 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "2.15.0",
+    "version_from": "installed",
+    "inputs": [
+      {
+        "path": "settings.yml",
+        "data": {
+          "text": "{\"linters\":{\"enable\":[\"govet\"]}}"
+        }
+      }
+    ],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": []
+      }
+    ],
+    "own": [],
+    "left_out": [],
+    "level": [],
+    "changed": [],
+    "shown": []
+  }
+}

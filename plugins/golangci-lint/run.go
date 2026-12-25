@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
@@ -87,6 +89,10 @@ func judgeRunConfigs(g wire.Gathered) error {
 			if root, err := document(data); err != nil {
 				why = err.Error()
 			} else {
+				// The built file's paths are counted from its own folder, and Findings counts a finding's from there.
+				if mode := builtPaths(root); mode != nil {
+					mode.Value = pathMode
+				}
 				why = runOnly(root, f)
 			}
 		}
@@ -100,6 +106,31 @@ func judgeRunConfigs(g wire.Gathered) error {
 		return plugin.Refusedf(at, "%s", why)
 	}
 	return nil
+}
+
+// builtPaths is the path mode of a config that has the built file's, or nil.
+func builtPaths(root *yaml.Node) *yaml.Node {
+	if n := valueAt(root, []string{"run", "relative-path-mode"}); n != nil && n.Tag == "!!str" && n.Value == builtPathMode {
+		return n
+	}
+	return nil
+}
+
+// countedFrom is the folder the run's findings are counted from: the config's own where its path mode says so, else
+// the root, "".
+func countedFrom(g wire.Gathered) string {
+	for _, c := range g.Config {
+		data, ok := configData(g, c)
+		if !ok {
+			continue
+		}
+		if root, err := document(data); err == nil && builtPaths(root) != nil {
+			if dir := path.Dir(c.Path); dir != "." {
+				return dir
+			}
+		}
+	}
+	return ""
 }
 
 // planRun plans a run over named files: a step a folder, sixteen a round, each the declarative plan of that folder's
@@ -177,7 +208,11 @@ func (p *plug) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error)
 			return r, nil
 		}
 		// Before any answer that names a finding's path.
+		from := countedFrom(req.Gathered)
 		for i, f := range r.Findings {
+			if from != "" && f.Path != "" && !path.IsAbs(f.Path) {
+				f.Path = path.Join(from, strings.ReplaceAll(f.Path, `\`, "/"))
+			}
 			r.Findings[i] = placed(f)
 		}
 		if len(req.Fixtures) > 0 && len(r.Findings) > 0 && !slices.ContainsFunc(r.Findings, func(f wire.Finding) bool { return f.Key != "typecheck" }) {
