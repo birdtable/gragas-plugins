@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -43,12 +44,45 @@ func TestAWidePatternNamesMoreThanOnePlugin(t *testing.T) {
 	}
 }
 
-// TestTheModuleIsBuilt has one subtest per folder under plugins/, and under -update alone it writes that plugin's
-// module. A run whose pattern names more than one plugin, or none, is refused before anything is built.
-func TestTheModuleIsBuilt(t *testing.T) {
-	if !*update {
-		t.Skip("it writes plugin.wasm, and only under -update")
+// holdsEveryPlugin: each folder under plugins/ has a name the script takes, a -run pattern can name it alone, and the
+// script, on a copy and with the hosted runner's variables taken out, refuses it and writes nothing.
+func holdsEveryPlugin(t *testing.T, folders []string) {
+	t.Helper()
+	script, err := os.ReadFile(filepath.Join(root, "gate", "wasm-update.sh"))
+	if err != nil {
+		t.Fatal(err)
 	}
+	dir := t.TempDir()
+	copied := filepath.Join(dir, "gate", "wasm-update.sh")
+	if err := os.Mkdir(filepath.Dir(copied), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(copied, script, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := slices.DeleteFunc(os.Environ(), func(v string) bool {
+		return strings.HasPrefix(v, "GITHUB_ACTIONS=") || strings.HasPrefix(v, "RUNNER_ENVIRONMENT=")
+	})
+	for _, name := range folders {
+		named, err := matched("^TestTheModuleIsBuilt$/^"+name+"$", folders)
+		if !regexp.MustCompile(`^[a-z0-9-]+$`).MatchString(name) || err != nil || len(named) != 1 {
+			t.Errorf("plugins/%s: not a name the script takes and a pattern names alone (%v, %v)", name, named, err)
+		}
+		cmd := exec.Command("sh", "gate/wasm-update.sh", name)
+		cmd.Dir, cmd.Env = dir, env
+		out, err := cmd.CombinedOutput()
+		if err == nil || string(out) != "gate/wasm-update.sh runs on a GitHub-hosted runner of GitHub Actions alone\n" {
+			t.Errorf("plugins/%s: got %v and %q, want the refusal of a machine that is not hosted", name, err, out)
+		}
+	}
+	if left, err := filepath.Glob(filepath.Join(dir, "*", "*")); err != nil || len(left) != 1 {
+		t.Errorf("a refused run wrote into its tree: %v (%v)", left, err)
+	}
+}
+
+// TestTheModuleIsBuilt holds every plugin folder to what a build of it takes, without -update. Under -update it has
+// one subtest, for the plugin the pattern names, and writes that plugin's module. A run whose pattern names more than one plugin, or none, is refused before anything is built.
+func TestTheModuleIsBuilt(t *testing.T) {
 	entries, err := os.ReadDir(filepath.Join(root, "plugins"))
 	if err != nil {
 		t.Fatal(err)
@@ -58,6 +92,10 @@ func TestTheModuleIsBuilt(t *testing.T) {
 		if e.IsDir() {
 			folders = append(folders, e.Name())
 		}
+	}
+	if !*update {
+		holdsEveryPlugin(t, folders)
+		return
 	}
 	named, err := matched(flag.Lookup("test.run").Value.String(), folders)
 	if err != nil {
