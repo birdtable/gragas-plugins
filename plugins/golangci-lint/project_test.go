@@ -111,6 +111,8 @@ func TestProjectDecisions(t *testing.T) {
 	}{
 		{"linters:\n  enable: [errcheck, errcheck]\n", []string{"errors covered", "resources covered", "errors twice", "resources twice"}},
 		{"linters:\n  settings:\n    lll:\n      line-length: 160\n      Line-Length: 100\n", []string{"lines weaker", "lines stricter"}},
+		// A value that cannot be compared is unread, never covered.
+		{"linters:\n  settings:\n    lll:\n      line-length: wide\n", nil},
 	} {
 		got, err := p.compare(compareRequest{
 			Packages: packages,

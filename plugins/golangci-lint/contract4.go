@@ -31,13 +31,17 @@ type decision struct {
 
 type buildRequest struct {
 	ToolVersion string           `json:"tool_version"`
+	VersionFrom string           `json:"version_from"`
+	Mark        *string          `json:"mark"`
 	Inputs      []wire.File      `json:"inputs"`
+	Places      map[string]any   `json:"places"`
 	Packages    []packageEntries `json:"packages"`
 	Own         []wire.File      `json:"own"`
 	LeftOut     []decision       `json:"left_out"`
 	Level       []decision       `json:"level"`
 	Changed     []decision       `json:"changed"`
 	Shown       []decision       `json:"shown"`
+	StandsAt    *string          `json:"stands_at"`
 }
 
 type builtFile struct {
@@ -54,10 +58,27 @@ type notDone struct {
 	Why     string   `json:"why"`
 }
 
+type requirement struct {
+	Name     string   `json:"name"`
+	Versions string   `json:"versions"`
+	Rules    []string `json:"rules"`
+}
+
+type addLine struct {
+	Folder string `json:"folder"`
+	File   string `json:"file"`
+	At     string `json:"at"`
+	Form   string `json:"form"`
+	Target string `json:"target"`
+}
+
+// buildResponse is the answer of build. golangci-lint requires nothing and a project adds no line for it.
 type buildResponse struct {
-	Files   []builtFile `json:"files"`
-	NotDone []notDone   `json:"not_done"`
-	Notes   []string    `json:"notes,omitempty"`
+	Files    []builtFile   `json:"files"`
+	Requires []requirement `json:"requires"`
+	Lines    []addLine     `json:"lines"`
+	NotDone  []notDone     `json:"not_done"`
+	Notes    []string      `json:"notes,omitempty"`
 }
 
 type compareRequest struct {

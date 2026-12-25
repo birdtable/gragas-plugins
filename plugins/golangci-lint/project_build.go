@@ -69,7 +69,7 @@ func partly(r buildRequest, rule, folder string) []string {
 
 // build is the call build.
 func (p *plug) build(r buildRequest) (buildResponse, error) {
-	resp := buildResponse{Files: []builtFile{}, NotDone: []notDone{}}
+	resp := buildResponse{Files: []builtFile{}, Requires: []requirement{}, Lines: []addLine{}, NotDone: []notDone{}}
 	uses := map[string][]use{}
 	var gone []string
 	for _, pkg := range r.Packages {
