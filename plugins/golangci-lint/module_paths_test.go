@@ -96,7 +96,8 @@ func TestThePathsHoldFromAModuleBelowTheRoot(t *testing.T) {
 		cmd.Dir = filepath.Join(root, folder)
 		cmd.Env = append(os.Environ(), "GOWORK=off", "GOLANGCI_LINT_CACHE="+t.TempDir())
 		out, _ := cmd.CombinedOutput()
-		return string(out)
+		// The tool writes a path with the system's own separator.
+		return filepath.ToSlash(string(out))
 	}
 	// Findings counts a finding's path from the file's folder, so the tool has to write it from there.
 	if out := placedLint("."); !strings.Contains(out, "(errcheck)") || !strings.Contains(out, "../../../a.go") {
