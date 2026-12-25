@@ -82,8 +82,9 @@ func TestProjectDecisions(t *testing.T) {
 			t.Fatalf("build with the project's own value: %v", err)
 		}
 		// The built file as gragas has it, with the project's line in it.
+		// gragas asks of the entries that still have a rule: unused was left out everywhere.
 		got, err := p.compare(compareRequest{
-			Packages: packages,
+			Packages: []packageEntries{{Folder: "services/api", Entries: packages[0].Entries[:2]}},
 			Built:    []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(after.Files[0].Text)}}},
 			Own:      []wire.File{file},
 		})

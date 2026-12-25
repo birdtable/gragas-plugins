@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -82,27 +83,34 @@ func deeper(rest, folder, re string) (string, bool) {
 	below := regexp.QuoteMeta(folder) + "/"
 	out := []string{below + re}
 	names, parts := strings.Split(folder, "/"), strings.Split(rest, "/")
-	for k := 1; k <= len(names) && k < len(parts); k++ {
-		matched := true
-		for i, name := range names[len(names)-k:] {
-			if strings.Count(parts[i], "{") != strings.Count(parts[i], "}") || parts[i] == "**" {
+	// The glob is laid over the folder's names from each one on: what of it is left when they run out, or when it
+	// reaches a **, holds below the folder.
+	for start := range names {
+		j, matched := 0, true
+		for ; matched && j < len(parts) && parts[j] != "**" && start+j < len(names); j++ {
+			if strings.Count(parts[j], "{") != strings.Count(parts[j], "}") {
 				return "", false
 			}
-			one, err := globRegexp(parts[i])
+			one, err := globRegexp(parts[j])
 			if err != nil {
 				return "", false
 			}
-			matched = matched && regexp.MustCompile("^(?:"+one+")$").MatchString(name)
+			matched = regexp.MustCompile("^(?:" + one + ")$").MatchString(names[start+j])
 		}
-		if !matched {
+		if !matched || j == len(parts) {
 			continue
 		}
-		tail, err := globRegexp(strings.Join(parts[k:], "/"))
-		if err != nil {
+		left := parts[j:]
+		if !slices.ContainsFunc(left, func(p string) bool { return p != "**" }) {
+			return folderRegexp(folder), true
+		}
+		// A ** with more than a name after it may match within the folder's own names too.
+		if left[0] == "**" && len(left) > 2 {
 			return "", false
 		}
-		if tail == ".*" {
-			return folderRegexp(folder), true
+		tail, err := globRegexp(strings.Join(left, "/"))
+		if err != nil {
+			return "", false
 		}
 		out = append(out, below+tail)
 	}
