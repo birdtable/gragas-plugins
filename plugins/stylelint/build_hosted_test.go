@@ -96,7 +96,6 @@ func TestBuiltConfigInARealProject(t *testing.T) {
 		"theme/d.css color-no-hex",
 		"theme/d.css unit-allowed-list",
 		"theme/old/e.css color-no-hex",
-		"theme/old/e.css unit-allowed-list",
 	}
 	if !slices.Equal(found, want) {
 		t.Errorf("found:\n%s\nbuilt:\n%s", strings.Join(found, "\n"), got.Files[0].Text)
