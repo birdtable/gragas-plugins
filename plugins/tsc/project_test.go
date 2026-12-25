@@ -69,6 +69,18 @@ func TestProjectDecisions(t *testing.T) {
 		t.Errorf("not_done = %q", not)
 	}
 
+	// An untouched project has no line but covered, nothing missing and nothing unread.
+	as := printed
+	as.Stdout = &wire.Bytes{Data: []byte(`{"compilerOptions":{"noImplicitAny":true,"skipLibCheck":false,"noUnusedLocals":true,"noImplicitReturns":true,"target":"es2022","module":"nodenext"}}`)}
+	got = compare(compareRequest{Packages: packages, Printed: map[string]wire.Result{"apps/web": as}})
+	said = nil
+	for _, l := range got.Lines {
+		said = append(said, l.Rule+" "+l.Verdict)
+	}
+	if !slices.Equal(said, []string{"any covered", "libs covered", "unused covered", "dead covered", "returns covered", "target covered"}) || len(got.Missing) != 0 || len(got.Unread) != 0 {
+		t.Errorf("an untouched project: %q %+v", said, got)
+	}
+
 	// A member of strict set off by itself takes checks away, and a value that cannot be read is unread.
 	loose := printed
 	loose.Stdout = &wire.Bytes{Data: []byte(`{"compilerOptions":{"strict":true,"strictNullChecks":false}}`)}
