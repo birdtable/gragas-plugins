@@ -360,6 +360,10 @@ func (c comparison) value(key, n *yaml.Node, path []string) {
 	if c.twice(key, linter, at+"\x00"+text(n)) {
 		return
 	}
+	// The version of the file's own format is no rule.
+	if at == "version" {
+		return
+	}
 	now := text(n)
 	had := valueAt(c.ours, path)
 	switch {

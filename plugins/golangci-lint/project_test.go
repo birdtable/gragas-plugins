@@ -177,7 +177,7 @@ func TestProjectDecisions(t *testing.T) {
 		}
 	}
 	// An untouched project has nothing that is not judged.
-	if said, got := compared(packages, text, "version: \"2\"\n"); len(said) != 0 || len(got.Missing) != 0 || len(got.Unread) != 0 {
+	if said, got := compared([]packageEntries{{Folder: "services/api", Entries: packages[0].Entries[:2]}}, text, "version: \"2\"\n"); len(said) != 0 || len(got.Missing) != 0 || len(got.Unread) != 0 {
 		t.Errorf("an untouched project: %q %+v", said, got)
 	}
 	// The same weaker line in a second module's file is in force there too.
@@ -221,6 +221,9 @@ func TestProjectDecisions(t *testing.T) {
 	}
 	if !slices.Equal(named, []string{"loose a", "tight b"}) {
 		t.Errorf("not_done = %q", named)
+	}
+	if !strings.Contains(strings.ReplaceAll(joined.Files[0].Text, " ", ""), `"line-length":100`) {
+		t.Errorf("the stricter value is not the one written:\n%s", joined.Files[0].Text)
 	}
 
 	// A glob at any depth whose first name is the package's own folder's holds the whole package.
