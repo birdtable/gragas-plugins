@@ -1,1 +1,1 @@
-{"ok":{"final":true,"steps":[{"argv":["--showConfig","-p","{scratch}/gragas-showconfig.json"],"kind":"run","place":[{"data":{"text":"{\"extends\":\"./tsconfig.json\",\"files\":[\"gragas-showconfig.ts\"]}"},"path":"gragas-showconfig.json"},{"data":{"text":""},"path":"gragas-showconfig.ts"}],"program":"tsc"}]}}
+{"ok":{"final":true,"steps":[{"argv":["--showConfig","-p","{scratch}/tsconfig.json"],"kind":"run","program":"tsc"}]}}

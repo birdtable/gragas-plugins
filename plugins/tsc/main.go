@@ -4,7 +4,6 @@ package main
 
 import (
 	_ "embed"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path"
@@ -78,61 +77,7 @@ func (t Tsc) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		// The declarative plan is one round: the run it plans comes after the reads, and is asked for as round 0.
 		req.Round = 0
 	}
-	res, err := t.Plugin.Plan(req)
-	if err != nil {
-		return res, err
-	}
-	return withoutSources(req, res)
-}
-
-// gragas reads a config in a folder that holds the config files alone, where an "include" matches nothing and tsc
-// stops with TS18003. So the print is of a config of the plugin's own, beside the project's, that extends it and
-// names one empty file under "files": the options are the same, and relative paths are read from the same folder.
-const (
-	readConfig = "gragas-showconfig.json"
-	readSource = "gragas-showconfig.ts"
-)
-
-// withoutSources is res with each print of the project's config taken through readConfig.
-func withoutSources(req wire.PlanRequest, res wire.PlanResponse) (wire.PlanResponse, error) {
-	if len(req.Config) == 0 {
-		return res, nil
-	}
-	project := req.Config[0].Path
-	dir := path.Dir(project)
-	config, source := path.Join(dir, readConfig), path.Join(dir, readSource)
-	held := []string{}
-	for _, c := range req.Config {
-		held = append(held, c.Path)
-	}
-	for _, r := range req.Have {
-		for _, f := range r.Files {
-			held = append(held, f.Path)
-		}
-	}
-	for _, name := range held {
-		if name == config || name == source {
-			return wire.PlanResponse{}, plugin.Refusedf("/config/0/path", "%q is a name the config read writes itself: rename the file", name)
-		}
-	}
-	extends, err := json.Marshal(map[string]any{"extends": "./" + path.Base(project), "files": []string{readSource}})
-	if err != nil {
-		return wire.PlanResponse{}, err
-	}
-	for _, s := range res.Steps {
-		if s.Run == nil {
-			continue
-		}
-		i := slices.Index(s.Run.Argv, "{scratch}/"+project)
-		if i < 0 {
-			return wire.PlanResponse{}, plugin.Bugf("the config read's arguments do not name %s: %q", project, s.Run.Argv)
-		}
-		s.Run.Argv[i] = "{scratch}/" + config
-		s.Run.Place = append(s.Run.Place,
-			wire.File{Path: config, Data: wire.Bytes{Data: extends}},
-			wire.File{Path: source, Data: wire.Bytes{Data: []byte{}}})
-	}
-	return res, nil
+	return t.Plugin.Plan(req)
 }
 
 // sources are the endings of a file tsc compiles.
