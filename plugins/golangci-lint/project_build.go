@@ -23,6 +23,10 @@ import (
 // shownFile is the second file: what is at report and what waits for a person. No run loads it.
 const shownFile = "shown.yml"
 
+// builtPathMode counts the built file's paths from the folder the file stands in, the repository's root, so they hold
+// when the linter starts in the folder of a module below it. Unproven: a hosted try has to show it.
+const builtPathMode = "cfg"
+
 // use is one entry of one package, with the rules of it that are in the built file.
 type use struct {
 	folder string
@@ -128,6 +132,9 @@ func (p *plug) build(r buildRequest) (buildResponse, error) {
 		return buildResponse{}, plugin.Refusedf("/packages", "%v", err)
 	}
 	if text, err = withOwn(text, r.Own); err != nil {
+		return buildResponse{}, err
+	}
+	if text, err = rootPaths(text); err != nil {
 		return buildResponse{}, err
 	}
 	resp.Files = append(resp.Files, builtFile{Path: mergeFile, Text: string(text), Role: roleBuilt})
@@ -319,6 +326,19 @@ func warnedPaths(r buildRequest, key string, uses []use, strictest wire.Severity
 	return []map[string]any{{"linters": []string{key}, "path": anyOf(paths), "severity": "warning"}}, missed
 }
 
+// rootPaths sets the built file's path mode, last: the project's lines are checked against the file as preset writes it.
+func rootPaths(text []byte) ([]byte, error) {
+	root, err := document(text)
+	if err != nil {
+		return nil, err
+	}
+	put(mappingAt(root, "run"), "relative-path-mode", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: builtPathMode})
+	var b bytes.Buffer
+	writeJSON(&b, root)
+	b.WriteByte('\n')
+	return b.Bytes(), nil
+}
+
 // scoped is the file with the rows added: exclusions after those settings.yml holds, severity rows first, since the
 // first row that matches a finding wins.
 func scoped(text []byte, exclusions, severities []map[string]any, disabled []string) ([]byte, error) {
@@ -418,7 +438,7 @@ func withOwn(base []byte, own []wire.File) ([]byte, error) {
 			return nil, plugin.Refusedf(at, "%v", err)
 		}
 		if movesPaths(theirs, "") {
-			return nil, plugin.Refusedf(at, "%s is %s in the built file: the project's file cannot say otherwise", pathModeKey, pathMode)
+			return nil, plugin.Refusedf(at, "%s is the plugin's to set: the project's file cannot say otherwise", pathModeKey)
 		}
 		if why := writes(theirs); len(why) > 0 {
 			return nil, plugin.Refusedf(at, "%s", strings.Join(why, "; "))

@@ -44,6 +44,7 @@ func TestProjectDecisions(t *testing.T) {
 		`(?:services/api/.*)`,     // the linters are held to the package's folder
 		`(?:services/api/gen/.*)`, // the folder the project left out
 		`"path-except":`, `"path":`,
+		`"relative-path-mode":"cfg"`, // the paths hold when the linter starts in a module below the root
 	} {
 		if !strings.Contains(strings.ReplaceAll(text, " ", ""), want) {
 			t.Errorf("the built file lacks %s:\n%s", want, text)
