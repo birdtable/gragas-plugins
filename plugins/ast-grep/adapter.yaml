@@ -11,7 +11,7 @@
 # rule by `ruleId`. Its line and column are 0-based and so are not read.
 format: 3
 tool: ast-grep
-version: 4.0.0
+version: 5.0.0
 tool_versions: ">=0.51.0 <0.52.0"
 targets: [source]
 extends: false
