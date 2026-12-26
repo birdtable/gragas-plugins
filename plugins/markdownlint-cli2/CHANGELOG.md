@@ -6,9 +6,9 @@ Since 3.0.2. Plugin contract 4: `build` and `compare` take the place of `preset`
 `shared.markdownlint.jsonc` and asks for one `extends` line in the config that wins: a `.markdownlint.*` file, else a
 `.markdownlint-cli2.*` one. A config that already extends another file, or one in JavaScript, gets no line, and every
 rule is named as not done. markdownlint holds one setting of a rule for every file, so what is asked for some folders
-only is not done either. `compare` reads the project's config and the one file it extends. A project that
-has taken the line is no longer refused for naming a file it did not hand over when its config is read: `plan` reads
-the built file, and `entries` lays the project's config over it. A findings run of such a config is refused by name.
+only is not done either. `compare` reads the project's config and the one file it extends. A config that has
+taken the line is read for its rules together with the built file, which has to be in git: `plan` reads that file, and
+`entries` lays the project's config over it. A findings run of such a config is refused by name.
 
 ## 3.0.2
 
