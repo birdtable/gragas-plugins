@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 	"slices"
@@ -60,7 +61,7 @@ func (Markdownlint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		Place: []wire.File{{Path: runName, Data: wire.Bytes{Data: []byte(runConfig(s.file))}}}}
 	if req.For == wire.ForConfig {
 		run.Argv = append(run.Argv, noFile)
-		return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+		return s.planned(run), nil
 	}
 	if len(req.Fixtures) == 0 {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a file to check")
@@ -79,7 +80,33 @@ func (Markdownlint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		run.Argv = append(run.Argv, ":"+f)
 	}
 	run.Collect = []string{reportName}
-	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+	return s.planned(run), nil
+}
+
+// planned is the plan of one run, with the built file read before it where the config extends that file and it was not
+// given: the read hands entries its text, and gragas puts it beside the config for the run.
+func (s settings) planned(run *wire.Run) wire.PlanResponse {
+	steps := []wire.Step{{Run: run}}
+	if s.unlisted != nil {
+		steps = append([]wire.Step{{Read: &wire.Read{Glob: builtPath}}}, steps...)
+	}
+	return wire.PlanResponse{Final: true, Steps: steps}
+}
+
+// withBuilt is the settings of a config that extends the built file, with the text a read found of it under the
+// project's own.
+func withBuilt(config []wire.Config, have []wire.Result) (settings, error) {
+	for _, r := range have {
+		if r.Kind != wire.KindRead || len(r.Files) == 0 {
+			continue
+		}
+		s, err := readConfig(append(slices.Clone(config), wire.Config{Path: builtPath, Data: &r.Files[0].Data}))
+		if err != nil {
+			return s, plugin.Unreadablef("/config/0/data", "the config extends %s, which is not read: %s", builtPath, why(err))
+		}
+		return s, nil
+	}
+	return settings{}, plugin.Unreadablef("/config/0/data", "the config extends %s, which is not among the tracked files of its folder: add it to git", builtPath)
 }
 
 // Entries are markdownlint's rules, each keyed by its MD number, as the config leaves them: all on unless "default"
@@ -90,11 +117,16 @@ func (Markdownlint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, erro
 		return wire.EntriesResponse{}, plugin.Unsupportedf("this plugin serves the source target, not %s", req.Target)
 	}
 	s, err := readConfig(req.Config)
-	if err != nil {
-		return wire.EntriesResponse{}, err
+	if err == nil && s.unlisted != nil {
+		s, err = withBuilt(req.Config, req.Have)
 	}
-	if s.unlisted != nil {
-		return wire.EntriesResponse{}, s.unlisted
+	if err != nil {
+		// entries has no refusal: a config the plugin does not take is one it cannot read
+		var refused *wire.Error
+		if errors.As(err, &refused) && refused.Code == wire.CodeRefused {
+			err = plugin.Unreadablef(refused.Path, "%s", refused.Message)
+		}
+		return wire.EntriesResponse{}, err
 	}
 	run := lastRun(req.Have)
 	if run == nil {

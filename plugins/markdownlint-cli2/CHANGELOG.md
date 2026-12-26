@@ -7,7 +7,8 @@ Since 3.0.2. Plugin contract 4: `build` and `compare` take the place of `preset`
 `.markdownlint-cli2.*` one. A config that already extends another file, or one in JavaScript, gets no line, and every
 rule is named as not done. markdownlint holds one setting of a rule for every file, so what is asked for some folders
 only is not done either. `compare` reads the project's config and the one file it extends. A project that
-has taken the line is no longer refused by `plan` for naming a file it did not hand over.
+has taken the line is no longer refused for naming a file it did not hand over: `plan` reads the built file, and
+`entries` lays the project's config over it.
 
 ## 3.0.2
 

@@ -18,6 +18,8 @@ import (
 const (
 	shownName  = "shown.json"
 	presetsDir = ".gragas/presets/markdownlint-cli2"
+	// builtPath is where the built file lies in the project.
+	builtPath = presetsDir + "/" + presetName
 	// whatEntry, whatWarn and whatChange are the parts of a rule that may not be done.
 	whatEntry  = "the entry"
 	whatWarn   = "the warning level"
@@ -175,8 +177,7 @@ func (Markdownlint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 
 // extendsLine is the line that names the built file in the config that wins, or why no line can be added.
 func extendsLine(own []wire.File) (wire.AddLine, string) {
-	target := presetsDir + "/" + presetName
-	line := wire.AddLine{File: ".markdownlint.jsonc", At: "/extends", Form: wire.FormString, Target: target}
+	line := wire.AddLine{File: ".markdownlint.jsonc", At: "/extends", Form: wire.FormString, Target: builtPath}
 	f, i, found := winningConfig(own)
 	if !found {
 		return line, ""
@@ -209,7 +210,7 @@ func winningConfig(own []wire.File) (wire.File, int, bool) {
 
 // namesBuilt is whether a config's extends names the built file.
 func namesBuilt(p parsed) bool {
-	return p.extends != "" && strings.TrimPrefix(p.extends, "./") == presetsDir+"/"+presetName
+	return p.extends != "" && strings.TrimPrefix(p.extends, "./") == builtPath
 }
 
 func plainEntries(entries []wire.BuildEntry) []wire.PresetEntry {

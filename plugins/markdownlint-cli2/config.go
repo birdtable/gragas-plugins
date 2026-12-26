@@ -18,7 +18,7 @@ type settings struct {
 	rules *object
 	file  string
 	// unlisted is why the rules object is not the whole of what the tool runs: the config extends the built file, which
-	// was not given. The tool reads it from the project, so a plan holds; entries does not.
+	// was not given: the plan reads it, and entries lays the config over it.
 	unlisted error
 	// names is every config path, which no fixture may take.
 	names []string

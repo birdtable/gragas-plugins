@@ -8,8 +8,6 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const builtPath = ".gragas/presets/markdownlint-cli2/shared.markdownlint.jsonc"
-
 // ask is what the plugin answers to op with body, its "ok" read into out; a refusal is returned as its text.
 func ask(t *testing.T, op string, body map[string]any, out any) string {
 	t.Helper()
@@ -72,19 +70,51 @@ func TestTheLineGoesIntoTheConfigThatWins(t *testing.T) {
 	}
 }
 
+// built is the file build writes for oneRule.
+const built = "// mark\n{\"default\": false, \"MD040\": true}\n"
+
+// readResult is what gragas hands back for the read step: the files it found.
+func readResult(texts ...string) map[string]any {
+	files := []any{}
+	for _, text := range texts {
+		files = append(files, configFile(builtPath, text))
+	}
+	return map[string]any{"round": 0, "step": 0, "kind": "read", "files": files}
+}
+
+var ran = map[string]any{"round": 0, "step": 1, "kind": "run", "exit": 0, "stdout": map[string]any{"text": ""}, "stderr": map[string]any{"text": ""}, "files": []any{}}
+
+func taken(path, text string) map[string]any {
+	return map[string]any{"tool_version": "0.24.0", "config": []any{configFile(path, text)}, "target": "source"}
+}
+
+// entriesOf is the entries of a project that took the line, by key; a refusal is returned as its text.
+func entriesOf(t *testing.T, body map[string]any, have ...any) (map[string]wire.Entry, string) {
+	t.Helper()
+	body["have"] = have
+	var got wire.EntriesResponse
+	why := ask(t, "entries", body, &got)
+	out := map[string]wire.Entry{}
+	for _, e := range got.Entries {
+		out[e.Key] = e
+	}
+	return out, why
+}
+
+var lines = []struct{ name, path, open, shut string }{
+	{"a rules file", ".markdownlint.jsonc", `{"extends": "` + builtPath + `"`, `}`},
+	{"the tool's own file", ".markdownlint-cli2.jsonc", `{"config": {"extends": "./` + builtPath + `"`, `}}`},
+}
+
 // TestAProjectThatTookTheLine: its config names the built file by extends, and gragas hands the plugin that config
-// alone. plan, for the config and for a run, compare and build accept it. entries cannot list what it was not given.
+// alone. plan reads the built file, entries lays the project's config over it, and compare and build accept it.
 func TestAProjectThatTookTheLine(t *testing.T) {
-	for _, c := range []struct{ name, path, text string }{
-		{"a rules file", ".markdownlint.jsonc", `{"extends": "` + builtPath + `"}`},
-		{"the tool's own file", ".markdownlint-cli2.jsonc", `{"config": {"extends": "./` + builtPath + `"}}`},
-	} {
+	for _, c := range lines {
 		t.Run(c.name, func(t *testing.T) {
-			own := configFile(c.path, c.text)
-			plan := map[string]any{"tool_version": "0.24.0", "config": []any{own}, "have": []any{}, "target": "source", "round": 0}
+			text := c.open + c.shut
 			for _, f := range []string{"config", "run"} {
-				plan["for"] = f
-				delete(plan, "fixtures")
+				plan := taken(c.path, text)
+				plan["for"], plan["round"], plan["have"] = f, 0, []any{}
 				if f == "run" {
 					plan["fixtures"] = []string{"a.md"}
 				}
@@ -92,33 +122,91 @@ func TestAProjectThatTookTheLine(t *testing.T) {
 				if why := ask(t, "plan", plan, &got); why != "" {
 					t.Fatalf("plan for %s: %s", f, why)
 				}
+				if len(got.Steps) != 2 || got.Steps[0].Read == nil || got.Steps[0].Read.Glob != builtPath || got.Steps[1].Run == nil {
+					t.Fatalf("plan for %s: steps = %+v", f, got.Steps)
+				}
 				// The tool finds this config by its name and follows the extends itself, so the run names no file.
-				if text := got.Steps[0].Run.Place[0].Data.Text(); strings.Contains(text, "extends") {
-					t.Fatalf("plan for %s places %s", f, text)
+				if placed := got.Steps[1].Run.Place[0].Data.Text(); strings.Contains(placed, "extends") {
+					t.Fatalf("plan for %s places %s", f, placed)
 				}
 			}
 
-			var built wire.BuildResponse
-			if why := ask(t, "build", buildBody(own), &built); why != "" {
+			got, why := entriesOf(t, taken(c.path, text), readResult(built), ran)
+			if why != "" {
 				t.Fatal(why)
 			}
-			if len(built.Lines) != 1 || built.Lines[0].File != c.path || len(built.NotDone) != 0 {
-				t.Fatalf("lines = %+v, not done = %+v", built.Lines, built.NotDone)
+			if !got["MD040"].On || got["MD040"].Severity != wire.SeverityError || got["MD010"].On {
+				t.Fatalf("MD040 = %+v, MD010 = %+v", got["MD040"], got["MD010"])
+			}
+
+			own := configFile(c.path, text)
+			var answered wire.BuildResponse
+			if why := ask(t, "build", buildBody(own), &answered); why != "" {
+				t.Fatal(why)
+			}
+			if len(answered.Lines) != 1 || answered.Lines[0].File != c.path || len(answered.NotDone) != 0 {
+				t.Fatalf("lines = %+v, not done = %+v", answered.Lines, answered.NotDone)
 			}
 
 			var compared wire.CompareResponse
 			if why := ask(t, "compare", map[string]any{"tool_version": "0.24.0", "packages": oneRule(), "results": []any{},
-				"built": []any{configFile(builtPath, built.Files[0].Text)}, "own": []any{own}}, &compared); why != "" {
+				"built": []any{configFile(builtPath, answered.Files[0].Text)}, "own": []any{own}}, &compared); why != "" {
 				t.Fatal(why)
 			}
 			if len(compared.Lines) != 0 || len(compared.Missing) != 0 || len(compared.Unread) != 0 {
 				t.Fatalf("compare = %+v", compared)
 			}
+		})
+	}
+}
 
-			var entries wire.EntriesResponse
-			if why := ask(t, "entries", map[string]any{"tool_version": "0.24.0", "config": []any{own}, "have": []any{}, "target": "source"}, &entries); !strings.Contains(why, "does not hold that file") {
-				t.Fatalf("entries: %q", why)
+// TestARuleSwitchedBesideTheLine: what the project's config says is laid over the built file, so a rule it switches
+// off or loosens there shows.
+func TestARuleSwitchedBesideTheLine(t *testing.T) {
+	for _, c := range lines {
+		t.Run(c.name, func(t *testing.T) {
+			got, why := entriesOf(t, taken(c.path, c.open+`, "MD040": false`+c.shut), readResult(built), ran)
+			if why != "" || got["MD040"].On {
+				t.Fatalf("off: %q, MD040 = %+v", why, got["MD040"])
+			}
+			got, why = entriesOf(t, taken(c.path, c.open+`, "MD040": "warning"`+c.shut), readResult(built), ran)
+			if why != "" || got["MD040"].Severity != wire.SeverityWarning {
+				t.Fatalf("loosened: %q, MD040 = %+v", why, got["MD040"])
 			}
 		})
+	}
+}
+
+// TestTheBuiltFileThatCannotBeUsed: a built file that is not there, or that is not what the plugin reads, is refused
+// by name.
+func TestTheBuiltFileThatCannotBeUsed(t *testing.T) {
+	text := lines[0].open + lines[0].shut
+	for _, c := range []struct {
+		name string
+		read map[string]any
+		says []string
+	}{
+		{"not there", readResult(), []string{builtPath, "add it to git"}},
+		{"extends another", readResult(`{"extends": "base.json"}`), []string{builtPath, "itself extends another file"}},
+		{"an unknown rule", readResult(`{"MD999": true}`), []string{"MD999"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, why := entriesOf(t, taken(lines[0].path, text), c.read, ran)
+			for _, want := range c.says {
+				if !strings.Contains(why, want) {
+					t.Fatalf("answer %q does not say %q", why, want)
+				}
+			}
+		})
+	}
+}
+
+// TestAnotherFileThatIsNotGiven: only the built file is read; any other file a config extends is refused as before.
+func TestAnotherFileThatIsNotGiven(t *testing.T) {
+	plan := taken(".markdownlint.jsonc", `{"extends": ".gragas/presets/markdownlint-cli2/other.markdownlint.jsonc"}`)
+	plan["for"], plan["round"], plan["have"] = "config", 0, []any{}
+	var got wire.PlanResponse
+	if why := ask(t, "plan", plan, &got); !strings.Contains(why, "does not hold that file") {
+		t.Fatalf("answer %q", why)
 	}
 }
