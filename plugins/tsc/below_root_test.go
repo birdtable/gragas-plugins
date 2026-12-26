@@ -115,3 +115,16 @@ func TestAHeldJSONIsNotTakenBeforeTheBareName(t *testing.T) {
 		}
 	}
 }
+
+// TestAChainWithTheJSONNameWrittenOutNeedsNoMoreRounds: a base spelled with .json everywhere is held after one round,
+// and the run follows.
+func TestAChainWithTheJSONNameWrittenOutNeedsNoMoreRounds(t *testing.T) {
+	held := []wire.Result{{Kind: wire.KindRead, Files: []wire.File{
+		{Path: "base.json", Data: wire.Bytes{Data: []byte(`{}`)}},
+		{Path: "mid.json", Data: wire.Bytes{Data: []byte(`{"extends":"./base.json"}`)}},
+	}}}
+	config := cfg("packages/a/tsconfig.json", `{"extends":["../../base.json","../../mid.json"]}`)
+	if steps, err := closure(config, 1, held); err != nil || len(steps) != 0 {
+		t.Fatalf("steps = %+v, %v", steps, err)
+	}
+}

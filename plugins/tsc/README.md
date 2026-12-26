@@ -74,8 +74,9 @@ file of one tsconfig, and `not_done` names each rule that this leaves short: an 
 of a package that reaches the files of a package below it, which the upper `tsconfig.json` takes in; and a level or a
 value decided for a folder below a package's.
 
-Below the repository's root the line climbs to `.gragas/` (`../../.gragas/...`). A config read follows it there, so
-such a `tsconfig.json` is read for its rules, where the built file is in git.
+Below the repository's root the line climbs to `.gragas/` (`../../.gragas/...`). A config read takes files by their
+paths from the root: a base above the config's folder is read by its name, and the built file is the one gragas's lock
+names, so such a `tsconfig.json` is read for its rules.
 
 `compare` judges a package by the `tsconfig.json` in its folder, where the folder holds a second config too, and names
 each other config there as unread. A changed value goes to the entries that hold its rule; `not_done` names a rule that
