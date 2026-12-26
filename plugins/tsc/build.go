@@ -79,13 +79,20 @@ func unnarrowed(packages []wire.BuildPackage) []wire.NotDone {
 
 // changed gives the packages with each changed value on the entries of its key and target that hold its rule, and by
 // package what of a change no line of a built file can do.
-func changed(req wire.BuildRequest, packages []wire.BuildPackage) ([]wire.BuildPackage, [][]wire.NotDone) {
+func changed(req wire.BuildRequest, packages []wire.BuildPackage, left []wire.RuleLeftOut) ([]wire.BuildPackage, [][]wire.NotDone) {
 	out, missed := slices.Clone(packages), make([][]wire.NotDone, len(packages))
 	for i, pkg := range out {
 		out[i].Entries = slices.Clone(pkg.Entries)
+		// a rule left out stays in the ids of an entry another rule keeps
+		gone := func(rule string) bool {
+			return slices.ContainsFunc(left, func(d wire.RuleLeftOut) bool {
+				whole, _ := decided(d.Folders, pkg.Folder)
+				return d.Rule == rule && whole
+			})
+		}
 		for j, e := range pkg.Entries {
 			for _, c := range req.Changed {
-				if c.Key != e.Key || c.Target != e.Target || !slices.Contains(e.Rules, c.Rule) {
+				if c.Key != e.Key || c.Target != e.Target || !slices.Contains(e.Rules, c.Rule) || gone(c.Rule) {
 					continue
 				}
 				whole, below := decided(c.Folders, pkg.Folder)
@@ -98,9 +105,10 @@ func changed(req wire.BuildRequest, packages []wire.BuildPackage) ([]wire.BuildP
 				out[i].Entries[j].Value = c.Value
 				for _, rule := range e.Rules {
 					asked := slices.ContainsFunc(req.Changed, func(o wire.RuleChange) bool {
-						return o.Rule == rule && o.Key == c.Key && string(o.Value) == string(c.Value)
+						here, _ := decided(o.Folders, pkg.Folder)
+						return o.Rule == rule && o.Key == c.Key && o.Target == c.Target && string(o.Value) == string(c.Value) && here
 					})
-					if !asked {
+					if !asked && !gone(rule) {
 						missed[i] = append(missed[i], wire.NotDone{Rule: rule, What: "change", Folders: []string{pkg.Folder}, Why: "tsc has one value of " + c.Key + ", so the change for " + c.Rule + " holds for this rule too"})
 					}
 				}
@@ -152,7 +160,7 @@ func (t Tsc) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	out.NotDone = append(out.NotDone, missed...)
 
 	// the changes come first: what cannot be narrowed is judged on the values the files will hold
-	packages, changes := changed(req, packages)
+	packages, changes := changed(req, packages, left)
 	out.NotDone = append(out.NotDone, unheld(req)...)
 	out.NotDone = append(out.NotDone, unnarrowed(packages)...)
 
