@@ -207,7 +207,7 @@ func TestProjectDecisions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(spaceless(two.Files[0].Text), `"severity":"warning"`) || len(two.NotDone) != 1 || two.NotDone[0].What != "level-warn" {
+	if strings.Contains(spaceless(two.Files[0].Text), `"severity":"warning"`) || len(two.NotDone) != 2 || two.NotDone[0].Rule != "soft" || two.NotDone[0].What != "files" || two.NotDone[1].What != "level-warn" {
 		t.Errorf("a warning row over an error's files: %+v\n%s", two.NotDone, two.Files[0].Text)
 	}
 

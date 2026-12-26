@@ -10,8 +10,6 @@ import (
 // golangci-lint refuses a file that holds severity.rules and no severity.default ("can't set severity rule option: no
 // default severity defined"). The default is error, which is what a finding is without the block.
 
-const ()
-
 // severityOf is the severity block of a written file.
 func severityOf(t *testing.T, text string) (def string, rules int) {
 	t.Helper()

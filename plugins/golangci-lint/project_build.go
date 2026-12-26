@@ -125,6 +125,7 @@ func (p *plug) Build(r wire.BuildRequest) (wire.BuildResponse, error) {
 		resp.NotDone = append(resp.NotDone, more...)
 		entries = append(entries, entry)
 		from = append(from, uses[key][0].at)
+		resp.NotDone = append(resp.NotDone, otherFiles(key, uses[key])...)
 		rows, more := excludedPaths(r, key, uses[key])
 		resp.NotDone = append(resp.NotDone, more...)
 		exclusions = append(exclusions, rows...)
@@ -132,6 +133,7 @@ func (p *plug) Build(r wire.BuildRequest) (wire.BuildResponse, error) {
 		resp.NotDone = append(resp.NotDone, more...)
 		severities = append(severities, warn...)
 	}
+	resp.NotDone = append(resp.NotDone, unheld(r)...)
 	written, err := p.preset(presetRequest{ToolVersion: r.ToolVersion, Inputs: r.Inputs, Entries: entries})
 	if err != nil {
 		return wire.BuildResponse{}, asked(err, from)
@@ -196,7 +198,8 @@ func joinUses(r wire.BuildRequest, key string, uses []use) (wire.PresetEntry, []
 	var missed []wire.NotDone
 	options := map[string]any{}
 	from := map[string]use{}
-	for _, u := range uses {
+	owns := make([]map[string]any, len(uses))
+	for i, u := range uses {
 		if u.entry.Severity == "error" {
 			out.Severity = "error"
 		}
@@ -222,8 +225,10 @@ func joinUses(r wire.BuildRequest, key string, uses []use) (wire.PresetEntry, []
 					own = map[string]any{}
 				}
 				maps.Copy(own, value)
+				missed = append(missed, reached(r, key, u, d)...)
 			}
 		}
+		owns[i] = own
 		for _, name := range slices.Sorted(maps.Keys(own)) {
 			have, held := options[name]
 			if !held {
@@ -243,12 +248,72 @@ func joinUses(r wire.BuildRequest, key string, uses []use) (wire.PresetEntry, []
 			}
 		}
 	}
+	// A setting one use has and another does not holds for the files of both.
+	for _, name := range slices.Sorted(maps.Keys(options)) {
+		for i, u := range uses {
+			if _, has := owns[i][name]; !has && u.folder != from[name].folder {
+				why := fmt.Sprintf("golangci-lint holds one %s.%s for every file, so the one %s set holds for this rule too", key, name, strings.Join(from[name].live, ", "))
+				missed = append(missed, forEach(u.live, wire.NotDone{What: "change-folder", Folders: []string{u.folder}, Why: why})...)
+			}
+		}
+	}
+	for _, u := range uses {
+		if u.entry.Trial && !out.Trial && out.Severity == "error" {
+			missed = append(missed, forEach(u.live, wire.NotDone{What: "level-warn", Folders: []string{u.folder}, Why: key + " is an error for another rule, so this trial fails too"})...)
+		}
+	}
 	slices.Sort(out.Rules)
 	out.Rules = slices.Compact(out.Rules)
 	if len(options) > 0 {
 		out.Options, _ = json.Marshal(options)
 	}
 	return out, missed
+}
+
+// reached names the other rules of a use a change is taken for: the linter has one value for all of them.
+func reached(r wire.BuildRequest, key string, u use, d wire.RuleChange) []wire.NotDone {
+	others := slices.DeleteFunc(slices.Clone(u.live), func(rule string) bool {
+		return slices.ContainsFunc(r.Changed, func(o wire.RuleChange) bool {
+			return o.Rule == rule && o.Key == key && string(o.Value) == string(d.Value)
+		})
+	})
+	return forEach(others, wire.NotDone{What: "change", Folders: []string{u.folder}, Why: "golangci-lint holds one value of " + key + ", so the change for " + d.Rule + " holds for this rule too"})
+}
+
+// unheld names the changes for a rule that no entry of their key holds.
+func unheld(r wire.BuildRequest) []wire.NotDone {
+	var missed []wire.NotDone
+	for _, d := range r.Changed {
+		if !slices.ContainsFunc(r.Packages, func(pkg wire.BuildPackage) bool {
+			return slices.ContainsFunc(pkg.Entries, func(e wire.BuildEntry) bool {
+				return e.Key == d.Key && e.Target == d.Target && slices.Contains(e.Rules, d.Rule)
+			})
+		}) {
+			missed = append(missed, wire.NotDone{Rule: d.Rule, What: "change-folder", Folders: append([]string{}, d.Folders...), Why: "no entry of " + d.Key + " holds the rule"})
+		}
+	}
+	return missed
+}
+
+func everyGoFile(glob string) bool { return glob == "**" || glob == "**/*" || glob == "**/*.go" }
+
+// otherFiles names the uses of one folder that have their own files: golangci-lint holds the linter once, so each
+// also reports on the files of the others.
+func otherFiles(key string, uses []use) []wire.NotDone {
+	var missed []wire.NotDone
+	for i, u := range uses {
+		if len(u.entry.Files) == 0 || slices.ContainsFunc(u.entry.Files, everyGoFile) {
+			continue
+		}
+		for j, o := range uses {
+			if i != j && o.folder == u.folder && (len(o.entry.Files) == 0 || slices.ContainsFunc(o.entry.Files, func(g string) bool { return !slices.Contains(u.entry.Files, g) })) {
+				why := fmt.Sprintf("golangci-lint holds %s once, so it also reports this rule on the files of %s", key, strings.Join(o.live, ", "))
+				missed = append(missed, forEach(u.live, wire.NotDone{What: "files", Folders: []string{u.folder}, Why: why})...)
+				break
+			}
+		}
+	}
+	return missed
 }
 
 // forEach is one line of not_done for every rule, each under its own.
@@ -316,7 +381,7 @@ func excludedPaths(r wire.BuildRequest, key string, uses []use) ([]map[string]an
 				missed = append(missed, forEach(u.live, wire.NotDone{What: "files", Folders: []string{u.folder}, Why: "the glob " + g + " cannot be held to the package's folder"})...)
 			}
 			held = append(held, re)
-			all = all || (u.folder == "" && (g == "**" || g == "**/*" || g == "**/*.go"))
+			all = all || (u.folder == "" && everyGoFile(g))
 		}
 	}
 	if !all {
