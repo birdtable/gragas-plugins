@@ -44,7 +44,12 @@ func TestThePathsHoldFromAModuleBelowTheRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root := t.TempDir()
+	// The long name of the folder: on Windows t.TempDir gives a short (8.3) one, git answers with the long one, and the
+	// built file counts its paths from git's answer.
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	write := func(name, text string) {
 		t.Helper()
 		at := filepath.Join(root, name)
