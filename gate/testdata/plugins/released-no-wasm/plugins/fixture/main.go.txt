@@ -7,6 +7,10 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"os"
 	"strconv"
 	"strings"
 
@@ -42,4 +46,19 @@ func served(v string) bool {
 	return n[0] == 10 && n[1] >= 13
 }
 
-func main() { plugin.Serve(control{}) }
+// main asks the SDK for an answer in the contract it speaks. The SDK speaks contract 3 alone and the pinned gragas asks
+// contract 4; what this plugin answers has one shape under both.
+func main() {
+	raw, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		os.Exit(1)
+	}
+	var env map[string]json.RawMessage
+	if json.Unmarshal(raw, &env) == nil && string(env["contract"]) == "4" {
+		env["contract"] = json.RawMessage("3")
+		if raw, err = json.Marshal(env); err != nil {
+			os.Exit(1)
+		}
+	}
+	os.Exit(plugin.ServeIO(bytes.NewReader(raw), os.Stdout, control{}))
+}

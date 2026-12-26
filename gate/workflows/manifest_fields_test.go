@@ -10,7 +10,7 @@ import (
 	"testing/fstest"
 )
 
-// manifestProblems names each contract 3 manifest of the tree that does not state config_loads_code as true or false.
+// manifestProblems names each manifest of the tree that does not state config_loads_code as true or false.
 // A manifest that does not parse is a problem too: what it states cannot be read.
 // The field here is the manifest's: whether a config the plugin hands to its tool can load code, which sets the level
 // gragas reads that config at. An adapter.yaml has a field of the same name that means less: whether the tool loads
@@ -37,8 +37,9 @@ func manifestProblems(fsys fs.FS) (problems []string, held int) {
 			held++
 			continue
 		}
-		if m["contract"] != float64(3) {
-			problems = append(problems, f+" is not on contract 3, the one contract there is")
+		// 4 is the contract of the pinned gragas; a bundle still on 3 is not moved yet (gate/plugins.sh lists it)
+		if m["contract"] != float64(4) && m["contract"] != float64(3) {
+			problems = append(problems, f+" is on neither plugin contract 4 nor contract 3, which is not moved yet")
 			continue
 		}
 		held++
@@ -56,7 +57,7 @@ func TestEveryManifestStatesWhetherItsConfigLoadsCode(t *testing.T) {
 	t.Parallel()
 	problems, held := manifestProblems(os.DirFS(root))
 	if held == 0 {
-		t.Fatal("the tree holds no contract 3 manifest")
+		t.Fatal("the tree holds no manifest")
 	}
 	if len(problems) != 0 {
 		t.Errorf("%s", strings.Join(problems, "; "))
@@ -64,12 +65,13 @@ func TestEveryManifestStatesWhetherItsConfigLoadsCode(t *testing.T) {
 
 	plant := fstest.MapFS{
 		"plugins/absent/1.0.0/plugin.json": {Data: []byte(`{"contract": 3}`)},
+		"plugins/moved/1.0.0/plugin.json":  {Data: []byte(`{"contract": 4, "config_loads_code": false}`)},
 		"plugins/text/1.0.0/plugin.json":   {Data: []byte(`{"contract": 3, "config_loads_code": "false"}`)},
 		"plugins/stated/1.0.0/plugin.json": {Data: []byte(`{"contract": 3, "config_loads_code": false}`)},
 		"plugins/older/1.0.0/plugin.json":  {Data: []byte(`{"contract": 2}`)},
 	}
 	problems, held = manifestProblems(plant)
-	if held != 3 || len(problems) != 3 || !strings.HasPrefix(problems[0], "plugins/absent/") || !strings.HasPrefix(problems[1], "plugins/older/") || !strings.HasPrefix(problems[2], "plugins/text/") {
-		t.Errorf("the plants: got %d held and %v, want 3 held and a problem for absent, older and text", held, problems)
+	if held != 4 || len(problems) != 3 || !strings.HasPrefix(problems[0], "plugins/absent/") || !strings.HasPrefix(problems[1], "plugins/older/") || !strings.HasPrefix(problems[2], "plugins/text/") {
+		t.Errorf("the plants: got %d held and %v, want 4 held and a problem for absent, older and text", held, problems)
 	}
 }

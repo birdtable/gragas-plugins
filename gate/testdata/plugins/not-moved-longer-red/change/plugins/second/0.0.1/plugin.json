@@ -1,0 +1,7 @@
+{
+  "contract": 3,
+  "kind": "tool",
+  "name": "second",
+  "tool": "second",
+  "version": "0.0.1"
+}

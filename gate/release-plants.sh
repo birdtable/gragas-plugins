@@ -69,6 +69,10 @@ cp "$c/main.go.txt" "$w/plugins/fixture/main.go"
 cd "$w"
 # The control carries the plugin.wasm the pin builds, as a released bundle's tree must: the release refuses a tree without one.
 GO_PIN="$(sh gate/read-pins.sh GOTOOLCHAIN)" sh gate/build-wasm.sh plugins/fixture "$w/plugins/fixture/0.0.1/plugin.wasm" || fail "the control's plugin.wasm did not build"
+# Its digest, for the control's manifest: a stale one there is red, and this is the figure to set.
+sum="$(shasum -a 256 "$w/plugins/fixture/0.0.1/plugin.wasm")" || fail "the control's plugin.wasm could not be summed"
+printf '%s\n' "${sum%% *}" | grep -q -x -E '[0-9a-f]{64}' || fail "the control's plugin.wasm gave no digest"
+echo "release-plants: the control: built sha256:${sum%% *}"
 git remote add origin "$tmp/origin.git"
 : > RELEASES
 git add -A && git commit -q -m "the control" && git branch -M main && git push -q origin main
