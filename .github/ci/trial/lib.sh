@@ -172,33 +172,54 @@ machine() {
     >"$1/.config/gragas/settings.yaml")
 }
 
-# gg <folder> <gragas arguments>: gragas in that project, with its branch base as the base ref.
+# gg <folder> <gragas arguments>: gragas in that project, with its branch base as the base ref. COLUMNS is wide
+# because gragas wraps what it says at 80 columns, piped too, and lines are read from it.
 gg() {
   local folder=$1
   shift
-  in_env "$folder" "$work/home-$(basename "$folder")" env GRAGAS_BASE_REF=base "$gragas" "$@" </dev/null
+  in_env "$folder" "$work/home-$(basename "$folder")" env GRAGAS_BASE_REF=base COLUMNS=10000 "$gragas" "$@" </dev/null
 }
 
-# approve_lock <folder>: the two lines a user types, the second as the first prints it.
-approve_lock() {
-  local shown line
-  # Without --apply the command ends as declined; the line it prints is what is read.
-  shown=$(gg "$1" plugin approve --from-lock) || true
+# set_up <folder> <init's words>...: the user's way into a release whose plugins this machine has not approved.
+# init writes nothing until they are, so its plan is read first: the approval it names is run, then run again with
+# the digest it ends on and --apply, and only then init --apply, which places the files itself. The source and the
+# version are the caller's own; the hash and the digests are read from what gragas printed. $approval is the line
+# for the CI file as the plan says it, since `approve --from-lock` prints none where all is approved already.
+set_up() {
+  local folder=$1 plan joined release shown digest code=0
+  shift
+  # Without --apply nothing is written, and the plan ends not ready: what it prints is what is read.
+  plan=$(gg "$folder" init "$@" 2>&1) || true
+  printf '%s\n' "$plan"
+  joined=$(tr -s '[:space:]' ' ' <<<"$plan")
+  approval=$(grep -oE 'gragas plugin approve --from-lock --digest sha256:[0-9a-f]{64} --apply' <<<"$joined" |
+    tail -n 1) || approval=""
+  release=$(grep -oE 'plugin approve --from [^ ]+ --version [^ ]+ --content-hash t2:[0-9a-f]{64}( --digest sha256:[0-9a-f]{64})?' \
+    <<<"$joined" | tail -n 1) || { echo "::error::no line to approve the release in init's plan"; return 1; }
+  local words=(plugin approve --from "$from" --version "$version_made"
+    --content-hash "$(grep -oE 't2:[0-9a-f]{64}' <<<"$release")")
+  local look=("${words[@]}")
+  if digest=$(grep -oE 'sha256:[0-9a-f]{64}' <<<"$release"); then look+=(--digest "$digest"); fi
+  shown=$(gg "$folder" "${look[@]}" 2>&1) || { printf '%s\n' "$shown"; return 1; }
   printf '%s\n' "$shown"
-  line=$(printf '%s\n' "$shown" | tr '\n' ' ' | tr -s ' ' |
-    grep -oE 'gragas plugin approve --from-lock --digest sha256:[0-9a-f]{64} --apply' | head -n 1)
-  [ -n "$line" ] || { echo "::error::no approval line in the plan"; return 1; }
-  approval=$line
-  gg "$1" plugin approve --from-lock --digest "$(grep -oE 'sha256:[0-9a-f]{64}' <<<"$line")" --apply
+  digest=$(tr -s '[:space:]' ' ' <<<"$shown" | grep -oE -e '--digest sha256:[0-9a-f]{64} --apply' | tail -n 1 |
+    grep -oE 'sha256:[0-9a-f]{64}') || { echo "::error::no line with a digest to approve the release"; return 1; }
+  gg "$folder" "${words[@]}" --digest "$digest" --apply
+  gg "$folder" init "$@" --apply >"$work/init.out" 2>&1 || code=$?
+  cat "$work/init.out"
+  [ "$code" = 0 ] || { echo "::error::init --apply ended $code"; return 1; }
+  gg "$folder" fetch --apply
 }
 
-# place_files <folder>: the step after the approval that writes the files the release places in a project. init
-# cannot: no plugin is approved when it runs. What gragas prints, the lines it asks for too, is kept in
-# $work/preset.out.
+# place_files <folder>: init has placed the release's files, so preset --apply is expected to have nothing to write;
+# it is kept as a check. $work/preset.out holds what init --apply and then preset printed: the lines gragas asks for
+# are read from it.
 place_files() {
   local code=0
-  gg "$1" preset --apply >"$work/preset.out" 2>&1 || code=$?
-  cat "$work/preset.out"
+  gg "$1" preset --apply >"$work/preset-only.out" 2>&1 || code=$?
+  echo "---------------- preset --apply, after init placed the files"
+  cat "$work/preset-only.out"
+  cat "$work/init.out" "$work/preset-only.out" >"$work/preset.out"
   [ "$code" = 0 ] || { echo "::error::preset --apply ended $code"; return 1; }
 }
 
@@ -217,7 +238,7 @@ wire() {
   rules=$(asked ast-grep "$entry") astgrep_file=$(asked_in ast-grep "$entry")
   if [ -z "$import" ] || [ -z "$eslint_file" ] || [ -z "$spread" ] || [ -z "$extends" ] || [ -z "$tsc_file" ] ||
     [ -z "$rules" ] || [ -z "$astgrep_file" ]; then
-    echo "::error::a line of eslint, tsc or ast-grep could not be read from what preset --apply printed"
+    echo "::error::a line of eslint, tsc or ast-grep could not be read from what init and preset printed"
     return 1
   fi
   printf '%s\n\nexport default [\n  %s\n];\n' "$import" "$spread" >"$folder/$eslint_file"
@@ -248,18 +269,17 @@ project() {
   fi
   committed "$folder" project
   machine "$work/home-$(basename "$folder")" "$folder"
-  gg "$folder" init --kind project --rulebook gragas-rules --from "$from" --version "$version_made" \
-    --parts "ts${with_go:+,go}" --kinds cli --apply
-  gg "$folder" fetch --apply
+  set_up "$folder" --kind project --rulebook gragas-rules --from "$from" --version "$version_made" \
+    --parts "ts${with_go:+,go}" --kinds cli
+  [ -n "$approval" ] || { echo "::error::no line for CI's approval in init's plan"; return 1; }
   # Only the plugins' own install lines: they hold what the built ESLint file imports. The rulebook's npm
   # package is not installed, since no config extends a file of it.
   (cd "$folder" && npm install --silent --ignore-scripts --no-audit --no-fund --save-dev --save-exact \
     --legacy-peer-deps "${packages[@]}")
-  approve_lock "$folder"
   place_files "$folder"
   for built in eslint/eslint.config.mjs tsc/tsconfig.json ast-grep/rules.yml ${with_go:+golangci-lint/.golangci.yml}; do
     [ -f "$folder/.gragas/presets/$built" ] ||
-      { echo "::error::.gragas/presets/$built is not there after preset --apply"; return 1; }
+      { echo "::error::.gragas/presets/$built is not there after init --apply"; return 1; }
   done
   wire "$folder"
   {

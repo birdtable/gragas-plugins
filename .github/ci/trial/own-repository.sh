@@ -27,13 +27,11 @@ machine "$work/home-own" "$repo"
 # dependencies are not installed: what needs them says so below.
 git -C "$repo" rm -q --ignore-unmatch .gragas/pin.json .gragas/pin-commit .gragas/pin-fingerprint
 committed "$repo" "trial: the old pin taken away"
-gg "$repo" init --kind project --rulebook gragas-rules --from "$from" --version "$version_made" \
-  --parts go,ts,cli,code,tests,arch,gates,supply,agents --kinds cli,web-app --apply
-gg "$repo" fetch --apply
-approve_lock "$repo"
+set_up "$repo" --kind project --rulebook gragas-rules --from "$from" --version "$version_made" \
+  --parts go,ts,cli,code,tests,arch,gates,supply,agents --kinds cli,web-app
 place_files "$repo"
 [ -f "$repo/.gragas/presets/golangci-lint/.golangci.yml" ] ||
-  { echo "::error::golangci-lint's file is not there after preset --apply"; exit 1; }
+  { echo "::error::golangci-lint's file is not there after init --apply"; exit 1; }
 echo "files placed:"
 find "$repo/.gragas/presets" -type f
 committed "$repo" "trial: pinned"
