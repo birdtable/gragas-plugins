@@ -38,6 +38,13 @@
 # older-form-red holds a manifest.json beside its plugin.json, two-versions-red a second version folder and
 # two-versions-v-red one whose name begins with v: each is
 # refused before a bundle is read.
+# A plant with a `git` file is made a repository, its change/ folder laid over the base commit; one with an `event`
+# file runs as the push to main that file describes. The bundle contracts: contract-five-red and no-contract-red are
+# refused; of the not-moved plants, each on contract 3, the control is untouched and named on the list, -changed-red is
+# touched by the change, -longer-red adds a second one, and -no-base-red is a push whose before is all zeros.
+# not-moved-harness-control is an untouched harness bundle on 3: it passes, counted as a harness bundle in the base
+# too, so gate/harness-plugins' lines, a name and then why, are read by their first word.
+# name-tool-differ-red is the clean control with another tool than its name and folder.
 # The harness road (gate/plugin-road.sh): harness-control is a harness bundle gate/harness-plugins names, taken in and
 # not run through plugin test. harness-tool-field-red holds a tool's field and harness-digest-red a digest that is not
 # the module's, each refused by `plugin add`; tool-says-harness-red is a tool that calls itself a harness to leave
@@ -97,6 +104,24 @@ for p in gate/testdata/plugins/*/; do
       ln -s "$tmp/$case.away/$at" "$tmp/$case/$at"
     done < "$p/symlink"
   fi
+  if [ -f "$p/git" ]; then
+    # The case as a repository: what stands outside change/ is the base, on origin/main, and change/ is this change.
+    rm -f "$tmp/$case/git"
+    if [ -d "$p/change" ]; then mv "$tmp/$case/change" "$tmp/$case.change"; fi
+    w="$tmp/$case"
+    if ! { git init -q -b main "$w" && git -C "$w" config user.name plant && git -C "$w" config user.email plant@example.org &&
+      git -C "$w" add -A -- plugins && git -C "$w" commit -q -m base && git -C "$w" update-ref refs/remotes/origin/main HEAD; }; then
+      echo "plugins-plants: $case: its base commit was not made" >&2; bad=1; continue
+    fi
+    if [ -d "$p/change" ]; then cp -R "$tmp/$case.change/." "$w/"; fi
+  fi
+  # The event a run is for is the plant's alone, never the one this member runs under: none, or the push to main
+  # its `event` file holds.
+  event="" ref="" payload=""
+  if [ -f "$p/event" ]; then
+    event=push ref=refs/heads/main payload="$tmp/$case.event.json"
+    mv "$tmp/$case/event" "$payload"
+  fi
   redswitch=""
   if [ -f "$p/red" ]; then
     rm -f "$tmp/$case/red"
@@ -107,7 +132,7 @@ for p in gate/testdata/plugins/*/; do
     # must pass with the line in `control`. It holds the build flags and the pinned Go to the digest.
     want="$(cat "$p/control")"
     rm -f "$tmp/$case/control"
-    if out="$(env -u GOWORK PLUGINS_RED="$redswitch" sh gate/plugins.sh "$tmp/$case" 2>&1)" && printf '%s\n' "$out" | grep -F -q -- "$want"; then
+    if out="$(env -u GOWORK GITHUB_EVENT_NAME="$event" GITHUB_REF="$ref" GITHUB_EVENT_PATH="$payload" PLUGINS_RED="$redswitch" sh gate/plugins.sh "$tmp/$case" 2>&1)" && printf '%s\n' "$out" | grep -F -q -- "$want"; then
       echo "plugins-plants: $case passes as the clean control: $(printf '%s\n' "$out" | grep -F -- "$want" | head -n 1)"
     else
       echo "plugins-plants: $case is the clean control and must pass with \"$want\":" >&2; echo "$out" >&2; bad=1
@@ -116,7 +141,7 @@ for p in gate/testdata/plugins/*/; do
   fi
   want="$(cat "$p/expect")"
   rm -f "$tmp/$case/expect"
-  if out="$(env -u GOWORK PLUGINS_RED="$redswitch" sh gate/plugins.sh "$tmp/$case" 2>&1)"; then
+  if out="$(env -u GOWORK GITHUB_EVENT_NAME="$event" GITHUB_REF="$ref" GITHUB_EVENT_PATH="$payload" PLUGINS_RED="$redswitch" sh gate/plugins.sh "$tmp/$case" 2>&1)"; then
     echo "plugins-plants: $case passed, and it must be red" >&2; bad=1
   elif printf '%s\n' "$out" | grep -F -q -- "$want"; then
     echo "plugins-plants: $case is red as planted: $(printf '%s\n' "$out" | grep -F -- "$want" | head -n 1)"
