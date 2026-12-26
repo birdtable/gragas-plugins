@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# What both trial scripts do: build gragas, make a rulebook release that holds this tree's plugins on plugin
+# What the trial scripts share: build gragas, make a rulebook release that holds this tree's plugins on plugin
 # contract 4, and set up the machine a user would have. Sourced, after the script's own refusal, from this
 # repository's root.
 #
@@ -24,7 +24,7 @@ fetched() {
 build() {
   (cd "$work/source" && env GOTOOLCHAIN="$go_pin" GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=1 \
     go build -trimpath -buildvcs=false \
-    -ldflags "-X main.version=v$min_engine -X main.commit=${GRAGAS_SHA:0:7} ${2:-}" -o "$1" ./cmd/gragas)
+    -ldflags "-X main.version=v$min_engine -X main.commit=${GRAGAS_SHA:0:7} ${2:-}" -o "$1${exe:-}" ./cmd/gragas)
 }
 
 # in_env <folder> <home> <command>...: in that folder with an emptied environment.
@@ -117,6 +117,24 @@ gragas_and_book() {
   echo "release $version_made made"
 }
 
+# pinned_packages: the npm packages the moved plugins' install lines name, and the tools' versions among them.
+pinned_packages() {
+  packages=() eslint_version="" tsc_version="" astgrep_version=""
+  local name word
+  for name in "${moved[@]}"; do
+    for word in $(jq -r '.wiring.install // [] | .[]' "$work/bundles/$name"/*/plugin.json); do
+      [[ $word =~ [^-]@[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+      case $name:$word in
+      golangci-lint:*) continue ;;
+      *:eslint@*) eslint_version=${word##*@} ;;
+      *:typescript@*) tsc_version=${word##*@} ;;
+      *:@ast-grep/cli@*) astgrep_version=${word##*@} ;;
+      esac
+      packages+=("$word")
+    done
+  done
+}
+
 # tools: the programs the plugins' configs are read with, at the versions the plugins and the rulebook name, and
 # the network block the reads run behind.
 tools() {
@@ -133,20 +151,7 @@ tools() {
   cd "$root"
   install -m 755 "$(node -p process.execPath)" "$work/bin/node"
   export PATH="$work/bin:$PATH"
-  packages=() eslint_version="" tsc_version="" astgrep_version=""
-  local name word
-  for name in "${moved[@]}"; do
-    for word in $(jq -r '.wiring.install // [] | .[]' "$work/bundles/$name"/*/plugin.json); do
-      [[ $word =~ [^-]@[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
-      case $name:$word in
-      golangci-lint:*) continue ;;
-      *:eslint@*) eslint_version=${word##*@} ;;
-      *:typescript@*) tsc_version=${word##*@} ;;
-      *:@ast-grep/cli@*) astgrep_version=${word##*@} ;;
-      esac
-      packages+=("$word")
-    done
-  done
+  pinned_packages
   npm install --silent --ignore-scripts --no-audit --no-fund --legacy-peer-deps -g --prefix "$work/npm" \
     "${packages[@]}"
   # ast-grep's own install script only puts its platform binary in place, so that is done here.
@@ -194,4 +199,83 @@ place_files() {
   gg "$1" preset --apply >"$work/preset.out" 2>&1 || code=$?
   cat "$work/preset.out"
   [ "$code" = 0 ] || { echo "::error::preset --apply ended $code"; return 1; }
+}
+
+# asked <tool> <where>: the first line gragas printed for the tool that goes in such a place, as printed.
+asked() { sed -n "s|.*$1 needs a line, which gragas never writes: \(.*\) goes in $2.*|\1|p" "$work/preset.out" | sed -n 1p; }
+# asked_in <tool> <where>: the file gragas names for that line.
+asked_in() { sed -n "s|.*$1 needs a line, which gragas never writes: .* goes in $2\([A-Za-z0-9._/-]*\).*|\1|p" "$work/preset.out" | sed -n 1p; }
+
+# wire <folder>: the project's three configs, filled with the lines gragas printed and nothing from a page.
+wire() {
+  local folder=$1 import spread extends rules eslint_file tsc_file astgrep_file
+  local top='a line among the imports at the top of ' list='an entry of the list [^ ]* exports'
+  local value='the value at /extends in ' entry='an entry of the list at /ruleDirs in '
+  import=$(asked eslint "$top") eslint_file=$(asked_in eslint "$top") spread=$(asked eslint "$list")
+  extends=$(asked tsc "$value") tsc_file=$(asked_in tsc "$value")
+  rules=$(asked ast-grep "$entry") astgrep_file=$(asked_in ast-grep "$entry")
+  if [ -z "$import" ] || [ -z "$eslint_file" ] || [ -z "$spread" ] || [ -z "$extends" ] || [ -z "$tsc_file" ] ||
+    [ -z "$rules" ] || [ -z "$astgrep_file" ]; then
+    echo "::error::a line of eslint, tsc or ast-grep could not be read from what preset --apply printed"
+    return 1
+  fi
+  printf '%s\n\nexport default [\n  %s\n];\n' "$import" "$spread" >"$folder/$eslint_file"
+  printf '{"extends":%s,"include":["src"]}\n' "$extends" >"$folder/$tsc_file"
+  printf 'ruleDirs:\n  - %s\n' "$rules" >"$folder/$astgrep_file"
+  for name in "$eslint_file" "$tsc_file" "$astgrep_file"; do
+    echo "---------------- $name"
+    cat "$folder/$name"
+  done
+}
+
+# project <folder>: a new TypeScript project set up with gragas's own commands and lines, committed, marked as base.
+project() {
+  local folder=$1 line built
+  mkdir -p "$folder/src" "$folder/.github/workflows"
+  git -C "$folder" init -q -b main
+  printf 'node_modules/\n' >"$folder/.gitignore"
+  echo '{"name":"trial","private":true,"type":"module"}' >"$folder/package.json"
+  echo 'export const answer = 42;' >"$folder/src/answer.ts"
+  committed "$folder" empty
+  machine "$work/home-$(basename "$folder")" "$folder"
+  gg "$folder" init --kind project --rulebook gragas-rules --from "$from" --version "$version_made" \
+    --parts ts --kinds cli --apply
+  gg "$folder" fetch --apply
+  # Only the plugins' own install lines: they hold what the built ESLint file imports. The rulebook's npm
+  # package is not installed, since no config extends a file of it.
+  (cd "$folder" && npm install --silent --ignore-scripts --no-audit --no-fund --save-dev --save-exact \
+    --legacy-peer-deps "${packages[@]}")
+  approve_lock "$folder"
+  place_files "$folder"
+  for built in eslint/eslint.config.mjs tsc/tsconfig.json ast-grep/rules.yml; do
+    [ -f "$folder/.gragas/presets/$built" ] ||
+      { echo "::error::.gragas/presets/$built is not there after preset --apply"; return 1; }
+  done
+  wire "$folder"
+  {
+    printf 'on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n'
+    printf '      - run: %s\n' "$approval" 'gragas check'
+    for name in eslint tsc; do
+      line=$(jq -r '.wiring.run_line // ""' "$work/bundles/$name"/*/plugin.json)
+      [ -z "$line" ] || printf '      - run: %s\n' "$line"
+    done
+    printf '      - run: ast-grep scan\n'
+  } >"$folder/.github/workflows/ci.yml"
+  committed "$folder" good
+  git -C "$folder" branch -f base
+}
+
+# not_checked <folder> <tools as a JSON list>: what check says it did not check, by tool and in full. It fails where
+# one of the tools is among them, or where nothing can be read.
+not_checked() {
+  local code=0
+  gg "$1" check --json >"$work/check.json" 2>"$work/check.err" || code=$?
+  cat "$work/check.err"
+  echo "check --json ended $code"
+  echo "not checked: $(jq -r '.not_checked | length' "$work/check.json") entries, of the tools: $(jq -r \
+    '[.not_checked[].tool // "(none)"] | unique | join(" ")' "$work/check.json")"
+  jq -c '.not_checked[]' "$work/check.json"
+  echo "findings: $(jq -r '.findings // [] | length' "$work/check.json")"
+  jq -e --argjson named "$2" '[.not_checked[].tool] | any(. as $t | $named | index($t)) | not' \
+    "$work/check.json" >/dev/null
 }

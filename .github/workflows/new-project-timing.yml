@@ -1,7 +1,7 @@
 # A trial on the branch trial/new-project-timing, which is never merged: how long `gragas check` of a new project
-# takes on the plugin interpreter, and one try of gragas's own repository. Both approve plugins, so both refuse
-# any machine but a GitHub-hosted runner. No secret, read access only. Two jobs, so the timing has a runner to
-# itself.
+# takes on the plugin interpreter, one try of gragas's own repository, and one new project on Windows. All
+# approve plugins, so each refuses any machine but a GitHub-hosted runner. No secret, read access only. Jobs of
+# their own, so the timing has a runner to itself.
 name: new-project-timing
 on:
   push:
@@ -30,3 +30,17 @@ jobs:
           persist-credentials: false
       - name: gragas's own repository, once
         run: bash .github/ci/trial/own-repository.sh "$GRAGAS_SHA" "$RULEBOOK_SHA"
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # A converted line end would change what the plugins and the release are built from.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash .github/ci/trial/windows.sh "$GRAGAS_SHA" "$RULEBOOK_SHA"
