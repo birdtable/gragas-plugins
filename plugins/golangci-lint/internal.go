@@ -17,6 +17,7 @@ type presetFile struct {
 }
 
 type presetResponse struct {
-	Files []presetFile
-	Notes []string
+	Files   []presetFile
+	Notes   []string
+	NotDone []wire.NotDone
 }

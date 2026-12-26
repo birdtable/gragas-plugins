@@ -164,7 +164,8 @@ func (p *plug) written(req presetRequest) (presetResponse, error) {
 		resp.Files = append(resp.Files, presetFile{Path: f.Path, Text: f.Text})
 	}
 	for _, n := range built.NotDone {
-		resp.Notes = append(resp.Notes, n.Rule+": "+n.Why)
+		n.Folders = []string{}
+		resp.NotDone = append(resp.NotDone, n)
 	}
 	return resp, nil
 }

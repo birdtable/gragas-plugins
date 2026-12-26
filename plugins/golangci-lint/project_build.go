@@ -128,6 +128,7 @@ func (p *plug) Build(r wire.BuildRequest) (wire.BuildResponse, error) {
 	if err != nil {
 		return wire.BuildResponse{}, asked(err, from)
 	}
+	resp.NotDone = append(resp.NotDone, written.NotDone...)
 	text := []byte(written.Files[0].Text)
 	// A standard linter runs without being enabled, so one the project left out everywhere is disabled by name.
 	var disabled []string
@@ -378,8 +379,13 @@ func rootPaths(text []byte) ([]byte, error) {
 	put(mappingAt(root, "run"), "relative-path-mode", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: builtPathMode})
 	var b bytes.Buffer
 	writeJSON(&b, root)
-	b.WriteByte('\n')
-	return b.Bytes(), nil
+	// People read the built file, so it is indented.
+	var out bytes.Buffer
+	if err := json.Indent(&out, b.Bytes(), "", "  "); err != nil {
+		return nil, err
+	}
+	out.WriteByte('\n')
+	return out.Bytes(), nil
 }
 
 // scoped is the file with the rows added: exclusions after those settings.yml holds, severity rows first, since the

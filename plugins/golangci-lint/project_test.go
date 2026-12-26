@@ -10,6 +10,9 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
+// spaceless is a built file without its layout, to look for one of its members.
+func spaceless(s string) string { return strings.Join(strings.Fields(s), "") }
+
 // TestProjectDecisions is build and compare on what a project decided, of a repository with a package below its root.
 func TestProjectDecisions(t *testing.T) {
 	p, err := newPlugin(adapter)
@@ -47,7 +50,7 @@ func TestProjectDecisions(t *testing.T) {
 		`"path-except":`, `"path":`,
 		`"relative-path-mode":"cfg"`, // the paths hold when the linter starts in a module below the root
 	} {
-		if !strings.Contains(strings.ReplaceAll(text, " ", ""), want) {
+		if !strings.Contains(spaceless(text), want) {
 			t.Errorf("the built file lacks %s:\n%s", want, text)
 		}
 	}
@@ -61,7 +64,7 @@ func TestProjectDecisions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build with the project's own lists: %v", err)
 	}
-	both := strings.ReplaceAll(flipped.Files[0].Text, " ", "")
+	both := spaceless(flipped.Files[0].Text)
 	if !strings.Contains(both, `"disable":["lll"]`) || !strings.Contains(both, `"enable":["errcheck","unused"]`) {
 		t.Errorf("the lists are not the project's:\n%s", flipped.Files[0].Text)
 	}
@@ -204,7 +207,7 @@ func TestProjectDecisions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(two.Files[0].Text, `"severity":"warning"`) || len(two.NotDone) != 1 || two.NotDone[0].What != "level-warn" {
+	if strings.Contains(spaceless(two.Files[0].Text), `"severity":"warning"`) || len(two.NotDone) != 1 || two.NotDone[0].What != "level-warn" {
 		t.Errorf("a warning row over an error's files: %+v\n%s", two.NotDone, two.Files[0].Text)
 	}
 
@@ -223,7 +226,7 @@ func TestProjectDecisions(t *testing.T) {
 	if !slices.Equal(named, []string{"loose a", "tight b"}) {
 		t.Errorf("not_done = %q", named)
 	}
-	if !strings.Contains(strings.ReplaceAll(joined.Files[0].Text, " ", ""), `"line-length":100`) {
+	if !strings.Contains(spaceless(joined.Files[0].Text), `"line-length":100`) {
 		t.Errorf("the stricter value is not the one written:\n%s", joined.Files[0].Text)
 	}
 
