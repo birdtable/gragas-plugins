@@ -16,7 +16,8 @@ depguard with no list of its own refuses every import that is not of the standar
 (`refused_by_default.go`). So is an entry of another target than source.
 
 The placed file sets `run.relative-path-mode` to `cfg`, so a path in it is read from the folder the file stands in, the
-project root, also when the tool starts in a module below it. A run that reads another file sets `wd`. A `project.yml` that sets another mode
+project root, also when the tool starts in a module below it. A `build` whose `stands_at` is a folder below the root is
+refused, since the rows would hit nothing there. A run that reads another file sets `wd`. A `project.yml` that sets another mode
 is refused. In a `go.work` project, write a path with the module's folder. A project with no `go.mod` or `go.work` at
 its root is "did not run".
 

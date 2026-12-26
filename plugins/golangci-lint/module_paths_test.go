@@ -33,7 +33,7 @@ func TestThePathsHoldFromAModuleBelowTheRoot(t *testing.T) {
 		return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "source", Severity: "error", Rules: []string{rule}}}
 	}
 	// A project's own exclusion, written from the root as a project writes it.
-	own := []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte("linters:\n  exclusions:\n    rules:\n      - path: ^internal/a/\n        linters: [errcheck, unused]\n")}}}
+	own := []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte("linters:\n  exclusions:\n    rules:\n      - path: ^internal/a/\n        linters: [errcheck, unused]\n      - path: ^sub/internal/b/\n        linters: [errcheck, unused]\n")}}}
 	built, err := p.Build(wire.BuildRequest{
 		Own:         own,
 		ToolVersion: "2.15.0",
@@ -62,6 +62,7 @@ func TestThePathsHoldFromAModuleBelowTheRoot(t *testing.T) {
 	write("sub/go.mod", "module example.test/sub\n\ngo 1.24\n")
 	write("internal/a/c.go", "package a"+faults)
 	write("sub/b.go", "package sub"+faults)
+	write("sub/internal/b/d.go", "package b"+faults)
 	lint := func(folder string) string {
 		t.Helper()
 		cmd := exec.CommandContext(t.Context(), tool, "run", "--allow-parallel-runners", "-c", filepath.Join(root, ".golangci.yml"), "./...")
@@ -82,36 +83,8 @@ func TestThePathsHoldFromAModuleBelowTheRoot(t *testing.T) {
 	if out := lint("sub"); strings.Contains(out, "(errcheck)") || !strings.Contains(out, "(unused)") {
 		t.Errorf("the module below the root: want unused and no errcheck:\n%s\n%s", out, built.Files[0].Text)
 	}
-
-	// The same file where gragas places a preset, its paths counted from there.
-	const placedAt = ".gragas/presets/golangci-lint"
-	at := placedAt
-	below, err := p.Build(wire.BuildRequest{
-		ToolVersion: "2.15.0",
-		Inputs:      []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}},
-		Packages:    []wire.BuildPackage{{Folder: "", Entries: []wire.BuildEntry{entry("errcheck", "errors"), entry("unused", "dead")}}},
-		LeftOut:     []wire.RuleLeftOut{{Rule: "errors", Folders: []string{"sub"}}},
-		StandsAt:    at,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	write(placedAt+"/.golangci.yml", below.Files[0].Text)
-	placedLint := func(folder string) string {
-		t.Helper()
-		cmd := exec.CommandContext(t.Context(), tool, "run", "--allow-parallel-runners", "-c", filepath.Join(root, placedAt, ".golangci.yml"), "./...")
-		cmd.Dir = filepath.Join(root, folder)
-		cmd.Env = append(os.Environ(), "GOWORK=off", "GOLANGCI_LINT_CACHE="+t.TempDir())
-		out, _ := cmd.CombinedOutput()
-		// The tool writes a path with the system's own separator.
-		return filepath.ToSlash(string(out))
-	}
-	// Findings counts a finding's path from the file's folder, so the tool has to write it from there.
-	if out := placedLint("."); !strings.Contains(out, "(errcheck)") || !strings.Contains(out, "../../../a.go") {
-		t.Errorf("placed below .gragas: want errcheck at ../../../a.go:\n%s\n%s", out, below.Files[0].Text)
-	}
-	if out := placedLint("sub"); strings.Contains(out, "(errcheck)") || !strings.Contains(out, "(unused)") {
-		t.Errorf("placed below .gragas, the module below the root: want unused and no errcheck:\n%s\n%s", out, below.Files[0].Text)
+	if out := lint("sub"); strings.Contains(filepath.ToSlash(out), "internal/b/") {
+		t.Errorf("the project's exclusion hit nothing from the module below the root:\n%s", out)
 	}
 
 	wd := strings.Replace(built.Files[0].Text, `"relative-path-mode": "cfg"`, `"relative-path-mode": "wd"`, 1)
@@ -123,7 +96,7 @@ func TestThePathsHoldFromAModuleBelowTheRoot(t *testing.T) {
 	if out := lint("."); strings.Contains(filepath.ToSlash(out), "internal/a/") || !strings.Contains(out, "(unused)") {
 		t.Errorf("with wd at the root the project's exclusion hits other files:\n%s", out)
 	}
-	if out := lint("sub"); !strings.Contains(out, "(errcheck)") {
+	if out := lint("sub"); !strings.Contains(out, "(errcheck)") || !strings.Contains(filepath.ToSlash(out), "internal/b/") {
 		t.Errorf("with wd the module below the root still drops errcheck, so this run proves nothing about cfg:\n%s", out)
 	}
 }

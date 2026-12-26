@@ -242,16 +242,15 @@ func TestProjectDecisions(t *testing.T) {
 		}
 	}
 
-	// The paths are counted from the folder the file stands in.
-	for at, want := range map[string]string{
-		".gragas/presets/golangci-lint": `^(?:\.\./\.\./\.\./services/api/.*)$`,
-		"services":                      `^(?:api/.*)$`,
-		"services/api":                  `^(?:(?:[^.]|\.[^.]).*)$`,
-		"services/web":                  `^(?:\.\./api/.*)$`,
-	} {
-		if got := anyOf(counted(at, []string{folderRegexp("services/api")})); got != want {
-			t.Errorf("from %s: %s, want %s", at, got, want)
-		}
+	// A file that would stand below the root is refused, since its rows would hit nothing there.
+	p, err = newPlugin(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = p.Build(wire.BuildRequest{StandsAt: ".gragas/presets/golangci-lint"})
+	var we *wire.Error
+	if !asWire(err, &we) || we.Path != "/stands_at" {
+		t.Errorf("a file below the root: want a refusal at /stands_at, got %v", err)
 	}
 
 	// A run takes the built file's path mode.

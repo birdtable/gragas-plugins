@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"reflect"
 	"slices"
 	"strconv"
@@ -80,6 +81,11 @@ func (p *plug) Build(r wire.BuildRequest) (wire.BuildResponse, error) {
 	resp := wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}}
 	uses := map[string][]use{}
 	var gone []string
+	// The rows' paths are read from the folder the file stands in, and the project's and settings.yml's rows are
+	// written from the root: anywhere else they would hit nothing.
+	if at := strings.Trim(path.Clean("/"+r.StandsAt), "/"); at != "" {
+		return wire.BuildResponse{}, plugin.Refusedf("/stands_at", "the built file stands at the project's root, not below %s: its paths are read from the folder it stands in", at)
+	}
 	for i, pkg := range r.Packages {
 		for j, e := range pkg.Entries {
 			u := use{at: fmt.Sprintf("/packages/%d/entries/%d", i, j), folder: pkg.Folder, entry: e}
@@ -267,7 +273,7 @@ func excludedPaths(r wire.BuildRequest, key string, uses []use) ([]map[string]an
 		}
 	}
 	if !all {
-		rows = append(rows, map[string]any{"path-except": anyOf(counted(standsAt(r), held)), "linters": []string{key}})
+		rows = append(rows, map[string]any{"path-except": anyOf(held), "linters": []string{key}})
 	}
 	var out []string
 	for i, u := range uses {
@@ -312,7 +318,7 @@ func excludedPaths(r wire.BuildRequest, key string, uses []use) ([]map[string]an
 		}
 	}
 	if len(out) > 0 {
-		rows = append(rows, map[string]any{"path": anyOf(counted(standsAt(r), out)), "linters": []string{key}})
+		rows = append(rows, map[string]any{"path": anyOf(out), "linters": []string{key}})
 	}
 	return rows, missed
 }
@@ -367,7 +373,7 @@ func warnedPaths(r wire.BuildRequest, key string, uses []use, strictest wire.Sev
 	if len(paths) == 0 {
 		return nil, missed
 	}
-	return []map[string]any{{"linters": []string{key}, "path": anyOf(counted(standsAt(r), paths)), "severity": "warning"}}, missed
+	return []map[string]any{{"linters": []string{key}, "path": anyOf(paths), "severity": "warning"}}, missed
 }
 
 // rootPaths sets the built file's path mode, last: the project's lines are checked against the file as preset writes it.
