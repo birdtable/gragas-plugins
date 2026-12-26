@@ -114,6 +114,16 @@ func (Markdownlint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		}
 	}
 
+	for _, c := range req.Changed {
+		if !slices.ContainsFunc(req.Packages, func(pkg wire.BuildPackage) bool {
+			return slices.ContainsFunc(pkg.Entries, func(e wire.BuildEntry) bool {
+				return e.Key == c.Key && e.Target == c.Target && slices.Contains(e.Rules, c.Rule)
+			})
+		}) {
+			missed.add([]string{c.Rule}, whatChange, c.Folders, "no entry of "+c.Key+" holds the rule")
+		}
+	}
+
 	var entries []wire.PresetEntry
 	for _, key := range keys {
 		e := root[key]
@@ -138,7 +148,7 @@ func (Markdownlint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			}
 		}
 		for _, c := range req.Changed {
-			if c.Key == key && c.Target == e.Target {
+			if c.Key == key && c.Target == e.Target && slices.Contains(e.Rules, c.Rule) {
 				missed.add([]string{c.Rule}, whatChange, c.Folders, "a markdownlint rule has no value beside its options")
 			}
 		}
