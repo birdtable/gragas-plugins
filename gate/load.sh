@@ -5,8 +5,10 @@
 # untouched, reports a planted fault, and refuses a broken copy.
 # Only a plugin on plugin contract 4 is loaded: one on 3 is not moved yet, is named so, and is not counted as passed.
 # The book is a small one of this run's own, made from the rule book at book_sha: its lock holds the plugins loaded
-# here and no other, and every other tool of the rule book's lock is listed as hand-written (hand_written_presets), so
-# that gragas asks no plugin for it. The rule book's own lock is on contract 3, which the pinned gragas does not open.
+# here and no other, and every other tool an active or trial rule binds is listed as hand-written
+# (hand_written_presets), so that gragas asks no plugin for it. A listed tool no such rule binds is a finding, so the
+# list is read from the rules, not from the lock. gragas reads the whole book before any approval, and a finding ends
+# the job there. The rule book's own lock is on contract 3, which the pinned gragas does not open.
 #
 # It APPROVES every plugin of that small book's lock, the ones it has just built, each by name, version and digest,
 # printed. So it runs on a GitHub-hosted runner alone, which
@@ -100,15 +102,21 @@ done
 
 cd "$w/book"
 [ -f plugins/lock.json ] || { echo "load: the book at $book_sha has no plugins/lock.json" >&2; exit 1; }
-# The small book: the loaded plugins alone, and the lock's other tools hand-written. It keeps no generated preset, so
+# The small book: the loaded plugins alone, and the other bound tools hand-written. It keeps no generated preset, so
 # gragas would write none: the tools below load what gragas writes, so the copy keeps them.
-others=$(jq -c --slurpfile added "$w/added/plugins/lock.json" \
-  '($added[0].plugins | map(.name)) as $new | [.plugins[].name | select(. as $n | $new | index($n) | not)]' plugins/lock.json)
+served=$(jq -s -c 'map(.tool)' "$w"/bundle/*/*/plugin.json)
+others=$(find rulebook -type f -path '*/rules/*.jsonl' -exec cat {} + | jq -s -c --argjson served "$served" \
+  '[.[] | select(.status == "active" or .status == "trial") | .bindings[]?.tool] | unique - $served')
 rm -rf plugins
 cp -R "$w/added/plugins" plugins
-jq --argjson others "$others" '.presets_in_tree = true | .hand_written_presets = ((.hand_written_presets // []) + $others | unique)' \
+jq --argjson others "$others" --argjson served "$served" \
+  '.presets_in_tree = true | .hand_written_presets = ((.hand_written_presets // []) - $served + $others | unique)' \
   rulebook/rulebook.json >"$w/identity.json"
 cp "$w/identity.json" rulebook/rulebook.json
+
+# The whole book, before anything is approved: what gragas says of it names each finding, and stays in the log.
+echo "================ the small book, read by gragas"
+"$gragas" validate
 
 echo "================ approved for this run, by name, version and digest"
 jq -r '.plugins[] | "\(.name) \(.version) \(.digest)"' plugins/lock.json >"$w/approve.txt"
