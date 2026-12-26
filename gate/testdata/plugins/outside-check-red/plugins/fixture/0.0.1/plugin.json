@@ -1,6 +1,6 @@
 {
-  "contract": 99,
-  "needs": [],
+  "contract": 4,
+  "needs": ["no-such-feature"],
   "kind": "tool",
   "name": "fixture",
   "version": "0.0.1",
