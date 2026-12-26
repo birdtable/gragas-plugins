@@ -266,22 +266,27 @@ func forEach(rules []string, n wire.NotDone) []wire.NotDone {
 func unbound(r wire.BuildRequest, key string, uses []use) ([]string, []wire.NotDone) {
 	var silent []string
 	var missed []wire.NotDone
+	nested := plugin.Nested(r.Packages)
+	var bindsBelow func(folder string) bool
+	bindsBelow = func(folder string) bool {
+		return slices.ContainsFunc(nested[folder], func(n string) bool {
+			return slices.ContainsFunc(uses, func(u use) bool { return u.folder == n }) || bindsBelow(n)
+		})
+	}
 	for _, pkg := range r.Packages {
 		var above []string
-		at, below := false, false
+		at := false
 		for _, u := range uses {
 			switch {
 			case u.folder == pkg.Folder:
 				at = true
 			case under(pkg.Folder, u.folder):
 				above = append(above, u.live...)
-			case under(u.folder, pkg.Folder):
-				below = true
 			}
 		}
 		switch {
 		case at || len(above) == 0:
-		case below:
+		case bindsBelow(pkg.Folder):
 			missed = append(missed, forEach(above, wire.NotDone{What: "leave-out", Folders: []string{pkg.Folder}, Why: key + " is not bound here, and a row for this folder would take the folders below that bind it"})...)
 		default:
 			silent = append(silent, folderRegexp(pkg.Folder))
