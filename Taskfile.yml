@@ -178,20 +178,10 @@ tasks:
         silent: true
 
   go-work-exact:
-    desc: If go.work exists, its use lines are every folder that holds a go.mod, and nothing else; go.work.sum is committed
+    desc: go.work uses every folder that holds a go.mod but the plugins not moved yet, whose Go code is held still (gate/go-work.sh, its plants first); go.work.sum is committed
     cmds:
-      - cmd: |
-          nested="$(git ls-files -- '**/go.work')"
-          [ -z "$nested" ] || { echo "go-work-exact: a go.work below the root is taken by go for its folder and seen by no member: $nested" >&2; exit 1; }
-          mods="$(git ls-files -- 'go.mod' '**/go.mod' | while read -r f; do d="$(dirname "$f")"; echo "./$d" | sed 's|^\./\.$|.|'; done | sort)"
-          if [ ! -f go.work ]; then
-            [ -z "$mods" ] || { echo "go-work-exact: modules exist but go.work is missing: $mods" >&2; exit 1; }
-            exit 0
-          fi
-          git ls-files --error-unmatch go.work go.work.sum >/dev/null 2>&1 || { echo "go-work-exact: go.work and go.work.sum must both be committed" >&2; exit 1; }
-          uses="$(awk '/^use[[:space:]]*\(/{b=1;next} b&&/^\)/{b=0} b{print $1;next} /^use[[:space:]]+[^(]/{print $2}' go.work | sed 's|/$||' | sort)"
-          [ "$uses" = "$mods" ] || { echo "go-work-exact: go.work's use lines are not exactly the folders with a go.mod" >&2; echo "use: $uses" >&2; echo "go.mod folders: $mods" >&2; exit 1; }
-        silent: true
+      - sh gate/go-work-plants.sh
+      - sh gate/go-work.sh check .
 
   # The two Go members (go-tests, go-tests-alone) run by GO, the pinned Go, as every member does, so a
   # hand run with another go on the path or another GOTOOLCHAIN set builds with the pin too. The hooks' GOFLAGS=-mod=mod
@@ -199,14 +189,15 @@ tasks:
   # into go.mod. The plugins require the SDK, a private module, so each run names GOPRIVATE=github.com/birdtable for the
   # fetch alone, as the plugin build does.
   go-tests:
-    desc: "Every module's vet, its vet as the 32-bit target linux/386, named in full so it means the same on every host (an int constant past 32 bits does not compile there), and its tests, in the workspace; the pinned tool of every plugin with a tool_test.go is fetched into .tools/bin first (gate/ci-prepare.sh)"
+    desc: "Every module's vet, its vet as the 32-bit target linux/386, named in full so it means the same on every host (an int constant past 32 bits does not compile there), and its tests, in the workspace; the pinned tool of every plugin with a tool_test.go is fetched into .tools/bin first (gate/ci-prepare.sh); a plugin not moved yet (gate/go-work.sh) runs with the workspace off"
     cmds:
       - cmd: sh gate/ci-prepare.sh
         timeout: 10m
       - cmd: |
           for f in $(git ls-files -- 'go.mod' '**/go.mod'); do
             d="$(dirname "$f")"
-            (cd "$d" && env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} vet ./... && env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable GOOS=linux GOARCH=386 {{.GO}} vet ./... && env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} test -count=1 ./...) || { echo "go-tests: $d is red in the workspace (vet, vet as the 32-bit target linux/386, or test)" >&2; exit 1; }
+            w="$(sh gate/go-work.sh gowork . "$d")" || exit 1
+            (cd "$d" && env -u GOFLAGS GOWORK="$w" GOPRIVATE=github.com/birdtable {{.GO}} vet ./... && env -u GOFLAGS GOWORK="$w" GOPRIVATE=github.com/birdtable GOOS=linux GOARCH=386 {{.GO}} vet ./... && env -u GOFLAGS GOWORK="$w" GOPRIVATE=github.com/birdtable {{.GO}} test -count=1 ./...) || { echo "go-tests: $d is red with GOWORK=$w (vet, vet as the 32-bit target linux/386, or test)" >&2; exit 1; }
           done
         silent: true
 
@@ -529,7 +520,7 @@ tasks:
   plugins-pnpm:
     desc: The eslint plugin's preset run by ESLint in a pnpm project with the isolated linker (plugins/eslint/_pnpm), which go-tests leaves out
     cmds:
-      - cmd: env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C plugins/eslint test -count=1 ./_pnpm
+      - cmd: sh gate/go-work.sh test . "{{.GO}}" plugins/eslint:./_pnpm
         timeout: 10m
 
   # The rule list the oasdiff plugin holds, against the list the pinned oasdiff prints: a member of its own, since the
@@ -537,7 +528,7 @@ tasks:
   plugins-oasdiff-rules:
     desc: The oasdiff plugin's stored rules against the list the pinned oasdiff prints (plugins/oasdiff/_rules), which go-tests leaves out
     cmds:
-      - cmd: sh gate/ci-prepare.sh oasdiff && env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C plugins/oasdiff test -count=1 ./_rules
+      - cmd: sh gate/ci-prepare.sh oasdiff && sh gate/go-work.sh test . "{{.GO}}" plugins/oasdiff:./_rules
         timeout: 10m
 
   # The preset each real tool loads, for the plugins a change touches. gate/load.sh approves each plugin it loads,
