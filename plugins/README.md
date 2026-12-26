@@ -21,7 +21,7 @@ a bundle is rebuilt, and its digest rewritten, whenever its SDK pin moves. A con
 
 Each plugin folder holds its own `README.md`, which says what is particular to that plugin; this page says what holds
 for all of them. A plugin is found by its folder: `gate/workflows` holds the lists of modules (`test.yml`, `nightly.yml` and `go.work`)
-to every `plugins/<tool>` that holds a `go.mod`, and names a folder a list lacks; the installs test takes each version
+to every `plugins/<tool>` that holds a `go.mod` (`go.work` leaves out a plugin not moved yet, `gate/go-work.sh`), and names a folder a list lacks; the installs test takes each version
 folder with a `plugin.yaml`; and `TestEveryPluginHasOneReadme` refuses a plugin folder with no `README.md`.
 
 ## Two fields named `config_loads_code`

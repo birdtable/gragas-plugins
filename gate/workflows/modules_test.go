@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path"
 	"slices"
 	"strings"
@@ -38,15 +39,27 @@ func modulesProblems(where string, listed, tree []string) []string {
 	}
 	for _, m := range listed {
 		if !slices.Contains(tree, m) {
-			out = append(out, fmt.Sprintf("%s lists %s, which holds no go.mod under gate/ or plugins/", where, m))
+			out = append(out, fmt.Sprintf("%s lists %s, which is no module of those it must list", where, m))
 		}
 	}
 	return out
 }
 
+// unmovedModules is the plugin folders not moved yet, as gate/go-work.sh reads them: the one place that says which.
+func unmovedModules(t *testing.T) []string {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "sh", "gate/go-work.sh", "unmoved", ".")
+	cmd.Dir = root
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("gate/go-work.sh unmoved: %v", err)
+	}
+	return strings.Fields(string(out))
+}
+
 // TestEveryModuleOfTheTreeIsListedWhereAGlobIsNotTaken: go.work's use block, which every workflow reads its modules
-// from, names exactly the modules found by gate/*/go.mod and plugins/*/go.mod, so a plugin folder added to the tree is
-// red until it is listed, and the red names it. Risk: a plugin whose tests no workflow runs, or a list that names a folder
+// from, names exactly the modules found by gate/*/go.mod and plugins/*/go.mod but the plugins not moved yet
+// (gate/go-work.sh), so a plugin folder added to the tree is red until it is listed, and the red names it. Risk: a plugin whose tests no workflow runs, or a list that names a folder
 // that is gone. Planted failures: a fixture plugin in the tree, and a listed module that is not in it, are each judged unsound.
 func TestEveryModuleOfTheTreeIsListedWhereAGlobIsNotTaken(t *testing.T) {
 	t.Parallel()
@@ -54,7 +67,9 @@ func TestEveryModuleOfTheTreeIsListedWhereAGlobIsNotTaken(t *testing.T) {
 	if len(tree) == 0 {
 		t.Fatal("the tree holds no module")
 	}
-	if p := modulesProblems("go.work", goWorkModules(t), tree); len(p) != 0 {
+	unmoved := unmovedModules(t)
+	inWork := slices.DeleteFunc(slices.Clone(tree), func(m string) bool { return slices.Contains(unmoved, m) })
+	if p := modulesProblems("go.work", goWorkModules(t), inWork); len(p) != 0 {
 		t.Errorf("%s", strings.Join(p, "; "))
 	}
 
