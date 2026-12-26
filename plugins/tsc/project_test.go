@@ -11,10 +11,10 @@ import (
 
 // TestProjectDecisions is compare and leaving out, of a package below the repository's root.
 func TestProjectDecisions(t *testing.T) {
-	entry := func(key, value string, rules ...string) wire.PresetEntry {
-		return wire.PresetEntry{Key: key, Target: "source", Severity: wire.SeverityError, Value: wire.Value(value), Rules: rules}
+	entry := func(key, value string, rules ...string) wire.BuildEntry {
+		return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "source", Severity: wire.SeverityError, Value: wire.Value(value), Rules: rules}}
 	}
-	packages := []packageEntries{{Folder: "apps/web", Entries: []wire.PresetEntry{
+	packages := []wire.BuildPackage{{Folder: "apps/web", Entries: []wire.BuildEntry{
 		entry("noImplicitAny", "true", "any"),
 		entry("skipLibCheck", "false", "libs"),
 		entry("noUnusedLocals", "true", "unused", "dead"),
@@ -24,10 +24,10 @@ func TestProjectDecisions(t *testing.T) {
 	exit := 0
 	printed := wire.Result{Kind: wire.KindRun, Exit: &exit, Files: []wire.File{}, Stdout: &wire.Bytes{Data: []byte(
 		`{"compilerOptions":{"strict":true,"skipLibCheck":true,"target":"es5","noImplicitOverride":true}}`)}}
-	got := compare(compareRequest{Packages: packages, Printed: map[string]wire.Result{"apps/web": printed}})
+	got := compare(packages, nil, map[string]wire.Result{"apps/web": printed})
 	var said []string
 	for _, l := range got.Lines {
-		said = append(said, l.Rule+" "+l.Verdict+" "+strconv.FormatBool(l.Looser != nil && *l.Looser))
+		said = append(said, l.Rule+" "+string(l.Verdict)+" "+strconv.FormatBool(l.Looser != nil && *l.Looser))
 	}
 	// strict sets noImplicitAny; strict itself is a check the rule book did not ask for, and so is noImplicitOverride.
 	want := []string{"any covered false", "libs weaker true", " extra false", " extra false"}
@@ -47,7 +47,7 @@ func TestProjectDecisions(t *testing.T) {
 		t.Errorf("unread = %+v, want target alone", got.Unread)
 	}
 
-	kept, offs, missed := leaveOut(packages, []decision{
+	kept, offs, missed := leaveOut(packages, []wire.RuleLeftOut{
 		{Rule: "any"}, {Rule: "unused"}, {Rule: "libs", Folders: []string{"apps/web/src/gen"}}, {Rule: "target", Folders: []string{"apps"}},
 	})
 	var keys []string
@@ -72,10 +72,10 @@ func TestProjectDecisions(t *testing.T) {
 	// An untouched project has no line but covered, nothing missing and nothing unread.
 	as := printed
 	as.Stdout = &wire.Bytes{Data: []byte(`{"compilerOptions":{"noImplicitAny":true,"skipLibCheck":false,"noUnusedLocals":true,"noImplicitReturns":true,"target":"es2022","module":"nodenext"}}`)}
-	got = compare(compareRequest{Packages: packages, Printed: map[string]wire.Result{"apps/web": as}})
+	got = compare(packages, nil, map[string]wire.Result{"apps/web": as})
 	said = nil
 	for _, l := range got.Lines {
-		said = append(said, l.Rule+" "+l.Verdict)
+		said = append(said, l.Rule+" "+string(l.Verdict))
 	}
 	if !slices.Equal(said, []string{"any covered", "libs covered", "unused covered", "dead covered", "returns covered", "target covered"}) || len(got.Missing) != 0 || len(got.Unread) != 0 {
 		t.Errorf("an untouched project: %q %+v", said, got)
@@ -84,19 +84,17 @@ func TestProjectDecisions(t *testing.T) {
 	// A member of strict set off by itself takes checks away, and a value that cannot be read is unread.
 	loose := printed
 	loose.Stdout = &wire.Bytes{Data: []byte(`{"compilerOptions":{"strict":true,"strictNullChecks":false}}`)}
-	got = compare(compareRequest{
-		Packages: []packageEntries{{Folder: "apps/web", Entries: []wire.PresetEntry{entry("strict", "true", "strict"), entry("noImplicitAny", "", "any")}}},
-		Printed:  map[string]wire.Result{"apps/web": loose},
-	})
-	if len(got.Lines) != 1 || got.Lines[0].Verdict != verdictWeaker || len(got.Unread) != 1 {
+	got = compare([]wire.BuildPackage{{Folder: "apps/web", Entries: []wire.BuildEntry{entry("strict", "true", "strict"), entry("noImplicitAny", "", "any")}}},
+		nil, map[string]wire.Result{"apps/web": loose})
+	if len(got.Lines) != 1 || got.Lines[0].Verdict != wire.VerdictWeaker || len(got.Unread) != 1 {
 		t.Errorf("strict with a member off: %+v", got)
 	}
 
 	// Two entries of one option, one left out: it stays. So does a member that strict holds for another rule.
-	_, offs, missed = leaveOut([]packageEntries{{Folder: "apps/web", Entries: []wire.PresetEntry{
+	_, offs, missed = leaveOut([]wire.BuildPackage{{Folder: "apps/web", Entries: []wire.BuildEntry{
 		entry("noUnusedLocals", "true", "a"), entry("noUnusedLocals", "true", "b"),
 		entry("strict", "true", "strict"), entry("noImplicitAny", "true", "any"),
-	}}}, []decision{{Rule: "a"}, {Rule: "any"}})
+	}}}, []wire.RuleLeftOut{{Rule: "a"}, {Rule: "any"}})
 	not = nil
 	for _, n := range missed {
 		not = append(not, n.Rule)

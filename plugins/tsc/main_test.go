@@ -109,8 +109,8 @@ func TestPresetGolden(t *testing.T) {
 	}
 	var resp struct {
 		Ok struct {
-			Files []struct{ Path, Text string }
-			Notes []string
+			Files   []struct{ Path, Text string }
+			NotDone []struct{ Rule, Why string } `json:"not_done"`
 		}
 	}
 	if err := json.Unmarshal(answer(t, req), &resp); err != nil {
@@ -120,8 +120,8 @@ func TestPresetGolden(t *testing.T) {
 	for _, f := range resp.Ok.Files {
 		got.WriteString("=== " + f.Path + " (tsc, copy-once false)\n" + f.Text)
 	}
-	for _, n := range resp.Ok.Notes {
-		got.WriteString("note: " + n + "\n")
+	for _, n := range resp.Ok.NotDone {
+		got.WriteString("note: " + n.Rule + ": " + n.Why + "\n")
 	}
 	want, err := os.ReadFile(filepath.Join(bundle, "testdata", "golden", "preset.golden"))
 	if err != nil {

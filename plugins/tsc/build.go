@@ -2,11 +2,12 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
-	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -18,56 +19,7 @@ const (
 	builtName  = "tsconfig.json"
 	shownName  = "tsc.shown.json"
 	presetsDir = ".gragas/presets/tsc"
-
-	levelReport = "report"
-	levelWarn   = "warn"
 )
-
-type levelled struct {
-	Rule    string   `json:"rule"`
-	Level   string   `json:"level"`
-	Folders []string `json:"folders"`
-}
-
-type changedValue struct {
-	Rule    string      `json:"rule"`
-	Key     string      `json:"key"`
-	Target  wire.Target `json:"target"`
-	Value   wire.Value  `json:"value"`
-	Folders []string    `json:"folders"`
-}
-
-type buildRequest struct {
-	ToolVersion string
-	Mark        string
-	Packages    []packageEntries
-	LeftOut     []decision
-	Level       []levelled
-	Changed     []changedValue
-	Shown       []changedValue
-}
-
-type builtFile struct {
-	Path   string `json:"path"`
-	Text   string `json:"text"`
-	Role   string `json:"role"`
-	Folder string `json:"folder"`
-}
-
-type addedLine struct {
-	Folder string `json:"folder"`
-	File   string `json:"file"`
-	At     string `json:"at"`
-	Form   string `json:"form"`
-	Target string `json:"target"`
-}
-
-type buildResponse struct {
-	Files    []builtFile `json:"files"`
-	Requires []struct{}  `json:"requires"`
-	Lines    []addedLine `json:"lines"`
-	NotDone  []notDone   `json:"not_done"`
-}
 
 // targetFrom is the built file of a package's folder, as that folder's tsconfig.json names it.
 func targetFrom(folder string) string {
@@ -92,18 +44,29 @@ func decided(folders []string, pkg string) (whole bool, below []string) {
 	return false, below
 }
 
-func (t Tsc) build(req buildRequest) (buildResponse, error) {
-	out := buildResponse{Files: []builtFile{}, Requires: []struct{}{}, Lines: []addedLine{}, NotDone: []notDone{}}
+// Build is the built files of every package.
+func (t Tsc) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
+	out := wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}}
+	// each package's entries are written once as they were sent, so that a refusal points at the entry it is of
+	for i, pkg := range req.Packages {
+		sent := []wire.PresetEntry{}
+		for _, e := range pkg.Entries {
+			sent = append(sent, e.PresetEntry)
+		}
+		if _, _, err := t.written(req.ToolVersion, req.Mark, sent); err != nil {
+			return wire.BuildResponse{}, ofPackage(i, err)
+		}
+	}
 	tooNarrow := func(rule, what string, folders []string) {
-		out.NotDone = append(out.NotDone, notDone{Rule: rule, What: what, Folders: folders, Why: "a compiler option holds for every file of one tsconfig"})
+		out.NotDone = append(out.NotDone, wire.NotDone{Rule: rule, What: what, Folders: folders, Why: "a compiler option holds for every file of one tsconfig"})
 	}
 
 	// a rule at report is in no built file, as a rule left out is
 	left := slices.Clone(req.LeftOut)
-	var report []levelled
+	var report []wire.RuleLevel
 	for _, l := range req.Level {
-		if l.Level == levelReport {
-			left = append(left, decision{Rule: l.Rule, Folders: l.Folders})
+		if l.Level == wire.SetReport {
+			left = append(left, wire.RuleLeftOut{Rule: l.Rule, Folders: l.Folders})
 			report = append(report, l)
 		}
 	}
@@ -111,7 +74,10 @@ func (t Tsc) build(req buildRequest) (buildResponse, error) {
 	out.NotDone = append(out.NotDone, missed...)
 
 	for _, pkg := range packages {
-		entries := slices.Clone(pkg.Entries)
+		entries := []wire.PresetEntry{}
+		for _, e := range pkg.Entries {
+			entries = append(entries, e.PresetEntry)
+		}
 		for i, e := range entries {
 			for _, c := range req.Changed {
 				if c.Key != e.Key || c.Target != e.Target {
@@ -125,7 +91,7 @@ func (t Tsc) build(req buildRequest) (buildResponse, error) {
 				}
 			}
 			for _, l := range req.Level {
-				if l.Level != levelWarn || !slices.Contains(e.Rules, l.Rule) {
+				if l.Level != wire.SetWarn || !slices.Contains(e.Rules, l.Rule) {
 					continue
 				}
 				whole, below := decided(l.Folders, pkg.Folder)
@@ -133,7 +99,7 @@ func (t Tsc) build(req buildRequest) (buildResponse, error) {
 					below = []string{pkg.Folder}
 				}
 				if len(below) > 0 {
-					out.NotDone = append(out.NotDone, notDone{Rule: l.Rule, What: "level-warn", Folders: below, Why: "tsc has no warning level"})
+					out.NotDone = append(out.NotDone, wire.NotDone{Rule: l.Rule, What: "level-warn", Folders: below, Why: "tsc has no warning level"})
 				}
 			}
 		}
@@ -147,30 +113,45 @@ func (t Tsc) build(req buildRequest) (buildResponse, error) {
 			}
 			entries = append(entries, wire.PresetEntry{Key: off.Key, Target: "source", Severity: wire.SeverityError, Value: value, Rules: []string{off.Key}})
 		}
-		if entries == nil {
-			entries = []wire.PresetEntry{}
-		}
-		resp, err := t.Preset(wire.PresetRequest{ToolVersion: req.ToolVersion, Mark: req.Mark, Entries: entries})
+		text, notes, err := t.written(req.ToolVersion, req.Mark, entries)
 		if err != nil {
-			return buildResponse{}, err
+			return wire.BuildResponse{}, err
 		}
-		if len(resp.Files) != 1 {
-			return buildResponse{}, plugin.Bugf("build: the preset writer gave %d files", len(resp.Files))
+		// what the writer still says of an entry it wrote is of its level: a trial entry fails as an error
+		for _, n := range notes {
+			n.What, n.Folders = "level-warn", []string{pkg.Folder}
+			out.NotDone = append(out.NotDone, n)
 		}
 		// a file is written for a package with no entry left too: the project's line names it
-		out.Files = append(out.Files, builtFile{Path: path.Join(pkg.Folder, builtName), Text: resp.Files[0].Text, Role: "built", Folder: pkg.Folder})
-		out.Lines = append(out.Lines, addedLine{Folder: pkg.Folder, File: path.Join(pkg.Folder, builtName), At: "/extends", Form: "string", Target: targetFrom(pkg.Folder)})
+		file := path.Join(pkg.Folder, builtName)
+		out.Files = append(out.Files, wire.BuiltFile{Path: file, Text: text, Role: wire.RoleBuilt, Folder: pkg.Folder})
+		out.Lines = append(out.Lines, wire.AddLine{Folder: pkg.Folder, File: file, At: "/extends", Form: "string", Target: targetFrom(pkg.Folder)})
 	}
 
 	if len(report)+len(req.Shown) > 0 {
 		b, err := json.MarshalIndent(struct {
-			Report []levelled     `json:"report"`
-			Shown  []changedValue `json:"shown"`
+			Report []wire.RuleLevel  `json:"report"`
+			Shown  []wire.RuleChange `json:"shown"`
 		}{report, req.Shown}, "", "  ")
 		if err != nil {
-			return buildResponse{}, err
+			return wire.BuildResponse{}, err
 		}
-		out.Files = append(out.Files, builtFile{Path: shownName, Text: string(b) + "\n", Role: "shown"})
+		out.Files = append(out.Files, wire.BuiltFile{Path: shownName, Text: string(b) + "\n", Role: wire.RoleShown})
 	}
 	return out, nil
+}
+
+// ofPackage moves a refusal of one package's entries to where they stand in the request.
+func ofPackage(i int, err error) error {
+	var refused *wire.Error
+	if !errors.As(err, &refused) {
+		return err
+	}
+	at := strings.TrimPrefix(refused.Path, "/packages/0")
+	if !strings.HasPrefix(at, "/entries") {
+		return err
+	}
+	moved := *refused
+	moved.Path = "/packages/" + strconv.Itoa(i) + at
+	return &moved
 }

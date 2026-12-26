@@ -1,0 +1,1 @@
+{"ok":{"steps":[{"kind":"run","program":"tsc","argv":["--showConfig","-p","{scratch}/gragas-showconfig.json"],"place":[{"path":"gragas-showconfig.json","data":{"text":"{\"extends\":\"./tsconfig.json\",\"files\":[\"gragas-showconfig.ts\"]}"}},{"path":"gragas-showconfig.ts","data":{"text":""}}]}],"final":true}}

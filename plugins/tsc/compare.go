@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"maps"
+	"path"
 	"reflect"
 	"slices"
 
@@ -11,13 +12,6 @@ import (
 
 // compare holds the options tsc prints for each package's folder (--showConfig) against the rule book's entries for
 // it. What is compared is what is in effect, so no line of a file is named: a line is 0.
-
-const (
-	verdictCovered  = "covered"
-	verdictStricter = "stricter"
-	verdictWeaker   = "weaker"
-	verdictExtra    = "extra"
-)
 
 // stricterWhen is, of an option with a direction, the value that checks more. It is adapter.yaml's order.
 var stricterWhen = map[string]bool{
@@ -40,46 +34,6 @@ var offByItself = []string{
 	"noUncheckedIndexedAccess", "exactOptionalPropertyTypes", "noImplicitOverride",
 }
 
-type packageEntries struct {
-	Folder  string             `json:"folder"`
-	Entries []wire.PresetEntry `json:"entries"`
-}
-
-type compareRequest struct {
-	Packages []packageEntries
-	Own      []wire.File
-	// Printed is, by package folder, the print of the config in effect there.
-	Printed map[string]wire.Result
-}
-
-type comparedLine struct {
-	File    string   `json:"file"`
-	Line    int      `json:"line"`
-	EndLine int      `json:"end_line"`
-	Rule    string   `json:"rule"`
-	Folders []string `json:"folders"`
-	Verdict string   `json:"verdict"`
-	Ours    any      `json:"ours,omitempty"`
-	Theirs  any      `json:"theirs,omitempty"`
-	Looser  *bool    `json:"looser,omitempty"`
-}
-
-type missingRule struct {
-	Rule    string   `json:"rule"`
-	Folders []string `json:"folders"`
-}
-
-type unreadFile struct {
-	File string `json:"file"`
-	Why  string `json:"why"`
-}
-
-type compareResponse struct {
-	Lines   []comparedLine `json:"lines"`
-	Missing []missingRule  `json:"missing"`
-	Unread  []unreadFile   `json:"unread"`
-}
-
 // inEffect is the compiler options of a print, or false where it is not one.
 func inEffect(print wire.Result) (map[string]any, bool) {
 	if print.Exit == nil || *print.Exit != 0 || print.Stdout == nil || (print.Cut != nil && *print.Cut) {
@@ -94,18 +48,42 @@ func inEffect(print wire.Result) (map[string]any, bool) {
 	return out.CompilerOptions, true
 }
 
-func compare(r compareRequest) compareResponse {
-	out := compareResponse{Lines: []comparedLine{}, Missing: []missingRule{}, Unread: []unreadFile{}}
-	file := ""
-	if len(r.Own) == 1 {
-		file = r.Own[0].Path
+// Compare reads the runs' prints: the i-th is of the i-th of the project's own files, in the order they were
+// planned, and a package takes the print of the file in its folder.
+func (t Tsc) Compare(r wire.CompareRequest) (wire.CompareResponse, error) {
+	var runs []wire.Result
+	for _, result := range r.Results {
+		if result.Kind == wire.KindRun {
+			runs = append(runs, result)
+		}
 	}
-	for _, pkg := range r.Packages {
+	printed, files := map[string]wire.Result{}, map[string]string{}
+	for i, f := range r.Own {
+		dir := path.Dir(f.Path)
+		if dir == "." {
+			dir = ""
+		}
+		files[dir] = f.Path
+		if len(runs) == len(r.Own) {
+			printed[dir] = runs[i]
+		}
+	}
+	return compare(r.Packages, files, printed), nil
+}
+
+// compare holds the print of each package's folder against its entries.
+func compare(packages []wire.BuildPackage, files map[string]string, printed map[string]wire.Result) wire.CompareResponse {
+	out := wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}}
+	for _, pkg := range packages {
+		file := files[pkg.Folder]
 		folders := []string{pkg.Folder}
 		unread := func(why string) {
-			out.Unread = append(out.Unread, unreadFile{File: file, Why: pkg.Folder + ": " + why})
+			if pkg.Folder != "" {
+				why = pkg.Folder + ": " + why
+			}
+			out.Unread = append(out.Unread, wire.Unread{File: file, Why: why})
 		}
-		have, ok := inEffect(r.Printed[pkg.Folder])
+		have, ok := inEffect(printed[pkg.Folder])
 		if !ok {
 			unread("tsc printed no config")
 			continue
@@ -129,14 +107,14 @@ func compare(r compareRequest) compareResponse {
 			if !set {
 				if want == true && slices.Contains(offByItself, ours.Key) {
 					for _, rule := range ours.Rules {
-						out.Missing = append(out.Missing, missingRule{Rule: rule, Folders: folders})
+						out.Missing = append(out.Missing, wire.MissingRule{Rule: rule, Folders: folders})
 					}
 				} else {
 					unread(ours.Key + " is not set, and what tsc takes for it is not printed")
 				}
 				continue
 			}
-			line := comparedLine{File: file, Folders: folders, Verdict: verdictCovered, Ours: want, Theirs: got}
+			line := wire.CompareLine{File: file, Folders: folders, Verdict: wire.VerdictCovered, Ours: said(want), Theirs: said(got)}
 			if !reflect.DeepEqual(want, got) {
 				strict, known := stricterWhen[ours.Key]
 				theirs, isBool := got.(bool)
@@ -146,9 +124,9 @@ func compare(r compareRequest) compareResponse {
 				}
 				looser := theirs != strict
 				line.Looser = &looser
-				line.Verdict = verdictStricter
+				line.Verdict = wire.VerdictStricter
 				if looser {
-					line.Verdict = verdictWeaker
+					line.Verdict = wire.VerdictWeaker
 				}
 			}
 			// strict holds while each of its family does: a member set off by itself takes its checks away.
@@ -162,7 +140,7 @@ func compare(r compareRequest) compareResponse {
 				if len(theirs) > 0 {
 					theirs["strict"] = true
 					looser := true
-					line.Theirs, line.Looser, line.Verdict = theirs, &looser, verdictWeaker
+					line.Theirs, line.Looser, line.Verdict = said(theirs), &looser, wire.VerdictWeaker
 				}
 			}
 			for _, rule := range ours.Rules {
@@ -173,9 +151,15 @@ func compare(r compareRequest) compareResponse {
 		// An option is a check only where it has a direction: module and target are not one.
 		for _, key := range slices.Sorted(maps.Keys(have)) {
 			if strict, known := stricterWhen[key]; known && !asked[key] && have[key] == strict {
-				out.Lines = append(out.Lines, comparedLine{File: file, Folders: folders, Verdict: verdictExtra, Theirs: have[key]})
+				out.Lines = append(out.Lines, wire.CompareLine{File: file, Folders: folders, Verdict: wire.VerdictExtra, Theirs: said(have[key])})
 			}
 		}
 	}
 	return out
+}
+
+// said is v as a value of an answer: what was read from JSON always marshals.
+func said(v any) wire.Value {
+	b, _ := json.Marshal(v)
+	return b
 }
