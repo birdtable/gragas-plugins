@@ -42,6 +42,8 @@
 # file runs as the push to main that file describes. The bundle contracts: contract-five-red and no-contract-red are
 # refused; of the not-moved plants, each on contract 3, the control is untouched and named on the list, -changed-red is
 # touched by the change, -longer-red adds a second one, and -no-base-red is a push whose before is all zeros.
+# not-moved-harness-control is an untouched harness bundle on 3: it passes, counted as a harness bundle in the base
+# too, so gate/harness-plugins' lines, a name and then why, are read by their first word.
 # name-tool-differ-red is the clean control with another tool than its name and folder.
 # The harness road (gate/plugin-road.sh): harness-control is a harness bundle gate/harness-plugins names, taken in and
 # not run through plugin test. harness-tool-field-red holds a tool's field and harness-digest-red a digest that is not

@@ -244,28 +244,39 @@ hold_to_base() {
   # To files first, so that a git that fails is not read as no change.
   git -C "$root" diff -z --name-only --no-renames "$base" -- plugins > "$tmp/diff.z" || return 1
   git -C "$root" ls-files -z --others --exclude-standard -- plugins >> "$tmp/diff.z" || return 1
-  tr '\000' '\n' < "$tmp/diff.z" | sed -n 's|^plugins/\([^/]*\)/.*|\1|p' | LC_ALL=C sort -u > "$tmp/touched"
+  # The caller tests this function with `||`, which turns set -e off in it: every step checks its own exit code.
+  tr '\000' '\n' < "$tmp/diff.z" > "$tmp/diff.lines" || return 1
+  sed -n 's|^plugins/\([^/]*\)/.*|\1|p' "$tmp/diff.lines" > "$tmp/touched.all" || return 1
+  LC_ALL=C sort -u "$tmp/touched.all" > "$tmp/touched" || return 1
   held=0
-  while read -r at kind; do
-    if grep -q -x -F -- "${at%%/*}" "$tmp/touched"; then
-      echo "plugins: plugins/$at: this change touches plugins/${at%%/*}/ and the bundle is not on plugin contract 4: a plugin that is changed is moved" >&2; held=1
-    fi
+  while IFS= read -r line; do
+    at="${line% *}"
+    rc=0; grep -q -x -F -- "${at%%/*}" "$tmp/touched" || rc=$?
+    case "$rc" in
+      0) echo "plugins: plugins/$at: this change touches plugins/${at%%/*}/ and the bundle is not on plugin contract 4: a plugin that is changed is moved" >&2; held=1 ;;
+      1) ;;
+      *) return 1 ;;
+    esac
   done < "$tmp/notmoved"
   git -C "$root" ls-tree -r -z --name-only "$base" -- plugins > "$tmp/base.z" || return 1
-  tr '\000' '\n' < "$tmp/base.z" | { grep -E '^plugins/[^/]+/[^/]+/plugin\.json$' || true; } > "$tmp/base.bundles"
+  tr '\000' '\n' < "$tmp/base.z" > "$tmp/base.lines" || return 1
+  rc=0; grep -E '^plugins/[^/]+/[^/]+/plugin\.json$' "$tmp/base.lines" > "$tmp/base.bundles" || rc=$?
+  [ "$rc" -le 1 ] || return 1
   was_tool=0; was_harness=0
   while IFS= read -r at; do
     git -C "$root" show "$base:$at" > "$tmp/base.json" || return 1
     [ "$(contract_of "$tmp/base.json")" = 3 ] || continue
     n="${at#plugins/}"; n="${n%%/*}"
-    if jq -e '.kind == "harness"' "$tmp/base.json" >/dev/null && grep -q -x -F -- "$n" "$(dirname "$0")/harness-plugins"; then
+    if jq -e '.kind == "harness"' "$tmp/base.json" >/dev/null && awk -v n="$n" '$1 == n { found = 1 } END { exit !found }' "$(dirname "$0")/harness-plugins"; then
       was_harness=$((was_harness+1))
     else
       was_tool=$((was_tool+1))
     fi
   done < "$tmp/base.bundles"
   for kind in tool harness; do
-    now="$(grep -c " $kind\$" "$tmp/notmoved" || true)"
+    # grep -c ends 1 on a count of 0, and 2 on an error.
+    rc=0; now="$(grep -c " $kind\$" "$tmp/notmoved")" || rc=$?
+    [ "$rc" -le 1 ] || return 1
     case "$kind" in tool) was="$was_tool" ;; *) was="$was_harness" ;; esac
     if [ "$now" -gt "$was" ]; then
       echo "plugins: the list of $kind bundles not moved yet is longer than at $base: $now, and it was $was" >&2; held=1
