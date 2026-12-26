@@ -32,7 +32,10 @@ func TestThePathsHoldFromAModuleBelowTheRoot(t *testing.T) {
 	entry := func(key, rule string) wire.BuildEntry {
 		return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "source", Severity: "error", Rules: []string{rule}}}
 	}
+	// A project's own exclusion, written from the root as a project writes it.
+	own := []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte("linters:\n  exclusions:\n    rules:\n      - path: ^internal/a/\n        linters: [errcheck, unused]\n")}}}
 	built, err := p.Build(wire.BuildRequest{
+		Own:         own,
 		ToolVersion: "2.15.0",
 		Inputs:      []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}},
 		Packages:    []wire.BuildPackage{{Folder: "", Entries: []wire.BuildEntry{entry("errcheck", "errors"), entry("unused", "dead")}}},
@@ -57,6 +60,7 @@ func TestThePathsHoldFromAModuleBelowTheRoot(t *testing.T) {
 	write("go.mod", "module example.test/root\n\ngo 1.24\n")
 	write("a.go", "package root"+faults)
 	write("sub/go.mod", "module example.test/sub\n\ngo 1.24\n")
+	write("internal/a/c.go", "package a"+faults)
 	write("sub/b.go", "package sub"+faults)
 	lint := func(folder string) string {
 		t.Helper()
@@ -71,6 +75,9 @@ func TestThePathsHoldFromAModuleBelowTheRoot(t *testing.T) {
 	write(".golangci.yml", built.Files[0].Text)
 	if out := lint("."); !strings.Contains(out, "(errcheck)") || !strings.Contains(out, "(unused)") {
 		t.Errorf("the root's module lacks a finding:\n%s\n%s", out, built.Files[0].Text)
+	}
+	if out := lint("."); strings.Contains(filepath.ToSlash(out), "internal/a/") {
+		t.Errorf("the project's exclusion hit nothing:\n%s\n%s", out, built.Files[0].Text)
 	}
 	if out := lint("sub"); strings.Contains(out, "(errcheck)") || !strings.Contains(out, "(unused)") {
 		t.Errorf("the module below the root: want unused and no errcheck:\n%s\n%s", out, built.Files[0].Text)
@@ -107,11 +114,15 @@ func TestThePathsHoldFromAModuleBelowTheRoot(t *testing.T) {
 		t.Errorf("placed below .gragas, the module below the root: want unused and no errcheck:\n%s\n%s", out, below.Files[0].Text)
 	}
 
-	wd := strings.Replace(built.Files[0].Text, `"relative-path-mode":"cfg"`, `"relative-path-mode":"wd"`, 1)
+	wd := strings.Replace(built.Files[0].Text, `"relative-path-mode": "cfg"`, `"relative-path-mode": "wd"`, 1)
 	if wd == built.Files[0].Text {
 		t.Fatalf("the built file holds no path mode to change:\n%s", wd)
 	}
 	write(".golangci.yml", wd)
+	// From the root the two modes hit the same files.
+	if out := lint("."); strings.Contains(filepath.ToSlash(out), "internal/a/") || !strings.Contains(out, "(unused)") {
+		t.Errorf("with wd at the root the project's exclusion hits other files:\n%s", out)
+	}
 	if out := lint("sub"); !strings.Contains(out, "(errcheck)") {
 		t.Errorf("with wd the module below the root still drops errcheck, so this run proves nothing about cfg:\n%s", out)
 	}

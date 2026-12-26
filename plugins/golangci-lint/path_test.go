@@ -59,3 +59,28 @@ func TestAFindingAtNoFileOfTheProjectKeepsItsMessage(t *testing.T) {
 		}
 	}
 }
+
+// The built file stands at the root and reads paths from its own folder, so a project's row, written from the root,
+// stands as written beside the plugin's own rows.
+func TestABuiltFileAtTheRootReadsAProjectsPathsAsWritten(t *testing.T) {
+	p, err := newPlugin(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, err := p.Build(wire.BuildRequest{
+		ToolVersion: "2.15.0",
+		Inputs:      []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}},
+		Packages:    []wire.BuildPackage{{Folder: "", Entries: []wire.BuildEntry{{PresetEntry: wire.PresetEntry{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1"}}}}}},
+		LeftOut:     []wire.RuleLeftOut{{Rule: "go.err.1", Folders: []string{"sub"}}},
+		Own:         []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte("linters:\n  exclusions:\n    rules:\n      - path: ^internal/a/\n        linters: [errcheck]\n")}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := spaceless(built.Files[0].Text)
+	for _, want := range []string{`"relative-path-mode":"cfg"`, `"path":"^internal/a/"`, `"path":"^(?:sub/`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the built file lacks %s:\n%s", want, built.Files[0].Text)
+		}
+	}
+}
