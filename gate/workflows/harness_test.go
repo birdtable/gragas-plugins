@@ -11,7 +11,7 @@ import (
 	"testing/fstest"
 )
 
-// harnessKeys are the root keys of a harness manifest of contract 3, sorted: each is required and there is no other,
+// harnessKeys are the root keys of a harness manifest (contracts 3 and 4 alike), sorted: each is required and there is no other,
 // so none of a tool's fields (provides, programs, preset, config_loads_code, code_configs) stands in one.
 var harnessKeys = []string{"contract", "harness", "kind", "name", "needs", "version", "wasm"}
 

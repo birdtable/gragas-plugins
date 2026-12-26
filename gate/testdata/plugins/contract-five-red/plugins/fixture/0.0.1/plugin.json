@@ -1,0 +1,7 @@
+{
+  "contract": 5,
+  "kind": "tool",
+  "name": "fixture",
+  "tool": "fixture",
+  "version": "0.0.1"
+}

@@ -29,7 +29,7 @@ func refuseReachingConfig(config []wire.Config) error {
 			continue
 		}
 		at := fmt.Sprintf("/config/%d/data/text", i)
-		paths, err := extendedPaths(at, f.Path, f.Data.Raw())
+		paths, err := extendedPaths(at, f.Path, f.Data.Raw(), false)
 		if err != nil {
 			return err
 		}
@@ -41,9 +41,10 @@ func refuseReachingConfig(config []wire.Config) error {
 }
 
 // extendedPaths are the file paths the config named name extends, the ones that start with a dot. It refuses a key
-// that stands twice, an extends that is rooted or that climbs out of its package, the references list and the compiler
-// plugins, whichever file holds them, and a text that is no JSON object even after plain.
-func extendedPaths(at, name string, data []byte) ([]string, error) {
+// that stands twice, an extends that is rooted or that climbs out of its package, the compiler plugins, whichever file
+// holds them, and a text that is no JSON object even after plain. The references list is refused too, but in a config
+// read: tsc --showConfig opens no referenced project.
+func extendedPaths(at, name string, data []byte, read bool) ([]string, error) {
 	top, twice, err := members(plain(data))
 	switch {
 	case err != nil:
@@ -72,7 +73,7 @@ func extendedPaths(at, name string, data []byte) ([]string, error) {
 			return nil, plugin.Refusedf(at, "the config file %q reaches beyond its package: it extends %q, and .. in a package's name leads out of it", name, e)
 		}
 	}
-	if set(top["references"]) {
+	if !read && set(top["references"]) {
 		return nil, plugin.Refusedf(at, "the config file %q reaches beyond its one file: it references other projects, and the plan places only the config", name)
 	}
 	var options map[string]json.RawMessage

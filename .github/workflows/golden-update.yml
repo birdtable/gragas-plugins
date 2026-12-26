@@ -2,6 +2,7 @@
 # What each step does and every setting: birdtable/ci docs/go-golden-update.md
 # It runs `go test -count=1 -run <pattern> ./plugins/<plugin> -update` at a branch's head and uploads what
 # that changed; it pushes nothing, and the person who dispatched it commits the answers with the cause.
+# The plugin `wasm` is ./gate/wasm instead, whose test builds one plugin's plugin.wasm (pattern ^TestTheModuleIsBuilt$/^tsc$).
 # No gate passes -update, and this is not a gate: gate/workflows/golden_update_test.go holds both.
 name: golden-update
 on:
@@ -12,7 +13,7 @@ on:
         required: true
         type: string
       plugin:
-        description: the plugin, as its folder under plugins/ (ast-grep, conftest, ...)
+        description: the plugin, as its folder under plugins/ (ast-grep, conftest, ...), or wasm to build a plugin.wasm with gate/wasm
         required: true
         type: string
       pattern:
@@ -39,7 +40,7 @@ jobs:
     uses: birdtable/ci/.github/workflows/go-golden-update.yml@main
     with:
       branch: ${{ inputs.branch }}
-      package: ${{ format('./plugins/{0}', inputs.plugin) }}
+      package: ${{ inputs.plugin == 'wasm' && './gate/wasm' || format('./plugins/{0}', inputs.plugin) }}
       pattern: ${{ inputs.pattern }}
       # The repository is a workspace of one module per plugin, with no root go.mod.
       go-version-file: go.work
