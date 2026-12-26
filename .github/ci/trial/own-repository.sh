@@ -53,6 +53,7 @@ echo "================ first check ended $first"
 gg "$repo" check --json >"$work/first.json" 2>"$work/first.err" || true
 cat "$work/first.err"
 judged "$work/first.json"
+cat "$work/first.json"
 
 # The line as gragas prints it; the plugin's own where check printed none.
 line=$(cat "$work/preset.out" "$work/first.out" "$work/first.json" |
@@ -75,6 +76,7 @@ echo "================ second check ended $second"
 gg "$repo" check --json >"$work/second.json" 2>"$work/second.err" || true
 cat "$work/second.err"
 judged "$work/second.json"
+cat "$work/second.json"
 
 echo "================ third check (not judged): the first one's tree, on an empty base"
 empty=$(git -C "$repo" commit-tree -m empty "$(git -C "$repo" mktree </dev/null)")

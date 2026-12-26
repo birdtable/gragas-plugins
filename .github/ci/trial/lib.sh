@@ -49,6 +49,9 @@ committed() {
 gragas_and_book() {
   fetched "$work/source" https://github.com/birdtable/gragas "$GRAGAS_SHA"
   fetched "$work/book" https://github.com/birdtable/rulebook "$RULEBOOK_SHA"
+  # gragas asks git's config who tags the release, and hands git nothing of the environment.
+  git -C "$work/book" config user.name trial
+  git -C "$work/book" config user.email trial@example.invalid
   min_engine=$(jq -er .min_engine "$work/book/rulebook/rulebook.json")
   build "$work/gragas"
   gragas=$work/gragas
@@ -165,7 +168,10 @@ tools() {
   golangci_lint "$work/bin"
   cd "$root"
   install -m 755 "$(node -p process.execPath)" "$work/bin/node"
-  export PATH="$work/bin:$PATH"
+  # gragas runs a tool with GOTOOLCHAIN=local, so the go on PATH has to be the pinned one itself.
+  local goroot
+  goroot=$(env GOTOOLCHAIN="$go_pin" go env GOROOT)
+  export PATH="$work/bin:$goroot/bin:$PATH"
   pinned_packages
   # With no package named, npm would install the folder it stands in.
   [ "${#packages[@]}" = 0 ] ||
