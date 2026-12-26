@@ -17,9 +17,36 @@ mark_ms=60000
 gragas_and_book
 tools
 
-# project <folder>: a new TypeScript project set up as its pages say, committed, marked as base.
+# asked <tool> <where>: the first line gragas printed for the tool that goes in such a place, as printed.
+asked() { sed -n "s|.*$1 needs a line, which gragas never writes: \(.*\) goes in $2.*|\1|p" "$work/preset.out" | sed -n 1p; }
+# asked_in <tool> <where>: the file gragas names for that line.
+asked_in() { sed -n "s|.*$1 needs a line, which gragas never writes: .* goes in $2\([A-Za-z0-9._/-]*\).*|\1|p" "$work/preset.out" | sed -n 1p; }
+
+# wire <folder>: the project's three configs, filled with the lines gragas printed and nothing from a page.
+wire() {
+  local folder=$1 import spread extends rules eslint_file tsc_file astgrep_file
+  local top='a line among the imports at the top of ' list='an entry of the list [^ ]* exports'
+  local value='the value at /extends in ' entry='an entry of the list at /ruleDirs in '
+  import=$(asked eslint "$top") eslint_file=$(asked_in eslint "$top") spread=$(asked eslint "$list")
+  extends=$(asked tsc "$value") tsc_file=$(asked_in tsc "$value")
+  rules=$(asked ast-grep "$entry") astgrep_file=$(asked_in ast-grep "$entry")
+  if [ -z "$import" ] || [ -z "$eslint_file" ] || [ -z "$spread" ] || [ -z "$extends" ] || [ -z "$tsc_file" ] ||
+    [ -z "$rules" ] || [ -z "$astgrep_file" ]; then
+    echo "::error::a line of eslint, tsc or ast-grep could not be read from what preset --apply printed"
+    return 1
+  fi
+  printf '%s\n\nexport default [\n  %s\n];\n' "$import" "$spread" >"$folder/$eslint_file"
+  printf '{"extends":%s,"include":["src"]}\n' "$extends" >"$folder/$tsc_file"
+  printf 'ruleDirs:\n  - %s\n' "$rules" >"$folder/$astgrep_file"
+  for name in "$eslint_file" "$tsc_file" "$astgrep_file"; do
+    echo "---------------- $name"
+    cat "$folder/$name"
+  done
+}
+
+# project <folder>: a new TypeScript project set up with gragas's own commands and lines, committed, marked as base.
 project() {
-  local folder=$1 line
+  local folder=$1 line built
   mkdir -p "$folder/src" "$folder/.github/workflows"
   git -C "$folder" init -q -b main
   printf 'node_modules/\n' >"$folder/.gitignore"
@@ -30,17 +57,17 @@ project() {
   gg "$folder" init --kind project --rulebook gragas-rules --from "$from" --version "$version_made" \
     --parts ts --kinds cli --apply
   gg "$folder" fetch --apply
-  local globals
-  globals=$(jq -er '.packages["node_modules/globals"].version' "$work/book/.github/ci/pairs-tools/package-lock.json")
+  # Only the plugins' own install lines: they hold what the built ESLint file imports. The rulebook's npm
+  # package is not installed, since no config extends a file of it.
   (cd "$folder" && npm install --silent --ignore-scripts --no-audit --no-fund --save-dev --save-exact \
-    --legacy-peer-deps "gragas-rules@git+file://$from#v$version_made" "${packages[@]}" "globals@$globals")
+    --legacy-peer-deps "${packages[@]}")
   approve_lock "$folder"
-  # The ESLint page's own config, and a tsconfig that extends the preset.
-  awk '/^```js$/ { block = 1; text = ""; next }
-    /^```$/ { if (block && text ~ /import rulebook from/) { printf "%s", text; exit } block = 0; next }
-    block { text = text $0 "\n" }' "$work/book/docs/tools/eslint.md" >"$folder/eslint.config.js"
-  [ -s "$folder/eslint.config.js" ] || { echo "::error::no config on the ESLint page"; return 1; }
-  echo '{"extends":"gragas-rules/presets/tsc/tsconfig.json","include":["src"]}' >"$folder/tsconfig.json"
+  place_files "$folder"
+  for built in eslint/eslint.config.mjs tsc/tsconfig.json ast-grep/rules.yml; do
+    [ -f "$folder/.gragas/presets/$built" ] ||
+      { echo "::error::.gragas/presets/$built is not there after preset --apply"; return 1; }
+  done
+  wire "$folder"
   {
     printf 'on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n'
     printf '      - run: %s\n' "$approval" 'gragas check'
@@ -48,12 +75,14 @@ project() {
       line=$(jq -r '.wiring.run_line // ""' "$work/bundles/$name"/*/plugin.json)
       [ -z "$line" ] || printf '      - run: %s\n' "$line"
     done
+    printf '      - run: ast-grep scan\n'
   } >"$folder/.github/workflows/ci.yml"
   committed "$folder" good
   git -C "$folder" branch -f base
 }
 
-# not_checked <folder>: what check says it did not check, by tool and in full.
+# not_checked <folder>: what check says it did not check, by tool and in full. It fails where eslint, tsc or
+# ast-grep is among them, or where nothing can be read: a time beside that counts for nothing.
 not_checked() {
   local code=0
   gg "$1" check --json >"$work/check.json" 2>"$work/check.err" || code=$?
@@ -63,9 +92,11 @@ not_checked() {
     '[.not_checked[].tool // "(none)"] | unique | join(" ")' "$work/check.json")"
   jq -c '.not_checked[]' "$work/check.json"
   echo "findings: $(jq -r '.findings // [] | length' "$work/check.json")"
+  jq -e 'any(.not_checked[]; .tool == "eslint" or .tool == "tsc" or .tool == "ast-grep") | not' \
+    "$work/check.json" >/dev/null
 }
 
-times=() codes=()
+times=() codes=() unread=0
 for i in 1 2 3; do
   echo "================ run $i"
   project "$work/p$i"
@@ -76,7 +107,10 @@ for i in 1 2 3; do
   cat "$work/check.out"
   echo "run $i: $ms ms, check ended $code"
   times+=("$ms") codes+=("$code")
-  not_checked "$work/p$i" || echo "::warning::check --json gave no JSON to read"
+  if ! not_checked "$work/p$i"; then
+    echo "::error::run $i: eslint, tsc or ast-grep was not checked, or what was not checked can't be read"
+    unread=1
+  fi
 done
 
 echo "================ by plugin and by call (a fourth project, a build that says each call)"
@@ -102,6 +136,10 @@ for i in 0 1 2; do
 done
 if [ "$bad" = 1 ]; then
   echo "::error::a run did not end 0, so no figure counts"
+  exit 1
+fi
+if [ "$unread" = 1 ]; then
+  echo "::error::a run did not check eslint, tsc and ast-grep, so no figure counts"
   exit 1
 fi
 echo "slowest: $slowest ms, $([ "$slowest" -le "$mark_ms" ] && echo within || echo OVER) the mark"

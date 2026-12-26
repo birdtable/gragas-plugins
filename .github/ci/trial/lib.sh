@@ -70,7 +70,7 @@ gragas_and_book() {
     fi
     in_env "$work/added" "$work/home-add" "$gragas" plugin add "$bundle" --apply </dev/null
   done
-  for name in golangci-lint eslint tsc; do
+  for name in golangci-lint eslint tsc ast-grep; do
     case " ${moved[*]} " in
     *" $name "*) ;;
     *) echo "::error::$name is not on plugin contract 4 in this tree"; exit 1 ;;
@@ -133,7 +133,7 @@ tools() {
   cd "$root"
   install -m 755 "$(node -p process.execPath)" "$work/bin/node"
   export PATH="$work/bin:$PATH"
-  packages=() eslint_version="" tsc_version=""
+  packages=() eslint_version="" tsc_version="" astgrep_version=""
   local name word
   for name in "${moved[@]}"; do
     for word in $(jq -r '.wiring.install // [] | .[]' "$work/bundles/$name"/*/plugin.json); do
@@ -142,20 +142,27 @@ tools() {
       golangci-lint:*) continue ;;
       *:eslint@*) eslint_version=${word##*@} ;;
       *:typescript@*) tsc_version=${word##*@} ;;
+      *:@ast-grep/cli@*) astgrep_version=${word##*@} ;;
       esac
       packages+=("$word")
     done
   done
   npm install --silent --ignore-scripts --no-audit --no-fund --legacy-peer-deps -g --prefix "$work/npm" \
     "${packages[@]}"
+  # ast-grep's own install script only puts its platform binary in place, so that is done here.
+  local binary
+  binary=$(find "$(npm root -g --prefix "$work/npm")/@ast-grep" -path '*cli-linux-x64-gnu/ast-grep' -type f)
+  install -m 755 "$binary" "$work/bin/ast-grep"
+  rm "$work/npm/bin/ast-grep"
 }
 
 # machine <home> <project>: the settings a user writes, naming each tool's program outside the project.
 machine() {
   mkdir -p "$1/.config/gragas"
-  (umask 022 && printf 'version: 1\nsandbox: netblock\ntool-paths:\n  %s:\n    golangci-lint@%s: %s\n    eslint@%s: %s\n    tsc@%s: %s\n' \
+  (umask 022 && printf 'version: 1\nsandbox: netblock\ntool-paths:\n  %s:\n    golangci-lint@%s: %s\n    eslint@%s: %s\n    tsc@%s: %s\n    ast-grep@%s: %s\n' \
     "$2" "${lint_version:?}" "$work/bin/golangci-lint" \
     "${eslint_version:?}" "$work/npm/bin/eslint" "${tsc_version:?}" "$work/npm/bin/tsc" \
+    "${astgrep_version:?}" "$work/bin/ast-grep" \
     >"$1/.config/gragas/settings.yaml")
 }
 
@@ -177,4 +184,14 @@ approve_lock() {
   [ -n "$line" ] || { echo "::error::no approval line in the plan"; return 1; }
   approval=$line
   gg "$1" plugin approve --from-lock --digest "$(grep -oE 'sha256:[0-9a-f]{64}' <<<"$line")" --apply
+}
+
+# place_files <folder>: the step after the approval that writes the files the release places in a project. init
+# cannot: no plugin is approved when it runs. What gragas prints, the lines it asks for too, is kept in
+# $work/preset.out.
+place_files() {
+  local code=0
+  gg "$1" preset --apply >"$work/preset.out" 2>&1 || code=$?
+  cat "$work/preset.out"
+  [ "$code" = 0 ] || { echo "::error::preset --apply ended $code"; return 1; }
 }
