@@ -24,12 +24,18 @@ func TestOneRuleOfAnIDOverPackagesLosesNothingUnsaid(t *testing.T) {
 	narrow, exempt := plainEntry, plainEntry
 	narrow.Files = []string{"**/*.tsx"}
 	exempt.Exempt = []string{"**/*.test.ts"}
+	other := entry(wire.SeverityError, "s")
+	own := func(members string, e wire.BuildEntry) wire.BuildEntry {
+		e.Options = wire.Value(`{"language":"TypeScript","message":"no",` + members + `}`)
+		return e
+	}
 	pkg := func(folder string, entries ...wire.BuildEntry) wire.BuildPackage {
 		return wire.BuildPackage{Folder: folder, Entries: entries}
 	}
 	for name, c := range map[string]struct {
 		packages  []wire.BuildPackage
 		level     []wire.RuleLevel
+		left      []wire.RuleLeftOut
 		notDone   []string
 		has, lack string
 	}{
@@ -55,8 +61,27 @@ func TestOneRuleOfAnIDOverPackagesLosesNothingUnsaid(t *testing.T) {
 			packages: []wire.BuildPackage{pkg("", entry(wire.SeverityError, "r", "s"))},
 			level:    []wire.RuleLevel{{Rule: "r", Level: wire.SetWarn}},
 			notDone:  []string{"r level-warn "}, has: `"severity":"error"`},
+		"an exemption one of two entries of a package has": {
+			packages: []wire.BuildPackage{pkg("", exempt, other)},
+			notDone:  []string{"r exempt "}, lack: `"ignores"`},
+		"narrower files one of two entries of a package has": {
+			packages: []wire.BuildPackage{pkg("", narrow, other)},
+			notDone:  []string{"r files "}, lack: `"files"`},
+		"an error below a warning": {
+			packages: []wire.BuildPackage{pkg("", entry(wire.SeverityWarning, "r")), pkg("apps/web", plainEntry)},
+			notDone:  []string{"r entry "}, has: `"severity":"error"`},
+		"a rule left out does not hold the level": {
+			packages: []wire.BuildPackage{pkg("", entry(wire.SeverityError, "r", "s"))},
+			left:     []wire.RuleLeftOut{{Rule: "r"}}, level: []wire.RuleLevel{{Rule: "s", Level: wire.SetWarn}},
+			notDone: []string{"r leave-out-folder "}, has: `"severity":"warning"`},
+		"a document's own ignores beside an exemption": {
+			packages: []wire.BuildPackage{pkg("", own(`"ignores":[{"glob":"gen/**","caseInsensitive":true}]`, exempt))},
+			has:      `"ignores":[{"caseInsensitive":true,"glob":"gen/**"},"**/*.test.ts"]`},
+		"a document's own files are not narrowed": {
+			packages: []wire.BuildPackage{pkg("", own(`"files":["a/**"]`, narrow))},
+			notDone:  []string{"r files "}, has: `"a/**"`, lack: "tsx"},
 	} {
-		got, err := m.Build(wire.BuildRequest{ToolVersion: "0.51.0", Mark: "m", Packages: c.packages, Level: c.level})
+		got, err := m.Build(wire.BuildRequest{ToolVersion: "0.51.0", Mark: "m", Packages: c.packages, Level: c.level, LeftOut: c.left})
 		if err != nil {
 			t.Errorf("%s: %v", name, err)
 			continue

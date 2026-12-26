@@ -174,7 +174,17 @@ func (m merger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 					say(p.entry.Rules, "files", []string{p.folder}, "the entry of a folder above names files of this one that its own entry does not, and one rule has one list of files")
 				}
 			}
+			// two entries of one folder: the one rule has the files of both and the exemptions both have
+			if len(above.entry.Files) > 0 && slices.ContainsFunc(r.parts, func(p part) bool {
+				return p.folder == above.folder && slices.ContainsFunc(p.files, func(g string) bool { return !slices.Contains(above.files, g) })
+			}) {
+				say(above.entry.Rules, "files", []string{above.folder}, "another entry of this folder has wider files, and one rule has one list of files")
+			}
 			for _, g := range above.exempts {
+				if slices.ContainsFunc(r.parts, func(p part) bool { return p.folder == above.folder && !slices.Contains(p.exempts, g) }) {
+					say(above.entry.Rules, "exempt", []string{above.folder}, g+" would take the files of another entry of this folder, which does not exempt them")
+					continue
+				}
 				takes := slices.ContainsFunc(below, func(p part) bool {
 					return reachesInto(g, p.folder) && !slices.ContainsFunc(p.entry.Exempt, func(x string) bool { return strings.HasSuffix(g, x) })
 				})
@@ -183,6 +193,20 @@ func (m merger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 					continue
 				}
 				r.ignores = append(r.ignores, g)
+			}
+		}
+	}
+	// where the entries of an id differ in level, the rule is written at the stricter one
+	for _, key := range keys {
+		r := rules[key]
+		for _, p := range r.parts {
+			if strictness(p.entry.Severity) > strictness(r.entry.Severity) {
+				r.entry.Severity = p.entry.Severity
+			}
+		}
+		for _, p := range r.parts {
+			if strictness(p.entry.Severity) < strictness(r.entry.Severity) {
+				say(p.entry.Rules, "entry", []string{p.folder}, "one rules.yml holds one rule of an id, and it is written at the stricter level")
 			}
 		}
 	}
@@ -228,7 +252,9 @@ func (m merger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			}
 		}
 		// an entry has one level: it goes to warning where every rule of it does
-		others := slices.DeleteFunc(slices.Clone(r.entry.Rules), func(rule string) bool { return slices.Contains(warned, rule) })
+		others := slices.DeleteFunc(slices.Clone(r.entry.Rules), func(rule string) bool {
+			return slices.Contains(warned, rule) || gone(rule, r.parts, left)
+		})
 		switch {
 		case len(warned) == 0 || r.entry.Severity == wire.SeverityWarning:
 		case len(others) == 0:
@@ -282,9 +308,32 @@ func (m merger) written(toolVersion, mark string, entries []wire.BuildEntry) (wi
 	return m.Plugin.Build(wire.BuildRequest{ToolVersion: toolVersion, Mark: mark, Packages: []wire.BuildPackage{{Entries: whole}}})
 }
 
-// sameRule is whether two entries write the same rule document. The rules that hold an entry are not written.
+// gone is whether a rule is left out, or at report, in every package whose entry has it.
+func gone(rule string, parts []part, left []wire.RuleLeftOut) bool {
+	return !slices.ContainsFunc(parts, func(p part) bool {
+		return slices.Contains(p.entry.Rules, rule) && !slices.ContainsFunc(left, func(d wire.RuleLeftOut) bool {
+			whole, _ := decided(d.Folders, p.folder)
+			return d.Rule == rule && whole
+		})
+	})
+}
+
+// strictness orders the levels of an entry; one that states none fails as an error.
+func strictness(s wire.Severity) int {
+	switch s {
+	case wire.SeverityError, "":
+		return 2
+	case wire.SeverityWarning:
+		return 1
+	}
+	return 0
+}
+
+// sameRule is whether two entries write the same rule document, their level aside. The rules that hold an entry are
+// not written.
 func sameRule(a, b wire.BuildEntry) bool {
 	a.Rules, b.Rules = nil, nil
+	a.Severity, b.Severity = "", ""
 	x, _ := json.Marshal(a.PresetEntry)
 	y, _ := json.Marshal(b.PresetEntry)
 	return string(x) == string(y)
@@ -349,19 +398,24 @@ func narrowed(text string, rules map[string]*held) (string, []string, error) {
 			if len(globs) == 0 {
 				continue
 			}
+			// a glob of the document's own is a string or an object (caseInsensitive), and stands as it is
+			var all []any
 			if own, has := members[name]; has {
 				if name == "files" {
 					kept = append(kept, id)
 					continue
 				}
-				var theirs []string
-				if err := json.Unmarshal(own, &theirs); err != nil {
+				if err := json.Unmarshal(own, &all); err != nil {
 					return "", nil, err
 				}
-				globs = slices.Concat(theirs, globs)
 			}
 			slices.Sort(globs)
-			v, err := json.Marshal(slices.Compact(globs))
+			for _, g := range slices.Compact(globs) {
+				if !slices.Contains(all, any(g)) {
+					all = append(all, g)
+				}
+			}
+			v, err := json.Marshal(all)
 			if err != nil {
 				return "", nil, err
 			}
