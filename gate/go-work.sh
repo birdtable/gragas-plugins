@@ -9,7 +9,8 @@
 #   sh gate/go-work.sh gowork <root> <dir>            the GOWORK that go takes in <dir>: off (unmoved) or auto
 #   sh gate/go-work.sh test <root> <go> <dir>:<pkg>...  go test of each package in its folder, under that GOWORK
 # What the workspace's readers (the shared CI: race, lint, deps, the Windows leg) don't see of an unmoved plugin is why
-# its Go code is held still.
+# its Go code is held still. Its other files, the embedded ones too, are held by gate/plugins.sh, which is red on any
+# change in the folder of a bundle on contract 3.
 set -eu
 command -v jq >/dev/null || { echo "go-work: jq is not on PATH" >&2; exit 1; }
 mode="${1:?usage: gate/go-work.sh <check|unmoved|gowork|test> <root> ...}"
@@ -35,7 +36,8 @@ unmoved() {
 }
 gowork() { if is_unmoved "${1#./}"; then echo off; else echo auto; fi; }
 
-# The commit a change is held against, as gate/plugins.sh takes it.
+# The commit a change is held against, as gate/plugins.sh takes it. Under `forms` gate/clean-env.sh drops the runner's
+# event variables, so there it is the merge base with origin/main.
 base_commit() {
   ref=""
   if [ "${GITHUB_EVENT_NAME:-}" = push ] && [ "${GITHUB_REF:-}" = refs/heads/main ]; then
@@ -78,9 +80,12 @@ check() {
   echo "go-work-exact: outside the workspace, plugin contract 3: $n:$names"
   if [ "$n" -gt 0 ]; then
     base="$(base_commit)" || { echo "go-work-exact: no base commit to hold the unmoved plugins against" >&2; exit 1; }
-    changed="$(git -c core.quotePath=false diff --name-only --no-renames "$base" -- plugins)" || exit 1
-    new="$(git -c core.quotePath=false ls-files --others --exclude-standard -- plugins)" || exit 1
-    held="$(printf '%s\n%s\n' "$changed" "$new" | { grep -E '^plugins/[^/]+/(.*/)?([^/]*\.go|go\.mod|go\.sum)"?$' || true; })"
+    # -z: git quotes an unusual name otherwise, and a quoted one would slip past the pattern.
+    t="$(mktemp)"
+    trap 'rm -f "$t"' EXIT
+    git diff -z --name-only --no-renames "$base" -- plugins >"$t" || exit 1
+    git ls-files -z --others --exclude-standard -- plugins >>"$t" || exit 1
+    held="$(tr '\0' '\n' <"$t" | { grep -E '^plugins/[^/]+/(.*/)?([^/]*\.go|go\.mod|go\.sum)$' || true; })"
     while IFS= read -r f; do
       [ -n "$f" ] || continue
       p="${f#plugins/}"; p="plugins/${p%%/*}"

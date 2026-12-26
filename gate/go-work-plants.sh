@@ -48,6 +48,8 @@ for f in main.go go.mod go.sum new.go sub/deep.go; do
   red "a changed $f of an unmoved plugin" "plugins/old/$f: plugins/old is not moved yet"
   grep -qF "move it to contract 4 in this change" "$tmp/out" || fail "a changed $f: red without what to do: $(cat "$tmp/out")"
 done
+repo; echo 'package main' > "$tmp/r/plugins/old/a\"b.go"
+red "a new Go file of an unmoved plugin with a quote in its name" "move it to contract 4 in this change"
 repo; rm "$tmp/r/plugins/old/main.go"; red "a removed Go file of an unmoved plugin" "move it to contract 4 in this change"
 repo; echo '// changed' >> "$tmp/r/plugins/old/main.go"; g commit -qam change; red "a committed change of an unmoved plugin" "move it to contract 4 in this change"
 repo; echo 'words' >> "$tmp/r/plugins/old/README.md"; green "a changed README of an unmoved plugin"
