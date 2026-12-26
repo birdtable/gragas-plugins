@@ -1,4 +1,4 @@
-// Command markdownlint is the markdownlint-cli2 plugin of plugin contract 3, written on the SDK's plugin package:
+// Command markdownlint is the markdownlint-cli2 plugin of plugin contract 4, written on the SDK's plugin package:
 // markdownlint prints no effective config, so the plugin reads its data configs itself. Built for wasip1 it is
 // plugins/markdownlint/<version>/plugin.wasm.
 package main

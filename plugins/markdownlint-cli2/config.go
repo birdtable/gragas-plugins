@@ -21,7 +21,10 @@ type settings struct {
 	names []string
 }
 
-// discovered is the config names markdownlint-cli2 reads by itself in the folder it runs in.
+// discovered is the config names markdownlint-cli2 reads by itself in the folder it runs in: the first cli2Names are
+// its own, the others hold a rules object alone.
+const cli2Names = 4
+
 var discovered = []string{
 	".markdownlint-cli2.jsonc", ".markdownlint-cli2.yaml", ".markdownlint-cli2.cjs", ".markdownlint-cli2.mjs",
 	".markdownlint.jsonc", ".markdownlint.json", ".markdownlint.yaml", ".markdownlint.yml", ".markdownlint.cjs",

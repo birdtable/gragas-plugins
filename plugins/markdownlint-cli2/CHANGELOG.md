@@ -1,5 +1,13 @@
 # Changelog of the markdownlint-cli2 plugin
 
+## 4.0.0
+
+Since 3.0.2. Plugin contract 4: `build` and `compare` take the place of `preset`. `build` writes
+`shared.markdownlint.jsonc` and asks for one `extends` line in the config that wins: a `.markdownlint.*` file, else a
+`.markdownlint-cli2.*` one. A config that already extends another file, or one in JavaScript, gets no line, and every
+rule is named as not done. markdownlint holds one setting of a rule for every file, so what is asked for some folders
+only is not done either. `compare` reads the project's config and the one file it extends.
+
 ## 3.0.2
 
 Since 3.0.1. The plugin is named `markdownlint-cli2`, as its tool is, where it was named `markdownlint`: gragas releases
