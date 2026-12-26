@@ -34,7 +34,8 @@
   "config": {
     "files": [
       "tsconfig.json"
-    ]
+    ],
+    "project": true
   },
   "counted": {
     "directives": [
