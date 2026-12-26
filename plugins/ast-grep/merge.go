@@ -24,18 +24,6 @@ type merger struct{ plugin.Plugin }
 // Compare says what the project's own rules do to the rulebook's.
 func (m merger) Compare(r wire.CompareRequest) (wire.CompareResponse, error) { return compare(r), nil }
 
-// readRule is a rule as a value to compare, its numbers as written, and its id.
-func readRule(raw json.RawMessage) (any, string, error) {
-	var rule map[string]any
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	if err := dec.Decode(&rule); err != nil {
-		return nil, "", err
-	}
-	id, _ := rule["id"].(string)
-	return rule, id, nil
-}
-
 // readDocuments reads a rules.yml: the comment lines that open it (the mark), kept as they are, and the
 // rules, each document one mapping, as {"rules":[...]} in JSON with each mapping's keys in the file's order.
 func readDocuments(text string) (head string, rules []byte, err error) {

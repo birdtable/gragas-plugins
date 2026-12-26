@@ -7,7 +7,8 @@ The ast-grep plugin (contract 4) is the SDK's declarative one over one file of r
   It is rendered output, never edited by hand. The project's `sgconfig.yml` names the folder in `ruleDirs`, a line
   `build` asks the project to add. A rule is held to the folders that have it by its own `files` and `ignores`, which
   ast-grep counts from `sgconfig.yml`'s folder. What one rule of an id cannot carry for some folders only is named in
-  `not_done`. A rule at report is in no built file, and stands in `shown.json` with what waits for a person.
+  `not_done`, and the rule runs wider there: the build is not refused for two packages that differ. A rule whose own
+  document has `files` keeps them, said in `not_done`; its own `ignores` are kept beside the ones build adds. A rule at report is in no built file, and stands in `shown.json` with what waits for a person.
 - **The project's own rules stay in its own files** and are never merged in. `compare` (`compare.go`) reads them
   against the rulebook's entries, a rule by its id: covered, weaker, stricter or extra. A rule of the same id that
   matches something else is unread, never covered.

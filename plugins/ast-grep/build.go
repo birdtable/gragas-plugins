@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -62,6 +61,24 @@ type held struct {
 	folders []string
 	files   []string
 	ignores []string
+	parts   []part
+}
+
+// part is one package's entry of a rule, with its globs as they are written from the root.
+type part struct {
+	folder         string
+	entry          wire.BuildEntry
+	files, exempts []string
+}
+
+// reachesInto is whether a glob counted from the root can match a file of a folder.
+func reachesInto(glob, folder string) bool {
+	text, wild := glob, false
+	if i := strings.IndexAny(glob, "*?[{"); i >= 0 {
+		text, wild = glob[:i], true
+	}
+	dir := plain.Replace(folder) + "/"
+	return strings.HasPrefix(text, dir) || wild && strings.HasPrefix(dir, text)
 }
 
 func (m merger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
@@ -85,41 +102,87 @@ func (m merger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	packages, ignores, missed := leaveOut(req.Packages, left)
 	out.NotDone = append(out.NotDone, missed...)
 
+	// say names what is not done for each of the rules, once
+	said := map[string]bool{}
+	say := func(rules []string, what string, folders []string, why string) {
+		for _, rule := range rules {
+			if id := rule + "\x00" + what + "\x00" + strings.Join(folders, "\x00") + "\x00" + why; !said[id] {
+				said[id] = true
+				out.NotDone = append(out.NotDone, wire.NotDone{Rule: rule, What: what, Folders: folders, Why: why})
+			}
+		}
+	}
 	rules := map[string]*held{}
 	var keys []string
-	for i, pkg := range packages {
+	for _, pkg := range packages {
 		for _, e := range pkg.Entries {
 			r, ok := rules[e.Key]
 			if !ok {
 				r = &held{entry: e, ignores: ignores[e.Key]}
 				rules[e.Key] = r
 				keys = append(keys, e.Key)
-			} else if !sameRule(r.entry, e) {
-				return wire.BuildResponse{}, plugin.Refusedf(fmt.Sprintf("/packages/%d/entries", i), "%s differs between two packages, and one rules.yml holds one rule of an id", e.Key)
+			} else {
+				if !sameRule(r.entry, e) {
+					say(e.Rules, "entry", []string{pkg.Folder}, "one rules.yml holds one rule of an id, and it is written as the first package with it has it")
+				}
+				both := slices.Concat(r.entry.Rules, e.Rules)
+				slices.Sort(both)
+				r.entry.Rules = slices.Compact(both)
 			}
-			r.folders = append(r.folders, pkg.Folder)
+			if !slices.Contains(r.folders, pkg.Folder) {
+				r.folders = append(r.folders, pkg.Folder)
+			}
+			one := part{folder: pkg.Folder, entry: e}
 			if len(e.Files) == 0 {
-				r.files = append(r.files, everything(pkg.Folder))
+				one.files = []string{everything(pkg.Folder)}
 			}
 			for _, g := range e.Files {
 				if in, ok := inside(g, pkg.Folder); ok {
-					r.files = append(r.files, in)
+					one.files = append(one.files, in)
 					continue
 				}
 				// held to the whole package, which is wider than asked
-				r.files = append(r.files, everything(pkg.Folder))
-				for _, rule := range e.Rules {
-					out.NotDone = append(out.NotDone, wire.NotDone{Rule: rule, What: "files", Folders: []string{pkg.Folder}, Why: g + " cannot be held to the package's folder"})
-				}
+				one.files = append(one.files, everything(pkg.Folder))
+				say(e.Rules, "files", []string{pkg.Folder}, g+" cannot be held to the package's folder")
 			}
 			for _, g := range e.Exempt {
 				if in, ok := inside(g, pkg.Folder); ok {
-					r.ignores = append(r.ignores, in)
+					one.exempts = append(one.exempts, in)
 					continue
 				}
-				for _, rule := range e.Rules {
-					out.NotDone = append(out.NotDone, wire.NotDone{Rule: rule, What: "exempt", Folders: []string{pkg.Folder}, Why: g + " cannot be held to the package's folder"})
+				say(e.Rules, "exempt", []string{pkg.Folder}, g+" cannot be held to the package's folder")
+			}
+			r.parts = append(r.parts, one)
+		}
+	}
+	// the deepest package with a rule decides for its files, and one rule has one list of files and one of ignores
+	for _, key := range keys {
+		r := rules[key]
+		for _, above := range r.parts {
+			var below []part
+			for _, p := range r.parts {
+				if p.folder != above.folder && under(p.folder, above.folder) {
+					below = append(below, p)
 				}
+			}
+			r.files = append(r.files, above.files...)
+			for _, p := range below {
+				wider := func(g string) bool {
+					return reachesInto(g, p.folder) && !slices.ContainsFunc(above.entry.Files, func(f string) bool { return slices.Contains(p.entry.Files, f) && strings.HasSuffix(g, f) })
+				}
+				if len(p.entry.Files) > 0 && slices.ContainsFunc(above.files, wider) {
+					say(p.entry.Rules, "files", []string{p.folder}, "the entry of a folder above names files of this one that its own entry does not, and one rule has one list of files")
+				}
+			}
+			for _, g := range above.exempts {
+				takes := slices.ContainsFunc(below, func(p part) bool {
+					return reachesInto(g, p.folder) && !slices.ContainsFunc(p.entry.Exempt, func(x string) bool { return strings.HasSuffix(g, x) })
+				})
+				if takes {
+					say(above.entry.Rules, "exempt", []string{above.folder}, g+" would take files of a folder below, whose own entry does not exempt them")
+					continue
+				}
+				r.ignores = append(r.ignores, g)
 			}
 		}
 	}
@@ -129,7 +192,11 @@ func (m merger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		for _, pkg := range req.Packages {
 			above := slices.ContainsFunc(r.folders, func(f string) bool { return f != pkg.Folder && under(pkg.Folder, f) })
 			has := slices.ContainsFunc(pkg.Entries, func(e wire.BuildEntry) bool { return e.Key == key })
-			if above && !has {
+			switch {
+			case !above || has:
+			case slices.ContainsFunc(r.folders, func(f string) bool { return f != pkg.Folder && under(f, pkg.Folder) }):
+				say(r.entry.Rules, "left-out", []string{pkg.Folder}, "a folder below has the rule, and an ignore of this folder would take it from there too")
+			default:
 				r.ignores = append(r.ignores, everything(pkg.Folder))
 			}
 		}
@@ -148,16 +215,26 @@ func (m merger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 				out.NotDone = append(out.NotDone, wire.NotDone{Rule: c.Rule, What: "change-folder", Folders: part, Why: "one rules.yml holds one rule of an id"})
 			}
 		}
+		var warned []string
 		for _, l := range req.Level {
 			if l.Level != wire.SetWarn || !slices.Contains(r.entry.Rules, l.Rule) {
 				continue
 			}
 			whole, part := reaches(l.Folders, r.folders)
 			if whole {
-				r.entry.Severity = wire.SeverityWarning
+				warned = append(warned, l.Rule)
 			} else if len(part) > 0 {
 				out.NotDone = append(out.NotDone, wire.NotDone{Rule: l.Rule, What: "level-warn", Folders: part, Why: "one rules.yml holds one rule of an id"})
 			}
+		}
+		// an entry has one level: it goes to warning where every rule of it does
+		others := slices.DeleteFunc(slices.Clone(r.entry.Rules), func(rule string) bool { return slices.Contains(warned, rule) })
+		switch {
+		case len(warned) == 0 || r.entry.Severity == wire.SeverityWarning:
+		case len(others) == 0:
+			r.entry.Severity = wire.SeverityWarning
+		default:
+			say(warned, "level-warn", r.folders, "its entry also carries "+strings.Join(others, ", ")+", which stays at error")
 		}
 	}
 
@@ -171,8 +248,12 @@ func (m merger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	}
 	out.NotDone = append(out.NotDone, resp.NotDone...)
 	for _, f := range resp.Files {
-		if f.Text, err = narrowed(f.Text, rules); err != nil {
+		var own []string
+		if f.Text, own, err = narrowed(f.Text, rules); err != nil {
 			return wire.BuildResponse{}, err
+		}
+		for _, id := range own {
+			say(rules[id].entry.Rules, "files", rules[id].folders, "the rule's document has its own files, which this plugin does not narrow")
 		}
 		out.Files = append(out.Files, f)
 	}
@@ -201,8 +282,9 @@ func (m merger) written(toolVersion, mark string, entries []wire.BuildEntry) (wi
 	return m.Plugin.Build(wire.BuildRequest{ToolVersion: toolVersion, Mark: mark, Packages: []wire.BuildPackage{{Entries: whole}}})
 }
 
-// sameRule is whether two entries write the same rule document.
+// sameRule is whether two entries write the same rule document. The rules that hold an entry are not written.
 func sameRule(a, b wire.BuildEntry) bool {
+	a.Rules, b.Rules = nil, nil
 	x, _ := json.Marshal(a.PresetEntry)
 	y, _ := json.Marshal(b.PresetEntry)
 	return string(x) == string(y)
@@ -223,20 +305,22 @@ func reaches(decision, folders []string) (whole bool, part []string) {
 	return whole, part
 }
 
-// narrowed is the built text with each rule's files and ignores on its document.
-func narrowed(text string, rules map[string]*held) (string, error) {
+// narrowed is the built text with each rule's files and ignores on its document, and the ids of the rules whose
+// document has its own files, which stand as they are. Ignores add up, so a document's own are kept beside them.
+func narrowed(text string, rules map[string]*held) (string, []string, error) {
+	var kept []string
 	head, read, ok := jsonDocuments(text)
 	if !ok {
 		var err error
 		if head, read, err = readDocuments(text); err != nil {
-			return "", err
+			return "", nil, err
 		}
 	}
 	var doc struct {
 		Rules []json.RawMessage `json:"rules"`
 	}
 	if err := json.Unmarshal(read, &doc); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	var b strings.Builder
 	b.WriteString(head)
@@ -246,15 +330,15 @@ func narrowed(text string, rules map[string]*held) (string, error) {
 		}
 		var members map[string]json.RawMessage
 		if err := json.Unmarshal(raw, &members); err != nil {
-			return "", err
+			return "", nil, err
 		}
 		var id string
 		if err := json.Unmarshal(members["id"], &id); err != nil {
-			return "", errors.New("a written rule has no id")
+			return "", nil, errors.New("a written rule has no id")
 		}
 		r := rules[id]
 		if r == nil {
-			return "", fmt.Errorf("a written rule has the id %s, which no entry has", strconv.Quote(id))
+			return "", nil, fmt.Errorf("a written rule has the id %s, which no entry has", strconv.Quote(id))
 		}
 		files := r.files
 		if slices.Contains(files, "**") {
@@ -265,26 +349,34 @@ func narrowed(text string, rules map[string]*held) (string, error) {
 			if len(globs) == 0 {
 				continue
 			}
-			if _, own := members[name]; own {
-				return "", plugin.Refusedf("/packages", "%s has its own %s, which this plugin does not narrow", id, name)
+			if own, has := members[name]; has {
+				if name == "files" {
+					kept = append(kept, id)
+					continue
+				}
+				var theirs []string
+				if err := json.Unmarshal(own, &theirs); err != nil {
+					return "", nil, err
+				}
+				globs = slices.Concat(theirs, globs)
 			}
 			slices.Sort(globs)
 			v, err := json.Marshal(slices.Compact(globs))
 			if err != nil {
-				return "", err
+				return "", nil, err
 			}
 			members[name], changedRule = v, true
 		}
 		if changedRule {
 			var err error
 			if raw, err = json.Marshal(members); err != nil {
-				return "", err
+				return "", nil, err
 			}
 		}
 		b.Write(raw)
 		b.WriteString("\n")
 	}
-	return b.String(), nil
+	return b.String(), kept, nil
 }
 
 // ofPackage moves a refusal of one package's entries to where they stand in the request.

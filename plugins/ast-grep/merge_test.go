@@ -7,10 +7,6 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-func file(path, text string) wire.File {
-	return wire.File{Path: path, Data: wire.Bytes{Data: []byte(text)}}
-}
-
 // refusedAt is the pointer of a refusal, and "" for an error that is not one.
 func refusedAt(err error) string {
 	var e *wire.Error
