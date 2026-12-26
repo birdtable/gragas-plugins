@@ -17,6 +17,9 @@ import (
 type settings struct {
 	rules *object
 	file  string
+	// unlisted is why the rules object is not the whole of what the tool runs: the config extends the built file, which
+	// was not given. The tool reads it from the project, so a plan holds; entries does not.
+	unlisted error
 	// names is every config path, which no fixture may take.
 	names []string
 }
@@ -131,7 +134,15 @@ func readConfig(config []wire.Config) (settings, error) {
 	if m.extends != "" {
 		at := fmt.Sprintf("/config/%d/data", main)
 		if len(read) == 1 {
-			return s, plugin.Refusedf(at, "extends names %q, and the project's config set does not hold that file, so its rules would not be read", m.extends)
+			unheld := plugin.Refusedf(at, "extends names %q, and the project's config set does not hold that file, so its rules would not be read", m.extends)
+			if !namesBuilt(m) {
+				return s, unheld
+			}
+			s.unlisted = unheld
+			if !slices.Contains(discovered, m.path) {
+				s.file = m.path
+			}
+			return s, nil
 		}
 		base := read[1-main]
 		if base.extends != "" {

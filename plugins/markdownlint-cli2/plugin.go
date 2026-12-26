@@ -93,6 +93,9 @@ func (Markdownlint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, erro
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
+	if s.unlisted != nil {
+		return wire.EntriesResponse{}, s.unlisted
+	}
 	run := lastRun(req.Have)
 	if run == nil {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "no run of markdownlint-cli2 with the config in what was gathered")
