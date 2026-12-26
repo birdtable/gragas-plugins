@@ -450,7 +450,7 @@ func check(t *testing.T, p project, bundleDir string) result {
 			t.Fatal(err)
 		}
 		env = append(env, "GRAGAS_BASE_REF=base", "COLUMNS=10000")
-		pinRelease(t, dir, env, bin, made, manifest)
+		pinRelease(t, dir, env, bin, made, p.plugin, tool, manifest)
 	} else {
 		// The project pins the book in its folder book, and gragas takes a
 		// plugin there alone: the project reads the plugins that folder holds.
@@ -549,7 +549,14 @@ func releaseBook(p project, tool, target, bundle, id string, manifest map[string
 	}
 	files := tables(p, tool, target)
 	// The files the plugin's build reads from the book, with no settings.
-	inputs, _ := manifest["inputs"].([]any)
+	build, ok := manifest["build"].(map[string]any)
+	if !ok {
+		return none, fmt.Errorf("the manifest of %s provides build and holds no build object", p.plugin)
+	}
+	inputs, ok := build["inputs"].([]any)
+	if !ok {
+		return none, fmt.Errorf("the manifest of %s holds no build.inputs list", p.plugin)
+	}
 	for _, input := range inputs {
 		files[fmt.Sprintf("presets/%s/%v", tool, input)] = "{}\n"
 	}
@@ -615,7 +622,7 @@ func releaseBook(p project, tool, target, bundle, id string, manifest map[string
 // names the release to approve, the approval's own screen ends on the digest,
 // and init then writes the pin and places the built files. The plugin's run
 // line goes into a CI file, so nothing is asked of the project that it lacks.
-func pinRelease(t *testing.T, dir string, env []string, bin string, made release, manifest map[string]any) {
+func pinRelease(t *testing.T, dir string, env []string, bin string, made release, plugin, tool string, manifest map[string]any) {
 	t.Helper()
 	words := []string{"init", "--kind", "project", "--rulebook", "example", "--from", made.from, "--version", made.version, "--parts", "go"}
 	// Without --apply nothing is written, and the plan ends not ready.
@@ -638,6 +645,17 @@ func pinRelease(t *testing.T, dir string, env []string, bin string, made release
 	run(t, dir, env, bin, append(approval, "--digest", digests[len(digests)-1][1], "--apply")...)
 	run(t, dir, env, bin, append(words, "--apply")...)
 	run(t, dir, env, bin, "fetch", "--apply")
+	// check reads a file the release placed before the project's own config,
+	// and what is held here is the project's own: the placed file is taken
+	// away. It must be there, which shows that init placed it.
+	setting, _ := manifest["setting"].(map[string]any)
+	name, _ := setting["file"].(string)
+	if name == "" {
+		t.Fatalf("the manifest of %s provides build and names no setting.file", plugin)
+	}
+	if err := os.Remove(filepath.Join(dir, ".gragas", "presets", tool, name)); err != nil {
+		t.Fatalf("init placed no file of %s: %v", plugin, err)
+	}
 	wiring, _ := manifest["wiring"].(map[string]any)
 	if runLine, _ := wiring["run_line"].(string); runLine != "" {
 		ci := "on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check\n      - run: " + runLine + "\n"

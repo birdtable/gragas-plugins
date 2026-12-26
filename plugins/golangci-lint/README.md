@@ -25,8 +25,9 @@ differs in nothing else. A `project.yml` that sets another mode
 is refused. In a `go.work` project, write a path with the module's folder. A project with no `go.mod` or `go.work` at
 its root is "did not run".
 
-On Windows, start golangci-lint in a folder named in full. In one reached by its short (8.3) name, one with `~1` in it, git answers with the long name, the tool's files keep the short one, and a path the built file
-leaves out matches nothing: what it should leave out is reported.
+On Windows, start golangci-lint in a folder named in full. In one reached by its short (8.3) name, one with `~1` in
+it, git answers with the long name, the tool's files keep the short one, and a path the built file leaves out matches
+nothing: what it should leave out is reported.
 
 It also sets `issues.max-issues-per-linter` and `max-same-issues` to 0 and `uniq-by-line` to false, so a run of the
 placed file shows every finding.
