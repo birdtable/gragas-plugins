@@ -251,7 +251,7 @@ func joinUses(r wire.BuildRequest, key string, uses []use) (wire.PresetEntry, []
 	// A setting one use has and another does not holds for the files of both.
 	for _, name := range slices.Sorted(maps.Keys(options)) {
 		for i, u := range uses {
-			if _, has := owns[i][name]; !has && u.folder != from[name].folder {
+			if _, has := owns[i][name]; !has {
 				why := fmt.Sprintf("golangci-lint holds one %s.%s for every file, so the one %s set holds for this rule too", key, name, strings.Join(from[name].live, ", "))
 				missed = append(missed, forEach(u.live, wire.NotDone{What: "change-folder", Folders: []string{u.folder}, Why: why})...)
 			}

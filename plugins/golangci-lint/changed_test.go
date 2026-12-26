@@ -52,6 +52,11 @@ func TestWhatOneEntryOfALinterSetsForAnotherIsSaid(t *testing.T) {
 			packages: []wire.BuildPackage{pkg("", entry(`{}`, "error", false, nil, "x"), entry(`{}`, "error", true, nil, "y"))},
 			want:     []string{"y level-warn "},
 		},
+		"a change that reaches another entry of the folder": {
+			packages: []wire.BuildPackage{pkg("", entry(`{}`, "error", false, []string{"a/**"}, "x"), entry(`{}`, "error", false, nil, "y"))},
+			changed:  change("x"),
+			want:     []string{"x files ", "y change-folder "},
+		},
 		"a change no entry holds": {
 			packages: []wire.BuildPackage{pkg("", entry(`{}`, "error", false, nil, "x"))},
 			changed:  change("z"),
