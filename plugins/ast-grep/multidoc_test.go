@@ -33,8 +33,8 @@ func repoRoot(t *testing.T) string {
 	}
 }
 
-// pinnedAstGrep is the real ast-grep tools.yaml pins, placed in .tools/bin by `hatch tools fetch ast-grep`. It is no skip
-// when it is missing: a test that skips proves nothing, so the run is red and names the fetch.
+// pinnedAstGrep is the real ast-grep tools.yaml pins, placed in .tools/bin by `hatch tools fetch ast-grep`. Without it a
+// test skips, but on CI, where a skip would be a quiet green, it fails.
 func pinnedAstGrep(t *testing.T) string {
 	t.Helper()
 	name := "ast-grep"
@@ -43,7 +43,10 @@ func pinnedAstGrep(t *testing.T) string {
 	}
 	path := filepath.Join(repoRoot(t), ".tools", "bin", name)
 	if _, err := os.Stat(path); err != nil {
-		t.Fatalf("the pinned ast-grep is not at %s (place it with: task go-tests, or hatch tools fetch -C . --platform %s/%s ast-grep): %v", path, runtime.GOOS, runtime.GOARCH, err)
+		if os.Getenv("CI") == "true" {
+			t.Fatalf("CI has no %s (place it with: task go-tests, or hatch tools fetch -C . --platform %s/%s ast-grep): %v", path, runtime.GOOS, runtime.GOARCH, err)
+		}
+		t.Skipf("did not run: no %s (place it with: task go-tests, or hatch tools fetch -C . --platform %s/%s ast-grep)", path, runtime.GOOS, runtime.GOARCH)
 	}
 	return path
 }
