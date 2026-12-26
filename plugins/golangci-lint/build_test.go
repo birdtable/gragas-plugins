@@ -1,6 +1,8 @@
 package main
 
 import (
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -65,5 +67,40 @@ func TestANamedFileThatWasNotReadDidNotRun(t *testing.T) {
 	})
 	if err != nil || got.Ran || !strings.HasPrefix(got.Why, "a/x.go: ") {
 		t.Fatalf("%+v %v", got, err)
+	}
+}
+
+// TestEveryRuleOfAnEntryThatIsNotDoneIsNamed: what cannot be done for an entry of two rules stands in not_done under
+// each, whichever step finds it. Planted failure: the entry's first rule named alone.
+func TestEveryRuleOfAnEntryThatIsNotDoneIsNamed(t *testing.T) {
+	t.Parallel()
+	p, err := newPlugin(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := func(options string, files, exempt []string, rules ...string) wire.BuildEntry {
+		return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: "funlen", Target: "source", Severity: "error", Rules: rules, Options: []byte(options)}, Files: files, Exempt: exempt}
+	}
+	got, err := p.Build(wire.BuildRequest{
+		ToolVersion: "2.15.0",
+		Inputs:      []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}},
+		Packages: []wire.BuildPackage{
+			{Folder: "", Entries: []wire.BuildEntry{entry(`{"lines":80}`, nil, nil, "a", "b")}},
+			{Folder: "sub", Entries: []wire.BuildEntry{entry(`{"lines":60}`, []string{"other/*.go"}, []string{"sub/gen/**"}, "c", "d")}},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	named := map[string][]string{}
+	for _, n := range got.NotDone {
+		named[n.What] = append(named[n.What], n.Rule)
+	}
+	want := map[string][]string{"change-folder": {"a", "b", "c", "d"}, "files": {"c", "d"}, "exempt": {"c", "d"}}
+	for what := range named {
+		slices.Sort(named[what])
+	}
+	if !reflect.DeepEqual(named, want) {
+		t.Errorf("not done = %v, want %v", named, want)
 	}
 }

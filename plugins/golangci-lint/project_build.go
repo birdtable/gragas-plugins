@@ -201,7 +201,7 @@ func joinUses(r wire.BuildRequest, key string, uses []use) (wire.PresetEntry, []
 		out.Rules = append(out.Rules, u.live...)
 		var own map[string]any
 		if len(u.entry.Options) > 0 && decodeObject(u.entry.Options, &own) != nil {
-			missed = append(missed, wire.NotDone{Rule: u.live[0], What: "change", Folders: []string{u.folder}, Why: "the options of " + key + " are not an object"})
+			missed = append(missed, forEach(u.live, wire.NotDone{What: "change", Folders: []string{u.folder}, Why: "the options of " + key + " are not an object"})...)
 			continue
 		}
 		for _, d := range r.Changed {
@@ -231,9 +231,9 @@ func joinUses(r wire.BuildRequest, key string, uses []use) (wire.PresetEntry, []
 				continue
 			}
 			first := from[name]
-			why := fmt.Sprintf("golangci-lint holds one %s.%s for every file, and %s and %s want different ones", key, name, first.live[0], u.live[0])
+			why := fmt.Sprintf("golangci-lint holds one %s.%s for every file, and %s and %s want different ones", key, name, strings.Join(first.live, ", "), strings.Join(u.live, ", "))
 			for _, one := range []use{first, u} {
-				missed = append(missed, wire.NotDone{Rule: one.live[0], What: "change-folder", Folders: []string{one.folder}, Why: why})
+				missed = append(missed, forEach(one.live, wire.NotDone{What: "change-folder", Folders: []string{one.folder}, Why: why})...)
 			}
 			if side, known := stricter(key+"."+name, own[name], have); known && side < 0 {
 				options[name], from[name] = own[name], u
@@ -246,6 +246,16 @@ func joinUses(r wire.BuildRequest, key string, uses []use) (wire.PresetEntry, []
 		out.Options, _ = json.Marshal(options)
 	}
 	return out, missed
+}
+
+// forEach is one line of not_done for every rule, each under its own.
+func forEach(rules []string, n wire.NotDone) []wire.NotDone {
+	out := make([]wire.NotDone, len(rules))
+	for i, rule := range rules {
+		n.Rule = rule
+		out[i] = n
+	}
+	return out
 }
 
 // excludedPaths are the exclusion rows of a linter: the paths none of its uses holds it on, those a use exempts, and
@@ -266,7 +276,7 @@ func excludedPaths(r wire.BuildRequest, key string, uses []use) ([]map[string]an
 			if !ok {
 				// The linter then runs on the whole folder, which is said and not left silent.
 				re = folderRegexp(u.folder)
-				missed = append(missed, wire.NotDone{Rule: u.live[0], What: "files", Folders: []string{u.folder}, Why: "the glob " + g + " cannot be held to the package's folder"})
+				missed = append(missed, forEach(u.live, wire.NotDone{What: "files", Folders: []string{u.folder}, Why: "the glob " + g + " cannot be held to the package's folder"})...)
 			}
 			held = append(held, re)
 			all = all || (u.folder == "" && (g == "**" || g == "**/*" || g == "**/*.go"))
@@ -289,7 +299,7 @@ func excludedPaths(r wire.BuildRequest, key string, uses []use) ([]map[string]an
 		for _, g := range u.entry.Exempt {
 			re, ok := within(g, u.folder)
 			if !ok || shared(u.folder) {
-				missed = append(missed, wire.NotDone{Rule: u.live[0], What: "exempt", Folders: []string{u.folder}, Why: "golangci-lint cannot exempt " + g + " from " + key + " without exempting it from another rule's files"})
+				missed = append(missed, forEach(u.live, wire.NotDone{What: "exempt", Folders: []string{u.folder}, Why: "golangci-lint cannot exempt " + g + " from " + key + " without exempting it from another rule's files"})...)
 				continue
 			}
 			out = append(out, re)
