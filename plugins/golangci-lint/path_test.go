@@ -24,7 +24,7 @@ func TestThePlacedFileReadsPathsFromTheProjectRoot(t *testing.T) {
 // A project's file cannot read paths from anywhere else, under any spelling the tool takes for the key.
 func TestAProjectCannotMoveWherePathsAreReadFrom(t *testing.T) {
 	for _, project := range []string{
-		`{"run":{"relative-path-mode":"cfg"}}`,
+		`{"run":{"relative-path-mode":"gitroot"}}`,
 		`{"Run":{"Relative-Path-Mode":"gomod"}}`,
 		`{"run.relative-path-mode":"gitroot"}`,
 		`{"run":{"relative-path-mode":null}}`,
@@ -78,7 +78,7 @@ func TestABuiltFileAtTheRootReadsAProjectsPathsAsWritten(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := spaceless(built.Files[0].Text)
-	for _, want := range []string{`"relative-path-mode":"cfg"`, `"path":"^internal/a/"`, `"path":"^(?:sub/`} {
+	for _, want := range []string{`"relative-path-mode":"gitroot"`, `"path":"^internal/a/"`, `"path":"^(?:sub/`} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the built file lacks %s:\n%s", want, built.Files[0].Text)
 		}

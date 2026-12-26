@@ -63,9 +63,11 @@ func TestThePathsHoldFromAModuleBelowTheRoot(t *testing.T) {
 	write("internal/a/c.go", "package a"+faults)
 	write("sub/b.go", "package sub"+faults)
 	write("sub/internal/b/d.go", "package b"+faults)
+	// Where the engine places the file.
+	const at = ".gragas/presets/golangci-lint/.golangci.yml"
 	lint := func(folder string) string {
 		t.Helper()
-		cmd := exec.CommandContext(t.Context(), tool, "run", "--allow-parallel-runners", "-c", filepath.Join(root, ".golangci.yml"), "./...")
+		cmd := exec.CommandContext(t.Context(), tool, "run", "--allow-parallel-runners", "-c", filepath.Join(root, at), "./...")
 		cmd.Dir = filepath.Join(root, folder)
 		cmd.Env = append(os.Environ(), "GOWORK=off", "GOLANGCI_LINT_CACHE="+t.TempDir())
 		// Exit 1 is the tool's answer for a finding; what it says is what is held to.
@@ -73,7 +75,15 @@ func TestThePathsHoldFromAModuleBelowTheRoot(t *testing.T) {
 		return string(out)
 	}
 
-	write(".golangci.yml", built.Files[0].Text)
+	// A run's folder is no repository: the built file cannot count from one, and a fixture run's copy can.
+	write(at, built.Files[0].Text)
+	if out := lint("."); strings.Contains(out, "(unused)") {
+		t.Errorf("gitroot outside a repository gave findings, so a fixture run needs no copy:\n%s", out)
+	}
+	if out, err := exec.CommandContext(t.Context(), "git", "init", "-q", root).CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	write(at, built.Files[0].Text)
 	if out := lint("."); !strings.Contains(out, "(errcheck)") || !strings.Contains(out, "(unused)") {
 		t.Errorf("the root's module lacks a finding:\n%s\n%s", out, built.Files[0].Text)
 	}
@@ -87,16 +97,16 @@ func TestThePathsHoldFromAModuleBelowTheRoot(t *testing.T) {
 		t.Errorf("the project's exclusion hit nothing from the module below the root:\n%s", out)
 	}
 
-	wd := strings.Replace(built.Files[0].Text, `"relative-path-mode": "cfg"`, `"relative-path-mode": "wd"`, 1)
+	wd := strings.Replace(built.Files[0].Text, `"relative-path-mode": "gitroot"`, `"relative-path-mode": "wd"`, 1)
 	if wd == built.Files[0].Text {
 		t.Fatalf("the built file holds no path mode to change:\n%s", wd)
 	}
-	write(".golangci.yml", wd)
+	write(at, wd)
 	// From the root the two modes hit the same files.
 	if out := lint("."); strings.Contains(filepath.ToSlash(out), "internal/a/") || !strings.Contains(out, "(unused)") {
 		t.Errorf("with wd at the root the project's exclusion hits other files:\n%s", out)
 	}
 	if out := lint("sub"); !strings.Contains(out, "(errcheck)") || !strings.Contains(filepath.ToSlash(out), "internal/b/") {
-		t.Errorf("with wd the module below the root still drops errcheck, so this run proves nothing about cfg:\n%s", out)
+		t.Errorf("with wd the module below the root still drops errcheck, so this run proves nothing about gitroot:\n%s", out)
 	}
 }

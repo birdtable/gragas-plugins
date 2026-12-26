@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"path"
 	"reflect"
 	"slices"
 	"strconv"
@@ -26,9 +25,10 @@ import (
 // shownFile is the second file: what is at report and what waits for a person. No run loads it.
 const shownFile = "shown.yml"
 
-// builtPathMode counts the built file's paths from the folder the file stands in, the repository's root, so they hold
-// when the linter starts in the folder of a module below it. Unproven: a hosted try has to show it.
-const builtPathMode = "cfg"
+// builtPathMode counts the built file's paths from the repository's root, wherever below it the file stands and the
+// linter starts. A fixture run's folder is no repository, so its copy of the file counts from the working folder, which
+// is that run's root.
+const builtPathMode = "gitroot"
 
 // use is one entry of one package, with the rules of it that are in the built file.
 type use struct {
@@ -81,11 +81,6 @@ func (p *plug) Build(r wire.BuildRequest) (wire.BuildResponse, error) {
 	resp := wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}}
 	uses := map[string][]use{}
 	var gone []string
-	// The rows' paths are read from the folder the file stands in, and the project's and settings.yml's rows are
-	// written from the root: anywhere else they would hit nothing.
-	if at := strings.Trim(path.Clean("/"+r.StandsAt), "/"); at != "" {
-		return wire.BuildResponse{}, plugin.Refusedf("/stands_at", "the built file stands at the project's root, not below %s: its paths are read from the folder it stands in", at)
-	}
 	for i, pkg := range r.Packages {
 		for j, e := range pkg.Entries {
 			u := use{at: fmt.Sprintf("/packages/%d/entries/%d", i, j), folder: pkg.Folder, entry: e}
@@ -150,7 +145,7 @@ func (p *plug) Build(r wire.BuildRequest) (wire.BuildResponse, error) {
 	if text, err = withOwn(text, r.Own); err != nil {
 		return wire.BuildResponse{}, err
 	}
-	if text, err = rootPaths(text); err != nil {
+	if text, err = rootPaths(text, builtPathMode); err != nil {
 		return wire.BuildResponse{}, err
 	}
 	resp.Files = append(resp.Files, wire.BuiltFile{Path: mergeFile, Text: string(text), Role: wire.RoleBuilt})
@@ -386,13 +381,14 @@ func warnedPaths(r wire.BuildRequest, key string, uses []use, strictest wire.Sev
 	return []map[string]any{{"linters": []string{key}, "path": anyOf(paths), "severity": "warning"}}, missed
 }
 
-// rootPaths sets the built file's path mode, last: the project's lines are checked against the file as preset writes it.
-func rootPaths(text []byte) ([]byte, error) {
+// rootPaths sets the path mode of the built file or of a fixture run's copy of it, last: the project's lines are checked
+// against the file as preset writes it.
+func rootPaths(text []byte, mode string) ([]byte, error) {
 	root, err := document(text)
 	if err != nil {
 		return nil, err
 	}
-	put(mappingAt(root, "run"), "relative-path-mode", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: builtPathMode})
+	put(mappingAt(root, "run"), "relative-path-mode", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: mode})
 	var b bytes.Buffer
 	writeJSON(&b, root)
 	// People read the built file, so it is indented.

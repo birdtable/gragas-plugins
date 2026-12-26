@@ -48,7 +48,7 @@ func TestProjectDecisions(t *testing.T) {
 		`(?:services/api/.*)`,     // the linters are held to the package's folder
 		`(?:services/api/gen/.*)`, // the folder the project left out
 		`"path-except":`, `"path":`,
-		`"relative-path-mode":"cfg"`, // the paths hold when the linter starts in a module below the root
+		`"relative-path-mode":"gitroot"`, // the paths are counted from the repository's root
 	} {
 		if !strings.Contains(spaceless(text), want) {
 			t.Errorf("the built file lacks %s:\n%s", want, text)
@@ -240,17 +240,6 @@ func TestProjectDecisions(t *testing.T) {
 		if !ok || !regexp.MustCompile(anyOf([]string{re})).MatchString(c.path) {
 			t.Errorf("%s does not hold %s: %q %v", c.glob, c.path, re, ok)
 		}
-	}
-
-	// A file that would stand below the root is refused, since its rows would hit nothing there.
-	p, err = newPlugin(adapter)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = p.Build(wire.BuildRequest{StandsAt: ".gragas/presets/golangci-lint"})
-	var we *wire.Error
-	if !asWire(err, &we) || we.Path != "/stands_at" {
-		t.Errorf("a file below the root: want a refusal at /stands_at, got %v", err)
 	}
 
 	// A run takes the built file's path mode.

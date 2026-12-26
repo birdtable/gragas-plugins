@@ -89,7 +89,7 @@ func judgeRunConfigs(g wire.Gathered) error {
 			if root, err := document(data); err != nil {
 				why = err.Error()
 			} else {
-				// The built file's paths are counted from its own folder, and Findings counts a finding's from there.
+				// The built file counts its paths from the repository's root, which is the run's root.
 				if mode := builtPaths(root); mode != nil {
 					mode.Value = pathMode
 				}
@@ -116,25 +116,36 @@ func builtPaths(root *yaml.Node) *yaml.Node {
 	return nil
 }
 
-// countedFrom is the folder the run's findings are counted from: the config's own where its path mode says so, else
-// the root, "".
-func countedFrom(g wire.Gathered) string {
+// fixtureConfig is the copy of the built file a fixture run is given.
+const fixtureConfig = "golangci.fixture.json"
+
+// countFromHere gives each run that loads a config with the built file's path mode a copy of it with the run's own.
+func countFromHere(steps []wire.Step, g wire.Gathered) error {
 	for _, c := range g.Config {
 		data, ok := configData(g, c)
 		if !ok {
 			continue
 		}
-		if root, err := document(data); err == nil && builtPaths(root) != nil {
-			if dir := path.Dir(c.Path); dir != "." {
-				return dir
+		if root, err := document(data); err != nil || builtPaths(root) == nil {
+			continue
+		}
+		text, err := rootPaths(data, pathMode)
+		if err != nil {
+			return err
+		}
+		for _, s := range steps {
+			if i := slices.Index(s.Run.Argv, "{scratch}/"+c.Path); i >= 0 {
+				s.Run.Argv[i] = "{scratch}/" + fixtureConfig
+				s.Run.Place = append(s.Run.Place, wire.File{Path: fixtureConfig, Data: wire.Bytes{Data: text}})
 			}
 		}
 	}
-	return ""
+	return nil
 }
 
 // planRun plans a run over named files: a step a folder, sixteen a round, each the declarative plan of that folder's
-// files. A file that is not .go plans nothing, and the findings say the tool did not run.
+// files. A file that is not .go plans nothing, and the findings say the tool did not run. A config with the built file's
+// path mode is run as a copy of it that counts from the working folder.
 func (p *plug) planRun(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err := judgeRunConfigs(req.Gathered); err != nil {
 		return wire.PlanResponse{}, err
@@ -170,6 +181,9 @@ func (p *plug) planRun(req wire.PlanRequest) (wire.PlanResponse, error) {
 		// No config: the declarative plan has no step, for this folder and every other.
 		if len(r.Steps) == 0 {
 			return none, nil
+		}
+		if err := countFromHere(r.Steps, req.Gathered); err != nil {
+			return wire.PlanResponse{}, err
 		}
 		out.Steps = append(out.Steps, r.Steps...)
 	}
@@ -208,11 +222,7 @@ func (p *plug) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error)
 			return r, nil
 		}
 		// Before any answer that names a finding's path.
-		from := countedFrom(req.Gathered)
 		for i, f := range r.Findings {
-			if from != "" && f.Path != "" && !path.IsAbs(f.Path) {
-				f.Path = path.Join(from, strings.ReplaceAll(f.Path, `\`, "/"))
-			}
 			r.Findings[i] = placed(f)
 		}
 		if len(req.Fixtures) > 0 && len(r.Findings) > 0 && !slices.ContainsFunc(r.Findings, func(f wire.Finding) bool { return f.Key != "typecheck" }) {

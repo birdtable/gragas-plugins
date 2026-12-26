@@ -15,9 +15,12 @@ depguard with no list of its own refuses every import that is not of the standar
 `settings.yml` nor a binding's options give it one under `rules`, `build` refuses its entry by rule and linter
 (`refused_by_default.go`). So is an entry of another target than source.
 
-The placed file sets `run.relative-path-mode` to `cfg`, so a path in it is read from the folder the file stands in, the
-project root, also when the tool starts in a module below it. A `build` whose `stands_at` is a folder below the root is
-refused, since the rows would hit nothing there. A run that reads another file sets `wd`. A `project.yml` that sets another mode
+The built file sets `run.relative-path-mode` to `gitroot`, so a path in it is read from the repository's root, wherever
+the file stands and also when the tool starts in a module below the root. A project that is no git repository gets an
+error of the tool's own. The rows count from the repository's root, so they hold only where the project's folder is that
+root. Inside a git hook git may set `GIT_DIR`, and then the tool takes the folder it started in for the root: right at
+the root, wrong below it. A fixture run's folder is no repository, so it loads a copy of the file that sets `wd` and
+differs in nothing else. A `project.yml` that sets another mode
 is refused. In a `go.work` project, write a path with the module's folder. A project with no `go.mod` or `go.work` at
 its root is "did not run".
 

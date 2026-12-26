@@ -143,9 +143,9 @@ func TestTheDefaultLintersAreTheOnesReadFromTheTool(t *testing.T) {
 	}
 	var m struct {
 		ToolVersions string `json:"tool_versions"`
-		Preset       struct {
+		Build        struct {
 			Inputs []string `json:"inputs"`
-		} `json:"preset"`
+		} `json:"build"`
 	}
 	if err := json.Unmarshal(data, &m); err != nil {
 		t.Fatal(err)
@@ -153,8 +153,8 @@ func TestTheDefaultLintersAreTheOnesReadFromTheTool(t *testing.T) {
 	if !strings.HasPrefix(m.ToolVersions, ">=2.15.0 ") {
 		t.Errorf("the manifest serves %q: read the tool's default linters at its lowest version", m.ToolVersions)
 	}
-	if !slices.Equal(m.Preset.Inputs, []string{"settings.yml"}) {
-		t.Errorf("the manifest's preset.inputs is %v", m.Preset.Inputs)
+	if !slices.Equal(m.Build.Inputs, []string{"settings.yml"}) {
+		t.Errorf("the manifest's build.inputs is %v", m.Build.Inputs)
 	}
 }
 
