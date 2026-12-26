@@ -91,9 +91,17 @@ gragas_and_book() {
   done
   rm -rf "$work/book/plugins"
   cp -R "$work/added/plugins" "$work/book/plugins"
-  jq --args '.hand_written_presets = ((.hand_written_presets // []) + $ARGS.positional | unique)' \
-    "${hand[@]+"${hand[@]}"}" <"$work/book/rulebook/rulebook.json" >"$work/identity.json"
-  cp "$work/identity.json" "$work/book/rulebook/rulebook.json"
+  # This book is kept as tables, so the list is a true or false on each tool's row, not a member of rulebook.json:
+  # true for the hand-written ones, false for every tool a plugin of this release serves.
+  local tools_table=$work/book/rulebook/tools.jsonl hands serving missing
+  hands=$(jq -cn '$ARGS.positional' --args "${hand[@]+"${hand[@]}"}")
+  serving=$(jq -cn '$ARGS.positional' --args "${moved[@]}")
+  missing=$(jq -rs --argjson hand "$hands" '$hand - map(.tool_id) | join(" ")' <"$tools_table")
+  [ -z "$missing" ] || { echo "::error::rulebook/tools.jsonl has no row of: $missing"; exit 1; }
+  jq -c --argjson hand "$hands" --argjson served "$serving" \
+    '.hand_written_presets = ((.hand_written_presets or (.tool_id | IN($hand[]))) and (.tool_id | IN($served[]) | not))' \
+    <"$tools_table" >"$work/tools.jsonl"
+  cp "$work/tools.jsonl" "$tools_table"
   committed "$work/book" "trial: the plugins of this tree"
   # A first release at the declared version: the published one holds plugins this gragas does not open.
   git -C "$work/book" tag -l 'v*' | xargs -r git -C "$work/book" tag -d >/dev/null
