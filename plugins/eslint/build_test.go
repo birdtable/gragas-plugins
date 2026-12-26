@@ -137,3 +137,32 @@ func TestAKeyThatCannotBeSwitchedOffBelowAFolderNamesTheRulesLeftOut(t *testing.
 		t.Errorf("not_done = %q, want %q", said, want)
 	}
 }
+
+// TestAChangedValueReachesEveryEntryOfItsRule: two rules of one key with different files are two entries, a change
+// for the second lands on the second's files, and a change for a rule no entry holds is named.
+func TestAChangedValueReachesEveryEntryOfItsRule(t *testing.T) {
+	entries := []packageEntry{
+		ofPackage("complexity", wire.Value("10"), []string{"a/**/*.ts"}, []string{"one"}),
+		ofPackage("complexity", wire.Value("12"), []string{"b/**/*.ts"}, []string{"two"}),
+	}
+	change := func(rule string) wire.BuildResponse {
+		t.Helper()
+		got, err := buildPlugin(t).Build(wire.BuildRequest{
+			ToolVersion: "10.16.0", Packages: []packageEntries{{Folder: "", Entries: entries}},
+			Changed: []changedValue{{Rule: rule, Key: "complexity", Target: "source", Value: wire.Value("20"), Folders: []string{"x"}}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	got := change("two")
+	text := got.Files[0].Text
+	if !strings.Contains(text, `"x/**", "b/**/*.ts"`) || strings.Contains(text, `"x/**", "a/**/*.ts"`) || len(got.NotDone) != 0 {
+		t.Errorf("not done = %+v:\n%s", got.NotDone, text)
+	}
+	got = change("none")
+	if strings.Contains(got.Files[0].Text, `"x/**"`) || len(got.NotDone) != 1 || got.NotDone[0].Rule != "none" || got.NotDone[0].What != "change-folder" {
+		t.Errorf("not done = %+v:\n%s", got.NotDone, got.Files[0].Text)
+	}
+}

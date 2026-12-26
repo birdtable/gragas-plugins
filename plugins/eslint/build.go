@@ -198,6 +198,21 @@ func leftIn(left []wire.RuleLeftOut, rule, folder string) bool {
 	})
 }
 
+// unheld names each changed value whose rule no entry of its key and target holds.
+func unheld(req wire.BuildRequest) []wire.NotDone {
+	var out []wire.NotDone
+	for _, c := range req.Changed {
+		if !slices.ContainsFunc(req.Packages, func(pkg packageEntries) bool {
+			return slices.ContainsFunc(pkg.Entries, func(e packageEntry) bool {
+				return e.Key == c.Key && e.Target == c.Target && slices.Contains(e.Rules, c.Rule)
+			})
+		}) {
+			out = append(out, wire.NotDone{Rule: c.Rule, What: "change-folder", Folders: append([]string{}, c.Folders...), Why: "no entry of " + c.Key + " holds the rule"})
+		}
+	}
+	return out
+}
+
 // keptError is whether an entry of the key in the package still holds it as an error where it is asked to warn: a rule
 // of it that is neither left out nor at warn there.
 func keptError(pkg packageEntries, key, folder string, left []wire.RuleLeftOut, levels []levelled) bool {
@@ -260,22 +275,25 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		overlaps = append(overlaps, both...)
 		out.NotDone = append(out.NotDone, lost...)
 	}
+	out.NotDone = append(out.NotDone, unheld(req)...)
 	for _, pkg := range packages {
 		for _, c := range req.Changed {
-			at := slices.IndexFunc(pkg.Entries, func(p packageEntry) bool { return p.Key == c.Key && p.Target == c.Target })
-			if at < 0 {
-				continue
-			}
-			for _, folder := range apart(reached(c.Folders, pkg.Folder), nested[pkg.Folder]) {
-				if !oneRule(c.Key) {
-					out.NotDone = append(out.NotDone, wire.NotDone{Rule: c.Rule, What: "change-folder", Folders: []string{folder}, Why: c.Key + " is not written as a rule of its own"})
+			// one key is an entry for each set of files its rules hold in, so each entry of the rule takes the value
+			for _, held := range pkg.Entries {
+				if held.Key != c.Key || held.Target != c.Target || !slices.Contains(held.Rules, c.Rule) {
 					continue
 				}
-				entry := pkg.Entries[at].PresetEntry
-				entry.Value = c.Value
-				if held, ok := scopeOf(req.StandsAt, pkg.Folder, pkg.Entries[at], folder); ok {
-					if held, ok = apartFrom(req.StandsAt, held, nested[pkg.Folder]); ok {
-						changed.add(held, entry)
+				for _, folder := range apart(reached(c.Folders, pkg.Folder), nested[pkg.Folder]) {
+					if !oneRule(c.Key) {
+						out.NotDone = append(out.NotDone, wire.NotDone{Rule: c.Rule, What: "change-folder", Folders: []string{folder}, Why: c.Key + " is not written as a rule of its own"})
+						continue
+					}
+					entry := held.PresetEntry
+					entry.Value = c.Value
+					if at, ok := scopeOf(req.StandsAt, pkg.Folder, held, folder); ok {
+						if at, ok = apartFrom(req.StandsAt, at, nested[pkg.Folder]); ok {
+							changed.add(at, entry)
+						}
 					}
 				}
 			}
