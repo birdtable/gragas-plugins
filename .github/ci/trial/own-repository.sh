@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # gragas's own repository, checked with the gragas and the rulebook the timing uses: once as it is, then once more
-# with golangci-lint's CI line added. No other line is added to its configs. The whole output stays in the log. After
-# all of it is printed the run is red where the first check ends 0, or the second does not.
+# with golangci-lint's CI line added. No other line is added to its configs. The whole output stays in the log.
+# Three checks, two of them judged:
+#   first  (judged)      the pinned tree, base $GRAGAS_SHA: must not end 0
+#   second (judged)      the line added, base $GRAGAS_SHA: must end 0
+#   third  (not judged)  the first one's tree on an empty base: shows what the first one takes as old
+# After all of it is printed the run is red where the first check ends 0, or the second does not.
 #
 # usage, from the repository's root: bash .github/ci/trial/own-repository.sh <full gragas sha> <full rulebook sha>
 if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
@@ -33,13 +37,12 @@ place_files "$repo"
 echo "files placed:"
 find "$repo/.gragas/presets" -type f
 committed "$repo" "trial: pinned"
-# The base comes before every file: the same tree is committed on an empty root, so what check holds against the
-# merge base covers the whole repository and not the pinning alone.
-empty=$(git -C "$repo" commit-tree -m empty "$(git -C "$repo" mktree </dev/null)")
-git -C "$repo" reset -q --soft "$(git -C "$repo" commit-tree -p "$empty" -m "trial: pinned" 'HEAD^{tree}')"
-git -C "$repo" branch -f base "$empty"
+# The base is the commit main stands on, as for a user who moves to this rulebook: lines that were there before are
+# not new. The pin, and later the line, are commits on top of it.
+git -C "$repo" branch -f base "$GRAGAS_SHA"
+pinned=$(git -C "$repo" rev-parse HEAD)
 
-echo "================ check, as the repository is"
+echo "================ first check (judged): as the repository is, base $GRAGAS_SHA"
 first=0
 gg "$repo" check >"$work/first.out" 2>&1 || first=$?
 cat "$work/first.out"
@@ -64,13 +67,24 @@ printf 'on:\n  pull_request:\njobs:\n  trial:\n    runs-on: ubuntu-latest\n    s
 committed "$repo" "trial: golangci-lint's line"
 echo "added: $line"
 
-echo "================ check, with golangci-lint's line"
+echo "================ second check (judged): with golangci-lint's line, base $GRAGAS_SHA"
 second=0
 gg "$repo" check || second=$?
 echo "================ second check ended $second"
 gg "$repo" check --json >"$work/second.json" 2>"$work/second.err" || true
 cat "$work/second.err"
 judged "$work/second.json"
+
+echo "================ third check (not judged): the first one's tree, on an empty base"
+empty=$(git -C "$repo" commit-tree -m empty "$(git -C "$repo" mktree </dev/null)")
+git -C "$repo" switch -q -C trial-empty "$(git -C "$repo" commit-tree -p "$empty" -m "trial: pinned" "$pinned^{tree}")"
+git -C "$repo" branch -f base "$empty"
+third=0
+gg "$repo" check --json >"$work/third.json" 2>"$work/third.err" || third=$?
+cat "$work/third.err" "$work/third.json"
+judged "$work/third.json"
+echo "================ third check ended $third, not judged"
+
 echo "as it is: $first; with golangci-lint's line: $second"
 [ "$first" != 0 ] && [ "$second" = 0 ] ||
   { echo "::error::red: the first check must not end 0, and the second must"; exit 1; }
