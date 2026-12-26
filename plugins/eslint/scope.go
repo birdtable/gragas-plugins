@@ -300,15 +300,24 @@ func (e Eslint) onIn(req wire.EntriesRequest, at int) (on map[string]wire.Entry,
 	return on, true, nil
 }
 
+// otherKind is whether the probe of kind does not tell of the rule: a typed rule, or one of TypeScript alone, is read
+// from the TypeScript print alone.
+func otherKind(kind int, key string) (bool, error) {
+	typed, err := readsTyped(key)
+	return probes[kind] == "probe.js" && (typed || typeScriptAlone(key)), err
+}
+
 // withScope adds to each rule that is on the folders where one of the probes has it not on, or weaker than the root's
 // print of that probe's kind has it. A rule on in such folders alone gets an entry that names them, as the weakest of
-// them has it. runs are the indexes in have of the prints, the root's and then each folder's of read.
+// them has it, and names under notFor too each of them where a probe has it not on. runs are the indexes in have of the prints, the root's and then each folder's of read.
 func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, resp wire.EntriesResponse) (wire.EntriesResponse, error) {
 	dirs := read.dirs
 	if len(dirs) == 0 {
 		return resp, nil
 	}
 	lost, only, inner := map[string][]string{}, map[string][]string{}, map[string]wire.Entry{}
+	// part is the folders of only where a probe has the rule not on.
+	part := map[string][]string{}
 	atRoot := map[string]bool{}
 	for _, entry := range resp.Entries {
 		atRoot[entry.Key] = entry.On
@@ -324,11 +333,7 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, res
 			if err != nil {
 				return resp, err
 			}
-			// A typed rule, or one of TypeScript alone, is read from the TypeScript print alone.
-			other := func(key string) (bool, error) {
-				typed, err := readsTyped(key)
-				return probes[kind] == "probe.js" && (typed || typeScriptAlone(key)), err
-			}
+			other := func(key string) (bool, error) { return otherKind(kind, key) }
 			for key, entry := range on {
 				skip, err := other(key)
 				if err != nil {
@@ -362,6 +367,35 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, res
 			}
 		}
 	}
+	for n, dir := range dirs {
+		made := slices.ContainsFunc(strings.Split(dir, "/"), func(s string) bool { return slices.Contains(madeFolders, s) })
+		for kind := range probes {
+			_, rootSaid, err := e.onIn(req, runs[kind])
+			if err != nil {
+				return resp, err
+			}
+			on, said, err := e.onIn(req, runs[len(read.root)+len(probes)*n+kind])
+			if err != nil {
+				return resp, err
+			}
+			// A kind the config lints nowhere lacks no rule, nor does a made folder that is ignored.
+			if !said && (!rootSaid || made) {
+				continue
+			}
+			for key, dirs := range only {
+				if _, ok := on[key]; ok || !slices.Contains(dirs, dir) || slices.Contains(part[key], dir) {
+					continue
+				}
+				skip, err := otherKind(kind, key)
+				if err != nil {
+					return resp, err
+				}
+				if !skip {
+					part[key] = append(part[key], dir)
+				}
+			}
+		}
+	}
 	resp.Entries = slices.DeleteFunc(resp.Entries, func(entry wire.Entry) bool { _, ok := inner[entry.Key]; return ok })
 	for _, entry := range inner {
 		resp.Entries = append(resp.Entries, entry)
@@ -376,6 +410,8 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, res
 			continue
 		}
 		slices.Sort(named)
+		unlike := part[entry.Key]
+		slices.Sort(unlike)
 		options := map[string]json.RawMessage{}
 		if o := strings.TrimSpace(string(entry.Options)); strings.HasPrefix(o, "{") {
 			if err := json.Unmarshal(entry.Options, &options); err != nil {
@@ -389,6 +425,11 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, res
 			return resp, err
 		}
 		options[member] = said
+		if member == onlyFor && len(unlike) > 0 {
+			if options[notFor], err = marshal(unlike); err != nil {
+				return resp, err
+			}
+		}
 		b, err := marshal(options)
 		if err != nil {
 			return resp, err

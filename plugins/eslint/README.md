@@ -185,7 +185,8 @@ storybook takes them from the prints of such files, and then takes 21 folders at
 A config read prints the config of a JavaScript and a TypeScript file at the root, and of one in each folder that
 `files`, `ignores` and `globalIgnores` name plainly: the text of a pattern before its first glob sign, a leading `**/`
 passed over. A rule that is on at the root and not on in such a folder has the folder under `scope.notFor` in its options. A
-rule that is on in such folders and not at the root has an entry that names them under `scope.onlyFor`. A
+rule that is on in such folders and not at the root has an entry that names them under `scope.onlyFor`, and each of
+them where it is on for one of JavaScript and TypeScript alone under `scope.notFor` too. A
 folder of made files that the config ignores as a whole is left out: `node_modules`, `dist`, `build`, `out`, `coverage`,
 `.next`, `.nuxt`, `.output`, `.svelte-kit`, `.turbo`, `.cache`, `.vercel`, `storybook-static`.
 

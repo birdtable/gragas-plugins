@@ -259,3 +259,20 @@ func TestTheReadNamesWhatAProjectWritesUnderThePresetsPatterns(t *testing.T) {
 		}
 	}
 }
+
+// TestTheReadTellsAFolderThatHasARuleForOneKindOfFile: off at the root and on for TypeScript alone in a folder does
+// not read as on for both there.
+func TestTheReadTellsAFolderThatHasARuleForOneKindOfFile(t *testing.T) {
+	off, on := `{"rules":{"no-var":[0]}}`, `{"rules":{"no-var":[2]}}`
+	config := `export default [{files: ["src/**"]}]`
+	both := `{"key":"no-var","on":true,"severity":"error","options":{"scope.onlyFor":["src/"]}}`
+	if out := readOf(t, config, off, off, on, on); !strings.Contains(out, both) {
+		t.Errorf("on for both: want %s, got %s", both, out)
+	}
+	one := `{"key":"no-var","on":true,"severity":"error","options":{"scope.notFor":["src/"],"scope.onlyFor":["src/"]}}`
+	for _, out := range []string{readOf(t, config, off, off, off, on), readOf(t, config, off, off, on, off)} {
+		if !strings.Contains(out, one) {
+			t.Errorf("on for one: want %s, got %s", one, out)
+		}
+	}
+}
