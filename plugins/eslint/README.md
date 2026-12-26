@@ -71,6 +71,10 @@ things are asked of it:
 
 Every other relative import of the config is refused, as is one the built file itself would make.
 
+The folders the built file names are read too, in a second round of prints. A read holds 48 steps, so where a config
+and its built file name more folders than that, the ones left out are listed under `scope.notLookedAt` as
+`not printed: <folder>`.
+
 ## The built file
 
 `eslint.config.mjs` is a JS module whose default export is an array of config objects:
@@ -181,6 +185,7 @@ storybook takes them from the prints of such files, and then takes 21 folders at
 A config read prints the config of a JavaScript and a TypeScript file at the root, and of one in each folder that
 `files`, `ignores` and `globalIgnores` name plainly: the text of a pattern before its first glob sign, a leading `**/`
 passed over. A rule that is on at the root and not on in such a folder has the folder under `scope.notFor` in its options. A
+rule that is on in such folders and not at the root has an entry that names them under `scope.onlyFor`. A
 folder of made files that the config ignores as a whole is left out: `node_modules`, `dist`, `build`, `out`, `coverage`,
 `.next`, `.nuxt`, `.output`, `.svelte-kit`, `.turbo`, `.cache`, `.vercel`, `storybook-static`.
 
