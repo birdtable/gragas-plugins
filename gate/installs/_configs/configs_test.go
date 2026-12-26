@@ -219,7 +219,12 @@ func TestEveryPluginHasAProject(t *testing.T) {
 // and the next one refuses, or a reader added that nothing here holds.
 func TestCheckWithAnOrdinaryConfig(t *testing.T) {
 	onHostedRunner(t)
+	var waiting []string
 	for _, p := range projects {
+		if !moved(t, p.plugin) {
+			waiting = append(waiting, p.plugin)
+			continue
+		}
 		t.Run(p.name, func(t *testing.T) {
 			t.Parallel()
 			out := check(t, p, bundle(t, p.plugin))
@@ -227,6 +232,25 @@ func TestCheckWithAnOrdinaryConfig(t *testing.T) {
 				t.Errorf("%v\n%s", err, out.text)
 			}
 		})
+	}
+	slices.Sort(waiting)
+	waiting = slices.Compact(waiting)
+	t.Logf("not moved yet (plugin contract 3, not checked): %d: %s", len(waiting), strings.Join(waiting, " "))
+}
+
+// moved says whether the plugin's bundle is on contract 4, the one the pinned gragas speaks. A bundle on 3 is not
+// moved yet: nothing here is asked of it, and none of it counts as passed. Any other contract, or none, fails the
+// test.
+func moved(t *testing.T, plugin string) bool {
+	t.Helper()
+	switch contract := readManifest(t, bundle(t, plugin))["contract"]; contract {
+	case float64(4):
+		return true
+	case float64(3):
+		return false
+	default:
+		t.Fatalf("%s is on the contract %v, neither 4 nor 3", plugin, contract)
+		return false
 	}
 }
 
@@ -237,6 +261,9 @@ func TestAManifestThatSaysItsConfigLoadsCodeIsRed(t *testing.T) {
 	onHostedRunner(t)
 	t.Parallel()
 	p := projects[0]
+	if !moved(t, p.plugin) {
+		t.Skipf("not run: %s is not moved yet (plugin contract 3), and the pinned gragas adds no such bundle", p.plugin)
+	}
 	// a bundle is added from a folder <name>/<version>
 	from := bundle(t, p.plugin)
 	dir := filepath.Join(owned(t), p.plugin, filepath.Base(from))
