@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"reflect"
 	"slices"
 	"strings"
@@ -102,5 +103,104 @@ func TestEveryRuleOfAnEntryThatIsNotDoneIsNamed(t *testing.T) {
 	}
 	if !reflect.DeepEqual(named, want) {
 		t.Errorf("not done = %v, want %v", named, want)
+	}
+}
+
+// TestARuleThatStaysReportedIsSaid: a warning level that cannot be written names every rule of the use, and a use whose
+// every rule is left out, on files where its linter stays on for another use, is named too.
+func TestARuleThatStaysReportedIsSaid(t *testing.T) {
+	t.Parallel()
+	p, err := newPlugin(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := func(severity wire.Severity, rules ...string) wire.BuildEntry {
+		return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: "errcheck", Target: "source", Severity: severity, Rules: rules}}
+	}
+	got, err := p.Build(wire.BuildRequest{
+		ToolVersion: "2.15.0",
+		Inputs:      []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}},
+		Packages: []wire.BuildPackage{
+			// one package binds the linter three times over
+			{Folder: "", Entries: []wire.BuildEntry{entry("error", "a"), entry("warning", "b", "c"), entry("error", "d")}},
+		},
+		LeftOut: []wire.RuleLeftOut{{Rule: "d"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	named := map[string][]string{}
+	for _, n := range got.NotDone {
+		named[n.What] = append(named[n.What], n.Rule)
+	}
+	want := map[string][]string{"level-warn": {"b", "c"}, "leave-out": {"d"}}
+	if !reflect.DeepEqual(named, want) {
+		t.Errorf("not done = %v, want %v", named, want)
+	}
+}
+
+// TestTheProjectsOwnFileCannotBringACustomLinter: the built file would load its code.
+func TestTheProjectsOwnFileCannotBringACustomLinter(t *testing.T) {
+	t.Parallel()
+	for _, own := range []string{
+		"linters:\n  settings:\n    custom:\n      mine:\n        type: module\n",
+		"linters.settings.custom.mine.type: module\n",
+		"Linters:\n  Settings:\n    Custom:\n      mine: {}\n",
+	} {
+		_, err := withOwn([]byte("{\"version\": \"2\"}\n"), []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(own)}}})
+		if err == nil || !strings.Contains(err.Error(), "custom") {
+			t.Errorf("%q: err = %v, want a refusal that names the custom linter", own, err)
+		}
+	}
+}
+
+// TestAFileBelongsToItsDeepestPackage: a linter a nested package lacks is left out there by a path row, one it has at
+// another level gets its own level, and where a row would take a folder below that has it, the rules are named.
+func TestAFileBelongsToItsDeepestPackage(t *testing.T) {
+	t.Parallel()
+	p, err := newPlugin(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := func(severity wire.Severity, rule string) []wire.BuildEntry {
+		return []wire.BuildEntry{{PresetEntry: wire.PresetEntry{Key: "errcheck", Target: "source", Severity: severity, Rules: []string{rule}}}}
+	}
+	got, err := p.Build(wire.BuildRequest{
+		ToolVersion: "2.15.0",
+		Inputs:      []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}},
+		Packages: []wire.BuildPackage{
+			{Folder: "", Entries: entry("error", "a")},
+			{Folder: "lacks"},
+			{Folder: "lower", Entries: entry("warning", "b")},
+			{Folder: "deep"},
+			{Folder: "deep/has", Entries: entry("error", "c")},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var built struct {
+		Linters struct {
+			Exclusions struct {
+				Rules []map[string]any `json:"rules"`
+			} `json:"exclusions"`
+		} `json:"linters"`
+		Severity struct {
+			Rules []map[string]any `json:"rules"`
+		} `json:"severity"`
+	}
+	if err := json.Unmarshal([]byte(got.Files[0].Text), &built); err != nil {
+		t.Fatal(err)
+	}
+	said := func(rows []map[string]any) string { b, _ := json.Marshal(rows); return string(b) }
+	if rows := said(built.Linters.Exclusions.Rules); !strings.Contains(rows, "lacks/") || strings.Contains(rows, "deep") {
+		t.Errorf("exclusion rows = %s, want one that leaves out lacks/ and none for deep/", rows)
+	}
+	if rows := said(built.Severity.Rules); !strings.Contains(rows, "lower/") {
+		t.Errorf("severity rows = %s, want one for lower/", rows)
+	}
+	want := []wire.NotDone{{Rule: "a", What: "leave-out", Folders: []string{"deep"}, Why: "errcheck is not bound here, and a row for this folder would take the folders below that bind it"}}
+	if !reflect.DeepEqual(got.NotDone, want) {
+		t.Errorf("not done = %+v, want %+v", got.NotDone, want)
 	}
 }

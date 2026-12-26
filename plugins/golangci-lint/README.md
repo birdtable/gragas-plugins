@@ -1,11 +1,13 @@
 # golangci-lint
 
-The golangci-lint plugin. It does not extend: it places `.golangci.yml` at the project's root, and golangci-lint finds
-it there. The text of the file is strict JSON, which YAML reads alike.
+The golangci-lint plugin. It does not extend: it places `.golangci.yml` below `.gragas/presets/golangci-lint/`, and a run
+names it with `--config`. The text of the file is strict JSON, which YAML reads alike.
 
 From 6.0.0 the rulebook writes `presets/golangci-lint/settings.yml` and the project writes `project.yml`, both YAML. The
 plugin's `build` writes the placed file with the project's own lines in it (`project_build.go`); lines it refuses are not
-joined, and the refusal says why. `compare` answers each line of `project.yml` against the rulebook's (`compare.go`). A whole number reaches the tool as one, from either file (`tool_test.go` holds both).
+joined, and the refusal says why. A custom linter in `project.yml` is refused there as it is elsewhere. A file
+belongs to its deepest package: a linter a nested package does not bind is left out in its folder by a path row, or
+`not_done` names the rule and the folder where no row can say it. `compare` answers each line of `project.yml` against the rulebook's (`compare.go`). A whole number reaches the tool as one, from either file (`tool_test.go` holds both).
 
 A binding's `options` are its linter's `linters.settings` block. `build` joins them to `settings.yml`'s block key by
 key only when they hold the same keys; under one, a member of the same name is equal whole. Else it is refused by
@@ -53,9 +55,9 @@ held by `answers_test.go`, its cases by `cases_test.go`, and the joining of list
 
 ## Moving from 5.0.0 or earlier
 
-The placed file is `.golangci.yml` at the root, where 5.0.0 placed `golangci.yml` below `.gragas/`. The rulebook's
+The placed file is `.gragas/presets/golangci-lint/.golangci.yml`, where 5.0.0 placed `golangci.yml` below `.gragas/`. The rulebook's
 `settings.yml` is `settings.yml`, and the project's `project.yml` is `project.yml`; JSON text is YAML, so renaming
-the files is enough. A command in CI or a hook that names the old file with `--config` can drop the flag.
+the files is enough. A command in CI or a hook that names the old file with `--config` names the new one.
 
 ## The rulebook's settings.yml
 
@@ -108,7 +110,7 @@ A config that names a custom linter is refused, in a read and in a run (`plugin.
 
 A run and the preset refuse these keys, which would leave findings out with no word of it (`hides.go`): `issues.new`
 other than false, a `new-from-*` that is not empty, `run.tests` other than true, `linters.fast-only` other than false,
-an `output.path-prefix`, a `run.relative-path-mode` other than `wd`, and a `run.go` under 1.22 or that is no Go
+an `output.path-prefix`, a `run.relative-path-mode` other than `wd` or `gitroot`, and a `run.go` under 1.22 or that is no Go
 version (without it the tool reads `go.mod`). Take the key out. For a finding in old code or in a test, use an
 exemption in gragas.
 
