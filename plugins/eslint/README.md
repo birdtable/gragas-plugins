@@ -62,6 +62,15 @@ packages the built file imports, with the rules that need each.
 whether it is covered, stricter, weaker or extra. A print holds no line numbers, so an answer names the file with line 0.
 With no print the file is unread.
 
+Once the config imports the built file, the read of the project's own config for its rules reads that file first. Two
+things are asked of it:
+
+- the built file is in git: placed and not yet added, it is not read, and the read says so ("add it to git");
+- the config stands beside `.gragas/`: a config in a folder below, importing the built file from above with `../`, is
+  refused by name.
+
+Every other relative import of the config is refused, as is one the built file itself would make.
+
 ## The built file
 
 `eslint.config.mjs` is a JS module whose default export is an array of config objects:

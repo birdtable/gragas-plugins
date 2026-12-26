@@ -24,7 +24,11 @@ func (e Eslint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err := refuseUnsafeConfig(req.Config); err != nil {
 		return wire.PlanResponse{}, err
 	}
-	if err := refuseReachingConfig(req.Config); err != nil {
+	var let []string
+	if req.For == wire.ForConfig {
+		let = []string{builtTarget}
+	}
+	if err := refuseReachingConfig(req.Config, let...); err != nil {
 		return wire.PlanResponse{}, err
 	}
 	if req.For == wire.ForConfig {

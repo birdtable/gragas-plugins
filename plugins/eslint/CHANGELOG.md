@@ -14,6 +14,8 @@ Since 4.0.1. A major version: the manifest is of plugin contract 4. It is the on
 
 **Added**
 
+- A config that imports the built file is read for its rules, where the built file is in git and at or below the
+  config's own folder. Any other relative import is refused as before.
 - `build` also writes `eslint.shown.json` for the rules at report, names under `not_done` what it could not do, and
   names under `requires` the packages the built file imports.
 

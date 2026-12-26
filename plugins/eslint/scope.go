@@ -268,7 +268,11 @@ func probed(config []wire.Config) []string {
 
 // refuseTooManyFolders refuses a config that names more folders than a plan's rounds hold.
 func refuseTooManyFolders(config []wire.Config) error {
-	most := (stepsInARound*rounds - len(rootProbes(config))) / len(probes)
+	room := stepsInARound*rounds - len(rootProbes(config))
+	if takesBuilt(config) {
+		room-- // the read of the built file
+	}
+	most := room / len(probes)
 	if n := len(folders(config)); n > most {
 		return plugin.Refusedf("/config/0/data/text", "the config names %d folders under files and ignores, and a read takes %d at most", n, most)
 	}

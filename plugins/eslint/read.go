@@ -26,9 +26,18 @@ func (e Eslint) printSteps(req wire.PlanRequest) (wire.PlanResponse, error) {
 	}
 	round := req.Round
 	files := probed(req.Config)
-	from := min(round*stepsInARound, len(files))
-	to := min(from+stepsInARound, len(files))
-	for _, probe := range files[from:to] {
+	// a config that imports the built file has it read before the first print
+	reads := 0
+	if takesBuilt(req.Config) {
+		reads = 1
+	}
+	all := reads + len(files)
+	from := min(round*stepsInARound, all)
+	to := min(from+stepsInARound, all)
+	if from < reads {
+		out.Steps = append(out.Steps, wire.Step{Read: &wire.Read{Glob: builtRead}})
+	}
+	for _, probe := range files[max(from-reads, 0):max(to-reads, 0)] {
 		req.Fixtures, req.Round, req.Have = []string{probe}, 0, []wire.Result{}
 		resp, err := e.Plugin.Plan(req)
 		if err != nil {
@@ -42,7 +51,7 @@ func (e Eslint) printSteps(req wire.PlanRequest) (wire.PlanResponse, error) {
 		}
 		out.Steps = append(out.Steps, resp.Steps...)
 	}
-	out.Final = to == len(files)
+	out.Final = to == all
 	return out, nil
 }
 
@@ -50,6 +59,13 @@ func (e Eslint) printSteps(req wire.PlanRequest) (wire.PlanResponse, error) {
 // plan's two prints are both in have they are merged: a rule of TypeScript files alone is read from the TypeScript print,
 // and of any other rule the weaker of the two, so that a rule off or lower for one of the files is not hidden.
 func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
+	if takesBuilt(req.Config) {
+		have, err := readBuilt(req.Have)
+		if err != nil {
+			return wire.EntriesResponse{}, err
+		}
+		req.Have = have
+	}
 	var runs []int
 	for i, r := range req.Have {
 		if r.Kind == wire.KindRun {
