@@ -20,8 +20,7 @@
       "ext": [".yml", ".yaml"],
       "as": "rules.yml",
       "unsure": ["languageGlobs", "languageInjections", "customLanguages"]
-    },
-    "project": true
+    }
   },
   "warning": true,
   "config_loads_code": false,

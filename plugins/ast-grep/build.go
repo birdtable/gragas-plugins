@@ -248,7 +248,8 @@ func (m merger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 				r.entry.Value = c.Value
 				for _, rule := range r.entry.Rules {
 					asked := slices.ContainsFunc(req.Changed, func(o wire.RuleChange) bool {
-						return o.Rule == rule && o.Key == key && string(o.Value) == string(c.Value)
+						here, _ := reaches(o.Folders, r.folders)
+						return o.Rule == rule && o.Key == key && o.Target == c.Target && string(o.Value) == string(c.Value) && here
 					})
 					if !asked && !gone(rule, r.parts, left) {
 						say([]string{rule}, "change", r.folders, "one rules.yml holds one rule of an id, so the change for "+c.Rule+" holds for this rule too")
