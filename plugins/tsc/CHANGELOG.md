@@ -9,7 +9,7 @@ Since 4.0.0.
 - There is no preset file to extend any more: `build` writes one `tsconfig.json` for each package and gives the line,
   `"extends": "./.gragas/presets/tsc/tsconfig.json"` at the root, where 4.0.0 had
   `"<package>/presets/tsc/tsconfig.json"`. Change the line. What the files cannot carry out is named under `not_done`.
-- A run takes that line. Below the root a config that holds it is not read for its rules.
+- A run takes that line, and a config that holds it is read for its rules, at the root and in a package below it, where the built file is in git.
 - A config read ends for a project whose `tsconfig.json` names its sources by `include`, where it stopped with
   `TS18003: No inputs were found`. The read prints a config of the plugin's own that extends the project's and names one
   empty file.
