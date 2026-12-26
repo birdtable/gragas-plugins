@@ -5,6 +5,7 @@
 #   first  (judged)      the pinned tree, base $GRAGAS_SHA: must not end 0
 #   second (judged)      the line added, base $GRAGAS_SHA: must end 0
 #   third  (not judged)  the first one's tree on an empty base: shows what the first one takes as old
+# Then golangci-lint's line itself, outside gragas and not judged: check never runs it over the project's code.
 # After all of it is printed the run is red where the first check ends 0, or the second does not.
 #
 # usage, from the repository's root: bash .github/ci/trial/own-repository.sh <full gragas sha> <full rulebook sha>
@@ -87,6 +88,35 @@ gg "$repo" check --json >"$work/third.json" 2>"$work/third.err" || third=$?
 cat "$work/third.err" "$work/third.json"
 judged "$work/third.json"
 echo "================ third check ended $third, not judged"
+
+echo "================ golangci-lint's line, run as the CI would (not judged)"
+# On the tree of the second check, with the network and this job's own Go module cache. gragas's own lint file,
+# .golangci.yml in its root, plays no part: the line names the placed file. The two output flags change only how
+# the findings are written. 0 is no findings and 1 is findings; anything else, a report that cannot be read, or a
+# typecheck finding (the code was not loaded) says that it did not run.
+ran=0
+if git -C "$repo" switch -q trial; then
+  echo "$line"
+  # shellcheck disable=SC2086
+  (cd "$repo" && $line --output.text.path=stdout --output.json.path="$work/lint.json") >"$work/lint.out" 2>&1 ||
+    ran=$?
+  cat "$work/lint.out"
+  echo "ended $ran"
+  if [ "$ran" -le 1 ] && jq -e '[.Issues // [] | .[] | select(.FromLinter == "typecheck")] | length == 0' \
+    "$work/lint.json" >/dev/null; then
+    echo "---------------- findings by linter"
+    jq -r '.Issues // [] | group_by(.FromLinter) | .[] | "\(.[0].FromLinter): \(length)"' "$work/lint.json" || true
+    echo "---------------- every finding"
+    jq -r '.Issues // [] | .[] | "\(.Pos.Filename):\(.Pos.Line) \(.FromLinter): \(.Text)"' "$work/lint.json" || true
+  else
+    echo "did not run: its words are above, ended $ran"
+  fi
+  echo "---------------- as JSON"
+  cat "$work/lint.json" || true
+  echo
+else
+  echo "did not run: the tree with the line could not be checked out"
+fi
 
 echo "as it is: $first; with golangci-lint's line: $second"
 [ "$first" != 0 ] && [ "$second" = 0 ] ||
