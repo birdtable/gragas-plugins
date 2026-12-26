@@ -284,6 +284,9 @@ holds that file to the plugin's own answer), and runs ESLint with `--max-warning
 files pass, the bad ones fail with the plugin's rule, and the same project without the preset's registration fails
 because the plugin is not found. It needs `corepack` and `node` on the PATH and the npm registry.
 
+`TestTheLineBuildGivesBringsTheBuiltRules`, beside it, places that built file under `.gragas/presets/eslint/` and takes
+it in by the line `build` gives: a file that breaks a built rule has the finding, and none without the line.
+
 The ESLint plugin wraps the SDK's plan: the config round runs `--print-config` on the plugin's own `probe.js` and
 `probe.ts` at the sandboxed level, since an ESLint config is code. A rule that needs types is read from the `probe.ts`
 print; of any other rule that both prints hold, the weaker is read, and at one
