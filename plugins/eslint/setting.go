@@ -150,21 +150,23 @@ func withDirectives(resp wire.EntriesResponse, have []wire.Result) (wire.Entries
 		if have[i].Kind != wire.KindRun || have[i].Stdout == nil {
 			continue
 		}
-		var printed struct {
-			LinterOptions struct {
-				ReportUnusedDisableDirectives *int `json:"reportUnusedDisableDirectives"`
-				NoInlineConfig                bool `json:"noInlineConfig"`
-			} `json:"linterOptions"`
+		var linter struct {
+			ReportUnusedDisableDirectives *int `json:"reportUnusedDisableDirectives"`
+			NoInlineConfig                bool `json:"noInlineConfig"`
 		}
 		where := fmt.Sprintf("/have/%d/stdout", i)
-		if err := json.Unmarshal(have[i].Stdout.Data, &printed); err != nil {
+		p, err := decoded(have[i].Stdout.Data)
+		if err == nil {
+			err = member(p.LinterOptions, &linter)
+		}
+		if err != nil {
 			return resp, plugin.Unreadablef(where, "the printed config's linterOptions do not read: %v", err)
 		}
-		if printed.LinterOptions.NoInlineConfig {
+		if linter.NoInlineConfig {
 			resp.Entries = append(resp.Entries, wire.Entry{Key: noInlineKey, On: true, Severity: wire.SeverityError})
 			slices.SortFunc(resp.Entries, func(a, b wire.Entry) int { return strings.Compare(a.Key, b.Key) })
 		}
-		n := printed.LinterOptions.ReportUnusedDisableDirectives
+		n := linter.ReportUnusedDisableDirectives
 		if n == nil {
 			return resp, nil
 		}

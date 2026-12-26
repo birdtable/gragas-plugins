@@ -489,14 +489,16 @@ func printedRules(have []wire.Result) (map[string][]json.RawMessage, error) {
 		if have[i].Kind != wire.KindRun || have[i].Stdout == nil {
 			continue
 		}
-		var printed struct {
-			Rules map[string]json.RawMessage `json:"rules"`
+		var rules map[string]json.RawMessage
+		p, err := decoded(have[i].Stdout.Data)
+		if err == nil {
+			err = member(p.Rules, &rules)
 		}
-		if err := json.Unmarshal(have[i].Stdout.Data, &printed); err != nil {
+		if err != nil {
 			return nil, plugin.Unreadablef(fmt.Sprintf("/have/%d/stdout", i), "the printed config's rules do not read: %v", err)
 		}
 		out := map[string][]json.RawMessage{}
-		for k, v := range printed.Rules {
+		for k, v := range rules {
 			var r []json.RawMessage
 			if json.Unmarshal(v, &r) == nil {
 				out[k] = r

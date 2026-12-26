@@ -217,14 +217,16 @@ func withReactSettings(resp wire.EntriesResponse, have []wire.Result) (wire.Entr
 		if have[i].Kind != wire.KindRun || have[i].Stdout == nil {
 			continue
 		}
-		var printed struct {
-			Settings map[string]json.RawMessage `json:"settings"`
-		}
+		var settings map[string]json.RawMessage
 		where := fmt.Sprintf("/have/%d/stdout", i)
-		if err := json.Unmarshal(have[i].Stdout.Data, &printed); err != nil {
+		p, err := decoded(have[i].Stdout.Data)
+		if err == nil {
+			err = member(p.Settings, &settings)
+		}
+		if err != nil {
 			return resp, plugin.Unreadablef(where, "the printed config's settings do not read: %v", err)
 		}
-		set := printed.Settings["react-x"]
+		set := settings["react-x"]
 		if set == nil || string(set) == "{}" || string(set) == "null" {
 			return resp, nil
 		}
