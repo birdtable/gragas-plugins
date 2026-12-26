@@ -1,4 +1,4 @@
-// Command eslint is the ESLint plugin of plugin contract 3: ESLint's adapter, a flat list of rules, served by the
+// Command eslint is the ESLint plugin of plugin contract 4: ESLint's adapter, a flat list of rules, served by the
 // SDK's declarative package. Built for wasip1 it is plugins/eslint/<version>/plugin.wasm.
 package main
 

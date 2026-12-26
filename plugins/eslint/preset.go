@@ -3,9 +3,11 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -60,90 +62,78 @@ var registry = map[string]registered{
 	"storybook":                                    {ident: "storybook", pkg: "eslint-plugin-storybook", ref: "storybook"},
 }
 
-// Preset writes the flat config array. The SDK's declarative writer decides every rule's severity and options (the
-// same words as before), and this reshapes its object: the rules of core ESLint in one config object, and the rules
-// of each plugin in an object that registers the plugin under its prefix. Every object carries `files`. An array
-// is what a project's eslint.config spreads, and the import of each plugin sits in this file, so under an isolated
-// linker the package resolves from the project's own node_modules and not from a hoisted root.
-func (e Eslint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
-	resp, parts, err := e.written(req, scope{})
+// written is the config of the entries in parts, with every object held in at. The SDK's declarative writer decides
+// every rule's severity and options, and this reshapes its object: the rules of core ESLint in one config object, and
+// the rules of each plugin in an object that registers the plugin under its prefix. Every object carries `files`. The
+// import of each plugin sits in the file, so under an isolated linker the package resolves from the project's own
+// node_modules. A refusal points at /entries/<n> of the entries given.
+func (e Eslint) written(version, mark string, entries []wire.PresetEntry, at scope) ([]flatConfig, []wire.NotDone, error) {
+	if err := refuseNoPlace(entries); err != nil {
+		return nil, nil, err
+	}
+	bans, err := readBans(entries)
 	if err != nil {
-		return resp, err
+		return nil, nil, err
 	}
-	for i := range parts {
-		resp.Files[i].Text = parts[i].assemble()
-	}
-	resp.Notes = append(resp.Notes, notesOf(resp.Files)...)
-	return resp, nil
-}
-
-// written is the preset of the entries, each of its files in parts, with every object held in at.
-func (e Eslint) written(req wire.PresetRequest, at scope) (wire.PresetResponse, []flatConfig, error) {
-	if err := refuseNoPlace(req.Entries); err != nil {
-		return wire.PresetResponse{}, nil, err
-	}
-	bans, err := readBans(req.Entries)
+	merged, _, err := writeBans(bans)
 	if err != nil {
-		return wire.PresetResponse{}, nil, err
-	}
-	merged, banNotes, err := writeBans(bans)
-	if err != nil {
-		return wire.PresetResponse{}, nil, err
+		return nil, nil, err
 	}
 	// the declarative writer is given neither the bans, which are merged here, nor a list, which it would write as one
-	// option
-	declared := req
-	declared.Entries = []wire.PresetEntry{}
-	for _, entry := range req.Entries {
+	// option. from is where each entry it is given stands in entries.
+	declared := []wire.BuildEntry{}
+	var from []int
+	for i, entry := range entries {
 		if _, _, ok := splitBan(entry.Key); ok {
 			continue
 		}
 		if _, _, ok := listOf(entry); ok {
 			entry.Value, entry.Options = nil, nil
 		}
-		declared.Entries = append(declared.Entries, entry)
+		declared = append(declared, wire.BuildEntry{PresetEntry: entry, Files: []string{}, Exempt: []string{}})
+		from = append(from, i)
 	}
-	resp, err := e.Plugin.Preset(declared)
+	resp, err := e.Plugin.Build(wire.BuildRequest{ToolVersion: version, VersionFrom: wire.VersionManifest, Mark: mark,
+		Packages: []wire.BuildPackage{{Tags: []string{}, Entries: declared}}})
 	if err != nil {
-		return resp, nil, err
+		return nil, nil, repointed(err, "/packages/0/entries/", "/entries/", from)
 	}
 	var parts []flatConfig
 	for _, f := range resp.Files {
-		p, err := reshapeParts(f.Text, req.Entries, merged, at)
+		p, err := reshapeParts(f.Text, entries, merged, at)
 		if err != nil {
-			return wire.PresetResponse{}, nil, err
+			return nil, nil, err
 		}
 		parts = append(parts, p)
 	}
-	resp.Notes = append(resp.Notes, banNotes...)
-	return resp, parts, nil
+	return parts, resp.NotDone, nil
+}
+
+// repointed is err with a pointer that starts with old made to start with new, its entry's number taken through from.
+func repointed(err error, old, new string, from []int) error {
+	var refused *wire.Error
+	if !errors.As(err, &refused) {
+		return err
+	}
+	rest, ok := strings.CutPrefix(refused.Path, old)
+	if !ok {
+		return err
+	}
+	number, tail, _ := strings.Cut(rest, "/")
+	n, numbered := strconv.Atoi(number)
+	if numbered != nil || n < 0 || n >= len(from) {
+		return err
+	}
+	out := *refused
+	out.Path = new + strconv.Itoa(from[n])
+	if tail != "" {
+		out.Path += "/" + tail
+	}
+	return &out
 }
 
 // projectService is the member of the typed rules' object that has them read the project's tsconfig.
 const projectService = "    \"languageOptions\": {\n      \"parserOptions\": {\n        \"projectService\": true\n      }\n    },\n"
-
-// projectServiceNote is the line a person reads where the preset holds a typed rule.
-const projectServiceNote = "typed rules need a tsconfig.json that holds the linted files"
-
-// reactWaiverNote says why the install line carries --legacy-peer-deps: eslint-plugin-react 7.37.5 declares no
-// eslint 10 in its peer range (it stops at ^9.7) and has no later release, so npm's peer check is waived for the
-// install, and its rules run under eslint 10.
-const reactWaiverNote = "the install line waives npm's peer check (--legacy-peer-deps) for eslint-plugin-react 7.37.5, whose peer range stops at eslint ^9.7; its rules run under eslint 10"
-
-// notesOf is the notes of a preset, display only: the tsconfig line where the file turns projectService on, and the
-// react waiver where it imports eslint-plugin-react.
-func notesOf(files []wire.PresetFile) []string {
-	var notes []string
-	for _, f := range files {
-		if strings.Contains(f.Text, "\"projectService\": true") {
-			notes = append(notes, projectServiceNote)
-		}
-		if strings.Contains(f.Text, "from \"eslint-plugin-react\";") {
-			notes = append(notes, reactWaiverNote)
-		}
-	}
-	return notes
-}
 
 // scope is where a config object holds: every alternative of within is a list of globs a file matches all of, and
 // exempt is the globs it is not held in. The zero scope is the preset's: every file the object names.

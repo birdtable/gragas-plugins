@@ -51,7 +51,7 @@ func TestProjectDecisions(t *testing.T) {
 		t.Errorf("missing = %+v, want debug alone", got.Missing)
 	}
 
-	kept, blocks, missed := leaveOut(packages, []decision{
+	kept, blocks, missed := leaveOut(packages, []wire.RuleLeftOut{
 		{Rule: "vars"}, {Rule: "logs", Folders: []string{"apps/web/src/dev"}}, {Rule: "debug"}, {Rule: "size", Folders: []string{"apps"}},
 	})
 	var keys []string
@@ -71,7 +71,7 @@ func TestProjectDecisions(t *testing.T) {
 
 	// One of two entries of a key is left out: the key stays on, and not_done says so.
 	two := []packageEntries{{Folder: "apps/web", Entries: []packageEntry{entry("eqeqeq", "", "strict"), entry("eqeqeq", "", "loose")}}}
-	_, blocks, missed = leaveOut(two, []decision{{Rule: "strict", Folders: []string{"apps/web/src"}}})
+	_, blocks, missed = leaveOut(two, []wire.RuleLeftOut{{Rule: "strict", Folders: []string{"apps/web/src"}}})
 	if len(blocks) != 0 || len(missed) != 1 || missed[0].Rule != "strict" {
 		t.Errorf("two entries, one left out below: %+v %+v", blocks, missed)
 	}
@@ -80,12 +80,12 @@ func TestProjectDecisions(t *testing.T) {
 		{Folder: "", Entries: []packageEntry{entry("eqeqeq", "", "strict")}},
 		{Folder: "apps/web", Entries: []packageEntry{entry("eqeqeq", "", "loose")}},
 	}
-	_, blocks, missed = leaveOut(nested, []decision{{Rule: "strict", Folders: []string{"apps/web"}}})
+	_, blocks, missed = leaveOut(nested, []wire.RuleLeftOut{{Rule: "strict", Folders: []string{"apps/web"}}})
 	if len(blocks) != 0 || len(missed) != 1 || missed[0].Rule != "strict" {
 		t.Errorf("a nested package still needs the key: %+v %+v", blocks, missed)
 	}
 	// A folder's name is not read as a glob.
-	_, blocks, _ = leaveOut(packages, []decision{{Rule: "logs", Folders: []string{"apps/web/app/[id]"}}})
+	_, blocks, _ = leaveOut(packages, []wire.RuleLeftOut{{Rule: "logs", Folders: []string{"apps/web/app/[id]"}}})
 	if !slices.Equal(blocks, []offBlock{{Files: `apps/web/app/\[id\]/**`, Key: "no-console"}}) {
 		t.Errorf("off blocks = %+v", blocks)
 	}

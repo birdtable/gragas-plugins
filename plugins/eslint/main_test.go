@@ -182,3 +182,32 @@ func TestManifestNeedsOffEntries(t *testing.T) {
 		t.Fatalf("the check passes a manifest that needs nothing")
 	}
 }
+
+// asBuild is the build request of one package at the root that holds the entries of this request.
+func asBuild(request []byte) []byte {
+	var env struct {
+		Body struct {
+			Entries     []map[string]any `json:"entries"`
+			Mark        string           `json:"mark"`
+			ToolVersion string           `json:"tool_version"`
+		} `json:"body"`
+	}
+	if err := json.Unmarshal(request, &env); err != nil {
+		panic(err)
+	}
+	for _, e := range env.Body.Entries {
+		e["files"], e["exempt"] = []string{}, []string{}
+		if e["trial"] == nil {
+			e["trial"] = false
+		}
+	}
+	none := []any{}
+	out, err := json.Marshal(map[string]any{"contract": 4, "features": none, "op": "build", "body": map[string]any{
+		"tool_version": env.Body.ToolVersion, "version_from": "manifest", "mark": env.Body.Mark, "inputs": none, "places": map[string]any{},
+		"packages": []any{map[string]any{"folder": "", "tags": none, "entries": env.Body.Entries}},
+		"own":      none, "left_out": none, "level": none, "changed": none, "shown": none}})
+	if err != nil {
+		panic(err)
+	}
+	return out
+}

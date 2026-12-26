@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"path"
 	"reflect"
@@ -22,16 +23,10 @@ const (
 	verdictExtra    = "extra"
 )
 
-type packageEntry struct {
-	wire.PresetEntry
-	Files  []string `json:"files"`
-	Exempt []string `json:"exempt"`
-}
-
-type packageEntries struct {
-	Folder  string         `json:"folder"`
-	Entries []packageEntry `json:"entries"`
-}
+type (
+	packageEntry   = wire.BuildEntry
+	packageEntries = wire.BuildPackage
+)
 
 type compareRequest struct {
 	ToolVersion string
@@ -407,6 +402,56 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 		}
 	}
 	return out
+}
+
+// Compare holds what ESLint printed of the project's config, which is what the plugin's own plan for the config gave,
+// against each package's entries. A print holds effective values and no lines, so an answer names the config file with
+// line 0. With no print the config file is unread.
+func (e Eslint) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
+	out := wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}}
+	if len(req.Own) == 0 {
+		return out, nil
+	}
+	r := compareRequest{ToolVersion: req.ToolVersion, Packages: req.Packages, Own: req.Own[:1], Printed: map[string][]wire.Result{}}
+	for _, f := range req.Own {
+		data := f.Data
+		r.Config = append(r.Config, wire.Config{Path: f.Path, Data: &data})
+		if strings.HasPrefix(path.Base(f.Path), "eslint.config.") && !strings.HasPrefix(path.Base(r.Own[0].Path), "eslint.config.") {
+			r.Own = []wire.File{f}
+		}
+	}
+	var runs []wire.Result
+	for _, result := range req.Results {
+		if result.Kind == wire.KindRun {
+			runs = append(runs, result)
+		}
+	}
+	// the plan prints one probe a step, in the order of probed
+	probes := probed(r.Config)
+	if len(runs) < len(probes) {
+		why := "no print of this config was handed over, and a config that is a program says nothing without one"
+		if len(runs) > 0 {
+			why = fmt.Sprintf("%d prints of this config were handed over and %d are asked for", len(runs), len(probes))
+		}
+		out.Unread = append(out.Unread, wire.Unread{File: r.Own[0].Path, Why: why})
+		return out, nil
+	}
+	for i, probe := range probes {
+		dir := path.Dir(probe)
+		if dir == "." {
+			dir = ""
+		}
+		// ESLint prints the word undefined, and exits 0, for a file no config object names
+		if p := runs[i]; p.Exit != nil && *p.Exit == 0 && p.Stdout != nil && strings.TrimSpace(string(p.Stdout.Raw())) == "undefined" {
+			continue
+		}
+		r.Printed[dir] = append(r.Printed[dir], runs[i])
+	}
+	data, err := json.Marshal(e.compare(r))
+	if err != nil {
+		return out, err
+	}
+	return out, json.Unmarshal(data, &out)
 }
 
 func shownEntry(severity wire.Severity, value, options wire.Value) map[string]any {

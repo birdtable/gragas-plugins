@@ -3,22 +3,12 @@ package main
 import (
 	"slices"
 	"strings"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
 // Leaving out: what a project decided is not to run. ESLint takes a later object with `files` and a rule off, so a rule
 // is left out of any folder; an entry that two rules share stays on while one of them needs it.
-
-type decision struct {
-	Rule    string   `json:"rule"`
-	Folders []string `json:"folders"`
-}
-
-type notDone struct {
-	Rule    string   `json:"rule"`
-	What    string   `json:"what"`
-	Folders []string `json:"folders"`
-	Why     string   `json:"why"`
-}
 
 // offBlock is a config object after the rule book's: in the files of one folder, one rule of the tool is off.
 type offBlock struct {
@@ -54,9 +44,9 @@ type kept struct {
 // leaveOut is the packages without the entries no rule needs any more, the objects that switch a rule off below a
 // package's folder, and what could not be left out. An object switches off a key, whichever entry wrote it, so a key is
 // off in a folder only where no entry of it is needed there.
-func leaveOut(packages []packageEntries, left []decision) ([]packageEntries, []offBlock, []notDone) {
+func leaveOut(packages []packageEntries, left []wire.RuleLeftOut) ([]packageEntries, []offBlock, []wire.NotDone) {
 	whole := func(rule, folder string) bool {
-		return slices.ContainsFunc(left, func(d decision) bool {
+		return slices.ContainsFunc(left, func(d wire.RuleLeftOut) bool {
 			return d.Rule == rule && (len(d.Folders) == 0 || slices.ContainsFunc(d.Folders, func(f string) bool { return under(folder, f) }))
 		})
 	}
@@ -102,9 +92,9 @@ func leaveOut(packages []packageEntries, left []decision) ([]packageEntries, []o
 		}
 		return false
 	}
-	missed := []notDone{}
+	missed := []wire.NotDone{}
 	stays := func(e packageEntry, rule, folder string) {
-		missed = append(missed, notDone{Rule: rule, What: "leave-out-folder", Folders: []string{folder}, Why: e.Key + " stays on there for another rule"})
+		missed = append(missed, wire.NotDone{Rule: rule, What: "leave-out-folder", Folders: []string{folder}, Why: e.Key + " stays on there for another rule"})
 	}
 	var blocks []offBlock
 	for i, k := range all {

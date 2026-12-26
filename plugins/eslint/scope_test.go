@@ -22,7 +22,7 @@ func scoped(t *testing.T, text string) string {
 
 func scopePlan(t *testing.T, config string, round int) string {
 	t.Helper()
-	return string(answer(t, []byte(fmt.Sprintf(`{"body":{"config":%s,"for":"config","have":[],"round":%d,"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"plan"}`, scoped(t, config), round))))
+	return string(answer(t, []byte(fmt.Sprintf(`{"body":{"config":%s,"for":"config","have":[],"round":%d,"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"plan"}`, scoped(t, config), round))))
 }
 
 // TestTheReadProbesTheFoldersTheConfigNames: a JavaScript and a TypeScript file in each folder that files and ignores
@@ -79,7 +79,7 @@ func TestTheReadTellsWhereARuleIsNotOn(t *testing.T) {
 	have := []string{both, both, none, none, none, none, less, both}
 	config := `export default [{ignores: ["dist/**", "src/**"]}, {files: ["tests/**"]}]`
 	out := string(answer(t, []byte(`{"body":{"config":`+scoped(t, config)+`,"have":[`+strings.Join(have, ",")+
-		`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"entries"}`)))
+		`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`)))
 	for _, want := range []string{
 		`{"key":"no-alert","on":true,"severity":"error","options":{"scope.notFor":["src/"]}}`,
 		`{"key":"no-var","on":true,"severity":"error","options":{"scope.notFor":["src/","tests/"]}}`,
@@ -112,7 +112,7 @@ func readOf(t *testing.T, config string, prints ...string) string {
 		have = append(have, `{"cut":false,"exit":0,"files":[],"kind":"run","round":0,"stderr":{"text":""},"stdout":{"text":`+string(b)+`},"step":0}`)
 	}
 	return string(answer(t, []byte(`{"body":{"config":`+scoped(t, config)+`,"have":[`+strings.Join(have, ",")+
-		`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"entries"}`)))
+		`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`)))
 }
 
 // TestTheReadRefusesFewerPrintsThanItAskedFor: without every print, a folder's rules would pass for the root's.
@@ -211,15 +211,11 @@ func TestTheReadKeepsAnOptionThatIsNoObject(t *testing.T) {
 // TestTheReadNamesWhatAProjectWritesUnderThePresetsPatterns: the preset's own objects raise no entry, and a rule a
 // project switches off or weakens under the same pattern is named.
 func TestTheReadNamesWhatAProjectWritesUnderThePresetsPatterns(t *testing.T) {
-	p, err := New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	preset, err := p.Preset(wire.PresetRequest{ToolVersion: "10.16.0", Entries: []wire.PresetEntry{
+	preset, err := buildFrom(t, []wire.PresetEntry{
 		{Key: "no-var", Rules: []string{"r"}, Target: "source", Severity: wire.SeverityError},
 		{Key: "storybook/await-interactions", Rules: []string{"r"}, Target: "source", Severity: wire.SeverityWarning},
 		{Key: "storybook/no-uninstalled-addons", Rules: []string{"r"}, Target: "source", Severity: wire.SeverityError},
-	}})
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
