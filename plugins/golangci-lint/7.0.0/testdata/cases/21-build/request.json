@@ -1,0 +1,76 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "2.15.0",
+    "version_from": "installed",
+    "inputs": [
+      {
+        "path": "settings.yml",
+        "data": {
+          "text": "{\"linters\":{\"settings\":{\"depguard\":{\"rules\":{\"main\":{\"deny\":[{\"pkg\":\"os/exec\",\"desc\":\"no\"}]}}}}}}"
+        }
+      }
+    ],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "depguard",
+            "target": "source",
+            "severity": "error",
+            "options": {
+              "rules": {
+                "main": {
+                  "deny": [
+                    {
+                      "desc": "no",
+                      "pkg": "os/exec"
+                    }
+                  ]
+                }
+              }
+            },
+            "trial": false,
+            "rules": [
+              "go.deps.1"
+            ],
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "errcheck",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "go.err.1"
+            ],
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "gocritic",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "go.err.2"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [],
+    "left_out": [],
+    "level": [],
+    "changed": [],
+    "shown": []
+  }
+}

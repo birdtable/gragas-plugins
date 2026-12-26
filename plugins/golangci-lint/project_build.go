@@ -1,0 +1,719 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/birdtable/gragas-plugin-sdk/declarative"
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+// golangci-lint takes one file for the whole repository: a linter is on or off everywhere and holds one block of
+// settings. What differs from folder to folder is written as exclusion and severity rows by path, and what cannot be
+// written so is answered in not_done, never dropped.
+
+// shownFile is the second file: what is at report and what waits for a person. No run loads it.
+const shownFile = "shown.yml"
+
+// builtPathMode counts the built file's paths from the repository's root, wherever below it the file stands and the
+// linter starts. A fixture run's folder is no repository, so its copy of the file counts from the working folder, which
+// is that run's root.
+const builtPathMode = "gitroot"
+
+// use is one entry of one package, with the rules of it that are in the built file.
+type use struct {
+	// at is the entry's pointer in the request.
+	at     string
+	folder string
+	entry  wire.BuildEntry
+	live   []string
+}
+
+// everywhere is whether the folders of d cover the whole of folder.
+func everywhere(folders []string, folder string) bool {
+	return len(folders) == 0 || slices.ContainsFunc(folders, func(f string) bool { return under(folder, f) })
+}
+
+// off is whether the project decided that rule is not in the built file anywhere in folder.
+func off(r wire.BuildRequest, rule, folder string) bool {
+	covers := func(of string, folders []string) bool { return of == rule && everywhere(folders, folder) }
+	return slices.ContainsFunc(r.LeftOut, func(d wire.RuleLeftOut) bool { return covers(d.Rule, d.Folders) }) ||
+		slices.ContainsFunc(r.Level, func(d wire.RuleLevel) bool { return d.Level == wire.SetReport && covers(d.Rule, d.Folders) })
+}
+
+// partly are the folders below folder in which the project decided rule is not in the built file.
+func partly(r wire.BuildRequest, rule, folder string) []string {
+	var out []string
+	add := func(of string, folders []string) {
+		if of != rule || everywhere(folders, folder) {
+			return
+		}
+		for _, f := range folders {
+			if under(f, folder) {
+				out = append(out, f)
+			}
+		}
+	}
+	for _, d := range r.LeftOut {
+		add(d.Rule, d.Folders)
+	}
+	for _, d := range r.Level {
+		if d.Level == "report" {
+			add(d.Rule, d.Folders)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// Build is the call build.
+func (p *plug) Build(r wire.BuildRequest) (wire.BuildResponse, error) {
+	resp := wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}}
+	uses := map[string][]use{}
+	var gone []use
+	for i, pkg := range r.Packages {
+		for j, e := range pkg.Entries {
+			u := use{at: fmt.Sprintf("/packages/%d/entries/%d", i, j), folder: pkg.Folder, entry: e}
+			var options map[string]any
+			if len(e.Options) > 0 && decodeObject(e.Options, &options) != nil {
+				return wire.BuildResponse{}, plugin.Refusedf(u.at+"/options", "the options of %s are not an object, which this plugin writes", e.Key)
+			}
+			for _, rule := range e.Rules {
+				if !off(r, rule, pkg.Folder) {
+					u.live = append(u.live, rule)
+				}
+			}
+			switch {
+			case len(u.live) == 0:
+				gone = append(gone, u)
+				continue
+			case len(u.live) < len(e.Rules):
+				for _, rule := range e.Rules {
+					if !slices.Contains(u.live, rule) {
+						resp.NotDone = append(resp.NotDone, wire.NotDone{
+							Rule: rule, What: "leave-out", Folders: []string{pkg.Folder},
+							Why: fmt.Sprintf("%s stays on for %s, and golangci-lint cannot leave out one rule of it", e.Key, strings.Join(u.live, ", ")),
+						})
+					}
+				}
+			}
+			uses[e.Key] = append(uses[e.Key], u)
+		}
+	}
+	// A use whose every rule is out has no row to itself where another of the same folder holds the linter on.
+	for _, u := range gone {
+		if i := slices.IndexFunc(uses[u.entry.Key], func(o use) bool { return o.folder == u.folder }); i >= 0 {
+			why := fmt.Sprintf("%s stays on for %s, and golangci-lint cannot leave out one rule of it", u.entry.Key, strings.Join(uses[u.entry.Key][i].live, ", "))
+			resp.NotDone = append(resp.NotDone, forEach(u.entry.Rules, wire.NotDone{What: "leave-out", Folders: []string{u.folder}, Why: why})...)
+		}
+	}
+	var entries []wire.PresetEntry
+	var exclusions, severities []map[string]any
+	var from []string
+	for _, key := range slices.Sorted(maps.Keys(uses)) {
+		entry, more := joinUses(r, key, uses[key])
+		resp.NotDone = append(resp.NotDone, more...)
+		entries = append(entries, entry)
+		from = append(from, uses[key][0].at)
+		resp.NotDone = append(resp.NotDone, otherFiles(key, uses[key])...)
+		rows, more := excludedPaths(r, key, uses[key])
+		resp.NotDone = append(resp.NotDone, more...)
+		exclusions = append(exclusions, rows...)
+		warn, more := warnedPaths(r, key, uses[key], entry.Severity)
+		resp.NotDone = append(resp.NotDone, more...)
+		severities = append(severities, warn...)
+	}
+	resp.NotDone = append(resp.NotDone, unheld(r)...)
+	written, err := p.preset(presetRequest{ToolVersion: r.ToolVersion, Inputs: r.Inputs, Entries: entries})
+	if err != nil {
+		return wire.BuildResponse{}, asked(err, from)
+	}
+	resp.NotDone = append(resp.NotDone, written.NotDone...)
+	text := []byte(written.Files[0].Text)
+	// A standard linter runs without being enabled, so one the project left out everywhere is disabled by name.
+	var disabled []string
+	for _, u := range gone {
+		key := u.entry.Key
+		if _, on := uses[key]; !on && slices.Contains(standardLinters(), key) {
+			disabled = append(disabled, key)
+		}
+	}
+	text, err = scoped(text, exclusions, severities, disabled)
+	if err != nil {
+		return wire.BuildResponse{}, plugin.Refusedf("/packages", "%v", err)
+	}
+	if text, err = withOwn(text, r.Own); err != nil {
+		return wire.BuildResponse{}, err
+	}
+	if text, err = rootPaths(text, builtPathMode); err != nil {
+		return wire.BuildResponse{}, err
+	}
+	resp.Files = append(resp.Files, wire.BuiltFile{Path: mergeFile, Text: string(text), Role: wire.RoleBuilt})
+	if shown, ok := shownText(r); ok {
+		resp.Files = append(resp.Files, wire.BuiltFile{Path: shownFile, Text: shown, Role: wire.RoleShown})
+	}
+	return resp, nil
+}
+
+// asked is an error of preset with its pointer into the entries preset was given turned into the pointer of the
+// request: entry n is the join of a linter's uses, and the first of them stands for it.
+func asked(err error, from []string) error {
+	var we *wire.Error
+	if !errors.As(err, &we) {
+		return err
+	}
+	rest, ok := strings.CutPrefix(we.Path, "/entries/")
+	if !ok {
+		return err
+	}
+	n, below, deeper := strings.Cut(rest, "/")
+	i, bad := strconv.Atoi(n)
+	if bad != nil || i < 0 || i >= len(from) {
+		return err
+	}
+	out := *we
+	out.Path = from[i]
+	if deeper {
+		out.Path += "/" + below
+	}
+	return &out
+}
+
+// joinUses is the one entry of a linter. It is at error where any use is, and its options are those of every use: two
+// that do not join keep the stricter value where the direction is known and the first where it is not, and not_done
+// names both rules either way.
+func joinUses(r wire.BuildRequest, key string, uses []use) (wire.PresetEntry, []wire.NotDone) {
+	out := uses[0].entry.PresetEntry
+	out.Rules, out.Options = nil, nil
+	var missed []wire.NotDone
+	options := map[string]any{}
+	from := map[string]use{}
+	owns := make([]map[string]any, len(uses))
+	for i, u := range uses {
+		if u.entry.Severity == "error" {
+			out.Severity = "error"
+		}
+		out.Trial = out.Trial && u.entry.Trial
+		out.Rules = append(out.Rules, u.live...)
+		var own map[string]any
+		if len(u.entry.Options) > 0 && decodeObject(u.entry.Options, &own) != nil {
+			missed = append(missed, forEach(u.live, wire.NotDone{What: "change", Folders: []string{u.folder}, Why: "the options of " + key + " are not an object"})...)
+			continue
+		}
+		for _, d := range r.Changed {
+			if d.Key != key || !slices.Contains(u.live, d.Rule) {
+				continue
+			}
+			var value map[string]any
+			switch {
+			case !everywhere(d.Folders, u.folder):
+				missed = append(missed, wire.NotDone{Rule: d.Rule, What: "change-folder", Folders: d.Folders, Why: "golangci-lint holds one value of " + key + " for every file"})
+			case decodeObject(d.Value, &value) != nil:
+				missed = append(missed, wire.NotDone{Rule: d.Rule, What: "change", Folders: d.Folders, Why: "a value of " + key + " is an object of its settings"})
+			default:
+				if own == nil {
+					own = map[string]any{}
+				}
+				maps.Copy(own, value)
+				missed = append(missed, reached(r, key, u, d)...)
+			}
+		}
+		owns[i] = own
+		for _, name := range slices.Sorted(maps.Keys(own)) {
+			have, held := options[name]
+			if !held {
+				options[name], from[name] = own[name], u
+				continue
+			}
+			if reflect.DeepEqual(have, own[name]) {
+				continue
+			}
+			first := from[name]
+			why := fmt.Sprintf("golangci-lint holds one %s.%s for every file, and %s and %s want different ones", key, name, strings.Join(first.live, ", "), strings.Join(u.live, ", "))
+			for _, one := range []use{first, u} {
+				missed = append(missed, forEach(one.live, wire.NotDone{What: "change-folder", Folders: []string{one.folder}, Why: why})...)
+			}
+			if side, known := stricter(key+"."+name, own[name], have); known && side < 0 {
+				options[name], from[name] = own[name], u
+			}
+		}
+	}
+	// A setting one use has and another does not holds for the files of both.
+	for _, name := range slices.Sorted(maps.Keys(options)) {
+		for i, u := range uses {
+			if _, has := owns[i][name]; !has {
+				why := fmt.Sprintf("golangci-lint holds one %s.%s for every file, so the one %s set holds for this rule too", key, name, strings.Join(from[name].live, ", "))
+				missed = append(missed, forEach(u.live, wire.NotDone{What: "change-folder", Folders: []string{u.folder}, Why: why})...)
+			}
+		}
+	}
+	for _, u := range uses {
+		if u.entry.Trial && !out.Trial && out.Severity == "error" {
+			missed = append(missed, forEach(u.live, wire.NotDone{What: "level-warn", Folders: []string{u.folder}, Why: key + " is an error for another rule, so this trial fails too"})...)
+		}
+	}
+	slices.Sort(out.Rules)
+	out.Rules = slices.Compact(out.Rules)
+	if len(options) > 0 {
+		out.Options, _ = json.Marshal(options)
+	}
+	return out, missed
+}
+
+// reached names the other rules of a use a change is taken for: the linter has one value for all of them.
+func reached(r wire.BuildRequest, key string, u use, d wire.RuleChange) []wire.NotDone {
+	others := slices.DeleteFunc(slices.Clone(u.live), func(rule string) bool {
+		return slices.ContainsFunc(r.Changed, func(o wire.RuleChange) bool {
+			return o.Rule == rule && o.Key == key && string(o.Value) == string(d.Value)
+		})
+	})
+	return forEach(others, wire.NotDone{What: "change", Folders: []string{u.folder}, Why: "golangci-lint holds one value of " + key + ", so the change for " + d.Rule + " holds for this rule too"})
+}
+
+// unheld names the changes for a rule that no entry of their key holds.
+func unheld(r wire.BuildRequest) []wire.NotDone {
+	var missed []wire.NotDone
+	for _, d := range r.Changed {
+		if !slices.ContainsFunc(r.Packages, func(pkg wire.BuildPackage) bool {
+			return slices.ContainsFunc(pkg.Entries, func(e wire.BuildEntry) bool {
+				return e.Key == d.Key && e.Target == d.Target && slices.Contains(e.Rules, d.Rule)
+			})
+		}) {
+			missed = append(missed, wire.NotDone{Rule: d.Rule, What: "change-folder", Folders: append([]string{}, d.Folders...), Why: "no entry of " + d.Key + " holds the rule"})
+		}
+	}
+	return missed
+}
+
+func everyGoFile(glob string) bool { return glob == "**" || glob == "**/*" || glob == "**/*.go" }
+
+// otherFiles names the uses of one folder that have their own files: golangci-lint holds the linter once, so each
+// also reports on the files of the others.
+func otherFiles(key string, uses []use) []wire.NotDone {
+	var missed []wire.NotDone
+	for i, u := range uses {
+		if len(u.entry.Files) == 0 || slices.ContainsFunc(u.entry.Files, everyGoFile) {
+			continue
+		}
+		for j, o := range uses {
+			if i != j && o.folder == u.folder && (len(o.entry.Files) == 0 || slices.ContainsFunc(o.entry.Files, func(g string) bool { return !slices.Contains(u.entry.Files, g) })) {
+				why := fmt.Sprintf("golangci-lint holds %s once, so it also reports this rule on the files of %s", key, strings.Join(o.live, ", "))
+				missed = append(missed, forEach(u.live, wire.NotDone{What: "files", Folders: []string{u.folder}, Why: why})...)
+				break
+			}
+		}
+	}
+	return missed
+}
+
+// forEach is one line of not_done for every rule, each under its own.
+func forEach(rules []string, n wire.NotDone) []wire.NotDone {
+	out := make([]wire.NotDone, len(rules))
+	for i, rule := range rules {
+		n.Rule = rule
+		out[i] = n
+	}
+	return out
+}
+
+// unbound is, for the packages below one that has the linter and that lack it themselves, the paths to leave it out
+// on: a file belongs to its deepest package. Where a row would take a folder below that has it, the rules are named.
+func unbound(r wire.BuildRequest, key string, uses []use) ([]string, []wire.NotDone) {
+	var silent []string
+	var missed []wire.NotDone
+	nested := plugin.Nested(r.Packages)
+	var bindsBelow func(folder string) bool
+	bindsBelow = func(folder string) bool {
+		return slices.ContainsFunc(nested[folder], func(n string) bool {
+			return slices.ContainsFunc(uses, func(u use) bool { return u.folder == n }) || bindsBelow(n)
+		})
+	}
+	for _, pkg := range r.Packages {
+		var above []string
+		at := false
+		for _, u := range uses {
+			switch {
+			case u.folder == pkg.Folder:
+				at = true
+			case under(pkg.Folder, u.folder):
+				above = append(above, u.live...)
+			}
+		}
+		switch {
+		case at || len(above) == 0:
+		case bindsBelow(pkg.Folder):
+			missed = append(missed, forEach(above, wire.NotDone{What: "leave-out", Folders: []string{pkg.Folder}, Why: key + " is not bound here, and a row for this folder would take the folders below that bind it"})...)
+		default:
+			silent = append(silent, folderRegexp(pkg.Folder))
+		}
+	}
+	return silent, missed
+}
+
+// excludedPaths are the exclusion rows of a linter: the paths none of its uses holds it on, those a use exempts, and
+// those where the project left out every rule of a use.
+func excludedPaths(r wire.BuildRequest, key string, uses []use) ([]map[string]any, []wire.NotDone) {
+	var rows []map[string]any
+	var missed []wire.NotDone
+	var held []string
+	all := false
+	for _, u := range uses {
+		if len(u.entry.Files) == 0 {
+			held = append(held, folderRegexp(u.folder))
+			all = all || u.folder == ""
+			continue
+		}
+		for _, g := range u.entry.Files {
+			re, ok := within(g, u.folder)
+			if !ok {
+				// The linter then runs on the whole folder, which is said and not left silent.
+				re = folderRegexp(u.folder)
+				missed = append(missed, forEach(u.live, wire.NotDone{What: "files", Folders: []string{u.folder}, Why: "the glob " + g + " cannot be held to the package's folder"})...)
+			}
+			held = append(held, re)
+			all = all || (u.folder == "" && everyGoFile(g))
+		}
+	}
+	if !all {
+		rows = append(rows, map[string]any{"path-except": anyOf(held), "linters": []string{key}})
+	}
+	silent, unsaid := unbound(r, key, uses)
+	if len(silent) > 0 {
+		rows = append(rows, map[string]any{"path": anyOf(silent), "linters": []string{key}})
+	}
+	missed = append(missed, unsaid...)
+	var out []string
+	for i, u := range uses {
+		// shared is whether another use holds the linter somewhere in folder, so a row for it would take that one's too.
+		shared := func(folder string) bool {
+			for j, other := range uses {
+				if i != j && overlaps(folder, other.folder) {
+					return true
+				}
+			}
+			return false
+		}
+		for _, g := range u.entry.Exempt {
+			re, ok := within(g, u.folder)
+			if !ok || shared(u.folder) {
+				missed = append(missed, forEach(u.live, wire.NotDone{What: "exempt", Folders: []string{u.folder}, Why: "golangci-lint cannot exempt " + g + " from " + key + " without exempting it from another rule's files"})...)
+				continue
+			}
+			out = append(out, re)
+		}
+		// A folder is excluded where every rule of the use is out of the built file there.
+		var common []string
+		for n, rule := range u.live {
+			folders := partly(r, rule, u.folder)
+			if n == 0 {
+				common = folders
+				continue
+			}
+			common = slices.DeleteFunc(common, func(f string) bool { return !slices.Contains(folders, f) })
+		}
+		for _, rule := range u.live {
+			for _, f := range partly(r, rule, u.folder) {
+				if !slices.Contains(common, f) || shared(f) {
+					missed = append(missed, wire.NotDone{Rule: rule, What: "leave-out-folder", Folders: []string{f}, Why: key + " stays on there for another rule"})
+				}
+			}
+		}
+		for _, f := range common {
+			if !shared(f) {
+				out = append(out, folderRegexp(f))
+			}
+		}
+	}
+	if len(out) > 0 {
+		rows = append(rows, map[string]any{"path": anyOf(out), "linters": []string{key}})
+	}
+	return rows, missed
+}
+
+// warnedPaths are the severity rows of a linter whose uses differ: the paths where it is a warning while elsewhere it
+// is an error.
+func warnedPaths(r wire.BuildRequest, key string, uses []use, strictest wire.Severity) ([]map[string]any, []wire.NotDone) {
+	var folders, above []string // where it is a warning, and the packages below those where it stays an error
+	var missed []wire.NotDone
+	// warnedToo is whether the project set every rule of the use to warn in folder.
+	warnedToo := func(u use, folder string) bool {
+		return !slices.ContainsFunc(u.live, func(rule string) bool {
+			return !slices.ContainsFunc(r.Level, func(d wire.RuleLevel) bool {
+				return d.Rule == rule && d.Level == wire.SetWarn && everywhere(d.Folders, folder)
+			})
+		})
+	}
+	row := func(own int, rules []string, folder string) {
+		clash := false
+		// what holds in folder is what its deepest package at or above it binds, and what is bound below it
+		holds := ""
+		for _, u := range uses {
+			if under(folder, u.folder) && len(u.folder) > len(holds) {
+				holds = u.folder
+			}
+		}
+		var below []string
+		for i, u := range uses {
+			if i == own || u.entry.Severity != "error" {
+				continue
+			}
+			switch {
+			case u.folder == holds:
+				clash = clash || !warnedToo(u, folder)
+			case under(u.folder, folder) && !warnedToo(u, u.folder):
+				below = append(below, u.folder)
+			}
+		}
+		if clash {
+			missed = append(missed, forEach(rules, wire.NotDone{What: "level-warn", Folders: []string{folder}, Why: key + " is an error for another rule on the same files"})...)
+			return
+		}
+		folders = append(folders, folder)
+		above = append(above, below...)
+	}
+	for i, u := range uses {
+		if strictest == "error" && u.entry.Severity == "warning" {
+			row(i, u.live, u.folder)
+		}
+		for _, d := range r.Level {
+			if d.Level != "warn" || !slices.Contains(u.live, d.Rule) {
+				continue
+			}
+			if len(u.live) > 1 {
+				missed = append(missed, wire.NotDone{Rule: d.Rule, What: "level-warn", Folders: d.Folders, Why: key + " holds other rules at their own level"})
+				continue
+			}
+			if everywhere(d.Folders, u.folder) {
+				row(i, []string{d.Rule}, u.folder)
+				continue
+			}
+			for _, f := range d.Folders {
+				if under(f, u.folder) {
+					row(i, []string{d.Rule}, f)
+				}
+			}
+		}
+	}
+	return severityRows(key, folders, above), missed
+}
+
+// severityRows are a linter's rows for the folders where it is a warning and those below where it stays an error. The
+// first row that matches wins, so where there are both, a deeper folder's row stands before a higher one's.
+func severityRows(key string, warnings, errors []string) []map[string]any {
+	type at struct{ folder, severity string }
+	var list []at
+	for _, f := range warnings {
+		list = append(list, at{f, "warning"})
+	}
+	for _, f := range errors {
+		if !slices.Contains(warnings, f) {
+			list = append(list, at{f, "error"})
+		}
+	}
+	if len(errors) > 0 {
+		slices.SortStableFunc(list, func(a, b at) int { return len(b.folder) - len(a.folder) })
+		list = slices.Compact(list)
+	}
+	var rows []map[string]any
+	for i := 0; i < len(list); {
+		var paths []string
+		severity := list[i].severity
+		for ; i < len(list) && list[i].severity == severity; i++ {
+			paths = append(paths, folderRegexp(list[i].folder))
+		}
+		rows = append(rows, map[string]any{"linters": []string{key}, "path": anyOf(paths), "severity": severity})
+	}
+	return rows
+}
+
+// rootPaths sets the path mode of the built file or of a fixture run's copy of it, last: the project's lines are checked
+// against the file as preset writes it.
+func rootPaths(text []byte, mode string) ([]byte, error) {
+	root, err := document(text)
+	if err != nil {
+		return nil, err
+	}
+	put(mappingAt(root, "run"), "relative-path-mode", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: mode})
+	var b bytes.Buffer
+	writeJSON(&b, root)
+	// People read the built file, so it is indented.
+	var out bytes.Buffer
+	if err := json.Indent(&out, b.Bytes(), "", "  "); err != nil {
+		return nil, err
+	}
+	out.WriteByte('\n')
+	return out.Bytes(), nil
+}
+
+// scoped is the file with the rows added: exclusions after those settings.yml holds, severity rows first, since the
+// first row that matches a finding wins.
+func scoped(text []byte, exclusions, severities []map[string]any, disabled []string) ([]byte, error) {
+	if len(exclusions) == 0 && len(severities) == 0 && len(disabled) == 0 {
+		return text, nil
+	}
+	root, err := document(text)
+	if err != nil {
+		return nil, err
+	}
+	rows := func(values any) ([]*yaml.Node, error) {
+		b, err := json.Marshal(values)
+		if err != nil {
+			return nil, err
+		}
+		m, err := document([]byte(`{"rows":` + string(b) + `}`))
+		if err != nil {
+			return nil, err
+		}
+		return child(m, "rows").Content, nil
+	}
+	list := func(m *yaml.Node, key string) *yaml.Node {
+		if v := child(m, key); v != nil && v.Kind == yaml.SequenceNode {
+			return v
+		}
+		v := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+		put(m, key, v)
+		return v
+	}
+	linters := mappingAt(root, "linters")
+	if len(exclusions) > 0 {
+		add, err := rows(exclusions)
+		if err != nil {
+			return nil, err
+		}
+		at := list(mappingAt(linters, "exclusions"), "rules")
+		at.Content = append(at.Content, add...)
+	}
+	if len(severities) > 0 {
+		add, err := rows(severities)
+		if err != nil {
+			return nil, err
+		}
+		severity := mappingAt(root, "severity")
+		if child(severity, "default") == nil {
+			put(severity, "default", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: defaultSeverity})
+		}
+		at := list(severity, "rules")
+		at.Content = append(add, at.Content...)
+	}
+	if len(disabled) > 0 {
+		add, err := rows(disabled)
+		if err != nil {
+			return nil, err
+		}
+		at := list(linters, "disable")
+		at.Content = append(at.Content, add...)
+	}
+	var b bytes.Buffer
+	writeJSON(&b, root)
+	b.WriteByte('\n')
+	return b.Bytes(), nil
+}
+
+// withOwn is the file with the project's own lines, which win over the rulebook's: what they weaken, compare answers.
+// What would make the file load code, write, or read paths from elsewhere is still refused.
+func withOwn(base []byte, own []wire.File) ([]byte, error) {
+	for i, f := range own {
+		at := fmt.Sprintf("/own/%d", i)
+		if len(own) > 1 {
+			return nil, plugin.Refusedf("/own/1", "the project's own lines are one file")
+		}
+		if bytes.ContainsAny(f.Data.Raw(), lineBreaks) {
+			return nil, plugin.Refusedf(at, "the file holds %s", lineBreakWhy)
+		}
+		over, err := yamlJSON(f.Data.Raw())
+		if err != nil {
+			return nil, plugin.Refusedf(at, "%v", err)
+		}
+		out, err := declarative.Merge(base, over, nil)
+		if err != nil {
+			return nil, plugin.Refusedf(at, "%v", err)
+		}
+		// An escaped one is in the JSON as written, and reading it as YAML below would fold it away.
+		if breaksLine(out) {
+			return nil, plugin.Refusedf(at, "the file holds %s", lineBreakWhy)
+		}
+		preset, err := document(base)
+		if err != nil {
+			return nil, plugin.Refusedf(at, "%v", err)
+		}
+		theirs, err := document(over)
+		if err != nil {
+			return nil, plugin.Refusedf(at, "%v", err)
+		}
+		merged, err := document(out)
+		if err != nil {
+			return nil, plugin.Refusedf(at, "%v", err)
+		}
+		if _, _, err := settingsBlocks(theirs); err != nil {
+			return nil, plugin.Refusedf(at, "%v", err)
+		}
+		if movesPaths(theirs, "") {
+			return nil, plugin.Refusedf(at, "%s is the plugin's to set: the project's file cannot say otherwise", pathModeKey)
+		}
+		if why := writes(theirs); len(why) > 0 {
+			return nil, plugin.Refusedf(at, "%s", strings.Join(why, "; "))
+		}
+		walk(preset, theirs, merged, nil)
+		// golangci-lint takes no linter that is in both lists, and the project's word is the one that stays.
+		drop(merged, theirs, "enable", "disable")
+		drop(merged, theirs, "disable", "enable")
+		folded, err := fold(merged)
+		if err != nil {
+			return nil, plugin.Refusedf(at, "%v", err)
+		}
+		if why := customLinters(folded); why != "" {
+			return nil, plugin.Refusedf(at, "%s", why)
+		}
+		if why := runOnly(merged, folded); why != "" {
+			return nil, plugin.Refusedf(at, "%s", why)
+		}
+		var b bytes.Buffer
+		writeJSON(&b, merged)
+		b.WriteByte('\n')
+		if breaksLine(b.Bytes()) {
+			return nil, plugin.Refusedf(at, "the file holds %s", lineBreakWhy)
+		}
+		base = b.Bytes()
+	}
+	return base, nil
+}
+
+// drop takes out of merged's linters.<from> each linter that theirs names in linters.<named>.
+func drop(merged, theirs *yaml.Node, named, from string) {
+	list := func(root *yaml.Node, key string) *yaml.Node {
+		if linters := child(root, "linters"); linters != nil {
+			return child(linters, key)
+		}
+		return nil
+	}
+	said, at := list(theirs, named), list(merged, from)
+	if said == nil || at == nil {
+		return
+	}
+	at.Content = slices.DeleteFunc(at.Content, func(n *yaml.Node) bool {
+		return slices.ContainsFunc(said.Content, func(t *yaml.Node) bool { return linterName(t.Value) == linterName(n.Value) })
+	})
+}
+
+// shownText is the second file: the decisions that are not in the built one, as data. False is none.
+func shownText(r wire.BuildRequest) (string, bool) {
+	report := slices.DeleteFunc(slices.Clone(r.Level), func(d wire.RuleLevel) bool { return d.Level != wire.SetReport })
+	if len(report) == 0 && len(r.Shown) == 0 {
+		return "", false
+	}
+	b, err := json.Marshal(map[string]any{"report": report, "waiting": r.Shown})
+	if err != nil {
+		return "", false
+	}
+	return string(b) + "\n", true
+}

@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
@@ -87,6 +89,10 @@ func judgeRunConfigs(g wire.Gathered) error {
 			if root, err := document(data); err != nil {
 				why = err.Error()
 			} else {
+				// The built file counts its paths from the repository's root, which is the run's root.
+				if mode := builtPaths(root); mode != nil {
+					mode.Value = pathMode
+				}
 				why = runOnly(root, f)
 			}
 		}
@@ -102,8 +108,44 @@ func judgeRunConfigs(g wire.Gathered) error {
 	return nil
 }
 
+// builtPaths is the path mode of a config that has the built file's, or nil.
+func builtPaths(root *yaml.Node) *yaml.Node {
+	if n := valueAt(root, []string{"run", "relative-path-mode"}); n != nil && n.Tag == "!!str" && n.Value == builtPathMode {
+		return n
+	}
+	return nil
+}
+
+// fixtureConfig is the copy of the built file a fixture run is given.
+const fixtureConfig = "golangci.fixture.json"
+
+// countFromHere gives each run that loads a config with the built file's path mode a copy of it with the run's own.
+func countFromHere(steps []wire.Step, g wire.Gathered) error {
+	for _, c := range g.Config {
+		data, ok := configData(g, c)
+		if !ok {
+			continue
+		}
+		if root, err := document(data); err != nil || builtPaths(root) == nil {
+			continue
+		}
+		text, err := rootPaths(data, pathMode)
+		if err != nil {
+			return err
+		}
+		for _, s := range steps {
+			if i := slices.Index(s.Run.Argv, "{scratch}/"+c.Path); i >= 0 {
+				s.Run.Argv[i] = "{scratch}/" + fixtureConfig
+				s.Run.Place = append(s.Run.Place, wire.File{Path: fixtureConfig, Data: wire.Bytes{Data: text}})
+			}
+		}
+	}
+	return nil
+}
+
 // planRun plans a run over named files: a step a folder, sixteen a round, each the declarative plan of that folder's
-// files. A file that is not .go plans nothing, and the findings say the tool did not run.
+// files. A file that is not .go plans nothing, and the findings say the tool did not run. A config with the built file's
+// path mode is run as a copy of it that counts from the working folder.
 func (p *plug) planRun(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err := judgeRunConfigs(req.Gathered); err != nil {
 		return wire.PlanResponse{}, err
@@ -139,6 +181,9 @@ func (p *plug) planRun(req wire.PlanRequest) (wire.PlanResponse, error) {
 		// No config: the declarative plan has no step, for this folder and every other.
 		if len(r.Steps) == 0 {
 			return none, nil
+		}
+		if err := countFromHere(r.Steps, req.Gathered); err != nil {
+			return wire.PlanResponse{}, err
 		}
 		out.Steps = append(out.Steps, r.Steps...)
 	}

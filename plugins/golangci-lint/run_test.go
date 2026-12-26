@@ -181,3 +181,32 @@ func TestARunReportsEveryFinding(t *testing.T) {
 		t.Errorf("%d findings, want 65", len(r.Findings))
 	}
 }
+
+// TestAFixtureRunsCopyCountsFromTheRunsFolder holds the copy of the built file a fixture run is given to one line.
+func TestAFixtureRunsCopyCountsFromTheRunsFolder(t *testing.T) {
+	built, err := rootPaths([]byte(`{"version":"2"}`), builtPathMode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const at = ".gragas/presets/golangci-lint/.golangci.yml"
+	req := runRequest([]string{"pairs/a/bad.go"}, 0)
+	req.Config = []wire.Config{cfg(at, string(built))}
+	r, err := newTest(t).Plan(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := r.Steps[len(r.Steps)-1].Run
+	if !slices.Contains(run.Argv, "{scratch}/"+fixtureConfig) || slices.Contains(run.Argv, "{scratch}/"+at) || len(run.Place) != 1 || run.Place[0].Path != fixtureConfig {
+		t.Fatalf("the run does not load the copy: %v, placed %v", run.Argv, run.Place)
+	}
+	was, is := strings.Split(string(built), "\n"), strings.Split(string(run.Place[0].Data.Data), "\n")
+	var differ []string
+	for i := range min(len(was), len(is)) {
+		if was[i] != is[i] {
+			differ = append(differ, strings.TrimSpace(was[i])+" -> "+strings.TrimSpace(is[i]))
+		}
+	}
+	if want := []string{`"relative-path-mode": "gitroot" -> "relative-path-mode": "wd"`}; len(was) != len(is) || !slices.Equal(differ, want) {
+		t.Errorf("the copy differs by %q", differ)
+	}
+}

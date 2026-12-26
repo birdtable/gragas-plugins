@@ -428,10 +428,13 @@ func check(t *testing.T, p project, bundleDir string) result {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out, code := try(dir, env, bin, "plugin", "add", abs); code != 6 {
+	// The project pins the book in its folder book, and gragas takes a plugin
+	// there alone: the project reads the plugins that folder holds.
+	rulebook := filepath.Join(dir, "book")
+	if out, code := try(rulebook, env, bin, "plugin", "add", abs); code != 6 {
 		t.Fatalf("plugin add without --apply ended %d, want 6\n%s", code, out)
 	}
-	run(t, dir, env, bin, "plugin", "add", abs, "--apply")
+	run(t, rulebook, env, bin, "plugin", "add", abs, "--apply")
 	id := p.plugin + "@" + version
 	shown, _ := try(dir, env, bin, "plugin", "approve", id)
 	line := regexp.MustCompile(`gragas plugin approve ` + regexp.QuoteMeta(id) + ` --digest (sha256:[0-9a-f]{64}) --apply`).

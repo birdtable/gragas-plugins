@@ -66,137 +66,57 @@ func TestAProjectMayExtendAnotherListAfterTheRulebooksEntries(t *testing.T) {
 	}
 }
 
-// What would take an entry of the rulebook out, or contradict one, is refused by the entry's name.
-func TestAProjectThatTakesAnEntryOfTheRulebookOutIsRefused(t *testing.T) {
-	for name, c := range map[string]struct{ project, names string }{
-		"a linter disabled":               {`{"linters":{"disable":["errcheck"]}}`, "errcheck"},
-		"a linter disabled, another case": {`{"Linters":{"Disable":["ErrCheck"]}}`, "errcheck"},
-		"a linter disabled, a dotted key": {`{"linters.disable":["errcheck"]}`, "errcheck"},
-		"another case of a list":          {`{"linters":{"Enable":["gocritic"]}}`, "enable"},
-		"a deny row with another message": {`{"linters":{"settings":{"depguard":{"rules":{"main":{"deny":[{"pkg":"io/ioutil","desc":"fine"}]}}}}}}`, "io/ioutil"},
-		"an allow beside the deny":        {`{"linters":{"settings":{"depguard":{"rules":{"main":{"allow":["io/ioutil"]}}}}}}`, "main.allow"},
-		"the files of a rule":             {`{"linters":{"settings":{"depguard":{"rules":{"main":{"files":["!$all"]}}}}}}`, "main.files"},
-		"a forbid row with another msg":   {`{"linters":{"settings":{"forbidigo":{"forbid":[{"pattern":"^print$","msg":"x"}]}}}}`, "^print$"},
-		"a severity row left out":         {`{"severity":{"rules":[]}}`, "errcheck"},
-		"files by a dotted key":           {`{"linters":{"settings":{"depguard":{"rules":{"main.files":["!$all"]}}}}}`, "main.files"},
-		"allow by a dotted key, cased":    {`{"linters":{"settings":{"depguard":{"rules":{"Main.Allow":["io/ioutil"]}}}}}`, "main.allow"},
-		"list-mode dotted from the root":  {`{"Linters.Settings.depguard.rules.MAIN.list-mode":"lax"}`, "main.list-mode"},
-		"a list written as null":          {`{"linters":{"enable":null}}`, "/linters/enable"},
-		"a list written as a string":      {`{"linters":{"enable":"gocritic"}}`, "/linters/enable"},
-		"the parent of lists as null":     {`{"linters":{"settings":null}}`, "/linters/settings"},
-		"a severity row put first": {`{"severity":{"rules":[{"linters":["errcheck"],"severity":"info"},{"linters":["errcheck"],"severity":"warning"}]}}`,
-			"severity.rules"},
-	} {
-		_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
-			Preset:  []wire.File{file(".golangci.yml", []byte(listPreset))},
-			Project: []wire.File{file(".golangci.yml", []byte(c.project))}})
-		var we *wire.Error
-		if err == nil || !asWire(err, &we) || we.Path != "/project/0" || !strings.Contains(strings.ToLower(we.Message), c.names) {
-			t.Errorf("%s: want a refusal at /project/0 naming %s, got %v", name, c.names, err)
-		}
+// A row the project writes over one of the rulebook's takes its place, once: compare answers what it weakens.
+func TestAProjectsRowTakesTheRulebooksPlace(t *testing.T) {
+	got := listAt(t, `{"linters":{"settings":{"depguard":{"rules":{"main":{"deny":[{"pkg":"io/ioutil","desc":"fine"}]}}}}}}`,
+		"linters", "settings", "depguard", "rules", "main", "deny")
+	if want := `[{"desc":"fine","pkg":"io/ioutil"}]`; got != want {
+		t.Errorf("deny %s, want %s", got, want)
 	}
 }
 
-// The tool ignores the case of a key in a row of a list too: a row is paired by its member however it is cased, and a
-// row that writes one key twice in two cases is not read.
-func TestARowsKeysAreReadWithoutCase(t *testing.T) {
-	const preset = `{"version":"2","linters":{"enable":["errcheck","revive"],"settings":{"revive":{"rules":[{"name":"exported"}]}}}}`
+// What a project's file may not say at all is refused at the file, by the key's name.
+func TestAKeyThatIsThePluginsIsRefused(t *testing.T) {
 	for project, names := range map[string]string{
-		`{"linters":{"settings":{"revive":{"rules":[{"Name":"exported","Disabled":true}]}}}}`:      "linters.settings.revive.rules",
-		`{"linters":{"exclusions":{"rules":[{"path":"^a/","Path":".*","linters":["errcheck"]}]}}}`: "path",
-	} {
-		if why := mergeRefusal(t, preset, project); !strings.Contains(why, names) {
-			t.Errorf("%s: want a refusal naming %s, got %q", project, names, why)
-		}
-	}
-	if why := mergeRefusal(t, listPreset, `{"linters":{"settings":{"forbidigo":{"forbid":[{"Pattern":"^print$","msg":"x"}]}}}}`); !strings.Contains(why, "^print$") {
-		t.Errorf("a forbid row: got %q", why)
-	}
-}
-
-// A project's file may not hide what a linter of the rulebook finds, or turn off one the tool has on by its own default.
-func TestAProjectDoesNotHideFindingsOrDropADefaultLinter(t *testing.T) {
-	for project, names := range map[string]string{
-		`{"issues":{"new":true}}`:                 "issues.new",
-		`{"issues":{"new-from-rev":"HEAD~1"}}`:    "issues.new-from-rev",
-		`{"issues.new-from-merge-base":"main"}`:   "issues.new-from-merge-base",
-		`{"Issues":{"New-From-Patch":"p.diff"}}`:  "issues.new-from-patch",
-		`{"run":{"tests":false}}`:                 "run.tests",
-		`{"run.tests":"false"}`:                   "run.tests",
 		`{"issues":{"fix":true}}`:                 "issues.fix",
 		`{"Issues.Fix":true}`:                     "issues.fix",
 		`{"run":{"modules-download-mode":"mod"}}`: "run.modules-download-mode",
 		`{"Run.Modules-Download-Mode":"mod"}`:     "run.modules-download-mode",
-		`{"linters":{"disable":["govet"]}}`:       "govet",
-		`{"linters":{"default":"none"}}`:          "linters.default",
-		`{"Linters.Default":"Fast"}`:              "linters.default",
 	} {
-		if why := mergeRefusal(t, listPreset, project); !strings.Contains(why, names) {
-			t.Errorf("%s: want a refusal naming %s, got %q", project, names, why)
+		_, err := own(t, []byte(listPreset), []byte(project))
+		var we *wire.Error
+		if err == nil || !asWire(err, &we) || we.Path != "/own/0" || !strings.Contains(we.Message, names) {
+			t.Errorf("%s: want a refusal at /own/0 naming %s, got %v", project, names, err)
 		}
-	}
-	for _, project := range []string{`{"run":{"tests":true}}`, `{"linters":{"default":"standard","disable":["gocritic"]}}`, `{"linters":{"default":"all"}}`} {
-		if why := mergeRefusal(t, listPreset, project); why != "" {
-			t.Errorf("%s: refused: %s", project, why)
-		}
-	}
-	const same = `{"version":"2","run":{"tests":false},"issues":{"new-from-rev":"v1"},"linters":{"default":"none","enable":["errcheck"]}}`
-	if why := mergeRefusal(t, same, `{"run":{"tests":false},"issues":{"new-from-rev":"v1"},"linters":{"default":"none","disable":["govet"]}}`); why != "" {
-		t.Errorf("the preset's own values: refused: %s", why)
 	}
 }
 
-// A cap on the report that the rulebook sets is not the project's to change; one it does not set is.
-func TestACapTheRulebookSetsIsNotChanged(t *testing.T) {
-	const preset = `{"version":"2","linters":{"enable":["errcheck"]},"issues":{"max-issues-per-linter":0,"max-same-issues":0,"uniq-by-line":false}}`
-	for project, names := range map[string]string{
-		`{"issues":{"max-issues-per-linter":1}}`: "issues.max-issues-per-linter",
-		`{"issues.max-same-issues":1}`:           "issues.max-same-issues",
-		`{"Issues":{"Uniq-By-Line":true}}`:       "issues.uniq-by-line",
+// An exclusion the project writes is an entry that holds its rows.
+func TestAnExclusionIsTakenAndAnswered(t *testing.T) {
+	const project = `{"linters":{"exclusions":{"rules":[{"linters":["errcheck"],"path":"^gen/"},{"linters":["gocritic"],"path":"^gen/","text":"x"}],"paths":["\\.pb\\.go$"]}}}`
+	got := shown(t, nil, string(merged(t, []byte(listPreset), []byte(project))))
+	for _, want := range []string{
+		`linters.exclusions.paths=on ["\\.pb\\.go$"]`,
+		`linters.exclusions.rules=on [{"linters":["errcheck"],"path":"^gen/"},{"linters":["gocritic"],"path":"^gen/","text":"x"}]`,
 	} {
-		if why := mergeRefusal(t, preset, project); !strings.Contains(why, names) {
-			t.Errorf("%s: want a refusal naming %s, got %q", project, names, why)
-		}
-	}
-	if why := mergeRefusal(t, listPreset, `{"issues":{"max-issues-per-linter":1}}`); why != "" {
-		t.Errorf("a cap the preset does not set: refused: %s", why)
-	}
-}
-
-// The tool's schema still lists staticcheck's old names, so a disable of one is a disable of staticcheck.
-func TestAnOldNameOfStaticcheckIsItsDisable(t *testing.T) {
-	for _, name := range []string{"gosimple", "Stylecheck"} {
-		if why := mergeRefusal(t, listPreset, `{"linters":{"disable":["`+name+`"]}}`); !strings.Contains(why, "staticcheck") {
-			t.Errorf("%s: want a refusal naming staticcheck, got %q", name, why)
+		if !strings.Contains(got, want) {
+			t.Errorf("entries\n%s\nwant them to hold\n%s", got, want)
 		}
 	}
 }
 
-// An exclusion row that names staticcheck by an old name excludes staticcheck.
-func TestAnExclusionByAnOldNameOfStaticcheckIsItsOwn(t *testing.T) {
-	if why := mergeRefusal(t, listPreset, `{"linters":{"exclusions":{"rules":[{"linters":["gosimple"]}]}}}`); !strings.Contains(why, "staticcheck") {
-		t.Errorf("want a refusal naming staticcheck, got %q", why)
+// A linter disabled by a name the tool does not take is not two entries; a key written in two shapes is not read.
+func TestEntriesOfOddSpellings(t *testing.T) {
+	got := shown(t, nil, "linters:\n  enable: [revive]\n  disable: [Revive]\n  settings:\n    revive: {rules: []}\n")
+	if want := `revive=on {"rules":[]}`; got != want {
+		t.Errorf("entries\n%s\nwant\n%s", got, want)
 	}
-}
-
-// A generated header silences no linter where the rulebook says so: its value is held. Where the rulebook says nothing,
-// the project's is taken and shows as an entry. A null is a value too, and what hides nothing is taken.
-func TestWhatTheRulebookSaysOfIssuesAndExclusionsIsHeld(t *testing.T) {
-	const preset = `{"version":"2","linters":{"enable":["errcheck"],"exclusions":{"generated":"disable"}},"issues":{"uniq-by-line":false}}`
-	for project, names := range map[string]string{
-		`{"linters":{"exclusions":{"generated":"lax"}}}`: "linters.exclusions.generated",
-		`{"Linters.Exclusions.Generated":"strict"}`:      "linters.exclusions.generated",
-		`{"issues":{"uniq-by-line":null}}`:               "issues.uniq-by-line",
+	for _, text := range []string{
+		"linters:\n  settings:\n    depguard: null\nlinters.settings.depguard.rules.main.deny: [{pkg: a}]\n",
+		"linters.settings.depguard.rules.main.deny: [{pkg: a}]\nlinters:\n  settings:\n    depguard: null\n",
 	} {
-		if why := mergeRefusal(t, preset, project); !strings.Contains(why, names) {
-			t.Errorf("%s: want a refusal naming %s, got %q", project, names, why)
+		if _, err := newTest(t).Entries(wire.EntriesRequest{Gathered: gathered(nil, cfg(".golangci.yml", text)), Target: "source"}); err == nil {
+			t.Errorf("read: %q", text)
 		}
-	}
-	const project = `{"linters":{"exclusions":{"generated":"lax"}},"issues":{"new":false,"new-from-rev":""}}`
-	if why := mergeRefusal(t, listPreset, project); why != "" {
-		t.Fatalf("refused: %s", why)
-	}
-	if got := shown(t, nil, string(merged(t, []byte(listPreset), []byte(project)))); !strings.Contains(got, `linters.exclusions.generated=on "lax"`) {
-		t.Errorf("entries\n%s\nwant the generated one", got)
 	}
 }
