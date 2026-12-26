@@ -254,15 +254,45 @@ func moved(t *testing.T, plugin string) bool {
 	}
 }
 
+// suitsThePlant says whether a manifest that says true turns p's case red: p is read through the plugin, and only
+// because its manifest says config_loads_code false over a JSON or YAML config. A TOML config is refused whatever the
+// manifest says, or, as gitleaks', read with no call of the plugin.
+func suitsThePlant(t *testing.T, p project) bool {
+	t.Helper()
+	if p.want != read || readManifest(t, bundle(t, p.plugin))["config_loads_code"] != false {
+		return false
+	}
+	for name := range p.files {
+		switch filepath.Ext(name) {
+		case ".json", ".yml", ".yaml":
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 // TestAManifestThatSaysItsConfigLoadsCodeIsRed: the case that reads a YAML
 // config fails over a bundle whose manifest says the config can load code.
 // Risk: a judgement that passes a config check never read.
 func TestAManifestThatSaysItsConfigLoadsCodeIsRed(t *testing.T) {
 	onHostedRunner(t)
 	t.Parallel()
-	p := projects[0]
-	if !moved(t, p.plugin) {
-		t.Skipf("not run: %s is not moved yet (plugin contract 3), and the pinned gragas adds no such bundle", p.plugin)
+	p, anyMoved, found := project{}, false, false
+	for _, each := range projects {
+		if !moved(t, each.plugin) {
+			continue
+		}
+		anyMoved = true
+		if !found && suitsThePlant(t, each) {
+			p, found = each, true
+		}
+	}
+	if !anyMoved {
+		t.Skip("not run: no plugin of the projects is moved yet (all on plugin contract 3), so nothing is judged either")
+	}
+	if !found {
+		t.Fatal("some plugins are moved and judged, and no project of a moved one reads a JSON or YAML config of a manifest that says config_loads_code false: the judge is not proven here")
 	}
 	// a bundle is added from a folder <name>/<version>
 	from := bundle(t, p.plugin)
