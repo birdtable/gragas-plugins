@@ -6,6 +6,10 @@ Since 4.0.0.
 
 - The manifest is of plugin contract 4 and provides `compare`. `tsconfig.json` takes in the built one, so there is no
   `build.own`.
+- There is no preset file to extend any more: `build` writes one `tsconfig.json` for each package and gives the line,
+  `"extends": "./.gragas/presets/tsc/tsconfig.json"` at the root, where 4.0.0 had
+  `"<package>/presets/tsc/tsconfig.json"`. Change the line. What the files cannot carry out is named under `not_done`.
+- A run takes that line. Below the root a config that holds it is not read for its rules.
 - A config read ends for a project whose `tsconfig.json` names its sources by `include`, where it stopped with
   `TS18003: No inputs were found`. The read prints a config of the plugin's own that extends the project's and names one
   empty file.

@@ -63,6 +63,10 @@ func (t Tsc) Compare(r wire.CompareRequest) (wire.CompareResponse, error) {
 		if dir == "." {
 			dir = ""
 		}
+		// of two configs in one folder the package is judged by its tsconfig.json
+		if path.Base(files[dir]) == builtName {
+			continue
+		}
 		files[dir] = f.Path
 		if len(runs) == len(r.Own) {
 			printed[dir] = runs[i]

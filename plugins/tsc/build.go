@@ -12,8 +12,8 @@ import (
 )
 
 // build writes one tsconfig file for each package's folder, which the package's own tsconfig.json extends. A compiler
-// option holds for every file of one tsconfig, so an entry's files and exemptions do not narrow it, and what a project
-// decided for a folder below a package's is not done. gragas settles everything before the call.
+// option holds for every file of one tsconfig, so an entry's files and exemptions do not narrow it, nor do the packages
+// below the folder, and what a project decided for a folder below a package's is not done. Each of these is in not_done. gragas settles everything before the call.
 
 const (
 	builtName  = "tsconfig.json"
@@ -44,6 +44,39 @@ func decided(folders []string, pkg string) (whole bool, below []string) {
 	return false, below
 }
 
+// unnarrowed is what no line of a built file can narrow: an entry's files and exemptions, and the files of a package
+// below another, which the tsconfig.json above takes in with its own options.
+func unnarrowed(packages []wire.BuildPackage) []wire.NotDone {
+	var missed []wire.NotDone
+	say := func(e wire.BuildEntry, what, folder, why string) {
+		for _, rule := range e.Rules {
+			missed = append(missed, wire.NotDone{Rule: rule, What: what, Folders: []string{folder}, Why: why})
+		}
+	}
+	for _, pkg := range packages {
+		for _, e := range pkg.Entries {
+			if len(e.Files) > 0 {
+				say(e, "files", pkg.Folder, "a compiler option holds for every file of one tsconfig")
+			}
+			if len(e.Exempt) > 0 {
+				say(e, "exempt", pkg.Folder, "a compiler option holds for every file of one tsconfig")
+			}
+			for _, inner := range packages {
+				if inner.Folder == pkg.Folder || !under(inner.Folder, pkg.Folder) {
+					continue
+				}
+				same := slices.ContainsFunc(inner.Entries, func(o wire.BuildEntry) bool {
+					return o.Key == e.Key && string(o.Value) == string(e.Value)
+				})
+				if !same {
+					say(e, "exempt", inner.Folder, "the tsconfig.json above takes in this folder's files, so the option is reported there too")
+				}
+			}
+		}
+	}
+	return missed
+}
+
 // Build is the built files of every package.
 func (t Tsc) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	out := wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}}
@@ -72,6 +105,8 @@ func (t Tsc) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	}
 	packages, offs, missed := leaveOut(req.Packages, left)
 	out.NotDone = append(out.NotDone, missed...)
+
+	out.NotDone = append(out.NotDone, unnarrowed(packages)...)
 
 	for _, pkg := range packages {
 		entries := []wire.PresetEntry{}
