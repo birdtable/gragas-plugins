@@ -1,0 +1,50 @@
+{
+  "ok": {
+    "lines": [
+      {
+        "file": ".markdownlint.jsonc",
+        "line": 5,
+        "end_line": 5,
+        "rule": "docs.b",
+        "folders": [
+          ""
+        ],
+        "verdict": "weaker",
+        "ours": "error",
+        "theirs": "warning",
+        "looser": true
+      },
+      {
+        "file": ".markdownlint.jsonc",
+        "line": 6,
+        "end_line": 6,
+        "rule": "docs.a",
+        "folders": [
+          ""
+        ],
+        "verdict": "stricter",
+        "ours": "off",
+        "theirs": "error",
+        "looser": false
+      },
+      {
+        "file": ".markdownlint.jsonc",
+        "line": 7,
+        "end_line": 7,
+        "rule": "",
+        "folders": [],
+        "verdict": "extra",
+        "theirs": "MD010"
+      }
+    ],
+    "missing": [
+      {
+        "rule": "docs.d",
+        "folders": [
+          ""
+        ]
+      }
+    ],
+    "unread": []
+  }
+}

@@ -17,11 +17,17 @@ import (
 type settings struct {
 	rules *object
 	file  string
+	// unlisted is why the rules object is not the whole of what the tool runs: the config extends the built file, which
+	// was not given: the plan reads it, and entries lays the config over it.
+	unlisted error
 	// names is every config path, which no fixture may take.
 	names []string
 }
 
-// discovered is the config names markdownlint-cli2 reads by itself in the folder it runs in.
+// discovered is the config names markdownlint-cli2 reads by itself in the folder it runs in: the first cli2Names are
+// its own, the others hold a rules object alone.
+const cli2Names = 4
+
 var discovered = []string{
 	".markdownlint-cli2.jsonc", ".markdownlint-cli2.yaml", ".markdownlint-cli2.cjs", ".markdownlint-cli2.mjs",
 	".markdownlint.jsonc", ".markdownlint.json", ".markdownlint.yaml", ".markdownlint.yml", ".markdownlint.cjs",
@@ -128,7 +134,15 @@ func readConfig(config []wire.Config) (settings, error) {
 	if m.extends != "" {
 		at := fmt.Sprintf("/config/%d/data", main)
 		if len(read) == 1 {
-			return s, plugin.Refusedf(at, "extends names %q, and the project's config set does not hold that file, so its rules would not be read", m.extends)
+			unheld := plugin.Refusedf(at, "extends names %q, and the project's config set does not hold that file, so its rules would not be read", m.extends)
+			if !namesBuilt(m) {
+				return s, unheld
+			}
+			s.unlisted = unheld
+			if !slices.Contains(discovered, m.path) {
+				s.file = m.path
+			}
+			return s, nil
 		}
 		base := read[1-main]
 		if base.extends != "" {
