@@ -55,8 +55,10 @@ func refuseNoPlace(entries []wire.PresetEntry) error {
 				return plugin.Refusedf(fmt.Sprintf("/entries/%d/options", i), "%s has %s among its options: the config read writes it, and it is no option of the rule", e.Key, member)
 			}
 		}
-		if said && options[notFor] != nil {
-			return plugin.Refusedf(fmt.Sprintf("/entries/%d/options", i), "%s has %s among its options: it says where the config read has the rule not on, and is no option of the rule", e.Key, notFor)
+		for _, member := range []string{notFor, onlyFor} {
+			if said && options[member] != nil {
+				return plugin.Refusedf(fmt.Sprintf("/entries/%d/options", i), "%s has %s among its options: it says where the config read has the rule, and is no option of the rule", e.Key, member)
+			}
 		}
 		_, _, list := listOf(e)
 		if v := string(e.Value); !list && v != "" && v != "null" {

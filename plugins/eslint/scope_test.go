@@ -95,9 +95,11 @@ func TestTheReadTellsWhereARuleIsNotOn(t *testing.T) {
 
 // TestThePresetRefusesAScope: the folders a read tells are the config's, and no option of the rule.
 func TestThePresetRefusesAScope(t *testing.T) {
-	err := refuseNoPlace([]wire.PresetEntry{{Key: "no-var", Rules: []string{"r"}, Target: "source", Severity: wire.SeverityError, Options: wire.Value(`{"scope.notFor":["tests/"]}`)}})
-	if err == nil || !strings.Contains(err.Error(), notFor) {
-		t.Fatalf("got %v, want a refusal naming %s", err, notFor)
+	for _, member := range []string{notFor, onlyFor} {
+		err := refuseNoPlace([]wire.PresetEntry{{Key: "no-var", Rules: []string{"r"}, Target: "source", Severity: wire.SeverityError, Options: wire.Value(`{"` + member + `":["tests/"]}`)}})
+		if err == nil || !strings.Contains(err.Error(), member) {
+			t.Errorf("got %v, want a refusal naming %s", err, member)
+		}
 	}
 }
 
