@@ -18,13 +18,17 @@ const (
 )
 
 // readByTool is what the real tool says of one config: golangci-lint linters --json -c <file>, red on a file
-// it refuses.
+// it refuses. The file stands in a git repository of its own, as a project does: the built file counts its paths from the
+// repository's root.
 func readByTool(t *testing.T, tool, config string) ([]byte, error) {
 	t.Helper()
 	dir := t.TempDir()
 	file := filepath.Join(dir, ".golangci.yml")
 	if err := os.WriteFile(file, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
+	}
+	if out, err := exec.CommandContext(t.Context(), "git", "init", "-q", dir).CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
 	}
 	cmd := exec.CommandContext(t.Context(), tool, "linters", "--json", "-c", file)
 	cmd.Dir = dir
@@ -49,8 +53,8 @@ func TestTheToolReadsEveryRecordedPreset(t *testing.T) {
 	if out, err := exec.CommandContext(t.Context(), tool, "version").CombinedOutput(); err != nil || !strings.HasPrefix(string(out), realToolVersion) {
 		t.Fatalf("%s is not the pinned release (%v): %s", realTool, err, out)
 	}
-	if out, err := readByTool(t, tool, `{"version":"2","linters":{"enable":["nosuchlinter"]}}`); err == nil {
-		t.Fatalf("the tool accepts a linter that does not exist, so it holds nothing: %s", out)
+	if out, err := readByTool(t, tool, `{"version":"2","linters":{"enable":["nosuchlinter"]}}`); err == nil || !strings.Contains(string(out), "nosuchlinter") {
+		t.Fatalf("the tool does not refuse a linter that does not exist, so it holds nothing (%v): %s", err, out)
 	}
 	// The fault that got through: severity rules and no default severity.
 	if out, err := readByTool(t, tool, `{"version":"2","linters":{"enable":["gocritic"]},"severity":{"rules":[{"linters":["gocritic"],"severity":"warning"}]}}`); err == nil || !strings.Contains(string(out), "no default severity defined") {
