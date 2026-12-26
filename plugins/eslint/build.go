@@ -198,6 +198,19 @@ func leftIn(left []wire.RuleLeftOut, rule, folder string) bool {
 	})
 }
 
+// sharing names each other rule of an entry that takes a changed value and has no such change of its own.
+func sharing(changes []changedValue, c changedValue, rules []string, folder string) []wire.NotDone {
+	var out []wire.NotDone
+	for _, rule := range rules {
+		if !slices.ContainsFunc(changes, func(o changedValue) bool {
+			return o.Rule == rule && o.Key == c.Key && string(o.Value) == string(c.Value)
+		}) {
+			out = append(out, wire.NotDone{Rule: rule, What: "change", Folders: []string{folder}, Why: "ESLint holds one value of " + c.Key + " for a file, so the change for " + c.Rule + " holds for this rule too"})
+		}
+	}
+	return out
+}
+
 // unheld names each changed value whose rule no entry of its key and target holds.
 func unheld(req wire.BuildRequest) []wire.NotDone {
 	var out []wire.NotDone
@@ -293,6 +306,7 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 					if at, ok := scopeOf(req.StandsAt, pkg.Folder, held, folder); ok {
 						if at, ok = apartFrom(req.StandsAt, at, nested[pkg.Folder]); ok {
 							changed.add(at, entry)
+							out.NotDone = append(out.NotDone, sharing(req.Changed, c, held.Rules, folder)...)
 						}
 					}
 				}

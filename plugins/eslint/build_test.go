@@ -166,3 +166,19 @@ func TestAChangedValueReachesEveryEntryOfItsRule(t *testing.T) {
 		t.Errorf("not done = %+v:\n%s", got.NotDone, got.Files[0].Text)
 	}
 }
+
+// TestAChangedValueNamesTheRuleThatSharesItsEntry: an entry two rules hold takes the value for one of them, and the
+// other is named.
+func TestAChangedValueNamesTheRuleThatSharesItsEntry(t *testing.T) {
+	got, err := buildPlugin(t).Build(wire.BuildRequest{
+		ToolVersion: "10.16.0",
+		Packages:    []packageEntries{{Folder: "", Entries: []packageEntry{ofPackage("complexity", wire.Value("10"), nil, []string{"one", "two"})}}},
+		Changed:     []changedValue{{Rule: "one", Key: "complexity", Target: "source", Value: wire.Value("20"), Folders: []string{"x"}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.NotDone) != 1 || got.NotDone[0].Rule != "two" || got.NotDone[0].What != "change" || !slices.Equal(got.NotDone[0].Folders, []string{"x"}) {
+		t.Errorf("not_done = %+v", got.NotDone)
+	}
+}
