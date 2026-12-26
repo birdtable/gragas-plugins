@@ -106,3 +106,35 @@ func TestTheLineBuildGivesBringsTheBuiltRules(t *testing.T) {
 		})
 	}
 }
+
+// TestOneRuleByIDAndByAliasOverTheBuiltFile: the pinned tool's merge of the built file and the project's keys, where
+// the order of the keys decides. Both files name MD001, and the project's names it by its alias too, before the id. A key
+// both files hold keeps the built file's place, so the alias comes after it and the rule is off. compare takes the weaker
+// of both orders, so it holds either way; this row says which one the tool takes.
+func TestOneRuleByIDAndByAliasOverTheBuiltFile(t *testing.T) {
+	tool, home := t.TempDir(), t.TempDir()
+	for _, name := range []string{"package.json", "package-lock.json"} {
+		b, err := os.ReadFile(filepath.Join("..", "..", "..", "tools", "markdownlint-cli2", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(tool, name), string(b))
+	}
+	if code, out := run(t, tool, home, "npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"); code != 0 {
+		t.Fatalf("npm ci exited %d:\n%s", code, out)
+	}
+	bin := filepath.Join(tool, "node_modules", "markdownlint-cli2", "markdownlint-cli2-bin.mjs")
+	project := t.TempDir()
+	write(t, filepath.Join(project, filepath.FromSlash(builtPath)), `{"default": false, "MD001": true}`)
+	write(t, filepath.Join(project, "bad.md"), "# Title\n\n### Three\n")
+	lint := func(own string) (int, string) {
+		write(t, filepath.Join(project, ".markdownlint.jsonc"), `{"extends": "`+builtPath+`"`+own+`}`)
+		return run(t, project, home, "node", bin, "bad.md")
+	}
+	if code, out := lint(""); code != 1 || !strings.Contains(out, "MD001") {
+		t.Fatalf("with the built file alone it exited %d, and wants 1 with MD001:\n%s", code, out)
+	}
+	if code, out := lint(`, "heading-increment": false, "MD001": true`); code != 0 {
+		t.Fatalf("with the alias off before the id it exited %d, and wants 0:\n%s", code, out)
+	}
+}
