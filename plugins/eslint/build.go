@@ -155,6 +155,27 @@ func oneRule(key string) bool {
 	return !ban && key != directivesKey && key != noInlineKey
 }
 
+// leftOutBy is the rules of the entries of a key that the request leaves out in folder, in the request's order.
+func leftOutBy(req wire.BuildRequest, key, folder string) []string {
+	var out []string
+	for _, pkg := range req.Packages {
+		for _, e := range pkg.Entries {
+			if e.Key != key {
+				continue
+			}
+			for _, rule := range e.Rules {
+				left := slices.ContainsFunc(req.LeftOut, func(d wire.RuleLeftOut) bool {
+					return d.Rule == rule && slices.ContainsFunc(d.Folders, func(f string) bool { return under(folder, f) })
+				})
+				if left && !slices.Contains(out, rule) {
+					out = append(out, rule)
+				}
+			}
+		}
+	}
+	return out
+}
+
 // Build writes the config file the project's own config imports, and beside it what is only shown.
 func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	out := wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}}
@@ -295,7 +316,9 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	for _, off := range offs {
 		folder := unglobbed(off.Files)
 		if !oneRule(off.Key) {
-			out.NotDone = append(out.NotDone, wire.NotDone{Rule: off.Key, What: "leave-out-folder", Folders: []string{folder}, Why: "it is not written as a rule of its own"})
+			for _, rule := range leftOutBy(req, off.Key, folder) {
+				out.NotDone = append(out.NotDone, wire.NotDone{Rule: rule, What: "leave-out-folder", Folders: []string{folder}, Why: off.Key + " is not written as a rule of its own"})
+			}
 			continue
 		}
 		files, ok := allOf(req.StandsAt, folder)

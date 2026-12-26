@@ -118,3 +118,22 @@ func buildFrom(t *testing.T, entries []wire.PresetEntry) (wire.BuildResponse, er
 	}
 	return buildPlugin(t).Build(wire.BuildRequest{ToolVersion: "10.16.0", VersionFrom: wire.VersionManifest, Packages: []wire.BuildPackage{pkg}})
 }
+
+// TestAKeyThatCannotBeSwitchedOffBelowAFolderNamesTheRulesLeftOut holds not_done to the rule book's names.
+func TestAKeyThatCannotBeSwitchedOffBelowAFolderNamesTheRulesLeftOut(t *testing.T) {
+	got, err := buildPlugin(t).Build(wire.BuildRequest{
+		ToolVersion: "10.16.0",
+		Packages:    []packageEntries{{Folder: "apps/web", Entries: []packageEntry{ofPackage(directivesKey, nil, nil, []string{"waivers", "inline"})}}},
+		LeftOut:     []wire.RuleLeftOut{{Rule: "waivers", Folders: []string{"apps/web/src"}}, {Rule: "inline", Folders: []string{"apps/web/src"}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var said []string
+	for _, n := range got.NotDone {
+		said = append(said, n.Rule+" "+n.What+" "+strings.Join(n.Folders, ","))
+	}
+	if want := []string{"waivers leave-out-folder apps/web/src", "inline leave-out-folder apps/web/src"}; !slices.Equal(said, want) {
+		t.Errorf("not_done = %q, want %q", said, want)
+	}
+}
