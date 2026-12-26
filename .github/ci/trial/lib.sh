@@ -13,7 +13,8 @@ go_pin=$(sh gate/read-pins.sh GOTOOLCHAIN)
 export GIT_AUTHOR_NAME=trial GIT_AUTHOR_EMAIL=trial@example.invalid
 export GIT_COMMITTER_NAME=trial GIT_COMMITTER_EMAIL=trial@example.invalid
 # Plugins a script leaves out of its release though they are on contract 4: the timing and the other jobs read
-# four tools, and markdownlint-cli2 is the fifth, which person.sh alone takes in.
+# four tools, and markdownlint-cli2 is the fifth, which person.sh alone takes in. A script may set it anew before
+# gragas_and_book: a tool named here is not asked for, installed or named in the settings.
 left_out=markdownlint-cli2
 
 # fetched <folder> <repository> <sha>: a plain clone at that commit.
@@ -75,6 +76,7 @@ gragas_and_book() {
     in_env "$work/added" "$work/home-add" "$gragas" plugin add "$bundle" --apply </dev/null
   done
   for name in golangci-lint eslint tsc ast-grep; do
+    [[ " $left_out " != *" $name "* ]] || continue
     case " ${moved[*]} " in
     *" $name "*) ;;
     *) echo "::error::$name is not on plugin contract 4 in this tree"; exit 1 ;;
@@ -101,7 +103,7 @@ gragas_and_book() {
   echo "rulebook $RULEBOOK_SHA"
   echo "plugins, approved for this run (name, version, digest):"
   jq -r '.plugins[] | "  \(.name) \(.version) \(.digest)"' "$work/book/plugins/lock.json"
-  echo "locked by the rulebook with no plugin on contract 4, so NOT checked: ${unmoved[*]:-none}"
+  echo "locked by the rulebook with no plugin in this release, so NOT checked: ${unmoved[*]:-none}"
   echo "of those, listed as hand-written because rules bind them: ${hand[*]:-none}"
 
   local release=$work/releases name_ver digest
@@ -157,8 +159,11 @@ tools() {
   install -m 755 "$(node -p process.execPath)" "$work/bin/node"
   export PATH="$work/bin:$PATH"
   pinned_packages
-  npm install --silent --ignore-scripts --no-audit --no-fund --legacy-peer-deps -g --prefix "$work/npm" \
-    "${packages[@]}"
+  # With no package named, npm would install the folder it stands in.
+  [ "${#packages[@]}" = 0 ] ||
+    npm install --silent --ignore-scripts --no-audit --no-fund --legacy-peer-deps -g --prefix "$work/npm" \
+      "${packages[@]}"
+  [[ " $left_out " != *" ast-grep "* ]] || return 0
   # ast-grep's own install script only puts its platform binary in place, so that is done here.
   local binary
   binary=$(find "$(npm root -g --prefix "$work/npm")/@ast-grep" -path '*cli-linux-x64-gnu/ast-grep' -type f)
@@ -166,16 +171,22 @@ tools() {
   rm "$work/npm/bin/ast-grep"
 }
 
+# tool_path <file> <tool> <version> <program>: the settings' line for that tool, unless it is left out.
+tool_path() {
+  [[ " $left_out " != *" $2 "* ]] || return 0
+  printf '    %s@%s: %s\n' "$2" "${3:?no version for $2}" "$4" >>"$1"
+}
+
 # machine <home> <project>: the settings a user writes, naming each tool's program outside the project.
 machine() {
+  local file=$1/.config/gragas/settings.yaml
   mkdir -p "$1/.config/gragas"
-  (umask 022 && printf 'version: 1\nsandbox: netblock\ntool-paths:\n  %s:\n    golangci-lint@%s: %s\n    eslint@%s: %s\n    tsc@%s: %s\n    ast-grep@%s: %s\n' \
-    "$2" "${lint_version:?}" "$work/bin/golangci-lint" \
-    "${eslint_version:?}" "$work/npm/bin/eslint" "${tsc_version:?}" "$work/npm/bin/tsc" \
-    "${astgrep_version:?}" "$work/bin/ast-grep" \
-    >"$1/.config/gragas/settings.yaml")
-  [ -z "${markdownlint_version:-}" ] || printf '    markdownlint-cli2@%s: %s\n' "$markdownlint_version" \
-    "$work/npm/bin/markdownlint-cli2" >>"$1/.config/gragas/settings.yaml"
+  (umask 022 && printf 'version: 1\nsandbox: netblock\ntool-paths:\n  %s:\n' "$2" >"$file")
+  tool_path "$file" golangci-lint "${lint_version:-}" "$work/bin/golangci-lint"
+  tool_path "$file" eslint "${eslint_version:-}" "$work/npm/bin/eslint"
+  tool_path "$file" tsc "${tsc_version:-}" "$work/npm/bin/tsc"
+  tool_path "$file" ast-grep "${astgrep_version:-}" "$work/bin/ast-grep"
+  tool_path "$file" markdownlint-cli2 "${markdownlint_version:-}" "$work/npm/bin/markdownlint-cli2"
 }
 
 # gg <folder> <gragas arguments>: gragas in that project, with its branch base as the base ref. COLUMNS is wide

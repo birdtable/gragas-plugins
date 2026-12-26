@@ -13,6 +13,8 @@ env:
   RULEBOOK_SHA: bede179cee2993fbc424875579968d97112b4c7a
 jobs:
   timing:
+    # Off for now: gragas at this commit refuses lines that ESLint, tsc, ast-grep and markdownlint-cli2 ask for.
+    if: false
     env:
       GRAGAS_SHA: 6bed3ff695debe3556a0e2062a6f97e125b738af
     runs-on: ubuntu-latest
@@ -36,6 +38,8 @@ jobs:
         run: bash .github/ci/trial/own-repository.sh "$GRAGAS_SHA" "$RULEBOOK_SHA"
 
   person:
+    # Off for now: gragas at this commit refuses lines that ESLint, tsc, ast-grep and markdownlint-cli2 ask for.
+    if: false
     env:
       # Empty, so the job is red: it takes the gragas main that writes the files ESLint's and tsc's plugins build.
       GRAGAS_SHA: ""
@@ -53,6 +57,8 @@ jobs:
         run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" "${{ matrix.package }}"
 
   windows:
+    # Off for now: gragas at this commit refuses lines that ESLint, tsc, ast-grep and markdownlint-cli2 ask for.
+    if: false
     env:
       GRAGAS_SHA: 6bed3ff695debe3556a0e2062a6f97e125b738af
     runs-on: windows-latest

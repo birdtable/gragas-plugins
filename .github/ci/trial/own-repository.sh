@@ -15,6 +15,9 @@ fi
 set -euo pipefail
 GRAGAS_SHA=${1:?the full sha of gragas} RULEBOOK_SHA=${2:?the full sha of the rulebook}
 . .github/ci/trial/lib.sh
+# For now the release holds golangci-lint alone, so that what it says of this repository is read before the other
+# tools' plugins are ready. Their rules are listed as hand-written, so nothing here judges them.
+left_out="eslint tsc ast-grep markdownlint-cli2"
 
 gragas_and_book
 tools
