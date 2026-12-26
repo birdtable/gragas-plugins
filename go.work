@@ -8,4 +8,5 @@ use (
 	./gate/wasm
 	./gate/workflows
 	./plugins/claude-code
+	./plugins/golangci-lint
 )
