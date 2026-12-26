@@ -24,7 +24,7 @@ var noList = map[string]struct {
 	"knip":     {reason: "it loads the config files of the tools a package uses, too many names to list", preset: true},
 }
 
-// codeConfigsProblems names each contract 3 manifest of the tree that does not state code_configs as a list of names.
+// codeConfigsProblems names each manifest of the tree that does not state code_configs as a list of names.
 func codeConfigsProblems(fsys fs.FS) (problems []string, held int) {
 	files, err := fs.Glob(fsys, "plugins/*/*/plugin.json")
 	if err != nil {
@@ -55,8 +55,9 @@ func codeConfigsProblems(fsys fs.FS) (problems []string, held int) {
 			held++
 			continue
 		}
-		if m.Contract != 3 {
-			problems = append(problems, f+" is not on contract 3, the one contract there is")
+		// 4 is the contract of the pinned gragas; a bundle still on 3 is not moved yet (gate/plugins.sh lists it)
+		if m.Contract != 4 && m.Contract != 3 {
+			problems = append(problems, f+" is on neither plugin contract 4 nor contract 3, which is not moved yet")
 			continue
 		}
 		held++
@@ -84,7 +85,7 @@ func codeConfigsProblems(fsys fs.FS) (problems []string, held int) {
 	return problems, held
 }
 
-// TestEveryManifestNamesTheConfigFilesItsToolRunsAsCode: every contract 3 manifest states the list, empty or not, but
+// TestEveryManifestNamesTheConfigFilesItsToolRunsAsCode: every manifest states the list, empty or not, but
 // those named above. Planted failures: the field left out, the field as something else than a list, an empty list for a
 // named exception, a preset for one whose row allows none, each half of what a row with a preset holds by, and a name
 // with no row that states both halves, and a manifest of another contract.
@@ -92,7 +93,7 @@ func TestEveryManifestNamesTheConfigFilesItsToolRunsAsCode(t *testing.T) {
 	t.Parallel()
 	problems, held := codeConfigsProblems(os.DirFS(root))
 	if held == 0 {
-		t.Fatal("the tree holds no contract 3 manifest")
+		t.Fatal("the tree holds no manifest")
 	}
 	if len(problems) != 0 {
 		t.Errorf("%s", strings.Join(problems, "; "))

@@ -542,8 +542,8 @@ tasks:
       - cmd: sh gate/ci-prepare.sh oasdiff && env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C plugins/oasdiff test -count=1 ./_rules
         timeout: 10m
 
-  # The preset each real tool loads, for the plugins a change touches. gate/load.sh approves every plugin of the
-  # book's lock, the touched ones included, so it refuses everywhere but on a GitHub-hosted runner.
+  # The preset each real tool loads, for the plugins a change touches. gate/load.sh approves each plugin it loads,
+  # the touched ones included, so it refuses everywhere but on a GitHub-hosted runner.
   plugins-load-first:
     desc: "For ast-grep and golangci-lint when a change touches one: gragas writes the preset from the rule book with its bundle, and the real tool loads it, reports a planted fault and refuses a broken copy (gate/load.sh); hosted runners alone"
     cmds:
