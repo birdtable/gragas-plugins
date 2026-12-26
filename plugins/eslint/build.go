@@ -198,17 +198,38 @@ func leftIn(left []wire.RuleLeftOut, rule, folder string) bool {
 	})
 }
 
-// sharing names each other rule of an entry that takes a changed value and has no such change of its own.
-func sharing(changes []changedValue, c changedValue, rules []string, folder string) []wire.NotDone {
+// sharing names each rule of an entry that a changed value reaches and that has no such change of its own in folder:
+// the same value for the same target, asked for this folder or one above it.
+func sharing(changes []changedValue, c changedValue, rules []string, pkg, folder string) []wire.NotDone {
 	var out []wire.NotDone
 	for _, rule := range rules {
 		if !slices.ContainsFunc(changes, func(o changedValue) bool {
-			return o.Rule == rule && o.Key == c.Key && string(o.Value) == string(c.Value)
+			return o.Rule == rule && o.Key == c.Key && o.Target == c.Target && string(o.Value) == string(c.Value) &&
+				slices.ContainsFunc(reached(o.Folders, pkg), func(f string) bool { return under(folder, f) })
 		}) {
 			out = append(out, wire.NotDone{Rule: rule, What: "change", Folders: []string{folder}, Why: "ESLint holds one value of " + c.Key + " for a file, so the change for " + c.Rule + " holds for this rule too"})
 		}
 	}
 	return out
+}
+
+// mayMeet is whether two entries' files can hold one file. Only two lists whose every pair of globs starts in folders
+// apart are sure not to; anything else is taken to meet.
+func mayMeet(a, b []string) bool {
+	if len(a) == 0 || len(b) == 0 {
+		return true
+	}
+	start := func(glob string) string {
+		if i := strings.IndexAny(glob, "*?[{(!\\"); i >= 0 {
+			glob = glob[:i]
+		}
+		return glob[:strings.LastIndex(glob, "/")+1]
+	}
+	return slices.ContainsFunc(a, func(x string) bool {
+		return slices.ContainsFunc(b, func(y string) bool {
+			return strings.HasPrefix(start(x), start(y)) || strings.HasPrefix(start(y), start(x))
+		})
+	})
 }
 
 // unheld names each changed value whose rule no entry of its key and target holds.
@@ -297,6 +318,10 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 					continue
 				}
 				for _, folder := range apart(reached(c.Folders, pkg.Folder), nested[pkg.Folder]) {
+					// a rule that is left out there takes no change, to itself or to the rules beside it
+					if leftIn(left, c.Rule, folder) {
+						continue
+					}
 					if !oneRule(c.Key) {
 						out.NotDone = append(out.NotDone, wire.NotDone{Rule: c.Rule, What: "change-folder", Folders: []string{folder}, Why: c.Key + " is not written as a rule of its own"})
 						continue
@@ -306,7 +331,16 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 					if at, ok := scopeOf(req.StandsAt, pkg.Folder, held, folder); ok {
 						if at, ok = apartFrom(req.StandsAt, at, nested[pkg.Folder]); ok {
 							changed.add(at, entry)
-							out.NotDone = append(out.NotDone, sharing(req.Changed, c, held.Rules, folder)...)
+							// the other rules of this entry, and those of each entry of the key whose files can be the same
+							var others []string
+							for _, o := range pkg.Entries {
+								if o.Key == c.Key && o.Target == c.Target && (slices.Equal(o.Rules, held.Rules) || !slices.Contains(o.Rules, c.Rule) && mayMeet(held.Files, o.Files)) {
+									others = append(others, o.Rules...)
+								}
+							}
+							others = slices.DeleteFunc(others, func(rule string) bool { return leftIn(left, rule, folder) })
+							slices.Sort(others)
+							out.NotDone = append(out.NotDone, sharing(req.Changed, c, slices.Compact(others), pkg.Folder, folder)...)
 						}
 					}
 				}

@@ -182,3 +182,60 @@ func TestAChangedValueNamesTheRuleThatSharesItsEntry(t *testing.T) {
 		t.Errorf("not_done = %+v", got.NotDone)
 	}
 }
+
+// TestWhatAChangedValueReachesIsNamed: a rule is named where another's change reaches it, and a rule left out takes no
+// change to the rule beside it.
+func TestWhatAChangedValueReachesIsNamed(t *testing.T) {
+	t.Parallel()
+	entry := func(files []string, rules ...string) packageEntry {
+		return ofPackage("complexity", wire.Value("10"), files, rules)
+	}
+	change := func(rule, value string, folders ...string) changedValue {
+		return changedValue{Rule: rule, Key: "complexity", Target: "source", Value: wire.Value(value), Folders: folders}
+	}
+	for name, c := range map[string]struct {
+		entries []packageEntry
+		changed []changedValue
+		left    []wire.RuleLeftOut
+		want    []string
+	}{
+		"the same change for two folders": {
+			entries: []packageEntry{entry(nil, "one", "two")},
+			changed: []changedValue{change("one", "20", "x"), change("two", "20", "y")},
+			want:    []string{"one change y", "two change x"},
+		},
+		"an entry of the whole package beside one with files": {
+			entries: []packageEntry{entry([]string{"a/**"}, "one"), entry(nil, "two")},
+			changed: []changedValue{change("one", "20", "x")},
+			want:    []string{"two change x"},
+		},
+		"a change for a rule that is left out": {
+			entries: []packageEntry{entry(nil, "one", "two")},
+			changed: []changedValue{change("one", "20", "x")},
+			left:    []wire.RuleLeftOut{{Rule: "one"}},
+		},
+	} {
+		got, err := buildPlugin(t).Build(wire.BuildRequest{
+			ToolVersion: "10.16.0", Packages: []packageEntries{{Folder: "", Entries: c.entries}}, Changed: c.changed, LeftOut: c.left,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var named []string
+		for _, n := range got.NotDone {
+			if n.What == "change" {
+				named = append(named, n.Rule+" "+n.What+" "+strings.Join(n.Folders, ","))
+			}
+		}
+		slices.Sort(named)
+		if !slices.Equal(named, c.want) {
+			t.Errorf("%s: not done = %v, want %v", name, named, c.want)
+		}
+		if len(c.left) > 0 && strings.Contains(got.Files[0].Text, `"complexity": ["error", 20]`) {
+			t.Errorf("%s: the value changed:\n%s", name, got.Files[0].Text)
+		}
+		if len(c.left) > 0 && strings.Contains(got.Files[0].Text, `"x/**"`) {
+			t.Errorf("%s: the change was written:\n%s", name, got.Files[0].Text)
+		}
+	}
+}
