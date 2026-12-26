@@ -214,6 +214,9 @@ func (c comparison) held(linter string) bool {
 	return slices.ContainsFunc(c.on, func(on string) bool { return strings.EqualFold(on, linter) })
 }
 
+// lists are the folded paths that hold a list and take findings out or linters off.
+var lists = []string{"linters.enable", "linters.disable", "linters.exclusions.rules", "linters.exclusions.paths", "linters.exclusions.paths-except", "linters.exclusions.presets", "severity.rules"}
+
 // walk goes down the own file, at the folded path at.
 func (c comparison) walk(n *yaml.Node, at []string) {
 	for i := 0; i+1 < len(n.Content); i += 2 {
@@ -224,6 +227,11 @@ func (c comparison) walk(n *yaml.Node, at []string) {
 			continue
 		}
 		path := append(slices.Clone(at), segs...)
+		// A list written as something else is not one the tool reads as the list: a string at disable is split on commas.
+		if v.Kind != yaml.SequenceNode && slices.Contains(lists, strings.Join(path, ".")) {
+			c.line(key, "", "", "", strings.Join(path, "."), "")
+			continue
+		}
 		switch v.Kind {
 		case yaml.MappingNode:
 			c.walk(v, path)
@@ -387,6 +395,9 @@ func (c comparison) value(key, n *yaml.Node, path []string) {
 		c.line(key, "", wire.VerdictWeaker, fixed[at], now, "theirs")
 	case at == "linters.exclusions.generated" && strings.EqualFold(n.Value, "lax"):
 		c.line(key, "", wire.VerdictWeaker, "", now, "theirs")
+	case at == "linters.exclusions.generated" && had == nil && !strings.EqualFold(n.Value, "disable"):
+		// strict is the tool's own default, and is looser only where the rulebook says disable, which is not known here.
+		c.line(key, "", "", "", now, "")
 	case linter == "":
 		c.line(key, "", wire.VerdictExtra, "", now, "")
 	case had == nil && !c.held(linter):
