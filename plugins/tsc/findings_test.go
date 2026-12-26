@@ -23,3 +23,14 @@ func TestADiagnosticWithNoFileFailsTheRunThoughOthersNameOne(t *testing.T) {
 		t.Errorf("answered %s", out)
 	}
 }
+
+// TestARunWhoseBuiltFileIsNotThereDidNotRun holds what tsc 6.0.3 printed for a project that extends the built file
+// where no file is: the diagnostic has no position, so the run failed, though the source's own finding stands beside it.
+func TestARunWhoseBuiltFileIsNotThereDidNotRun(t *testing.T) {
+	out := string(answer(t, []byte(`{"contract":4,"features":[],"op":"findings","body":{"tool_version":"6.0.3","config":[],`+
+		`"fixtures":[],"scratch":"/s","have":[{"round":0,"step":0,"kind":"run","exit":2,"cut":false,"files":[],"stderr":{"text":""},`+
+		`"stdout":{"text":"error TS5083: Cannot read file '/p/.gragas/presets/tsc/tsconfig.json'.\nsrc/a.ts(1,14): error TS2322: Type 'string' is not assignable to type 'number'.\n"}}]}}`)))
+	if !strings.Contains(out, `"ran":false`) || !strings.Contains(out, "error TS5083: Cannot read file") {
+		t.Errorf("answered %s", out)
+	}
+}
