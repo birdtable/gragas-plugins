@@ -6,7 +6,16 @@ Since 4.0.1. A major version: the manifest is of plugin contract 4. It is the on
 
 **Changed**
 
+- `preset` is gone; `build` takes its place. It is given each package's entries and the project's decisions, and holds
+  a package's rules without the packages below it.
+- The built file is `eslint.config.mjs`, no longer `eslint.config.js`.
+- The line a project imports changes: `import preset from "./.gragas/presets/eslint/eslint.config.mjs";`.
 - `compare` is in the manifest. ESLint's config takes in the built one, so there is no `build.own`.
+
+**Added**
+
+- `build` also writes `eslint.shown.json` for the rules at report, names under `not_done` what it could not do, and
+  names under `requires` the packages the built file imports.
 
 ## 4.0.1
 

@@ -16,7 +16,8 @@
     "entries",
     "findings",
     "rank",
-    "build"
+    "build",
+    "compare"
   ],
   "delivery": "extend",
   "extends": true,
