@@ -17,6 +17,9 @@ Since 6.0.0. A major version: the manifest is of plugin contract 4. It is the on
   A linter that warns in a folder and is an error in a package below it has a severity row for each, the
   deeper one first.
 - The plugin answers contract 4 alone.
+- golangci-lint holds a linter once, and `not_done` now names each rule that another rule of the linter changes: its
+  setting, its changed value, its files, or a trial that fails as an error. A changed value that no entry holds is
+  named too.
 - `build` answers no notes: a block of `settings.yml` for a linter that no binding has on is left out of the file
   without a word.
 
