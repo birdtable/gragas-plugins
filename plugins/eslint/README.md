@@ -189,7 +189,8 @@ rule that is on in such folders and not at the root has an entry that names them
 folder of made files that the config ignores as a whole is left out: `node_modules`, `dist`, `build`, `out`, `coverage`,
 `.next`, `.nuxt`, `.output`, `.svelte-kit`, `.turbo`, `.cache`, `.vercel`, `storybook-static`.
 
-A read takes 23 folders at most and refuses a config that names more. A rule that a folder holds at a weaker severity
+A read takes 23 folders at most (21 with storybook) and refuses a config that names more, so a built file read on its
+own that names more than 23, as one of a repository with that many packages does, is refused by name. A rule that a folder holds at a weaker severity
 than the root has the folder under `scope.notFor` too, and options that are a text or a list are kept there under
 `scope.options`. A folder read compares whether a rule is on and its severity, not its options.
 
