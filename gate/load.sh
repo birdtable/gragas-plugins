@@ -5,10 +5,11 @@
 # untouched, reports a planted fault, and refuses a broken copy.
 # Only a plugin on plugin contract 4 is loaded: one on 3 is not moved yet, is named so, and is not counted as passed.
 # The book is a small one of this run's own, made from the rule book at book_sha: its lock holds the plugins loaded
-# here and no other, and every other tool an active or trial rule binds is listed as hand-written
-# (hand_written_presets), so that gragas asks no plugin for it. A listed tool no such rule binds is a finding, so the
-# list is read from the rules, not from the lock. gragas reads the whole book before any approval, and a finding ends
-# the job there. The rule book's own lock is on contract 3, which the pinned gragas does not open.
+# here and no other, and on the rows of its table rulebook/tools.jsonl hand_written_presets is true for every other
+# tool an active or trial rule binds, so that gragas asks no plugin for it, and false for every other row: a marked tool
+# no such rule binds, or a plugin serves, is a finding. A bound tool with no row ends the job, named. gragas reads the
+# whole book before any approval, and a finding ends the job there. The rule book's own lock is on contract 3, which the
+# pinned gragas does not open.
 #
 # It APPROVES every plugin of that small book's lock, the ones it has just built, each by name, version and digest,
 # printed. So it runs on a GitHub-hosted runner alone, which
@@ -109,9 +110,14 @@ others=$(find rulebook -type f -path '*/rules/*.jsonl' -exec cat {} + | jq -s -c
   '[.[] | select(.status == "active" or .status == "trial") | .bindings[]?.tool] | unique - $served')
 rm -rf plugins
 cp -R "$w/added/plugins" plugins
-jq --argjson others "$others" --argjson served "$served" \
-  '.presets_in_tree = true | .hand_written_presets = ((.hand_written_presets // []) - $served + $others | unique)' \
-  rulebook/rulebook.json >"$w/identity.json"
+missing=$(jq -n -r --argjson others "$others" --slurpfile rows rulebook/tools.jsonl '$others - [$rows[].tool_id] | join(" ")')
+if [ -n "$missing" ]; then
+  echo "::error::load: no row in rulebook/tools.jsonl for a bound tool: $missing" >&2
+  exit 1
+fi
+jq -c --argjson others "$others" '.hand_written_presets = (.tool_id | IN($others[]))' rulebook/tools.jsonl >"$w/tools.jsonl"
+cp "$w/tools.jsonl" rulebook/tools.jsonl
+jq '.presets_in_tree = true' rulebook/rulebook.json >"$w/identity.json"
 cp "$w/identity.json" rulebook/rulebook.json
 
 # The whole book, before anything is approved: what gragas says of it names each finding, and stays in the log.
@@ -126,14 +132,13 @@ while read -r name version digest; do
 done <"$w/approve.txt"
 
 # The old files are taken away, so that what a tool loads below is what gragas wrote now.
+# The file's name is read from the plugin's own manifest, what it places or else builds, never listed here.
 preset_of() {
-  case "$1" in
-    ast-grep) echo presets/ast-grep/rules.yml ;;
-    eslint) echo presets/eslint/eslint.config.js ;;
-    golangci-lint) echo presets/golangci-lint/.golangci.yml ;;
-    tsc) echo presets/tsc/tsconfig.json ;;
-    *) echo "load: no preset path for $1" >&2; return 1 ;;
+  built=$(jq -r '.place[0] // .build.names[0] // empty' "$w/bundle/$1"/*/plugin.json)
+  case "$built" in
+    '' | *\** | *\?* | *\[*) echo "::error::load: $1: plugin.json names no file it places or builds" >&2; return 1 ;;
   esac
+  echo "presets/$1/$built"
 }
 for name in $names; do
   file=$(preset_of "$name")
@@ -206,6 +211,9 @@ load_golangci_lint() (
   tar -xzf "$p/bin/$release.tar.gz" -C "$p/bin" --strip-components=1 "$release/golangci-lint"
   "$p/bin/golangci-lint" version
   cd "$p/project"
+  # The built file reads its paths from the repository's root (run.relative-path-mode: gitroot), so outside a
+  # repository the tool ends in an error of its own and reports no fault.
+  git init -q
   jq '.linters.enable += ["nosuchlinter"]' "$p/untouched.yml" >"$p/broken.yml"
   printf 'module example.test/small\n\ngo 1.27\n' >go.mod
   printf '// Package main is the planted project.\npackage main\n\nimport "os"\n\nfunc orphan() {}\n\nfunc main() {\n\tos.Remove("planted")\n}\n' >main.go
