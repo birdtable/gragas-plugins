@@ -226,15 +226,34 @@ func (m merger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		}
 	}
 
+	for _, c := range req.Changed {
+		if !slices.ContainsFunc(req.Packages, func(pkg wire.BuildPackage) bool {
+			return slices.ContainsFunc(pkg.Entries, func(e wire.BuildEntry) bool {
+				return e.Key == c.Key && e.Target == c.Target && slices.Contains(e.Rules, c.Rule)
+			})
+		}) {
+			say([]string{c.Rule}, "change-folder", append([]string{}, c.Folders...), "no entry of "+c.Key+" holds the rule")
+		}
+	}
+
 	for _, key := range keys {
 		r := rules[key]
 		for _, c := range req.Changed {
-			if c.Key != key || c.Target != r.entry.Target {
+			// a change is for one rule: where the id does not hold it, or it is left out, the id keeps its value
+			if c.Key != key || c.Target != r.entry.Target || !slices.Contains(r.entry.Rules, c.Rule) || gone(c.Rule, r.parts, left) {
 				continue
 			}
 			whole, part := reaches(c.Folders, r.folders)
 			if whole {
 				r.entry.Value = c.Value
+				for _, rule := range r.entry.Rules {
+					asked := slices.ContainsFunc(req.Changed, func(o wire.RuleChange) bool {
+						return o.Rule == rule && o.Key == key && string(o.Value) == string(c.Value)
+					})
+					if !asked && !gone(rule, r.parts, left) {
+						say([]string{rule}, "change", r.folders, "one rules.yml holds one rule of an id, so the change for "+c.Rule+" holds for this rule too")
+					}
+				}
 			} else if len(part) > 0 {
 				out.NotDone = append(out.NotDone, wire.NotDone{Rule: c.Rule, What: "change-folder", Folders: part, Why: "one rules.yml holds one rule of an id"})
 			}
