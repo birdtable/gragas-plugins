@@ -180,8 +180,8 @@ tasks:
   go-work-exact:
     desc: go.work uses every folder that holds a go.mod but the plugins not moved yet, whose Go code is held still (gate/go-work.sh, its plants first); go.work.sum is committed
     cmds:
-      - sh gate/go-work-plants.sh
-      - sh gate/go-work.sh check .
+      - cmd: sh gate/go-work-plants.sh
+      - cmd: sh gate/go-work.sh check .
 
   # The two Go members (go-tests, go-tests-alone) run by GO, the pinned Go, as every member does, so a
   # hand run with another go on the path or another GOTOOLCHAIN set builds with the pin too. The hooks' GOFLAGS=-mod=mod
