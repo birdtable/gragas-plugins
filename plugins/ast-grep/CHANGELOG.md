@@ -6,8 +6,11 @@ Since 4.0.0. A major version: the manifest is of plugin contract 4. It is the on
 
 **Changed**
 
-- `merge` is gone from the manifest and `compare` is in it. ast-grep's config takes in the built rules, so the
-  project's own rule files are its own file.
+- `preset` and `merge` are gone, as operations and from the manifest. `build` writes `rules.yml` for every package,
+  and `compare` reads the project's own rule files line by line. ast-grep's config takes in the built rules, so those
+  files stay the project's own.
+- `project.json` is read no more: a project's own rules are files below a folder its `sgconfig.yml` names.
+- The plugin answers contract 4 alone.
 
 ## 4.0.0
 

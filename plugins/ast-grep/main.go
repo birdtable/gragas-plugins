@@ -1,6 +1,7 @@
 // Command ast-grep is the plugin for ast-grep, built for wasip1 as plugin.wasm: one request on stdin, one answer on
 // stdout. It is the declarative plugin of adapter.yaml: the config read is one file of YAML documents, rules.yml, a rule
-// to a document, and the run is `ast-grep scan --rule rules.yml`, with a project config of its own (merge.go).
+// to a document, and the run is `ast-grep scan --rule rules.yml`, with a project config of its own (merge.go). Its build
+// and compare are its own (build.go, compare.go).
 package main
 
 import (

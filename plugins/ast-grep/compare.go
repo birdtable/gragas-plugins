@@ -18,52 +18,6 @@ import (
 // config in effect, so the files are what is read. Ours is what the entries say; the built file answers one question
 // only: whether ast-grep really gets it.
 
-const (
-	verdictCovered  = "covered"
-	verdictStricter = "stricter"
-	verdictWeaker   = "weaker"
-	verdictExtra    = "extra"
-)
-
-type packageEntries struct {
-	Folder  string             `json:"folder"`
-	Entries []wire.PresetEntry `json:"entries"`
-}
-
-type compareRequest struct {
-	Packages []packageEntries
-	Own      []wire.File
-	Built    []wire.File
-}
-
-type comparedLine struct {
-	File    string   `json:"file"`
-	Line    int      `json:"line"`
-	EndLine int      `json:"end_line"`
-	Rule    string   `json:"rule"`
-	Folders []string `json:"folders"`
-	Verdict string   `json:"verdict"`
-	Ours    any      `json:"ours,omitempty"`
-	Theirs  any      `json:"theirs,omitempty"`
-	Looser  *bool    `json:"looser,omitempty"`
-}
-
-type missingRule struct {
-	Rule    string   `json:"rule"`
-	Folders []string `json:"folders"`
-}
-
-type unreadFile struct {
-	File string `json:"file"`
-	Why  string `json:"why"`
-}
-
-type compareResponse struct {
-	Lines   []comparedLine `json:"lines"`
-	Missing []missingRule  `json:"missing"`
-	Unread  []unreadFile   `json:"unread"`
-}
-
 // ownRule is one document of an own file, its members and where it stands.
 type ownRule struct {
 	file      string
@@ -157,9 +111,9 @@ func folderOf(file string) string {
 	return ""
 }
 
-func configs(own []wire.File) (map[string]loading, []unreadFile) {
+func configs(own []wire.File) (map[string]loading, []wire.Unread) {
 	out := map[string]loading{}
-	var unread []unreadFile
+	var unread []wire.Unread
 	for _, f := range own {
 		if path.Base(f.Path) != configName {
 			continue
@@ -170,7 +124,7 @@ func configs(own []wire.File) (map[string]loading, []unreadFile) {
 		dir := folderOf(f.Path)
 		if err := yaml.Unmarshal(f.Data.Raw(), &config); err != nil {
 			out[dir] = loading{}
-			unread = append(unread, unreadFile{File: f.Path, Why: err.Error()})
+			unread = append(unread, wire.Unread{File: f.Path, Why: err.Error()})
 			continue
 		}
 		c := loading{}
@@ -226,15 +180,15 @@ func sameMatch(ours wire.PresetEntry, theirs map[string]any) bool {
 	return !slices.ContainsFunc(matching, func(m string) bool { return !reflect.DeepEqual(options[m], theirs[m]) })
 }
 
-func compare(r compareRequest) compareResponse {
-	out := compareResponse{Lines: []comparedLine{}, Missing: []missingRule{}, Unread: []unreadFile{}}
+func compare(r wire.CompareRequest) wire.CompareResponse {
+	out := wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}}
 	all, unread := configs(r.Own)
 	out.Unread = append(out.Unread, unread...)
 	var given []ownRule
 	for _, f := range r.Built {
 		read, err := ownRules(f)
 		if err != nil {
-			out.Unread = append(out.Unread, unreadFile{File: f.Path, Why: err.Error()})
+			out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: err.Error()})
 		}
 		given = append(given, read...)
 	}
@@ -247,7 +201,7 @@ func compare(r compareRequest) compareResponse {
 		files = append(files, f.Path)
 		read, err := ownRules(f)
 		if err != nil {
-			out.Unread = append(out.Unread, unreadFile{File: f.Path, Why: err.Error()})
+			out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: err.Error()})
 			continue
 		}
 		rules[f.Path] = read
@@ -256,12 +210,17 @@ func compare(r compareRequest) compareResponse {
 	loaded := map[string]bool{}
 	for _, pkg := range r.Packages {
 		folders := []string{pkg.Folder}
+		// a reason names the package it is of; the root's has no name to say
+		at := ""
+		if pkg.Folder != "" {
+			at = pkg.Folder + ": "
+		}
 		config, configured := configFor(all, pkg.Folder)
 		var own []ownRule
 		for _, f := range files {
 			switch {
 			case !configured:
-				out.Unread = append(out.Unread, unreadFile{File: f, Why: pkg.Folder + ": no " + configName + " at or above the package says that ast-grep loads it"})
+				out.Unread = append(out.Unread, wire.Unread{File: f, Why: at + "no " + configName + " at or above the package says that ast-grep loads it"})
 			case slices.ContainsFunc(config.dirs, func(d string) bool { return under(f, d) }):
 				loaded[f] = true
 				own = append(own, rules[f]...)
@@ -272,9 +231,9 @@ func compare(r compareRequest) compareResponse {
 			if ours.Off {
 				continue
 			}
-			if !built(ours, given) {
+			if !built(ours.PresetEntry, given) {
 				for _, rule := range ours.Rules {
-					out.Missing = append(out.Missing, missingRule{Rule: rule, Folders: folders})
+					out.Missing = append(out.Missing, wire.MissingRule{Rule: rule, Folders: folders})
 				}
 				continue
 			}
@@ -282,8 +241,8 @@ func compare(r compareRequest) compareResponse {
 				if id, _ := o.members["id"].(string); id != ours.Key {
 					continue
 				}
-				if !sameMatch(ours, o.members) {
-					out.Unread = append(out.Unread, unreadFile{File: o.file, Why: pkg.Folder + ": " + ours.Key + " matches something else than the rulebook's rule, and the two cannot be compared"})
+				if !sameMatch(ours.PresetEntry, o.members) {
+					out.Unread = append(out.Unread, wire.Unread{File: o.file, Why: at + ours.Key + " matches something else than the rulebook's rule, and the two cannot be compared"})
 					continue
 				}
 				severity, _ := o.members["severity"].(string)
@@ -292,16 +251,16 @@ func compare(r compareRequest) compareResponse {
 				}
 				got, known := strengths[severity]
 				if !known {
-					out.Unread = append(out.Unread, unreadFile{File: o.file, Why: pkg.Folder + ": " + ours.Key + " has a severity ast-grep has no level for"})
+					out.Unread = append(out.Unread, wire.Unread{File: o.file, Why: at + ours.Key + " has a severity ast-grep has no level for"})
 					continue
 				}
-				line := comparedLine{File: o.file, Line: o.severityAt, EndLine: o.severityAt, Folders: folders, Verdict: verdictCovered, Ours: ours.Severity, Theirs: severity}
+				line := wire.CompareLine{File: o.file, Line: o.severityAt, EndLine: o.severityAt, Folders: folders, Verdict: wire.VerdictCovered, Ours: said(ours.Severity), Theirs: said(severity)}
 				if want := strengths[string(ours.Severity)]; got != want {
 					looser := got < want
 					line.Looser = &looser
-					line.Verdict = verdictStricter
+					line.Verdict = wire.VerdictStricter
 					if looser {
-						line.Verdict = verdictWeaker
+						line.Verdict = wire.VerdictWeaker
 					}
 				}
 				for _, rule := range ours.Rules {
@@ -314,9 +273,15 @@ func compare(r compareRequest) compareResponse {
 	for _, f := range files {
 		for _, o := range rules[f] {
 			if id, _ := o.members["id"].(string); loaded[f] && !asked[id] && o.members["severity"] != "off" {
-				out.Lines = append(out.Lines, comparedLine{File: o.file, Line: o.line, EndLine: o.end, Folders: []string{}, Verdict: verdictExtra, Theirs: id})
+				out.Lines = append(out.Lines, wire.CompareLine{File: o.file, Line: o.line, EndLine: o.end, Folders: []string{}, Verdict: wire.VerdictExtra, Theirs: said(id)})
 			}
 		}
 	}
 	return out
+}
+
+// said is v as a value of an answer: what was read from a file always marshals.
+func said(v any) wire.Value {
+	b, _ := json.Marshal(v)
+	return b
 }

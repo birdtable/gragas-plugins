@@ -9,18 +9,17 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// commentAnswers is what a plan of the text and a merge of it as the preset answer.
-func commentAnswers(t *testing.T, p plugin.Plugin, text string) (planned, merged error) {
+// commentAnswers is what a plan of the text answers.
+func commentAnswers(t *testing.T, p plugin.Plugin, text string) error {
 	t.Helper()
-	_, planned = p.Plan(wire.PlanRequest{
+	_, err := p.Plan(wire.PlanRequest{
 		Gathered: wire.Gathered{ToolVersion: "0.51.0", Config: []wire.Config{{Path: "rules.yml", Data: &wire.Bytes{Data: []byte(text)}}}},
 		For:      "config", Target: "source",
 	})
-	_, merged = merger{}.Merge(wire.MergeRequest{Preset: []wire.File{file("rules.yml", text)}})
-	return planned, merged
+	return err
 }
 
-// TestACommentEndsWhereItsLineDoes: a comment line that holds a line end of YAML's own is refused by plan and merge,
+// TestACommentEndsWhereItsLineDoes: a comment line that holds a line end of YAML's own is refused by plan,
 // wherever it stands, and no other line is.
 func TestACommentEndsWhereItsLineDoes(t *testing.T) {
 	p, err := New()
@@ -53,14 +52,9 @@ func TestACommentEndsWhereItsLineDoes(t *testing.T) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			want := "rules.yml line " + c.line + " is a comment that holds another line end: a comment ends where its line does"
-			planned, merged := commentAnswers(t, p, c.text)
-			for _, got := range []struct {
-				op, at string
-				err    error
-			}{{"plan", "/config/0/data/text", planned}, {"merge", "/preset/0", merged}} {
-				if got.err == nil || refusedAt(got.err) != got.at || !strings.Contains(got.err.Error(), want) {
-					t.Errorf("%s: got %v, want a refusal at %s: %s", got.op, got.err, got.at, want)
-				}
+			got := commentAnswers(t, p, c.text)
+			if got == nil || refusedAt(got) != "/config/0/data/text" || !strings.Contains(got.Error(), want) {
+				t.Errorf("got %v, want a refusal at /config/0/data/text: %s", got, want)
 			}
 		})
 	}
@@ -76,8 +70,8 @@ func TestACommentEndsWhereItsLineDoes(t *testing.T) {
 		"U+2028 inside a JSON string": "{\"id\":\"a\",\"language\":\"JavaScript\",\"message\":\"x\u2028y\",\"rule\":{\"pattern\":\"a\"}}\n",
 	} {
 		t.Run(name, func(t *testing.T) {
-			if planned, merged := commentAnswers(t, p, text); planned != nil || merged != nil {
-				t.Errorf("plan %v, merge %v, want both taken", planned, merged)
+			if err := commentAnswers(t, p, text); err != nil {
+				t.Errorf("plan %v, want it taken", err)
 			}
 		})
 	}
@@ -90,7 +84,7 @@ func TestTwoRulesPartedByAnotherLineEndAreRefused(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			text := `{"id":"a","language":"JavaScript","rule":{"pattern":"a"}}` + end + "---" + end +
 				`{"id":"b","language":"JavaScript","rule":{"pattern":"b"}}` + "\n"
-			request, err := json.Marshal(map[string]any{"contract": 3, "features": []string{}, "op": "entries", "body": map[string]any{
+			request, err := json.Marshal(map[string]any{"contract": 4, "features": []string{}, "op": "entries", "body": map[string]any{
 				"target": "source", "tool_version": "0.51.0", "have": []any{},
 				"config": []any{map[string]any{"path": "rules.yml", "data": map[string]string{"text": text}}},
 			}})

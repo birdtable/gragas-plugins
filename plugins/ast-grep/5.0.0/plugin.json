@@ -7,7 +7,7 @@
   "tool": "ast-grep",
   "tool_versions": ">=0.51.0 <0.52.0",
   "targets": ["source"],
-  "provides": ["plan", "entries", "findings", "preset", "compare"],
+  "provides": ["plan", "entries", "findings", "build", "compare"],
   "delivery": "place",
   "extends": true,
   "resolve_from": "node_modules",
@@ -25,7 +25,7 @@
   "warning": true,
   "config_loads_code": false,
   "code_configs": ["sgconfig.yml", "sgconfig.yaml"],
-  "preset": {"path": "rules.yml", "inputs": [], "mark": true},
+  "build": {"names": ["rules.yml", "shown.json"], "inputs": [], "mark": true},
   "wiring": {
     "install": ["npm", "install", "--save-dev", "--save-exact", "@ast-grep/cli@0.51.0"]
   },

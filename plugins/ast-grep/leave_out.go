@@ -10,18 +10,6 @@ import (
 // Leaving out: what a project decided is not to run. A rule document takes its own ignores, so a rule is left out of a
 // folder by naming the folder there.
 
-type decision struct {
-	Rule    string   `json:"rule"`
-	Folders []string `json:"folders"`
-}
-
-type notDone struct {
-	Rule    string   `json:"rule"`
-	What    string   `json:"what"`
-	Folders []string `json:"folders"`
-	Why     string   `json:"why"`
-}
-
 func under(folder, above string) bool {
 	return above == "" || folder == above || strings.HasPrefix(folder, above+"/")
 }
@@ -32,12 +20,12 @@ var plain = strings.NewReplacer("*", "[*]", "?", "[?]", "[", "[[]", "]", "[]]", 
 // leaveOut is the packages without the entries no rule needs there, the ignores each remaining id takes, and what
 // could not be left out. The built file is one for every package and an ignore is by id, so a folder is ignored only
 // where no rule that is still in needs the id there.
-func leaveOut(packages []packageEntries, left []decision) ([]packageEntries, map[string][]string, []notDone) {
-	var kept []packageEntries
+func leaveOut(packages []wire.BuildPackage, left []wire.RuleLeftOut) ([]wire.BuildPackage, map[string][]string, []wire.NotDone) {
+	var kept []wire.BuildPackage
 	ignores := map[string][]string{}
-	missed := []notDone{}
+	missed := []wire.NotDone{}
 	off := func(rule, folder string) bool {
-		return slices.ContainsFunc(left, func(d decision) bool {
+		return slices.ContainsFunc(left, func(d wire.RuleLeftOut) bool {
 			return d.Rule == rule && (len(d.Folders) == 0 || slices.ContainsFunc(d.Folders, func(f string) bool { return under(folder, f) }))
 		})
 	}
@@ -49,7 +37,7 @@ func leaveOut(packages []packageEntries, left []decision) ([]packageEntries, map
 				owner = p.Folder
 			}
 		}
-		return slices.ContainsFunc(packages, func(p packageEntries) bool {
+		return slices.ContainsFunc(packages, func(p wire.BuildPackage) bool {
 			at := folder
 			switch {
 			case under(p.Folder, folder):
@@ -57,13 +45,13 @@ func leaveOut(packages []packageEntries, left []decision) ([]packageEntries, map
 			case p.Folder != owner:
 				return false
 			}
-			return slices.ContainsFunc(p.Entries, func(e wire.PresetEntry) bool {
+			return slices.ContainsFunc(p.Entries, func(e wire.BuildEntry) bool {
 				return e.Key == key && slices.ContainsFunc(e.Rules, func(rule string) bool { return !off(rule, at) })
 			})
 		})
 	}
 	for _, pkg := range packages {
-		out := packageEntries{Folder: pkg.Folder}
+		out := wire.BuildPackage{Folder: pkg.Folder}
 		for _, e := range pkg.Entries {
 			if slices.ContainsFunc(e.Rules, func(rule string) bool { return !off(rule, pkg.Folder) }) {
 				out.Entries = append(out.Entries, e)
@@ -84,7 +72,7 @@ func leaveOut(packages []packageEntries, left []decision) ([]packageEntries, map
 				}
 				for _, f := range folders {
 					if needed(e.Key, f) {
-						missed = append(missed, notDone{Rule: rule, What: "leave-out-folder", Folders: []string{f}, Why: e.Key + " stays on there for another rule or package"})
+						missed = append(missed, wire.NotDone{Rule: rule, What: "leave-out-folder", Folders: []string{f}, Why: e.Key + " stays on there for another rule or package"})
 						continue
 					}
 					glob := "**"
@@ -101,8 +89,8 @@ func leaveOut(packages []packageEntries, left []decision) ([]packageEntries, map
 	}
 	// An id no package keeps is not built at all, and takes no ignores.
 	for key := range ignores {
-		if !slices.ContainsFunc(kept, func(p packageEntries) bool {
-			return slices.ContainsFunc(p.Entries, func(e wire.PresetEntry) bool { return e.Key == key })
+		if !slices.ContainsFunc(kept, func(p wire.BuildPackage) bool {
+			return slices.ContainsFunc(p.Entries, func(e wire.BuildEntry) bool { return e.Key == key })
 		}) {
 			delete(ignores, key)
 		}
