@@ -135,6 +135,9 @@ func repointed(err error, old, new string, from []int) error {
 // projectService is the member of the typed rules' object that has them read the project's tsconfig.
 const projectService = "    \"languageOptions\": {\n      \"parserOptions\": {\n        \"projectService\": true\n      }\n    },\n"
 
+// tsconfigNote stands at the head of a built config that has a typed rule.
+const tsconfigNote = "typed rules need a tsconfig.json that holds the linted files"
+
 // scope is where a config object holds: every alternative of within is a list of globs a file matches all of, and
 // exempt is the globs it is not held in. The zero scope is the preset's: every file the object names.
 type scope struct {

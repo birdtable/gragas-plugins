@@ -308,6 +308,10 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		config.objects = append(config.objects, "  {\n"+scope{}.head([]string{files})+"    \"rules\": {\n      "+quote(off.Key)+": \"off\"\n    }\n  }")
 	}
 
+	// without a tsconfig.json the typed rules stop the tool, and the file is where its reader learns why
+	if slices.ContainsFunc(config.objects, func(o string) bool { return strings.Contains(o, projectService) }) {
+		config.head += "// " + tsconfigNote + "\n"
+	}
 	out.Files = append(out.Files, wire.BuiltFile{Path: builtPath, Text: config.assemble(), Role: wire.RoleBuilt})
 	if len(config.objects) > 0 {
 		file := builtPath
