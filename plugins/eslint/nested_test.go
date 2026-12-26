@@ -52,7 +52,7 @@ func TestAPackageHoldsWithoutThePackagesBelowIt(t *testing.T) {
 		Changed: []changedValue{{Rule: "size", Key: "complexity", Target: "source", Value: wire.Value("20"), Folders: []string{}}},
 		LeftOut: []wire.RuleLeftOut{{Rule: "vars", Folders: []string{"packages/a"}}},
 	})
-	for _, rule := range []string{`"no-var": "error"`, `"complexity": [`, `"no-var": "warn"`, `"no-var": "off"`} {
+	for _, rule := range []string{`"no-var": [`, `"complexity": [`, `"no-var": "warn"`, `"no-var": "off"`} {
 		o := objectWith(text, rule)
 		if !strings.Contains(o, `"apps/web/**"`) || !strings.Contains(o, `"ignores"`) {
 			t.Errorf("the root's %s reaches into apps/web:\n%s", rule, text)

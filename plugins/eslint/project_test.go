@@ -75,18 +75,18 @@ func TestProjectDecisions(t *testing.T) {
 	if len(blocks) != 0 || len(missed) != 1 || missed[0].Rule != "strict" {
 		t.Errorf("two entries, one left out below: %+v %+v", blocks, missed)
 	}
-	// The same in a package below the root's: its rule holds, so the root's off object is not written over it.
+	// A package below the root's does not hold the root's rule, so leaving it out there asks for nothing.
 	nested := []packageEntries{
 		{Folder: "", Entries: []packageEntry{entry("eqeqeq", "", "strict")}},
 		{Folder: "apps/web", Entries: []packageEntry{entry("eqeqeq", "", "loose")}},
 	}
 	_, blocks, missed = leaveOut(nested, []wire.RuleLeftOut{{Rule: "strict", Folders: []string{"apps/web"}}})
-	if len(blocks) != 0 || len(missed) != 1 || missed[0].Rule != "strict" {
-		t.Errorf("a nested package still needs the key: %+v %+v", blocks, missed)
+	if len(blocks) != 0 || len(missed) != 0 {
+		t.Errorf("the root's rule below a package of its own: %+v %+v", blocks, missed)
 	}
 	// A folder's name is not read as a glob.
 	_, blocks, _ = leaveOut(packages, []wire.RuleLeftOut{{Rule: "logs", Folders: []string{"apps/web/app/[id]"}}})
-	if !slices.Equal(blocks, []offBlock{{Files: `apps/web/app/\[id\]/**`, Key: "no-console"}}) {
+	if !slices.Equal(blocks, []offBlock{{Package: "apps/web", Files: `apps/web/app/\[id\]/**`, Key: "no-console"}}) {
 		t.Errorf("off blocks = %+v", blocks)
 	}
 
