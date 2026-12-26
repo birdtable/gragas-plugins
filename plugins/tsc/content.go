@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path"
 	"slices"
 	"strings"
 
@@ -19,8 +20,8 @@ const refusedAt = "/config/0/data/text"
 
 // refuseReachingConfig refuses a config whose content reaches beyond its one file: an extends of a file path (a run
 // places only the config, so the base it names is not there), a references list (each entry is another project), or a
-// compiler plugin (a language-service plugin is code the run would load). An extends of a package name is the wiring
-// the plugin writes itself and is let through. Comments and trailing commas are read past (plain); a config that is no
+// compiler plugin (a language-service plugin is code the run would load). An extends of a package name, and the one path
+// build asks the project for, are let through. Comments and trailing commas are read past (plain); a config that is no
 // JSON object even so is refused, since tsc may follow an extends in it without a word. A rooted extends, one that
 // climbs out of a package and a key that stands twice are refused. A config read follows the bases beside the config instead: see closure.
 func refuseReachingConfig(config []wire.Config) error {
@@ -33,6 +34,12 @@ func refuseReachingConfig(config []wire.Config) error {
 		if err != nil {
 			return err
 		}
+		// the line build asks the project for is the plugin's own wiring, and is let through
+		folder := path.Dir(f.Path)
+		if folder == "." {
+			folder = ""
+		}
+		paths = slices.DeleteFunc(paths, func(p string) bool { return p == targetFrom(folder) })
 		if len(paths) > 0 {
 			return plugin.Refusedf(at, "the config file %q reaches beyond its one file: it extends %q, and the plan places only the config", f.Path, paths[0])
 		}

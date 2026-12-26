@@ -26,7 +26,8 @@ It refuses:
   with `..` in it, an `extends` that holds a `:` (a URL form), an `extends` of a file above the config's folder or of a glob, a file more than two bases
   behind the config, and a base that is not a tracked file. A base beside the config or in a folder below it (`./`,
   `../` back into the folder) is read with the config, and is held to these refusals too. An `extends` of a package
-  name is let through. Case 23 shows tsc reading a base so placed;
+  name is let through, and so in a run is the line `build` asks for, to the built file of the config's own folder.
+  Case 23 shows tsc reading a base so placed;
 - `references` in a run, since each one is another project; a config read takes them;
 - in a config read, an empty `files` in a config that extends and references nothing, as tsc does (TS18002), and a
   config or a base named `gragas-showconfig.json` or `gragas-showconfig.ts`;
