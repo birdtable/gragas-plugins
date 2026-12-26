@@ -16,11 +16,11 @@ import (
 // markdownlint prints no config in effect, so the files are what is read. Ours is what the entries say; the built file
 // answers one question only: whether the tool is given it.
 
-// said is one key of an own file that sets a rule, the last one that does.
+// said is one key of an own file that sets a rule, the last one that does, and the rule's state in each order of keys.
 type said struct {
 	file      string
 	line, end int
-	state     state
+	states    [2]state
 }
 
 // Compare says how each rule the project's files set stands against the entries.
@@ -57,8 +57,9 @@ func (Markdownlint) Compare(r wire.CompareRequest) (wire.CompareResponse, error)
 			if !set {
 				continue
 			}
-			got := o.state
-			if want.on && got.on && !reflect.DeepEqual(got.options, want.options) {
+			got := judged(o.states, want)
+			differs := slices.ContainsFunc(o.states[:], func(s state) bool { return !reflect.DeepEqual(s.options, want.options) })
+			if want.on && o.states[0].on && o.states[1].on && differs {
 				out.Unread = append(out.Unread, wire.Unread{File: o.file, Why: e.Key + " has other options than the rulebook's, and which is tighter cannot be told"})
 				continue
 			}
@@ -78,7 +79,7 @@ func (Markdownlint) Compare(r wire.CompareRequest) (wire.CompareResponse, error)
 		}
 	}
 	for _, id := range ids {
-		if o, set := own[id]; set && o.state.on && !asked[id] {
+		if o, set := own[id]; set && (o.states[0].on || o.states[1].on) && !asked[id] {
 			out.Lines = append(out.Lines, wire.CompareLine{File: o.file, Line: o.line, EndLine: o.end, Folders: []string{}, Verdict: wire.VerdictExtra, Theirs: value(id)})
 		}
 	}
@@ -167,12 +168,8 @@ func ownKeys(own []wire.File, built *object) (map[string]said, []wire.Unread) {
 				}
 				continue
 			}
-			alone := newObject()
-			alone.set("default", false)
-			alone.set(k, p.rules.vals[k])
-			states := effective(alone)
 			for _, id := range aliases[strings.ToUpper(k)] {
-				out[id] = said{file: p.path, line: at[k][0], end: at[k][1], state: states[id]}
+				out[id] = said{file: p.path, line: at[k][0], end: at[k][1]}
 			}
 		}
 	}
@@ -180,14 +177,14 @@ func ownKeys(own []wire.File, built *object) (map[string]said, []wire.Unread) {
 	for _, p := range rules {
 		layers = append(layers, p.rules)
 	}
-	weakened(out, layers)
+	merged(out, layers)
 	return out, unread
 }
 
-// weakened lowers a rule's state to the weakest the merged object may give it. A key that two files hold stands either
-// where the lower file has it or where the upper one does, and a later key wins over an earlier one that names the same
-// rule, so both orders are read.
-func weakened(out map[string]said, layers []*object) {
+// merged is each rule's state in the built file and the project's keys as one object, in both orders it may have: a key
+// that two files hold stands either where the lower file has it or where the upper one does, and a later key wins over an
+// earlier one that names the same rule.
+func merged(out map[string]said, layers []*object) {
 	kept, moved := newObject(), newObject()
 	for _, o := range layers {
 		for _, k := range o.keys {
@@ -200,15 +197,23 @@ func weakened(out map[string]said, layers []*object) {
 			moved.set(k, o.vals[k])
 		}
 	}
-	for _, states := range []map[string]state{effective(kept), effective(moved)} {
-		for id, o := range out {
-			got := states[id]
-			if strength(got) < strength(o.state) || strength(got) == strength(o.state) && !reflect.DeepEqual(got.options, o.state.options) && got.options != nil {
-				o.state = got
-				out[id] = o
-			}
-		}
+	first, second := effective(kept), effective(moved)
+	for id, o := range out {
+		o.states = [2]state{first[id], second[id]}
+		out[id] = o
 	}
+}
+
+// judged is the one of a rule's states to answer with: the weakest, or where neither is weaker than asked, the stricter.
+func judged(states [2]state, want state) state {
+	low, high := states[0], states[1]
+	if strength(low) > strength(high) {
+		low, high = high, low
+	}
+	if strength(low) < strength(want) {
+		return low
+	}
+	return high
 }
 
 // why is a refusal in its own words, without where it points in a request this one is not.

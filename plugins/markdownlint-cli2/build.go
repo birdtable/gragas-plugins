@@ -211,22 +211,34 @@ func rootEntries(packages []wire.BuildPackage) []wire.BuildEntry {
 	return out
 }
 
-// joined is two entries of one key as the one setting the file holds, with the rules of both. It is the stricter of the
-// two levels, and what one of them asked differently is named.
+// joined is two entries of one key as the one setting the file holds, with the rules of both. An entry that is on wins
+// over one that is off, and it is the stricter of the two levels; what one of them asked differently is named.
 func joined(a, b wire.BuildEntry, missed *notDone) wire.BuildEntry {
+	if a.Off != b.Off {
+		on, off := a, b
+		if a.Off {
+			on, off = b, a
+		}
+		missed.add(off.Rules, whatEntry, nil, a.Key+" stays on for another rule")
+		return on
+	}
 	if !reflect.DeepEqual(a.Value, b.Value) || !reflect.DeepEqual(a.Options, b.Options) {
 		missed.add(b.Rules, whatEntry, nil, "markdownlint holds one setting of "+a.Key+", and it is another rule's")
 	}
 	out := a
-	if a.Severity != b.Severity {
+	warns := func(e wire.BuildEntry) bool { return e.Trial || e.Severity == wire.SeverityWarning }
+	out.Trial = a.Trial && b.Trial
+	switch {
+	case warns(a) != warns(b):
 		softer := a
-		if a.Severity == wire.SeverityError {
+		if warns(b) {
 			softer = b
 		}
 		missed.add(softer.Rules, whatWarn, nil, a.Key+" stays an error for another rule")
 		out.Severity = wire.SeverityError
+	case warns(a) && !out.Trial && a.Severity != b.Severity:
+		out.Severity = wire.SeverityWarning
 	}
-	out.Trial = a.Trial && b.Trial
 	out.Rules = slices.Concat(a.Rules, b.Rules)
 	slices.Sort(out.Rules)
 	out.Rules = slices.Compact(out.Rules)

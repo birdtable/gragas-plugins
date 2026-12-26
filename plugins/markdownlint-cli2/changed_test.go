@@ -101,3 +101,62 @@ func TestARuleTheOrderDecidesIsNotCovered(t *testing.T) {
 		}
 	}
 }
+
+// TestOptionsAKeyOrderChangesAreNotCovered: where either order of the merged object gives a rule other options, compare
+// cannot call it covered.
+func TestOptionsAKeyOrderChangesAreNotCovered(t *testing.T) {
+	t.Parallel()
+	const built = `{"default": false, "MD003": {"style": "atx"}}`
+	entry := wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: "MD003", Target: "source", Severity: wire.SeverityError, Rules: []string{"one"}, Options: wire.Value(`{"style": "atx"}`)}}
+	for name, own := range map[string]string{
+		"an alias with other options": `"heading-style": {"style": "setext"}, "MD003": {"style": "atx"}`,
+		"an alias with none":          `"heading-style": true, "MD003": {"style": "atx"}`,
+		"a tag":                       `"headings": true, "MD003": {"style": "atx"}`,
+		"the id with other options":   `"heading-style": {"style": "atx"}, "MD003": {"style": "setext"}`,
+	} {
+		got, err := Markdownlint{}.Compare(wire.CompareRequest{
+			ToolVersion: "0.23.0",
+			Packages:    []wire.BuildPackage{{Entries: []wire.BuildEntry{entry}}},
+			Built:       []wire.File{{Path: presetName, Data: wire.Bytes{Data: []byte(built)}}},
+			Own:         []wire.File{{Path: ".markdownlint.jsonc", Data: wire.Bytes{Data: []byte(`{"extends": "` + builtPath + `", ` + own + `}`)}}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		covered := slices.ContainsFunc(got.Lines, func(l wire.CompareLine) bool { return l.Rule == "one" })
+		if covered || len(got.Unread) != 1 || !strings.Contains(got.Unread[0].Why, "other options") {
+			t.Errorf("%s: %+v, unread %+v", name, got.Lines, got.Unread)
+		}
+	}
+}
+
+// TestAnEntryThatGivesWayIsNamed: of two entries of one key, the on one wins over the off one, and an error over a
+// trial, in either order; the rule that gives way is named.
+func TestAnEntryThatGivesWayIsNamed(t *testing.T) {
+	t.Parallel()
+	on := wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: "MD001", Target: "source", Severity: wire.SeverityError, Rules: []string{"one"}}}
+	off, trial := on, on
+	off.Off, off.Rules = true, []string{"two"}
+	trial.Trial, trial.Rules = true, []string{"two"}
+	for name, c := range map[string]struct {
+		entries []wire.BuildEntry
+		what    string
+	}{
+		"off first":   {[]wire.BuildEntry{off, on}, whatEntry},
+		"off last":    {[]wire.BuildEntry{on, off}, whatEntry},
+		"trial first": {[]wire.BuildEntry{trial, on}, whatWarn},
+		"trial last":  {[]wire.BuildEntry{on, trial}, whatWarn},
+	} {
+		got, err := Markdownlint{}.Build(wire.BuildRequest{ToolVersion: "0.23.0", Packages: []wire.BuildPackage{{Entries: c.entries}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var named []string
+		for _, n := range got.NotDone {
+			named = append(named, n.Rule+" "+n.What)
+		}
+		if text := got.Files[0].Text; !strings.Contains(text, `"MD001": true`) || !slices.Equal(named, []string{"two " + c.what}) {
+			t.Errorf("%s: %q\n%s", name, named, text)
+		}
+	}
+}
