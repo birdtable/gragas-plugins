@@ -73,3 +73,45 @@ func TestAConfigBelowTheRootAsksFromTheRoot(t *testing.T) {
 		}
 	}
 }
+
+// TestAHeldJSONIsNotTakenBeforeTheBareName: one base is spelled with .json by the config and without it further down the
+// chain. tsc tries the name as written first, so it is asked for before the held .json is taken.
+func TestAHeldJSONIsNotTakenBeforeTheBareName(t *testing.T) {
+	m, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct{ config, up, dir string }{
+		"outside the config's folder": {config: "packages/a/tsconfig.json", up: "../../", dir: ""},
+		"inside the config's folder":  {config: "packages/a/tsconfig.json", up: "./", dir: "packages/a/"},
+	} {
+		held := map[string]string{c.dir + "base.json": `{}`, c.dir + "mid.json": `{"extends":"./base"}`}
+		req := wire.PlanRequest{
+			Gathered: wire.Gathered{ToolVersion: "6.0.3", Config: []wire.Config{cfg(c.config, `{"extends":["`+c.up+`base.json","`+c.up+`mid.json"]}`)}},
+			For:      wire.ForConfig, Target: "source",
+		}
+		var rounds [][]string
+		for req.Round = 0; req.Round < 3; req.Round++ {
+			plan, err := m.Plan(req)
+			if err != nil {
+				t.Fatalf("%s, round %d: %v", name, req.Round, err)
+			}
+			if plan.Steps[0].Run != nil {
+				break
+			}
+			var globs []string
+			for i, s := range plan.Steps {
+				globs = append(globs, s.Read.Glob)
+				files := []wire.File{}
+				if text, ok := held[s.Read.Glob]; ok {
+					files = []wire.File{{Path: s.Read.Glob, Data: wire.Bytes{Data: []byte(text)}}}
+				}
+				req.Have = append(req.Have, wire.Result{Round: req.Round, Step: i, Kind: wire.KindRead, Files: files})
+			}
+			rounds = append(rounds, globs)
+		}
+		if len(rounds) != 2 || !slices.Equal(rounds[1], []string{c.dir + "base"}) {
+			t.Errorf("%s: rounds %q, want the second to ask for %q", name, rounds, c.dir+"base")
+		}
+	}
+}

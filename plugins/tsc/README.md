@@ -52,8 +52,8 @@ tracked and a file or link named `base`, with no ending, stands beside it untrac
 
 ## What works today
 
-- `gragas check` reads the `tsconfig.json` at the repository's root through this plugin and compares its effective
-  options with the rules that bind tsc. A `tsconfig.json` in another folder is not read.
+- `gragas check` reads the `tsconfig.json` at the repository's root, and in a package below it, through this plugin and
+  compares its effective options with the rules that bind tsc.
 - `build` writes one `tsconfig.json` for each package's folder, which that package's own `tsconfig.json` extends.
 - `gragas prove` runs the rules' example pairs with a file written from their entries. If it says that it leaves the tool out, name the
   level with `--level`.
@@ -74,8 +74,8 @@ file of one tsconfig, and `not_done` names each rule that this leaves short: an 
 of a package that reaches the files of a package below it, which the upper `tsconfig.json` takes in; and a level or a
 value decided for a folder below a package's.
 
-Below the repository's root the line climbs to `.gragas/` (`../../.gragas/...`). A config read takes files at and below
-the config's own folder alone, so such a `tsconfig.json` is refused by name when it is read for its rules.
+Below the repository's root the line climbs to `.gragas/` (`../../.gragas/...`). A config read follows it there, so
+such a `tsconfig.json` is read for its rules, where the built file is in git.
 
 `compare` judges a package by the `tsconfig.json` in its folder, where the folder holds a second config too, and names
 each other config there as unread. A changed value goes to the entries that hold its rule; `not_done` names a rule that
