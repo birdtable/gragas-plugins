@@ -11,7 +11,7 @@ Since 6.0.0. A major version: the manifest is of plugin contract 4. It is the on
 - What `preset.readback` declared is `build.readback`.
 - The built file sets `run.relative-path-mode` to `gitroot`, where 6.0.0 wrote `wd`: its paths are read from the
   repository's root, also in a run started in a module below it. The project's own rows count from it.
-- `build` refuses a custom linter in `project.yml`, as a custom linter is refused elsewhere.
+- A build refuses a project's file that names a custom linter, as a read and a run do.
 - A file belongs to its deepest package: a linter a nested package does not bind is left out in its folder, or
   `not_done` names the rule and the folder. A warning level that cannot be written names every rule it is of.
 - The plugin answers contract 4 alone.

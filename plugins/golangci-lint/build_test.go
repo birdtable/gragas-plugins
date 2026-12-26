@@ -146,11 +146,16 @@ func TestTheProjectsOwnFileCannotBringACustomLinter(t *testing.T) {
 		"linters:\n  settings:\n    custom:\n      mine:\n        type: module\n",
 		"linters.settings.custom.mine.type: module\n",
 		"Linters:\n  Settings:\n    Custom:\n      mine: {}\n",
+		"linters:\n  settings:\n    custom: mine\n",
 	} {
 		_, err := withOwn([]byte("{\"version\": \"2\"}\n"), []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(own)}}})
 		if err == nil || !strings.Contains(err.Error(), "custom") {
 			t.Errorf("%q: err = %v, want a refusal that names the custom linter", own, err)
 		}
+	}
+	// an empty mapping names none
+	if _, err := withOwn([]byte("{\"version\": \"2\"}\n"), []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte("linters:\n  settings:\n    custom: {}\n")}}}); err != nil {
+		t.Errorf("an empty custom: %v", err)
 	}
 }
 
@@ -200,6 +205,32 @@ func TestAFileBelongsToItsDeepestPackage(t *testing.T) {
 		t.Errorf("severity rows = %s, want one for lower/", rows)
 	}
 	want := []wire.NotDone{{Rule: "a", What: "leave-out", Folders: []string{"deep"}, Why: "errcheck is not bound here, and a row for this folder would take the folders below that bind it"}}
+	if !reflect.DeepEqual(got.NotDone, want) {
+		t.Errorf("not done = %+v, want %+v", got.NotDone, want)
+	}
+}
+
+// TestAWarningDoesNotTakeAnErrorThatHoldsFromAbove: the use that governs a folder can stand above it, so no row
+// makes a warning there of the error another entry of the root holds.
+func TestAWarningDoesNotTakeAnErrorThatHoldsFromAbove(t *testing.T) {
+	t.Parallel()
+	p, err := newPlugin(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := func(rule string) wire.BuildEntry {
+		return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: "errcheck", Target: "source", Severity: "error", Rules: []string{rule}}}
+	}
+	got, err := p.Build(wire.BuildRequest{
+		ToolVersion: "2.15.0",
+		Inputs:      []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}},
+		Packages:    []wire.BuildPackage{{Folder: "", Entries: []wire.BuildEntry{entry("a"), entry("b")}}},
+		Level:       []wire.RuleLevel{{Rule: "a", Level: wire.SetWarn, Folders: []string{"apps/web"}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []wire.NotDone{{Rule: "a", What: "level-warn", Folders: []string{"apps/web"}, Why: "errcheck is an error for another rule on the same files"}}
 	if !reflect.DeepEqual(got.NotDone, want) {
 		t.Errorf("not done = %+v, want %+v", got.NotDone, want)
 	}

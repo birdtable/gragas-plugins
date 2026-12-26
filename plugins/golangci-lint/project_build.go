@@ -390,9 +390,16 @@ func warnedPaths(r wire.BuildRequest, key string, uses []use, strictest wire.Sev
 	}
 	row := func(own int, rules []string, folder string) {
 		clash := false
+		// what holds in folder is what its deepest package at or above it binds, and what is bound below it
+		holds := ""
+		for _, u := range uses {
+			if under(folder, u.folder) && len(u.folder) > len(holds) {
+				holds = u.folder
+			}
+		}
 		for i, u := range uses {
-			// a file belongs to its deepest package, so a use above folder does not hold there
-			clash = clash || i != own && u.entry.Severity == "error" && under(u.folder, folder) && !warnedToo(u, folder)
+			at := u.folder == holds || under(u.folder, folder)
+			clash = clash || i != own && u.entry.Severity == "error" && at && !warnedToo(u, folder)
 		}
 		if clash {
 			missed = append(missed, forEach(rules, wire.NotDone{What: "level-warn", Folders: []string{folder}, Why: key + " is an error for another rule on the same files"})...)

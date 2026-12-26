@@ -5,7 +5,7 @@ names it with `--config`. The text of the file is strict JSON, which YAML reads 
 
 From 6.0.0 the rulebook writes `presets/golangci-lint/settings.yml` and the project writes `project.yml`, both YAML. The
 plugin's `build` writes the placed file with the project's own lines in it (`project_build.go`); lines it refuses are not
-joined, and the refusal says why. A custom linter in `project.yml` is refused there as it is elsewhere. A file
+joined, and the refusal says why. A build refuses a project's file that names a custom linter, as a read and a run do. A file
 belongs to its deepest package: a linter a nested package does not bind is left out in its folder by a path row, or
 `not_done` names the rule and the folder where no row can say it. `compare` answers each line of `project.yml` against the rulebook's (`compare.go`). A whole number reaches the tool as one, from either file (`tool_test.go` holds both).
 
@@ -104,7 +104,7 @@ names, and hides none.
 
 ## Refused configs
 
-A config that names a custom linter is refused, in a read and in a run (`plugin.go`). A run also refuses
+A config that names a custom linter is refused, in a read, in a run and in a build (`plugin.go`). A run also refuses
 `output.formats.<format>.path` and gocritic's `ruleguard` settings, which a read accepts (`runOnly`). The manifest's
 `config_loads_code: false` rests on these, so read the tool's loader again when `tool_versions` grows.
 
