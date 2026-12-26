@@ -14,6 +14,8 @@ Since 6.0.0. A major version: the manifest is of plugin contract 4. It is the on
 - A build refuses a project's file that names a custom linter, as a read and a run do.
 - A file belongs to its deepest package: a linter a nested package does not bind is left out in its folder, or
   `not_done` names the rule and the folder. A warning level that cannot be written names every rule it is of.
+  A linter that warns in a folder and is an error in a package below it has a severity row for each, the
+  deeper one first.
 - The plugin answers contract 4 alone.
 - `build` answers no notes: a block of `settings.yml` for a linter that no binding has on is left out of the file
   without a word.

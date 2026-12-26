@@ -235,3 +235,71 @@ func TestAWarningDoesNotTakeAnErrorThatHoldsFromAbove(t *testing.T) {
 		t.Errorf("not done = %+v, want %+v", got.NotDone, want)
 	}
 }
+
+// TestAnErrorBelowAWarningHasItsRowFirst: the first severity row that matches wins, so the packages below a warning
+// that hold the linter at error stand before it, and a warning further down before them.
+func TestAnErrorBelowAWarningHasItsRowFirst(t *testing.T) {
+	t.Parallel()
+	p, err := newPlugin(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := func(severity wire.Severity, rule string) []wire.BuildEntry {
+		return []wire.BuildEntry{{PresetEntry: wire.PresetEntry{Key: "errcheck", Target: "source", Severity: severity, Rules: []string{rule}}}}
+	}
+	got, err := p.Build(wire.BuildRequest{
+		ToolVersion: "2.15.0",
+		Inputs:      []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}},
+		Packages: []wire.BuildPackage{
+			{Folder: "", Entries: entry("warning", "a")},
+			{Folder: "lower", Entries: entry("error", "b")},
+			{Folder: "lower/deeper", Entries: entry("warning", "c")},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var built struct {
+		Severity struct {
+			Rules []struct{ Path, Severity string } `json:"rules"`
+		} `json:"severity"`
+	}
+	if err := json.Unmarshal([]byte(got.Files[0].Text), &built); err != nil {
+		t.Fatal(err)
+	}
+	rows := built.Severity.Rules
+	if len(rows) != 3 || len(got.NotDone) != 0 {
+		t.Fatalf("severity rows = %+v, not done = %+v, want three rows and nothing left", rows, got.NotDone)
+	}
+	for i, want := range []struct{ folder, severity string }{{"lower/deeper/", "warning"}, {"lower/", "error"}, {"", "warning"}} {
+		if !strings.Contains(rows[i].Path, want.folder) || rows[i].Severity != want.severity {
+			t.Errorf("row %d = %+v, want %s on %q", i, rows[i], want.severity, want.folder)
+		}
+	}
+}
+
+// TestALinterEveryUseOfWarnsIsAWarning: severity.default is error, so a linter no use holds as an error has its row too,
+// and nothing of its entry is said to be lost.
+func TestALinterEveryUseOfWarnsIsAWarning(t *testing.T) {
+	t.Parallel()
+	p, err := newPlugin(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, entry := range map[string]wire.PresetEntry{
+		"warning": {Key: "errcheck", Target: "source", Severity: "warning", Rules: []string{"a"}},
+		"trial":   {Key: "errcheck", Target: "source", Severity: "error", Trial: true, Rules: []string{"a"}},
+	} {
+		got, err := p.Build(wire.BuildRequest{
+			ToolVersion: "2.15.0",
+			Inputs:      []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}},
+			Packages:    []wire.BuildPackage{{Folder: "", Entries: []wire.BuildEntry{{PresetEntry: entry}}}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(got.Files[0].Text, `"severity": "warning"`) || len(got.NotDone) != 0 {
+			t.Errorf("%s: not done = %+v, built = %s", name, got.NotDone, got.Files[0].Text)
+		}
+	}
+}

@@ -107,6 +107,12 @@ func (p *plug) preset(req presetRequest) (presetResponse, error) {
 		for _, r := range e.Rules {
 			one := e
 			one.Rules = []string{r}
+			// The options are written into the settings below and true is the linter switched on, so the list is
+			// not the place for either and the SDK is not to say they are lost.
+			one.Options = nil
+			if string(one.Value) == "true" {
+				one.Value = nil
+			}
 			each.Entries = append(each.Entries, one)
 			from = append(from, i)
 		}

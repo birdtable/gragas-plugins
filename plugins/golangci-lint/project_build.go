@@ -378,7 +378,7 @@ func excludedPaths(r wire.BuildRequest, key string, uses []use) ([]map[string]an
 // warnedPaths are the severity rows of a linter whose uses differ: the paths where it is a warning while elsewhere it
 // is an error.
 func warnedPaths(r wire.BuildRequest, key string, uses []use, strictest wire.Severity) ([]map[string]any, []wire.NotDone) {
-	var paths []string
+	var folders, above []string // where it is a warning, and the packages below those where it stays an error
 	var missed []wire.NotDone
 	// warnedToo is whether the project set every rule of the use to warn in folder.
 	warnedToo := func(u use, folder string) bool {
@@ -397,15 +397,24 @@ func warnedPaths(r wire.BuildRequest, key string, uses []use, strictest wire.Sev
 				holds = u.folder
 			}
 		}
+		var below []string
 		for i, u := range uses {
-			at := u.folder == holds || under(u.folder, folder)
-			clash = clash || i != own && u.entry.Severity == "error" && at && !warnedToo(u, folder)
+			if i == own || u.entry.Severity != "error" {
+				continue
+			}
+			switch {
+			case u.folder == holds:
+				clash = clash || !warnedToo(u, folder)
+			case under(u.folder, folder) && !warnedToo(u, u.folder):
+				below = append(below, u.folder)
+			}
 		}
 		if clash {
 			missed = append(missed, forEach(rules, wire.NotDone{What: "level-warn", Folders: []string{folder}, Why: key + " is an error for another rule on the same files"})...)
 			return
 		}
-		paths = append(paths, folderRegexp(folder))
+		folders = append(folders, folder)
+		above = append(above, below...)
 	}
 	for i, u := range uses {
 		if strictest == "error" && u.entry.Severity == "warning" {
@@ -430,10 +439,36 @@ func warnedPaths(r wire.BuildRequest, key string, uses []use, strictest wire.Sev
 			}
 		}
 	}
-	if len(paths) == 0 {
-		return nil, missed
+	return severityRows(key, folders, above), missed
+}
+
+// severityRows are a linter's rows for the folders where it is a warning and those below where it stays an error. The
+// first row that matches wins, so where there are both, a deeper folder's row stands before a higher one's.
+func severityRows(key string, warnings, errors []string) []map[string]any {
+	type at struct{ folder, severity string }
+	var list []at
+	for _, f := range warnings {
+		list = append(list, at{f, "warning"})
 	}
-	return []map[string]any{{"linters": []string{key}, "path": anyOf(paths), "severity": "warning"}}, missed
+	for _, f := range errors {
+		if !slices.Contains(warnings, f) {
+			list = append(list, at{f, "error"})
+		}
+	}
+	if len(errors) > 0 {
+		slices.SortStableFunc(list, func(a, b at) int { return len(b.folder) - len(a.folder) })
+		list = slices.Compact(list)
+	}
+	var rows []map[string]any
+	for i := 0; i < len(list); {
+		var paths []string
+		severity := list[i].severity
+		for ; i < len(list) && list[i].severity == severity; i++ {
+			paths = append(paths, folderRegexp(list[i].folder))
+		}
+		rows = append(rows, map[string]any{"linters": []string{key}, "path": anyOf(paths), "severity": severity})
+	}
+	return rows
 }
 
 // rootPaths sets the path mode of the built file or of a fixture run's copy of it, last: the project's lines are checked
