@@ -205,14 +205,14 @@ packages:
     clear: "2026-12-13"
     licence: MIT
     source: https://www.npmjs.com/package/syncpack/v/15.5.0
-  - plugin: markdownlint
+  - plugin: markdownlint-cli2
     package: markdownlint-cli2
     version: 0.24.0
     released: "2026-10-21"
     clear: "2026-10-28"
     licence: MIT
     source: https://www.npmjs.com/package/markdownlint-cli2/v/0.24.0
-  - plugin: markdownlint
+  - plugin: markdownlint-cli2
     package: markdownlint-cli2-formatter-json
     version: 0.0.10
     released: "2026-09-20"

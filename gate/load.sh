@@ -3,9 +3,13 @@
 # plugin? For each plugin the change touches (gate/load-plan.sh): the bundle is built, gragas adds it to the
 # book and writes the preset anew, the old file taken away first, and the real tool loads that file
 # untouched, reports a planted fault, and refuses a broken copy.
+# Only a plugin on plugin contract 4 is loaded: one on 3 is not moved yet, is named so, and is not counted as passed.
+# The book is a small one of this run's own, made from the rule book at book_sha: its lock holds the plugins loaded
+# here and no other, and every other tool of the rule book's lock is listed as hand-written (hand_written_presets), so
+# that gragas asks no plugin for it. The rule book's own lock is on contract 3, which the pinned gragas does not open.
 #
-# It APPROVES every plugin of the book's lock, the touched ones it has just built and those the book pins
-# at book_sha, each by name, version and digest, printed. So it runs on a GitHub-hosted runner alone, which
+# It APPROVES every plugin of that small book's lock, the ones it has just built, each by name, version and digest,
+# printed. So it runs on a GitHub-hosted runner alone, which
 # holds no secret here and is thrown away after the job. It is never run on anyone's own machine
 # (gate/load-refusal-plants.sh goes red when it no longer refuses).
 # Env, from the Taskfile: GO_PIN, GRAGAS_PIN. .tools/bin/ast-grep is the pinned release, fetched by the task.
@@ -32,6 +36,22 @@ for name in $(printf '%s\n' "$plan" | sed -n 's/^load //p'); do
 done
 if [ -z "$names" ]; then
   echo "load: none of $* is touched since $base"
+  exit 0
+fi
+moved=
+for name in $names; do
+  if jq -e '.contract == 4' plugins/"$name"/*/plugin.json >/dev/null; then
+    moved="$moved$name "
+  elif jq -e '.contract == 3' plugins/"$name"/*/plugin.json >/dev/null; then
+    echo "load: $name is not moved yet (plugin contract 3), so this job loads no preset of it, and nothing of it has passed"
+  else
+    echo "::error::load: $name: plugin.json's contract is neither 3 nor 4"
+    exit 1
+  fi
+done
+names=$moved
+if [ -z "$names" ]; then
+  echo "load: nothing to load: no touched plugin of $* is on plugin contract 4"
   exit 0
 fi
 echo "load: $names(changed since $base), with the rule book at $book_sha"
@@ -80,19 +100,14 @@ done
 
 cd "$w/book"
 [ -f plugins/lock.json ] || { echo "load: the book at $book_sha has no plugins/lock.json" >&2; exit 1; }
-for name in $names; do
-  rm -rf "plugins/$name"
-  mkdir -p "plugins/$name"
-  cp -R "$w/added/plugins/$name/." "plugins/$name/"
-done
-jq --slurpfile added "$w/added/plugins/lock.json" \
-  '($added[0].plugins | map(.name)) as $new
-   | .plugins = ((.plugins | map(select(.name as $n | $new | index($n) | not))) + $added[0].plugins | sort_by(.name))' \
-  plugins/lock.json >"$w/lock.json"
-cp "$w/lock.json" plugins/lock.json
-# One change to this run's copy of the book alone. It keeps no generated preset, so gragas would write none:
-# the tools below load what gragas writes, so the copy keeps them.
-jq '.presets_in_tree = true' rulebook/rulebook.json >"$w/identity.json"
+# The small book: the loaded plugins alone, and the lock's other tools hand-written. It keeps no generated preset, so
+# gragas would write none: the tools below load what gragas writes, so the copy keeps them.
+others=$(jq -c --slurpfile added "$w/added/plugins/lock.json" \
+  '($added[0].plugins | map(.name)) as $new | [.plugins[].name | select(. as $n | $new | index($n) | not)]' plugins/lock.json)
+rm -rf plugins
+cp -R "$w/added/plugins" plugins
+jq --argjson others "$others" '.presets_in_tree = true | .hand_written_presets = ((.hand_written_presets // []) + $others | unique)' \
+  rulebook/rulebook.json >"$w/identity.json"
 cp "$w/identity.json" rulebook/rulebook.json
 
 echo "================ approved for this run, by name, version and digest"

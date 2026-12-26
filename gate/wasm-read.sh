@@ -24,7 +24,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 # The listing keeps its own status (a failed ls-tree is red, never an empty green). An empty list is green only while
-# RELEASES names no release on contract 3, and red once it does. Each file is read as its raw blob by its object id from the listing (git cat-file blob):
+# RELEASES names no release, and red once it does. Each file is read as its raw blob by its object id from the listing (git cat-file blob):
 # no archive, no checkout and no filter, so no .gitattributes line (working-tree-encoding, eol, ident, export-subst) and
 # no core.autocrlf can change the bytes read from the bytes a release ships. A record is "<mode> <type> <oid>TAB<path>",
 # NUL-ended; a path holding a newline would break the lines, and is red.
@@ -37,8 +37,9 @@ lines="$(wc -l < "$tmp/all.nl" | tr -d ' ')"
 grep -E "^[0-7]+ blob [0-9a-f]+${tab}plugins/[^/]+/[^/]+/plugin\.wasm\$" "$tmp/all.nl" > "$tmp/list" || true
 n="$(wc -l < "$tmp/list" | tr -d ' ')"
 if [ "$n" -eq 0 ]; then
-  # No bundle yet is green only while RELEASES names no release on contract 3 (a tag <name>/v3.*); once it names one the
-  # tree holds its plugin.wasm, so none tracked is red (the rule of gate/plugins.sh).
+  # No bundle yet is green only while RELEASES names no release (a tag <name>/v*, whatever its number: a plugin's version does
+  # not say which contract it speaks); once it names one the tree holds its plugin.wasm, so none tracked is red (the rule
+  # of gate/plugins.sh).
   # A RELEASES the tree does not hold names no release. One it holds must be read, and grep ends 0 (found), 1 (none)
   # or 2 (an error that stops this member, never a "none").
   : > "$tmp/released"
@@ -46,15 +47,15 @@ if [ "$n" -eq 0 ]; then
     git -C "$root" show HEAD:RELEASES > "$tmp/released" || { echo "wasm-read: RELEASES of HEAD could not be read: this member is red" >&2; exit 1; }
   fi
   rel=0
-  grep -q -E '^[^ #]+/v3\.' "$tmp/released" || rel=$?
+  grep -q -E '^[^ #]+/v[0-9]' "$tmp/released" || rel=$?
   case "$rel" in
     0)
-    echo "wasm-read: the tree of HEAD tracks no plugins/<name>/<version>/plugin.wasm, and RELEASES names a release on contract 3: this member is red" >&2; exit 1
+    echo "wasm-read: the tree of HEAD tracks no plugins/<name>/<version>/plugin.wasm, and RELEASES names a release: this member is red" >&2; exit 1
       ;;
     1) ;;
     *) echo "wasm-read: grep of RELEASES ended $rel, so the rule is not decided: this member is red" >&2; exit 1 ;;
   esac
-  echo "wasm-read: no plugin.wasm tracked yet, and RELEASES names no release on contract 3: nothing to read"; exit 0
+  echo "wasm-read: no plugin.wasm tracked yet, and RELEASES names no release: nothing to read"; exit 0
 fi
 # The throwaway repo has its own config: no user config, hook template, signing or HOME of the caller reaches its commits.
 r="$tmp/repo"

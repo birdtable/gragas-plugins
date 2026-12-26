@@ -29,7 +29,7 @@ const goldenUpdateCall = "birdtable/ci/.github/workflows/go-golden-update.yml@"
 const (
 	goldenUpdateBranch  = "${{ inputs.branch }}"
 	goldenUpdatePattern = "${{ inputs.pattern }}"
-	goldenUpdatePackage = "${{ format('./plugins/{0}', inputs.plugin) }}"
+	goldenUpdatePackage = "${{ inputs.plugin == 'wasm' && './gate/wasm' || format('./plugins/{0}', inputs.plugin) }}"
 )
 
 var goldenUpdateSettings = []string{"branch", "go-version-file", "own-module", "package", "pattern"}
@@ -46,7 +46,7 @@ func read(t *testing.T, rel string) string {
 // TestTheGoldenUpdateWorkflowPushesNothing: golden-update.yml runs by dispatch alone, its token reads the
 // repository and writes nothing to it, and its one job calls birdtable/ci's go-golden-update.yml at @main
 // with no step, no secret and no setting of its own beyond the branch, the pattern, the package
-// built from the plugin input alone, and the workspace's go.work and own module; it passes -update to go
+// built from the plugin input alone (gate/wasm for `wasm`, which no plugin folder may then be named), and the workspace's go.work and own module; it passes -update to go
 // test through that call, and no other workflow passes it, since no gate does. The branch is the caller's
 // input, passed whole to the shared workflow, which refuses a name that is not a plain branch's and checks
 // out the commit it resolves on this repository alone. Risk: a workflow that rewrites the case answers and
@@ -85,10 +85,14 @@ func TestTheGoldenUpdateWorkflowPushesNothing(t *testing.T) {
 		{"the pattern from another input", with("pattern", "${{ inputs.branch }}")},
 		{"the package from the pattern", with("package", "${{ inputs.pattern }}")},
 		{"every package", with("package", "./...")},
+		{"wasm pointing at another folder", with("package", strings.Replace(goldenUpdatePackage, "./gate/wasm", "./gate/record", 1))},
 		{"the package pasted whole from the plugin", with("package", "${{ inputs.plugin }}")},
 		{"no module of its own", with("own-module", false)},
 		{"no workspace", with("go-version-file", "go.mod")},
 	})
+	if _, err := os.Lstat(filepath.Join(root, "plugins", "wasm")); !os.IsNotExist(err) {
+		t.Errorf("plugins/wasm is there (%v): golden-update.yml reads the plugin `wasm` as gate/wasm", err)
+	}
 	entries, err := os.ReadDir(filepath.Join(root, ".github", "workflows"))
 	if err != nil {
 		t.Fatal(err)
