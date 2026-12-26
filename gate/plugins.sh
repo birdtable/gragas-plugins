@@ -7,9 +7,21 @@
 # pinned gragas. A committed plugin.wasm is replaced by that build, so the bytes tested are the ones
 # the pinned tools make from the source, and it is red when its bytes are not that build's (C3 holds
 # the build to the manifest's digest, so a stale committed one would pass it). With no plugin folder it passes and says so.
-# A plugin folder with no bundle passes ("no bundle yet") only while RELEASES names no release of it on contract 3
-# (a tag <name>/v3.*: a plugin's major version is its contract); once RELEASES names one, a plugin that holds no bundle
-# is red, so a released plugin keeps its bundle. This rule is permanent, not a step of the move to contract 3.
+# A plugin folder with no bundle passes ("no bundle yet") only while RELEASES names no release of it (a tag
+# <name>/v*); once RELEASES names one, a plugin that holds no bundle is red, so a released plugin keeps its bundle.
+# This rule is permanent. A plugin's version does not say which plugin contract it speaks: plugin.json does.
+# The plugin contract, read by jq from each bundle's plugin.json (the pinned gragas speaks one, 4):
+#   4          every check below
+#   3          not tested. The bundle is on the list "not moved yet", printed by name with its count in every run, and is
+#              never counted as passed. A harness bundle (gate/plugin-road.sh) is counted apart from the plugins that
+#              have to move, so that their list can reach zero: `plugin test` does not read a harness bundle.
+#   else, none red
+# The list is worked out from the bundles in each run, and no file holds it. Two reds keep it honest, both against one
+# base commit: a bundle on 3 whose plugin folder this change touches (any file under plugins/<name>/, its sources
+# too) is red, and a list longer than the base's is red. The base is, on a push to main, the commit main was at
+# before the push (the event's "before"); in a merge group, its base sha; else the merge base of origin/main and HEAD.
+# A base that is missing, all zeros or not in the clone is red, never a pass. It is asked for only when a bundle is
+# on 3: an empty list is no longer than any.
 # A bundle of kind tool whose plugin.json names another name or tool than its folder is red: gragas releases none.
 # A bundle <root>/RELEASES records (<name>/v<version> as a line's first word) is released, and is not built
 # here: the module's source is the next version's, and the released folder, its manifest's wasm digest
@@ -19,6 +31,8 @@
 # C3 holds to that digest, and red when it carries none. A line that names no tag on origin is red in the
 # ledger member, so a line cannot spare a bundle that was never released its build.
 # Env, from the Taskfile: GO_PIN (the Go toolchain) and GRAGAS_PIN (the gragas commit).
+# Each shard prints the part of the list it was dealt, so the shards' parts are the whole list; a shard with no bundle
+# on 4 says it has nothing to test. The two reds are judged over the whole tree, in every shard.
 # PLUGINS_SHARD=<n> (set by the Taskfile's shard tasks alone, a job of CI each): only the bundles of shard n are built
 # and tested. shard_bundles deals them out by the seconds gate/shard-times.txt gives each, so that the shards take
 # about as long as each other; a bundle with no row there is dealt all the same. The shards are as many as those tasks
@@ -37,8 +51,6 @@ set -eu
 : "${GO_PIN:?plugins: GO_PIN is not set (run through the Taskfile)}"
 : "${GRAGAS_PIN:?plugins: GRAGAS_PIN is not set (run through the Taskfile)}"
 root="$(cd "$1" && pwd -P)"
-# The contract the pinned gragas speaks, and the major version of every plugin released on it.
-CONTRACT=3
 # A symlink anywhere under plugins/ is refused before anything reads the tree: the plugins folder itself, a
 # plugin folder, a module's sources, a bundle or a file in one. Through a link the member would build or test
 # bytes the commit does not hold, and a copy keeps a link, which may dangle there and pass for a missing file.
@@ -180,9 +192,9 @@ red_skips() {
       18) want="entries has a recording for each tool version tested" ;;
       19) want="findings has a planted output, a clean control and a tool failure" ;;
       20) want="plan has a one-round case and a refused case with a path" ;;
-      21) want="preset has a golden, the mark on its first line and a refused option" ;;
+      21) want="build has a golden, the mark on its first line and a refused option" ;;
       22) want="rank has a pair each for tighter, weaker and same, and a swap swaps the answer" ;;
-      23) want="a preset, recorded, reads back as the same entries" ;;
+      23) want="a build's files, recorded, read back as the same entries" ;;
       *) return 1 ;;
     esac
     [ "$nm" = "$want" ] || return 1
@@ -196,6 +208,99 @@ $hits
 EOF
   printf '%s' "$said"
 }
+# contract_of <plugin.json>: 4, 3, none, unreadable, or the value the file holds, as JSON.
+contract_of() {
+  jq -s -r 'if length == 1 and (.[0] | type) == "object" then
+    (.[0].contract | if . == 4 then "4" elif . == 3 then "3" elif . == null then "none" else tojson end)
+    else "unreadable" end' "$1" 2>/dev/null || echo unreadable
+}
+# base_commit: prints the commit the change and the list are held against (the header says which), or says why there
+# is none and fails.
+base_commit() {
+  ref=""
+  from="the merge base of origin/main and HEAD"
+  if [ "$(git -C "$root" rev-parse --show-toplevel 2>/dev/null)" != "$root" ]; then
+    echo "plugins: $root is not the top of a git work tree" >&2; return 1
+  fi
+  if [ "${GITHUB_EVENT_NAME:-}" = push ] && [ "${GITHUB_REF:-}" = refs/heads/main ]; then
+    from="the event's before, the commit main was at before this push"
+    ref="$(jq -r '.before // ""' "${GITHUB_EVENT_PATH:-/dev/null}" 2>/dev/null)" || ref=""
+  elif [ "${GITHUB_EVENT_NAME:-}" = merge_group ]; then
+    from="the merge group's base sha"
+    ref="$(jq -r '.merge_group.base_sha // ""' "${GITHUB_EVENT_PATH:-/dev/null}" 2>/dev/null)" || ref=""
+  else
+    ref="$(git -C "$root" merge-base origin/main HEAD 2>/dev/null)" || ref=""
+  fi
+  case "$ref" in
+    *[!0]*) ;;
+    *) echo "plugins: no base commit: $from is missing or all zeros" >&2; return 1 ;;
+  esac
+  git -C "$root" rev-parse -q --verify "$ref^{commit}" 2>/dev/null ||
+    { echo "plugins: no base commit: $from, $ref, is not a commit of this clone" >&2; return 1; }
+}
+# hold_to_base: the two reds of the list "not moved yet" ($tmp/notmoved, "<name>/<version> <tool|harness>" lines).
+hold_to_base() {
+  base="$(base_commit)" || return 1
+  # To files first, so that a git that fails is not read as no change.
+  git -C "$root" diff -z --name-only --no-renames "$base" -- plugins > "$tmp/diff.z" || return 1
+  git -C "$root" ls-files -z --others --exclude-standard -- plugins >> "$tmp/diff.z" || return 1
+  tr '\000' '\n' < "$tmp/diff.z" | sed -n 's|^plugins/\([^/]*\)/.*|\1|p' | LC_ALL=C sort -u > "$tmp/touched"
+  held=0
+  while read -r at kind; do
+    if grep -q -x -F -- "${at%%/*}" "$tmp/touched"; then
+      echo "plugins: plugins/$at: this change touches plugins/${at%%/*}/ and the bundle is not on plugin contract 4: a plugin that is changed is moved" >&2; held=1
+    fi
+  done < "$tmp/notmoved"
+  git -C "$root" ls-tree -r -z --name-only "$base" -- plugins > "$tmp/base.z" || return 1
+  tr '\000' '\n' < "$tmp/base.z" | { grep -E '^plugins/[^/]+/[^/]+/plugin\.json$' || true; } > "$tmp/base.bundles"
+  was_tool=0; was_harness=0
+  while IFS= read -r at; do
+    git -C "$root" show "$base:$at" > "$tmp/base.json" || return 1
+    [ "$(contract_of "$tmp/base.json")" = 3 ] || continue
+    n="${at#plugins/}"; n="${n%%/*}"
+    if jq -e '.kind == "harness"' "$tmp/base.json" >/dev/null && grep -q -x -F -- "$n" "$(dirname "$0")/harness-plugins"; then
+      was_harness=$((was_harness+1))
+    else
+      was_tool=$((was_tool+1))
+    fi
+  done < "$tmp/base.bundles"
+  for kind in tool harness; do
+    now="$(grep -c " $kind\$" "$tmp/notmoved" || true)"
+    case "$kind" in tool) was="$was_tool" ;; *) was="$was_harness" ;; esac
+    if [ "$now" -gt "$was" ]; then
+      echo "plugins: the list of $kind bundles not moved yet is longer than at $base: $now, and it was $was" >&2; held=1
+    fi
+  done
+  return "$held"
+}
+: > "$tmp/notmoved"
+for b in "$root"/plugins/*/*/; do
+  [ -f "$b/plugin.json" ] || continue
+  [ "$(contract_of "$b/plugin.json")" = 3 ] || continue
+  name="$(basename "$(dirname "$b")")"
+  if ! road="$(sh "$(dirname "$0")/plugin-road.sh" "${b%/}" "$name" 2>&1)"; then
+    echo "plugins: plugins/$name/$(basename "$b"): $road" >&2; bad=1; road=tool
+  fi
+  [ "$road" = harness ] || road=tool
+  printf '%s/%s %s\n' "$name" "$(basename "$b")" "$road" >> "$tmp/notmoved"
+done
+if [ -s "$tmp/notmoved" ]; then
+  hold_to_base || { echo "plugins: the list of bundles not moved yet did not hold against its base: red, not a pass" >&2; bad=1; }
+fi
+# listed <tool|harness>: "<count>: <name>/<version> ..." of that kind, of the shard's part when this is a shard.
+listed() {
+  sed -n "s| $1\$||p" "$tmp/notmoved" | LC_ALL=C sort > "$tmp/listed"
+  if [ -n "${PLUGINS_SHARD:-}" ]; then
+    { grep -x -F -f "$tmp/mine" "$tmp/listed" || true; } > "$tmp/listed.mine"
+    mv "$tmp/listed.mine" "$tmp/listed"
+  fi
+  printf '%s:' "$(wc -l < "$tmp/listed" | tr -d ' ')"
+  while IFS= read -r l; do printf ' %s' "$l"; done < "$tmp/listed"
+}
+part="${PLUGINS_SHARD:+, shard $PLUGINS_SHARD of $shards}"
+echo "plugins: not moved yet (plugin contract 3, not tested$part): $(listed tool)"
+echo "plugins: not moved yet, harness bundles (\`plugin test\` doesn't read a harness bundle$part): $(listed harness)"
+tested=0
 for d in "$root"/plugins/*/; do
   name="$(basename "$d")"
   if [ ! -f "$d/go.mod" ]; then
@@ -212,6 +317,14 @@ for d in "$root"/plugins/*/; do
     if ! jq -s -e --arg n "$name" 'length == 1 and (.[0] | .kind != "tool" or (.name == $n and .tool == $n))' "$b/plugin.json" >/dev/null 2>&1; then
       echo "plugins: $ref: a tool plugin's name, tool and folder are one word, and plugin.json's name or tool is not $name" >&2; bad=1
     fi
+    contract="$(contract_of "$b/plugin.json")"
+    case "$contract" in
+      4) ;;
+      3) continue ;;
+      none) echo "plugins: $ref: plugin.json names no contract: a bundle is on 4, or on 3 and not moved yet" >&2; bad=1; continue ;;
+      *) echo "plugins: $ref: plugin.json's contract is $contract: a bundle is on 4, or on 3 and not moved yet" >&2; bad=1; continue ;;
+    esac
+    tested=$((tested+1))
     mkdir -p "$tmp/$ref"
     cp -R "$b/." "$tmp/$ref/"
     released=0
@@ -279,21 +392,22 @@ for d in "$root"/plugins/*/; do
     esac
   done
   if [ "$n" -eq 0 ]; then
-    # The rule: a plugin folder with no bundle passes only while RELEASES names no release of it on the
-    # current contract. A tag <name>/v<contract>.<minor>.<patch> is a release on contract 3 (a plugin's major
-    # is the contract it speaks). Once one is recorded, a missing bundle is red.
-    # grep ends 0 for a match, 1 for none, and anything else (2) is an error that stops the run, not a "none".
+    # The rule: a plugin folder with no bundle passes only while RELEASES names no release of it (a tag
+    # <name>/v<version>). Once one is recorded, a missing bundle is red.
     rel=0
-    grep -q -E -- "^$name/v$CONTRACT\\." "$tmp/released" || rel=$?
+    grep -q -E -- "^$name/v[0-9]" "$tmp/released" || rel=$?
     case "$rel" in
       0)
-      echo "plugins: plugins/$name holds no bundle (plugins/$name/<version>/plugin.json), and RELEASES names a release of it on contract $CONTRACT: a released plugin keeps its bundle" >&2; bad=1
+      echo "plugins: plugins/$name holds no bundle (plugins/$name/<version>/plugin.json), and RELEASES names a release of it: a released plugin keeps its bundle" >&2; bad=1
         ;;
       1)
-      echo "plugins: plugins/$name: no bundle yet, and RELEASES names no release of it on contract $CONTRACT"
+      echo "plugins: plugins/$name: no bundle yet, and RELEASES names no release of it"
         ;;
       *) echo "plugins: plugins/$name: grep of RELEASES ended $rel, so the rule is not decided" >&2; bad=1 ;;
     esac
   fi
 done
+if [ "$tested" = 0 ]; then
+  echo "plugins: nothing to test${part}: no bundle here is on plugin contract 4"
+fi
 exit "$bad"
