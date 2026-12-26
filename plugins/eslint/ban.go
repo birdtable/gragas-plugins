@@ -176,10 +176,31 @@ func readBans(entries []wire.PresetEntry) (map[string][]ban, error) {
 			return nil, plugin.Refusedf(fmt.Sprintf("/entries/%d/key", i), "%s is bound by its plain key and by %s: ESLint holds one setting for the rule, so bind each ban under a name", e.Key, bans[0].key)
 		}
 	}
-	for _, bans := range out {
-		slices.SortFunc(bans, func(a, b ban) int { return strings.Compare(a.name, b.name) })
+	for rule, bans := range out {
+		slices.SortStableFunc(bans, func(a, b ban) int { return strings.Compare(a.name, b.name) })
+		out[rule] = joined(bans)
 	}
 	return out, nil
+}
+
+// joined is one ban where two rules bind it alike, as they do with files of their own, under the ids of both. One
+// stated otherwise stays twice, and the writer refuses the two.
+func joined(bans []ban) []ban {
+	var out []ban
+	for _, b := range bans {
+		at := slices.IndexFunc(out, func(o ban) bool {
+			return o.key == b.key && o.entry.Severity == b.entry.Severity && o.entry.Trial == b.entry.Trial && o.entry.Off == b.entry.Off &&
+				string(o.entry.Value) == string(b.entry.Value) && string(o.entry.Options) == string(b.entry.Options)
+		})
+		if at < 0 {
+			out = append(out, b)
+			continue
+		}
+		rules := slices.Concat(out[at].entry.Rules, b.entry.Rules)
+		slices.Sort(rules)
+		out[at].entry.Rules = slices.Compact(rules)
+	}
+	return out
 }
 
 // names is the string members of a list.

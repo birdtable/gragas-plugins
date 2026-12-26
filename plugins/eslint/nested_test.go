@@ -130,3 +130,15 @@ func TestAnEntryTwoRulesShareKeepsItsErrorWhileOneOfThemNeedsIt(t *testing.T) {
 		t.Errorf("both at warn: not_done = %q, built:\n%s", said, text)
 	}
 }
+
+// TestOneBanOfTwoRulesIsJoinedWithBoth: two rules bind one syntax ban with different files, and where the files meet
+// one object states the selector once, under both ids.
+func TestOneBanOfTwoRulesIsJoinedWithBoth(t *testing.T) {
+	text, said := builtWith(t, wire.BuildRequest{Packages: []packageEntries{{Folder: "apps/web", Entries: []packageEntry{
+		banOf("alpha", "b", nil), banOf("alpha", "a", []string{"apps/web/src/**"}),
+	}}}})
+	both := objectWith(text, "[a, b/alpha]")
+	if !strings.Contains(both, `["apps/web/**", "apps/web/src/**", "**/*.{`) || strings.Count(both, `"selector"`) != 1 || len(said) != 0 {
+		t.Errorf("not_done = %q, no object holds the ban once under both rules:\n%s", said, text)
+	}
+}
