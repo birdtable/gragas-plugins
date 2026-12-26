@@ -403,7 +403,20 @@ func check(t *testing.T, p project, bundleDir string) result {
 	if tool == "" || version == "" {
 		t.Fatalf("the manifest of %s names no tool or no version", p.plugin)
 	}
-	files := book(p, tool)
+	targets, _ := manifest["targets"].([]any)
+	if len(targets) == 0 {
+		t.Fatalf("the manifest of %s names no target", p.plugin)
+	}
+	target := fmt.Sprint(targets[0])
+	// A plugin that builds its file is compared with what a release holds: a
+	// book in a folder holds no built file, so its project pins a release.
+	provides, _ := manifest["provides"].([]any)
+	builds := slices.Contains(provides, any("build"))
+
+	files := map[string]string{}
+	if !builds {
+		files = book(p, tool, target)
+	}
 	files["go.mod"] = "module example.invalid/project\n\ngo 1.25\n"
 	files["main.go"] = "package main\n\nfunc main() {}\n"
 	for name, text := range p.files {
@@ -418,7 +431,9 @@ func check(t *testing.T, p project, bundleDir string) result {
 	if err != nil {
 		t.Fatal(err)
 	}
-	env := append(freshHome(home), "GRAGAS_GIT="+git)
+	env := append(freshHome(home), "GRAGAS_GIT="+git,
+		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.invalid",
+		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.invalid")
 	// A refusal comes before any tool is looked for, so only a read needs one.
 	if p.plugin == "golangci-lint" && p.want == read {
 		env = append(env, "GRAGAS_CONFIG="+named(t, bundleDir, linter(t)))
@@ -428,21 +443,21 @@ func check(t *testing.T, p project, bundleDir string) result {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The project pins the book in its folder book, and gragas takes a plugin
-	// there alone: the project reads the plugins that folder holds.
-	rulebook := filepath.Join(dir, "book")
-	if out, code := try(rulebook, env, bin, "plugin", "add", abs); code != 6 {
-		t.Fatalf("plugin add without --apply ended %d, want 6\n%s", code, out)
-	}
-	run(t, rulebook, env, bin, "plugin", "add", abs, "--apply")
 	id := p.plugin + "@" + version
-	shown, _ := try(dir, env, bin, "plugin", "approve", id)
-	line := regexp.MustCompile(`gragas plugin approve ` + regexp.QuoteMeta(id) + ` --digest (sha256:[0-9a-f]{64}) --apply`).
-		FindStringSubmatch(strings.Join(strings.Fields(shown), " "))
-	if line == nil {
-		t.Fatalf("the approval screen ends on no line to type\n%s", shown)
+	if builds {
+		made, err := released(p, tool, target, abs, id, manifest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		env = append(env, "GRAGAS_BASE_REF=base", "COLUMNS=10000")
+		pinRelease(t, dir, env, bin, made, manifest)
+	} else {
+		// The project pins the book in its folder book, and gragas takes a
+		// plugin there alone: the project reads the plugins that folder holds.
+		if err := approve(filepath.Join(dir, "book"), dir, env, bin, abs, id); err != nil {
+			t.Fatal(err)
+		}
 	}
-	run(t, dir, env, bin, "plugin", "approve", id, "--digest", line[1], "--apply")
 
 	// The exit code is the findings' and the unchecked rows' business: the
 	// document is what is judged.
@@ -482,6 +497,157 @@ func check(t *testing.T, p project, bundleDir string) result {
 	return r
 }
 
+// approve adds the bundle to the book in the folder rulebook, and approves it
+// from the folder at, which reads that book.
+func approve(rulebook, at string, env []string, bin, bundle, id string) error {
+	if out, code := try(rulebook, env, bin, "plugin", "add", bundle); code != 6 {
+		return fmt.Errorf("plugin add without --apply ended %d, want 6\n%s", code, out)
+	}
+	if err := done(rulebook, env, bin, "plugin", "add", bundle, "--apply"); err != nil {
+		return err
+	}
+	shown, _ := try(at, env, bin, "plugin", "approve", id)
+	line := regexp.MustCompile(`gragas plugin approve ` + regexp.QuoteMeta(id) + ` --digest (sha256:[0-9a-f]{64}) --apply`).
+		FindStringSubmatch(strings.Join(strings.Fields(shown), " "))
+	if line == nil {
+		return fmt.Errorf("the approval screen ends on no line to type\n%s", shown)
+	}
+	return done(at, env, bin, "plugin", "approve", id, "--digest", line[1], "--apply")
+}
+
+// done is try where only an end of 0 will do.
+func done(dir string, env []string, name string, args ...string) error {
+	if out, code := try(dir, env, name, args...); code != 0 {
+		return fmt.Errorf("%s %s ended %d\n%s", name, strings.Join(args, " "), code, out)
+	}
+	return nil
+}
+
+// release is a release of the small book: the bare repository that holds its
+// tag, and its version.
+type release struct{ from, version string }
+
+// releases holds one release for each bundle and pair of keys, so the cases
+// that differ in the project's config alone share it.
+var releases sync.Map
+
+func released(p project, tool, target, bundle, id string, manifest map[string]any) (release, error) {
+	once, _ := releases.LoadOrStore(bundle+" "+p.met+" "+p.missed, sync.OnceValues(func() (release, error) {
+		return releaseBook(p, tool, target, bundle, id, manifest)
+	}))
+	return once.(func() (release, error))()
+}
+
+// releaseBook writes the small book as a repository of its own, adds and
+// approves the bundle there, has gragas write the built file, and releases and
+// tags it.
+func releaseBook(p project, tool, target, bundle, id string, manifest map[string]any) (release, error) {
+	none := release{}
+	top, err := os.MkdirTemp(built, "release")
+	if err != nil {
+		return none, err
+	}
+	files := tables(p, tool, target)
+	// The files the plugin's build reads from the book, with no settings.
+	inputs, _ := manifest["inputs"].([]any)
+	for _, input := range inputs {
+		files[fmt.Sprintf("presets/%s/%v", tool, input)] = "{}\n"
+	}
+	rulebook, out, home := filepath.Join(top, "book"), filepath.Join(top, "releases"), filepath.Join(top, "home")
+	for name, text := range files {
+		path := filepath.Join(rulebook, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return none, err
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			return none, err
+		}
+	}
+	for _, dir := range []string{out, home, filepath.Join(top, "checkers")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return none, err
+		}
+	}
+	git, err := exec.LookPath("git")
+	if err != nil {
+		return none, err
+	}
+	bin, err := pinned()
+	if err != nil {
+		return none, err
+	}
+	env := append(freshHome(home), "GRAGAS_GIT="+git,
+		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.invalid",
+		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.invalid")
+	if err := done(rulebook, env, git, "init", "--quiet"); err != nil {
+		return none, err
+	}
+	if err := approve(rulebook, rulebook, env, bin, bundle, id); err != nil {
+		return none, err
+	}
+	for _, step := range [][]string{
+		{bin, "preset", "--apply"},
+		{git, "add", "-A"},
+		{git, "commit", "--quiet", "-m", "the small book"},
+		{bin, "release", "--releases", out, "--checkers", filepath.Join(top, "checkers"), "--apply"},
+	} {
+		if err := done(rulebook, env, step[0], step[1:]...); err != nil {
+			return none, err
+		}
+	}
+	made, err := os.ReadDir(out)
+	if err != nil || len(made) != 1 {
+		return none, fmt.Errorf("%s holds %d releases, want one: %w", out, len(made), err)
+	}
+	bare := filepath.ToSlash(filepath.Join(top, "book.git"))
+	for _, step := range [][]string{
+		{bin, "release", "tag", filepath.Join(out, made[0].Name()), "--apply"},
+		{git, "clone", "--quiet", "--bare", rulebook, bare},
+	} {
+		if err := done(rulebook, env, step[0], step[1:]...); err != nil {
+			return none, err
+		}
+	}
+	return release{from: bare, version: made[0].Name()}, nil
+}
+
+// pinRelease has the project in dir pin made the way a user does: init's plan
+// names the release to approve, the approval's own screen ends on the digest,
+// and init then writes the pin and places the built files. The plugin's run
+// line goes into a CI file, so nothing is asked of the project that it lacks.
+func pinRelease(t *testing.T, dir string, env []string, bin string, made release, manifest map[string]any) {
+	t.Helper()
+	words := []string{"init", "--kind", "project", "--rulebook", "example", "--from", made.from, "--version", made.version, "--parts", "go"}
+	// Without --apply nothing is written, and the plan ends not ready.
+	plan, _ := try(dir, env, bin, words...)
+	line := regexp.MustCompile(`plugin approve --from \S+ --version \S+ --content-hash (t2:[0-9a-f]{64})(?: --digest (sha256:[0-9a-f]{64}))?`).
+		FindStringSubmatch(strings.Join(strings.Fields(plan), " "))
+	if line == nil {
+		t.Fatalf("init's plan names no release to approve\n%s", plan)
+	}
+	approval := []string{"plugin", "approve", "--from", made.from, "--version", made.version, "--content-hash", line[1]}
+	look := approval
+	if line[2] != "" {
+		look = append(slices.Clone(approval), "--digest", line[2])
+	}
+	shown, _ := try(dir, env, bin, look...)
+	digests := regexp.MustCompile(`--digest (sha256:[0-9a-f]{64}) --apply`).FindAllStringSubmatch(strings.Join(strings.Fields(shown), " "), -1)
+	if len(digests) == 0 {
+		t.Fatalf("the approval of the release ends on no line to type\n%s", shown)
+	}
+	run(t, dir, env, bin, append(approval, "--digest", digests[len(digests)-1][1], "--apply")...)
+	run(t, dir, env, bin, append(words, "--apply")...)
+	run(t, dir, env, bin, "fetch", "--apply")
+	wiring, _ := manifest["wiring"].(map[string]any)
+	if runLine, _ := wiring["run_line"].(string); runLine != "" {
+		ci := "on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check\n      - run: " + runLine + "\n"
+		write(t, filepath.Join(dir, ".github", "workflows", "ci.yml"), ci)
+	}
+	run(t, dir, env, "git", "add", "-A")
+	run(t, dir, env, "git", "commit", "--quiet", "-m", "the project")
+	run(t, dir, env, "git", "branch", "base")
+}
+
 // find is the object below v that holds key.
 func find(v any, key string) (map[string]any, bool) {
 	switch v := v.(type) {
@@ -518,10 +684,10 @@ func owned(t *testing.T) string {
 
 // book is a project's pin and the book beside it: one rule that binds the two
 // keys of p's config to the tool.
-func book(p project, tool string) map[string]string {
+func book(p project, tool, target string) map[string]string {
 	rules := "format: 3\npart: go\nconcern: errors\nrules:\n"
 	for i, key := range []string{p.met, p.missed} {
-		rules += fmt.Sprintf("  - id: go.errors.%d\n    statement: Hold the key.\n    strength: must\n    status: active\n    origin: authored\n    sources:\n      - {ref: effective-go, backs: rule}\n    bindings:\n      - {tool: %s, target: config, key: %s, severity: error, rung: 0, run_point: push}\n", i+1, tool, key)
+		rules += fmt.Sprintf("  - id: go.errors.%d\n    statement: Hold the key.\n    strength: must\n    status: active\n    origin: authored\n    sources:\n      - {ref: effective-go, backs: rule}\n    bindings:\n      - {tool: %s, target: %s, key: %s, severity: error, rung: 0, run_point: push}\n", i+1, tool, target, key)
 	}
 	return map[string]string{
 		".gragas/pin.json":                   `{"format":1,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n",
@@ -529,6 +695,54 @@ func book(p project, tool string) map[string]string {
 		"book/structure.yaml":                "format: 3\nlayers:\n  - slug: language\n    name: Language\n    parts:\n      - slug: go\n        name: Go\n        concerns:\n          - slug: errors\n            name: Errors\nkinds: []\n",
 		"book/sources.yaml":                  "format: 3\nsources:\n  - slug: effective-go\n    kind: guide\n    title: Effective Go\n    locator: https://go.dev/doc/effective_go\n    attribution: The Go authors\n    verified: \"2026-11-01\"\n",
 		"book/language/go/rules/errors.yaml": rules,
+	}
+}
+
+// tables is the small book of book, kept as tables: a release is made of that
+// form alone.
+func tables(p project, tool, target string) map[string]string {
+	rules := ""
+	for i, key := range []string{p.met, p.missed} {
+		rules += fmt.Sprintf(`{"id":"go.errors.%d","statement":"Hold the key.","strength":"must","status":"active","origin":"authored","files":["**/*.go"],"tags":["go","go.errors","lang"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":%q,"target":%q,"entry":%q,"severity":"error","rung":0,"run_point":"push"}]}`+"\n", i+1, tool, target, key)
+	}
+	return map[string]string{
+		"rulebook/rulebook.json": `{
+  "contract": 3,
+  "name": "example",
+  "version": "1.0.0",
+  "kind": "base",
+  "language": "en",
+  "min_engine": "` + engine + `",
+  "licence_rules": "CC-BY-4.0",
+  "licence_presets": "CC-BY-4.0",
+  "contribution": "open",
+  "decision_required": false,
+  "trial_releases": 1,
+  "review_days": 30,
+  "statement_words": 0,
+  "reasoning_words": 0,
+  "checker_second_reviewer": true,
+  "checker_proof": "sandboxed",
+  "presets_in_tree": false,
+  "rule_file_dimensions": ["layer", "part", "concern"],
+  "owners": [{"checker_publishers": false, "owner_id": "team-a"}],
+  "layers": [{"key": "lang", "name": "Language", "parts": [{"key": "go", "name": "Go", "concerns": [{"key": "errors", "name": "Errors"}]}]}]
+}
+`,
+		"rulebook/dimensions.jsonl": `{"description":"Layer","dimension_id":"layer","when_missing":"nothing"}
+{"description":"Part","dimension_id":"part","when_missing":"nothing"}
+{"description":"Concern","dimension_id":"concern","when_missing":"nothing"}
+`,
+		"rulebook/tag_relations.jsonl": `{"related_tag_id":"lang","relation":"implies","tag_id":"go"}
+{"related_tag_id":"go","relation":"implies","tag_id":"go.errors"}
+`,
+		"rulebook/tags.jsonl": `{"description":"Language","dimension_id":"layer","position":1,"tag_id":"lang"}
+{"description":"Go","dimension_id":"part","position":1,"tag_id":"go"}
+{"description":"Errors","dimension_id":"concern","position":1,"tag_id":"go.errors"}
+`,
+		"rulebook/sources.jsonl":              `{"kind":"guide","locator":"url:https://go.dev/doc/effective_go","source_id":"effective-go","title":"Effective Go","verified":"2026-11-01"}` + "\n",
+		"rulebook/tools.jsonl":                fmt.Sprintf(`{"description":"The tool of this case.","hand_written_presets":false,"parts":[],"tool_id":%q}`+"\n", tool),
+		"rulebook/lang/go/rules/errors.jsonl": rules,
 	}
 }
 
@@ -604,6 +818,10 @@ func install(name string, argv []string) (string, error) {
 	return filepath.Join(dir, made[0].Name()), nil
 }
 
+// engine is the version the pinned gragas is built as, and the oldest the
+// released book asks for.
+const engine = "0.7.0"
+
 var pinned = sync.OnceValues(func() (string, error) {
 	data, err := os.ReadFile(filepath.Join(root, "gate", "pins.conf"))
 	if err != nil {
@@ -613,7 +831,7 @@ var pinned = sync.OnceValues(func() (string, error) {
 	if pin == nil {
 		return "", errors.New("gate/pins.conf holds no gragas pin")
 	}
-	return install("gragas", []string{"go", "install", "github.com/birdtable/gragas/cmd/gragas@" + string(pin[1])})
+	return install("gragas", []string{"go", "install", "-ldflags=-X main.version=v" + engine, "github.com/birdtable/gragas/cmd/gragas@" + string(pin[1])})
 })
 
 // linted is golangci-lint as its manifest's own install line builds it.
