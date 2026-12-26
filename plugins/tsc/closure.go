@@ -15,8 +15,8 @@ const depth = 2
 
 // closure is what a config read still has to ask for before tsc can read the config: the files of the project that it
 // extends, and that those extend, which no round has given yet. A config's path is its path from the project's root,
-// and a read step's glob is one too. Outside the config's folder only a .json file named in full, or the built file, is
-// served. A base outside the project is refused: nothing places a file there.
+// and a read step's glob is one too. A file there whose ending is not of the tool's is refused by gragas, so the .json
+// beside it is never taken for it. A base outside the project is refused: nothing places a file there.
 func closure(config wire.Config, round int, have []wire.Result) ([]wire.Step, error) {
 	found := map[string][]byte{}
 	for _, r := range have {
@@ -48,9 +48,6 @@ func closure(config wire.Config, round int, have []wire.Result) ([]wire.Step, er
 			names := []string{target}
 			if !strings.HasSuffix(target, ".json") {
 				names = append(names, target+".json")
-			}
-			if top := path.Dir(config.Path); top != "." && !strings.HasPrefix(target, top+"/") {
-				names = slices.DeleteFunc(names, func(n string) bool { return !strings.HasSuffix(n, ".json") })
 			}
 			i := slices.IndexFunc(names, func(n string) bool { _, ok := found[n]; return ok })
 			switch {

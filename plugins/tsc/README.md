@@ -25,8 +25,8 @@ It refuses:
 - an `extends` of an absolute path as tsc takes one (a first `/` or `\`, or a drive such as `C:`), a package name
   with `..` in it, an `extends` that holds a `:` (a URL form), an `extends` of a file outside the project or of a glob, a file more than two bases
   behind the config, and a base that is not a tracked file. A base of the project, by a path from the config (`./`,
-  `../`), is read with the config, and is held to these refusals too; outside the config's folder it is a `.json` file
-  named in full. An `extends` of a package
+  `../`), is read with the config, and is held to these refusals too. It is asked for by its path as written and then
+  with `.json` after it, as tsc tries them, in the config's folder and outside it. An `extends` of a package
   name is let through, and so in a run is the line `build` asks for, to the built file of the config's own folder.
   Case 23 shows tsc reading a base so placed;
 - `references` in a run, since each one is another project; a config read takes them;

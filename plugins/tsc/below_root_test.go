@@ -9,8 +9,8 @@ import (
 )
 
 // TestAConfigBelowTheRootAsksFromTheRoot: a config below the root is sent with its path from the root, so the globs
-// of its bases are paths from there too. Outside the config's folder only a .json file in full is served, and a base
-// above the root is nowhere.
+// of its bases are paths from there too. A base is asked for by both names tsc tries, in its order, in the config's
+// folder or out of it, and a base above the root is nowhere.
 func TestAConfigBelowTheRootAsksFromTheRoot(t *testing.T) {
 	m, err := New()
 	if err != nil {
@@ -24,7 +24,8 @@ func TestAConfigBelowTheRootAsksFromTheRoot(t *testing.T) {
 		refused string
 	}{
 		"the built file of the root": {extends: "../../.gragas/presets/tsc/tsconfig.json", globs: []string{".gragas/presets/tsc/tsconfig.json"}},
-		"a base at the root":         {extends: "../../tsconfig.base", globs: []string{"tsconfig.base.json"}},
+		"a base at the root":         {extends: "../../tsconfig.base", globs: []string{"tsconfig.base", "tsconfig.base.json"}},
+		"a base at the root in full": {extends: "../../tsconfig.base.json", globs: []string{"tsconfig.base.json"}},
 		"a base beside the config":   {extends: "./base", globs: []string{"packages/a/base", "packages/a/base.json"}},
 		"a base above the root": {extends: "../../../base.json",
 			refused: `it extends "../../../base.json", which is outside the project, and nothing there is read`},
