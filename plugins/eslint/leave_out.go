@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -12,8 +13,10 @@ import (
 
 // offBlock is a config object after the rule book's: in the files of one folder, one rule of the tool is off.
 type offBlock struct {
-	Files string
-	Key   string
+	// Package is the folder of the package the object is for: it does not hold in the packages below that one.
+	Package string
+	Files   string
+	Key     string
 }
 
 func under(folder, above string) bool {
@@ -41,10 +44,18 @@ type kept struct {
 	off    []string
 }
 
+// apart is the folders that are in no package below, a file belonging to its deepest package alone.
+func apart(folders, nested []string) []string {
+	return slices.DeleteFunc(slices.Clone(folders), func(f string) bool {
+		return slices.ContainsFunc(nested, func(n string) bool { return under(f, n) })
+	})
+}
+
 // leaveOut is the packages without the entries no rule needs any more, the objects that switch a rule off below a
 // package's folder, and what could not be left out. An object switches off a key, whichever entry wrote it, so a key is
 // off in a folder only where no entry of it is needed there.
 func leaveOut(packages []packageEntries, left []wire.RuleLeftOut) ([]packageEntries, []offBlock, []wire.NotDone) {
+	nested := plugin.Nested(packages)
 	whole := func(rule, folder string) bool {
 		return slices.ContainsFunc(left, func(d wire.RuleLeftOut) bool {
 			return d.Rule == rule && (len(d.Folders) == 0 || slices.ContainsFunc(d.Folders, func(f string) bool { return under(folder, f) }))
@@ -62,7 +73,7 @@ func leaveOut(packages []packageEntries, left []wire.RuleLeftOut) ([]packageEntr
 				}
 			}
 		}
-		return out
+		return apart(out, nested[folder])
 	}
 	var all []kept
 	for _, pkg := range packages {
@@ -80,10 +91,10 @@ func leaveOut(packages []packageEntries, left []wire.RuleLeftOut) ([]packageEntr
 			all = append(all, k)
 		}
 	}
-	// needed is whether another entry of the key still holds it somewhere in folder.
+	// needed is whether another entry of the key in the same package still holds it somewhere in folder.
 	needed := func(i int, folder string) bool {
 		for j, other := range all {
-			if i == j || other.entry.Key != all[i].entry.Key || len(other.live) == 0 {
+			if i == j || other.folder != all[i].folder || other.entry.Key != all[i].entry.Key || len(other.live) == 0 {
 				continue
 			}
 			if (under(folder, other.folder) || under(other.folder, folder)) && !slices.ContainsFunc(other.off, func(f string) bool { return under(folder, f) }) {
@@ -119,7 +130,7 @@ func leaveOut(packages []packageEntries, left []wire.RuleLeftOut) ([]packageEntr
 			}
 		}
 		for _, f := range k.off {
-			if block := (offBlock{Files: globbed(f) + "/**", Key: k.entry.Key}); !needed(i, f) && !slices.Contains(blocks, block) {
+			if block := (offBlock{Package: k.folder, Files: globbed(f) + "/**", Key: k.entry.Key}); !needed(i, f) && !slices.Contains(blocks, block) {
 				blocks = append(blocks, block)
 			}
 		}

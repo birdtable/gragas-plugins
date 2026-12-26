@@ -138,6 +138,28 @@ const projectService = "    \"languageOptions\": {\n      \"parserOptions\": {\n
 // tsconfigNote stands at the head of a built config that has a typed rule.
 const tsconfigNote = "typed rules need a tsconfig.json that holds the linted files"
 
+// filesOf is the files a rule of this key stands on, in an object held in at.
+func filesOf(key string, at scope) ([]string, error) {
+	if key == addonsRule {
+		// the main file is named from the config's folder, and below a folder it is any .storybook/main
+		if len(at.within) > 0 {
+			return []string{"**/" + mainFiles}, nil
+		}
+		return []string{mainFiles}, nil
+	}
+	if strings.HasPrefix(key, storyPrefix) {
+		return storyFiles, nil
+	}
+	needs, err := needsTypes(key)
+	if err != nil {
+		return nil, plugin.Bugf("preset: %v", err)
+	}
+	if needs || typeScriptAlone(key) {
+		return []string{typedGlob}, nil
+	}
+	return []string{flatFiles}, nil
+}
+
 // scope is where a config object holds: every alternative of within is a list of globs a file matches all of, and
 // exempt is the globs it is not held in. The zero scope is the preset's: every file the object names.
 type scope struct {
@@ -329,7 +351,11 @@ func reshapeParts(text string, entries []wire.PresetEntry, merged map[string]jso
 				}
 			}
 			if len(main) > 0 {
-				if err := object([]string{mainFiles}, p, "", main); err != nil {
+				files, err := filesOf(addonsRule, at)
+				if err != nil {
+					return flatConfig{}, err
+				}
+				if err := object(files, p, "", main); err != nil {
 					return flatConfig{}, err
 				}
 			}

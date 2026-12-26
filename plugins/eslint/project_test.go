@@ -62,7 +62,7 @@ func TestProjectDecisions(t *testing.T) {
 	if !slices.Equal(keys, []string{"no-var", "no-console"}) {
 		t.Errorf("kept = %q", keys)
 	}
-	if !slices.Equal(blocks, []offBlock{{Files: "apps/web/src/dev/**", Key: "no-console"}}) {
+	if !slices.Equal(blocks, []offBlock{{Package: "apps/web", Files: "apps/web/src/dev/**", Key: "no-console"}}) {
 		t.Errorf("off blocks = %+v", blocks)
 	}
 	if len(missed) != 1 || missed[0].Rule != "vars" {

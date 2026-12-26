@@ -118,6 +118,21 @@ func scopeOf(stands, pkg string, e packageEntry, folder string) (scope, bool) {
 	return at, true
 }
 
+// apartFrom is a scope that is not held in the packages below its own. False where the config in stands reads nothing else.
+func apartFrom(stands string, at scope, nested []string) (scope, bool) {
+	for _, folder := range nested {
+		all, ok := allOf(stands, folder)
+		if !ok {
+			continue
+		}
+		if all == "" {
+			return at, false
+		}
+		at.exempt = append(at.exempt, all)
+	}
+	return at, true
+}
+
 // unglobbed is the folder a glob of leaveOut names.
 func unglobbed(glob string) string {
 	var b strings.Builder
@@ -156,24 +171,43 @@ func oneRule(key string) bool {
 }
 
 // leftOutBy is the rules of the entries of a key that the request leaves out in folder, in the request's order.
-func leftOutBy(req wire.BuildRequest, key, folder string) []string {
+func leftOutBy(packages []packageEntries, left []wire.RuleLeftOut, pkgFolder, key, folder string) []string {
 	var out []string
-	for _, pkg := range req.Packages {
+	for _, pkg := range packages {
+		if pkg.Folder != pkgFolder {
+			continue
+		}
 		for _, e := range pkg.Entries {
 			if e.Key != key {
 				continue
 			}
 			for _, rule := range e.Rules {
-				left := slices.ContainsFunc(req.LeftOut, func(d wire.RuleLeftOut) bool {
-					return d.Rule == rule && slices.ContainsFunc(d.Folders, func(f string) bool { return under(folder, f) })
-				})
-				if left && !slices.Contains(out, rule) {
+				if leftIn(left, rule, folder) && !slices.Contains(out, rule) {
 					out = append(out, rule)
 				}
 			}
 		}
 	}
 	return out
+}
+
+// leftIn is whether a decision leaves the rule out of the whole folder.
+func leftIn(left []wire.RuleLeftOut, rule, folder string) bool {
+	return slices.ContainsFunc(left, func(d wire.RuleLeftOut) bool {
+		return d.Rule == rule && (len(d.Folders) == 0 || slices.ContainsFunc(d.Folders, func(f string) bool { return under(folder, f) }))
+	})
+}
+
+// keptError is whether an entry of the key in the package still holds it as an error where it is asked to warn: a rule
+// of it that is neither left out nor at warn there.
+func keptError(pkg packageEntries, key, folder string, left []wire.RuleLeftOut, levels []levelled) bool {
+	return slices.ContainsFunc(pkg.Entries, func(e packageEntry) bool {
+		return e.Key == key && e.Severity == wire.SeverityError && slices.ContainsFunc(e.Rules, func(rule string) bool {
+			return !leftIn(left, rule, folder) && !slices.ContainsFunc(levels, func(l levelled) bool {
+				return l.Rule == rule && l.Level == levelWarn && (len(l.Folders) == 0 || slices.ContainsFunc(l.Folders, func(f string) bool { return under(folder, f) }))
+			})
+		})
+	})
 }
 
 // Build writes the config file the project's own config imports, and beside it what is only shown.
@@ -207,13 +241,24 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	packages, offs, missed := leaveOut(req.Packages, left)
 	out.NotDone = append(out.NotDone, missed...)
 
+	nested := plugin.Nested(req.Packages)
 	var base, changed, warned groups
+	var overlaps []*group
 	for _, pkg := range packages {
+		var bans banScopes
 		for _, entry := range pkg.Entries {
-			if at, ok := scopeOf(req.StandsAt, pkg.Folder, entry, ""); ok {
+			at, ok := scopeOf(req.StandsAt, pkg.Folder, entry, "")
+			if ok {
+				at, ok = apartFrom(req.StandsAt, at, nested[pkg.Folder])
+			}
+			if ok {
 				base.add(at, entry.PresetEntry)
+				bans.add(at, entry.PresetEntry)
 			}
 		}
+		both, lost := bans.overlaps(pkg.Folder)
+		overlaps = append(overlaps, both...)
+		out.NotDone = append(out.NotDone, lost...)
 	}
 	for _, pkg := range packages {
 		for _, c := range req.Changed {
@@ -221,7 +266,7 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			if at < 0 {
 				continue
 			}
-			for _, folder := range reached(c.Folders, pkg.Folder) {
+			for _, folder := range apart(reached(c.Folders, pkg.Folder), nested[pkg.Folder]) {
 				if !oneRule(c.Key) {
 					out.NotDone = append(out.NotDone, wire.NotDone{Rule: c.Rule, What: "change-folder", Folders: []string{folder}, Why: c.Key + " is not written as a rule of its own"})
 					continue
@@ -229,7 +274,9 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 				entry := pkg.Entries[at].PresetEntry
 				entry.Value = c.Value
 				if held, ok := scopeOf(req.StandsAt, pkg.Folder, pkg.Entries[at], folder); ok {
-					changed.add(held, entry)
+					if held, ok = apartFrom(req.StandsAt, held, nested[pkg.Folder]); ok {
+						changed.add(held, entry)
+					}
 				}
 			}
 		}
@@ -241,13 +288,19 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 				if !slices.Contains(entry.Rules, l.Rule) {
 					continue
 				}
-				for _, folder := range reached(l.Folders, pkg.Folder) {
+				for _, folder := range apart(reached(l.Folders, pkg.Folder), nested[pkg.Folder]) {
 					if !oneRule(entry.Key) {
 						out.NotDone = append(out.NotDone, wire.NotDone{Rule: l.Rule, What: "level-warn", Folders: []string{folder}, Why: entry.Key + " is not written as a rule of its own"})
 						continue
 					}
+					if keptError(pkg, entry.Key, folder, left, req.Level) {
+						out.NotDone = append(out.NotDone, wire.NotDone{Rule: l.Rule, What: "level-warn", Folders: []string{folder}, Why: entry.Key + " stays an error there for another rule"})
+						continue
+					}
 					if held, ok := scopeOf(req.StandsAt, pkg.Folder, entry, folder); ok {
-						warned.add(held, wire.PresetEntry{Key: entry.Key})
+						if held, ok = apartFrom(req.StandsAt, held, nested[pkg.Folder]); ok {
+							warned.add(held, wire.PresetEntry{Key: entry.Key})
+						}
 					}
 				}
 			}
@@ -297,6 +350,20 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			}
 		}
 	}
+	// after the objects of each group, so that they are the ones in effect where the groups meet
+	for _, g := range overlaps {
+		if err := write(g); err != nil {
+			var refused *wire.Error
+			if !errors.As(err, &refused) {
+				return wire.BuildResponse{}, err
+			}
+			for _, entry := range g.entries {
+				for _, rule := range entry.Rules {
+					out.NotDone = append(out.NotDone, wire.NotDone{Rule: rule, What: "ban-overlap", Folders: []string{}, Why: refused.Message})
+				}
+			}
+		}
+	}
 	// a build with no entry to write still answers its file, which the line the project adds imports
 	if len(base.order)+len(changed.order) == 0 {
 		if err := write(&group{}); err != nil {
@@ -306,17 +373,27 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	// a level and a rule switched off set one rule again, after the object that wrote it
 	for _, key := range warned.order {
 		g := warned.byScope[key]
-		var rules []string
+		// a rule is set again on the files its own object has, so a warning reaches no file the rule stops on
+		rules := map[string][]string{}
+		files := map[string][]string{}
 		for _, entry := range g.entries {
-			rules = append(rules, "      "+quote(entry.Key)+": \"warn\"")
+			on, err := filesOf(entry.Key, g.at)
+			if err != nil {
+				return wire.BuildResponse{}, err
+			}
+			at := strings.Join(on, " ")
+			files[at] = on
+			rules[at] = append(rules[at], "      "+quote(entry.Key)+": \"warn\"")
 		}
-		slices.Sort(rules)
-		config.objects = append(config.objects, "  {\n"+g.at.head([]string{flatFiles})+"    \"rules\": {\n"+strings.Join(slices.Compact(rules), ",\n")+"\n    }\n  }")
+		for _, at := range slices.Sorted(maps.Keys(files)) {
+			slices.Sort(rules[at])
+			config.objects = append(config.objects, "  {\n"+g.at.head(files[at])+"    \"rules\": {\n"+strings.Join(slices.Compact(rules[at]), ",\n")+"\n    }\n  }")
+		}
 	}
 	for _, off := range offs {
 		folder := unglobbed(off.Files)
 		if !oneRule(off.Key) {
-			for _, rule := range leftOutBy(req, off.Key, folder) {
+			for _, rule := range leftOutBy(req.Packages, left, off.Package, off.Key, folder) {
 				out.NotDone = append(out.NotDone, wire.NotDone{Rule: rule, What: "leave-out-folder", Folders: []string{folder}, Why: off.Key + " is not written as a rule of its own"})
 			}
 			continue
@@ -328,7 +405,11 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		if files == "" {
 			files = "**/*"
 		}
-		config.objects = append(config.objects, "  {\n"+scope{}.head([]string{files})+"    \"rules\": {\n      "+quote(off.Key)+": \"off\"\n    }\n  }")
+		at, ok := apartFrom(req.StandsAt, scope{}, nested[off.Package])
+		if !ok {
+			continue
+		}
+		config.objects = append(config.objects, "  {\n"+at.head([]string{files})+"    \"rules\": {\n      "+quote(off.Key)+": \"off\"\n    }\n  }")
 	}
 
 	// without a tsconfig.json the typed rules stop the tool, and the file is where its reader learns why
