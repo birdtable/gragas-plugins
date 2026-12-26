@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# One new TypeScript project on Windows: check ends 0, eslint and tsc are checked, nothing says a folder could not be
-# released, and no scratch folder is left. The time is printed and not judged. Run from Git Bash.
+# One small project with a Go module and TypeScript on Windows, where gragas has no network block. golangci-lint and
+# ast-grep are read without one, so they are checked. ESLint's and tsc's configs are read only behind it, so both are
+# in not_checked, saying so, and nothing tells their rules as held. No folder is left or said to be unreleased. The
+# time is printed and not judged. Run from Git Bash.
 #
 # usage, from the repository's root: bash .github/ci/trial/windows.sh <full gragas sha> <full rulebook sha>
 if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
@@ -38,12 +40,17 @@ npm install --silent --ignore-scripts --no-audit --no-fund --legacy-peer-deps --
   "eslint@${eslint_version:?}" "typescript@${tsc_version:?}" "@ast-grep/cli@${astgrep_version:?}"
 binary=$(find "$tool_folder/node_modules/@ast-grep" -path '*cli-win32-x64-msvc/ast-grep.exe' -type f)
 cp "$binary" "$tool_folder/ast-grep.exe"
+# golangci-lint, by the plugin's own install line.
+lint=$(jq -er '.wiring.install[] | select(test("golangci-lint@v"))' "$work/bundles/golangci-lint"/*/plugin.json)
+lint_version=${lint##*@v}
+env GOBIN="$(cygpath -w "$tool_folder")" GOTOOLCHAIN="$go_pin" CGO_ENABLED=0 go install "$lint"
 
 # machine <home> <project>: the settings of a Windows user. gragas has no network block on Windows, so sandbox is none.
 machine() {
   mkdir -p "$appdata/gragas"
-  printf 'version: 1\nsandbox: none\ntool-paths:\n  %s:\n    eslint@%s: %s\n    tsc@%s: %s\n    ast-grep@%s: %s\n' \
+  printf 'version: 1\nsandbox: none\ntool-paths:\n  %s:\n    golangci-lint@%s: %s\n    eslint@%s: %s\n    tsc@%s: %s\n    ast-grep@%s: %s\n' \
     "$(cygpath -w "$2")" \
+    "$lint_version" "$(cygpath -w "$tool_folder/golangci-lint.exe")" \
     "$eslint_version" "$(cygpath -w "$tool_folder/node_modules/eslint/bin/eslint.js")" \
     "$tsc_version" "$(cygpath -w "$tool_folder/node_modules/typescript/bin/tsc")" \
     "$astgrep_version" "$(cygpath -w "$tool_folder/ast-grep.exe")" \
@@ -51,7 +58,8 @@ machine() {
 }
 
 echo "node $(node --version); sandbox: none, since gragas's settings page gives Windows no network block"
-echo "by that page a config that loads code, or that is read with node_modules linked, needs the block: ESLint's and tsc's"
+echo "WHAT THIS LEG CAN'T SHOW: the reads behind the block (ESLint's and tsc's configs), a tsconfig that extends a file among them"
+with_go=1
 project "$work/w1"
 cat "$appdata/gragas/settings.yaml"
 
@@ -62,8 +70,17 @@ gg "$work/w1" check >"$work/check.out" 2>&1 || code=$?
 ms=$((($(date +%s%N) - began) / 1000000))
 cat "$work/check.out"
 echo "check: $ms ms, ended $code (the time is not judged)"
-[ "$code" = 0 ] || failed+=("check ended $code")
-not_checked "$work/w1" '["eslint","tsc"]' || failed+=("eslint or tsc was not checked, or what was not checked can't be read")
+# docs/spec.md line 535: check ends 4 "where it is not ready, as when a tool that a rule of any strength is bound to
+# could not be checked".
+[ "$code" = 4 ] || failed+=("check ended $code, not 4")
+not_checked "$work/w1" '["golangci-lint","ast-grep"]' ||
+  failed+=("golangci-lint or ast-grep was not checked, or what was not checked can't be read")
+for tool in eslint tsc; do
+  jq -e --arg tool "$tool" 'any(.not_checked[]; .tool == $tool and (.msg | test("network block|sandboxed")))' \
+    "$work/check.json" >/dev/null || failed+=("$tool is not in not_checked with the missing block as its reason")
+done
+# holds.json says how far the rules are held, and is written only when every tool could be compared.
+[ ! -e "$work/w1/.gragas/holds.json" ] || failed+=("holds.json tells rules as held, with two tools not checked")
 ! grep -q 'could not be released' "$work/preset.out" "$work/check.out" "$work/check.err" "$work/check.json" ||
   failed+=("a folder could not be released")
 

@@ -67,6 +67,7 @@ gragas_and_book() {
     cp -R "$root/plugins/$name/$version" "$bundle"
     if ! grep -q -E "^$name/v$version " "$root/RELEASES"; then
       env GO_PIN="$go_pin" sh gate/build-wasm.sh "plugins/$name" "$bundle/plugin.wasm"
+      echo "built $name $version: plugin.wasm sha256 $(sha256sum <"$bundle/plugin.wasm" | cut -d' ' -f1)"
     fi
     in_env "$work/added" "$work/home-add" "$gragas" plugin add "$bundle" --apply </dev/null
   done
@@ -233,13 +234,22 @@ project() {
   local folder=$1 line built
   mkdir -p "$folder/src" "$folder/.github/workflows"
   git -C "$folder" init -q -b main
+  # The base comes before every file of the project: what check holds against the merge base (counts, what was
+  # taken out) then covers the whole of it, and nothing is passed because base and HEAD are one.
+  committed "$folder" empty
+  git -C "$folder" branch base
   printf 'node_modules/\n' >"$folder/.gitignore"
   echo '{"name":"trial","private":true,"type":"module"}' >"$folder/package.json"
   echo 'export const answer = 42;' >"$folder/src/answer.ts"
-  committed "$folder" empty
+  # A Go module beside the TypeScript, where the script asks for one.
+  if [ -n "${with_go:-}" ]; then
+    printf 'module example.test/trial\n\ngo %s\n' "${go_pin#go}" >"$folder/go.mod"
+    printf 'package main\n\nfunc main() {}\n' >"$folder/main.go"
+  fi
+  committed "$folder" project
   machine "$work/home-$(basename "$folder")" "$folder"
   gg "$folder" init --kind project --rulebook gragas-rules --from "$from" --version "$version_made" \
-    --parts ts --kinds cli --apply
+    --parts "ts${with_go:+,go}" --kinds cli --apply
   gg "$folder" fetch --apply
   # Only the plugins' own install lines: they hold what the built ESLint file imports. The rulebook's npm
   # package is not installed, since no config extends a file of it.
@@ -247,7 +257,7 @@ project() {
     --legacy-peer-deps "${packages[@]}")
   approve_lock "$folder"
   place_files "$folder"
-  for built in eslint/eslint.config.mjs tsc/tsconfig.json ast-grep/rules.yml; do
+  for built in eslint/eslint.config.mjs tsc/tsconfig.json ast-grep/rules.yml ${with_go:+golangci-lint/.golangci.yml}; do
     [ -f "$folder/.gragas/presets/$built" ] ||
       { echo "::error::.gragas/presets/$built is not there after preset --apply"; return 1; }
   done
@@ -255,14 +265,20 @@ project() {
   {
     printf 'on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n'
     printf '      - run: %s\n' "$approval" 'gragas check'
-    for name in eslint tsc; do
+    for name in ${with_go:+golangci-lint} eslint tsc; do
       line=$(jq -r '.wiring.run_line // ""' "$work/bundles/$name"/*/plugin.json)
       [ -z "$line" ] || printf '      - run: %s\n' "$line"
     done
     printf '      - run: ast-grep scan\n'
   } >"$folder/.github/workflows/ci.yml"
   committed "$folder" good
-  git -C "$folder" branch -f base
+}
+
+# judged <check --json output>: every member of the document, a list or a table by its size alone, so the log holds
+# each count gragas gives of what it judged.
+judged() {
+  jq -c 'with_entries(if (.value | type) == "array" or (.value | type) == "object" then .value |= length else . end)' \
+    "$1" || echo "$1 is not a JSON document"
 }
 
 # not_checked <folder> <tools as a JSON list>: what check says it did not check, by tool and in full. It fails where
@@ -275,7 +291,7 @@ not_checked() {
   echo "not checked: $(jq -r '.not_checked | length' "$work/check.json") entries, of the tools: $(jq -r \
     '[.not_checked[].tool // "(none)"] | unique | join(" ")' "$work/check.json")"
   jq -c '.not_checked[]' "$work/check.json"
-  echo "findings: $(jq -r '.findings // [] | length' "$work/check.json")"
+  judged "$work/check.json"
   jq -e --argjson named "$2" '[.not_checked[].tool] | any(. as $t | $named | index($t)) | not' \
     "$work/check.json" >/dev/null
 }

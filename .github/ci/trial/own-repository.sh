@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # gragas's own repository, checked with the gragas and the rulebook the timing uses: once as it is, then once more
-# with golangci-lint's CI line added. No other line is added to its configs. The whole output stays in the log. Both
-# end codes are findings: the run is red only where a step before a check fails.
+# with golangci-lint's CI line added. No other line is added to its configs. The whole output stays in the log. After
+# all of it is printed the run is red where the first check ends 0, or the second does not.
 #
 # usage, from the repository's root: bash .github/ci/trial/own-repository.sh <full gragas sha> <full rulebook sha>
 if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
@@ -21,7 +21,7 @@ git -C "$repo" checkout -q -b trial
 machine "$work/home-own" "$repo"
 # Its pin names an older release from another source, so it is taken away and the repository is pinned anew. Its
 # dependencies are not installed: what needs them says so below.
-git -C "$repo" rm -q .gragas/pin.json .gragas/pin-commit
+git -C "$repo" rm -q --ignore-unmatch .gragas/pin.json .gragas/pin-commit .gragas/pin-fingerprint
 committed "$repo" "trial: the old pin taken away"
 gg "$repo" init --kind project --rulebook gragas-rules --from "$from" --version "$version_made" \
   --parts go,ts,cli,code,tests,arch,gates,supply,agents --kinds cli,web-app --apply
@@ -33,7 +33,11 @@ place_files "$repo"
 echo "files placed:"
 find "$repo/.gragas/presets" -type f
 committed "$repo" "trial: pinned"
-git -C "$repo" branch -f base
+# The base comes before every file: the same tree is committed on an empty root, so what check holds against the
+# merge base covers the whole repository and not the pinning alone.
+empty=$(git -C "$repo" commit-tree -m empty "$(git -C "$repo" mktree </dev/null)")
+git -C "$repo" reset -q --soft "$(git -C "$repo" commit-tree -p "$empty" -m "trial: pinned" 'HEAD^{tree}')"
+git -C "$repo" branch -f base "$empty"
 
 echo "================ check, as the repository is"
 first=0
@@ -42,7 +46,9 @@ cat "$work/first.out"
 echo "================ first check ended $first"
 [ "$first" != 0 ] ||
   echo "::error::FAULT: check ended 0 for golangci-lint although its line is not in the repository"
-gg "$repo" check --json >"$work/first.json" 2>&1 || true
+gg "$repo" check --json >"$work/first.json" 2>"$work/first.err" || true
+cat "$work/first.err"
+judged "$work/first.json"
 
 # The line as gragas prints it; the plugin's own where check printed none.
 line=$(cat "$work/preset.out" "$work/first.out" "$work/first.json" |
@@ -62,4 +68,9 @@ echo "================ check, with golangci-lint's line"
 second=0
 gg "$repo" check || second=$?
 echo "================ second check ended $second"
+gg "$repo" check --json >"$work/second.json" 2>"$work/second.err" || true
+cat "$work/second.err"
+judged "$work/second.json"
 echo "as it is: $first; with golangci-lint's line: $second"
+[ "$first" != 0 ] && [ "$second" = 0 ] ||
+  { echo "::error::red: the first check must not end 0, and the second must"; exit 1; }
