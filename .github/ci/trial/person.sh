@@ -14,6 +14,7 @@
 set -euo pipefail
 GRAGAS_SHA=${1:-} RULEBOOK_SHA=${2:-} package=${3:-}
 [[ $package = with || $package = without ]] || { echo "::error::the third argument is with or without"; exit 2; }
+[ -n "$GRAGAS_SHA" ] || { echo "::error::this job's GRAGAS_SHA is empty: no gragas commit is named for it yet"; exit 1; }
 # shellcheck source=lib.sh
 . .github/ci/trial/lib.sh
 left_out=""
