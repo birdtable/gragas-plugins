@@ -77,6 +77,54 @@ func unnarrowed(packages []wire.BuildPackage) []wire.NotDone {
 	return missed
 }
 
+// changed gives the packages with each changed value on the entries of its key and target that hold its rule, and by
+// package what of a change no line of a built file can do.
+func changed(req wire.BuildRequest, packages []wire.BuildPackage) ([]wire.BuildPackage, [][]wire.NotDone) {
+	out, missed := slices.Clone(packages), make([][]wire.NotDone, len(packages))
+	for i, pkg := range out {
+		out[i].Entries = slices.Clone(pkg.Entries)
+		for j, e := range pkg.Entries {
+			for _, c := range req.Changed {
+				if c.Key != e.Key || c.Target != e.Target || !slices.Contains(e.Rules, c.Rule) {
+					continue
+				}
+				whole, below := decided(c.Folders, pkg.Folder)
+				if !whole {
+					if len(below) > 0 {
+						missed[i] = append(missed[i], wire.NotDone{Rule: c.Rule, What: "change-folder", Folders: below, Why: "a compiler option holds for every file of one tsconfig"})
+					}
+					continue
+				}
+				out[i].Entries[j].Value = c.Value
+				for _, rule := range e.Rules {
+					asked := slices.ContainsFunc(req.Changed, func(o wire.RuleChange) bool {
+						return o.Rule == rule && o.Key == c.Key && string(o.Value) == string(c.Value)
+					})
+					if !asked {
+						missed[i] = append(missed[i], wire.NotDone{Rule: rule, What: "change", Folders: []string{pkg.Folder}, Why: "tsc has one value of " + c.Key + ", so the change for " + c.Rule + " holds for this rule too"})
+					}
+				}
+			}
+		}
+	}
+	return out, missed
+}
+
+// unheld names each changed value whose rule no entry of its key and target holds.
+func unheld(req wire.BuildRequest) []wire.NotDone {
+	var out []wire.NotDone
+	for _, c := range req.Changed {
+		if !slices.ContainsFunc(req.Packages, func(pkg wire.BuildPackage) bool {
+			return slices.ContainsFunc(pkg.Entries, func(e wire.BuildEntry) bool {
+				return e.Key == c.Key && e.Target == c.Target && slices.Contains(e.Rules, c.Rule)
+			})
+		}) {
+			out = append(out, wire.NotDone{Rule: c.Rule, What: "change-folder", Folders: append([]string{}, c.Folders...), Why: "no entry of " + c.Key + " holds the rule"})
+		}
+	}
+	return out
+}
+
 // Build is the built files of every package.
 func (t Tsc) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	out := wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}}
@@ -89,9 +137,6 @@ func (t Tsc) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		if _, _, err := t.written(req.ToolVersion, req.Mark, sent); err != nil {
 			return wire.BuildResponse{}, ofPackage(i, err)
 		}
-	}
-	tooNarrow := func(rule, what string, folders []string) {
-		out.NotDone = append(out.NotDone, wire.NotDone{Rule: rule, What: what, Folders: folders, Why: "a compiler option holds for every file of one tsconfig"})
 	}
 
 	// a rule at report is in no built file, as a rule left out is
@@ -106,25 +151,18 @@ func (t Tsc) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	packages, offs, missed := leaveOut(req.Packages, left)
 	out.NotDone = append(out.NotDone, missed...)
 
+	// the changes come first: what cannot be narrowed is judged on the values the files will hold
+	packages, changes := changed(req, packages)
+	out.NotDone = append(out.NotDone, unheld(req)...)
 	out.NotDone = append(out.NotDone, unnarrowed(packages)...)
 
-	for _, pkg := range packages {
+	for at, pkg := range packages {
+		out.NotDone = append(out.NotDone, changes[at]...)
 		entries := []wire.PresetEntry{}
 		for _, e := range pkg.Entries {
 			entries = append(entries, e.PresetEntry)
 		}
-		for i, e := range entries {
-			for _, c := range req.Changed {
-				if c.Key != e.Key || c.Target != e.Target {
-					continue
-				}
-				whole, below := decided(c.Folders, pkg.Folder)
-				if whole {
-					entries[i].Value = c.Value
-				} else if len(below) > 0 {
-					tooNarrow(c.Rule, "change-folder", below)
-				}
-			}
+		for _, e := range entries {
 			for _, l := range req.Level {
 				if l.Level != wire.SetWarn || !slices.Contains(e.Rules, l.Rule) {
 					continue

@@ -76,7 +76,9 @@ value decided for a folder below a package's.
 Below the repository's root the line climbs to `.gragas/` (`../../.gragas/...`). A config read takes files at and below
 the config's own folder alone, so such a `tsconfig.json` is refused by name when it is read for its rules.
 
-`compare` judges a package by the `tsconfig.json` in its folder, where the folder holds a second config too.
+`compare` judges a package by the `tsconfig.json` in its folder, where the folder holds a second config too, and names
+each other config there as unread. A changed value goes to the entries that hold its rule; `not_done` names a rule that
+shares the option, and a change no entry holds.
 
 ## Setting TypeScript up for gragas
 

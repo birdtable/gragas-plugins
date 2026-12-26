@@ -72,7 +72,17 @@ func (t Tsc) Compare(r wire.CompareRequest) (wire.CompareResponse, error) {
 			printed[dir] = runs[i]
 		}
 	}
-	return compare(r.Packages, files, printed), nil
+	out := compare(r.Packages, files, printed)
+	for _, f := range r.Own {
+		dir := path.Dir(f.Path)
+		if dir == "." {
+			dir = ""
+		}
+		if taken := files[dir]; taken != f.Path {
+			out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: "a folder is judged by one config, and here it is " + taken})
+		}
+	}
+	return out, nil
 }
 
 // compare holds the print of each package's folder against its entries.

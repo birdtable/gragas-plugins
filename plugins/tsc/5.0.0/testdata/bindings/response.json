@@ -40,6 +40,14 @@
     },
     {
       "folders": [
+        "apps/web"
+      ],
+      "rule": "r.returns",
+      "what": "exempt",
+      "why": "the tsconfig.json above takes in this folder's files, so the option is reported there too"
+    },
+    {
+      "folders": [
         ""
       ],
       "rule": "r.override",
@@ -64,19 +72,19 @@
     },
     {
       "folders": [
-        ""
-      ],
-      "rule": "r.unused",
-      "what": "level-warn",
-      "why": "tsc has no warning level"
-    },
-    {
-      "folders": [
         "apps/web"
       ],
       "rule": "r.returns",
       "what": "change-folder",
       "why": "a compiler option holds for every file of one tsconfig"
+    },
+    {
+      "folders": [
+        ""
+      ],
+      "rule": "r.unused",
+      "what": "level-warn",
+      "why": "tsc has no warning level"
     }
   ],
   "requires": []
