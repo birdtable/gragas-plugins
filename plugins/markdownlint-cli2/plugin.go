@@ -39,12 +39,13 @@ func runConfig(file string) string {
 	return string(b) + "\n"
 }
 
-// Plan is one round, for the config and for a run alike:
+// Plan is one round:
 //
 //	config: markdownlint-cli2 over no file, so a config the tool will not load is told apart
 //	run:    markdownlint-cli2 over each fixture, named literally, collecting its JSON report
 //
-// --no-globs keeps a config's own globs from adding files to the run.
+// --no-globs keeps a config's own globs from adding files to the run. Where the config extends the built file and it
+// was not given, the config's plan reads it first; gragas hands a run no read, so a run of such a config is refused.
 func (Markdownlint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.Target != "source" {
 		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin serves the source target, not %s", req.Target)
@@ -63,6 +64,9 @@ func (Markdownlint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		run.Argv = append(run.Argv, noFile)
 		return s.planned(run), nil
 	}
+	if s.unlisted != nil {
+		return wire.PlanResponse{}, s.unlisted
+	}
 	if len(req.Fixtures) == 0 {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a file to check")
 	}
@@ -80,11 +84,11 @@ func (Markdownlint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		run.Argv = append(run.Argv, ":"+f)
 	}
 	run.Collect = []string{reportName}
-	return s.planned(run), nil
+	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
 }
 
-// planned is the plan of one run, with the built file read before it where the config extends that file and it was not
-// given: the read hands entries its text, and gragas puts it beside the config for the run.
+// planned is the plan of the config's run, with the built file read before it where the config extends that file and it
+// was not given: the read hands entries its text, and gragas puts it beside the config for the run.
 func (s settings) planned(run *wire.Run) wire.PlanResponse {
 	steps := []wire.Step{{Run: run}}
 	if s.unlisted != nil {

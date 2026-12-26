@@ -26,7 +26,7 @@ type said struct {
 // Compare says how each rule the project's files set stands against the entries.
 func (Markdownlint) Compare(r wire.CompareRequest) (wire.CompareResponse, error) {
 	out := wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}}
-	given := map[string]state{}
+	given, built := map[string]state{}, newObject()
 	for _, f := range r.Built {
 		if path.Base(f.Path) != presetName {
 			continue
@@ -36,9 +36,9 @@ func (Markdownlint) Compare(r wire.CompareRequest) (wire.CompareResponse, error)
 			out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: why(err)})
 			continue
 		}
-		given = effective(p.rules)
+		given, built = effective(p.rules), p.rules
 	}
-	own, unread := ownKeys(r.Own)
+	own, unread := ownKeys(r.Own, built)
 	out.Unread = append(out.Unread, unread...)
 
 	ids, _ := ruleTable()
@@ -122,8 +122,9 @@ func value(v string) wire.Value {
 	return b
 }
 
-// ownKeys is, for each rule the project's config sets, the key that counts: of the extended file, then of the main.
-func ownKeys(own []wire.File) (map[string]said, []wire.Unread) {
+// ownKeys is, for each rule the project's config sets, the key that counts: of the extended file, then of the main, over
+// the built file's keys.
+func ownKeys(own []wire.File, built *object) (map[string]said, []wire.Unread) {
 	out := map[string]said{}
 	var unread []wire.Unread
 	main, i, found := winningConfig(own)
@@ -175,7 +176,39 @@ func ownKeys(own []wire.File) (map[string]said, []wire.Unread) {
 			}
 		}
 	}
+	layers := []*object{built}
+	for _, p := range rules {
+		layers = append(layers, p.rules)
+	}
+	weakened(out, layers)
 	return out, unread
+}
+
+// weakened lowers a rule's state to the weakest the merged object may give it. A key that two files hold stands either
+// where the lower file has it or where the upper one does, and a later key wins over an earlier one that names the same
+// rule, so both orders are read.
+func weakened(out map[string]said, layers []*object) {
+	kept, moved := newObject(), newObject()
+	for _, o := range layers {
+		for _, k := range o.keys {
+			if k == "extends" {
+				continue
+			}
+			kept.set(k, o.vals[k])
+			moved.keys = slices.DeleteFunc(moved.keys, func(h string) bool { return h == k })
+			delete(moved.vals, k)
+			moved.set(k, o.vals[k])
+		}
+	}
+	for _, states := range []map[string]state{effective(kept), effective(moved)} {
+		for id, o := range out {
+			got := states[id]
+			if strength(got) < strength(o.state) || strength(got) == strength(o.state) && !reflect.DeepEqual(got.options, o.state.options) && got.options != nil {
+				o.state = got
+				out[id] = o
+			}
+		}
+	}
 }
 
 // why is a refusal in its own words, without where it points in a request this one is not.

@@ -84,10 +84,13 @@ func (Markdownlint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			continue
 		}
 		for _, e := range pkg.Entries {
-			if _, held := root[e.Key]; !held {
+			// one key is an entry for each set of files its rules hold in, and the file has one setting for them all
+			if held, has := root[e.Key]; has {
+				root[e.Key] = joined(held, e, missed)
+			} else {
 				keys = append(keys, e.Key)
+				root[e.Key] = e
 			}
-			root[e.Key] = e
 			if len(e.Files) > 0 {
 				missed.add(e.Rules, "files", nil, "markdownlint has no files of a rule, so it holds in every file")
 			}
@@ -103,7 +106,7 @@ func (Markdownlint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		has := map[string]bool{}
 		for _, e := range pkg.Entries {
 			has[e.Key] = true
-			if r, held := root[e.Key]; !held || !reflect.DeepEqual(r, e) {
+			if !slices.ContainsFunc(rootEntries(req.Packages), func(r wire.BuildEntry) bool { return reflect.DeepEqual(r, e) }) {
 				missed.add(e.Rules, whatEntry, []string{pkg.Folder}, "one shared file holds for the whole project, and it is the root's")
 			}
 		}
@@ -137,15 +140,27 @@ func (Markdownlint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			continue
 		}
 		missed.add(out, "leaving out", nil, key+" stays for another rule that needs it")
+		var warned []string
 		for _, l := range req.Level {
 			if l.Level != wire.SetWarn || !slices.Contains(e.Rules, l.Rule) {
 				continue
 			}
 			if everywhere(l.Folders) {
-				e.Severity = wire.SeverityWarning
+				warned = append(warned, l.Rule)
 			} else {
 				missed.add([]string{l.Rule}, whatWarn, l.Folders, "markdownlint reads one config for every file")
 			}
+		}
+		// an entry has one level: it goes to warning where every rule that needs it does
+		others := slices.DeleteFunc(slices.Clone(e.Rules), func(rule string) bool {
+			return slices.Contains(warned, rule) || slices.Contains(left, rule)
+		})
+		switch {
+		case len(warned) == 0 || e.Severity == wire.SeverityWarning:
+		case len(others) == 0:
+			e.Severity = wire.SeverityWarning
+		default:
+			missed.add(warned, whatWarn, nil, key+" stays an error for another rule")
 		}
 		for _, c := range req.Changed {
 			if c.Key == key && c.Target == e.Target && slices.Contains(e.Rules, c.Rule) {
@@ -183,6 +198,39 @@ func (Markdownlint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	}
 	out.NotDone = missed.list
 	return out, nil
+}
+
+// rootEntries is the entries of the root package.
+func rootEntries(packages []wire.BuildPackage) []wire.BuildEntry {
+	var out []wire.BuildEntry
+	for _, pkg := range packages {
+		if pkg.Folder == "" {
+			out = append(out, pkg.Entries...)
+		}
+	}
+	return out
+}
+
+// joined is two entries of one key as the one setting the file holds, with the rules of both. It is the stricter of the
+// two levels, and what one of them asked differently is named.
+func joined(a, b wire.BuildEntry, missed *notDone) wire.BuildEntry {
+	if !reflect.DeepEqual(a.Value, b.Value) || !reflect.DeepEqual(a.Options, b.Options) {
+		missed.add(b.Rules, whatEntry, nil, "markdownlint holds one setting of "+a.Key+", and it is another rule's")
+	}
+	out := a
+	if a.Severity != b.Severity {
+		softer := a
+		if a.Severity == wire.SeverityError {
+			softer = b
+		}
+		missed.add(softer.Rules, whatWarn, nil, a.Key+" stays an error for another rule")
+		out.Severity = wire.SeverityError
+	}
+	out.Trial = a.Trial && b.Trial
+	out.Rules = slices.Concat(a.Rules, b.Rules)
+	slices.Sort(out.Rules)
+	out.Rules = slices.Compact(out.Rules)
+	return out
 }
 
 // extendsLine is the line that names the built file in the config that wins, or why no line can be added.

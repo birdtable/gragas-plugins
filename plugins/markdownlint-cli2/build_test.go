@@ -107,28 +107,24 @@ var lines = []struct{ name, path, open, shut string }{
 }
 
 // TestAProjectThatTookTheLine: its config names the built file by extends, and gragas hands the plugin that config
-// alone. plan reads the built file, entries lays the project's config over it, and compare and build accept it.
+// alone. The config's plan reads the built file, entries lays the project's config over it, and compare and build accept
+// it. A run is refused: TestARunAsksForNoBuiltFile.
 func TestAProjectThatTookTheLine(t *testing.T) {
 	for _, c := range lines {
 		t.Run(c.name, func(t *testing.T) {
 			text := c.open + c.shut
-			for _, f := range []string{"config", "run"} {
-				plan := taken(c.path, text)
-				plan["for"], plan["round"], plan["have"] = f, 0, []any{}
-				if f == "run" {
-					plan["fixtures"] = []string{"a.md"}
-				}
-				var got wire.PlanResponse
-				if why := ask(t, "plan", plan, &got); why != "" {
-					t.Fatalf("plan for %s: %s", f, why)
-				}
-				if len(got.Steps) != 2 || got.Steps[0].Read == nil || got.Steps[0].Read.Glob != builtPath || got.Steps[1].Run == nil {
-					t.Fatalf("plan for %s: steps = %+v", f, got.Steps)
-				}
-				// The tool finds this config by its name and follows the extends itself, so the run names no file.
-				if placed := got.Steps[1].Run.Place[0].Data.Text(); strings.Contains(placed, "extends") {
-					t.Fatalf("plan for %s places %s", f, placed)
-				}
+			plan := taken(c.path, text)
+			plan["for"], plan["round"], plan["have"] = "config", 0, []any{}
+			var planned wire.PlanResponse
+			if why := ask(t, "plan", plan, &planned); why != "" {
+				t.Fatal(why)
+			}
+			if len(planned.Steps) != 2 || planned.Steps[0].Read == nil || planned.Steps[0].Read.Glob != builtPath || planned.Steps[1].Run == nil {
+				t.Fatalf("steps = %+v", planned.Steps)
+			}
+			// The tool finds this config by its name and follows the extends itself, so the run names no file.
+			if placed := planned.Steps[1].Run.Place[0].Data.Text(); strings.Contains(placed, "extends") {
+				t.Fatalf("the plan places %s", placed)
 			}
 
 			got, why := entriesOf(t, taken(c.path, text), readResult(built), ran)
@@ -208,5 +204,21 @@ func TestAnotherFileThatIsNotGiven(t *testing.T) {
 	var got wire.PlanResponse
 	if why := ask(t, "plan", plan, &got); !strings.Contains(why, "does not hold that file") {
 		t.Fatalf("answer %q", why)
+	}
+}
+
+// TestARunAsksForNoBuiltFile: gragas hands a findings run no read, so its plan asks for none and refuses by name a
+// config that extends the built file.
+func TestARunAsksForNoBuiltFile(t *testing.T) {
+	for _, c := range lines {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := Markdownlint{}.Plan(wire.PlanRequest{
+				Gathered: wire.Gathered{ToolVersion: "0.23.0", Config: []wire.Config{{Path: c.path, Data: &wire.Bytes{Data: []byte(c.open + c.shut)}}}},
+				For:      wire.ForRun, Target: "source", Fixtures: []string{"a.md"},
+			})
+			if err == nil || !strings.Contains(err.Error(), builtPath) {
+				t.Fatalf("plan = %+v, %v", got, err)
+			}
+		})
 	}
 }

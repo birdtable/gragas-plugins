@@ -30,9 +30,10 @@ markdownlint holds one setting of a rule for every file. The built file is the r
 below has otherwise, a root entry it lacks, a level or a leave-out asked for some folders only, and an entry's `files`
 and `exempt` are each named under `not_done`.
 
-Once a project has taken the line, `plan`, `build` and `compare` accept its config without the built file beside it,
-and `plan` reads that file, so `entries` lists the built rules with the project's config over them. The built file must
-be tracked by git, and like any extended file may not extend another.
+Once a project has taken the line, `build`, `compare` and the config's `plan` accept its config without the built file
+beside it, and `plan` reads that file, so `entries` lists the built rules with the project's config over them. A findings
+run is given no file it did not ask for up front, so the plugin refuses a config that extends the built file there, by
+name. The built file must be tracked by git, and like any extended file may not extend another.
 
 `compare` reads the project's config and the one file it extends, rule by rule. A rule whose options differ from the
 rulebook's is named as unread, since which is tighter cannot be told.
