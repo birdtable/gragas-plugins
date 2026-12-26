@@ -12,6 +12,9 @@ work=$(mktemp -d "${RUNNER_TEMP:?}/trial.XXXXXX")
 go_pin=$(sh gate/read-pins.sh GOTOOLCHAIN)
 export GIT_AUTHOR_NAME=trial GIT_AUTHOR_EMAIL=trial@example.invalid
 export GIT_COMMITTER_NAME=trial GIT_COMMITTER_EMAIL=trial@example.invalid
+# Plugins a script leaves out of its release though they are on contract 4: the timing and the other jobs read
+# four tools, and markdownlint-cli2 is the fifth, which person.sh alone takes in.
+left_out=markdownlint-cli2
 
 # fetched <folder> <repository> <sha>: a plain clone at that commit.
 fetched() {
@@ -56,7 +59,7 @@ gragas_and_book() {
   git init -q "$work/added"
   for name in $(jq -r '.plugins[].name' "$work/book/plugins/lock.json"); do
     manifest=$(echo "$root/plugins/$name"/*/plugin.json)
-    if [ ! -f "$manifest" ] || ! jq -e '.contract == 4' "$manifest" >/dev/null; then
+    if [[ " $left_out " == *" $name "* ]] || [ ! -f "$manifest" ] || ! jq -e '.contract == 4' "$manifest" >/dev/null; then
       unmoved+=("$name")
       continue
     fi
@@ -120,7 +123,7 @@ gragas_and_book() {
 
 # pinned_packages: the npm packages the moved plugins' install lines name, and the tools' versions among them.
 pinned_packages() {
-  packages=() eslint_version="" tsc_version="" astgrep_version=""
+  packages=() eslint_version="" tsc_version="" astgrep_version="" markdownlint_version=""
   local name word
   for name in "${moved[@]}"; do
     for word in $(jq -r '.wiring.install // [] | .[]' "$work/bundles/$name"/*/plugin.json); do
@@ -130,6 +133,7 @@ pinned_packages() {
       *:eslint@*) eslint_version=${word##*@} ;;
       *:typescript@*) tsc_version=${word##*@} ;;
       *:@ast-grep/cli@*) astgrep_version=${word##*@} ;;
+      *:markdownlint-cli2@*) markdownlint_version=${word##*@} ;;
       esac
       packages+=("$word")
     done
@@ -170,6 +174,8 @@ machine() {
     "${eslint_version:?}" "$work/npm/bin/eslint" "${tsc_version:?}" "$work/npm/bin/tsc" \
     "${astgrep_version:?}" "$work/bin/ast-grep" \
     >"$1/.config/gragas/settings.yaml")
+  [ -z "${markdownlint_version:-}" ] || printf '    markdownlint-cli2@%s: %s\n' "$markdownlint_version" \
+    "$work/npm/bin/markdownlint-cli2" >>"$1/.config/gragas/settings.yaml"
 }
 
 # gg <folder> <gragas arguments>: gragas in that project, with its branch base as the base ref. COLUMNS is wide

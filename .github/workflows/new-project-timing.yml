@@ -1,7 +1,8 @@
 # A trial on the branch trial/new-project-timing, which is never merged: how long `gragas check` of a new project
 # takes on the plugin interpreter, one try of gragas's own repository, and one new project on Windows. All
 # approve plugins, so each refuses any machine but a GitHub-hosted runner. No secret, read access only. Jobs of
-# their own, so the timing has a runner to itself.
+# their own, so the timing has a runner to itself. "person" is not timed: a new project set up only as a person
+# would, for the five served tools. Each job names its own gragas commit.
 name: new-project-timing
 on:
   push:
@@ -9,10 +10,11 @@ on:
 permissions:
   contents: read
 env:
-  GRAGAS_SHA: 541ba4bb5d975ea6aff440e181eef31c2a349714
   RULEBOOK_SHA: bede179cee2993fbc424875579968d97112b4c7a
 jobs:
   timing:
+    env:
+      GRAGAS_SHA: 541ba4bb5d975ea6aff440e181eef31c2a349714
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -22,6 +24,8 @@ jobs:
       - name: the check of a new project, three times, then by call
         run: bash .github/ci/trial/timing.sh "$GRAGAS_SHA" "$RULEBOOK_SHA"
   own-repository:
+    env:
+      GRAGAS_SHA: 541ba4bb5d975ea6aff440e181eef31c2a349714
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -31,7 +35,25 @@ jobs:
       - name: gragas's own repository, once
         run: bash .github/ci/trial/own-repository.sh "$GRAGAS_SHA" "$RULEBOOK_SHA"
 
+  person:
+    env:
+      GRAGAS_SHA: 541ba4bb5d975ea6aff440e181eef31c2a349714
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [with, without]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: what a person does, ${{ matrix.package }} the rulebook's npm package
+        run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" "${{ matrix.package }}"
+
   windows:
+    env:
+      GRAGAS_SHA: 541ba4bb5d975ea6aff440e181eef31c2a349714
     runs-on: windows-latest
     timeout-minutes: 60
     defaults:

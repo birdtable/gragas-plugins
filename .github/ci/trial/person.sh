@@ -1,0 +1,300 @@
+#!/usr/bin/env bash
+# What a person does: a new project (Go, TypeScript, Markdown) for the five tools gragas serves. The project's own
+# code is written here; everything else is init's plan, the approvals it names, init --apply, fetch, each line added
+# as gragas printed it, and check. Nothing is placed by another command, and no line comes from a manifest or a page.
+# Where a line cannot be taken from the output, the run is red and names it. Not timed.
+#
+# Third argument: "with" installs the rulebook's npm package, from the release made here, before init; "without"
+# does not. The machine's own settings (the tools' programs, the network block) are the trial's, as in the other
+# jobs: they are no file of the project.
+#
+# Approves plugins, so it refuses any machine but a GitHub-hosted runner.
+[ "${GITHUB_ACTIONS:-}" = true ] && [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] ||
+  { echo "this runs on a GitHub-hosted runner alone"; exit 2; }
+set -euo pipefail
+GRAGAS_SHA=${1:-} RULEBOOK_SHA=${2:-} package=${3:-}
+[[ $package = with || $package = without ]] || { echo "::error::the third argument is with or without"; exit 2; }
+# shellcheck source=lib.sh
+. .github/ci/trial/lib.sh
+left_out=""
+gragas_and_book
+tools
+case " ${moved[*]} " in
+*" markdownlint-cli2 "*) ;;
+*) echo "::error::markdownlint-cli2 is not on plugin contract 4 in this tree"; exit 1 ;;
+esac
+
+served=(golangci-lint eslint tsc ast-grep markdownlint-cli2)
+folder=$work/person
+home=$work/home-person
+red=0
+fail() {
+  echo "::error::$*"
+  red=1
+}
+
+# The project's own code.
+mkdir -p "$folder/src"
+git -C "$folder" init -q -b main
+committed "$folder" empty
+git -C "$folder" branch base
+printf 'node_modules/\n' >"$folder/.gitignore"
+echo '{"name":"trial","private":true,"type":"module"}' >"$folder/package.json"
+echo 'export const answer = 42;' >"$folder/src/answer.ts"
+printf 'module example.test/trial\n\ngo %s\n' "${go_pin#go}" >"$folder/go.mod"
+printf 'package main\n\nfunc main() {}\n' >"$folder/main.go"
+printf '# Trial\n\nA new project.\n' >"$folder/README.md"
+machine "$home" "$folder"
+
+if [ "$package" = with ]; then
+  if ! in_env "$folder" "$home" npm install --save-dev --no-audit --no-fund "git+file://$from#v$version_made"; then
+    echo "::error::the rulebook's npm package can't be had from the release made here: npm's words are above"
+    exit 1
+  fi
+  jq -e --arg v "$version_made" '.name == "gragas-rules" and .version == $v' \
+    "$folder/node_modules/gragas-rules/package.json" >/dev/null ||
+    { echo "::error::what the release installs is not the package gragas-rules $version_made"; exit 1; }
+  echo "installed: gragas-rules $version_made, from the tag of the release made here"
+fi
+
+committed "$folder" project
+
+set_up "$folder" --kind project --rulebook gragas-rules --from "$from" --version "$version_made" \
+  --parts ts,go --kinds cli
+
+# What init --apply printed, one line to add a row: label, tool, text, place.
+rows=$work/rows.tsv
+saved=$work/saved
+mkdir -p "$saved"
+: >"$rows"
+noted='([a-z0-9-]+) needs a line, which gragas never writes: (.*) goes in (.*)$'
+tooled='^  (import|setting|install|run) ([a-z0-9-]+) +(.*)$'
+plain='^  (hook pre-commit|hook pre-push|ci|pointer|ignore) +(.*)$'
+placed='^    goes in (.*)$'
+whole='^Or save (\.git/hooks/(pre-commit|pre-push)) whole'
+block=0 label="" tool="" text="" hook=""
+while IFS= read -r row; do
+  if [[ $row =~ $noted ]]; then
+    printf '%s\t%s\t%s\t%s\n' import "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" >>"$rows"
+  elif [[ $row == "Add these to the project,"* ]]; then
+    block=1
+  elif [ "$block" = 0 ] || [[ $row == "  ("* ]]; then
+    continue
+  elif [[ $row =~ $placed ]]; then
+    [ -n "$label" ] || { fail "a place with no line before it: $row"; continue; }
+    printf '%s\t%s\t%s\t%s\n' "$label" "$tool" "$text" "${BASH_REMATCH[1]}" >>"$rows"
+    label=""
+  elif [[ $row =~ $tooled ]]; then
+    label=${BASH_REMATCH[1]} tool=${BASH_REMATCH[2]} text=${BASH_REMATCH[3]}
+  elif [[ $row =~ $plain ]]; then
+    label=${BASH_REMATCH[1]} tool=- text=${BASH_REMATCH[2]}
+  elif [[ $row =~ $whole ]]; then
+    hook=${BASH_REMATCH[1]##*/}
+    : >"$saved/$hook"
+  elif [[ $row == "  |"* && -n $hook ]]; then
+    row=${row#"  |"}
+    printf '%s\n' "${row# }" >>"$saved/$hook"
+  elif [[ $row == "  "* ]]; then
+    fail "a line of a kind this job does not know: $row"
+  else
+    block=0
+  fi
+done <"$work/init.out"
+awk '!seen[$0]++' "$rows" >"$rows.once"
+echo "---------------- the lines read from init --apply"
+cat "$rows.once"
+
+# refs <text>: the files of the release or of the installed package that a line names.
+refs() { grep -oE '(\.gragas/presets|node_modules/gragas-rules)/[A-Za-z0-9._/-]+' <<<"$1" || true; }
+declare -A named words run
+for name in "${served[@]}"; do named[$name]="" words[$name]="" run[$name]=""; done
+
+# The install lines first, each as printed.
+while IFS=$'\t' read -r label tool text where; do
+  [ "$label" = install ] || continue
+  read -r -a argv <<<"$text"
+  if [[ $text == "install "* || $text == *[\$\'\"\`\;\|\&\<\>]* ]]; then
+    fail "the install line of $tool is no line to run as printed: $text"
+    continue
+  fi
+  echo "---------------- $text"
+  in_env "$folder" "$home" env GOTOOLCHAIN="$go_pin" GOBIN="$work/gobin" "${argv[@]}" ||
+    fail "the install line of $tool failed: $text"
+done <"$rows.once"
+
+# json_line <file> <key> <value> <filter>: the value at, or one more entry of, a key of a JSON file.
+json_line() {
+  [ -f "$1" ] || echo '{}' >"$1"
+  jq --arg k "$2" --argjson v "$3" "$4" "$1" >"$work/json.new" && cp "$work/json.new" "$1"
+}
+# yaml_line <file> <key> <value> <entry|value>: the same in a YAML file that holds nothing but what is added here.
+yaml_line() {
+  if [ "$4" = value ]; then
+    ! grep -q "^$2:" "$1" 2>/dev/null && printf '%s: %s\n' "$2" "$3" >>"$1"
+  elif [ ! -f "$1" ]; then
+    printf '%s:\n  - %s\n' "$2" "$3" >"$1"
+  else
+    [ "$(grep -E '^[^ ]' "$1" | tail -n 1)" = "$2:" ] && printf '  - %s\n' "$3" >>"$1"
+  fi
+}
+
+# Then every line that goes in a file, at the place its own words name.
+at_value='^the value at /([A-Za-z0-9_-]+) in (.+)$'
+at_entry='^an entry of the list at /([A-Za-z0-9_-]+) in (.+)$'
+at_import='^a line among the imports at the top of (.+)$'
+at_exported='^an entry of the list (.+) exports$'
+at_line='^a line of ([^ ]+)$'
+modules=$work/modules
+mkdir -p "$modules"
+: >"$modules/files"
+while IFS=$'\t' read -r label tool text where; do
+  case $label in
+  install) continue ;;
+  run)
+    run[$tool]=$text
+    continue
+    ;;
+  "hook "*)
+    [ -s "$saved/${label#hook }" ] || fail "the hook ${label#hook } has lines and no file to save whole: $text"
+    continue
+    ;;
+  esac
+  if [[ $where == "no file gragas can name:"* ]]; then
+    if [ "$label" = ci ]; then
+      echo "not added, since gragas names no file for it: ci $text"
+    else
+      fail "$label $tool goes in no file gragas can name: $text"
+    fi
+    continue
+  fi
+  [ "$tool" = - ] || named[$tool]+=" $(refs "$text" | tr '\n' ' ')"
+  if [ "$where" = "the words of the command line that runs the tool" ]; then
+    words[$tool]+=" $text"
+    continue
+  fi
+  place=${where%%;*}
+  place=${place%" and has to be executable"}
+  place=${place%", which is not there yet"}
+  file="" key="" how=""
+  if [[ $place =~ $at_value ]]; then
+    how=value key=${BASH_REMATCH[1]} file=${BASH_REMATCH[2]}
+  elif [[ $place =~ $at_entry ]]; then
+    how=entry key=${BASH_REMATCH[1]} file=${BASH_REMATCH[2]}
+  elif [[ $place =~ $at_import ]]; then
+    how=imports file=${BASH_REMATCH[1]}
+  elif [[ $place =~ $at_exported ]]; then
+    how=entries file=${BASH_REMATCH[1]}
+  elif [[ $place =~ $at_line ]]; then
+    how=line file=${BASH_REMATCH[1]}
+  fi
+  if [ -z "$how" ] || [[ $file == /* || $file == *..* || $file == */* ]]; then
+    fail "$label $tool: this job can't tell where the line goes from '$where': $text"
+    continue
+  fi
+  case $how in
+  line) printf '%s\n' "$text" >>"$folder/$file" ;;
+  imports | entries)
+    printf '%s\n' "$text" >>"$modules/$file.$how"
+    echo "$file" >>"$modules/files"
+    ;;
+  *)
+    case $file in
+    *.json | *.jsonc)
+      # shellcheck disable=SC2016 # $k and $v are jq's
+      filter='.[$k] = $v'
+      # shellcheck disable=SC2016
+      [ "$how" = value ] || filter='.[$k] += [$v]'
+      json_line "$folder/$file" "$key" "$text" "$filter" || fail "$label $tool: $text could not be put into $file"
+      ;;
+    *.yml | *.yaml)
+      yaml_line "$folder/$file" "$key" "$text" "$how" || fail "$label $tool: $text could not be put into $file"
+      ;;
+    *) fail "$label $tool: this job writes no line into $file: $text" ;;
+    esac
+    ;;
+  esac
+done <"$rows.once"
+
+# A config that is a program: its imports, and the list it exports.
+while IFS= read -r file; do
+  if [ -e "$folder/$file" ] || [ ! -f "$modules/$file.imports" ] || [ ! -f "$modules/$file.entries" ]; then
+    fail "$file: the printed lines do not make this file (imports and list entries, into a new file)"
+    continue
+  fi
+  {
+    cat "$modules/$file.imports"
+    printf '\nexport default [\n'
+    sed 's/^/  /' "$modules/$file.entries"
+    printf '];\n'
+  } >"$folder/$file"
+done < <(sort -u "$modules/files")
+
+committed "$folder" "the printed lines" || fail "the project could not be committed"
+# The hooks, saved whole as printed, after the commit they would judge.
+for hook in pre-commit pre-push; do
+  if [ -s "$saved/$hook" ]; then
+    install -m 755 "$saved/$hook" "$folder/.git/hooks/$hook"
+  else
+    fail "init --apply printed no $hook hook to save whole"
+  fi
+done
+echo "---------------- the project's files"
+git -C "$folder" ls-files
+
+# For each tool: the files its lines name are there.
+[ -f "$folder/.gragas/presets/eslint/eslint.config.mjs" ] ||
+  fail ".gragas/presets/eslint/eslint.config.mjs is not there after init --apply"
+for name in "${served[@]}"; do
+  read -r -a argv <<<"${named[$name]} $(refs "${run[$name]}" | tr '\n' ' ')"
+  [ "${#argv[@]}" -gt 0 ] || fail "$name: no printed line names a file of the release"
+  for file in "${argv[@]+"${argv[@]}"}"; do
+    [ -e "$folder/$file" ] || fail "$name: the file its line names is not there: $file"
+  done
+done
+
+# check read every one of them.
+gg "$folder" check || echo "check ended $?"
+not_checked "$folder" "$(printf '%s\n' "${served[@]}" | jq -R . | jq -sc .)" ||
+  fail "check did not read every tool; its rows are above"
+
+# For each tool: one planted break of a rule of it, found by the tool's own run. The run line is the printed one;
+# ast-grep and markdownlint-cli2 have none printed, so their plain command is run, from the printed install.
+own_run() {
+  in_env "$folder" "$home" env PATH="$work/gobin:$PATH" GOTOOLCHAIN="$go_pin" "$@" 2>&1
+}
+planted() {
+  local name=$1 file=$2 content=$3 finding=$4 code=0 line out
+  shift 4
+  line=${run[$name]:-}
+  local argv
+  if [ -n "$line" ]; then
+    read -r -a argv <<<"$line"
+  elif [ $# -gt 0 ]; then
+    argv=("$@")
+  else
+    fail "$name: init --apply printed no run line"
+    return 0
+  fi
+  local more
+  read -r -a more <<<"${words[$name]}"
+  argv+=("${more[@]+"${more[@]}"}")
+  out=$(own_run "${argv[@]}") || true
+  ! grep -q -E "$finding" <<<"$out" || { fail "$name: $finding is found before it is planted"; return 0; }
+  printf '%b' "$content" >"$folder/$file"
+  out=$(own_run "${argv[@]}") || code=$?
+  rm -f "$folder/$file"
+  echo "---------------- $name, with a planted break: ${argv[*]} (ended $code)"
+  printf '%s\n' "$out"
+  { [ "$code" != 0 ] && grep -q -E "$finding" <<<"$out"; } || fail "$name: its own run did not find $finding"
+}
+planted golangci-lint planted.go 'package main\n\nfunc neverCalled() {}\n' 'neverCalled.*unused'
+planted eslint src/planted.ts '// eslint-disable-next-line\nexport const planted = 1;\n' 'no-unlimited-disable'
+planted tsc src/planted.ts 'export function planted(): void {\n  const unused = 1;\n}\n' 'TS6133'
+planted ast-grep src/planted.ts '// TODO later\nexport const planted = 1;\n' 'code-comments-2-todo-ts' \
+  node_modules/.bin/ast-grep scan
+# shellcheck disable=SC2016 # the backticks are Markdown's
+planted markdownlint-cli2 planted.md '# Planted\n\n```\ntext\n```\n' 'MD040' \
+  node_modules/.bin/markdownlint-cli2 planted.md
+
+[ "$red" = 0 ] || { echo "::error::red: the errors above name each thing that failed"; exit 1; }
+echo "a new project, $package the rulebook's package: all five tools served"
