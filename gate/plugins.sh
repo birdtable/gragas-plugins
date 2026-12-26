@@ -354,6 +354,12 @@ for d in "$root"/plugins/*/; do
       if [ -n "$committed" ] && ! cmp -s "$committed" "$tmp/$ref/plugin.wasm"; then
         echo "plugins: $ref: the committed plugin.wasm is not what the pinned Go builds: rebuild it with gate/build-wasm.sh and commit it with the manifest's digest" >&2; bad=1
       fi
+      # The digest of this build, green or red: `plugin test` names the first difference alone, so a manifest's
+      # stale digest may not be in what it prints.
+      if ! sum="$(shasum -a 256 "$tmp/$ref/plugin.wasm")" || ! printf '%s\n' "${sum%% *}" | grep -q -x -E '[0-9a-f]{64}'; then
+        echo "plugins: $ref: the built plugin.wasm could not be summed" >&2; bad=1; continue
+      fi
+      echo "plugins: $ref: built sha256:${sum%% *}"
     fi
     # A harness bundle is not run through `plugin test`, which reads a tool's manifest alone: its checks are LOST
     # for it, not made elsewhere. What is left is that gragas takes the bundle in (`plugin add`, into a throwaway
