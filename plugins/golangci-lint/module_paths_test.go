@@ -29,14 +29,14 @@ func TestThePathsHoldFromAModuleBelowTheRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	entry := func(key, rule string) scopedEntry {
-		return scopedEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "source", Severity: "error", Rules: []string{rule}}}
+	entry := func(key, rule string) wire.BuildEntry {
+		return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "source", Severity: "error", Rules: []string{rule}}}
 	}
-	built, err := p.build(buildRequest{
+	built, err := p.Build(wire.BuildRequest{
 		ToolVersion: "2.15.0",
 		Inputs:      []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}},
-		Packages:    []packageEntries{{Folder: "", Entries: []scopedEntry{entry("errcheck", "errors"), entry("unused", "dead")}}},
-		LeftOut:     []decision{{Rule: "errors", Folders: []string{"sub"}}},
+		Packages:    []wire.BuildPackage{{Folder: "", Entries: []wire.BuildEntry{entry("errcheck", "errors"), entry("unused", "dead")}}},
+		LeftOut:     []wire.RuleLeftOut{{Rule: "errors", Folders: []string{"sub"}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -79,12 +79,12 @@ func TestThePathsHoldFromAModuleBelowTheRoot(t *testing.T) {
 	// The same file where gragas places a preset, its paths counted from there.
 	const placedAt = ".gragas/presets/golangci-lint"
 	at := placedAt
-	below, err := p.build(buildRequest{
+	below, err := p.Build(wire.BuildRequest{
 		ToolVersion: "2.15.0",
 		Inputs:      []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}},
-		Packages:    []packageEntries{{Folder: "", Entries: []scopedEntry{entry("errcheck", "errors"), entry("unused", "dead")}}},
-		LeftOut:     []decision{{Rule: "errors", Folders: []string{"sub"}}},
-		StandsAt:    &at,
+		Packages:    []wire.BuildPackage{{Folder: "", Entries: []wire.BuildEntry{entry("errcheck", "errors"), entry("unused", "dead")}}},
+		LeftOut:     []wire.RuleLeftOut{{Rule: "errors", Folders: []string{"sub"}}},
+		StandsAt:    at,
 	})
 	if err != nil {
 		t.Fatal(err)

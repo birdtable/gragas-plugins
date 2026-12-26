@@ -66,7 +66,7 @@ func TestTheLaidFileReadsTheSameAsJSONAndAsYAML(t *testing.T) {
 		{"non-ASCII in a joined list", "{\"linters\": {\"settings\": {\"forbidigo\": {\"forbid\": [{\"pattern\": \"a\u00e9\U0001F600b\"}]}}}}", laid},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			resp, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
+			resp, err := newTest(t).merge(mergeRequest{ToolVersion: "2.15.0",
 				Preset:  []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
 				Project: []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(c.project)}}}})
 			if (err != nil) != c.want {

@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
 // TestTheAnswerHoldsTheBooksSettings: with every linter bound that the settings.yml of case 23-build configures, each of its
@@ -18,7 +20,7 @@ func TestTheAnswerHoldsTheBooksSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	var req struct {
-		Body buildRequest
+		Body wire.BuildRequest
 	}
 	if err := json.Unmarshal(data, &req); err != nil {
 		t.Fatal(err)

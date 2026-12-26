@@ -29,7 +29,7 @@ func TestAProjectCannotMoveWherePathsAreReadFrom(t *testing.T) {
 		`{"run.relative-path-mode":"gitroot"}`,
 		`{"run":{"relative-path-mode":null}}`,
 	} {
-		_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
+		_, err := newTest(t).merge(mergeRequest{ToolVersion: "2.15.0",
 			Preset:  []wire.File{file(".golangci.yml", mergeInput(t, "preset.json"))},
 			Project: []wire.File{file(".golangci.yml", []byte(project))}})
 		var we *wire.Error

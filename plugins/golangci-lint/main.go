@@ -1,5 +1,5 @@
 // Command golangci-lint is the plugin for golangci-lint v2, built for wasip1 as plugin.wasm: one request on stdin,
-// one answer on stdout, of plugin contract 4 (bridge.go).
+// one answer on stdout, of plugin contract 4.
 package main
 
 import (
@@ -8,6 +8,7 @@ import (
 	"os"
 
 	"github.com/birdtable/gragas-plugin-sdk/declarative"
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
 //go:embed adapter.yaml
@@ -28,5 +29,5 @@ func main() {
 		fmt.Fprintln(os.Stderr, "golangci-lint plugin: the tool version range is refused:", err)
 		os.Exit(2)
 	}
-	os.Exit(serve(os.Stdin, os.Stdout, p, g))
+	plugin.Serve(g)
 }

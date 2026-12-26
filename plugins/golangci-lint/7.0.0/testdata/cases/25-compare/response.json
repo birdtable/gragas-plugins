@@ -1,0 +1,38 @@
+{
+  "ok": {
+    "lines": [
+      {
+        "file": ".golangci.yml",
+        "line": 2,
+        "end_line": 2,
+        "rule": "go.style.5",
+        "folders": [],
+        "verdict": "covered",
+        "ours": "lll",
+        "theirs": "lll"
+      },
+      {
+        "file": ".golangci.yml",
+        "line": 2,
+        "end_line": 2,
+        "rule": "",
+        "folders": [],
+        "verdict": "extra",
+        "theirs": "godox"
+      },
+      {
+        "file": ".golangci.yml",
+        "line": 5,
+        "end_line": 5,
+        "rule": "go.style.5",
+        "folders": [],
+        "verdict": "stricter",
+        "ours": "120",
+        "theirs": "100",
+        "looser": false
+      }
+    ],
+    "missing": [],
+    "unread": []
+  }
+}

@@ -9,13 +9,13 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-func preset(t *testing.T, entries ...wire.PresetEntry) (wire.PresetResponse, error) {
+func preset(t *testing.T, entries ...wire.PresetEntry) (presetResponse, error) {
 	t.Helper()
-	return newTest(t).Preset(wire.PresetRequest{ToolVersion: "2.15.0", Mark: "", Inputs: noSettings(), Entries: entries})
+	return newTest(t).preset(presetRequest{ToolVersion: "2.15.0", Mark: "", Inputs: noSettings(), Entries: entries})
 }
 
 // parsed is the preset's one file as strict JSON: it fails where the file holds anything the merge would refuse.
-func parsed(t *testing.T, r wire.PresetResponse) map[string]any {
+func parsed(t *testing.T, r presetResponse) map[string]any {
 	t.Helper()
 	if len(r.Files) != 1 || r.Files[0].Path != ".golangci.yml" {
 		t.Fatalf("files %v, want .golangci.yml alone", r.Files)
@@ -28,7 +28,7 @@ func parsed(t *testing.T, r wire.PresetResponse) map[string]any {
 }
 
 // listOf is the linters of the preset's linters.enable, in order.
-func listOf(t *testing.T, r wire.PresetResponse) []string {
+func listOf(t *testing.T, r presetResponse) []string {
 	t.Helper()
 	enable := parsed(t, r)["linters"].(map[string]any)["enable"].([]any)
 	var out []string
@@ -158,7 +158,7 @@ func TestSettingsRefusedAtThePreset(t *testing.T) {
 		{"fixes applied, another case", `{"issues":{"Fix":true}}`, "issues.fix"},
 		{"go.mod written", `{"run":{"modules-download-mode":"mod"}}`, "run.modules-download-mode"},
 	} {
-		_, err := newTest(t).Preset(wire.PresetRequest{ToolVersion: "2.15.0", Inputs: settingsOfText(k.text), Entries: []wire.PresetEntry{
+		_, err := newTest(t).preset(presetRequest{ToolVersion: "2.15.0", Inputs: settingsOfText(k.text), Entries: []wire.PresetEntry{
 			{Key: "gocritic", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.2"}}}})
 		if err == nil || !strings.Contains(err.Error(), k.said) {
 			t.Errorf("%s: %v, want a refusal that names %s", k.name, err, k.said)

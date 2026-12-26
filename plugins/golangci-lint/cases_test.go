@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -64,6 +65,12 @@ func cases() []kase {
 			wire.PresetEntry{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1"}},
 			wire.PresetEntry{Key: "gocritic", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.2"}})},
 		{"22-build", "build", atRoot(settingsOfText(`{"linters":{"enable":["govet"]}}`))},
+		// The project has a stricter line length than the built file, and a linter the rulebook does not have.
+		{"25-compare", "compare", wire.CompareRequest{ToolVersion: "2.15.0",
+			Packages: []wire.BuildPackage{{Tags: []string{}, Entries: []wire.BuildEntry{{PresetEntry: wire.PresetEntry{Key: "lll", Target: "source", Severity: wire.SeverityError, Options: json.RawMessage(`{"line-length":120}`), Rules: []string{"go.style.5"}}, Files: []string{}, Exempt: []string{}}}}},
+			Built:    []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(`{"linters":{"enable":["lll"],"settings":{"lll":{"line-length":120}}}}`)}}},
+			Own:      []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte("linters:\n  enable: [lll, godox]\n  settings:\n    lll:\n      line-length: 100\n")}}},
+			Results:  []wire.Result{}}},
 		{"13-rank", "rank", wire.RankRequest{ToolVersion: "2.15.0", Pairs: []wire.Pair{
 			{Key: "govet", Aspect: wire.AspectValue, Preset: json.RawMessage(`true`), Found: json.RawMessage(`false`)},
 			{Key: "govet", Aspect: wire.AspectValue, Preset: json.RawMessage(`false`), Found: json.RawMessage(`true`)},
@@ -73,14 +80,14 @@ func cases() []kase {
 
 // atRoot asks build for one package at the repository's root, with nothing decided: the read-back of `gragas plugin
 // test` (C23) holds such a build to its entries. Each list is there, since the contract takes no null.
-func atRoot(settings []wire.File, entries ...wire.PresetEntry) buildRequest {
-	pkg := packageEntries{Tags: []string{}, Entries: []scopedEntry{}}
+func atRoot(settings []wire.File, entries ...wire.PresetEntry) wire.BuildRequest {
+	pkg := wire.BuildPackage{Tags: []string{}, Entries: []wire.BuildEntry{}}
 	for _, e := range entries {
-		pkg.Entries = append(pkg.Entries, scopedEntry{PresetEntry: e, Files: []string{}, Exempt: []string{}})
+		pkg.Entries = append(pkg.Entries, wire.BuildEntry{PresetEntry: e, Files: []string{}, Exempt: []string{}})
 	}
-	return buildRequest{ToolVersion: "2.15.0", VersionFrom: "installed", Inputs: settings, Places: map[string]any{},
-		Packages: []packageEntries{pkg}, Own: []wire.File{}, LeftOut: []decision{}, Level: []decision{}, Changed: []decision{},
-		Shown: []decision{}}
+	return wire.BuildRequest{ToolVersion: "2.15.0", VersionFrom: "installed", Inputs: settings, Places: map[string]wire.Value{},
+		Packages: []wire.BuildPackage{pkg}, Own: []wire.File{}, LeftOut: []wire.RuleLeftOut{}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{},
+		Shown: []wire.RuleChange{}}
 }
 
 func envelope(t *testing.T, k kase) []byte {
@@ -103,7 +110,7 @@ func TestCases(t *testing.T) {
 			p := newTest(t)
 			req := envelope(t, k)
 			var out bytes.Buffer
-			if code := serve(bytes.NewReader(req), &out, p, p); code != 0 {
+			if code := plugin.ServeIO(bytes.NewReader(req), &out, p); code != 0 {
 				t.Fatalf("serve %d", code)
 			}
 			var pretty bytes.Buffer
@@ -152,7 +159,7 @@ func TestRecordedCases(t *testing.T) {
 			}
 			var out bytes.Buffer
 			p := newTest(t)
-			if code := serve(bytes.NewReader(req), &out, p, p); code != 0 {
+			if code := plugin.ServeIO(bytes.NewReader(req), &out, p); code != 0 {
 				t.Fatalf("serve %d", code)
 			}
 			answer := filepath.Join(dir, "response.json")

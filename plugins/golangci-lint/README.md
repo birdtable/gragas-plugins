@@ -23,6 +23,10 @@ its root is "did not run".
 It also sets `issues.max-issues-per-linter` and `max-same-issues` to 0 and `uniq-by-line` to false, so a run of the
 placed file shows every finding.
 
+`build` writes the placed file in one call: the rulebook's settings with the entries, then the project's `project.yml`
+merged into it. Below, *the preset* and *the merge* name those two steps of `build`; neither is an operation of the
+contract.
+
 The preset is strict JSON with no mark comment, which YAML reads alike. In the merge, objects join key by key, the
 project winning a value. The rulebook's lists hold their entries whatever the project writes (`lists.go`):
 
@@ -47,9 +51,6 @@ as `own`, the file the manifest's `build.own` names.
 Its standard rule set is `standard.yaml`, folded into the project's entries by `fold.go`. The manifest's answer is
 held by `answers_test.go`, its cases by `cases_test.go`, and the joining of lists by
 `merge_test.go`, `lists_test.go` and the goldens of `7.0.0/testdata/golden`.
-
-The plugin SDK speaks plugin contract 3, so `bridge.go` speaks contract 4 over it: it answers `build` and `compare`
-itself and hands the other four operations to the SDK. It goes when the SDK speaks contract 4.
 
 ## Moving from 5.0.0 or earlier
 

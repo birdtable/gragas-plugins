@@ -10,7 +10,7 @@ import (
 
 func mergeFilled(t *testing.T, preset string, entries ...wire.PresetEntry) (string, error) {
 	t.Helper()
-	r, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0", Entries: entries,
+	r, err := newTest(t).merge(mergeRequest{ToolVersion: "2.15.0", Entries: entries,
 		Preset: []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(preset)}}}})
 	if err != nil {
 		return "", err
@@ -54,7 +54,7 @@ func TestMergeRefusesAnEntryItCannotWrite(t *testing.T) {
 
 // TestAProjectCannotWeakenAFilledEntry: what an entry wrote is the rulebook's, as the rest of the preset is.
 func TestAProjectCannotWeakenAFilledEntry(t *testing.T) {
-	_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
+	_, err := newTest(t).merge(mergeRequest{ToolVersion: "2.15.0",
 		Entries: []wire.PresetEntry{filled("errcheck", `{"check-blank":true}`)},
 		Preset:  []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(`{"version":"2"}`)}}},
 		Project: []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(`{"linters":{"settings":{"errcheck":{"check-blank":false}}}}`)}}}})

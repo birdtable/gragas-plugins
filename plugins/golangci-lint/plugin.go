@@ -93,16 +93,16 @@ var oldNames = map[string]string{
 // the settings are what the entry alone writes, and an entry the tool cannot switch on is refused (enable.go).
 // A refusal at a copy points into a request the engine never sent, so its pointer is turned back to the entry the copy
 // was made from.
-func (p *plug) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
+func (p *plug) preset(req presetRequest) (presetResponse, error) {
 	each := req
 	each.Entries = nil
 	var from []int
 	for i, e := range req.Entries {
 		if now, old := oldNames[strings.ToLower(e.Key)]; old {
-			return wire.PresetResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/key", i), "%q is a linter's name of golangci-lint 1: name %s", e.Key, now)
+			return presetResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/key", i), "%q is a linter's name of golangci-lint 1: name %s", e.Key, now)
 		}
 		if len(e.Rules) == 0 {
-			return wire.PresetResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/rules", i), "the entry of %s names no rule", e.Key)
+			return presetResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/rules", i), "the entry of %s names no rule", e.Key)
 		}
 		for _, r := range e.Rules {
 			one := e
@@ -112,40 +112,61 @@ func (p *plug) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
 		}
 	}
 	if err := refuseUnknown(req.Entries); err != nil {
-		return wire.PresetResponse{}, err
+		return presetResponse{}, err
 	}
 	s, err := readSettings(req.Inputs)
 	if err != nil {
-		return wire.PresetResponse{}, err
+		return presetResponse{}, err
 	}
 	if s, err = s.withOptions(req.Entries); err != nil {
-		return wire.PresetResponse{}, err
+		return presetResponse{}, err
 	}
 	if err := s.refuseUnlisted(req.Entries); err != nil {
-		return wire.PresetResponse{}, err
+		return presetResponse{}, err
 	}
-	resp, err := p.Plugin.Preset(each)
+	resp, err := p.written(each)
 	var we *wire.Error
 	if errors.As(err, &we) {
-		we.Path = entryOf(we.Path, from)
+		we.Path = entryOf(strings.TrimPrefix(we.Path, "/packages/0"), from)
 	}
 	for i := range resp.Files {
 		joined, notes, werr := s.joined(withoutMark(resp.Files[i].Text))
 		if werr != nil {
-			return wire.PresetResponse{}, werr
+			return presetResponse{}, werr
 		}
 		resp.Notes = append(resp.Notes, notes...)
 		if werr = s.runnable(joined); werr != nil {
-			return wire.PresetResponse{}, werr
+			return presetResponse{}, werr
 		}
 		if resp.Files[i].Text, werr = withFixedKeys(joined); werr != nil {
-			return wire.PresetResponse{}, werr
+			return presetResponse{}, werr
 		}
 		if breaksLine([]byte(resp.Files[i].Text)) {
-			return wire.PresetResponse{}, plugin.Refusedf("/inputs/0/data", "%s holds %s", settingsInput, lineBreakWhy)
+			return presetResponse{}, plugin.Refusedf("/inputs/0/data", "%s holds %s", settingsInput, lineBreakWhy)
 		}
 	}
 	return resp, err
+}
+
+// written is the SDK's build of one package at the root, which is how the declarative file is written.
+func (p *plug) written(req presetRequest) (presetResponse, error) {
+	pkg := wire.BuildPackage{Tags: []string{}}
+	for _, e := range req.Entries {
+		pkg.Entries = append(pkg.Entries, wire.BuildEntry{PresetEntry: e, Files: []string{}, Exempt: []string{}})
+	}
+	built, err := p.Plugin.Build(wire.BuildRequest{ToolVersion: req.ToolVersion, Mark: req.Mark, Inputs: req.Inputs,
+		Packages: []wire.BuildPackage{pkg}})
+	if err != nil {
+		return presetResponse{}, err
+	}
+	var resp presetResponse
+	for _, f := range built.Files {
+		resp.Files = append(resp.Files, presetFile{Path: f.Path, Text: f.Text})
+	}
+	for _, n := range built.NotDone {
+		resp.Notes = append(resp.Notes, n.Rule+": "+n.Why)
+	}
+	return resp, nil
 }
 
 // withoutMark is the preset file with the mark line the SDK writes first taken off. The manifest says mark false: the
@@ -403,4 +424,14 @@ func (p *plug) staticEntries(req wire.EntriesRequest) (wire.EntriesResponse, err
 		return out, plugin.Unreadablef("/config/0", "%v", err)
 	}
 	return out, nil
+}
+
+// Report is not one of this plugin's operations.
+func (p *plug) Report(wire.ReportRequest) (wire.ReportResponse, error) {
+	return wire.ReportResponse{}, plugin.Unsupportedf("this plugin does not provide the operation report")
+}
+
+// Comments is not one of this plugin's operations.
+func (p *plug) Comments(wire.CommentsRequest) (wire.CommentsResponse, error) {
+	return wire.CommentsResponse{}, plugin.Unsupportedf("this plugin does not provide the operation comments")
 }

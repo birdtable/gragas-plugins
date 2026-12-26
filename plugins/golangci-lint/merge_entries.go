@@ -19,7 +19,7 @@ func (p *plug) withEntries(base []byte, version string, entries []wire.PresetEnt
 			return nil, plugin.Refusedf(fmt.Sprintf("/entries/%d", i), "%s is switched off, so a project completes nothing of it", e.Key)
 		}
 	}
-	written, err := p.Preset(wire.PresetRequest{ToolVersion: version, Entries: entries, Inputs: []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}")}}}})
+	written, err := p.preset(presetRequest{ToolVersion: version, Entries: entries, Inputs: []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}")}}}})
 	if err != nil {
 		return nil, err
 	}

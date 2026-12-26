@@ -110,7 +110,7 @@ func TestAWholeNumberReachesRevive(t *testing.T) {
 			}
 			laid, text := r.Files[0].Path, r.Files[0].Text
 			if c.project != "" {
-				resp, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
+				resp, err := newTest(t).merge(mergeRequest{ToolVersion: "2.15.0",
 					Preset:  []wire.File{{Path: laid, Data: wire.Bytes{Data: []byte(text)}}},
 					Project: []wire.File{{Path: laid, Data: wire.Bytes{Data: []byte(c.project)}}}})
 				if err != nil {
@@ -137,7 +137,7 @@ func TestAMergeKeyLeavesGovetOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	laid := r.Files[0].Path
-	resp, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
+	resp, err := newTest(t).merge(mergeRequest{ToolVersion: "2.15.0",
 		Preset:  []wire.File{{Path: laid, Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
 		Project: []wire.File{{Path: laid, Data: wire.Bytes{Data: []byte(`{"linters": {"<<": {"disable": ["govet"]}}}`)}}}})
 	if err != nil {

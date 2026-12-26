@@ -20,7 +20,7 @@ const (
 // mergeOf is the merged text of project into preset, and the refusal where there is one.
 func mergeOf(t *testing.T, preset, project string) (string, error) {
 	t.Helper()
-	resp, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
+	resp, err := newTest(t).merge(mergeRequest{ToolVersion: "2.15.0",
 		Preset:  []wire.File{file(".golangci.yml", []byte(preset))},
 		Project: []wire.File{file(".golangci.yml", []byte(project))}})
 	if err != nil {

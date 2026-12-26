@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
 // globRegexp is a glob counted from the repository's root as a regexp of the same paths, without its anchors. `**/`
@@ -118,11 +120,8 @@ func deeper(rest, folder, re string) (string, bool) {
 }
 
 // standsAt is the folder the built file stands in, "" for the root.
-func standsAt(r buildRequest) string {
-	if r.StandsAt == nil {
-		return ""
-	}
-	return strings.Trim(path.Clean("/"+*r.StandsAt), "/")
+func standsAt(r wire.BuildRequest) string {
+	return strings.Trim(path.Clean("/"+r.StandsAt), "/")
 }
 
 // counted are the paths of res, which are counted from the root, counted from the folder from: the built file's path

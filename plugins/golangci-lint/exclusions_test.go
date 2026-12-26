@@ -10,7 +10,7 @@ import (
 // mergeRefusal merges project into preset and is the words of the refusal, "" where it is taken.
 func mergeRefusal(t *testing.T, preset, project string) string {
 	t.Helper()
-	_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
+	_, err := newTest(t).merge(mergeRequest{ToolVersion: "2.15.0",
 		Preset:  []wire.File{file(".golangci.yml", []byte(preset))},
 		Project: []wire.File{file(".golangci.yml", []byte(project))}})
 	if err == nil {

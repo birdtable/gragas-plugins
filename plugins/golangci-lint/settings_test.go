@@ -13,13 +13,13 @@ import (
 )
 
 // presetWith is the preset over the rulebook's settings.yml of this text, for one error entry of each linter named.
-func presetWith(t *testing.T, settings string, linters ...string) (wire.PresetResponse, error) {
+func presetWith(t *testing.T, settings string, linters ...string) (presetResponse, error) {
 	t.Helper()
 	var entries []wire.PresetEntry
 	for _, k := range linters {
 		entries = append(entries, wire.PresetEntry{Key: k, Target: "source", Severity: wire.SeverityError, Rules: []string{"r." + k}})
 	}
-	return newTest(t).Preset(wire.PresetRequest{ToolVersion: "2.15.0", Mark: "", Entries: entries,
+	return newTest(t).preset(presetRequest{ToolVersion: "2.15.0", Mark: "", Entries: entries,
 		Inputs: []wire.File{{Path: "settings.yml", Data: wire.Bytes{Data: []byte(settings)}}}})
 }
 
@@ -72,7 +72,7 @@ func TestThePresetIsSettingsJSONWithTheBindings(t *testing.T) {
 }
 
 func TestAPresetWithoutSettingsJSONIsRefused(t *testing.T) {
-	_, err := newTest(t).Preset(wire.PresetRequest{ToolVersion: "2.15.0", Inputs: []wire.File{}})
+	_, err := newTest(t).preset(presetRequest{ToolVersion: "2.15.0", Inputs: []wire.File{}})
 	var we *wire.Error
 	if !errors.As(err, &we) || we.Code != wire.CodeRefused || we.Path != "/inputs" || !strings.Contains(we.Message, "settings.yml") {
 		t.Errorf("want a refusal at /inputs naming settings.yml, got %v", err)
@@ -192,8 +192,8 @@ func TestAProjectIsHeldToWhatSettingsJSONSays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	merge := func(project string) (wire.MergeResponse, error) {
-		return newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
+	merge := func(project string) (mergeResponse, error) {
+		return newTest(t).merge(mergeRequest{ToolVersion: "2.15.0",
 			Preset:  []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
 			Project: []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte(project)}}}})
 	}
@@ -237,8 +237,8 @@ func TestAProjectAddsRowsToTheRulebooksExclusionsAndBlockedModules(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	merge := func(project string) (wire.MergeResponse, error) {
-		return newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
+	merge := func(project string) (mergeResponse, error) {
+		return newTest(t).merge(mergeRequest{ToolVersion: "2.15.0",
 			Preset:  []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
 			Project: []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte(project)}}}})
 	}
@@ -276,7 +276,7 @@ func TestAProjectsExclusionRowSparesNamedFindingsInOnePlace(t *testing.T) {
 		t.Fatal(err)
 	}
 	merge := func(row string) error {
-		_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
+		_, err := newTest(t).merge(mergeRequest{ToolVersion: "2.15.0",
 			Preset:  []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
 			Project: []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte(`{"linters": {"exclusions": {"rules": [` + row + `]}}}`)}}}})
 		return err

@@ -29,11 +29,11 @@ func file(path string, data []byte) wire.File {
 // merged is the plugin's merge of the project's file into the preset's, as the one file it answers.
 func merged(t *testing.T, preset, project []byte) []byte {
 	t.Helper()
-	req := wire.MergeRequest{ToolVersion: "2.15.0", Preset: []wire.File{file(".golangci.yml", preset)}}
+	req := mergeRequest{ToolVersion: "2.15.0", Preset: []wire.File{file(".golangci.yml", preset)}}
 	if project != nil {
 		req.Project = []wire.File{file(".golangci.yml", project)}
 	}
-	resp, err := newTest(t).Merge(req)
+	resp, err := newTest(t).merge(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestMergeAfterAnUpgradeKeepsTheProjectsLines(t *testing.T) {
 // TestAValueThatWeakensTheRulesIsRefused: a project that turns a linter off and empties the severity rules is refused,
 // with both named. Risk: a merge that takes the rulebook's entries out and says nothing.
 func TestAValueThatWeakensTheRulesIsRefused(t *testing.T) {
-	_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
+	_, err := newTest(t).merge(mergeRequest{ToolVersion: "2.15.0",
 		Preset:  []wire.File{file(".golangci.yml", mergeInput(t, "preset.json"))},
 		Project: []wire.File{file(".golangci.yml", mergeInput(t, "project-weakens.yml"))}})
 	var we *wire.Error
@@ -100,7 +100,7 @@ func TestAProjectWithNoFileMergesToThePreset(t *testing.T) {
 
 // TestAProjectFileWithAnAliasIsRefused: the project's file is YAML, and one that reuses a value is refused at its place.
 func TestAProjectFileWithAnAliasIsRefused(t *testing.T) {
-	_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
+	_, err := newTest(t).merge(mergeRequest{ToolVersion: "2.15.0",
 		Preset:  []wire.File{file(".golangci.yml", mergeInput(t, "preset.json"))},
 		Project: []wire.File{file(".golangci.yml", []byte("run:\n  build-tags: &t [a]\nissues:\n  other: *t\n"))}})
 	var we *wire.Error
@@ -112,7 +112,7 @@ func TestAProjectFileWithAnAliasIsRefused(t *testing.T) {
 // TestAProjectFileAtAnotherPathIsRefused: the engine sends the project's file at the path of the merge's file. At any
 // other path it is refused. Risk: a merge that drops the project's lines and answers the preset alone.
 func TestAProjectFileAtAnotherPathIsRefused(t *testing.T) {
-	resp, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
+	resp, err := newTest(t).merge(mergeRequest{ToolVersion: "2.15.0",
 		Preset:  []wire.File{file(".golangci.yml", mergeInput(t, "preset.json"))},
 		Project: []wire.File{file("project.yml", mergeInput(t, "project.yml"))}})
 	var we *wire.Error

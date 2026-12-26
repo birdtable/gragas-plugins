@@ -16,25 +16,25 @@ func TestProjectDecisions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	entry := func(key string, options string, rules ...string) scopedEntry {
-		e := scopedEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "source", Severity: "error", Rules: rules}}
+	entry := func(key string, options string, rules ...string) wire.BuildEntry {
+		e := wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "source", Severity: "error", Rules: rules}}
 		if options != "" {
 			e.Options = wire.Value(options)
 		}
 		return e
 	}
-	packages := []packageEntries{{Folder: "services/api", Entries: []scopedEntry{
+	packages := []wire.BuildPackage{{Folder: "services/api", Entries: []wire.BuildEntry{
 		entry("errcheck", "", "errors", "resources"),
 		entry("lll", `{"line-length":120}`, "lines"),
 		entry("unused", "", "dead"),
 	}}}
-	req := buildRequest{
+	req := wire.BuildRequest{
 		ToolVersion: "2.15.0",
 		Inputs:      []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}},
 		Packages:    packages,
-		LeftOut:     []decision{{Rule: "errors"}, {Rule: "dead"}, {Rule: "lines", Folders: []string{"services/api/gen"}}},
+		LeftOut:     []wire.RuleLeftOut{{Rule: "errors"}, {Rule: "dead"}, {Rule: "lines", Folders: []string{"services/api/gen"}}},
 	}
-	built, err := p.build(req)
+	built, err := p.Build(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestProjectDecisions(t *testing.T) {
 
 	// The project's own word on a linter stays, and the file never names it in both lists.
 	req.Own = []wire.File{{Path: "project.yml", Data: wire.Bytes{Data: []byte("linters:\n  disable: [lll]\n  enable: [unused]\n")}}}
-	flipped, err := p.build(req)
+	flipped, err := p.Build(req)
 	if err != nil {
 		t.Fatalf("build with the project's own lists: %v", err)
 	}
@@ -69,22 +69,23 @@ func TestProjectDecisions(t *testing.T) {
 	own := "linters:\n  settings:\n    lll:\n      line-length: 160\n"
 	stricterOwn := "linters:\n  settings:\n    lll:\n      line-length: 100\n"
 	for _, c := range []struct {
-		own, verdict string
-		looser       bool
+		own     string
+		verdict wire.Verdict
+		looser  bool
 	}{
-		{own, verdictWeaker, true},
-		{stricterOwn, verdictStricter, false},
+		{own, wire.VerdictWeaker, true},
+		{stricterOwn, wire.VerdictStricter, false},
 	} {
 		file := wire.File{Path: "project.yml", Data: wire.Bytes{Data: []byte(c.own)}}
 		req.Own = []wire.File{file}
-		after, err := p.build(req)
+		after, err := p.Build(req)
 		if err != nil {
 			t.Fatalf("build with the project's own value: %v", err)
 		}
 		// The built file as gragas has it, with the project's line in it.
 		// gragas asks of the entries that still have a rule: unused was left out everywhere.
-		got, err := p.compare(compareRequest{
-			Packages: []packageEntries{{Folder: "services/api", Entries: packages[0].Entries[:2]}},
+		got, err := p.Compare(wire.CompareRequest{
+			Packages: []wire.BuildPackage{{Folder: "services/api", Entries: packages[0].Entries[:2]}},
 			Built:    []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(after.Files[0].Text)}}},
 			Own:      []wire.File{file},
 		})
@@ -93,13 +94,13 @@ func TestProjectDecisions(t *testing.T) {
 		}
 		var said []string
 		for _, l := range got.Lines {
-			said = append(said, l.Rule+" "+l.Verdict+" "+strconv.FormatBool(l.Looser != nil && *l.Looser)+" "+strconv.Itoa(l.Line))
+			said = append(said, l.Rule+" "+string(l.Verdict)+" "+strconv.FormatBool(l.Looser != nil && *l.Looser)+" "+strconv.Itoa(l.Line))
 		}
 		// The built file runs every linter with the entry's value or the project's.
 		if len(got.Missing) != 0 {
 			t.Errorf("missing = %+v, want none", got.Missing)
 		}
-		if want := "lines " + c.verdict + " " + strconv.FormatBool(c.looser) + " 4"; !slices.Equal(said, []string{want}) {
+		if want := "lines " + string(c.verdict) + " " + strconv.FormatBool(c.looser) + " 4"; !slices.Equal(said, []string{want}) {
 			t.Errorf("compare = %q, want %q; unread %+v", said, want, got.Unread)
 		}
 		if !strings.Contains(after.Files[0].Text, "line-length") {
@@ -118,7 +119,7 @@ func TestProjectDecisions(t *testing.T) {
 		// A value that cannot be compared is unread, never covered.
 		{"linters:\n  settings:\n    lll:\n      line-length: wide\n", nil},
 	} {
-		got, err := p.compare(compareRequest{
+		got, err := p.Compare(wire.CompareRequest{
 			Packages: packages,
 			Built:    []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(text)}}},
 			Own:      []wire.File{{Path: "project.yml", Data: wire.Bytes{Data: []byte(c.own)}}},
@@ -128,16 +129,16 @@ func TestProjectDecisions(t *testing.T) {
 		}
 		var said []string
 		for _, l := range got.Lines {
-			said = append(said, l.Rule+" "+l.Verdict)
+			said = append(said, l.Rule+" "+string(l.Verdict))
 		}
 		if !slices.Equal(said, c.want) {
 			t.Errorf("compare = %q, want %q; unread %+v", said, c.want, got.Unread)
 		}
 	}
 
-	compared := func(of []packageEntries, built, own string) (said []string, got compareResponse) {
+	compared := func(of []wire.BuildPackage, built, own string) (said []string, got wire.CompareResponse) {
 		t.Helper()
-		got, err := p.compare(compareRequest{
+		got, err := p.Compare(wire.CompareRequest{
 			Packages: of,
 			Built:    []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(built)}}},
 			Own:      []wire.File{{Path: "project.yml", Data: wire.Bytes{Data: []byte(own)}}},
@@ -146,7 +147,7 @@ func TestProjectDecisions(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, l := range got.Lines {
-			said = append(said, l.Rule+" "+l.Verdict)
+			said = append(said, l.Rule+" "+string(l.Verdict))
 		}
 		return said, got
 	}
@@ -177,11 +178,11 @@ func TestProjectDecisions(t *testing.T) {
 		}
 	}
 	// An untouched project has nothing that is not judged.
-	if said, got := compared([]packageEntries{{Folder: "services/api", Entries: packages[0].Entries[:2]}}, text, "version: \"2\"\n"); len(said) != 0 || len(got.Missing) != 0 || len(got.Unread) != 0 {
+	if said, got := compared([]wire.BuildPackage{{Folder: "services/api", Entries: packages[0].Entries[:2]}}, text, "version: \"2\"\n"); len(said) != 0 || len(got.Missing) != 0 || len(got.Unread) != 0 {
 		t.Errorf("an untouched project: %q %+v", said, got)
 	}
 	// The same weaker line in a second module's file is in force there too.
-	twice, err := p.compare(compareRequest{Packages: packages,
+	twice, err := p.Compare(wire.CompareRequest{Packages: packages,
 		Built: []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(text)}}},
 		Own: []wire.File{
 			{Path: "a/project.yml", Data: wire.Bytes{Data: []byte("linters:\n  disable: [lll]\n")}},
@@ -190,7 +191,7 @@ func TestProjectDecisions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(twice.Lines) != 2 || twice.Lines[1].Verdict != verdictWeaker {
+	if len(twice.Lines) != 2 || twice.Lines[1].Verdict != wire.VerdictWeaker {
 		t.Errorf("two files: %+v", twice.Lines)
 	}
 
@@ -199,7 +200,7 @@ func TestProjectDecisions(t *testing.T) {
 	warn.Severity, warn.Files = "warning", []string{"**/*_gen.go"}
 	hard := entry("lll", "", "lines")
 	hard.Files = []string{"**/*.go"}
-	two, err := p.build(buildRequest{ToolVersion: "2.15.0", Inputs: req.Inputs, Packages: []packageEntries{{Folder: "services/api", Entries: []scopedEntry{hard, warn}}}})
+	two, err := p.Build(wire.BuildRequest{ToolVersion: "2.15.0", Inputs: req.Inputs, Packages: []wire.BuildPackage{{Folder: "services/api", Entries: []wire.BuildEntry{hard, warn}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,9 +209,9 @@ func TestProjectDecisions(t *testing.T) {
 	}
 
 	// The second package's stricter value wins, and not_done names each rule in its own folder.
-	joined, err := p.build(buildRequest{ToolVersion: "2.15.0", Inputs: req.Inputs, Packages: []packageEntries{
-		{Folder: "a", Entries: []scopedEntry{entry("lll", `{"line-length":120}`, "loose")}},
-		{Folder: "b", Entries: []scopedEntry{entry("lll", `{"line-length":100}`, "tight")}},
+	joined, err := p.Build(wire.BuildRequest{ToolVersion: "2.15.0", Inputs: req.Inputs, Packages: []wire.BuildPackage{
+		{Folder: "a", Entries: []wire.BuildEntry{entry("lll", `{"line-length":120}`, "loose")}},
+		{Folder: "b", Entries: []wire.BuildEntry{entry("lll", `{"line-length":100}`, "tight")}},
 	}})
 	if err != nil {
 		t.Fatal(err)

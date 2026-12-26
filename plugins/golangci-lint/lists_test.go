@@ -87,7 +87,7 @@ func TestAProjectThatTakesAnEntryOfTheRulebookOutIsRefused(t *testing.T) {
 		"a severity row put first": {`{"severity":{"rules":[{"linters":["errcheck"],"severity":"info"},{"linters":["errcheck"],"severity":"warning"}]}}`,
 			"severity.rules"},
 	} {
-		_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
+		_, err := newTest(t).merge(mergeRequest{ToolVersion: "2.15.0",
 			Preset:  []wire.File{file(".golangci.yml", []byte(listPreset))},
 			Project: []wire.File{file(".golangci.yml", []byte(c.project))}})
 		var we *wire.Error
