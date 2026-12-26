@@ -211,6 +211,9 @@ load_golangci_lint() (
   tar -xzf "$p/bin/$release.tar.gz" -C "$p/bin" --strip-components=1 "$release/golangci-lint"
   "$p/bin/golangci-lint" version
   cd "$p/project"
+  # The built file reads its paths from the repository's root (run.relative-path-mode: gitroot), so outside a
+  # repository the tool ends in an error of its own and reports no fault.
+  git init -q
   jq '.linters.enable += ["nosuchlinter"]' "$p/untouched.yml" >"$p/broken.yml"
   printf 'module example.test/small\n\ngo 1.27\n' >go.mod
   printf '// Package main is the planted project.\npackage main\n\nimport "os"\n\nfunc orphan() {}\n\nfunc main() {\n\tos.Remove("planted")\n}\n' >main.go
