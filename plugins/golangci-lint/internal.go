@@ -2,8 +2,7 @@ package main
 
 import "github.com/birdtable/gragas-plugin-sdk/wire"
 
-// The settings build and the merge of the project's file into it are two steps inside this plugin, and no operation of
-// the contract. These are what they take and give.
+// The settings build is a step inside this plugin and no operation of the contract. These are what it takes and gives.
 
 type presetRequest struct {
 	ToolVersion string
@@ -20,17 +19,4 @@ type presetFile struct {
 type presetResponse struct {
 	Files []presetFile
 	Notes []string
-}
-
-type mergeRequest struct {
-	ToolVersion string
-	Preset      []wire.File
-	Project     []wire.File
-	Entries     []wire.PresetEntry
-}
-
-type mergeResponse struct {
-	Merged bool
-	Files  []presetFile
-	Notes  []string
 }

@@ -185,46 +185,23 @@ func TestSettingsIsOneMappingReadStrictly(t *testing.T) {
 	}
 }
 
-// TestAProjectIsHeldToWhatSettingsJSONSays: what settings.yml sets is the rulebook's, so project.yml adds to it and
-// takes nothing out.
-func TestAProjectIsHeldToWhatSettingsJSONSays(t *testing.T) {
+// TestAProjectAddsToWhatSettingsSays: project.yml adds a row or a setting beside what settings.yml sets.
+func TestAProjectAddsToWhatSettingsSays(t *testing.T) {
 	r, err := presetWith(t, theirSettings, theirLinters...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	merge := func(project string) (mergeResponse, error) {
-		return newTest(t).merge(mergeRequest{ToolVersion: "2.15.0",
-			Preset:  []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
-			Project: []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte(project)}}}})
-	}
-	added, err := merge(`{"linters": {"settings": {
+	added, err := own(t, []byte(r.Files[0].Text), []byte(`{"linters": {"settings": {
 		"depguard": {"rules": {"main": {"deny": [{"pkg": "unsafe", "desc": "too"}]}}},
 		"forbidigo": {"forbid": [{"pattern": "^panic$"}]},
-		"funlen": {"statements": 40}}}}`)
+		"funlen": {"statements": 40}}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, w := range []string{`"os/exec"`, `"unsafe"`, `"^print"`, `"^panic$"`, `"lines"`, `"statements"`} {
-		if !strings.Contains(added.Files[0].Text, w) {
-			t.Errorf("the merged file lost %s:\n%s", w, added.Files[0].Text)
+		if !strings.Contains(string(added), w) {
+			t.Errorf("the merged file lost %s:\n%s", w, added)
 		}
-	}
-	for name, project := range map[string]string{
-		"a setting":           `{"linters": {"settings": {"funlen": {"lines": 200}}}}`,
-		"a deny rewritten":    `{"linters": {"settings": {"depguard": {"rules": {"main": {"deny": [{"pkg": "os/exec", "desc": "yes"}]}}}}}}`,
-		"an allow":            `{"linters": {"settings": {"depguard": {"rules": {"main": {"allow": ["os/exec"]}}}}}}`,
-		"a list cut":          `{"linters": {"settings": {"govet": {"enable": []}}}}`,
-		"an exclusion of all": `{"linters": {"exclusions": {"rules": [{"path": ".*", "linters": ["funlen"]}]}}}`,
-		"a cap":               `{"issues": {"max-same-issues": 3}}`,
-		"a path mode":         `{"run": {"relative-path-mode": "cfg"}}`,
-	} {
-		t.Run(name, func(t *testing.T) {
-			_, err := merge(project)
-			var we *wire.Error
-			if !errors.As(err, &we) || we.Code != wire.CodeRefused {
-				t.Errorf("want a refusal, got %v", err)
-			}
-		})
 	}
 }
 
@@ -237,72 +214,15 @@ func TestAProjectAddsRowsToTheRulebooksExclusionsAndBlockedModules(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	merge := func(project string) (mergeResponse, error) {
-		return newTest(t).merge(mergeRequest{ToolVersion: "2.15.0",
-			Preset:  []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
-			Project: []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte(project)}}}})
-	}
-	added, err := merge(`{"linters": {
+	added, err := own(t, []byte(r.Files[0].Text), []byte(`{"linters": {
 		"settings": {"gomodguard_v2": {"blocked": [{"module": "github.com/old/lib", "reason": "retired"}]}},
-		"exclusions": {"rules": [{"path": "^internal/gen/", "linters": ["funlen"]}]}}}`)
+		"exclusions": {"rules": [{"path": "^internal/gen/", "linters": ["funlen"]}]}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, w := range []string{`github.com/pkg/errors`, `github.com/old/lib`, `_test\\.go`, `^internal/gen/`} {
-		if !strings.Contains(added.Files[0].Text, w) {
-			t.Errorf("the merged file lacks %s:\n%s", w, added.Files[0].Text)
-		}
-	}
-	for name, project := range map[string]string{
-		"a module rewritten":  `{"linters": {"settings": {"gomodguard_v2": {"blocked": [{"module": "github.com/pkg/errors", "reason": "fine"}]}}}}`,
-		"an exclusion of all": `{"linters": {"exclusions": {"rules": [{"path": ".*", "linters": ["funlen"]}]}}}`,
-	} {
-		t.Run(name, func(t *testing.T) {
-			_, err := merge(project)
-			var we *wire.Error
-			if !errors.As(err, &we) || we.Code != wire.CodeRefused {
-				t.Errorf("want a refusal, got %v", err)
-			}
-		})
-	}
-}
-
-// TestAProjectsExclusionRowSparesNamedFindingsInOnePlace: an exclusion row is the one form of a project's exception. It
-// names its linters and a path, and for a linter with several kinds of rule in the rulebook's settings it names the
-// finding too, so one row cannot spare the whole linter in a folder.
-func TestAProjectsExclusionRowSparesNamedFindingsInOnePlace(t *testing.T) {
-	r, err := presetWith(t, theirSettings, theirLinters...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	merge := func(row string) error {
-		_, err := newTest(t).merge(mergeRequest{ToolVersion: "2.15.0",
-			Preset:  []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
-			Project: []wire.File{{Path: ".golangci.yml", Data: wire.Bytes{Data: []byte(`{"linters": {"exclusions": {"rules": [` + row + `]}}}`)}}}})
-		return err
-	}
-	for _, row := range []string{
-		`{"path": "^cmd/tool/", "linters": ["depguard"], "text": "from list 'main'"}`,
-		`{"path": "^cmd/tool/", "linters": ["forbidigo"], "source": "^print\\("}`,
-		`{"path": "^cmd/tool/", "linters": ["funlen"]}`,
-	} {
-		if err := merge(row); err != nil {
-			t.Errorf("%s: %v", row, err)
-		}
-	}
-	for row, word := range map[string]string{
-		`{"path": "^cmd/tool/", "text": "from list 'main'"}`:            "names no linter",
-		`{"path": "^cmd/tool/", "linters": [], "text": "x"}`:            "names no linter",
-		`{"linters": ["funlen"]}`:                                       "path",
-		`{"linters": ["gosec"], "text": "G101"}`:                        "path",
-		`{"path": "^cmd/tool/", "linters": ["depguard"]}`:               `"text":"from list 'cli-flags'"`,
-		`{"path": "^cmd/tool/", "linters": ["funlen", "Forbidigo"]}`:    "forbidigo",
-		`{"path": "^cmd/tool/", "linters": ["depguard"], "text": ".*"}`: "text or source",
-		`{"path": "^cmd/tool/", "linters": ["depguard"], "source": ""}`: "text or source",
-	} {
-		var we *wire.Error
-		if err := merge(row); !errors.As(err, &we) || we.Code != wire.CodeRefused || !strings.Contains(we.Message, word) {
-			t.Errorf("%s: want a refusal that says %s, got %v", row, word, err)
+		if !strings.Contains(string(added), w) {
+			t.Errorf("the merged file lacks %s:\n%s", w, added)
 		}
 	}
 }

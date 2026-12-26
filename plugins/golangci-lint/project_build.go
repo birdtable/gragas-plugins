@@ -465,6 +465,10 @@ func withOwn(base []byte, own []wire.File) ([]byte, error) {
 		if err != nil {
 			return nil, plugin.Refusedf(at, "%v", err)
 		}
+		// An escaped one is in the JSON as written, and reading it as YAML below would fold it away.
+		if breaksLine(out) {
+			return nil, plugin.Refusedf(at, "the file holds %s", lineBreakWhy)
+		}
 		preset, err := document(base)
 		if err != nil {
 			return nil, plugin.Refusedf(at, "%v", err)
@@ -486,8 +490,7 @@ func withOwn(base []byte, own []wire.File) ([]byte, error) {
 		if why := writes(theirs); len(why) > 0 {
 			return nil, plugin.Refusedf(at, "%s", strings.Join(why, "; "))
 		}
-		l := lists{own: true}
-		l.walk(preset, theirs, merged, nil)
+		walk(preset, theirs, merged, nil)
 		// golangci-lint takes no linter that is in both lists, and the project's word is the one that stays.
 		drop(merged, theirs, "enable", "disable")
 		drop(merged, theirs, "disable", "enable")

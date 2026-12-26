@@ -29,12 +29,10 @@ func TestAProjectCannotMoveWherePathsAreReadFrom(t *testing.T) {
 		`{"run.relative-path-mode":"gitroot"}`,
 		`{"run":{"relative-path-mode":null}}`,
 	} {
-		_, err := newTest(t).merge(mergeRequest{ToolVersion: "2.15.0",
-			Preset:  []wire.File{file(".golangci.yml", mergeInput(t, "preset.json"))},
-			Project: []wire.File{file(".golangci.yml", []byte(project))}})
+		_, err := own(t, mergeInput(t, "preset.json"), []byte(project))
 		var we *wire.Error
-		if err == nil || !asWire(err, &we) || we.Path != "/project/0" || !strings.Contains(we.Message, "relative-path-mode") {
-			t.Errorf("%s: want a refusal at /project/0 naming relative-path-mode, got %v", project, err)
+		if err == nil || !asWire(err, &we) || we.Path != "/own/0" || !strings.Contains(we.Message, "relative-path-mode") {
+			t.Errorf("%s: want a refusal at /own/0 naming relative-path-mode, got %v", project, err)
 		}
 	}
 	// Saying what the preset says is no change.

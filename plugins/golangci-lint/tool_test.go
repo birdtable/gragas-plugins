@@ -8,8 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
 // realTool is the golangci-lint that gate/ci-prepare.sh and the Taskfile place from tools.yaml's row, seen from
@@ -110,13 +108,11 @@ func TestAWholeNumberReachesRevive(t *testing.T) {
 			}
 			laid, text := r.Files[0].Path, r.Files[0].Text
 			if c.project != "" {
-				resp, err := newTest(t).merge(mergeRequest{ToolVersion: "2.15.0",
-					Preset:  []wire.File{{Path: laid, Data: wire.Bytes{Data: []byte(text)}}},
-					Project: []wire.File{{Path: laid, Data: wire.Bytes{Data: []byte(c.project)}}}})
+				placed, err := own(t, []byte(text), []byte(c.project))
 				if err != nil {
 					t.Fatal(err)
 				}
-				text = resp.Files[0].Text
+				text = string(placed)
 			}
 			out, code := lint(t, tool, laid, text, "// Package p is a fixture.\npackage p\n\n"+
 				"// Six takes six.\nfunc Six(a, b, c, d, e, f int) {}\n\n"+
@@ -137,13 +133,11 @@ func TestAMergeKeyLeavesGovetOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	laid := r.Files[0].Path
-	resp, err := newTest(t).merge(mergeRequest{ToolVersion: "2.15.0",
-		Preset:  []wire.File{{Path: laid, Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
-		Project: []wire.File{{Path: laid, Data: wire.Bytes{Data: []byte(`{"linters": {"<<": {"disable": ["govet"]}}}`)}}}})
+	placed, err := own(t, []byte(r.Files[0].Text), []byte(`{"linters": {"<<": {"disable": ["govet"]}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, code := lint(t, tool, laid, resp.Files[0].Text,
+	out, code := lint(t, tool, laid, string(placed),
 		"// Package p is a fixture.\npackage p\n\nimport \"fmt\"\n\n// Say says.\nfunc Say() { fmt.Printf(\"%d\\n\", \"a\") }\n")
 	if code != 1 || !strings.Contains(out, "(govet)") {
 		t.Errorf("want govet's finding, exit %d:\n%s", code, out)

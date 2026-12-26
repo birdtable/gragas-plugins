@@ -28,20 +28,16 @@ merged into it. Below, *the preset* and *the merge* name those two steps of `bui
 contract.
 
 The preset is strict JSON with no mark comment, which YAML reads alike. In the merge, objects join key by key, the
-project winning a value. The rulebook's lists hold their entries whatever the project writes (`lists.go`):
+project winning a value. These lists keep the rulebook's rows beside the project's (`lists.go`): `linters.enable` and
+`disable`, depguard's `deny`, forbidigo's `forbid`, revive's `rules`, gomodguard_v2's `blocked` and
+`linters.exclusions.rules`. A row the project writes over one of the rulebook's takes its place, any other list is the
+project's as written, and a linter in one of `enable` and `disable` by the project's word leaves the other. What the
+project's lines weaken is not refused here: `compare` answers it.
 
-- `linters.enable`, depguard's `deny`, forbidigo's `forbid`, revive's `rules`, gomodguard_v2's `blocked` and
-  `linters.exclusions.rules` are joined, the rulebook's entries first.
-- Any other list of the preset is taken only where it starts with the preset's entries, in order.
-- A `linters.disable` of an enabled linter, a `deny`, `forbid` or `blocked` row written again with other content, and
-  another `allow`, `files` or `list-mode` on a depguard rule of the preset are refused, naming what would be lost.
+The preset always sets `severity.default` to `error` (`paths.go`), which golangci-lint needs beside `severity.rules`.
 
-The preset always sets `severity.default` to `error` (`severity.go`), which golangci-lint needs beside `severity.rules`.
-The merge refuses another default, a `severity` that is no mapping, and a row of the project's that names no linter or
-one the rulebook has on, since the first row that matches wins.
-
-Beside its lists, the merge refuses what would switch off or hide what the rulebook holds (see Entries); what else a
-project adds is taken.
+The merge refuses what the project may not say at all: `issues.fix`, `run.modules-download-mode`,
+`run.relative-path-mode`, a `linters` set the plugin cannot run, a second file, and YAML it cannot hold to one reading.
 
 A file whose keys or strings hold the character U+0085, U+2028 or U+2029 is refused, the rulebook's and the project's:
 golangci-lint may read it in a `.yml` file as a line break, so it would read another value than the one written.
@@ -73,20 +69,17 @@ tool can enable, such as a formatter or `typecheck` (`enable.go`).
 
 ## A project's exceptions
 
-One form: a row the project adds to `linters.exclusions.rules` in `project.yml`. A row has a path that does not match
-everything and names its linters. For depguard, forbidigo, revive and gomodguard_v2, where the rulebook sets them, it
-also has a `text` or `source` that does not match every finding:
+One form: a row the project adds to `linters.exclusions.rules` in `project.yml`, with a path and its linters:
 
 ```json
 {"path": "(^|/)tools/flags/", "linters": ["depguard"], "text": "from list 'cli-flags'"}
 ```
 
-depguard reports an import once for each list that denies it, and names the list, so two lists need two rows. The check of a `text` or `source` is
-narrow: a phrase that every finding of the linter holds, such as "is not allowed" for depguard, passes it and still
-spares them all, so a reviewer reads the phrase.
+`build` takes the row as written, and `compare` answers what the project's lines weaken. depguard reports an import once
+for each list that denies it, and names the list, so two lists need two rows.
 
-`linters.exclusions.paths` is for vendored and generated folders, where no linter should speak; it shows in the entries,
-and a path that matches everything is refused. To spare one rule, write a row.
+`linters.exclusions.paths` is for vendored and generated folders, where no linter should speak; it shows in the entries.
+To spare one rule, write a row.
 
 ## Entries
 
@@ -97,17 +90,9 @@ is no linter's. The block is written as the tool reads it, keys lower-cased and 
 `linters.exclusions.generated`, `paths-except` and `presets`, `formatters.exclusions.generated` and `paths`, and
 `run.go`, each where it is written.
 
-The project's file may exclude a linter of the rulebook by a path that is not every path, and may set what the
-rulebook's file does not hold. Refused by name: a row of the project's with no `path` or `linters`, or one whose regexp matches all of four probe
-paths, `paths-except`, the tool's `presets`, and another value for a setting of the rulebook's (`exclusions.go`),
-and a `linters.disable` that is no list or a `linters.fast-only` other than false (`lists.go`). So is what hides the
-rulebook's findings, where the rulebook's file says otherwise: `issues.new` and each `new-from-*`, `run.tests` false,
-a disable of a linter on by the tool's default, and `linters.default` `none` or `fast`.
 The preset refuses an entry under a linter's name from golangci-lint 1 (`plugin.go` lists them), and names the one to
-use, since golangci-lint refuses a file that enables one.
-A disable of `gosimple` or `stylecheck` counts as one of `staticcheck`, and what the rulebook's file sets under `issues`
-or `linters.exclusions` is not the project's to change: its report caps and `generated` among them. `issues.new` false
-and an empty `new-from` key hide nothing and are taken.
+use, since golangci-lint refuses a file that enables one. A disable of `gosimple` or `stylecheck` counts as one of
+`staticcheck`.
 
 `formatters` in the rulebook's `settings.yml` can turn a formatter on with no binding: it adds findings that no rule
 names, and hides none.
