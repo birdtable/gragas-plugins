@@ -1,5 +1,5 @@
 {
-  "contract": 3,
+  "contract": 4,
   "needs": [],
   "kind": "tool",
   "name": "fixture",
@@ -19,5 +19,5 @@
       "versions": ">=10.13.0 <11.0.0"
     }
   ],
-  "wasm": "sha256:d2b8985ce13ad15a15ac06cc7297f515a7e4bacdcdcae8b197228afdb32ec122"
+  "wasm": "sha256:126bf627e299a9901dc7a3172cf6cb396c5a0f07a5f936ad2fa5f4ed518af3ee"
 }

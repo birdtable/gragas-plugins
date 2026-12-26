@@ -1,6 +1,6 @@
 {
-  "contract": 99,
-  "needs": [],
+  "contract": 4,
+  "needs": ["no-such-feature"],
   "kind": "tool",
   "name": "fixture",
   "version": "0.0.1",
@@ -19,5 +19,5 @@
       "versions": ">=10.13.0 <11.0.0"
     }
   ],
-  "wasm": "sha256:43faeeba1d49ce9d2422ce1d8af18f65ffbf1c5af077ab35ea017086648a7074"
+  "wasm": "sha256:7c1c4badabf8d6bcdf4abdac30516b5d295350674e6dc4b84dc3eebc3ea460d8"
 }
