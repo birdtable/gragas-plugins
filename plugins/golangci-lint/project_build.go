@@ -155,6 +155,9 @@ func (p *plug) Build(r wire.BuildRequest) (wire.BuildResponse, error) {
 	if text, err = withOwn(text, r.Own); err != nil {
 		return wire.BuildResponse{}, err
 	}
+	if text, err = leaveOutInstalled(text); err != nil {
+		return wire.BuildResponse{}, err
+	}
 	if text, err = rootPaths(text, builtPathMode); err != nil {
 		return wire.BuildResponse{}, err
 	}
@@ -534,6 +537,54 @@ func severityRows(key string, warnings, errors []string) []map[string]any {
 		rows = append(rows, map[string]any{"linters": []string{key}, "path": anyOf(paths), "severity": severity})
 	}
 	return rows
+}
+
+// installedPackages matches what is below a node_modules folder at any depth. A package from npm may carry Go files.
+const installedPackages = `(^|/)node_modules/`
+
+// leaveOutInstalled adds installedPackages to the excluded paths of the linters and of the formatters. It runs after
+// the project's lines are merged, since a list of the project's replaces the file's.
+func leaveOutInstalled(text []byte) ([]byte, error) {
+	root, err := document(text)
+	if err != nil {
+		return nil, err
+	}
+	// The formatters' row is written where none is on too: gragas counts exclusions by their text, and the release's
+	// file, built with no project.yml, has to hold as many as the project's.
+	for _, block := range []string{"linters", "formatters"} {
+		// The project may have written the list under a dotted key, and a second spelling of one key is refused.
+		paths := valueAt(root, []string{block, "exclusions", "paths"})
+		if paths == nil {
+			paths = &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+			put(foldedAt(foldedAt(root, block), "exclusions"), "paths", paths)
+		}
+		if paths.Kind != yaml.SequenceNode {
+			// The tool reads one string as rows parted by commas, and null as no row.
+			row := *paths
+			*paths = yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+			if row.Tag == "!!str" && row.Value != "" {
+				for _, v := range strings.Split(row.Value, ",") {
+					paths.Content = append(paths.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: v})
+				}
+			}
+		}
+		if !slices.ContainsFunc(paths.Content, func(n *yaml.Node) bool { return n.Value == installedPackages }) {
+			paths.Content = append(paths.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: installedPackages})
+		}
+	}
+	var b bytes.Buffer
+	writeJSON(&b, root)
+	return b.Bytes(), nil
+}
+
+// foldedAt is mappingAt for a key the project may have written in other capitals: the tool reads both as one.
+func foldedAt(m *yaml.Node, key string) *yaml.Node {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if strings.EqualFold(m.Content[i].Value, key) {
+			return mappingAt(m, m.Content[i].Value)
+		}
+	}
+	return mappingAt(m, key)
 }
 
 // rootPaths sets the path mode of the built file or of a fixture run's copy of it, last: the project's lines are checked

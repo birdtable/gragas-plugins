@@ -89,6 +89,9 @@ for each list that denies it, and names the list, so two lists need two rows.
 
 `linters.exclusions.paths` is for vendored and generated folders, where no linter should speak; it shows in the entries.
 To spare one rule, write a row.
+`build` adds `(^|/)node_modules/` to that list, and to `formatters.exclusions.paths`, so that
+the linters' issues in an npm package's Go files are not reported. By golangci-lint's documentation those files are
+still analyzed, and `typecheck` errors are not excluded.
 
 ## Entries
 
