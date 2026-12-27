@@ -87,3 +87,12 @@ func TestCompareNamesALooseningBesideThePlacedIgnore(t *testing.T) {
 		t.Errorf("beside our ignore compare says\n%s\nwant\n%s", beside, alone)
 	}
 }
+
+// TestTheReadNamesALooseningBesideThePlacedIgnore: entries, the road check takes, still names the folder that is looser.
+func TestTheReadNamesALooseningBesideThePlacedIgnore(t *testing.T) {
+	root, in := `{"rules":{"no-var":[2]}}`, `{"rules":{"no-var":[0]}}`
+	out := readOf(t, `export default [{ ignores: [".gragas/presets/**"] }, { files: ["src/dev/**"] }];`, root, root, in, in)
+	if !strings.Contains(out, `"scope.notFor":["src/dev/"]`) {
+		t.Errorf("got %s", out)
+	}
+}
