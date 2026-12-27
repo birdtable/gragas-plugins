@@ -282,7 +282,7 @@ func (m merger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	for _, key := range keys {
 		entries = append(entries, rules[key].entry)
 	}
-	resp, err := m.written(req.ToolVersion, req.Mark, entries)
+	head, docs, missed, err := m.documents(req.ToolVersion, req.Mark, entries)
 	if err != nil {
 		if at := m.refusedAsSent(req, req.Packages); at != nil {
 			return wire.BuildResponse{}, at
@@ -292,17 +292,15 @@ func (m merger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	if err := m.refusedAsSent(req, unwritten(req.Packages, entries)); err != nil {
 		return wire.BuildResponse{}, err
 	}
-	out.NotDone = append(out.NotDone, resp.NotDone...)
-	for _, f := range resp.Files {
-		var own []string
-		if f.Text, own, err = narrowed(f.Text, rules); err != nil {
-			return wire.BuildResponse{}, err
-		}
-		for _, id := range own {
-			say(rules[id].entry.Rules, "files", rules[id].folders, "the rule's document has its own files, which this plugin does not narrow")
-		}
-		out.Files = append(out.Files, f)
+	out.NotDone = append(out.NotDone, missed...)
+	text, own, err := narrowed(head, docs, rules)
+	if err != nil {
+		return wire.BuildResponse{}, err
 	}
+	for _, id := range own {
+		say(rules[id].entry.Rules, "files", rules[id].folders, "the rule's document has its own files, which this plugin does not narrow")
+	}
+	out.Files = append(out.Files, wire.BuiltFile{Path: rulesFile, Text: text, Role: wire.RoleBuilt})
 	out.Lines = append(out.Lines, wire.AddLine{Folder: "", File: "sgconfig.yml", At: "/ruleDirs", Form: "list", Target: presetsDir})
 
 	if len(report)+len(req.Shown) > 0 {
@@ -411,26 +409,14 @@ func reaches(decision, folders []string) (whole bool, part []string) {
 	return whole, part
 }
 
-// narrowed is the built text with each rule's files and ignores on its document, and the ids of the rules whose
-// document has its own files, which stand as they are. Ignores add up, so a document's own are kept beside them.
-func narrowed(text string, rules map[string]*held) (string, []string, error) {
+// narrowed is the text of the built file, its mark line and each rule's document, with each rule's files and ignores on
+// its document, and the ids of the rules whose document has its own files, which stand as they are. Ignores add up, so
+// a document's own are kept beside them.
+func narrowed(head string, docs []json.RawMessage, rules map[string]*held) (string, []string, error) {
 	var kept []string
-	head, read, ok := jsonDocuments(text)
-	if !ok {
-		var err error
-		if head, read, err = readDocuments(text); err != nil {
-			return "", nil, err
-		}
-	}
-	var doc struct {
-		Rules []json.RawMessage `json:"rules"`
-	}
-	if err := json.Unmarshal(read, &doc); err != nil {
-		return "", nil, err
-	}
 	var b strings.Builder
 	b.WriteString(head)
-	for i, raw := range doc.Rules {
+	for i, raw := range docs {
 		if i > 0 {
 			b.WriteString("---\n")
 		}
