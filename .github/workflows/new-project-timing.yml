@@ -93,6 +93,25 @@ jobs:
       - name: the five tools in one project
         run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" five
 
+  # A project with an eslint.config.js of its own, set up as init says.
+  owneslint:
+    env:
+      GRAGAS_SHA: b999452506e1cc376bd3a7c15faa5bf0bbbcf660
+      PLUGIN_SHAS: >-
+        golangci-lint=57f98766393b6a9c266747af3a07be52e8bb66fb
+        tsc=57f98766393b6a9c266747af3a07be52e8bb66fb
+        eslint=57f98766393b6a9c266747af3a07be52e8bb66fb
+        ast-grep=57f98766393b6a9c266747af3a07be52e8bb66fb
+        markdownlint-cli2=57f98766393b6a9c266747af3a07be52e8bb66fb
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the five tools, the project with its own ESLint config
+        run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" owneslint
+
   # How long each plugin call of a release takes, with a gragas of this job's own that does not cut a call at 30 s.
   measure:
     if: false

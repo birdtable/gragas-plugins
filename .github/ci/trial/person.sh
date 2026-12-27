@@ -6,7 +6,8 @@
 #
 # Third argument: "with" installs the rulebook's npm package, from the release made here, before init; "without"
 # does not. "five" is "without" for a project with a package below and an ast-grep config, and ends in five.sh:
-# nothing of the five left unchecked, and each tool's own loosening of one rule named. PLUGIN_SHAS, "name=sha"
+# nothing of the five left unchecked, and each tool's own loosening of one rule named. "owneslint" is "without" for a
+# project that had an eslint.config.js of its own, and ends in owneslint.sh. PLUGIN_SHAS, "name=sha"
 # pairs, takes those plugins from those commits of this repository. LEAVE_OUT=tsc runs "five" with the other four. The machine's own settings (the tools' programs, the network block) are the trial's, as in the other
 # jobs: they are no file of the project.
 #
@@ -15,8 +16,8 @@
   { echo "this runs on a GitHub-hosted runner alone"; exit 2; }
 set -euo pipefail
 GRAGAS_SHA=${1:-} RULEBOOK_SHA=${2:-} package=${3:-}
-[[ $package = with || $package = without || $package = five ]] ||
-  { echo "::error::the third argument is with, without or five"; exit 2; }
+[[ $package = with || $package = without || $package = five || $package = owneslint ]] ||
+  { echo "::error::the third argument is with, without, five or owneslint"; exit 2; }
 [ -n "$GRAGAS_SHA" ] || { echo "::error::this job's GRAGAS_SHA is empty: no gragas commit is named for it yet"; exit 1; }
 # shellcheck source=lib.sh
 . .github/ci/trial/lib.sh
@@ -100,6 +101,11 @@ if [ "$package" = five ]; then
   echo '{}' >"$folder/tsconfig.json"
   printf 'ruleDirs:\n  - rules\n' >"$folder/sgconfig.yml"
   printf 'id: own-no-debugger\nlanguage: TypeScript\nseverity: error\nrule:\n  pattern: debugger\n' >"$folder/rules/own.yml"
+fi
+
+if [ "$package" = owneslint ]; then
+  echo '{}' >"$folder/tsconfig.json"
+  printf 'export default [\n  { rules: { "no-debugger": "error" } },\n];\n' >"$folder/eslint.config.js"
 fi
 
 committed "$folder" project
@@ -265,6 +271,15 @@ done <"$rows.once"
 
 # A config that is a program: its imports, and the list it exports.
 while IFS= read -r file; do
+  # The project's own config, where init names it: its imports go on top, its entries last in the list.
+  if [ "$package" = owneslint ] && [ "$file" = eslint.config.js ]; then
+    {
+      cat "$modules/$file.imports" 2>/dev/null || true
+      awk -v add="$(sed 's/^/  /' "$modules/$file.entries" 2>/dev/null)" '$0 == "];" { print add } { print }' "$folder/$file"
+    } >"$work/own.new"
+    cp "$work/own.new" "$folder/$file"
+    continue
+  fi
   if [ -e "$folder/$file" ] || [ ! -f "$modules/$file.imports" ] || [ ! -f "$modules/$file.entries" ]; then
     fail "$file: the printed lines do not make this file (imports and list entries, into a new file)"
     continue
@@ -303,6 +318,12 @@ done
 if [ "$package" = five ]; then
   # shellcheck source=five.sh
   . .github/ci/trial/five.sh
+  exit 0
+fi
+
+if [ "$package" = owneslint ]; then
+  # shellcheck source=owneslint.sh
+  . .github/ci/trial/owneslint.sh
   exit 0
 fi
 
