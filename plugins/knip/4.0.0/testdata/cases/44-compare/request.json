@@ -68,7 +68,7 @@
       {
         "path": "project.json",
         "data": {
-          "text": "{\"ignoreDependencies\":[\"left-pad\"]}"
+          "text": "{\n  \"paths\": {\"@/*\": [\"src/*\"]},\n  \"workspaces\": {\"web\": {\"project\": [\"src/**/*.ts\"]}}\n}\n"
         }
       }
     ],

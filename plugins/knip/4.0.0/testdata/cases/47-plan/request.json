@@ -9,7 +9,7 @@
       {
         "path": "knip.json",
         "data": {
-          "text": "{\"workspaces\":{\"web\":{\"ignore\":[\"**\"]}}}"
+          "text": "{\"ignoreDependencies\":[\"left-pad\"]}"
         }
       }
     ],

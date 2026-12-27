@@ -14,14 +14,6 @@
           "--no-gitignore",
           "--no-suppressions"
         ],
-        "place": [
-          {
-            "path": "package.json",
-            "data": {
-              "text": "{\"name\":\"probe\",\"private\":true,\"version\":\"0.0.0\"}\n"
-            }
-          }
-        ],
         "level": "isolated"
       }
     ],

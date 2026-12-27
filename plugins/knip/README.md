@@ -5,9 +5,10 @@ The knip plugin, for knip 6.56.0 up to 7. knip cannot extend a config, so the pl
 
 The built file is strict JSON with no mark comment. A project adds its own settings in `project.json` beside it, which
 is merged in (objects key by key, the project winning, a list the project writes its own whole) and held to the same
-allowlist as a config. The check compares the project's own `rules`, `include` and `exclude` with what the rulebook
-asks: a type turned off or lowered is a finding, named with its line, and so is a bound type the built file does not
-report.
+allowlist as a config. The check shows the project's own `entry`, `project`, `paths` and `workspaces`, which say which
+files knip reads and are not judged. It compares the project's own `rules`, `include` and `exclude` with what the
+rulebook asks: a type turned off or lowered is a finding, named with its line, and so is a bound type the built file
+does not report.
 
 The built file sets every type knip reports by default and the rulebook does not bind to `off`, so no other type is
 reported. `devDependencies` and `optionalPeerDependencies` turn off with `dependencies` in knip, so `dependencies` is on

@@ -18,14 +18,7 @@
         "round": 0,
         "step": 0,
         "kind": "read",
-        "files": [
-          {
-            "path": "package.json",
-            "data": {
-              "text": "{\"name\":\"a\",\"knip\":{\"exclude\":[\"files\",\"exports\"],\"ignore\":[\"**\"]}}"
-            }
-          }
-        ]
+        "files": []
       }
     ],
     "for": "config",

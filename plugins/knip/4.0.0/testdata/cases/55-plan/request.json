@@ -22,7 +22,7 @@
           {
             "path": "package.json",
             "data": {
-              "text": "[]"
+              "text": "{\"name\":\"a\",\"knip\":{\"exclude\":[\"files\",\"exports\"],\"ignore\":[\"**\"]}}"
             }
           }
         ]

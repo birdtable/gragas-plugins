@@ -9,7 +9,7 @@
       {
         "path": "knip.json",
         "data": {
-          "text": "{\"entry\":[\"..\\\\other\\\\index.ts\"]}"
+          "text": "{\"project\":[\"src/**\",\"!src/legacy/**\"]}"
         }
       }
     ],

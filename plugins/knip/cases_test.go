@@ -147,6 +147,7 @@ func cases() []kase {
 		{"compare-weaker", "compare", cm(built, file("project.json", "{\n  \"rules\": {\n    \"unlisted\": \"warn\",\n    \"dependencies\": \"off\",\n    \"files\": \"error\"\n  },\n  \"exclude\": [\"binaries\"]\n}\n"))},
 		{"compare-include", "compare", cm(built, file("project.json", `{"include":["files"]}`))},
 		{"compare-missing", "compare", cm(nil, nil)},
+		{"compare-workspaces", "compare", cm(built, file("project.json", "{\n  \"paths\": {\"@/*\": [\"src/*\"]},\n  \"workspaces\": {\"web\": {\"project\": [\"src/**/*.ts\"]}}\n}\n"))},
 		{"compare-unread", "compare", cm(built, file("project.json", `{"ignoreDependencies":["left-pad"]}`))},
 		// The allowlist: one key the plugin does not know, then keys and patterns that weaken a check.
 		{"plan-refused-unknown-key", "plan", one("knip.json", `{"skipFiles":["src/**"]}`)},

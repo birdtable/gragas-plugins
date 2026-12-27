@@ -59,7 +59,9 @@ func (Knip) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 			out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: err.Error()})
 			continue
 		}
-		hold(&out, f.Path, asked, s, places(f.Data.Raw()), weakened)
+		at := places(f.Data.Raw())
+		hold(&out, f.Path, asked, s, at, weakened)
+		shownLayout(&out, f.Path, f.Data.Raw(), at)
 	}
 
 	reported := map[string]bool{}
@@ -160,6 +162,23 @@ func hold(out *wire.CompareResponse, file string, asked map[string]ask, s settin
 			continue
 		}
 		out.Lines = append(out.Lines, wire.CompareLine{File: file, Line: at[where], EndLine: at[where], Folders: []string{}, Verdict: wire.VerdictExtra, Theirs: word(theirs)})
+	}
+}
+
+// whichFiles are the keys that say which files knip reads. What they leave unread is not judged, so each is shown.
+var whichFiles = []string{"entry", "paths", "project", "workspaces"}
+
+// shownLayout adds a line for each of those keys of an own file read has taken: the project's own, and no finding.
+func shownLayout(out *wire.CompareResponse, file string, data []byte, at map[string]int) {
+	var root map[string]json.RawMessage
+	if json.Unmarshal(data, &root) != nil {
+		return
+	}
+	for _, key := range whichFiles {
+		var value bytes.Buffer
+		if raw, ok := root[key]; ok && json.Compact(&value, raw) == nil {
+			out.Lines = append(out.Lines, wire.CompareLine{File: file, Line: at[key], EndLine: at[key], Folders: []string{}, Verdict: wire.VerdictExtra, Theirs: value.Bytes()})
+		}
 	}
 }
 

@@ -9,7 +9,7 @@
       {
         "path": "knip.json",
         "data": {
-          "text": "{\"ignoreDependencies\":[\"left-pad\"]}"
+          "text": "{\"skipFiles\":[\"src/**\"]}"
         }
       }
     ],

@@ -9,7 +9,7 @@
       {
         "path": "knip.json",
         "data": {
-          "text": "{\"project\":[\"src/**\",\"!src/legacy/**\"]}"
+          "text": "{\"workspaces\":{\"web\":{\"ignore\":[\"**\"]}}}"
         }
       }
     ],

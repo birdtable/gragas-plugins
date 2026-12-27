@@ -1,12 +1,36 @@
 {
   "ok": {
-    "lines": [],
-    "missing": [],
-    "unread": [
+    "lines": [
       {
         "file": "project.json",
-        "why": "refused: the config \"project.json\" has the key \"ignoreDependencies\", which this plugin does not know to leave the checks as they are (at /own)"
+        "line": 2,
+        "end_line": 2,
+        "rule": "",
+        "folders": [],
+        "verdict": "extra",
+        "theirs": {
+          "@/*": [
+            "src/*"
+          ]
+        }
+      },
+      {
+        "file": "project.json",
+        "line": 3,
+        "end_line": 3,
+        "rule": "",
+        "folders": [],
+        "verdict": "extra",
+        "theirs": {
+          "web": {
+            "project": [
+              "src/**/*.ts"
+            ]
+          }
+        }
       }
-    ]
+    ],
+    "missing": [],
+    "unread": []
   }
 }
