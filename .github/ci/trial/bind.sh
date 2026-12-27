@@ -84,6 +84,8 @@ committed() {
   git -C "$work/copy" add -A
   git -C "$work/copy" commit -q --allow-empty -m "$1"
 }
+# gragas asks git who is writing, and gg runs it with this home.
+printf '[user]\n\tname = trial\n\temail = trial@example.invalid\n' >"$home/.gitconfig"
 committed "the rulebook as it is"
 git -C "$work/copy" branch base
 (umask 022 && {
