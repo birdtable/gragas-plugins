@@ -226,6 +226,13 @@ A folder is only seen where the config names it plainly. A pattern such as `{src
 imported list of ignores, gives no exception and so no finding for what it ignores; the read names it under
 `scope.notLookedAt` where it can see it.
 
+A pattern with `/./` inside it, as `src/./legacy/**`, keeps the `/./` in its exception. No tracked path holds that, so
+such a folder is counted and the check does not fail, whatever it holds.
+
+`gragas check` counts an exception's files from the config's folder. So where a package's own config writes its patterns
+from the repository's root, for a run with `-c` from there, an exception for such a folder reaches no file there: it is
+counted and does not fail.
+
 A read takes 23 folders at most (21 with storybook) and refuses a config that names more, so a built file read on its
 own that names more than 23, as one of a repository with that many packages does, is refused by name. A rule that a folder holds at a weaker severity
 than the root has the folder under `scope.notFor` too, and options that are a text or a list are kept there under
