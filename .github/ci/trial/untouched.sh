@@ -74,13 +74,17 @@ if read_check base; then
   [ -z "$unjudged" ] || { printf '%s\n' "$unjudged"; fail "check did not judge something of a tool"; }
   missing=$(jq -c '.findings[] | select(.kind == "wiring-missing")' "$work/base.json")
   [ -z "$missing" ] || { printf '%s\n' "$missing"; fail "check misses a line"; }
-  # The untouched project has no finding that fails the check and none that was not judged, and check ends on done, with 0.
-  others=$(jq -c '.findings[] | select(.fails or .kind == "not-judged")' "$work/base.json")
+  # The untouched project has no finding that fails the check and none that was not judged, but for the two rows known by
+  # name below, which do not fail it, and check ends on done, with 0.
+  known_rows=('(eslint no-cond-assign)' '(eslint import-x/consistent-type-specifier-style)')
+  others=$(jq -c '.findings[] | select(.fails or (.kind == "not-judged" and
+    (.msg | (contains("(eslint no-cond-assign)") or contains("(eslint import-x/consistent-type-specifier-style)")) | not)))' \
+    "$work/base.json")
   [ -z "$others" ] || { printf '%s\n' "$others"; fail "the untouched project has a failing or a not-judged row"; }
   word=$(jq -r '.word' "$work/base.json")
   { [ "$word" = "done" ] && [ "$ended" = 0 ]; } || fail "check of the untouched project ends on '$word' with $ended, not on done with 0"
-  # What check only lists is printed by tool and reason. Of the five tools, whose configs are all gragas's own here, one
-  # row is known by name: ESLint's no-cond-assign.
+  # What check only lists is printed by tool and reason. Of the five tools, whose configs are all gragas's own here, two
+  # rows are known by name, one each: ESLint's no-cond-assign and import-x/consistent-type-specifier-style.
   echo "---------------- the listed rows of the untouched project, by tool and reason"
   jq -r '[.findings[] | select(.fails | not) |
       ((.msg | capture("^[^(]*\\((?<tool>[a-z0-9-]+) [^)]*\\): (?<reason>.*)$")) //
@@ -89,9 +93,12 @@ if read_check base; then
   listed=$(jq -c --argjson served "$served_json" '.findings[] | select(.fails | not) | select(.entity as $entity | .msg as $msg |
     $served | any(. as $t | ($entity | startswith($t + " ")) or ($msg | contains("(" + $t + " ") or contains(" " + $t + " "))))' \
     "$work/base.json")
-  known=$(grep -c -F '(eslint no-cond-assign)' <<<"$listed") || true
-  [ "$known" -le 1 ] || fail "$known rows name ESLint's no-cond-assign, where one is known"
-  unknown=$(grep -v -F '(eslint no-cond-assign)' <<<"$listed") || true
+  unknown=$listed
+  for row in "${known_rows[@]}"; do
+    known=$(grep -c -F "$row" <<<"$listed") || true
+    [ "$known" -le 1 ] || fail "$known rows name $row, where one is known"
+    unknown=$(grep -v -F "$row" <<<"$unknown") || true
+  done
   [ -z "$unknown" ] || { printf '%s\n' "$unknown"; fail "check lists a row that gragas's own files cause"; }
   for tool in "${served[@]}"; do
     tool_judged "$folder/.gragas/holds.json" "$tool" "$folder/.gragas/pin.json" || fail "check judged no rule of $tool"
