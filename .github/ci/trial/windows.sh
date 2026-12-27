@@ -88,9 +88,21 @@ for tool in eslint tsc markdownlint-cli2; do
   jq -e --arg tool "$tool" 'any(.not_checked[]; .tool == $tool and (.msg | test("network block|sandboxed")))' \
     "$work/check.json" >/dev/null || failed+=("$tool is not in not_checked with the missing block as its reason")
 done
-[ ! -e "$work/w1/.gragas/holds.json" ] || { echo "holds.json, its first 3000 bytes:"; head -c 3000 "$work/w1/.gragas/holds.json"; echo; }
-# holds.json says how far the rules are held, and is written only when every tool could be compared.
-[ ! -e "$work/w1/.gragas/holds.json" ] || failed+=("holds.json tells rules as held, with three tools not checked")
+# holds.json says how far the rules are held: a rule of a tool that was not checked stands there as open, as one that
+# could not be compared, and one of the two tools that were checked does not.
+. .github/ci/trial/proof.sh
+holds=$work/w1/.gragas/holds.json
+if [ -f "$holds" ]; then
+  jq -c '.holds | {held, half, reader, open: (.open | length), whys: ([.open[].why] | group_by(.) | map({(.[0]): length}) | add)}' "$holds" || true
+  for tool in eslint tsc markdownlint-cli2; do
+    tool_open "$holds" "$tool" "$work/w1/.gragas/pin.json" || failed+=("holds.json tells a rule of $tool as held, which was not checked")
+  done
+  for tool in golangci-lint ast-grep; do
+    tool_judged "$holds" "$tool" "$work/w1/.gragas/pin.json" || failed+=("holds.json has no judged rule of $tool")
+  done
+else
+  failed+=("holds.json is not there")
+fi
 ! grep -q 'could not be released' "$work/preset.out" "$work/check.out" "$work/check.err" "$work/check.json" ||
   failed+=("a folder could not be released")
 

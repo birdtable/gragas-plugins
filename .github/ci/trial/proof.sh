@@ -38,6 +38,20 @@ tool_judged() {
     "$1" >/dev/null 2>&1 || { echo "no rule of $2 alone is judged: $rules"; return 1; }
 }
 
+# tool_open <holds.json> <tool> <pin.json>: the other way round, for a tool that check did not judge: each rule named
+# for it above that is of a part of the pin stands among the open ones, as one that could not be compared.
+tool_open() {
+  local rules
+  rules=$(witnesses "$2")
+  [ -n "$rules" ] || { echo "no rule is named for $2"; return 1; }
+  jq -e --arg rules "$rules" --slurpfile pin "$3" '
+    [$pin[0].tags[] | select(startswith("part:")) | ltrimstr("part:")] as $parts
+    | [$rules | split(" ")[] | select((split(".")[0]) as $p | $parts | index([$p]))] as $asked
+    | [.holds.open[] | select(.why | contains("could not be compared")) | .rule] as $open
+    | ($asked | length) > 0 and ($asked - $open | length) == 0' \
+    "$1" >/dev/null 2>&1 || { echo "a rule of $2 alone is not told as one that could not be compared: $rules"; return 1; }
+}
+
 # calls <log>: each plugin call a measuring build said: plugin, operation, time.
 calls() { awk '$1 == "call-time" { printf "%s %s %.0f ms\n", $2, $3, $4 / 1e6 }' "$1"; }
 
