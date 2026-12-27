@@ -2,7 +2,8 @@
 # Sourced by person.sh when its third argument is five, after every line init printed is in the project. It asks two
 # things of all five tools at once:
 #   1. check leaves none of them unchecked, says of nothing of theirs that it is not judged, and misses no line;
-#   2. each tool's own file loosening one rule is named by check. ESLint twice: for all files, and for src/** alone.
+#   2. each tool's own file loosening one rule is named by check, by the tool's key or the rulebook's rule. ESLint
+#      twice: for all files, and for src/** alone.
 # A line check alone prints is not added by this job: its finding, wiring-missing, is red and prints the line.
 
 # CI's lines go in a workflow, which init names no file for.
@@ -35,10 +36,14 @@ if read_check base; then
   [ -z "$missing" ] || { printf '%s\n' "$missing"; fail "check misses a line"; }
 fi
 
-# named <case> <tool>: after a loosening, check has a finding it did not have, of that tool, that is a judgment.
-# The project is then put back.
+# named <case> <tool> <key>: after a loosening, check has a finding it did not have, of that tool, that is a judgment
+# and holds the loosened key or the id of a rule the book binds to it. Every new finding is printed. The project is
+# then put back.
 named_by_check() {
-  local case=$1 tool=$2 new
+  local case=$1 tool=$2 key=$3 new names
+  names=$(find "$work/book" -path '*/rules/*.jsonl' -exec cat {} + | jq -r --arg t "$tool" --arg k "$key" \
+    'select(any(.bindings[]?; .tool == $t and .entry == $k)) | .id' | jq -R . | jq -sc --arg k "$key" '. + [$k]')
+  echo "---------------- $case: a finding has to hold one of $names"
   echo "---------------- $case: what the project changed"
   git -C "$folder" status --short
   git -C "$folder" diff
@@ -46,21 +51,25 @@ named_by_check() {
     new=$(jq -c --slurpfile base "$work/base.json" '.findings - $base[0].findings | .[]' "$work/$case.json")
     echo "---------------- $case: findings the loosening brought"
     printf '%s\n' "$new"
-    jq -se --arg t "$tool" 'any(.[]; (.msg | contains("is not judged") | not) and
-      ((.entity | startswith($t + " ")) or (.msg | contains(" " + $t + " "))))' <<<"$new" >/dev/null ||
+    jq -se --arg t "$tool" --argjson names "$names" 'any(.[]; (.msg | contains("is not judged") | not) and
+      ((.entity | startswith($t + " ")) or (.msg | contains(" " + $t + " "))) and
+      ("\(.rule // "") \(.entity) \(.msg)" as $said | $names | any(. as $n | $said | contains($n))))' <<<"$new" >/dev/null ||
       fail "$case: check does not name the loosened rule of $tool"
   fi
   git -C "$folder" checkout -q -- .
   git -C "$folder" clean -qfd -e node_modules
 }
 
-# golangci-lint: unused is off in the project's own config.
-own=$folder/.golangci.yml
+# golangci-lint: unused is off in the project's own settings, the file a release since 7.0.0 builds into its own.
+own=$folder/.gragas/presets/golangci-lint/project.yml
 if [ -e "$own" ]; then
-  fail "golangci-lint: the project has a .golangci.yml already, which this case does not edit"
+  fail "golangci-lint: the project has a project.yml already, which this case does not edit"
 else
-  printf 'version: "2"\nlinters:\n  disable:\n    - unused\n' >"$own"
-  named_by_check golangci-lint golangci-lint
+  mkdir -p "$(dirname "$own")"
+  printf 'linters:\n  disable:\n    - unused\n' >"$own"
+  named_by_check golangci-lint golangci-lint unused
+  # By name, since an ignored file outlives the clean.
+  rm -f "$own"
 fi
 
 # ESLint: one rule off, for all files and then for src/** alone.
@@ -74,13 +83,13 @@ for case in "eslint-all:{ $off }," "eslint-src:{ files: [\"src/**\"], $off },"; 
   # The entry goes last in the exported list, so it wins.
   awk -v entry="  ${case#*:}" '$0 == "];" { print entry } { print }' "$folder/$config" >"$work/eslint.new"
   cp "$work/eslint.new" "$folder/$config"
-  named_by_check "${case%%:*}" eslint
+  named_by_check "${case%%:*}" eslint "@eslint-community/eslint-comments/no-unlimited-disable"
 done
 
 # tsc: noUnusedLocals is off in the project's tsconfig.json.
 if [ -f "$folder/tsconfig.json" ] && jq '.compilerOptions.noUnusedLocals = false' "$folder/tsconfig.json" >"$work/ts.new"; then
   cp "$work/ts.new" "$folder/tsconfig.json"
-  named_by_check tsc tsc
+  named_by_check tsc tsc noUnusedLocals
 else
   fail "tsc: the project has no tsconfig.json that reads as JSON"
 fi
@@ -94,7 +103,7 @@ awk -v id="id: $rule" '
 ' "$folder/.gragas/presets/ast-grep/rules.yml" >"$work/loose.yml" || true
 if [ -s "$work/loose.yml" ]; then
   cp "$work/loose.yml" "$folder/rules/loose.yml"
-  named_by_check ast-grep ast-grep
+  named_by_check ast-grep ast-grep "$rule"
 else
   fail "ast-grep: the built rules hold no $rule"
 fi
@@ -104,7 +113,7 @@ own=$folder/.markdownlint-cli2.jsonc
 [ -f "$own" ] || echo '{}' >"$own"
 if jq '.config.MD040 = false' "$own" >"$work/md.new"; then
   cp "$work/md.new" "$own"
-  named_by_check markdownlint-cli2 markdownlint-cli2
+  named_by_check markdownlint-cli2 markdownlint-cli2 MD040
 else
   fail "markdownlint-cli2: its config does not read as JSON"
 fi

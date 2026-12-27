@@ -30,6 +30,22 @@ for pair in ${PLUGIN_SHAS:-}; do
   echo "the plugin of $name is taken from $sha"
 done
 gragas_and_book
+# Each module built must be the one committed where its plugin was taken from, or the run is not of those bytes.
+differs=0
+for name in "${moved[@]}"; do
+  sha=$(git rev-parse HEAD)
+  for pair in ${PLUGIN_SHAS:-}; do
+    [ "${pair%%=*}" != "$name" ] || sha=${pair#*=}
+  done
+  built=("$work/bundles/$name"/*/plugin.wasm)
+  version=$(basename "$(dirname "${built[0]}")")
+  got=$(sha256sum <"${built[0]}" | cut -d' ' -f1)
+  committed_sum=$(git show "$sha:plugins/$name/$version/plugin.wasm" | sha256sum | cut -d' ' -f1)
+  echo "$name $version from $sha: built plugin.wasm sha256 $got"
+  [ "$got" = "$committed_sum" ] ||
+    { echo "::error::$name: the plugin.wasm committed at $sha is $committed_sum, not the one built"; differs=1; }
+done
+[ "$differs" = 0 ] || exit 1
 tools
 case " ${moved[*]} " in
 *" markdownlint-cli2 "*) ;;
