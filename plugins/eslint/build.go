@@ -25,6 +25,38 @@ const (
 	levelWarn   = wire.SetWarn
 )
 
+// What the built file says of files that are not the project's source. ESLint reads a config by its default export
+// alone, so the one rule against that export cannot hold in a config file, and gragas's placed files are not the
+// project's to mend. The read takes these two objects out of the built text before it scans it: see builtText.
+const (
+	defaultExportRule = "import-x/no-default-export"
+	configFiles       = "eslint.config.{js,mjs,cjs,ts,mts,cts}"
+	placedFiles       = ".gragas/presets/**"
+	ignorePlaced      = "  {\n    \"ignores\": [\n      \"" + placedFiles + "\"\n    ]\n  }"
+)
+
+// configsOff switches the rule off in ESLint's own config file, in the folder the config stands in and in each
+// package's below it. Empty where no folder is.
+func configsOff(stands string, packages []packageEntries) string {
+	var files []string
+	for _, pkg := range append([]packageEntries{{Folder: stands}}, packages...) {
+		glob := configFiles
+		if pkg.Folder != stands {
+			rest, ok := pkg.Folder, true
+			if stands != "" {
+				rest, ok = strings.CutPrefix(pkg.Folder, stands+"/")
+			}
+			if !ok || rest == "" {
+				continue
+			}
+			glob = globbed(rest) + "/" + configFiles
+		}
+		files = append(files, quote(glob))
+	}
+	slices.Sort(files)
+	return "  {\n    \"files\": [\n      " + strings.Join(slices.Compact(files), ",\n      ") + "\n    ],\n    \"rules\": {\n      " + quote(defaultExportRule) + ": \"off\"\n    }\n  }"
+}
+
 // The shapes of a build are the wire's own.
 type (
 	levelled     = wire.RuleLevel
@@ -375,6 +407,7 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 
 	config := flatConfig{}
 	imported := map[string][]string{} // a package to the rules that need it
+	defaultExport := false
 	write := func(g *group) error {
 		parts, notWritten, err := e.written(req.ToolVersion, req.Mark, g.entries, g.at)
 		if err != nil {
@@ -399,6 +432,7 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			}
 		}
 		for _, entry := range g.entries {
+			defaultExport = defaultExport || entry.Key == defaultExportRule
 			i := strings.LastIndex(entry.Key, "/")
 			if i < 0 {
 				continue
@@ -476,6 +510,15 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			continue
 		}
 		config.objects = append(config.objects, "  {\n"+at.head([]string{files})+"    \"rules\": {\n      "+quote(off.Key)+": \"off\"\n    }\n  }")
+	}
+
+	// after every object that sets the rule
+	if defaultExport {
+		config.objects = append(config.objects, configsOff(req.StandsAt, req.Packages))
+	}
+	// a config in a folder below the root holds nothing of gragas's folder, and a build of no object stays empty
+	if req.StandsAt == "" && len(config.objects) > 0 {
+		config.objects = append([]string{ignorePlaced}, config.objects...)
 	}
 
 	// without a tsconfig.json the typed rules stop the tool, and the file is where its reader learns why
