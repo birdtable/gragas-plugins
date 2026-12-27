@@ -52,7 +52,7 @@ func (Zizmor) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 		}
 		for _, id := range slices.Sorted(maps.Keys(theirs.Rules)) {
 			set[id] = theirs.Rules[id]
-			compared(&out, f.Path, &doc, id, theirs.Rules[id], ours[id])
+			compared(&out, f.Path, &doc, id, theirs.Rules[id], built.Rules[id], ours[id])
 		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(ours)) {
@@ -95,7 +95,7 @@ func asked(packages []wire.BuildPackage) (map[string]audit, error) {
 }
 
 // compared adds the lines of one audit of the project's file. An audit no entry has is the project's own.
-func compared(out *wire.CompareResponse, file string, doc *yaml.Node, id string, theirs rule, ours audit) {
+func compared(out *wire.CompareResponse, file string, doc *yaml.Node, id string, theirs, merged rule, ours audit) {
 	line := func(member string, verdict wire.Verdict, said string) {
 		start, end := linesOf(doc, id, member)
 		l := wire.CompareLine{File: file, Line: start, EndLine: end, Folders: append([]string{}, ours.folders...), Verdict: verdict, Theirs: text(said)}
@@ -117,7 +117,7 @@ func compared(out *wire.CompareResponse, file string, doc *yaml.Node, id string,
 		return
 	}
 	if !ours.on {
-		if !theirs.Disable {
+		if !merged.Disable {
 			line("", wire.VerdictStricter, id+" is on")
 		}
 		return

@@ -125,3 +125,22 @@ func TestBuildWarnsOfARuleOnTrial(t *testing.T) {
 		t.Errorf("built is %s", got.Files[0].Text)
 	}
 }
+
+// A rule at report is one left out: of the whole project its audit is off, of one folder it is not done.
+func TestBuildTakesAReportedRuleAsLeftOut(t *testing.T) {
+	for name, folders := range map[string][]string{"everywhere": {}, "one folder": {"a"}} {
+		req := buildOf(nil, pinned(""))
+		other := req.Packages[0]
+		req.Packages[0].Folder = "a"
+		req.Packages = append(req.Packages, other)
+		req.Level = []wire.RuleLevel{{Rule: "zizmor." + unpinned, Level: wire.SetReport, Folders: folders}}
+		got, err := Zizmor{}.Build(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		off := strings.Contains(got.Files[0].Text, `"disable":true`)
+		if off != (len(folders) == 0) || (len(got.NotDone) > 0) == off {
+			t.Errorf("%s: %s, not done %+v", name, got.Files[0].Text, got.NotDone)
+		}
+	}
+}

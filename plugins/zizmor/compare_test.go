@@ -65,3 +65,12 @@ func TestCompareMissing(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
+
+// An audit the entries have off stays disabled in the built file under a project's rule that says nothing of it.
+func TestCompareOfAnAuditThatIsOff(t *testing.T) {
+	off := wire.PresetEntry{Key: "template-injection", Target: "source", Off: true, Rules: []string{"zizmor.template-injection"}}
+	got, err := Zizmor{}.Compare(compareOf("rules:\n  template-injection:\n    ignore: [ci.yml]\n", off))
+	if err != nil || len(got.Lines) != 0 {
+		t.Errorf("%+v, %v; want no line", got, err)
+	}
+}

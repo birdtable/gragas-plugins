@@ -67,7 +67,7 @@
     }
   },
   "wiring": {
-    "run_line": "zizmor --offline --config .gragas/presets/zizmor/zizmor.yml ."
+    "run_line": "zizmor --offline --strict-collection --config .gragas/presets/zizmor/zizmor.yml ."
   },
   "config": {
     "files": [

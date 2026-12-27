@@ -30,7 +30,14 @@ var remapped = map[wire.Severity]string{wire.SeverityError: "", wire.SeverityWar
 // disables its audit, a severity under error remaps it, and the any-ref list of unpinned-uses becomes its policies.
 // zizmor reads one config for the whole repository, so what is decided of one folder alone is not done.
 func (Zizmor) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
-	entries, notDone, err := joined(req.Packages, req.LeftOut, req.Level)
+	// A rule at report is one left out: of the whole project its audit is off, of one folder it is not done.
+	left := slices.Clone(req.LeftOut)
+	for _, l := range req.Level {
+		if l.Level == wire.SetReport {
+			left = append(left, wire.RuleLeftOut{Rule: l.Rule, Folders: l.Folders})
+		}
+	}
+	entries, notDone, err := joined(req.Packages, left, req.Level)
 	if err != nil {
 		return wire.BuildResponse{}, err
 	}

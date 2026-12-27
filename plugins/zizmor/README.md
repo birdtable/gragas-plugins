@@ -25,6 +25,9 @@ cap sooner; a report that was cut short is a run that did not run, never a clean
 
 ## The built file and the list of paths
 
+The run line uses zizmor's default persona, so the `pedantic` findings of `excessive-permissions` show in the plugin's
+run and not on that line.
+
 `build` writes `zizmor.yml` from the entries: an entry off disables its audit, a warning or an info remaps the
 severity, and a rule on trial or set to warn is a warning. `unpinned-uses` has one option, `any-ref`: the paths a
 workflow may use at any ref, each `owner/repository/path` to one workflow or action. The plugin writes the policies and
