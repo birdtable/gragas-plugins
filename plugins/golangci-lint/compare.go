@@ -293,6 +293,11 @@ func (c comparison) item(n *yaml.Node, path []string) {
 	case "linters.exclusions.rules", "severity.rules":
 		c.row(n, at)
 	case "linters.exclusions.paths", "linters.exclusions.paths-except", "linters.exclusions.presets":
+		// The build leaves installed packages out itself (project_build.go).
+		if at == "linters.exclusions.paths" && n.Value == installedPackages {
+			c.line(n, "", wire.VerdictCovered, n.Value, n.Value, "")
+			return
+		}
 		c.line(n, "", wire.VerdictWeaker, "", text(n), "theirs")
 	default:
 		if linter == "" {
