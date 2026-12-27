@@ -131,3 +131,22 @@ func TestABuiltFileChangedByHandIsReadAsAnyOtherIs(t *testing.T) {
 		}
 	}
 }
+
+// TestWhatStandsAroundAnObjectLeftOutDoesNotJoin: an object left out of the read leaves an object in its place, so a
+// "/" before it and a "*" after it do not become the start of a comment that hides what follows.
+func TestWhatStandsAroundAnObjectLeftOutDoesNotJoin(t *testing.T) {
+	modules := ofPackage(defaultExportRule, nil, nil, []string{"modules"})
+	built := builtOf(t, "", packageEntries{Folder: "", Entries: []packageEntry{modules}})
+	own := ownObjects.FindString(built[strings.Index(built, configFiles)-40:])
+	if !strings.Contains(own, configFiles) {
+		t.Fatalf("no object of the config files in:\n%s", built)
+	}
+	changed := strings.Replace(built, "\n];", ",\n  1 /"+own+"* 1,\n  { files: [\"!x/"+configFiles+"\"], rules: { "+quote(defaultExportRule)+": \"off\" } },\n  /* a later comment */\n];", 1)
+	entries, _ := readOver(t, changed, `, { files: ["*.js"], rules: { "import-x/no-default-export": "error" } }`)
+	if changed == built {
+		t.Fatalf("no end of the array in:\n%s", built)
+	}
+	if !slices.ContainsFunc(entries, func(e wire.Entry) bool { return strings.Contains(string(e.Options), "!x/"+configFiles) }) {
+		t.Errorf("switched off by a pattern behind the object: %+v", entries)
+	}
+}
