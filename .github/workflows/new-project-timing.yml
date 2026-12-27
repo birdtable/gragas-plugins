@@ -82,6 +82,30 @@ jobs:
       - name: the five tools in one project
         run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" five
 
+  # The same script and plugins on gragas's main, to compare with five: it says what is new there and proves nothing.
+  compare-main:
+    name: five on gragas main, to compare only, proves nothing
+    env:
+      GRAGAS_SHA: 15f66dd0bb475abef3bc013dbf5a81af7bc5c1b7
+      LEAVE_OUT: ""
+      PLUGIN_SHAS: >-
+        golangci-lint=fc88cfb2d3bc27b2b87809d275fb41807800c5c7
+        tsc=4d0d57a9f70bda0fec41fb727a71705275675b4f
+        eslint=59e51f5207fde3efad1852f4b30bfaee496a4ab6
+        ast-grep=61c24bcc37b1a22c5914b3d68b9c3afae9dfb0bf
+        markdownlint-cli2=181cef486d19456f005facfd91be5b02db7be5a4
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the five tools in one project, on gragas main
+        run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" five
+      - name: what this job is
+        if: always()
+        run: echo "to compare only, gragas main $GRAGAS_SHA - whatever this job says, it proves nothing"
+
   # How long each plugin call of a release takes, with a gragas of this job's own that does not cut a call at 30 s.
   measure:
     env:
