@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/gragas-plugin-sdk/wire"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -66,16 +65,14 @@ func TestTheLaidFileReadsTheSameAsJSONAndAsYAML(t *testing.T) {
 		{"non-ASCII in a joined list", "{\"linters\": {\"settings\": {\"forbidigo\": {\"forbid\": [{\"pattern\": \"a\u00e9\U0001F600b\"}]}}}}", laid},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			resp, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
-				Preset:  []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
-				Project: []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(c.project)}}}})
+			out, err := own(t, []byte(r.Files[0].Text), []byte(c.project))
 			if (err != nil) != c.want {
 				t.Fatalf("refused is %v, want %v: %v", err != nil, c.want, err)
 			}
 			if err == nil {
-				sameAsYAML(t, []byte(resp.Files[0].Text))
-				if strings.HasSuffix(c.name, "joined list") && !strings.Contains(resp.Files[0].Text, "^print") {
-					t.Errorf("the rulebook's row is gone:\n%s", resp.Files[0].Text)
+				sameAsYAML(t, []byte(string(out)))
+				if strings.HasSuffix(c.name, "joined list") && !strings.Contains(string(out), "^print") {
+					t.Errorf("the rulebook's row is gone:\n%s", string(out))
 				}
 			}
 		})

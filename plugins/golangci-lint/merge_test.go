@@ -5,7 +5,6 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -26,21 +25,20 @@ func file(path string, data []byte) wire.File {
 	return wire.File{Path: path, Data: wire.Bytes{Data: data}}
 }
 
-// merged is the plugin's merge of the project's file into the preset's, as the one file it answers.
+// own is build's merge of the project's file into the preset's.
+func own(t *testing.T, preset, project []byte) ([]byte, error) {
+	t.Helper()
+	return withOwn(preset, []wire.File{file(mergeFile, project)})
+}
+
+// merged is own where the file is taken.
 func merged(t *testing.T, preset, project []byte) []byte {
 	t.Helper()
-	req := wire.MergeRequest{ToolVersion: "2.15.0", Preset: []wire.File{file(".golangci.yml", preset)}}
-	if project != nil {
-		req.Project = []wire.File{file(".golangci.yml", project)}
-	}
-	resp, err := newTest(t).Merge(req)
+	b, err := own(t, preset, project)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !resp.Merged || len(resp.Files) != 1 || resp.Files[0].Path != ".golangci.yml" {
-		t.Fatalf("merge answered %+v, want one merged .golangci.yml", resp)
-	}
-	return []byte(resp.Files[0].Text)
+	return b
 }
 
 // golden holds got to testdata/golden/<name>, written by -update-merge for a person to read.
@@ -80,44 +78,12 @@ func TestMergeAfterAnUpgradeKeepsTheProjectsLines(t *testing.T) {
 	}
 }
 
-// TestAValueThatWeakensTheRulesIsRefused: a project that turns a linter off and empties the severity rules is refused,
-// with both named. Risk: a merge that takes the rulebook's entries out and says nothing.
-func TestAValueThatWeakensTheRulesIsRefused(t *testing.T) {
-	_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
-		Preset:  []wire.File{file(".golangci.yml", mergeInput(t, "preset.json"))},
-		Project: []wire.File{file(".golangci.yml", mergeInput(t, "project-weakens.yml"))}})
-	var we *wire.Error
-	if err == nil || !asWire(err, &we) || we.Path != "/project/0" ||
-		!strings.Contains(we.Message, "turns off gocritic") || !strings.Contains(we.Message, "severity.rules would lose") {
-		t.Fatalf("want a refusal at /project/0 naming gocritic and the severity rule, got %v", err)
-	}
-}
-
-// TestAProjectWithNoFileMergesToThePreset: no project file is the preset alone, written as the merge writes it.
-func TestAProjectWithNoFileMergesToThePreset(t *testing.T) {
-	golden(t, "merge-none.golden", merged(t, mergeInput(t, "preset.json"), nil))
-}
-
 // TestAProjectFileWithAnAliasIsRefused: the project's file is YAML, and one that reuses a value is refused at its place.
 func TestAProjectFileWithAnAliasIsRefused(t *testing.T) {
-	_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
-		Preset:  []wire.File{file(".golangci.yml", mergeInput(t, "preset.json"))},
-		Project: []wire.File{file(".golangci.yml", []byte("run:\n  build-tags: &t [a]\nissues:\n  other: *t\n"))}})
+	_, err := own(t, mergeInput(t, "preset.json"), []byte("run:\n  build-tags: &t [a]\nissues:\n  other: *t\n"))
 	var we *wire.Error
-	if err == nil || !asWire(err, &we) || we.Path != "/project/0" {
-		t.Fatalf("want a refusal at /project/0, got %v", err)
-	}
-}
-
-// TestAProjectFileAtAnotherPathIsRefused: the engine sends the project's file at the path of the merge's file. At any
-// other path it is refused. Risk: a merge that drops the project's lines and answers the preset alone.
-func TestAProjectFileAtAnotherPathIsRefused(t *testing.T) {
-	resp, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
-		Preset:  []wire.File{file(".golangci.yml", mergeInput(t, "preset.json"))},
-		Project: []wire.File{file("project.yml", mergeInput(t, "project.yml"))}})
-	var we *wire.Error
-	if err == nil || !asWire(err, &we) || we.Path != "/project/0" {
-		t.Fatalf("want a refusal at /project/0, got %v and %+v", err, resp)
+	if err == nil || !asWire(err, &we) || we.Path != "/own/0" {
+		t.Fatalf("want a refusal at /own/0, got %v", err)
 	}
 }
 

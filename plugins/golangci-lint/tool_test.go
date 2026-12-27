@@ -20,13 +20,17 @@ const (
 )
 
 // readByTool is what the real tool says of one config: golangci-lint linters --json -c <file>, red on a file
-// it refuses.
+// it refuses. The file stands in a git repository of its own, as a project does: the built file counts its paths from the
+// repository's root.
 func readByTool(t *testing.T, tool, config string) ([]byte, error) {
 	t.Helper()
 	dir := t.TempDir()
 	file := filepath.Join(dir, ".golangci.yml")
 	if err := os.WriteFile(file, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
+	}
+	if out, err := exec.CommandContext(t.Context(), "git", "init", "-q", dir).CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
 	}
 	cmd := exec.CommandContext(t.Context(), tool, "linters", "--json", "-c", file)
 	cmd.Dir = dir
@@ -51,14 +55,14 @@ func TestTheToolReadsEveryRecordedPreset(t *testing.T) {
 	if out, err := exec.CommandContext(t.Context(), tool, "version").CombinedOutput(); err != nil || !strings.HasPrefix(string(out), realToolVersion) {
 		t.Fatalf("%s is not the pinned release (%v): %s", realTool, err, out)
 	}
-	if out, err := readByTool(t, tool, `{"version":"2","linters":{"enable":["nosuchlinter"]}}`); err == nil {
-		t.Fatalf("the tool accepts a linter that does not exist, so it holds nothing: %s", out)
+	if out, err := readByTool(t, tool, `{"version":"2","linters":{"enable":["nosuchlinter"]}}`); err == nil || !strings.Contains(string(out), "nosuchlinter") {
+		t.Fatalf("the tool does not refuse a linter that does not exist, so it holds nothing (%v): %s", err, out)
 	}
 	// The fault that got through: severity rules and no default severity.
 	if out, err := readByTool(t, tool, `{"version":"2","linters":{"enable":["gocritic"]},"severity":{"rules":[{"linters":["gocritic"],"severity":"warning"}]}}`); err == nil || !strings.Contains(string(out), "no default severity defined") {
 		t.Fatalf("the tool does not refuse severity rules with no default severity (%v): %s", err, out)
 	}
-	answers, err := filepath.Glob(filepath.Join(bundle, "testdata", "cases", "*-preset", "response.json"))
+	answers, err := filepath.Glob(filepath.Join(bundle, "testdata", "cases", "*-build", "response.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,13 +114,11 @@ func TestAWholeNumberReachesRevive(t *testing.T) {
 			}
 			laid, text := r.Files[0].Path, r.Files[0].Text
 			if c.project != "" {
-				resp, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
-					Preset:  []wire.File{{Path: laid, Data: wire.Bytes{Data: []byte(text)}}},
-					Project: []wire.File{{Path: laid, Data: wire.Bytes{Data: []byte(c.project)}}}})
+				placed, err := own(t, []byte(text), []byte(c.project))
 				if err != nil {
 					t.Fatal(err)
 				}
-				text = resp.Files[0].Text
+				text = string(placed)
 			}
 			out, code := lint(t, tool, laid, text, "// Package p is a fixture.\npackage p\n\n"+
 				"// Six takes six.\nfunc Six(a, b, c, d, e, f int) {}\n\n"+
@@ -125,6 +127,35 @@ func TestAWholeNumberReachesRevive(t *testing.T) {
 				t.Errorf("want Seven found and not Six under %s, exit %d:\n%s", laid, code, out)
 			}
 		})
+	}
+}
+
+// TestAWholeNumberReachesReviveThroughTheCopy runs the pinned golangci-lint over the copy a fixture run is given, under
+// the copy's name, for the same risk: the copy is not the laid file.
+func TestAWholeNumberReachesReviveThroughTheCopy(t *testing.T) {
+	tool := pinnedTool(t)
+	r, err := presetWith(t, `{"linters": {"settings": {"revive": {"rules": [{"name": "argument-limit", "arguments": [6]}]}}}}`, "revive")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := runRequest([]string{"pairs/a/bad.go"}, 0)
+	built, err := rootPaths([]byte(r.Files[0].Text), builtPathMode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Config = []wire.Config{cfg(r.Files[0].Path, string(built))}
+	plan, err := newTest(t).Plan(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	placed := plan.Steps[len(plan.Steps)-1].Run.Place
+	if len(placed) != 1 {
+		t.Fatalf("the run places no copy: %v", placed)
+	}
+	out, code := lint(t, tool, placed[0].Path, string(placed[0].Data.Raw()), "// Package p is a fixture.\npackage p\n\n"+
+		"// Seven takes seven.\nfunc Seven(a, b, c, d, e, f, g int) {}\n")
+	if code != 1 || !strings.Contains(out, "max 6 but got 7") {
+		t.Errorf("want Seven found under %s, exit %d:\n%s", placed[0].Path, code, out)
 	}
 }
 
@@ -137,13 +168,11 @@ func TestAMergeKeyLeavesGovetOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	laid := r.Files[0].Path
-	resp, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
-		Preset:  []wire.File{{Path: laid, Data: wire.Bytes{Data: []byte(r.Files[0].Text)}}},
-		Project: []wire.File{{Path: laid, Data: wire.Bytes{Data: []byte(`{"linters": {"<<": {"disable": ["govet"]}}}`)}}}})
+	placed, err := own(t, []byte(r.Files[0].Text), []byte(`{"linters": {"<<": {"disable": ["govet"]}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, code := lint(t, tool, laid, resp.Files[0].Text,
+	out, code := lint(t, tool, laid, string(placed),
 		"// Package p is a fixture.\npackage p\n\nimport \"fmt\"\n\n// Say says.\nfunc Say() { fmt.Printf(\"%d\\n\", \"a\") }\n")
 	if code != 1 || !strings.Contains(out, "(govet)") {
 		t.Errorf("want govet's finding, exit %d:\n%s", code, out)

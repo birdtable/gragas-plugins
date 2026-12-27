@@ -1,5 +1,28 @@
 # Changelog of the golangci-lint plugin
 
+## 7.0.0
+
+Since 6.0.0. A major version: the manifest is of plugin contract 4. It is the only version the folder holds.
+
+**Changed**
+
+- `preset` and `merge` are gone, as operations and from the manifest. `build` writes the placed `.golangci.yml`, with
+  the project's own `project.yml` (`build.own`) in it, and `compare` reads that file line by line.
+- What `preset.readback` declared is `build.readback`.
+- The built file sets `run.relative-path-mode` to `gitroot`, where 6.0.0 wrote `wd`: its paths are read from the
+  repository's root, also in a run started in a module below it. The project's own rows count from it.
+- A build refuses a project's file that names a custom linter, as a read and a run do.
+- A file belongs to its deepest package: a linter a nested package does not bind is left out in its folder, or
+  `not_done` names the rule and the folder. A warning level that cannot be written names every rule it is of.
+  A linter that warns in a folder and is an error in a package below it has a severity row for each, the
+  deeper one first.
+- The plugin answers contract 4 alone.
+- golangci-lint holds a linter once, and `not_done` now names each rule that another rule of the linter changes: its
+  setting, its changed value, its files, or a trial that fails as an error. A changed value that no entry holds is
+  named too.
+- `build` answers no notes: a block of `settings.yml` for a linter that no binding has on is left out of the file
+  without a word.
+
 ## 6.0.0
 
 Since 5.0.0. A major version: the manifest is `plugin.json` of the next contract, and the files have other names. It is

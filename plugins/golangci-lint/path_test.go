@@ -24,17 +24,15 @@ func TestThePlacedFileReadsPathsFromTheProjectRoot(t *testing.T) {
 // A project's file cannot read paths from anywhere else, under any spelling the tool takes for the key.
 func TestAProjectCannotMoveWherePathsAreReadFrom(t *testing.T) {
 	for _, project := range []string{
-		`{"run":{"relative-path-mode":"cfg"}}`,
+		`{"run":{"relative-path-mode":"gitroot"}}`,
 		`{"Run":{"Relative-Path-Mode":"gomod"}}`,
 		`{"run.relative-path-mode":"gitroot"}`,
 		`{"run":{"relative-path-mode":null}}`,
 	} {
-		_, err := newTest(t).Merge(wire.MergeRequest{ToolVersion: "2.15.0",
-			Preset:  []wire.File{file(".golangci.yml", mergeInput(t, "preset.json"))},
-			Project: []wire.File{file(".golangci.yml", []byte(project))}})
+		_, err := own(t, mergeInput(t, "preset.json"), []byte(project))
 		var we *wire.Error
-		if err == nil || !asWire(err, &we) || we.Path != "/project/0" || !strings.Contains(we.Message, "relative-path-mode") {
-			t.Errorf("%s: want a refusal at /project/0 naming relative-path-mode, got %v", project, err)
+		if err == nil || !asWire(err, &we) || we.Path != "/own/0" || !strings.Contains(we.Message, "relative-path-mode") {
+			t.Errorf("%s: want a refusal at /own/0 naming relative-path-mode, got %v", project, err)
 		}
 	}
 	// Saying what the preset says is no change.
@@ -58,6 +56,31 @@ func TestAFindingAtNoFileOfTheProjectKeepsItsMessage(t *testing.T) {
 		// Type errors alone still did not run, in the tool's words and with no such path.
 		if r := findingsOf(t, []string{"svc/a.go"}, ran(0, 1, "", [2]string{"typecheck", at})); r.Ran || r.Why != "typecheck: m"+unplaced {
 			t.Errorf("typecheck %s: %+v", at, r)
+		}
+	}
+}
+
+// The built file stands at the root and reads paths from its own folder, so a project's row, written from the root,
+// stands as written beside the plugin's own rows.
+func TestABuiltFileAtTheRootReadsAProjectsPathsAsWritten(t *testing.T) {
+	p, err := newPlugin(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, err := p.Build(wire.BuildRequest{
+		ToolVersion: "2.15.0",
+		Inputs:      []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}},
+		Packages:    []wire.BuildPackage{{Folder: "", Entries: []wire.BuildEntry{{PresetEntry: wire.PresetEntry{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1"}}}}}},
+		LeftOut:     []wire.RuleLeftOut{{Rule: "go.err.1", Folders: []string{"sub"}}},
+		Own:         []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte("linters:\n  exclusions:\n    rules:\n      - path: ^internal/a/\n        linters: [errcheck]\n")}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := spaceless(built.Files[0].Text)
+	for _, want := range []string{`"relative-path-mode":"gitroot"`, `"path":"^internal/a/"`, `"path":"^(?:sub/`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the built file lacks %s:\n%s", want, built.Files[0].Text)
 		}
 	}
 }

@@ -14,6 +14,7 @@ import (
 
 	"github.com/birdtable/gragas-plugin-sdk/declarative"
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/scratch"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 	"go.yaml.in/yaml/v3"
 )
@@ -76,7 +77,13 @@ func (p *plug) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		// The declarative plan is one round: the run it plans is the second step of a read, so it is asked for as round 0.
 		req.Round = 0
 	}
-	return p.Plugin.Plan(req)
+	plan, err := p.Plugin.Plan(req)
+	if err != nil {
+		return plan, err
+	}
+	// The config is read in the engine's scratch folder, which is no repository, so the mode that counts from one is read
+	// on a copy that counts from the working folder. The linters printed are the same.
+	return plan, countFromHere(plan.Steps, req.Gathered, builtPathMode)
 }
 
 // oldNames are golangci-lint 1's names of linters, each with its name now, as convertAlternativeNames and
@@ -93,59 +100,87 @@ var oldNames = map[string]string{
 // the settings are what the entry alone writes, and an entry the tool cannot switch on is refused (enable.go).
 // A refusal at a copy points into a request the engine never sent, so its pointer is turned back to the entry the copy
 // was made from.
-func (p *plug) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
+func (p *plug) preset(req presetRequest) (presetResponse, error) {
 	each := req
 	each.Entries = nil
 	var from []int
 	for i, e := range req.Entries {
 		if now, old := oldNames[strings.ToLower(e.Key)]; old {
-			return wire.PresetResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/key", i), "%q is a linter's name of golangci-lint 1: name %s", e.Key, now)
+			return presetResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/key", i), "%q is a linter's name of golangci-lint 1: name %s", e.Key, now)
 		}
 		if len(e.Rules) == 0 {
-			return wire.PresetResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/rules", i), "the entry of %s names no rule", e.Key)
+			return presetResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/rules", i), "the entry of %s names no rule", e.Key)
 		}
 		for _, r := range e.Rules {
 			one := e
 			one.Rules = []string{r}
+			// The options are written into the settings below and true is the linter switched on, so the list is
+			// not the place for either and the SDK is not to say they are lost.
+			one.Options = nil
+			if string(one.Value) == "true" {
+				one.Value = nil
+			}
 			each.Entries = append(each.Entries, one)
 			from = append(from, i)
 		}
 	}
 	if err := refuseUnknown(req.Entries); err != nil {
-		return wire.PresetResponse{}, err
+		return presetResponse{}, err
 	}
 	s, err := readSettings(req.Inputs)
 	if err != nil {
-		return wire.PresetResponse{}, err
+		return presetResponse{}, err
 	}
 	if s, err = s.withOptions(req.Entries); err != nil {
-		return wire.PresetResponse{}, err
+		return presetResponse{}, err
 	}
 	if err := s.refuseUnlisted(req.Entries); err != nil {
-		return wire.PresetResponse{}, err
+		return presetResponse{}, err
 	}
-	resp, err := p.Plugin.Preset(each)
+	resp, err := p.written(each)
 	var we *wire.Error
 	if errors.As(err, &we) {
-		we.Path = entryOf(we.Path, from)
+		we.Path = entryOf(strings.TrimPrefix(we.Path, "/packages/0"), from)
 	}
 	for i := range resp.Files {
 		joined, notes, werr := s.joined(withoutMark(resp.Files[i].Text))
 		if werr != nil {
-			return wire.PresetResponse{}, werr
+			return presetResponse{}, werr
 		}
 		resp.Notes = append(resp.Notes, notes...)
 		if werr = s.runnable(joined); werr != nil {
-			return wire.PresetResponse{}, werr
+			return presetResponse{}, werr
 		}
 		if resp.Files[i].Text, werr = withFixedKeys(joined); werr != nil {
-			return wire.PresetResponse{}, werr
+			return presetResponse{}, werr
 		}
 		if breaksLine([]byte(resp.Files[i].Text)) {
-			return wire.PresetResponse{}, plugin.Refusedf("/inputs/0/data", "%s holds %s", settingsInput, lineBreakWhy)
+			return presetResponse{}, plugin.Refusedf("/inputs/0/data", "%s holds %s", settingsInput, lineBreakWhy)
 		}
 	}
 	return resp, err
+}
+
+// written is the SDK's build of one package at the root, which is how the declarative file is written.
+func (p *plug) written(req presetRequest) (presetResponse, error) {
+	pkg := wire.BuildPackage{Tags: []string{}}
+	for _, e := range req.Entries {
+		pkg.Entries = append(pkg.Entries, wire.BuildEntry{PresetEntry: e, Files: []string{}, Exempt: []string{}})
+	}
+	built, err := p.Plugin.Build(wire.BuildRequest{ToolVersion: req.ToolVersion, Mark: req.Mark, Inputs: req.Inputs,
+		Packages: []wire.BuildPackage{pkg}})
+	if err != nil {
+		return presetResponse{}, err
+	}
+	var resp presetResponse
+	for _, f := range built.Files {
+		resp.Files = append(resp.Files, presetFile{Path: f.Path, Text: f.Text})
+	}
+	for _, n := range built.NotDone {
+		n.Folders = []string{}
+		resp.NotDone = append(resp.NotDone, n)
+	}
+	return resp, nil
 }
 
 // withoutMark is the preset file with the mark line the SDK writes first taken off. The manifest says mark false: the
@@ -291,10 +326,10 @@ func runOnly(root *yaml.Node, f folded) string {
 func (p *plug) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	var out wire.EntriesResponse
 	var printed []byte
-	ran := false
+	ran, said := false, ""
 	for _, r := range req.Have {
 		if r.Kind == wire.KindRun {
-			printed, ran = r.Stdout.Raw(), true
+			printed, ran, said = r.Stdout.Raw(), true, saidBy(r, req.Scratch)
 			break
 		}
 	}
@@ -303,7 +338,7 @@ func (p *plug) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	}
 	lin, err := lintersOf(printed)
 	if err != nil {
-		return out, plugin.Unreadablef("/have", "%v", err)
+		return out, plugin.Unreadablef("/have", "%v%s", err, said)
 	}
 	out.Entries = lin
 	if len(req.Config) == 0 {
@@ -326,6 +361,33 @@ func (p *plug) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	}
 	return out, nil
 }
+
+// saidBy is how a run that failed ended and the tool's own error, cut of the scratch folder, short enough for a message.
+func saidBy(r wire.Result, dir string) string {
+	said := ""
+	if r.Exit != nil {
+		said = fmt.Sprintf(": it exited %d", *r.Exit)
+	}
+	if r.Stderr == nil {
+		return said
+	}
+	text := strings.ToValidUTF8(string(r.Stderr.Raw()), "?")
+	if dir != "" {
+		// A Mac's temporary folder is a link: the tool may print the folder behind it, which holds the name it was given.
+		text = scratch.Text(text, "/private"+dir)
+	}
+	text = errorText(scratch.Text(text, dir))
+	if len(text) > mostSaid {
+		text = wholeWords(text[:mostSaid+1])
+	}
+	if text == "" {
+		return said
+	}
+	return said + "; " + text
+}
+
+// mostSaid is the most bytes of the tool's error a message about an unread print holds.
+const mostSaid = 400
 
 // withSettings gives each entry its linter's settings block, adds an entry, on, for a block that has none, and one for
 // each list of linters.exclusions.
@@ -403,4 +465,14 @@ func (p *plug) staticEntries(req wire.EntriesRequest) (wire.EntriesResponse, err
 		return out, plugin.Unreadablef("/config/0", "%v", err)
 	}
 	return out, nil
+}
+
+// Report is not one of this plugin's operations.
+func (p *plug) Report(wire.ReportRequest) (wire.ReportResponse, error) {
+	return wire.ReportResponse{}, plugin.Unsupportedf("this plugin does not provide the operation report")
+}
+
+// Comments is not one of this plugin's operations.
+func (p *plug) Comments(wire.CommentsRequest) (wire.CommentsResponse, error) {
+	return wire.CommentsResponse{}, plugin.Unsupportedf("this plugin does not provide the operation comments")
 }

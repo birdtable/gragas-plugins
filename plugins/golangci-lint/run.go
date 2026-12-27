@@ -1,10 +1,15 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"path"
 	"slices"
 	"strings"
+	"unicode"
+
+	"go.yaml.in/yaml/v3"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -87,6 +92,10 @@ func judgeRunConfigs(g wire.Gathered) error {
 			if root, err := document(data); err != nil {
 				why = err.Error()
 			} else {
+				// The built file counts its paths from the repository's root, which is the run's root.
+				if mode := builtPaths(root); mode != nil {
+					mode.Value = pathMode
+				}
 				why = runOnly(root, f)
 			}
 		}
@@ -102,8 +111,73 @@ func judgeRunConfigs(g wire.Gathered) error {
 	return nil
 }
 
+// builtPaths is the path mode of a config that has the built file's, or nil.
+func builtPaths(root *yaml.Node) *yaml.Node {
+	if n := valueAt(root, []string{"run", "relative-path-mode"}); n != nil && n.Tag == "!!str" && n.Value == builtPathMode {
+		return n
+	}
+	return nil
+}
+
+// pathModeIn is the path mode's node of a config whose path mode is one of modes, or nil.
+func pathModeIn(root *yaml.Node, modes []string) *yaml.Node {
+	if n := valueAt(root, []string{"run", "relative-path-mode"}); n != nil && n.Tag == "!!str" && slices.Contains(modes, n.Value) {
+		return n
+	}
+	return nil
+}
+
+// fixtureConfig is the copy of the built file a fixture run is given.
+const fixtureConfig = "golangci.fixture.yml"
+
+// indented is a config someone may have written by hand, as indented JSON, which is YAML too: each scalar is decoded,
+// so `True` and a key with no value are written as JSON has them.
+func indented(root *yaml.Node) ([]byte, error) {
+	var b, out bytes.Buffer
+	if err := writeNode(&b, root); err != nil {
+		return nil, err
+	}
+	if err := json.Indent(&out, b.Bytes(), "", "  "); err != nil {
+		return nil, err
+	}
+	out.WriteByte('\n')
+	return out.Bytes(), nil
+}
+
+// countFromHere gives each run that loads a config whose path mode is one of modes a copy of it with the run's own.
+func countFromHere(steps []wire.Step, g wire.Gathered, modes ...string) error {
+	for _, c := range g.Config {
+		data, ok := configData(g, c)
+		if !ok {
+			continue
+		}
+		root, err := document(data)
+		if err != nil {
+			continue
+		}
+		mode := pathModeIn(root, modes)
+		if mode == nil {
+			continue
+		}
+		// Set where the tool reads it, so no second key is added under another spelling.
+		mode.Value = pathMode
+		text, err := indented(root)
+		if err != nil {
+			return err
+		}
+		for _, s := range steps {
+			if i := slices.Index(s.Run.Argv, "{scratch}/"+c.Path); i >= 0 {
+				s.Run.Argv[i] = "{scratch}/" + fixtureConfig
+				s.Run.Place = append(s.Run.Place, wire.File{Path: fixtureConfig, Data: wire.Bytes{Data: text}})
+			}
+		}
+	}
+	return nil
+}
+
 // planRun plans a run over named files: a step a folder, sixteen a round, each the declarative plan of that folder's
-// files. A file that is not .go plans nothing, and the findings say the tool did not run.
+// files. A file that is not .go plans nothing, and the findings say the tool did not run. A config with the built file's
+// path mode is run as a copy of it that counts from the working folder.
 func (p *plug) planRun(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err := judgeRunConfigs(req.Gathered); err != nil {
 		return wire.PlanResponse{}, err
@@ -139,6 +213,9 @@ func (p *plug) planRun(req wire.PlanRequest) (wire.PlanResponse, error) {
 		// No config: the declarative plan has no step, for this folder and every other.
 		if len(r.Steps) == 0 {
 			return none, nil
+		}
+		if err := countFromHere(r.Steps, req.Gathered, builtPathMode); err != nil {
+			return wire.PlanResponse{}, err
 		}
 		out.Steps = append(out.Steps, r.Steps...)
 	}
@@ -221,6 +298,15 @@ func errorText(stderr string) string {
 			lines = append(lines, l)
 		}
 	}
-	text := []rune(strings.Join(lines, "; "))
-	return string(text[:min(len(text), mostWhy)])
+	text := strings.Join(lines, "; ")
+	if runes := []rune(text); len(runes) > mostWhy {
+		return wholeWords(string(runes[:mostWhy+1]))
+	}
+	return text
+}
+
+// wholeWords is a cut text without its last word, which the cut may have broken: the engine hides a login by its shape,
+// and no longer knows half of one. A text with no white space is dropped.
+func wholeWords(cut string) string {
+	return strings.TrimRight(cut[:max(strings.LastIndexFunc(cut, unicode.IsSpace), 0)], " ;\n\t")
 }

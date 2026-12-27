@@ -35,8 +35,8 @@ var extraChecks = append(slices.Clone(pluginsChecks), "go-tests", "go-tests-alon
 // pinned Go and gragas, numbered from 1 with no gap, and its plants.
 var pluginsTaskLines = withShards(map[string]string{
 	"plugins-plants":        "env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins-plants.sh",
-	"plugins-pnpm":          "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C plugins/eslint test -count=1 ./_pnpm",
-	"plugins-oasdiff-rules": "sh gate/ci-prepare.sh oasdiff && env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C plugins/oasdiff test -count=1 ./_rules",
+	"plugins-pnpm":          `sh gate/go-work.sh test . "{{.GO}}" plugins/eslint:./_pnpm`,
+	"plugins-oasdiff-rules": `sh gate/ci-prepare.sh oasdiff && sh gate/go-work.sh test . "{{.GO}}" plugins/oasdiff:./_rules`,
 	"plugins-configs":       "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -v ./_configs",
 })
 

@@ -1,0 +1,47 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "compare",
+  "body": {
+    "tool_version": "2.15.0",
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "lll",
+            "target": "source",
+            "severity": "error",
+            "options": {
+              "line-length": 120
+            },
+            "trial": false,
+            "rules": [
+              "go.style.5"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "built": [
+      {
+        "path": ".golangci.yml",
+        "data": {
+          "text": "{\"linters\":{\"enable\":[\"lll\"],\"settings\":{\"lll\":{\"line-length\":120}}}}"
+        }
+      }
+    ],
+    "own": [
+      {
+        "path": ".golangci.yml",
+        "data": {
+          "text": "linters:\n  enable: [lll, godox]\n  settings:\n    lll:\n      line-length: 100\n"
+        }
+      }
+    ],
+    "results": []
+  }
+}

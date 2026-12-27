@@ -7,29 +7,6 @@ use (
 	./gate/taskfile
 	./gate/wasm
 	./gate/workflows
-	./plugins/actionlint
-	./plugins/agnix
-	./plugins/ast-grep
 	./plugins/claude-code
-	./plugins/conftest
-	./plugins/cspell
-	./plugins/dependency-cruiser
-	./plugins/eslint
-	./plugins/gitleaks
-	./plugins/go
 	./plugins/golangci-lint
-	./plugins/html-validate
-	./plugins/knip
-	./plugins/lychee
-	./plugins/markdownlint-cli2
-	./plugins/oasdiff
-	./plugins/osv-scanner
-	./plugins/prettier
-	./plugins/spectral
-	./plugins/squawk
-	./plugins/stylelint
-	./plugins/syncpack
-	./plugins/tsc
-	./plugins/vale
-	./plugins/zizmor
 )

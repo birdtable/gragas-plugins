@@ -1,5 +1,5 @@
 // Command golangci-lint is the plugin for golangci-lint v2, built for wasip1 as plugin.wasm: one request on stdin,
-// one answer on stdout.
+// one answer on stdout, of plugin contract 4.
 package main
 
 import (

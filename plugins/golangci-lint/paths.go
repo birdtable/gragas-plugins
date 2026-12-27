@@ -16,6 +16,11 @@ const (
 	pathMode    = "wd"
 )
 
+// golangci-lint refuses a file that holds severity.rules and no severity.default, so the preset always has one. It is
+// error, the level a report prints a finding at where the file has no severity block; a linter that sets a level of its
+// own, as revive does, is held to error too.
+const defaultSeverity = "error"
+
 // movesPaths is whether the config under n holds pathModeKey with another value than pathMode, under any spelling the
 // tool takes for the key: it ignores a key's case and splits it on a dot. at is n's folded path, "" for the root.
 func movesPaths(n *yaml.Node, at string) bool {
@@ -37,7 +42,7 @@ func movesPaths(n *yaml.Node, at string) bool {
 	return false
 }
 
-// withFixedKeys is the preset's file with severity.default (severity.go), pathModeKey and the report caps written into it: a run of the placed file shows
+// withFixedKeys is the preset's file with severity.default, pathModeKey and the report caps written into it: a run of the placed file shows
 // every finding, where the tool's defaults keep 50 of a linter, 3 alike and one a line. The adapter's fixed lines hold a
 // key at the top of the file alone, and these are below severity, run and issues.
 func withFixedKeys(preset string) (string, error) {
