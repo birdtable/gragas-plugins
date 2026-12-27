@@ -79,11 +79,11 @@ jobs:
       # tsc, to run with the other four while tsc's plugin has no head.
       LEAVE_OUT: ""
       PLUGIN_SHAS: >-
-        golangci-lint=474ce67136db4bce6f75d88d8479704750340dad
-        tsc=474ce67136db4bce6f75d88d8479704750340dad
-        eslint=474ce67136db4bce6f75d88d8479704750340dad
-        ast-grep=474ce67136db4bce6f75d88d8479704750340dad
-        markdownlint-cli2=474ce67136db4bce6f75d88d8479704750340dad
+        golangci-lint=57f98766393b6a9c266747af3a07be52e8bb66fb
+        tsc=57f98766393b6a9c266747af3a07be52e8bb66fb
+        eslint=57f98766393b6a9c266747af3a07be52e8bb66fb
+        ast-grep=57f98766393b6a9c266747af3a07be52e8bb66fb
+        markdownlint-cli2=57f98766393b6a9c266747af3a07be52e8bb66fb
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
