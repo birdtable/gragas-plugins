@@ -6,8 +6,9 @@ Since 5.0.0. It is the only version the folder holds.
 
 **Changed**
 
-- A config read of a project with no ESLint config at its root says so, and says to add `eslint.config.mjs` there with
-  the lines `gragas init` prints. The rules stay not checked until the file is there.
+- A config read of a project with no ESLint config at the root of its repository says so, and, where `.gragas` is at
+  that root, says to add `eslint.config.mjs` there with the lines `gragas init` prints. The rules stay not checked until
+  the file is there.
 
 ## 5.0.0
 
