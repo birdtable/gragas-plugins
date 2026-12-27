@@ -60,7 +60,7 @@ func presetOfCase(t *testing.T, bundle, name string) string {
 func TestPresetRunsUnderPnpmIsolated(t *testing.T) {
 	// The preset is the text of case 19 of the 5.0.1 bundle: `gragas plugin test` holds that file to the plugin's own
 	// answer to the case's request (C10), so it is what the plugin writes.
-	answer, err := os.ReadFile(filepath.Join("..", "5.0.1","testdata", "cases", "19-preset", "response.json"))
+	answer, err := os.ReadFile(filepath.Join("..", "5.0.1", "testdata", "cases", "19-preset", "response.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

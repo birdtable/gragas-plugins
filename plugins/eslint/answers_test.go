@@ -12,7 +12,7 @@ import (
 func TestEslintAnswers(t *testing.T) {
 	m := manifest(t)
 	if m["contract"] != float64(4) || m["kind"] != "tool" || m["version"] != "5.0.1" {
-		t.Errorf("plugin.json is not eslint 5.0.1 of contract 4: %v %v %v",m["contract"], m["kind"], m["version"])
+		t.Errorf("plugin.json is not eslint 5.0.1 of contract 4: %v %v %v", m["contract"], m["kind"], m["version"])
 	}
 	if m["extends"] != true || m["delivery"] != "extend" {
 		t.Errorf("eslint extends the installed build: extends %v, delivery %v", m["extends"], m["delivery"])
