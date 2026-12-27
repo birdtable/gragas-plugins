@@ -6,7 +6,7 @@ import (
 )
 
 // plain is a tsconfig's text as strict JSON where comments and trailing commas are all that kept it from being so: a
-// comment becomes a space (a line comment leaves its newline), and a comma with only those before a closing bracket,
+// comment becomes a space and keeps the newlines it held, so each line keeps its number, and a comma with only those before a closing bracket,
 // after a value, is dropped. Nothing else is read leniently; a comment that is never closed is left as it stands.
 func plain(text []byte) []byte {
 	text = bytes.TrimPrefix(text, []byte("\ufeff"))
@@ -43,6 +43,9 @@ func plain(text []byte) []byte {
 				return append(out, text[i:]...)
 			}
 			out = append(out, ' ')
+			for range bytes.Count(text[i:i+n+4], []byte("\n")) {
+				out = append(out, '\n')
+			}
 			i += n + 3
 		case c == ',':
 			comma = len(out)

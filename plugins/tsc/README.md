@@ -53,7 +53,7 @@ tracked and a file or link named `base`, with no ending, stands beside it untrac
 ## What works today
 
 - `gragas check` reads the `tsconfig.json` at the repository's root, and in a package below it, through this plugin and
-  compares its effective options with the rules that bind tsc.
+  compares the options it sets with the rules that bind tsc.
 - `build` writes one `tsconfig.json` for each package's folder, which that package's own `tsconfig.json` extends.
 - `gragas prove` runs the rules' example pairs with a file written from their entries. If it says that it leaves the tool out, name the
   level with `--level`.
@@ -78,9 +78,10 @@ Below the repository's root the line climbs to `.gragas/` (`../../.gragas/...`).
 paths from the root: a base above the config's folder is read by its name, and the built file is the one gragas's lock
 names, so such a `tsconfig.json` is read for its rules.
 
-`compare` judges a package by the `tsconfig.json` in its folder, where the folder holds a second config too, and names
-each other config there as unread. A changed value goes to the entries that hold its rule; `not_done` names a rule that
-shares the option, and a change no entry holds.
+`compare` reads the text of each of the project's configs and no print of `tsc`: each `compilerOptions` member a config
+sets is held to the entries of the package whose folder it lies in, at its line. An option a config does not set gives
+nothing there; what is in effect, over every `extends`, is judged when gragas reads the config for its entries. A changed value goes to the entries that
+hold its rule; `not_done` names a rule that shares the option, and a change no entry holds.
 
 ## Setting TypeScript up for gragas
 

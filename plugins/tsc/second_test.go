@@ -9,32 +9,6 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// TestASecondConfigOfAFolderIsNamed: a folder's package is judged by one config, and each other one is named unread.
-func TestASecondConfigOfAFolderIsNamed(t *testing.T) {
-	zero := 0
-	for name, c := range map[string]struct {
-		own    []string
-		unread string
-	}{
-		"tsconfig.json first":  {[]string{"a/tsconfig.json", "a/tsconfig.build.json"}, "a/tsconfig.build.json"},
-		"tsconfig.json second": {[]string{"a/tsconfig.build.json", "a/tsconfig.json"}, "a/tsconfig.build.json"},
-		"two others":           {[]string{"a/tsconfig.base.json", "a/tsconfig.build.json"}, "a/tsconfig.base.json"},
-	} {
-		req := wire.CompareRequest{Packages: []wire.BuildPackage{{Folder: "a"}}}
-		for _, path := range c.own {
-			req.Own = append(req.Own, wire.File{Path: path})
-			req.Results = append(req.Results, wire.Result{Kind: wire.KindRun, Exit: &zero, Stdout: &wire.Bytes{Data: []byte(`{"compilerOptions":{}}`)}})
-		}
-		got, err := Tsc{}.Compare(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(got.Unread) != 1 || got.Unread[0].File != c.unread {
-			t.Errorf("%s: unread = %+v, want %s", name, got.Unread, c.unread)
-		}
-	}
-}
-
 // TestAChangedValueReachesTheEntriesOfItsRule: a change is for one rule. An entry that does not hold it keeps its
 // value, a rule that shares the option is named, and so is a change no entry holds.
 func TestAChangedValueReachesTheEntriesOfItsRule(t *testing.T) {

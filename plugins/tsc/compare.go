@@ -1,17 +1,22 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"maps"
 	"path"
 	"reflect"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// compare holds the options tsc prints for each package's folder (--showConfig) against the rule book's entries for
-// it. What is compared is what is in effect, so no line of a file is named: a line is 0.
+// compare holds the compilerOptions each of the project's own files sets to the entries of the package it lies in. It
+// reads the text alone and takes no result of a run. An option a file does not set is no line, nothing missing and
+// nothing unread: what is in effect, over every extends, is judged by the config read.
 
 // stricterWhen is, of an option with a direction, the value that checks more. It is adapter.yaml's order.
 var stricterWhen = map[string]bool{
@@ -28,148 +33,178 @@ var strictFamily = []string{
 	"strictPropertyInitialization", "noImplicitThis", "useUnknownInCatchVariables", "alwaysStrict",
 }
 
-// offByItself are the options that check nothing while no config sets them.
-var offByItself = []string{
-	"noUnusedLocals", "noUnusedParameters", "noImplicitReturns", "noFallthroughCasesInSwitch",
-	"noUncheckedIndexedAccess", "exactOptionalPropertyTypes", "noImplicitOverride",
+// option is one member of a file's compilerOptions, with the lines it starts and ends on.
+type option struct {
+	key       string
+	value     any
+	line, end int
 }
 
-// inEffect is the compiler options of a print, or false where it is not one.
-func inEffect(print wire.Result) (map[string]any, bool) {
-	if print.Exit == nil || *print.Exit != 0 || print.Stdout == nil || (print.Cut != nil && *print.Cut) {
-		return nil, false
+// options reads a config as tsc does, with its comments and trailing commas, and gives the compilerOptions it sets in
+// the order they stand. A key written twice is not read: which of the two is meant cannot be told.
+func options(data []byte) ([]option, error) {
+	text := plain(data)
+	top, twice, err := members(text)
+	if err != nil {
+		return nil, fmt.Errorf("it is no config that can be read: %w", err)
 	}
-	var out struct {
-		CompilerOptions map[string]any `json:"compilerOptions"`
+	if raw, ok := top["compilerOptions"]; ok && twice == "" && string(raw) != "null" {
+		if _, twice, err = members(raw); err != nil {
+			return nil, errors.New("its compilerOptions is no object")
+		}
 	}
-	if json.Unmarshal(print.Stdout.Raw(), &out) != nil || out.CompilerOptions == nil {
-		return nil, false
+	if twice != "" {
+		return nil, fmt.Errorf("it holds the key %q twice", twice)
 	}
-	return out.CompilerOptions, true
-}
 
-// Compare reads the runs' prints: the i-th is of the i-th of the project's own files, in the order they were
-// planned, and a package takes the print of the file in its folder.
-func (t Tsc) Compare(r wire.CompareRequest) (wire.CompareResponse, error) {
-	var runs []wire.Result
-	for _, result := range r.Results {
-		if result.Kind == wire.KindRun {
-			runs = append(runs, result)
-		}
-	}
-	printed, files := map[string]wire.Result{}, map[string]string{}
-	for i, f := range r.Own {
-		dir := path.Dir(f.Path)
-		if dir == "." {
-			dir = ""
-		}
-		// of two configs in one folder the package is judged by its tsconfig.json
-		if path.Base(files[dir]) == builtName {
+	dec := json.NewDecoder(bytes.NewReader(text))
+	lineHere := func() int { return 1 + bytes.Count(text[:dec.InputOffset()], []byte("\n")) }
+	var out []option
+	// members read the whole text above, so no token or value here fails.
+	_, _ = dec.Token()
+	for dec.More() {
+		if key, _ := dec.Token(); key != "compilerOptions" {
+			var skipped json.RawMessage
+			_ = dec.Decode(&skipped)
 			continue
 		}
-		files[dir] = f.Path
-		if len(runs) == len(r.Own) {
-			printed[dir] = runs[i]
+		if t, _ := dec.Token(); t != json.Delim('{') {
+			continue
 		}
-	}
-	out := compare(r.Packages, files, printed)
-	for _, f := range r.Own {
-		dir := path.Dir(f.Path)
-		if dir == "." {
-			dir = ""
+		for dec.More() {
+			key, _ := dec.Token()
+			o := option{line: lineHere()}
+			o.key, _ = key.(string)
+			_ = dec.Decode(&o.value)
+			o.end = lineHere()
+			// tsc takes a null for an option that is not set.
+			if o.value != nil {
+				out = append(out, o)
+			}
 		}
-		if taken := files[dir]; taken != f.Path {
-			out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: "a folder is judged by one config, and here it is " + taken})
-		}
+		_, _ = dec.Token()
 	}
 	return out, nil
 }
 
-// compare holds the print of each package's folder against its entries.
-func compare(packages []wire.BuildPackage, files map[string]string, printed map[string]wire.Result) wire.CompareResponse {
+// Compare judges each own file by the deepest package whose folder it lies in. A file of no package, and a package
+// with no file, give nothing.
+func (t Tsc) Compare(r wire.CompareRequest) (wire.CompareResponse, error) {
 	out := wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}}
-	for _, pkg := range packages {
-		file := files[pkg.Folder]
-		folders := []string{pkg.Folder}
-		unread := func(why string) {
-			if pkg.Folder != "" {
-				why = pkg.Folder + ": " + why
+	for _, f := range r.Own {
+		var pkg *wire.BuildPackage
+		for i, p := range r.Packages {
+			if under(path.Dir(f.Path), p.Folder) && (pkg == nil || len(p.Folder) > len(pkg.Folder)) {
+				pkg = &r.Packages[i]
 			}
-			out.Unread = append(out.Unread, wire.Unread{File: file, Why: why})
 		}
-		have, ok := inEffect(printed[pkg.Folder])
-		if !ok {
-			unread("tsc printed no config")
+		if pkg == nil {
 			continue
 		}
-		asked := map[string]bool{}
-		for _, ours := range pkg.Entries {
-			asked[ours.Key] = true
-			var want any
-			if ours.Off {
-				continue
-			}
-			if json.Unmarshal(ours.Value, &want) != nil {
-				unread("the rule book's value of " + ours.Key + " cannot be read")
-				continue
-			}
-			got, set := have[ours.Key]
-			// strict sets its family where the config names none of it.
-			if !set && slices.Contains(strictFamily, ours.Key) && have["strict"] == true {
-				got, set = true, true
-			}
-			if !set {
-				if want == true && slices.Contains(offByItself, ours.Key) {
-					for _, rule := range ours.Rules {
-						out.Missing = append(out.Missing, wire.MissingRule{Rule: rule, Folders: folders})
-					}
-				} else {
-					unread(ours.Key + " is not set, and what tsc takes for it is not printed")
+		set, err := options(f.Data.Raw())
+		if err != nil {
+			out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: err.Error()})
+			continue
+		}
+		hold(&out, f.Path, *pkg, set)
+	}
+	return out, nil
+}
+
+// hold adds to out what one file's options are against its package's entries.
+func hold(out *wire.CompareResponse, file string, pkg wire.BuildPackage, set []option) {
+	have := map[string]option{}
+	for _, o := range set {
+		have[o.key] = o
+	}
+	line := func(at option, verdict wire.Verdict) wire.CompareLine {
+		return wire.CompareLine{File: file, Line: at.line, EndLine: at.end, Folders: []string{pkg.Folder}, Verdict: verdict}
+	}
+	unread := func(why string) {
+		out.Unread = append(out.Unread, wire.Unread{File: file, Why: why})
+	}
+	asked := map[string]bool{}
+	for _, ours := range pkg.Entries {
+		asked[ours.Key] = true
+		if ours.Off {
+			continue
+		}
+		got, ok := have[ours.Key]
+		// A member of strict set false takes its checks from strict, whether the file sets strict or not.
+		var off []option
+		if ours.Key == "strict" {
+			for _, o := range set {
+				if slices.Contains(strictFamily, o.key) && o.value == false {
+					off = append(off, o)
 				}
-				continue
-			}
-			line := wire.CompareLine{File: file, Folders: folders, Verdict: wire.VerdictCovered, Ours: said(want), Theirs: said(got)}
-			if !reflect.DeepEqual(want, got) {
-				strict, known := stricterWhen[ours.Key]
-				theirs, isBool := got.(bool)
-				if !known || !isBool {
-					unread("the value of " + ours.Key + " cannot be compared")
-					continue
-				}
-				looser := theirs != strict
-				line.Looser = &looser
-				line.Verdict = wire.VerdictStricter
-				if looser {
-					line.Verdict = wire.VerdictWeaker
-				}
-			}
-			// strict holds while each of its family does: a member set off by itself takes its checks away.
-			if ours.Key == "strict" && want == true && got == true {
-				theirs := map[string]any{}
-				for _, member := range strictFamily {
-					if have[member] == false {
-						theirs[member] = false
-					}
-				}
-				if len(theirs) > 0 {
-					theirs["strict"] = true
-					looser := true
-					line.Theirs, line.Looser, line.Verdict = said(theirs), &looser, wire.VerdictWeaker
-				}
-			}
-			for _, rule := range ours.Rules {
-				line.Rule = rule
-				out.Lines = append(out.Lines, line)
 			}
 		}
-		// An option is a check only where it has a direction: module and target are not one.
-		for _, key := range slices.Sorted(maps.Keys(have)) {
-			if strict, known := stricterWhen[key]; known && !asked[key] && have[key] == strict {
-				out.Lines = append(out.Lines, wire.CompareLine{File: file, Folders: folders, Verdict: wire.VerdictExtra, Theirs: said(have[key])})
+		if !ok && len(off) == 0 {
+			continue
+		}
+		var want any
+		if json.Unmarshal(ours.Value, &want) != nil {
+			unread("the rule book's value of " + ours.Key + " cannot be read")
+			continue
+		}
+		var l wire.CompareLine
+		switch {
+		case want == true && len(off) > 0:
+			theirs, at := map[string]any{}, off[0]
+			for _, o := range off {
+				theirs[o.key] = false
 			}
+			if ok {
+				theirs["strict"] = got.value
+				if got.value != true {
+					at = got
+				}
+			}
+			looser := true
+			l = line(at, wire.VerdictWeaker)
+			l.Looser, l.Theirs = &looser, said(theirs)
+		case !ok:
+			continue
+		case same(want, got.value):
+			l = line(got, wire.VerdictCovered)
+			l.Theirs = said(got.value)
+		default:
+			strict, known := stricterWhen[ours.Key]
+			theirs, isBool := got.value.(bool)
+			if !known || !isBool {
+				unread("the value of " + ours.Key + " cannot be compared")
+				continue
+			}
+			looser := theirs != strict
+			l = line(got, wire.VerdictStricter)
+			if looser {
+				l.Verdict = wire.VerdictWeaker
+			}
+			l.Looser, l.Theirs = &looser, said(theirs)
+		}
+		l.Ours = said(want)
+		for _, rule := range ours.Rules {
+			l.Rule = rule
+			out.Lines = append(out.Lines, l)
 		}
 	}
-	return out
+	// An option is a check only where it has a direction: module and target are not one.
+	for _, key := range slices.Sorted(maps.Keys(have)) {
+		if strict, known := stricterWhen[key]; known && !asked[key] && have[key].value == strict {
+			l := line(have[key], wire.VerdictExtra)
+			l.Theirs = said(strict)
+			out.Lines = append(out.Lines, l)
+		}
+	}
+}
+
+// same says whether two values are one to tsc, which takes the name of a choice in any case.
+func same(want, got any) bool {
+	w, isText := want.(string)
+	if g, ok := got.(string); ok && isText {
+		return strings.EqualFold(w, g)
+	}
+	return reflect.DeepEqual(want, got)
 }
 
 // said is v as a value of an answer: what was read from JSON always marshals.

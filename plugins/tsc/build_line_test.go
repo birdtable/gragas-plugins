@@ -41,23 +41,6 @@ func TestTheLineBuildAsksForIsTaken(t *testing.T) {
 	}
 }
 
-// TestAProjectThatTookTheLineIsCompared: compare judges what tsc prints, whatever the file extends.
-func TestAProjectThatTookTheLineIsCompared(t *testing.T) {
-	t.Parallel()
-	exit := 0
-	got, err := Tsc{}.Compare(wire.CompareRequest{
-		Own:      []wire.File{{Path: "tsconfig.json", Data: wire.Bytes{Data: []byte(`{"extends":"` + targetFrom("") + `"}`)}}},
-		Packages: []wire.BuildPackage{{Entries: []wire.BuildEntry{{PresetEntry: wire.PresetEntry{Key: "strict", Value: wire.Value("true"), Rules: []string{"a"}}}}}},
-		Results:  []wire.Result{{Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte(`{"compilerOptions":{"strict":true}}`)}}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got.Unread) > 0 || len(got.Lines) != 1 || got.Lines[0].Verdict != wire.VerdictCovered {
-		t.Errorf("compare = %+v, want one covered line", got)
-	}
-}
-
 // TestAProjectThatTookTheLineHasItsEntries: the read follows the line to the built file, and the entries are those
 // tsc prints.
 func TestAProjectThatTookTheLineHasItsEntries(t *testing.T) {

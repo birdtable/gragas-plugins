@@ -1,15 +1,13 @@
 package main
 
 import (
-	"encoding/json"
 	"slices"
-	"strconv"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// TestProjectDecisions is compare and leaving out, of a package below the repository's root.
+// TestProjectDecisions is leaving out, of a package below the repository's root.
 func TestProjectDecisions(t *testing.T) {
 	entry := func(key, value string, rules ...string) wire.BuildEntry {
 		return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "source", Severity: wire.SeverityError, Value: wire.Value(value), Rules: rules}}
@@ -21,32 +19,6 @@ func TestProjectDecisions(t *testing.T) {
 		entry("noImplicitReturns", "true", "returns"),
 		entry("target", `"es2022"`, "target"),
 	}}}
-	exit := 0
-	printed := wire.Result{Kind: wire.KindRun, Exit: &exit, Files: []wire.File{}, Stdout: &wire.Bytes{Data: []byte(
-		`{"compilerOptions":{"strict":true,"skipLibCheck":true,"target":"es5","noImplicitOverride":true}}`)}}
-	got := compare(packages, nil, map[string]wire.Result{"apps/web": printed})
-	var said []string
-	for _, l := range got.Lines {
-		said = append(said, l.Rule+" "+string(l.Verdict)+" "+strconv.FormatBool(l.Looser != nil && *l.Looser))
-	}
-	// strict sets noImplicitAny; strict itself is a check the rule book did not ask for, and so is noImplicitOverride.
-	want := []string{"any covered false", "libs weaker true", " extra false", " extra false"}
-	if !slices.Equal(said, want) {
-		b, _ := json.Marshal(got)
-		t.Errorf("compare = %q, want %q: %s", said, want, b)
-	}
-	var missing []string
-	for _, m := range got.Missing {
-		missing = append(missing, m.Rule)
-	}
-	if !slices.Equal(missing, []string{"unused", "dead", "returns"}) {
-		t.Errorf("missing = %q", missing)
-	}
-	// target has another value and no direction: unread, never covered.
-	if len(got.Unread) != 1 {
-		t.Errorf("unread = %+v, want target alone", got.Unread)
-	}
-
 	kept, offs, missed := leaveOut(packages, []wire.RuleLeftOut{
 		{Rule: "any"}, {Rule: "unused"}, {Rule: "libs", Folders: []string{"apps/web/src/gen"}}, {Rule: "target", Folders: []string{"apps"}},
 	})
@@ -67,27 +39,6 @@ func TestProjectDecisions(t *testing.T) {
 	}
 	if !slices.Equal(not, []string{"libs leave-out-folder", "unused leave-out-folder", "target leave-out"}) {
 		t.Errorf("not_done = %q", not)
-	}
-
-	// An untouched project has no line but covered, nothing missing and nothing unread.
-	as := printed
-	as.Stdout = &wire.Bytes{Data: []byte(`{"compilerOptions":{"noImplicitAny":true,"skipLibCheck":false,"noUnusedLocals":true,"noImplicitReturns":true,"target":"es2022","module":"nodenext"}}`)}
-	got = compare(packages, nil, map[string]wire.Result{"apps/web": as})
-	said = nil
-	for _, l := range got.Lines {
-		said = append(said, l.Rule+" "+string(l.Verdict))
-	}
-	if !slices.Equal(said, []string{"any covered", "libs covered", "unused covered", "dead covered", "returns covered", "target covered"}) || len(got.Missing) != 0 || len(got.Unread) != 0 {
-		t.Errorf("an untouched project: %q %+v", said, got)
-	}
-
-	// A member of strict set off by itself takes checks away, and a value that cannot be read is unread.
-	loose := printed
-	loose.Stdout = &wire.Bytes{Data: []byte(`{"compilerOptions":{"strict":true,"strictNullChecks":false}}`)}
-	got = compare([]wire.BuildPackage{{Folder: "apps/web", Entries: []wire.BuildEntry{entry("strict", "true", "strict"), entry("noImplicitAny", "", "any")}}},
-		nil, map[string]wire.Result{"apps/web": loose})
-	if len(got.Lines) != 1 || got.Lines[0].Verdict != wire.VerdictWeaker || len(got.Unread) != 1 {
-		t.Errorf("strict with a member off: %+v", got)
 	}
 
 	// Two entries of one option, one left out: it stays. So does a member that strict holds for another rule.
