@@ -337,10 +337,11 @@ b_point() {
     committed "$folder" "the lines check asked for"
     said "$folder" check
   fi
-  # Before the notes' point on waivers none of them counts, so the finding one covered has to come up.
-  grep -qF 'src/long.ts' "$work/said.out" || fail "before the waivers are written anew, the covered finding is not there"
-  # The same files set up anew end the same way, but for a word on the old waivers' file.
+  # Before the notes' point on waivers none of them counts, so the finding one covered has to come up. The same files
+  # set up anew end the same way, but for a word on the old waivers' file.
   failing "$folder" moved
+  grep -qE ' code[.]size[.]1 src/long[.]ts(:|$)' "$work/moved.failing" ||
+    { cat "$work/moved.failing"; fail "before the waivers are written anew, the covered finding is not there"; }
   if [ -f "$work/new.failing" ]; then
     echo "---------------- failing after the road (>) and not in the project set up anew (<), or the other way round"
     diff "$work/new.failing" <(grep -v -F waivers.json "$work/moved.failing") || fail "the road ends otherwise than a new project on 4.0.0"
@@ -358,14 +359,18 @@ b_point() {
   rm "$folder/.gragas/waivers.json"
   committed "$folder" "the waivers written anew"
   said "$folder" check
-  if grep -F 'src/long.ts' "$work/said.out" | grep -qv 'waive'; then fail "the waiver does not count after it is written anew"; fi
-  # A plan of one more waiver, nothing applied: gragas refuses a file that is not in its own form.
-  gg "$folder" waive code.size.1 --path src --reason "a plan alone" --waiver-kind planned-fix \
-    --waiver-owner orchard --expiry "$(date -u -d '+60 days' +%F)" >"$work/plan.out" 2>&1 ||
-    { cat "$work/plan.out"; fail "gragas does not take waivers.jsonl as the notes' command writes it"; }
+  # Read from the JSON: the finding's own words speak of a waiver, so a line of text would hide it.
+  failing "$folder" waived
+  grep -qE '^word ' "$work/waived.failing" || fail "check after the waivers' move gave no word"
+  if grep -F 'src/long.ts' "$work/waived.failing"; then fail "the waiver does not count after it is written anew"; fi
   [[ $ended = 0 || $ended = 1 ]] || fail "check ended $ended, so it did not judge"
   not_checked "$folder" "$served" || fail "check after the move did not judge every tool; its rows are above"
   own_kept "$folder"
+  # A plan of one more waiver, nothing applied: gragas refuses a file that is not in its own form.
+  said "$folder" waive code.size.1 --path src --reason "a plan alone" --waiver-kind planned-fix \
+    --waiver-owner orchard --expiry "$(date -u -d '+60 days' +%F)"
+  [[ $ended = 6 && $(said_whole) == *"This was a dry run and nothing was changed."* ]] ||
+    fail "one more waiver's plan ended $ended: gragas does not take waivers.jsonl as the notes' command writes it"
 }
 
 # unchanged <folder>: nothing git tracks or would track differs from the commit.
