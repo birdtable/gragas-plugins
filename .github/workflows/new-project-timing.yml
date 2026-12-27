@@ -13,6 +13,7 @@ env:
   RULEBOOK_SHA: bede179cee2993fbc424875579968d97112b4c7a
 jobs:
   timing:
+    if: false
     # Three runners, each with the same work: how much one runner differs from another is part of the answer.
     strategy:
       fail-fast: false
@@ -73,17 +74,16 @@ jobs:
         run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" "${{ matrix.package }}"
 
   five:
-    if: false
     env:
-      GRAGAS_SHA: 49c99d4398241cf4c1d3efd7d2ee14164a64d54a
+      GRAGAS_SHA: b999452506e1cc376bd3a7c15faa5bf0bbbcf660
       # tsc, to run with the other four while tsc's plugin has no head.
       LEAVE_OUT: ""
       PLUGIN_SHAS: >-
-        golangci-lint=fc88cfb2d3bc27b2b87809d275fb41807800c5c7
-        tsc=4d0d57a9f70bda0fec41fb727a71705275675b4f
-        eslint=b30c98fbf32a2d950005a23304e5dc0f70af49dd
-        ast-grep=61c24bcc37b1a22c5914b3d68b9c3afae9dfb0bf
-        markdownlint-cli2=181cef486d19456f005facfd91be5b02db7be5a4
+        golangci-lint=45e84602fea72e88c0c96f7de3b52b58d8ab5f5f
+        tsc=45e84602fea72e88c0c96f7de3b52b58d8ab5f5f
+        eslint=45e84602fea72e88c0c96f7de3b52b58d8ab5f5f
+        ast-grep=45e84602fea72e88c0c96f7de3b52b58d8ab5f5f
+        markdownlint-cli2=45e84602fea72e88c0c96f7de3b52b58d8ab5f5f
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
