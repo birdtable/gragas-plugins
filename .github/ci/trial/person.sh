@@ -24,26 +24,32 @@
 set -euo pipefail
 GRAGAS_SHA=${1:-} RULEBOOK_SHA=${2:-} package=${3:-}
 case $package in
-with | without | five | react | beside | toolsgo | owneslint | folder-ts | folder-go) ;;
+with | without | five | react | beside | toolsgo | owneslint | folder-ts | folder-go | pub-ts | pub-go | pub-both) ;;
 *) echo "::error::the third argument names no project of this script: $package"; exit 2 ;;
 esac
 [ -n "$GRAGAS_SHA" ] || { echo "::error::this job's GRAGAS_SHA is empty: no gragas commit is named for it yet"; exit 1; }
 # shellcheck source=lib.sh
 . .github/ci/trial/lib.sh
 left_out=""
-take_plugins
-gragas_and_book
-same_modules
-tools
-case " ${moved[*]} " in
-*" markdownlint-cli2 "*) ;;
-*) echo "::error::markdownlint-cli2 is not on plugin contract 4 in this tree"; exit 1 ;;
-esac
+if [[ $package == pub-* ]]; then
+  # shellcheck source=published-lib.sh
+  . .github/ci/trial/published-lib.sh
+  what_a_user_has
+else
+  take_plugins
+  gragas_and_book
+  same_modules
+  tools
+  case " ${moved[*]} " in
+  *" markdownlint-cli2 "*) ;;
+  *) echo "::error::markdownlint-cli2 is not on plugin contract 4 in this tree"; exit 1 ;;
+  esac
+fi
 
 served=(golangci-lint eslint tsc ast-grep markdownlint-cli2)
 case $package in
-react | folder-ts) served=(eslint tsc ast-grep markdownlint-cli2) ;;
-folder-go) served=(golangci-lint ast-grep markdownlint-cli2) ;;
+react | folder-ts | pub-ts) served=(eslint tsc ast-grep markdownlint-cli2) ;;
+folder-go | pub-go) served=(golangci-lint ast-grep markdownlint-cli2) ;;
 esac
 folder=$work/person
 home=$work/home-person
@@ -65,7 +71,7 @@ go_module() {
 }
 printf 'node_modules/\n' >"$folder/.gitignore"
 printf '# Trial\n\nA new project.\n' >"$folder/README.md"
-if [ "$package" != folder-go ]; then
+if [ "$package" != folder-go ] && [ "$package" != pub-go ]; then
   mkdir -p "$folder/src"
   echo '{"name":"trial","private":true,"type":"module"}' >"$folder/package.json"
   echo 'export const answer = 42;' >"$folder/src/answer.ts"
@@ -100,14 +106,20 @@ taskfile() {
 kinds=cli
 go_at=.
 case $package in
-react | folder-ts) go_at=none ;;
+react | folder-ts | pub-ts) go_at=none ;;
 beside) go_at=packages/server ;;
 toolsgo) go_at=tools ;;
 esac
 case $package in
-with | without | five | owneslint | folder-go) go_module "$folder" trial ;;
+with | without | five | owneslint | folder-go | pub-go | pub-both) go_module "$folder" trial ;;
 esac
-machine "$home" "$folder"
+if [[ $package == pub-* ]]; then
+  # The network block alone, until init's lines are followed: no tool is named yet.
+  mkdir -p "$home/.config/gragas"
+  (umask 022 && printf 'version: 1\nsandbox: netblock\n' >"$home/.config/gragas/settings.yaml")
+else
+  machine "$home" "$folder"
+fi
 
 if [ "$package" = with ]; then
   if ! in_env "$folder" "$home" npm install --save-dev --no-audit --no-fund "git+file://$from#v$version_made"; then
@@ -367,8 +379,18 @@ done
 echo "---------------- the project's files"
 git -C "$folder" ls-files
 
+if [[ $package == pub-* ]]; then
+  echo "---------------- the plugins the lock holds"
+  cat "$folder/.gragas/lock.json"
+  echo
+  echo "---------------- the first check, after init's lines alone: no tool is named in the settings"
+  gg "$folder" check || echo "check ended $?"
+  outside_tools
+  machine "$home" "$folder"
+fi
+
 # For each tool: the files its lines name are there.
-[ "$package" = folder-go ] || [ -f "$folder/.gragas/presets/eslint/eslint.config.mjs" ] ||
+[ "$package" = folder-go ] || [ "$package" = pub-go ] || [ -f "$folder/.gragas/presets/eslint/eslint.config.mjs" ] ||
   fail ".gragas/presets/eslint/eslint.config.mjs is not there after init --apply"
 for name in "${served[@]}"; do
   read -r -a argv <<<"${named[$name]} $(refs "${run[$name]}" | tr '\n' ' ')"
@@ -423,6 +445,7 @@ own_run() {
 planted() {
   local name=$1 file=$2 content=$3 finding=$4 code=0 line out
   shift 4
+  [[ " ${served[*]} " == *" $name "* ]] || return 0
   line=${run[$name]:-}
   local argv
   if [ -n "$line" ]; then
@@ -459,5 +482,17 @@ planted ast-grep src/planted.ts '// TODO later\nexport const planted = 1;\n' 'co
 warns=1 planted markdownlint-cli2 planted.md '# Planted\n\n```\ntext\n```\n' 'MD040' \
   node_modules/.bin/markdownlint-cli2 planted.md
 
+if [[ $package == pub-* ]]; then
+  echo "---------------- check --json, by name"
+  jq -c '{word, findings: [.findings[] | {kind, rule, entity, fails}], not_checked: [.not_checked[].msg]}' \
+    "$work/base.json" || echo "not read"
+fi
+if [ "$package" = pub-both ]; then
+  echo "---------------- check with Ubuntu's own user namespace setting, as a user's machine has it"
+  sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+  rm -f "$folder/.gragas/holds.json"
+  gg "$folder" check || echo "check ended $?"
+fi
+
 [ "$red" = 0 ] || { echo "::error::red: the errors above name each thing that failed"; exit 1; }
-echo "a new project, $package the rulebook's package: all five tools served"
+echo "a new project, $package: its ${#served[@]} tools served"

@@ -20,6 +20,16 @@ GRAGAS_SHA=${1:-} RULEBOOK_SHA=${2:-} today=${3:-}
 . .github/ci/trial/lib.sh
 left_out=
 
+if [ "${PUBLISHED:-}" = 1 ]; then
+  # What is published alone: both released gragas, and the rulebook from GitHub.
+  # shellcheck source=published-lib.sh
+  . .github/ci/trial/published-lib.sh
+  what_a_user_has
+  outside_tools
+  new=$gragas next=$from published=$from
+  release_of "$today" "$work/today"
+  old=$work/today/gragas
+else
 take_plugins
 RULEBOOK_VERSION=4.0.0
 gragas_and_book
@@ -51,6 +61,7 @@ fi
 
 published=$work/published.git
 git clone -q --bare https://github.com/birdtable/rulebook "$published"
+fi
 
 served='["golangci-lint","eslint","tsc","ast-grep","markdownlint-cli2"]'
 red=0
@@ -417,13 +428,13 @@ release=2.0.0
 point "set up on $release with gragas $today" setup_old "$release"
 
 # 4.0.0 is there from here on, beside what was published.
-git -C "$next" push -q "$published" refs/tags/v4.0.0
+[ "${PUBLISHED:-}" = 1 ] || git -C "$next" push -q "$published" refs/tags/v4.0.0
 
 if [ -f "$work/old-$release/.gragas/waivers.json" ]; then
-  point "a, from $release" a_point "$release"
+  [ "${PUBLISHED:-}" = 1 ] || point "a, from $release" a_point "$release"
   point "the same files set up anew on 4.0.0" n_point "$release"
   point "b, from $release" b_point "$release"
-  point "c, from $release" c_point "$release"
+  [ "${PUBLISHED:-}" = 1 ] || point "c, from $release" c_point "$release"
 else
   fail "no project on $release to run a, b and c on"
 fi
