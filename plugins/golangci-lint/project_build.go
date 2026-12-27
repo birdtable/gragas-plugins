@@ -542,18 +542,16 @@ func severityRows(key string, warnings, errors []string) []map[string]any {
 // installedPackages matches what is below a node_modules folder at any depth. A package from npm may carry Go files.
 const installedPackages = `(^|/)node_modules/`
 
-// leaveOutInstalled adds installedPackages to the excluded paths of the linters, and of the formatters where one is on. It runs
-// after the project's lines are merged, since a list of the project's replaces the file's.
+// leaveOutInstalled adds installedPackages to the excluded paths of the linters and of the formatters. It runs after
+// the project's lines are merged, since a list of the project's replaces the file's.
 func leaveOutInstalled(text []byte) ([]byte, error) {
 	root, err := document(text)
 	if err != nil {
 		return nil, err
 	}
-	blocks := []string{"linters"}
-	if on := valueAt(root, []string{"formatters", "enable"}); on != nil && len(on.Content) > 0 {
-		blocks = append(blocks, "formatters")
-	}
-	for _, block := range blocks {
+	// The formatters' row is written where none is on too: gragas counts exclusions by their text, and the release's
+	// file, built with no project.yml, has to hold as many as the project's.
+	for _, block := range []string{"linters", "formatters"} {
 		// The project may have written the list under a dotted key, and a second spelling of one key is refused.
 		paths := valueAt(root, []string{block, "exclusions", "paths"})
 		if paths == nil {

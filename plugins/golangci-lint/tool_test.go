@@ -204,6 +204,12 @@ func lint(t *testing.T, tool, laid, config, source string) (string, int) {
 			t.Fatal(err)
 		}
 	}
+	return runIn(t, tool, dir, laid)
+}
+
+// runIn is golangci-lint run in dir, which holds the module and the config at the name given.
+func runIn(t *testing.T, tool, dir, laid string) (string, int) {
+	t.Helper()
 	cmd := exec.CommandContext(t.Context(), tool, "run", "-c", laid, "--show-stats=false")
 	cmd.Dir = dir
 	cmd.Env = []string{"GOLANGCI_LINT_CACHE=" + t.TempDir(), "GOWORK=off"}
