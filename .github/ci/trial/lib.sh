@@ -243,6 +243,28 @@ gg() {
   in_env "$folder" "$work/home-$(basename "$folder")" env GRAGAS_BASE_REF=base COLUMNS=10000 "$gragas" "$@" </dev/null
 }
 
+# init_only <folder> <init's words>...: what git holds of the project, then init without --parts and init naming
+# every base part and go and ts, plan alone, each with its whole output and exit. Nothing is approved or placed by
+# it. Red where init, given no --parts, proposes none.
+init_only() {
+  local folder=$1 plan all code=0
+  shift
+  echo "this job looks at init's words alone: nothing after init's plan is run, and a green one says no more"
+  echo "---------------- git ls-files"
+  git -C "$folder" ls-files
+  echo "---------------- init, without --parts"
+  plan=$(gg "$folder" init "$@" 2>&1) || code=$?
+  printf '%s\n' "$plan"
+  echo "init, without --parts or --apply, ended $code"
+  all=$(cd "$work/book/rulebook/base" && printf '%s,' *)go,ts
+  echo "---------------- init, --parts $all"
+  code=0
+  gg "$folder" init "$@" --parts "$all" 2>&1 || code=$?
+  echo "init, with --parts and without --apply, ended $code"
+  grep -qE 'the parts proposed: [a-z0-9, -]+; --parts decides' <<<"$(tr -s '[:space:]' ' ' <<<"$plan")" ||
+    { echo "::error::init, given no --parts, proposed none"; return 1; }
+}
+
 # set_up <folder> <init's words>...: the user's way into a release whose plugins this machine has not approved.
 # init writes nothing until they are, so its plan is read first: the approval it names is run, then run again with
 # the digest it ends on and --apply, and only then init --apply, which places the files itself. The source and the
@@ -251,13 +273,16 @@ gg() {
 set_up() {
   local folder=$1 plan joined release shown digest code=0
   shift
+  # INIT_ONLY: a job that looks at what init says, and does nothing after it.
+  if [ -n "${INIT_ONLY:-}" ]; then
+    init_only "$folder" "$@"
+    exit
+  fi
   # Without --apply nothing is written, and the plan ends not ready: what it prints is what is read.
   local planned=0
   plan=$(gg "$folder" init "$@" 2>&1) || planned=$?
   printf '%s\n' "$plan"
   echo "init, without --parts or --apply, ended $planned"
-  # INIT_ONLY: a job that compares what init says, and does nothing after it.
-  [ -z "${INIT_ONLY:-}" ] || exit 0
   joined=$(tr -s '[:space:]' ' ' <<<"$plan")
   # No words here name the parts: they are the ones init proposes and prints, taken as printed, as a person would.
   local parts base
