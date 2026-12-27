@@ -33,8 +33,8 @@ func repoRoot(t *testing.T) string {
 	}
 }
 
-// pinnedAstGrep is the real ast-grep tools.yaml pins, placed in .tools/bin by `hatch tools fetch ast-grep`. It is no skip
-// when it is missing: a test that skips proves nothing, so the run is red and names the fetch.
+// pinnedAstGrep is the real ast-grep tools.yaml pins, placed in .tools/bin by `hatch tools fetch ast-grep`. Without it a
+// test skips, but on CI, where a skip would be a quiet green, it fails.
 func pinnedAstGrep(t *testing.T) string {
 	t.Helper()
 	name := "ast-grep"
@@ -43,16 +43,16 @@ func pinnedAstGrep(t *testing.T) string {
 	}
 	path := filepath.Join(repoRoot(t), ".tools", "bin", name)
 	if _, err := os.Stat(path); err != nil {
-		t.Fatalf("the pinned ast-grep is not at %s (place it with: task go-tests, or hatch tools fetch -C . --platform %s/%s ast-grep): %v", path, runtime.GOOS, runtime.GOARCH, err)
+		if os.Getenv("CI") == "true" {
+			t.Fatalf("CI has no %s (place it with: task go-tests, or hatch tools fetch -C . --platform %s/%s ast-grep): %v", path, runtime.GOOS, runtime.GOARCH, err)
+		}
+		t.Skipf("did not run: no %s (place it with: task go-tests, or hatch tools fetch -C . --platform %s/%s ast-grep)", path, runtime.GOOS, runtime.GOARCH)
 	}
 	return path
 }
 
-// presetRulesYAML is the preset as the plugin writes it: one YAML document to a rule, and a project's rule file of one
-// rule of its own.
-const presetRulesYAML = "# gragas:preset\nid: no-console-log\nlanguage: JavaScript\nseverity: warning\nmessage: console.log is left in\nrule:\n  pattern: console.log($A)\n---\nid: no-eval\nlanguage: JavaScript\nseverity: warning\nmessage: eval is called\nrule:\n  pattern: eval($A)\n"
-
-const projectRulesJSON = `{"rules":[{"id":"no-debugger","language":"JavaScript","severity":"hint","message":"debugger is left in","rule":{"pattern":"debugger"}}]}`
+// projectRulesJSON is a rule file of the project's own, with one rule.
+const projectRulesJSON = `{"id":"no-debugger","language":"JavaScript","severity":"hint","message":"debugger is left in","rule":{"pattern":"debugger"}}` + "\n"
 
 const multidocSource = "console.log(1);\neval(\"2\");\ndebugger;\n"
 
@@ -87,19 +87,25 @@ func scan(t *testing.T, dir string, args ...string) map[string]match {
 	return got
 }
 
-// TestRenderedRulesAreReadByThePinnedTool runs ast-grep 0.51.0 on the file the merge renders, a preset of YAML
-// documents merged with a project's JSON rules: the file is one JSON object to a document, opened by ---. The tool reads
-// it through --rule and through the ruleDirs of an sgconfig.yml of JSON, every rule fires, the preset's
-// and the project's alike. The tool's own report is the proof, not a recording.
+// TestRenderedRulesAreReadByThePinnedTool runs ast-grep 0.51.0 on the file build writes, beside a rule of the
+// project's own in a folder of its own. The tool reads the built file through --rule and both folders through the
+// ruleDirs of an sgconfig.yml of JSON, and every rule fires. The tool's own report is the proof, not a recording.
 func TestRenderedRulesAreReadByThePinnedTool(t *testing.T) {
-	merged, err := merger{}.Merge(wire.MergeRequest{
-		Preset:  []wire.File{{Path: "rules.yml", Data: wire.Bytes{Data: []byte(presetRulesYAML)}}},
-		Project: []wire.File{{Path: "rules.yml", Data: wire.Bytes{Data: []byte(projectRulesJSON)}}},
-	})
+	p, err := New()
 	if err != nil {
 		t.Fatal(err)
 	}
-	rendered := merged.Files[0].Text
+	entry := func(key, pattern, message string) wire.BuildEntry {
+		return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "source", Severity: wire.SeverityWarning, Rules: []string{key},
+			Value: wire.Value(`{"pattern":"` + pattern + `"}`), Options: wire.Value(`{"language":"JavaScript","message":"` + message + `"}`)}}
+	}
+	built, err := p.Build(wire.BuildRequest{ToolVersion: "0.51.0", Mark: "gragas:preset", Packages: []wire.BuildPackage{{Entries: []wire.BuildEntry{
+		entry("no-console-log", "console.log($A)", "console.log is left in"), entry("no-eval", "eval($A)", "eval is called"),
+	}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rendered := built.Files[0].Text
 	if strings.Contains(rendered, "\nrule:\n") || !strings.Contains(rendered, "\n---\n{") {
 		t.Fatalf("the rendered file is not one JSON object to a document:\n%s", rendered)
 	}
@@ -115,10 +121,13 @@ func TestRenderedRulesAreReadByThePinnedTool(t *testing.T) {
 	}
 	write("rules.yml", rendered)
 	write("rules/rules.yml", rendered)
+	write("own/rules.yml", projectRulesJSON)
 	write("src/a.js", multidocSource)
-	write("sgconfig.yml", `{"ruleDirs":["rules"]}`+"\n")
+	write("sgconfig.yml", `{"ruleDirs":["rules","own"]}`+"\n")
+	if got := scan(t, dir, "--rule", "rules.yml", "src"); len(got) != 2 {
+		t.Fatalf("--rule: reported %v, want the two built rules once each", got)
+	}
 	for name, got := range map[string]map[string]match{
-		"--rule":   scan(t, dir, "--rule", "rules.yml", "src"),
 		"ruleDirs": scan(t, dir, "src"),
 	} {
 		if len(got) != 3 {

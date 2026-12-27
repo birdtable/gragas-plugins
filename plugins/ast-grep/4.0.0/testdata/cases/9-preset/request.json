@@ -1,1 +1,0 @@
-{"body":{"entries":[{"key":"no-eval","options":"x","rules":["js.eval.1"],"severity":"error","target":"source","trial":false,"value":{"pattern":"eval($A)"}}],"inputs":[],"mark":"gragas:preset","tool_version":"0.51.0"},"contract":3,"features":[],"op":"preset"}

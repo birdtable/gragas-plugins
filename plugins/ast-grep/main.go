@@ -1,12 +1,14 @@
 // Command ast-grep is the plugin for ast-grep, built for wasip1 as plugin.wasm: one request on stdin, one answer on
 // stdout. It is the declarative plugin of adapter.yaml: the config read is one file of YAML documents, rules.yml, a rule
-// to a document, and the run is `ast-grep scan --rule rules.yml`, with a project config of its own (merge.go).
+// to a document, and the run is `ast-grep scan --rule rules.yml`, with a project config of its own (merge.go). Its build
+// and compare are its own (build.go, compare.go).
 package main
 
 import (
 	_ "embed"
 	"fmt"
 	"os"
+	"runtime/debug"
 
 	"github.com/birdtable/gragas-plugin-sdk/declarative"
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -42,7 +44,14 @@ func New() (plugin.Plugin, error) {
 	return g, nil
 }
 
+// memoryLimit is the heap at which the collector runs, half of the 256 MiB a call may hold.
+const memoryLimit = 128 << 20
+
 func main() {
+	// A module is one call and then gone, and gragas interprets it, so what the collector does is time taken from the
+	// call. It stays off until the memory held comes near the limit.
+	debug.SetGCPercent(-1)
+	debug.SetMemoryLimit(memoryLimit)
 	p, err := New()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "ast-grep plugin:", err)

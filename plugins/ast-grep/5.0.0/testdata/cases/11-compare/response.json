@@ -1,0 +1,1 @@
+{"ok":{"lines":[{"file":"rules/own.yml","line":3,"end_line":3,"rule":"js.eval.1","folders":[""],"verdict":"weaker","ours":"error","theirs":"warning","looser":true}],"missing":[],"unread":[]}}

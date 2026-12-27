@@ -72,6 +72,9 @@ func TestOneReadRefusesAsTwoDid(t *testing.T) {
 		"a bad before customLanguages": "- a\n---\ncustomLanguages: {}\n",
 		"a language that is no string": "id: a\nlanguage: [js]\n",
 		"a value JSON cannot hold":     "id: a\nn: .nan\n",
+		"JSON rules":                   "# gragas:preset\n{\"id\":\"a\",\"language\":\"js\"}\n---\n{\"id\":\"b\",\"n\":1}\n",
+		"JSON customLanguages":         "{\"id\":\"a\"}\n---\n{\"CustomLanguages\":{}}\n",
+		"a JSON key twice":             "{\"id\":\"a\",\"id\":\"b\"}\n",
 	} {
 		cases[name] = text
 	}

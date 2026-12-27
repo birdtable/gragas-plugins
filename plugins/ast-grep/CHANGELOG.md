@@ -1,5 +1,19 @@
 # Changelog of the ast-grep plugin
 
+## 5.0.0
+
+Since 4.0.0. A major version: the manifest is of plugin contract 4. It is the only version the folder holds.
+
+**Changed**
+
+- `preset` and `merge` are gone, as operations and from the manifest. `build` writes `rules.yml` for every package,
+  and `compare` reads the project's own rule files line by line. ast-grep's config takes in the built rules, so those
+  files stay the project's own.
+- `project.json` is read no more: a project's own rules are files below a folder its `sgconfig.yml` names.
+- The plugin answers contract 4 alone.
+- One `rules.yml` for every package: where one rule of an id cannot carry each entry, it runs wider or stricter and
+  `not_done` names the rule and the folder.
+
 ## 4.0.0
 
 Since 3.1.3. A major version: the manifest is `plugin.json` of the next contract. It is the only version the folder
