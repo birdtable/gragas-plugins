@@ -1,0 +1,46 @@
+{
+  "ok": {
+    "lines": [
+      {
+        "file": ".markdownlint-cli2.yaml",
+        "line": 3,
+        "end_line": 3,
+        "rule": "docs.c",
+        "folders": [
+          ""
+        ],
+        "verdict": "weaker",
+        "ours": "error",
+        "theirs": "off",
+        "looser": true
+      },
+      {
+        "file": "base.markdownlint.yaml",
+        "line": 2,
+        "end_line": 3,
+        "rule": "docs.d",
+        "folders": [
+          ""
+        ],
+        "verdict": "weaker",
+        "ours": "error",
+        "theirs": "warning",
+        "looser": true
+      }
+    ],
+    "missing": [
+      {
+        "rule": "docs.d",
+        "folders": [
+          ""
+        ]
+      }
+    ],
+    "unread": [
+      {
+        "file": "base.markdownlint.yaml",
+        "why": "default turns on rules no key names, which are not listed"
+      }
+    ]
+  }
+}

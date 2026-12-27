@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 	"slices"
@@ -12,7 +13,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// Markdownlint provides plan, entries, findings and preset. It has no rank: a rule's options are not ordered.
+// Markdownlint provides plan, entries, findings, build and compare. It has no rank: a rule's options are not ordered.
 type Markdownlint struct{ plugin.Unsupported }
 
 const (
@@ -22,7 +23,7 @@ const (
 	runName = "run.gragas.markdownlint-cli2.jsonc"
 	// report is the file markdownlint-cli2-formatter-json writes in the folder the tool runs in.
 	reportName = "markdownlint-cli2-results.json"
-	// presetName is the file the preset op writes, the one the manifest places and its setting names.
+	// presetName is the file build writes, the one the manifest places and its setting names.
 	presetName = "shared.markdownlint.jsonc"
 	// noFile is a glob that matches nothing, for the round that only loads the config.
 	noFile = "gragas-none-*.md"
@@ -38,12 +39,13 @@ func runConfig(file string) string {
 	return string(b) + "\n"
 }
 
-// Plan is one round, for the config and for a run alike:
+// Plan is one round:
 //
 //	config: markdownlint-cli2 over no file, so a config the tool will not load is told apart
 //	run:    markdownlint-cli2 over each fixture, named literally, collecting its JSON report
 //
-// --no-globs keeps a config's own globs from adding files to the run.
+// --no-globs keeps a config's own globs from adding files to the run. Where the config extends the built file and it
+// was not given, the config's plan reads it first; gragas hands a run no read, so a run of such a config is refused.
 func (Markdownlint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.Target != "source" {
 		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin serves the source target, not %s", req.Target)
@@ -60,7 +62,10 @@ func (Markdownlint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		Place: []wire.File{{Path: runName, Data: wire.Bytes{Data: []byte(runConfig(s.file))}}}}
 	if req.For == wire.ForConfig {
 		run.Argv = append(run.Argv, noFile)
-		return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
+		return s.planned(run), nil
+	}
+	if s.unlisted != nil {
+		return wire.PlanResponse{}, s.unlisted
 	}
 	if len(req.Fixtures) == 0 {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a file to check")
@@ -82,6 +87,32 @@ func (Markdownlint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
 }
 
+// planned is the plan of the config's run, with the built file read before it where the config extends that file and it
+// was not given: the read hands entries its text, and gragas puts it beside the config for the run.
+func (s settings) planned(run *wire.Run) wire.PlanResponse {
+	steps := []wire.Step{{Run: run}}
+	if s.unlisted != nil {
+		steps = append([]wire.Step{{Read: &wire.Read{Glob: builtPath}}}, steps...)
+	}
+	return wire.PlanResponse{Final: true, Steps: steps}
+}
+
+// withBuilt is the settings of a config that extends the built file, with the text a read found of it under the
+// project's own.
+func withBuilt(config []wire.Config, have []wire.Result) (settings, error) {
+	for _, r := range have {
+		if r.Kind != wire.KindRead || len(r.Files) == 0 {
+			continue
+		}
+		s, err := readConfig(append(slices.Clone(config), wire.Config{Path: builtPath, Data: &r.Files[0].Data}))
+		if err != nil {
+			return s, plugin.Unreadablef("/config/0/data", "the config extends %s, which is not read: %s", builtPath, why(err))
+		}
+		return s, nil
+	}
+	return settings{}, plugin.Unreadablef("/config/0/data", "the config extends %s, which is not among the tracked files of its folder: add it to git", builtPath)
+}
+
 // Entries are markdownlint's rules, each keyed by its MD number, as the config leaves them: all on unless "default"
 // or a key turns one off. A rule's options are the rest of its object. The config round's run must have loaded the
 // config, or the entries are unreadable.
@@ -90,7 +121,15 @@ func (Markdownlint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, erro
 		return wire.EntriesResponse{}, plugin.Unsupportedf("this plugin serves the source target, not %s", req.Target)
 	}
 	s, err := readConfig(req.Config)
+	if err == nil && s.unlisted != nil {
+		s, err = withBuilt(req.Config, req.Have)
+	}
 	if err != nil {
+		// entries has no refusal: a config the plugin does not take is one it cannot read
+		var refused *wire.Error
+		if errors.As(err, &refused) && refused.Code == wire.CodeRefused {
+			err = plugin.Unreadablef(refused.Path, "%s", refused.Message)
+		}
 		return wire.EntriesResponse{}, err
 	}
 	run := lastRun(req.Have)
@@ -248,27 +287,28 @@ func given(v wire.Value) bool {
 // markGenerated is the mark when the request names none.
 const markGenerated = "Generated by gragas from the rulebook. Regenerate it, never change it by hand."
 
-// Preset writes the shared rules file: the mark in its first line, then "default": false and each entry, so it turns on
-// what an entry names and no other rule. A project's own config names it by extends and holds its own changes alone.
-func (Markdownlint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
+// rulesFile is the text of the shared rules file: the mark in its first line, then "default": false and each entry, so
+// it turns on what an entry names and no other rule. A project's own config names it by extends and holds its own
+// changes alone.
+func rulesFile(mark string, entries []wire.PresetEntry) (string, error) {
 	ids, _ := ruleTable()
 	rules := map[string]any{"default": false}
-	for i, e := range req.Entries {
+	for i, e := range entries {
 		at := fmt.Sprintf("/entries/%d", i)
 		if !slices.Contains(ids, e.Key) {
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "%s is no rule of markdownlint 0.42.0: a key is an MD number", e.Key)
+			return "", plugin.Refusedf(at+"/key", "%s is no rule of markdownlint 0.42.0: a key is an MD number", e.Key)
 		}
 		if given(e.Value) {
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/value", "a markdownlint rule has no value beside its options, and the plugin writes none of %s", e.Key)
+			return "", plugin.Refusedf(at+"/value", "a markdownlint rule has no value beside its options, and the plugin writes none of %s", e.Key)
 		}
 		options := map[string]any{}
 		if given(e.Options) {
 			if err := json.Unmarshal(e.Options, &options); err != nil {
-				return wire.PresetResponse{}, plugin.Refusedf(at+"/options", "the options of %s are not a mapping", e.Key)
+				return "", plugin.Refusedf(at+"/options", "the options of %s are not a mapping", e.Key)
 			}
 			for _, k := range []string{"enabled", "severity"} {
 				if _, set := options[k]; set {
-					return wire.PresetResponse{}, plugin.Refusedf(at+"/options", "%s of %s is the entry's to set, not an option's", k, e.Key)
+					return "", plugin.Refusedf(at+"/options", "%s of %s is the entry's to set, not an option's", k, e.Key)
 				}
 			}
 		}
@@ -285,24 +325,23 @@ func (Markdownlint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) 
 		case e.Severity == wire.SeverityWarning:
 			rules[e.Key] = "warning"
 		case e.Severity != wire.SeverityError:
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/severity", "markdownlint has error and warning, and %s asks %q", e.Key, e.Severity)
+			return "", plugin.Refusedf(at+"/severity", "markdownlint has error and warning, and %s asks %q", e.Key, e.Severity)
 		case len(options) > 0:
 			rules[e.Key] = options
 		default:
 			rules[e.Key] = true
 		}
 	}
-	mark := req.Mark
 	if mark == "" {
 		mark = markGenerated
 	}
 	// The mark is a line comment, which a line break would end.
 	if strings.ContainsFunc(mark, func(r rune) bool { return r < 0x20 || r == 0x7f || r == 0x2028 || r == 0x2029 }) {
-		return wire.PresetResponse{}, plugin.Refusedf("/mark", "the mark is written as a comment on one line, and holds a control character")
+		return "", plugin.Refusedf("/mark", "the mark is written as a comment on one line, and holds a control character")
 	}
 	b, err := json.MarshalIndent(rules, "", "  ")
 	if err != nil {
-		return wire.PresetResponse{}, plugin.Bugf("the preset does not marshal: %v", err)
+		return "", plugin.Bugf("the preset does not marshal: %v", err)
 	}
-	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: "// " + mark + "\n" + string(b) + "\n"}}}, nil
+	return "// " + mark + "\n" + string(b) + "\n", nil
 }

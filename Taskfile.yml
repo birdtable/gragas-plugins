@@ -518,9 +518,11 @@ tasks:
   # seconds the Go tests do not, so go-tests does not run it (its folder, plugins/eslint/_pnpm, has a leading underscore, which
   # `./...` leaves out) and this names it.
   plugins-pnpm:
-    desc: The eslint plugin's preset run by ESLint in a pnpm project with the isolated linker (plugins/eslint/_pnpm), which go-tests leaves out
+    desc: The eslint plugin's preset run by ESLint in a pnpm project with the isolated linker (plugins/eslint/_pnpm), and the line build gives run by the pinned markdownlint-cli2 (plugins/markdownlint-cli2/_npm); go-tests leaves both out
     cmds:
       - cmd: sh gate/go-work.sh test . "{{.GO}}" plugins/eslint:./_pnpm
+        timeout: 10m
+      - cmd: env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C plugins/markdownlint-cli2 test -count=1 ./_npm
         timeout: 10m
 
   # The rule list the oasdiff plugin holds, against the list the pinned oasdiff prints: a member of its own, since the

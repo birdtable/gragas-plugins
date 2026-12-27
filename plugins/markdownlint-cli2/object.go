@@ -115,6 +115,8 @@ func plainJSON(text string) string {
 			}
 			i += end + 3
 			out.WriteByte(' ')
+			// the lines a comment spans stay, so that a key keeps its line
+			out.WriteString(strings.Repeat("\n", strings.Count(text[i-end-3:i+1], "\n")))
 			continue
 		case c == ',':
 			comma = out.Len()
