@@ -17,6 +17,38 @@ export GIT_COMMITTER_NAME=trial GIT_COMMITTER_EMAIL=trial@example.invalid
 # gragas_and_book: a tool named here is not asked for, installed or named in the settings.
 left_out=markdownlint-cli2
 
+# take_plugins: PLUGIN_SHAS, "name=sha" pairs, takes those plugins from those commits of this repository.
+take_plugins() {
+  local pair name sha
+  for pair in ${PLUGIN_SHAS:-}; do
+    name=${pair%%=*} sha=${pair#*=}
+    [[ $name =~ ^[a-z0-9-]+$ && $sha =~ ^[0-9a-f]{40}$ ]] || { echo "::error::PLUGIN_SHAS: $pair is no name=full sha"; return 1; }
+    git fetch -q --depth 1 https://github.com/birdtable/gragas-plugins "$sha"
+    rm -rf "plugins/$name"
+    git checkout -q "$sha" -- "plugins/$name"
+    echo "the plugin of $name is taken from $sha"
+  done
+}
+
+# same_modules, after gragas_and_book: each module built is the one committed where its plugin was taken from.
+same_modules() {
+  local name pair sha built version got committed_sum differs=0
+  for name in "${moved[@]}"; do
+    sha=$(git rev-parse HEAD)
+    for pair in ${PLUGIN_SHAS:-}; do
+      [ "${pair%%=*}" != "$name" ] || sha=${pair#*=}
+    done
+    built=("$work/bundles/$name"/*/plugin.wasm)
+    version=$(basename "$(dirname "${built[0]}")")
+    got=$(sha256sum <"${built[0]}" | cut -d' ' -f1)
+    committed_sum=$(git show "$sha:plugins/$name/$version/plugin.wasm" | sha256sum | cut -d' ' -f1)
+    echo "$name $version from $sha: built plugin.wasm sha256 $got"
+    [ "$got" = "$committed_sum" ] ||
+      { echo "::error::$name: the plugin.wasm committed at $sha is $committed_sum, not the one built"; differs=1; }
+  done
+  return "$differs"
+}
+
 # fetched <folder> <repository> <sha>: a plain clone at that commit.
 fetched() {
   git clone -q "$2" "$1"
@@ -304,6 +336,7 @@ project() {
   printf 'node_modules/\n' >"$folder/.gitignore"
   echo '{"name":"trial","private":true,"type":"module"}' >"$folder/package.json"
   echo 'export const answer = 42;' >"$folder/src/answer.ts"
+  printf '# Trial\n\nA new project.\n' >"$folder/README.md"
   # A Go module beside the TypeScript, where the script asks for one.
   if [ -n "${with_go:-}" ]; then
     printf 'module example.test/trial\n\ngo %s\n' "${go_pin#go}" >"$folder/go.mod"
@@ -327,7 +360,8 @@ project() {
   {
     printf 'on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n'
     printf '      - run: %s\n' "$approval" 'gragas check'
-    for name in ${with_go:+golangci-lint} eslint tsc; do
+    for name in ${with_go:+golangci-lint} eslint tsc markdownlint-cli2; do
+      [[ " $left_out " != *" $name "* ]] || continue
       line=$(jq -r '.wiring.run_line // ""' "$work/bundles/$name"/*/plugin.json)
       [ -z "$line" ] || printf '      - run: %s\n' "$line"
     done

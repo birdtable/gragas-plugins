@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
+# All five served tools, their plugins as PLUGIN_SHAS names them.
 # One small project with a Go module and TypeScript on Windows, where gragas has no network block. golangci-lint and
-# ast-grep are read without one, so they are checked. ESLint's and tsc's configs are read only behind it, so both are
-# in not_checked, saying so, and nothing tells their rules as held. No folder is left or said to be unreleased. The
+# ast-grep are read without one, so they are checked. ESLint's, tsc's and markdownlint-cli2's configs are read only
+# behind it, so the three are in not_checked, saying so: this proves nothing of them, and nothing tells their rules as held. No folder is left or said to be unreleased. The
 # time is printed and not judged. Run from Git Bash.
 #
 # usage, from the repository's root: bash .github/ci/trial/windows.sh <full gragas sha> <full rulebook sha>
@@ -30,14 +31,20 @@ in_env() {
 }
 appdata=$(cygpath -u "${LOCALAPPDATA:?}")
 
+left_out=""
+take_plugins
 gragas_and_book
+same_modules
 from=$(cygpath -w "$from")
 pinned_packages
 
 # The programs, outside every project, each script named as itself and not by its shim.
 tool_folder=$appdata/trial-tools
 npm install --silent --ignore-scripts --no-audit --no-fund --legacy-peer-deps --prefix "$(cygpath -w "$tool_folder")" \
-  "eslint@${eslint_version:?}" "typescript@${tsc_version:?}" "@ast-grep/cli@${astgrep_version:?}"
+  "eslint@${eslint_version:?}" "typescript@${tsc_version:?}" "@ast-grep/cli@${astgrep_version:?}" \
+  "markdownlint-cli2@${markdownlint_version:?}"
+markdownlint=$tool_folder/node_modules/markdownlint-cli2
+markdownlint=$markdownlint/$(jq -er '.bin | if type == "string" then . else .["markdownlint-cli2"] end' "$markdownlint/package.json")
 binary=$(find "$tool_folder/node_modules/@ast-grep" -path '*cli-win32-x64-msvc/ast-grep.exe' -type f)
 cp "$binary" "$tool_folder/ast-grep.exe"
 # golangci-lint, by the plugin's own install line.
@@ -48,17 +55,18 @@ env GOBIN="$(cygpath -w "$tool_folder")" GOTOOLCHAIN="$go_pin" CGO_ENABLED=0 go 
 # machine <home> <project>: the settings of a Windows user. gragas has no network block on Windows, so sandbox is none.
 machine() {
   mkdir -p "$appdata/gragas"
-  printf 'version: 1\nsandbox: none\ntool-paths:\n  %s:\n    golangci-lint@%s: %s\n    eslint@%s: %s\n    tsc@%s: %s\n    ast-grep@%s: %s\n' \
+  printf 'version: 1\nsandbox: none\ntool-paths:\n  %s:\n    golangci-lint@%s: %s\n    eslint@%s: %s\n    tsc@%s: %s\n    ast-grep@%s: %s\n    markdownlint-cli2@%s: %s\n' \
     "$(cygpath -w "$2")" \
     "$lint_version" "$(cygpath -w "$tool_folder/golangci-lint.exe")" \
     "$eslint_version" "$(cygpath -w "$tool_folder/node_modules/eslint/bin/eslint.js")" \
     "$tsc_version" "$(cygpath -w "$tool_folder/node_modules/typescript/bin/tsc")" \
     "$astgrep_version" "$(cygpath -w "$tool_folder/ast-grep.exe")" \
+    "$markdownlint_version" "$(cygpath -w "$markdownlint")" \
     >"$appdata/gragas/settings.yaml"
 }
 
 echo "node $(node --version); sandbox: none, since gragas's settings page gives Windows no network block"
-echo "WHAT THIS LEG CAN'T SHOW: the reads behind the block (ESLint's and tsc's configs), a tsconfig that extends a file among them"
+echo "WHAT THIS LEG CAN'T SHOW: the reads behind the block (ESLint's, tsc's and markdownlint-cli2's configs), a tsconfig that extends a file among them"
 with_go=1
 project "$work/w1"
 cat "$appdata/gragas/settings.yaml"
@@ -75,12 +83,12 @@ echo "check: $ms ms, ended $code (the time is not judged)"
 [ "$code" = 4 ] || failed+=("check ended $code, not 4")
 not_checked "$work/w1" '["golangci-lint","ast-grep"]' ||
   failed+=("golangci-lint or ast-grep was not checked, or what was not checked can't be read")
-for tool in eslint tsc; do
+for tool in eslint tsc markdownlint-cli2; do
   jq -e --arg tool "$tool" 'any(.not_checked[]; .tool == $tool and (.msg | test("network block|sandboxed")))' \
     "$work/check.json" >/dev/null || failed+=("$tool is not in not_checked with the missing block as its reason")
 done
 # holds.json says how far the rules are held, and is written only when every tool could be compared.
-[ ! -e "$work/w1/.gragas/holds.json" ] || failed+=("holds.json tells rules as held, with two tools not checked")
+[ ! -e "$work/w1/.gragas/holds.json" ] || failed+=("holds.json tells rules as held, with three tools not checked")
 ! grep -q 'could not be released' "$work/preset.out" "$work/check.out" "$work/check.err" "$work/check.json" ||
   failed+=("a folder could not be released")
 
@@ -93,5 +101,6 @@ else
   failed+=("gragas's cache is not where it was looked for, so no scratch folder was looked for")
 fi
 
-[ "${#failed[@]}" = 0 ] || { printf '::error::%s\n' "${failed[@]}"; exit 1; }
-echo "windows: all held"
+echo "not proved here: eslint, tsc and markdownlint-cli2, which are not checked on Windows"
+[ "${#failed[@]}" = 0 ] || { printf '::error::%s\n' "${failed[@]}"; echo "windows: red; check took $ms ms"; exit 1; }
+echo "windows: all held; check took $ms ms"

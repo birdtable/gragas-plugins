@@ -13,10 +13,14 @@ env:
   RULEBOOK_SHA: bede179cee2993fbc424875579968d97112b4c7a
 jobs:
   timing:
-    # Off for now: gragas at this commit refuses lines that ESLint, tsc, ast-grep and markdownlint-cli2 ask for.
-    if: false
     env:
-      GRAGAS_SHA: 6bed3ff695debe3556a0e2062a6f97e125b738af
+      GRAGAS_SHA: 49c99d4398241cf4c1d3efd7d2ee14164a64d54a
+      PLUGIN_SHAS: >-
+        golangci-lint=fc88cfb2d3bc27b2b87809d275fb41807800c5c7
+        tsc=4d0d57a9f70bda0fec41fb727a71705275675b4f
+        eslint=59e51f5207fde3efad1852f4b30bfaee496a4ab6
+        ast-grep=61c24bcc37b1a22c5914b3d68b9c3afae9dfb0bf
+        markdownlint-cli2=181cef486d19456f005facfd91be5b02db7be5a4
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -102,10 +106,14 @@ jobs:
         run: bash .github/ci/trial/measure.sh "$GRAGAS_SHA" "$RULEBOOK_SHA"
 
   windows:
-    # Off for now: gragas at this commit refuses lines that ESLint, tsc, ast-grep and markdownlint-cli2 ask for.
-    if: false
     env:
-      GRAGAS_SHA: 6bed3ff695debe3556a0e2062a6f97e125b738af
+      GRAGAS_SHA: 49c99d4398241cf4c1d3efd7d2ee14164a64d54a
+      PLUGIN_SHAS: >-
+        golangci-lint=fc88cfb2d3bc27b2b87809d275fb41807800c5c7
+        tsc=4d0d57a9f70bda0fec41fb727a71705275675b4f
+        eslint=59e51f5207fde3efad1852f4b30bfaee496a4ab6
+        ast-grep=61c24bcc37b1a22c5914b3d68b9c3afae9dfb0bf
+        markdownlint-cli2=181cef486d19456f005facfd91be5b02db7be5a4
     runs-on: windows-latest
     timeout-minutes: 60
     defaults:

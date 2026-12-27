@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# All five served tools, their plugins as PLUGIN_SHAS names them, and a Go module and a README beside the
+# TypeScript, so that each tool has something to read.
 # How long `gragas check` of a new TypeScript project takes, plugins run by the interpreter, under the product's own
 # call limit. Three projects, each with its own home, the first check of each timed. A time counts only beside end
 # code 0, and every run prints what check did not check. A fourth project gives the time by plugin and by call,
@@ -13,8 +15,13 @@ set -euo pipefail
 GRAGAS_SHA=${1:?the full sha of gragas} RULEBOOK_SHA=${2:?the full sha of the rulebook}
 . .github/ci/trial/lib.sh
 mark_ms=60000
+left_out=""
+with_go=1
+served='["golangci-lint","eslint","tsc","ast-grep","markdownlint-cli2"]'
 
+take_plugins
 gragas_and_book
+same_modules
 tools
 
 times=() codes=() unread=0
@@ -28,8 +35,8 @@ for i in 1 2 3; do
   cat "$work/check.out"
   echo "run $i: $ms ms, check ended $code"
   times+=("$ms") codes+=("$code")
-  if ! not_checked "$work/p$i" '["eslint","tsc","ast-grep"]'; then
-    echo "::error::run $i: eslint, tsc or ast-grep was not checked, or what was not checked can't be read"
+  if ! not_checked "$work/p$i" "$served"; then
+    echo "::error::run $i: one of the five tools was not checked, or what was not checked can't be read"
     unread=1
   fi
 done
@@ -55,13 +62,14 @@ for i in 0 1 2; do
   if [ "${codes[i]}" != 0 ]; then bad=1; fi
   if [ "${times[i]}" -gt "$slowest" ]; then slowest=${times[i]}; fi
 done
-if [ "$bad" = 1 ]; then
-  echo "::error::a run did not end 0, so no figure counts"
-  exit 1
-fi
-if [ "$unread" = 1 ]; then
-  echo "::error::a run did not check eslint, tsc and ast-grep, so no figure counts"
-  exit 1
-fi
-echo "slowest: $slowest ms, $([ "$slowest" -le "$mark_ms" ] && echo within || echo OVER) the mark"
+reasons=()
+[ "$bad" = 0 ] || reasons+=("a run did not end 0")
+[ "$unread" = 0 ] || reasons+=("a run did not check all five tools")
+[ "$slowest" -le "$mark_ms" ] || reasons+=("over the mark")
 echo "not in this figure: the tools listed above as not checked"
+last="slowest of three checks: $slowest ms, $([ "$slowest" -le "$mark_ms" ] && echo within || echo OVER) the mark of $mark_ms ms"
+if [ "${#reasons[@]}" != 0 ]; then
+  echo "::error::red: $(printf '%s; ' "${reasons[@]}")$last"
+  exit 1
+fi
+echo "$last"
