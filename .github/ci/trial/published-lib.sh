@@ -22,10 +22,12 @@ what_a_user_has() {
   version_made=4.0.0
   # The versions the release's install lines name.
   eslint_version=10.16.0 tsc_version=6.0.3 astgrep_version=0.51.0 markdownlint_version=0.24.0 lint_version=2.15.0
-  GRAGAS_GIT=$(command -v git)
-  export GRAGAS_GIT
-  # Ubuntu's AppArmor refuses the user namespace the network block needs.
-  sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+  if [ "${package:-}" != pub-bare ]; then
+    GRAGAS_GIT=$(command -v git)
+    export GRAGAS_GIT
+    # Ubuntu's AppArmor refuses the user namespace the network block needs.
+    sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+  fi
   mkdir -p "$work/bin"
   install -m 755 "$(node -p process.execPath)" "$work/bin/node"
   local goroot

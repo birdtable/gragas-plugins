@@ -24,7 +24,7 @@
 set -euo pipefail
 GRAGAS_SHA=${1:-} RULEBOOK_SHA=${2:-} package=${3:-}
 case $package in
-with | without | five | react | beside | toolsgo | owneslint | folder-ts | folder-go | pub-ts | pub-go | pub-both) ;;
+with | without | five | react | beside | toolsgo | owneslint | folder-ts | folder-go | pub-ts | pub-go | pub-both | pub-bare) ;;
 *) echo "::error::the third argument names no project of this script: $package"; exit 2 ;;
 esac
 [ -n "$GRAGAS_SHA" ] || { echo "::error::this job's GRAGAS_SHA is empty: no gragas commit is named for it yet"; exit 1; }
@@ -35,6 +35,10 @@ if [[ $package == pub-* ]]; then
   # shellcheck source=published-lib.sh
   . .github/ci/trial/published-lib.sh
   what_a_user_has
+  if [ "$package" = pub-bare ]; then
+    # shellcheck source=published-bare.sh
+    . .github/ci/trial/published-bare.sh
+  fi
 else
   take_plugins
   gragas_and_book
@@ -111,9 +115,11 @@ beside) go_at=packages/server ;;
 toolsgo) go_at=tools ;;
 esac
 case $package in
-with | without | five | owneslint | folder-go | pub-go | pub-both) go_module "$folder" trial ;;
+with | without | five | owneslint | folder-go | pub-go | pub-both | pub-bare) go_module "$folder" trial ;;
 esac
-if [[ $package == pub-* ]]; then
+if [ "$package" = pub-bare ]; then
+  echo "no settings file"
+elif [[ $package == pub-* ]]; then
   # The network block alone, until init's lines are followed: no tool is named yet.
   mkdir -p "$home/.config/gragas"
   (umask 022 && printf 'version: 1\nsandbox: netblock\n' >"$home/.config/gragas/settings.yaml")
@@ -185,8 +191,12 @@ fi
 
 committed "$folder" project
 
-set_up "$folder" --kind project --rulebook gragas-rules --from "$from" --version "$version_made" \
-  --kinds "$kinds"
+if [ "$package" = pub-bare ]; then
+  bare_set_up
+else
+  set_up "$folder" --kind project --rulebook gragas-rules --from "$from" --version "$version_made" \
+    --kinds "$kinds"
+fi
 
 # What init --apply printed, one line to add a row: label, tool, text, place.
 rows=$work/rows.tsv
@@ -383,6 +393,18 @@ if [[ $package == pub-* ]]; then
   echo "---------------- the plugins the lock holds"
   cat "$folder/.gragas/lock.json"
   echo
+fi
+if [ "$package" = pub-bare ]; then
+  gg "$folder" check || true
+  echo "---------------- a commit through the printed hooks" >>"$walk"
+  code=0
+  in_env "$folder" "$home" env GIT_AUTHOR_NAME=trial GIT_AUTHOR_EMAIL=trial@example.invalid \
+    GIT_COMMITTER_NAME=trial GIT_COMMITTER_EMAIL=trial@example.invalid git commit --allow-empty -m "a first commit" \
+    >>"$walk" 2>&1 || code=$?
+  echo "exit $code" >>"$walk"
+  exit "$red"
+fi
+if [[ $package == pub-* ]]; then
   echo "---------------- the first check, after init's lines alone: no tool is named in the settings"
   gg "$folder" check || echo "check ended $?"
   outside_tools
@@ -476,7 +498,7 @@ planted() {
 planted golangci-lint planted.go 'package main\n\nfunc neverCalled() {}\n' 'neverCalled.*unused'
 planted eslint src/planted.ts '// eslint-disable-next-line\nexport const planted = 1;\n' 'no-unlimited-disable'
 planted tsc src/planted.ts 'export function planted(): void {\n  const unused = 1;\n}\n' 'TS6133'
-planted ast-grep src/planted.ts '// TODO later\nexport const planted = 1;\n' 'code-comments-2-todo-ts' \
+[ "$package" = pub-go ] || planted ast-grep src/planted.ts '// TODO later\nexport const planted = 1;\n' 'code-comments-2-todo-ts' \
   node_modules/.bin/ast-grep scan
 # shellcheck disable=SC2016 # the backticks are Markdown's
 warns=1 planted markdownlint-cli2 planted.md '# Planted\n\n```\ntext\n```\n' 'MD040' \

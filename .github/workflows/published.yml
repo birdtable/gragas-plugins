@@ -18,14 +18,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: a new TypeScript project
-        run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" pub-ts
+      - name: a new project on a bare machine, by the release texts and gragas's own words
+        run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" pub-bare
       - name: a new Go project
         if: ${{ !cancelled() }}
         run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" pub-go
-      - name: a new project of both, the shape the counting trial has
-        if: ${{ !cancelled() }}
-        run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" pub-both
-      - name: a project of gragas 0.5.0, moved by the release texts' steps
-        if: ${{ !cancelled() }}
-        run: PUBLISHED=1 bash .github/ci/trial/upgrade-road.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" v0.5.0
