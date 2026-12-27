@@ -63,8 +63,8 @@ func TestTheReadTakesUpToThreeRounds(t *testing.T) {
 	}
 }
 
-// TestTheReadTellsWhereARuleIsNotOn: a rule on at the root and not on for a file of a folder says the folder. A folder of
-// made files that the config ignores as a whole says nothing.
+// TestTheReadTellsWhereARuleIsNotOn: a rule on at the root and not on for a file of a linted folder says the folder in
+// its options, a folder ignored as a whole is an exception, and one of made files that is ignored says nothing.
 func TestTheReadTellsWhereARuleIsNotOn(t *testing.T) {
 	run := func(text string) string {
 		b, err := json.Marshal(text)
@@ -81,8 +81,8 @@ func TestTheReadTellsWhereARuleIsNotOn(t *testing.T) {
 	out := string(answer(t, []byte(`{"body":{"config":`+scoped(t, config)+`,"have":[`+strings.Join(have, ",")+
 		`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`)))
 	for _, want := range []string{
-		`{"key":"no-alert","on":true,"severity":"error","options":{"scope.notFor":["src/"]}}`,
-		`{"key":"no-var","on":true,"severity":"error","options":{"scope.notFor":["src/","tests/"]}}`,
+		`{"key":"no-alert","on":true,"severity":"error","except":[{"files":["**/src/**"],"on":false}]}`,
+		`{"key":"no-var","on":true,"severity":"error","options":{"scope.notFor":["tests/"]},"except":[{"files":["**/src/**"],"on":false}]}`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("want %s: %s", want, out)
@@ -131,8 +131,8 @@ func TestTheReadRefusesFewerPrintsThanItAskedFor(t *testing.T) {
 func TestTheReadTellsAWeakerSeverityInAFolder(t *testing.T) {
 	root, in := `{"rules":{"no-var":[2],"no-alert":[1]}}`, `{"rules":{"no-var":[1],"no-alert":[2]}}`
 	out := readOf(t, `export default [{files: ["src/**"]}]`, root, root, in, in)
-	if !strings.Contains(out, `{"key":"no-var","on":true,"severity":"error","options":{"scope.notFor":["src/"]}}`) ||
-		!strings.Contains(out, `{"key":"no-alert","on":true,"severity":"warning"}`) {
+	if !strings.Contains(out, `{"key":"no-var","on":true,"severity":"error","options":{"scope.notFor":["src/"]},"except":[]}`) ||
+		!strings.Contains(out, `{"key":"no-alert","on":true,"severity":"warning","except":[]}`) {
 		t.Errorf("got %s", out)
 	}
 }
@@ -143,7 +143,7 @@ func TestTheReadNamesAPatternItDoesNotFollow(t *testing.T) {
 	config := `export default [{files: ["src/**/legacy/**", "**/*.ts", "lib/*.js"]}, {ignores: ["{a,b}/**", "packages/*/dist/**"]}]`
 	n := len(probed([]wire.Config{{Data: &wire.Bytes{Data: []byte(config)}}}))
 	out := readOf(t, config, slices.Repeat([]string{p}, n)...)
-	want := `{"key":"` + notLookedAtKey + `","on":true,"severity":"error","options":{"patterns":["src/**/legacy/**","{a,b}/**"]}}`
+	want := `{"key":"` + notLookedAtKey + `","on":true,"severity":"error","options":{"patterns":["src/**/legacy/**","{a,b}/**"]},"except":[]}`
 	if !strings.Contains(out, want) {
 		t.Errorf("want %s: %s", want, out)
 	}
@@ -182,7 +182,7 @@ func TestTheReadNamesWhatItPutsNoProbeIn(t *testing.T) {
 		config := "export default " + c.config
 		n := len(probed([]wire.Config{{Data: &wire.Bytes{Data: []byte(config)}}}))
 		out := readOf(t, config, slices.Repeat([]string{p}, n)...)
-		want := `{"key":"` + notLookedAtKey + `","on":true,"severity":"error","options":{"patterns":` + c.want + `}}`
+		want := `{"key":"` + notLookedAtKey + `","on":true,"severity":"error","options":{"patterns":` + c.want + `},"except":[]}`
 		if c.want == "" && strings.Contains(out, notLookedAtKey) {
 			t.Errorf("%s: named: %s", c.name, out)
 		} else if c.want != "" && !strings.Contains(out, want) {
@@ -196,7 +196,7 @@ func TestTheReadKeepsAnOptionThatIsNoObject(t *testing.T) {
 	config := `export default [{files: ["src/**"]}]`
 	for _, c := range []struct{ name, root, folder, want string }{
 		{"a text", `{"rules":{"eqeqeq":[2,"always"]}}`, `{"rules":{"eqeqeq":[0]}}`, `"scope.notFor":["src/"],"scope.options":"always"`},
-		{"an ignored folder", `{"rules":{"eqeqeq":[2,"always"]}}`, "undefined", `"scope.notFor":["src/"],"scope.options":"always"`},
+		{"an ignored folder", `{"rules":{"eqeqeq":[2,"always"]}}`, "undefined", `"options":"always","except":[{"files":["**/src/**"],"on":false}]`},
 		{"a list", `{"rules":{"eqeqeq":[2,["a","b"]]}}`, `{"rules":{"eqeqeq":[0]}}`, `"scope.notFor":["src/"],"scope.options":["a","b"]`},
 	} {
 		out := readOf(t, config, c.root, c.root, c.folder, c.folder)
@@ -254,7 +254,7 @@ func TestTheReadNamesWhatAProjectWritesUnderThePresetsPatterns(t *testing.T) {
 		out := readOf(t, config, slices.Repeat([]string{`{"rules":{"no-var":[2]}}`}, n)...)
 		var want string
 		if c.want != "" {
-			want = `{"key":"` + notLookedAtKey + `","on":true,"severity":"error","options":{"patterns":[` + c.want + `]}}`
+			want = `{"key":"` + notLookedAtKey + `","on":true,"severity":"error","options":{"patterns":[` + c.want + `]},"except":[]}`
 		}
 		if want == "" && strings.Contains(out, notLookedAtKey) || !strings.Contains(out, want) {
 			t.Errorf("%s: want %q: %s", c.name, want, out)
@@ -267,14 +267,58 @@ func TestTheReadNamesWhatAProjectWritesUnderThePresetsPatterns(t *testing.T) {
 func TestTheReadTellsAFolderThatHasARuleForOneKindOfFile(t *testing.T) {
 	off, on := `{"rules":{"no-var":[0]}}`, `{"rules":{"no-var":[2]}}`
 	config := `export default [{files: ["src/**"]}]`
-	both := `{"key":"no-var","on":true,"severity":"error","options":{"scope.onlyFor":["src/"]}}`
+	both := `{"key":"no-var","on":true,"severity":"error","options":{"scope.onlyFor":["src/"]},"except":[]}`
 	if out := readOf(t, config, off, off, on, on); !strings.Contains(out, both) {
 		t.Errorf("on for both: want %s, got %s", both, out)
 	}
-	one := `{"key":"no-var","on":true,"severity":"error","options":{"scope.notFor":["src/"],"scope.onlyFor":["src/"]}}`
+	one := `{"key":"no-var","on":true,"severity":"error","options":{"scope.notFor":["src/"],"scope.onlyFor":["src/"]},"except":[]}`
 	for _, out := range []string{readOf(t, config, off, off, off, on), readOf(t, config, off, off, on, off)} {
 		if !strings.Contains(out, one) {
 			t.Errorf("on for one: want %s, got %s", one, out)
 		}
+	}
+}
+
+// TestAnIgnoredFolderIsAnException: a folder the config ignores as a whole, at the root or deeper, is an exception on
+// each rule that is on and is named by no options; with one kind of file still linted there it is told as before.
+func TestAnIgnoredFolderIsAnException(t *testing.T) {
+	root := `{"rules":{"no-var":[2],"no-alert":[0]}}`
+	whole := readOf(t, `export default [{ignores: [".sst/**", "packages/a/gen/**"]}]`,
+		root, root, "undefined", "undefined", "undefined", "undefined")
+	for _, want := range []string{
+		`{"key":"no-var","on":true,"severity":"error","except":[{"files":["**/.sst/**"],"on":false},{"files":["**/packages/a/gen/**"],"on":false}]}`,
+		`{"key":"no-alert","on":false,"except":[]}`,
+	} {
+		if !strings.Contains(whole, want) {
+			t.Errorf("want %s: %s", want, whole)
+		}
+	}
+	config := `export default [{ignores: ["gen/**"]}]`
+	told := `{"key":"no-var","on":true,"severity":"error","options":{"scope.notFor":["gen/"]},"except":[]}`
+	for _, out := range []string{readOf(t, config, root, root, "undefined", root), readOf(t, config, root, root, root, "undefined")} {
+		if !strings.Contains(out, told) {
+			t.Errorf("one kind ignored: want %s: %s", told, out)
+		}
+	}
+}
+
+// TestAConfigThatIgnoresNothingSaysSo: every entry of a read says its exceptions, the one the read adds itself too.
+func TestAConfigThatIgnoresNothingSaysSo(t *testing.T) {
+	p := `{"linterOptions":{"noInlineConfig":true},"rules":{"no-var":[2],"no-alert":[0]}}`
+	out := readOf(t, `export default []`, p, p)
+	if n := strings.Count(out, `"key":`); n != 3 || strings.Count(out, `"except":[]`) != n {
+		t.Errorf("got %d entries, want 3, each with no exception: %s", n, out)
+	}
+}
+
+// TestMoreExceptionsThanTheContractTakesAreOnePartial: the list is never cut.
+func TestMoreExceptionsThanTheContractTakesAreOnePartial(t *testing.T) {
+	dirs := slices.Repeat([]string{"gen/"}, mostExcepts)
+	if got := excepted(dirs); len(got) != mostExcepts {
+		t.Errorf("got %d exceptions, want %d", len(got), mostExcepts)
+	}
+	got := excepted(append(dirs, "out/"))
+	if len(got) != 1 || !got[0].Partial || got[0].At != "ignores" || got[0].Files != nil || got[0].On != nil {
+		t.Errorf("want one partial, got %+v", got)
 	}
 }

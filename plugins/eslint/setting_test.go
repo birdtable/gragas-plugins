@@ -145,11 +145,11 @@ func wantEntries(t *testing.T, out string, want ...string) {
 func TestTheConfigReadGivesTheValueBack(t *testing.T) {
 	ra := scopeMark + "typescript-eslint/return-await"
 	wantEntries(t, readRules(t, `"`+ra+`":[2,"never"],"eqeqeq":[2,"smart"],"max-depth":[2,0],"a":[2,{"b":1}],"c":[2]`),
-		`{"key":"`+ra+`","on":true,"severity":"error","value":"never"}`,
-		`{"key":"a","on":true,"severity":"error","options":{"b":1}}`,
-		`{"key":"c","on":true,"severity":"error"}`,
-		`{"key":"eqeqeq","on":true,"severity":"error","options":"smart"}`,
-		`{"key":"max-depth","on":true,"severity":"error","options":0}`,
+		`{"key":"`+ra+`","on":true,"severity":"error","value":"never","except":[]}`,
+		`{"key":"a","on":true,"severity":"error","options":{"b":1},"except":[]}`,
+		`{"key":"c","on":true,"severity":"error","except":[]}`,
+		`{"key":"eqeqeq","on":true,"severity":"error","options":"smart","except":[]}`,
+		`{"key":"max-depth","on":true,"severity":"error","options":0,"except":[]}`,
 	)
 }
 
@@ -157,12 +157,12 @@ func TestTheConfigReadGivesTheValueBack(t *testing.T) {
 func TestARuleTurnedDownReadsLower(t *testing.T) {
 	ra := scopeMark + "typescript-eslint/return-await"
 	wantEntries(t, readRules(t, `"`+ra+`":[1,"error-handling-correctness-only"],"no-var":[1]`),
-		`{"key":"`+ra+`","on":true,"severity":"warning","value":"error-handling-correctness-only"}`,
-		`{"key":"no-var","on":true,"severity":"warning"}`,
+		`{"key":"`+ra+`","on":true,"severity":"warning","value":"error-handling-correctness-only","except":[]}`,
+		`{"key":"no-var","on":true,"severity":"warning","except":[]}`,
 	)
 	wantEntries(t, readRules(t, `"`+ra+`":[0,"error-handling-correctness-only"],"no-var":[0]`),
-		`{"key":"`+ra+`","on":false,"value":"error-handling-correctness-only"}`,
-		`{"key":"no-var","on":false}`,
+		`{"key":"`+ra+`","on":false,"value":"error-handling-correctness-only","except":[]}`,
+		`{"key":"no-var","on":false,"except":[]}`,
 	)
 }
 
@@ -186,7 +186,7 @@ func TestTheReadTellsNoInlineConfig(t *testing.T) {
 		run := `{"cut":false,"exit":0,"files":[],"kind":"run","round":0,"stderr":{"text":""},"stdout":{"text":` + string(b) + `},"step":0}`
 		return string(answer(t, []byte(`{"body":{"config":[],"have":[`+run+`,`+run+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`)))
 	}
-	const told = `{"key":"linterOptions.noInlineConfig","on":true,"severity":"error"}`
+	const told = `{"key":"linterOptions.noInlineConfig","on":true,"severity":"error","except":[]}`
 	if out := read(`{"noInlineConfig":true}`); strings.Count(out, told) != 1 {
 		t.Errorf("turned off, not told: %s", out)
 	}
