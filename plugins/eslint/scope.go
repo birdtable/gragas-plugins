@@ -300,16 +300,52 @@ func withNotLookedAt(config []wire.Config, resp wire.EntriesResponse, left ...st
 }
 
 // folders is the folders the config's text names under files and ignores, sorted. A pattern that is built or imported is
-// not seen.
+// not seen. The plugin's own ignore of its placed files names none.
 func folders(config []wire.Config) []string {
 	var out []string
 	for _, p := range patterns(config) {
-		if dir := folder(p); dir != "" {
+		if dir := folder(p); dir != "" && p != placedFiles {
 			out = append(out, dir)
 		}
 	}
+	if placedNamedElsewhere(config) {
+		out = append(out, folder(placedFiles))
+	}
 	slices.Sort(out)
 	return slices.Compact(out)
+}
+
+// placedNamedElsewhere says whether placedFiles stands anywhere but under the ignores key of an object with no files
+// key, which is where build writes it.
+func placedNamedElsewhere(config []wire.Config) bool {
+	for _, f := range config {
+		if f.Data == nil {
+			continue
+		}
+		text := written(f)
+		code := masked(text)
+		filed := map[int]bool{} // where each object with a files key opens
+		for _, at := range scopeAt.FindAllStringIndex(text, -1) {
+			if from, _, ok := enclosing(code, at[0]); ok && strings.HasPrefix(text[at[0]:], "files") {
+				filed[from] = true
+			}
+		}
+		for _, m := range shorthand.FindAllStringSubmatchIndex(code, -1) {
+			if from, _, ok := enclosing(code, m[2]); ok && code[m[2]:m[3]] == "files" {
+				filed[from] = true
+			}
+		}
+		for _, at := range scopeAt.FindAllStringIndex(text, -1) {
+			from, _, ok := enclosing(code, at[0])
+			own := ok && !filed[from] && strings.HasPrefix(text[at[0]:], "ignores")
+			for _, m := range quoted.FindAllStringSubmatch(listed(text[at[1]:]), -1) {
+				if !own && m[1]+m[2]+m[3] == placedFiles {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // probed is the files a config read of this config prints the config for, in the order of its prints.
