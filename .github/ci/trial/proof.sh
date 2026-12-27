@@ -33,3 +33,21 @@ tool_judged() {
     and (($rules | split(" ")) - [.holds.open[].rule] | length) > 0' "$1" >/dev/null 2>&1 ||
     { echo "no rule of $2 alone is judged: $rules"; return 1; }
 }
+
+# calls <log>: each plugin call a measuring build said: plugin, operation, time.
+calls() { awk '$1 == "call-time" { printf "%s %s %.0f ms\n", $2, $3, $4 / 1e6 }' "$1"; }
+
+# calls_within <log> <ms>: the log says a call of ast-grep, and no call in it took longer.
+calls_within() {
+  awk -v mark="$2" '$1 == "call-time" { if ($2 == "ast-grep") seen = 1
+      if ($4 / 1e6 > mark) { printf "over %d ms: %s %s %.0f ms\n", mark, $2, $3, $4 / 1e6; over = 1 } }
+    END { if (!seen) print "no call of ast-grep is said"; exit (over || !seen) }' "$1"
+}
+
+# slowest <log>...: the slowest call of them all, in one line.
+slowest() {
+  awk '$1 == "call-time" && $4 + 0 > took { took = $4 + 0; plugin = $2; op = $3; file = FILENAME }
+    END { if (plugin == "") print "slowest call: none is said"
+      else { sub(/.*\//, "", file); sub(/\.log$/, "", file)
+        printf "slowest call: %s %s %.0f ms (release %s)\n", plugin, op, took / 1e6, file } }' "$@"
+}
