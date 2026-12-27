@@ -17,6 +17,15 @@ mkdir -p "$folder/.github/workflows"
 rm -f "$folder/.gragas/holds.json"
 committed "$folder" "CI" || fail "the workflow could not be committed"
 
+# Printed only: whether the hook's line, eslint over the whole project, lints the file gragas placed, and which config
+# files ESLint loads when it is handed that file.
+placed=.gragas/presets/eslint/eslint.config.mjs
+linted=$(in_env "$folder" "$home" node_modules/.bin/eslint . --format json 2>/dev/null |
+  jq --arg f "/$placed" 'any(.[]; .filePath | endswith($f))') || true
+loads=$(in_env "$folder" "$home" env DEBUG='eslint:*' node_modules/.bin/eslint "$placed" 2>&1 |
+  grep -E -i 'config file' | grep -F eslint.config | sed 's/.*eslint:[a-z-]* //; s/ +[0-9]*ms$//' | sort -u | tr '\n' ';') || true
+echo "eslint and $placed: linted by eslint .: ${linted:-not read}; handed it, loads: ${loads:-none said}"
+
 . .github/ci/trial/proof.sh
 served_json=$(printf '%s\n' "${served[@]}" | jq -R . | jq -sc .)
 # read_check <name>: check --json into $work/<name>.json.
