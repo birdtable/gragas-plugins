@@ -29,7 +29,7 @@ jobs:
     env:
       GRAGAS_SHA: 6bed3ff695debe3556a0e2062a6f97e125b738af
       # Empty: golangci-lint's plugin is this tree's. A full sha of this repository: that commit's.
-      GOLANGCI_SHA: d09b1e618fd31154afb5e7a8c515a28f19b58780
+      GOLANGCI_SHA: fc88cfb2d3bc27b2b87809d275fb41807800c5c7
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
