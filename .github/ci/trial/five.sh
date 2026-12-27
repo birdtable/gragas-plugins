@@ -1,142 +1,70 @@
 # shellcheck shell=bash
-# Sourced by person.sh when its third argument is five, after every line init printed is in the project. It asks two
+# Sourced by person.sh when its third argument is five, after every line init printed is in the project. It asks four
 # things of all five tools at once:
-#   1. check leaves none of them unchecked, says of nothing of theirs that it is not judged, misses no line, and has
-#      judged, for each, a rule that tool alone checks;
-#   2. each tool's own file loosening one rule is named by check, by the tool's key or the rulebook's rule. ESLint
+#   1. what untouched.sh asks;
+#   2. the line that loads the rulebook's rules, taken out one tool at a time, is missed by check;
+#   3. ESLint itself, with the config gragas placed, reports the bad half of a pair of ts.errors.2 and not the good;
+#   4. each tool's own file loosening one rule is named by check, by the tool's key or the rulebook's rule. ESLint
 #      twice: for all files, and for src/** alone, whose finding has to show src/ too.
-# A CI step check prints is added as printed, once, and check is asked again. Any other line check alone prints is not
-# added by this job: its finding, wiring-missing, is red and prints the line.
+# shellcheck source=untouched.sh
+. .github/ci/trial/untouched.sh
 
-# CI's lines go in a workflow, which init names no file for.
-mkdir -p "$folder/.github/workflows"
-{
-  printf 'name: check\non: [push]\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check\n'
-  awk -F'\t' '$1 == "ci" { print "      - run: " $3 }' "$rows.once"
-} >"$folder/.github/workflows/check.yml"
-# The printed hooks call gragas by name, as it is on the PATH of a person who ran gragas init.
-mkdir -p "$work/bin"
-ln -sf "$gragas" "$work/bin/gragas"
-# A holds file that git tracks is not written by check, so none is committed.
-rm -f "$folder/.gragas/holds.json"
-# Staged, not committed: check judges the files git tracks. A commit would run the printed hook, whose check ends 1
-# while the untouched project has a finding that ends it, so the hook is run by itself and printed only.
-git -C "$folder" add -A || fail "the workflow could not be staged"
-in_env "$folder" "$home" .git/hooks/pre-commit || echo "the printed pre-commit hook ended $?"
-
-# Printed only: whether the hook's line, eslint over the whole project, lints the file gragas placed, and which config
-# files ESLint loads when it is handed that file.
-placed=.gragas/presets/eslint/eslint.config.mjs
-linted=$(in_env "$folder" "$home" node_modules/.bin/eslint . --format json 2>/dev/null |
-  jq --arg f "/$placed" 'any(.[]; .filePath | endswith($f))') || true
-loads=$(in_env "$folder" "$home" env DEBUG='eslint:*' node_modules/.bin/eslint "$placed" 2>&1 |
-  grep -E -i 'config file' | grep -F eslint.config | sed 's/.*eslint:[a-z-]* //; s/ +[0-9]*ms$//' | sort -u | tr '\n' ';') || true
-echo "eslint and $placed: linted by eslint .: ${linted:-not read}; handed it, loads: ${loads:-none said}"
-
-. .github/ci/trial/proof.sh
-served_json=$(printf '%s\n' "${served[@]}" | jq -R . | jq -sc .)
-# read_check <name>: check --json into $work/<name>.json.
-read_check() {
-  rm -f "$folder/.gragas/holds.json"
-  local ended=0
-  gg "$folder" check --json >"$work/$1.json" 2>"$work/$1.err" || ended=$?
-  echo "check --json for $1 ended $ended"
-  echo "---------------- $1: check's word, own settings, exempt and given"
-  jq -c '{word, own, exempt, given}' "$work/$1.json" || true
-  jq -e '(.not_checked | type) == "array" and (.findings | type) == "array"' "$work/$1.json" >/dev/null ||
-    { cat "$work/$1.err"; fail "the check $1 gave no JSON to judge"; return 1; }
+# back: the project as it was committed.
+back() {
+  git -C "$folder" checkout -q -- .
+  git -C "$folder" clean -qfd -e node_modules
 }
 
-gg "$folder" check || echo "check ended $?"
-
-# init's last line says check names any step still to add. Each CI step check prints is added word for word, and the
-# check after that is the one judged.
-step='^add the step to your CI: (?<run>[A-Za-z0-9._/ -]+); or, where a script of yours runs [a-z0-9-]+, write a waiver of the rule whose path is that script$'
-if read_check first; then
-  jq -r '.findings[] | select(.kind == "wiring-missing") | .fix // "" | select(startswith("add the step to your CI"))' \
-    "$work/first.json" | awk '!seen[$0]++' >"$work/steps"
-  while IFS= read -r said; do
-    line=$(jq -rn --arg said "$said" --arg step "$step" '$said | capture($step).run')
-    if [ -z "$line" ]; then
-      fail "a CI step check printed can't be taken word for word: $said"
-      continue
+# unloaded <tool> <file> <filter program>...: with the tool's loading line out of its file, check says so.
+unloaded() {
+  local tool=$1 file=$2 new rows
+  shift 2
+  if ! "$@" <"$folder/$file" >"$work/unloaded.new" || cmp -s "$work/unloaded.new" "$folder/$file"; then
+    fail "$tool: its loading line could not be taken out of $file"
+    return 0
+  fi
+  cp "$work/unloaded.new" "$folder/$file"
+  echo "---------------- $tool: its loading line taken out of $file"
+  git -C "$folder" diff
+  if read_check "unloaded-$tool" && [ -f "$work/base.json" ]; then
+    new=$(jq -c --slurpfile base "$work/base.json" '.findings - $base[0].findings | .[]' "$work/unloaded-$tool.json")
+    rows=$(jq -c --slurpfile base "$work/base.json" '.not_checked - $base[0].not_checked | .[]' "$work/unloaded-$tool.json")
+    printf '%s\n' "$new" "$rows"
+    if [ "$tool" = markdownlint-cli2 ]; then
+      grep -q -F "$tool" <<<"$new$rows" || fail "$tool: check says nothing of its loading line taken out"
+    else
+      [ "$ended" != 0 ] || fail "$tool: check ends 0 with its loading line taken out"
+      jq -se --arg t "$tool" 'any(.[]; .kind == "wiring-missing" and .fails and ((.entity + " " + .msg) | contains($t)))' \
+        <<<"$new" >/dev/null || fail "$tool: no failing finding says that its loading line is out"
     fi
-    echo "added to the workflow, as check printed it: $line"
-    printf '      - run: %s\n' "$line" >>"$folder/.github/workflows/check.yml"
-  done <"$work/steps"
-  # Staged, since each case below puts the project back to what git holds.
-  rm -f "$folder/.gragas/holds.json"
-  git -C "$folder" add -A || fail "the added CI steps could not be staged"
-fi
+  fi
+  back
+}
+eslint_file=$(git -C "$folder" ls-files 'eslint.config.*' | head -n 1)
+unloaded eslint "${eslint_file:-eslint.config.mjs}" awk '!/\.gragas\/presets\/eslint/ && !/^  \.\.\.[A-Za-z]+,?$/'
+unloaded tsc tsconfig.json jq 'del(.extends)'
+unloaded ast-grep sgconfig.yml grep -v -F .gragas/presets/ast-grep
+unloaded markdownlint-cli2 .markdownlint.jsonc jq 'del(.extends)'
+unloaded golangci-lint .github/workflows/check.yml grep -v -F 'golangci-lint run'
 
-if read_check base; then
-  # One row is expected and named: markdownlint-cli2 has no run line, since the form cannot hold its pattern.
-  no_line='(.msg | startswith("whether CI runs markdownlint-cli2, which holds ") and
-    endswith(", was not checked: its plugin gives no command that reads the whole tree"))'
-  echo "---------------- the one row named: whether CI runs markdownlint-cli2"
-  named=$(jq -c ".not_checked[] | select($no_line)" "$work/base.json")
-  printf '%s\n' "$named"
-  [ "$(printf '%s' "$named" | grep -c .)" = 1 ] || fail "the named row of markdownlint-cli2 is not there exactly once"
-  rows_left=$(jq -c --argjson served "$served_json" ".not_checked[] | select($no_line | not)"' | select((.tool // "") as $tool | .msg as $msg |
-    $served | any(. as $t | $tool == $t or ($msg | startswith($t + ":") or startswith("the own lines of " + $t + " were not held") or
-    startswith("whether CI runs " + $t + ","))))' "$work/base.json")
-  [ -z "$rows_left" ] || { printf '%s\n' "$rows_left"; fail "check left a tool not checked"; }
-  unjudged=$(jq -c --argjson served "$served_json" '.findings[] | select((.msg | contains("is not judged")) and
-    (.entity as $entity | .msg as $msg | $served | any(. as $t |
-    ($entity | startswith($t + " ")) or ($msg | contains("the plugin of " + $t + " ")))))' "$work/base.json")
-  [ -z "$unjudged" ] || { printf '%s\n' "$unjudged"; fail "check did not judge something of a tool"; }
-  missing=$(jq -c '.findings[] | select(.kind == "wiring-missing")' "$work/base.json")
-  [ -z "$missing" ] || { printf '%s\n' "$missing"; fail "check misses a line"; }
-  # Every finding of the untouched project that fails the check, and every not-judged row, is printed. Red on each but
-  # seven named one by one: six ESLint keys not judged, and the Taskfile the project does not have.
-  known='["tests.admission.11 (eslint vitest/no-conditional-expect)",
-    "tests.admission.2 (eslint vitest/expect-expect)",
-    "tests.admission.2 (eslint vitest/no-conditional-expect)",
-    "tests.admission.5 (eslint vitest/no-focused-tests)",
-    "ts.errors.1 (eslint no-empty)",
-    "ts.errors.2 (eslint preserve-caught-error)"]'
-  echo "---------------- the failing and the not-judged rows of the untouched project"
-  jq -c '.findings[] | select(.fails or .kind == "not-judged")' "$work/base.json"
-  others=$(jq -c --argjson known "$known" '.findings[] | select(.fails or .kind == "not-judged") | select(
-    (.kind == "not-judged" and .entity == "eslint.config.mjs" and
-      (.msg as $msg | $known | any(. as $k | $msg | startswith($k + ": not judged:")))) or
-    (.kind == "tier-contract" and .entity == "Taskfile.yml" and
-      (.msg | startswith("gates.command.1 (task tiers): there is no Taskfile.yml")))
-    | not)' "$work/base.json")
-  [ -z "$others" ] || { printf '%s\n' "$others"; fail "the untouched project has a row that is none of the seven named"; }
-  # The plugin of this run looks for a rule on trial as an error: 23 rows of ast-grep are expected, listed, and no more.
-  short=$(jq '[.findings[] | select(.msg | contains("leaves ast-grep without what release"))] | length' "$work/base.json")
-  echo "rows that say ast-grep is left without what the release gives it: $short"
-  [ "$short" = 23 ] || fail "$short rows say ast-grep is left without what the release gives it, where 23 are expected"
-  # What the untouched project's check only lists is printed: counted by tool and reason, then the rules of the rows
-  # that call a severity weaker. Neither is judged.
-  echo "---------------- the listed rows of the untouched project, by tool and reason"
-  jq -r '[.findings[] | select(.fails | not) |
-      ((.msg | capture("^[^(]*\\((?<tool>[a-z0-9-]+) [^)]*\\): (?<reason>.*)$")) //
-       {tool: (.entity | split(" ")[0]), reason: (.msg | sub(" for [a-z0-9.-]+ in .*$"; ""))}) |
-      "\(.tool): \(.reason)"] | group_by(.) | .[] | "\(length) \(.[0])"' "$work/base.json"
-  echo "---------------- the rules of the rows that say severity warning where the rulebook has error"
-  jq -r '[.findings[] | select(.msg | test("severity warning( options .*)?, where the rulebook has severity error")) | .rule] |
-    unique | .[]' "$work/base.json"
-  for tool in "${served[@]}"; do
-    tool_judged "$folder/.gragas/holds.json" "$tool" "$folder/.gragas/pin.json" || fail "check judged no rule of $tool"
+# ESLint itself over the rulebook's own pairs of ts.errors.2, with the config as placed. Pair 2 is the one the rule is
+# bound with; pair 1 is printed and not judged.
+for pair in 1 2; do
+  for half in bad good; do
+    cp "$work/book/rulebook/pairs/ts.errors.2/$pair/$half.ts" "$folder/src/index.ts"
+    told=$(in_env "$folder" "$home" node_modules/.bin/eslint --format json src/index.ts 2>"$work/pair.err" |
+      jq '[.[].messages[] | select(.ruleId == "preserve-caught-error" and .severity == 2)] | length') || true
+    echo "ts.errors.2, pair $pair, $half: ESLint reports preserve-caught-error ${told:-not read} times"
+    [ -n "$told" ] || { cat "$work/pair.err"; fail "ts.errors.2, pair $pair, $half: ESLint's answer could not be read"; continue; }
+    [ "$pair" = 2 ] || continue
+    if [ "$half" = bad ]; then
+      [ "$told" -gt 0 ] || fail "ts.errors.2: ESLint does not report the bad half of pair 2"
+    else
+      [ "$told" = 0 ] || fail "ts.errors.2: ESLint reports the good half of pair 2"
+    fi
   done
-fi
-
-# Printed once, not judged: what ESLint itself holds, in the untouched project, for the five keys of the rows check
-# leaves not judged, on a source file and on a test file.
-for file in src/answer.ts src/answer.test.ts; do
-  echo "---------------- eslint --print-config $file, the five keys"
-  in_env "$folder" "$home" node_modules/.bin/eslint --print-config "$file" |
-    jq -c '.rules as $rules | ["vitest/no-conditional-expect", "vitest/expect-expect", "vitest/no-focused-tests",
-      "no-empty", "preserve-caught-error"][] | {key: ., held: $rules[.]}' || echo "not read"
 done
-# Beside it, what the release binds for the same five keys, rule by rule.
-echo "---------------- what the release binds for the five keys"
-find "$work/book" -path '*/rules/*.jsonl' -exec cat {} + |
-  jq -c 'select(.id) | .id as $id | .bindings[]? | select(.tool == "eslint" and (.entry as $key |
-    ["vitest/no-conditional-expect", "vitest/expect-expect", "vitest/no-focused-tests", "no-empty",
-      "preserve-caught-error"] | index($key))) | {rule: $id, binding: .}' || echo "not read"
+back
 
 # named <case> <tool> <key> [row]: with "row" the finding expected is instead exactly the not-judged row on
 # gates.exemptions.1 in eslint.config.mjs that fails the check, printed. After a loosening, check has a finding it did not have, of that tool, that is a judgment

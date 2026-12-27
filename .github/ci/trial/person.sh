@@ -1,53 +1,38 @@
 #!/usr/bin/env bash
-# What a person does: a new project (Go, TypeScript, Markdown) for the five tools gragas serves. The project's own
-# code is written here; everything else is init's plan, the approvals it names, init --apply, fetch, each line added
-# as gragas printed it, and check. Nothing is placed by another command, and no line comes from a manifest or a page.
-# Where a line cannot be taken from the output, the run is red and names it. Not timed.
+# What a person does: a new project for the five tools gragas serves. The project's own code is written here;
+# everything else is init's plan, the approvals it names, init --apply, fetch, each line added as gragas printed it,
+# and check. Nothing is placed by another command, and no line comes from a manifest or a page. Where a line cannot be
+# taken from the output, the run is red and names it.
 #
-# Third argument: "with" installs the rulebook's npm package, from the release made here, before init; "without"
-# does not. "five" is "without" for a project with a package below and an ast-grep config, and ends in five.sh:
-# nothing of the five left unchecked, and each tool's own loosening of one rule named. "owneslint" is "without" for a
-# project that had an eslint.config.js of its own, and ends in owneslint.sh. PLUGIN_SHAS, "name=sha"
-# pairs, takes those plugins from those commits of this repository. LEAVE_OUT=tsc runs "five" with the other four. The machine's own settings (the tools' programs, the network block) are the trial's, as in the other
-# jobs: they are no file of the project.
+# The third argument is the project:
+#   with, without  Go, TypeScript and Markdown, with the rulebook's npm package installed from the release made here,
+#                  or not; ends in one planted break for each tool, found by the tool's own run
+#   five           a package below and an ast-grep config of its own; ends in five.sh
+#   react          a React app, with a tsconfig that turns JSX on; ends in untouched.sh
+#   beside         a Go module beside a TypeScript package; ends in untouched.sh, and nothing of a TypeScript tool is
+#                  said of the Go module's folder
+#   toolsgo        TypeScript with a history, and Go in tools/ alone; ends in untouched.sh, and its check is timed
+#   owneslint      a project that had an eslint.config.js of its own; ends in owneslint.sh
+#   folder-ts, folder-go  TypeScript alone or Go alone, then the same in a folder of its repository; ends in folder.sh
+# PLUGIN_SHAS, "name=sha" pairs, takes those plugins from those commits of this repository. The machine's own settings
+# (the tools' programs, the network block) are the trial's, as in the other jobs: they are no file of the project.
 #
 # Approves plugins, so it refuses any machine but a GitHub-hosted runner.
 [ "${GITHUB_ACTIONS:-}" = true ] && [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] ||
   { echo "this runs on a GitHub-hosted runner alone"; exit 2; }
 set -euo pipefail
 GRAGAS_SHA=${1:-} RULEBOOK_SHA=${2:-} package=${3:-}
-[[ $package = with || $package = without || $package = five || $package = owneslint ]] ||
-  { echo "::error::the third argument is with, without, five or owneslint"; exit 2; }
+case $package in
+with | without | five | react | beside | toolsgo | owneslint | folder-ts | folder-go) ;;
+*) echo "::error::the third argument names no project of this script: $package"; exit 2 ;;
+esac
 [ -n "$GRAGAS_SHA" ] || { echo "::error::this job's GRAGAS_SHA is empty: no gragas commit is named for it yet"; exit 1; }
 # shellcheck source=lib.sh
 . .github/ci/trial/lib.sh
-left_out=${LEAVE_OUT:-}
-[[ -z $left_out || ($package = five && $left_out = tsc) ]] || { echo "::error::LEAVE_OUT is empty, or tsc for five"; exit 2; }
-for pair in ${PLUGIN_SHAS:-}; do
-  name=${pair%%=*} sha=${pair#*=}
-  [[ $name =~ ^[a-z0-9-]+$ && $sha =~ ^[0-9a-f]{40}$ ]] || { echo "::error::PLUGIN_SHAS: $pair is no name=full sha"; exit 2; }
-  git fetch -q --depth 1 https://github.com/birdtable/gragas-plugins "$sha"
-  rm -rf "plugins/$name"
-  git checkout -q "$sha" -- "plugins/$name"
-  echo "the plugin of $name is taken from $sha"
-done
+left_out=""
+take_plugins
 gragas_and_book
-# Each module built must be the one committed where its plugin was taken from, or the run is not of those bytes.
-differs=0
-for name in "${moved[@]}"; do
-  sha=$(git rev-parse HEAD)
-  for pair in ${PLUGIN_SHAS:-}; do
-    [ "${pair%%=*}" != "$name" ] || sha=${pair#*=}
-  done
-  built=("$work/bundles/$name"/*/plugin.wasm)
-  version=$(basename "$(dirname "${built[0]}")")
-  got=$(sha256sum <"${built[0]}" | cut -d' ' -f1)
-  committed_sum=$(git show "$sha:plugins/$name/$version/plugin.wasm" | sha256sum | cut -d' ' -f1)
-  echo "$name $version from $sha: built plugin.wasm sha256 $got"
-  [ "$got" = "$committed_sum" ] ||
-    { echo "::error::$name: the plugin.wasm committed at $sha is $committed_sum, not the one built"; differs=1; }
-done
-[ "$differs" = 0 ] || exit 1
+same_modules
 tools
 case " ${moved[*]} " in
 *" markdownlint-cli2 "*) ;;
@@ -55,10 +40,10 @@ case " ${moved[*]} " in
 esac
 
 served=(golangci-lint eslint tsc ast-grep markdownlint-cli2)
-if [ -n "$left_out" ]; then
-  served=(golangci-lint eslint ast-grep markdownlint-cli2)
-  echo "LEFT OUT of this run, by name: $left_out"
-fi
+case $package in
+react | folder-ts) served=(eslint tsc ast-grep markdownlint-cli2) ;;
+folder-go) served=(golangci-lint ast-grep markdownlint-cli2) ;;
+esac
 folder=$work/person
 home=$work/home-person
 red=0
@@ -68,16 +53,28 @@ fail() {
 }
 
 # The project's own code.
-mkdir -p "$folder/src"
+mkdir -p "$folder"
 git -C "$folder" init -q -b main
 committed "$folder" empty
 git -C "$folder" branch base
+go_module() {
+  mkdir -p "$1"
+  printf 'module example.test/%s\n\ngo %s\n' "$2" "${go_pin#go}" >"$1/go.mod"
+  printf 'package main\n\nfunc main() {}\n' >"$1/main.go"
+}
 printf 'node_modules/\n' >"$folder/.gitignore"
-echo '{"name":"trial","private":true,"type":"module"}' >"$folder/package.json"
-echo 'export const answer = 42;' >"$folder/src/answer.ts"
-printf 'module example.test/trial\n\ngo %s\n' "${go_pin#go}" >"$folder/go.mod"
-printf 'package main\n\nfunc main() {}\n' >"$folder/main.go"
 printf '# Trial\n\nA new project.\n' >"$folder/README.md"
+if [ "$package" != folder-go ]; then
+  mkdir -p "$folder/src"
+  echo '{"name":"trial","private":true,"type":"module"}' >"$folder/package.json"
+  echo 'export const answer = 42;' >"$folder/src/answer.ts"
+  # A TypeScript project has one, and init proposes the ts part by it.
+  echo '{}' >"$folder/tsconfig.json"
+fi
+kinds=cli
+case $package in
+with | without | five | owneslint | folder-go) go_module "$folder" trial ;;
+esac
 machine "$home" "$folder"
 
 if [ "$package" = with ]; then
@@ -97,21 +94,44 @@ if [ "$package" = five ]; then
   echo '{"name":"lib","version":"0.0.0","private":true,"type":"module"}' >"$folder/packages/lib/package.json"
   echo 'export const below = 1;' >"$folder/packages/lib/src/below.ts"
   echo 'export const tested = 1;' >"$folder/src/answer.test.ts"
-  # A TypeScript project has one, and init proposes the ts part by it.
-  echo '{}' >"$folder/tsconfig.json"
   printf 'ruleDirs:\n  - rules\n' >"$folder/sgconfig.yml"
   printf 'id: own-no-debugger\nlanguage: TypeScript\nseverity: error\nrule:\n  pattern: debugger\n' >"$folder/rules/own.yml"
 fi
 
+if [ "$package" = react ]; then
+  kinds=web-app
+  echo '{"compilerOptions":{"jsx":"react-jsx"}}' >"$folder/tsconfig.json"
+  printf 'export function App() {\n  return <main>Hello</main>;\n}\n' >"$folder/src/App.tsx"
+  in_env "$folder" "$home" npm install --silent --no-audit --no-fund --save-exact react react-dom
+  in_env "$folder" "$home" npm install --silent --no-audit --no-fund --save-dev --save-exact @types/react @types/react-dom
+fi
+
+if [ "$package" = beside ]; then
+  echo '{"name":"trial","private":true,"type":"module","workspaces":["packages/*"]}' >"$folder/package.json"
+  mkdir -p "$folder/packages/web/src"
+  echo '{"name":"web","version":"0.0.0","private":true,"type":"module"}' >"$folder/packages/web/package.json"
+  echo 'export const below = 1;' >"$folder/packages/web/src/below.ts"
+  go_module "$folder/packages/server" server
+fi
+
+if [ "$package" = toolsgo ]; then
+  go_module "$folder/tools" tools
+  # A history: sixty commits, the merge base at the fortieth.
+  for i in $(seq 1 60); do
+    echo "export const value$i = $i;" >"$folder/src/value$i.ts"
+    committed "$folder" "value $i"
+    [ "$i" != 40 ] || git -C "$folder" branch -f base
+  done
+fi
+
 if [ "$package" = owneslint ]; then
-  echo '{}' >"$folder/tsconfig.json"
   printf 'export default [\n  { rules: { "no-debugger": "error" } },\n];\n' >"$folder/eslint.config.js"
 fi
 
 committed "$folder" project
 
 set_up "$folder" --kind project --rulebook gragas-rules --from "$from" --version "$version_made" \
-  --kinds cli
+  --kinds "$kinds"
 
 # What init --apply printed, one line to add a row: label, tool, text, place.
 rows=$work/rows.tsv
@@ -305,7 +325,7 @@ echo "---------------- the project's files"
 git -C "$folder" ls-files
 
 # For each tool: the files its lines name are there.
-[ -f "$folder/.gragas/presets/eslint/eslint.config.mjs" ] ||
+[ "$package" = folder-go ] || [ -f "$folder/.gragas/presets/eslint/eslint.config.mjs" ] ||
   fail ".gragas/presets/eslint/eslint.config.mjs is not there after init --apply"
 for name in "${served[@]}"; do
   read -r -a argv <<<"${named[$name]} $(refs "${run[$name]}" | tr '\n' ' ')"
@@ -321,11 +341,25 @@ if [ "$package" = five ]; then
   exit 0
 fi
 
-if [ "$package" = owneslint ]; then
+case $package in
+owneslint)
   # shellcheck source=owneslint.sh
   . .github/ci/trial/owneslint.sh
   exit 0
-fi
+  ;;
+folder-*)
+  # shellcheck source=folder.sh
+  . .github/ci/trial/folder.sh
+  exit 0
+  ;;
+react | beside | toolsgo)
+  # shellcheck source=untouched.sh
+  . .github/ci/trial/untouched.sh
+  # shellcheck source=after.sh
+  . .github/ci/trial/after.sh
+  exit 0
+  ;;
+esac
 
 # check read every one of them.
 gg "$folder" check || echo "check ended $?"

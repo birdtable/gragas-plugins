@@ -1,0 +1,63 @@
+# The gate. The hooks run pre-commit and pre-push; a landing runs pre-push, then full.
+# Each member is one cmds line with its own timeout, which only stops a hang.
+# No member writes to the tree.
+# Needs, besides the dev dependencies and golangci-lint: gitleaks, govulncheck, vitest.
+version: "3"
+
+tasks:
+  pre-commit:
+    cmds:
+      - cmd: files=$(gofmt -l .); echo "$files"; test -z "$files"
+        timeout: 1m
+      - cmd: go mod tidy -diff
+        timeout: 1m
+      # fails when package.json and the lockfile disagree
+      - cmd: npm ci --dry-run --ignore-scripts
+        timeout: 1m
+      - cmd: gitleaks git --staged
+        timeout: 1m
+
+  pre-push:
+    cmds:
+      - cmd: gitleaks git
+        timeout: 5m
+      - cmd: gitleaks dir .
+        timeout: 5m
+      - cmd: node_modules/.bin/markdownlint-cli2 "**/*.md" "#**/node_modules"
+        timeout: 1m
+      # runs the rule folders sgconfig.yml names, hidden files included
+      - cmd: node_modules/.bin/ast-grep scan --no-ignore hidden
+        timeout: 1m
+      # GOFLAGS is cleared so an inherited -run or -tags cannot change the verdict
+      - cmd: GOFLAGS= go vet ./...
+        timeout: 5m
+      - cmd: GOFLAGS= go build ./...
+        timeout: 5m
+      - cmd: golangci-lint run --config .gragas/presets/golangci-lint/.golangci.yml --allow-parallel-runners ./...
+        timeout: 5m
+      - cmd: node_modules/.bin/tsc --noEmit
+        timeout: 5m
+      - cmd: node_modules/.bin/eslint --concurrency auto .
+        timeout: 5m
+      - cmd: GOFLAGS= go test -race -shuffle=on -count=1 ./...
+        timeout: 5m
+      - cmd: node_modules/.bin/vitest run --sequence.shuffle
+        timeout: 5m
+
+  # what pre-push leaves out: these need the network or prove the whole project
+  full:
+    cmds:
+      - cmd: go mod verify
+        timeout: 5m
+      - cmd: govulncheck ./...
+        timeout: 5m
+      - cmd: npm audit
+        timeout: 5m
+      - cmd: gitleaks git
+        timeout: 5m
+      - cmd: gragas check
+        timeout: 5m
+
+  # Nothing proves only a release here: no artifact is built or published.
+  release:
+    cmds: []

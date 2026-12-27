@@ -1,0 +1,22 @@
+package plugin
+
+import (
+	"crypto/sha256"
+	"time"
+)
+
+// trialCall says one plugin call on stderr as it ends: plugin, operation, nanoseconds, start and end in
+// nanoseconds of the clock, the request's bytes and its sha256. In a trial's own build alone.
+func trialCall(name, op string, request []byte) func() {
+	const digits = "0123456789abcdef"
+	sum := sha256.Sum256(request)
+	hex := make([]byte, 0, 2*len(sum))
+	for _, b := range sum {
+		hex = append(hex, digits[b>>4], digits[b&15])
+	}
+	began := time.Now()
+	return func() {
+		ended := time.Now()
+		println("call-time", name, op, ended.Sub(began).Nanoseconds(), began.UnixNano(), ended.UnixNano(), len(request), string(hex))
+	}
+}

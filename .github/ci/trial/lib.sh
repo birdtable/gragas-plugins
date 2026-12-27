@@ -8,6 +8,10 @@
 
 [[ $GRAGAS_SHA =~ ^[0-9a-f]{40}$ && $RULEBOOK_SHA =~ ^[0-9a-f]{40}$ ]] || { echo "::error::give two full shas"; exit 2; }
 root=$PWD
+# macOS has no sha256sum of its own on every image.
+command -v sha256sum >/dev/null || sha256sum() { shasum -a 256 "$@"; }
+# now_ms: the clock in milliseconds, read the same way on Linux, macOS and Windows.
+now_ms() { perl -MTime::HiRes=time -e 'printf "%.0f", time * 1000'; }
 work=$(mktemp -d "${RUNNER_TEMP:?}/trial.XXXXXX")
 go_pin=$(sh gate/read-pins.sh GOTOOLCHAIN)
 export GIT_AUTHOR_NAME=trial GIT_AUTHOR_EMAIL=trial@example.invalid
@@ -189,6 +193,10 @@ pinned_packages() {
 # the network block the reads run behind.
 tools() {
   mkdir -p "$work/bin"
+  if [ "$(uname -s)" = Darwin ]; then
+    mac_tools
+    return
+  fi
   # Ubuntu's AppArmor refuses the user namespace the network block needs, as gragas's own CI turns off.
   sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
   cd "$work/book"
@@ -213,6 +221,30 @@ tools() {
   # ast-grep's own install script only puts its platform binary in place, so that is done here.
   local binary
   binary=$(find "$(npm root -g --prefix "$work/npm")/@ast-grep" -path '*cli-linux-x64-gnu/ast-grep' -type f)
+  install -m 755 "$binary" "$work/bin/ast-grep"
+  rm "$work/npm/bin/ast-grep"
+}
+
+# mac_tools: the same programs on an Apple silicon runner, where the rulebook's scripts have no download: Node from
+# its release, held to that release's own list of sums, and golangci-lint by the plugin's own install line.
+mac_tools() {
+  local node name lint goroot binary
+  node=$(sed -n -E 's/^node: ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' "$work/book/tools.yaml")
+  name=node-v${node:?no version of node in tools.yaml}-darwin-arm64
+  curl -fsSL --retry 3 -o "$work/$name.tar.gz" "https://nodejs.org/dist/v$node/$name.tar.gz"
+  curl -fsSL --retry 3 -o "$work/node.sums" "https://nodejs.org/dist/v$node/SHASUMS256.txt"
+  (cd "$work" && grep -F "  $name.tar.gz" node.sums | shasum -a 256 -c -)
+  tar -xzf "$work/$name.tar.gz" -C "$work"
+  install -m 755 "$work/$name/bin/node" "$work/bin/node"
+  goroot=$(env GOTOOLCHAIN="$go_pin" go env GOROOT)
+  export PATH="$work/bin:$work/$name/bin:$goroot/bin:$PATH"
+  lint=$(jq -er '.wiring.install[] | select(test("golangci-lint@v"))' "$work/bundles/golangci-lint"/*/plugin.json)
+  lint_version=${lint##*@v}
+  env GOBIN="$work/bin" GOTOOLCHAIN="$go_pin" CGO_ENABLED=0 go install "$lint"
+  pinned_packages
+  npm install --silent --ignore-scripts --no-audit --no-fund --legacy-peer-deps -g --prefix "$work/npm" \
+    "${packages[@]}"
+  binary=$(find "$(npm root -g --prefix "$work/npm")/@ast-grep" -path '*cli-darwin-arm64/ast-grep' -type f)
   install -m 755 "$binary" "$work/bin/ast-grep"
   rm "$work/npm/bin/ast-grep"
 }
@@ -352,7 +384,13 @@ wire() {
   printf '%s\n\nexport default [\n  %s\n];\n' "$import" "$spread" >"$folder/$eslint_file"
   printf '{"extends":%s,"include":["src"]}\n' "$extends" >"$folder/$tsc_file"
   printf 'ruleDirs:\n  - %s\n' "$rules" >"$folder/$astgrep_file"
-  for name in "$eslint_file" "$tsc_file" "$astgrep_file"; do
+  local markdown_file=""
+  if [[ " $left_out " != *" markdownlint-cli2 "* ]]; then
+    markdown_file=$(asked_in markdownlint-cli2 "$value")
+    [ -n "$markdown_file" ] || { echo "::error::no line of markdownlint-cli2 in what init and preset printed"; return 1; }
+    printf '{"extends":%s}\n' "$(asked markdownlint-cli2 "$value")" >"$folder/$markdown_file"
+  fi
+  for name in "$eslint_file" "$tsc_file" "$astgrep_file" ${markdown_file:+"$markdown_file"}; do
     echo "---------------- $name"
     cat "$folder/$name"
   done
@@ -403,6 +441,7 @@ project() {
     done
     printf '      - run: ast-grep scan\n'
   } >"$folder/.github/workflows/ci.yml"
+  cp "$root/.github/ci/trial/Taskfile.yml" "$folder/Taskfile.yml"
   committed "$folder" good
 }
 

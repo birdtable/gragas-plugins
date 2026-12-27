@@ -27,20 +27,24 @@ same_modules
 tools
 
 # The runner's own speed: its processor, and one fixed piece of work, the same on every runner and on one core.
-processor="$(sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | sed -n 1p) x $(nproc)"
-began=$(date +%s%N)
+if [ "$(uname -s)" = Darwin ]; then
+  processor="$(sysctl -n machdep.cpu.brand_string) x $(sysctl -n hw.ncpu)"
+else
+  processor="$(sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | sed -n 1p) x $(nproc)"
+fi
+began=$(now_ms)
 head -c 1073741824 /dev/zero | sha256sum >/dev/null
-fixed_ms=$((($(date +%s%N) - began) / 1000000))
-echo "runner ${RUNNER_LEG:?} of 3: $processor; fixed work (sha256 of 1 GiB): $fixed_ms ms"
+fixed_ms=$(($(now_ms) - began))
+echo "runner ${RUNNER_LEG:?}: $processor; fixed work (sha256 of 1 GiB): $fixed_ms ms"
 
 times=() codes=() unread=0
 for i in 1 2 3; do
   echo "================ run $i"
   project "$work/p$i"
   code=0
-  began=$(date +%s%N)
+  began=$(now_ms)
   gg "$work/p$i" check >"$work/check.out" 2>&1 || code=$?
-  ms=$((($(date +%s%N) - began) / 1000000))
+  ms=$(($(now_ms) - began))
   cat "$work/check.out"
   echo "run $i: $ms ms, check ended $code"
   times+=("$ms") codes+=("$code")
@@ -51,16 +55,18 @@ for i in 1 2 3; do
 done
 
 echo "================ by plugin and by call (a fourth project, a build that says each call)"
-sed -i 's|^\(\s*\)defer s.mu.Unlock()$|&\n\1println("call-time", name, string(op), took.Nanoseconds())|' \
-  "$work/source/cmd/gragas/call_report.go"
-grep -q 'println("call-time"' "$work/source/cmd/gragas/call_report.go" || { echo "::error::the call line was not added"; exit 1; }
+calls_go=$work/source/internal/host/plugin/call.go
+cp .github/ci/trial/sizes.go.txt "$work/source/internal/host/plugin/trial_call.go"
+perl -pi -e 's|^(\s*)(return timed\(o\.host\.cfg\.Clock,)|$1defer trialCall(o.manifest.Name, string(op), req)()\n$1$2|' "$calls_go"
+[ "$(grep -c 'defer trialCall(' "$calls_go")" = 1 ] || { echo "::error::the call line was not added"; exit 1; }
 project "$work/p4"
-build "$work/gragas-calls" "-X main.callReport=$work/slowest"
+build "$work/gragas-calls"
 gragas=$work/gragas-calls
 code=0
 gg "$work/p4" check >"$work/calls.out" 2>&1 || code=$?
 echo "check ended $code"
-awk '$1 == "call-time" { n++; printf "call %d: %s %s %.0f ms\n", n, $2, $3, $4 / 1e6; total += $4; by[$2 " " $3] += $4 }
+awk '$1 == "call-time" { n++; if (!first) first = $5
+    printf "call %d: %s %s %.0f ms, from %.0f to %.0f ms, request %d bytes sha256 %s\n", n, $2, $3, $4 / 1e6, ($5 - first) / 1e6, ($6 - first) / 1e6, $7, $8; total += $4; by[$2 " " $3] += $4 }
   { if ($1 == "call-time") count[$2 " " $3]++ }
   END { for (k in by) printf "plugin and operation: %s %.0f ms in %d calls\n", k, by[k] / 1e6, count[k]
         printf "%d plugin calls, %.0f ms in all\n", n, total / 1e6 }' "$work/calls.out"
@@ -82,6 +88,8 @@ reasons=()
 [ "$slowest" -le "$mark_ms" ] || reasons+=("over the mark")
 echo "not in this figure: the tools listed above as not checked"
 echo "runner $RUNNER_LEG: $processor, fixed work $fixed_ms ms; total (slowest of three checks) $slowest ms (${times[*]}); plugin calls of a fourth check $sum ms; five slowest: $slowest_calls"
+# For the job that takes the slowest of all runners.
+echo "slowest_$RUNNER_LEG=$slowest" >>"${GITHUB_OUTPUT:-/dev/null}"
 # Said on its own, whatever else is red.
 [ "$slowest" -le "$mark_ms" ] || echo "::error::over the mark: runner $RUNNER_LEG, $slowest ms over $mark_ms ms"
 last="slowest of three checks: $slowest ms, $([ "$slowest" -le "$mark_ms" ] && echo within || echo OVER) the mark of $mark_ms ms"

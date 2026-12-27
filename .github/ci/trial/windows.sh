@@ -74,9 +74,9 @@ cat "$appdata/gragas/settings.yaml"
 
 failed=()
 code=0
-began=$(date +%s%N)
+began=$(now_ms)
 gg "$work/w1" check >"$work/check.out" 2>&1 || code=$?
-ms=$((($(date +%s%N) - began) / 1000000))
+ms=$(($(now_ms) - began))
 cat "$work/check.out"
 echo "check: $ms ms, ended $code (the time is not judged)"
 # docs/spec.md line 535: check ends 4 "where it is not ready, as when a tool that a rule of any strength is bound to

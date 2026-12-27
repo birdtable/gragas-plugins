@@ -1,8 +1,7 @@
-# A trial on the branch trial/new-project-timing, which is never merged: how long `gragas check` of a new project
-# takes on the plugin interpreter, one try of gragas's own repository, and one new project on Windows. All
-# approve plugins, so each refuses any machine but a GitHub-hosted runner. No secret, read access only. Jobs of
-# their own, so the timing has a runner to itself. "person" is not timed: a new project set up only as a person
-# would, for the five served tools. Each job names its own gragas commit.
+# A trial on the branch trial/new-project-timing, which is never merged: new projects set up only as a person would,
+# with the five tools gragas serves; how long `gragas check` of a new project takes; gragas's own repository; and one
+# new project on Windows. All approve plugins, so each refuses any machine but a GitHub-hosted runner. No secret, read
+# access only. The timing has runners to itself. Every job takes its versions from the one list below.
 name: new-project-timing
 on:
   push:
@@ -10,138 +9,84 @@ on:
 permissions:
   contents: read
 env:
-  RULEBOOK_SHA: bede179cee2993fbc424875579968d97112b4c7a
+  GRAGAS_SHA: 5ee06f3423ad2c36600e71a5a2d4c4d95dd086cd
+  RULEBOOK_SHA: cbe094c966fe84146aca90c043f8f51405aa9d91
+  PLUGIN_SHAS: >-
+    golangci-lint=6cd7ab64a9b8a0d67e77741c1508eb484b4649bd
+    tsc=6cd7ab64a9b8a0d67e77741c1508eb484b4649bd
+    eslint=6cd7ab64a9b8a0d67e77741c1508eb484b4649bd
+    ast-grep=6cd7ab64a9b8a0d67e77741c1508eb484b4649bd
+    markdownlint-cli2=6cd7ab64a9b8a0d67e77741c1508eb484b4649bd
 jobs:
   timing:
-    if: false
-    # Three runners, each with the same work: how much one runner differs from another is part of the answer.
+    # Three Linux runners, each with the same work: how much one runner differs from another is part of the answer.
+    # One Mac beside them, whose time is printed and held to the mark, and is not one of the nine.
     strategy:
       fail-fast: false
       matrix:
-        runner: [1, 2, 3]
+        include:
+          - {leg: "1", os: ubuntu-latest}
+          - {leg: "2", os: ubuntu-latest}
+          - {leg: "3", os: ubuntu-latest}
+          - {leg: mac, os: macos-latest}
     env:
-      RUNNER_LEG: ${{ matrix.runner }}
-      GRAGAS_SHA: 49c99d4398241cf4c1d3efd7d2ee14164a64d54a
-      PLUGIN_SHAS: >-
-        golangci-lint=fc88cfb2d3bc27b2b87809d275fb41807800c5c7
-        tsc=4d0d57a9f70bda0fec41fb727a71705275675b4f
-        eslint=474106ee9a5b8d48ee12bd494f484ea00481a333
-        ast-grep=394681e97d7f2c856189c9f5d84a7fc413823f88
-        markdownlint-cli2=181cef486d19456f005facfd91be5b02db7be5a4
-    runs-on: ubuntu-latest
+      RUNNER_LEG: ${{ matrix.leg }}
+    outputs:
+      slowest_1: ${{ steps.check.outputs.slowest_1 }}
+      slowest_2: ${{ steps.check.outputs.slowest_2 }}
+      slowest_3: ${{ steps.check.outputs.slowest_3 }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: the check of a new project, three times, then by call, on runner ${{ matrix.runner }} of 3
+      - id: check
+        name: the check of a new project, three times, then by call, on runner ${{ matrix.leg }}
         run: bash .github/ci/trial/timing.sh "$GRAGAS_SHA" "$RULEBOOK_SHA"
-  own-repository:
-    # Its proof is done and what it proved has landed.
-    if: false
+
+  slowest:
+    needs: timing
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     env:
-      GRAGAS_SHA: 6bed3ff695debe3556a0e2062a6f97e125b738af
-      # Empty: golangci-lint's plugin is this tree's. A full sha of this repository: that commit's.
-      GOLANGCI_SHA: fc88cfb2d3bc27b2b87809d275fb41807800c5c7
-      # What the plugin.wasm built from that commit's source has to be.
-      GOLANGCI_WASM_SHA256: 342459f8830b7e84da04d65b61ddfa2f867732c68ba56daa351ef0854dd936f8
+      ONE: ${{ needs.timing.outputs.slowest_1 }}
+      TWO: ${{ needs.timing.outputs.slowest_2 }}
+      THREE: ${{ needs.timing.outputs.slowest_3 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the slowest of nine checks
+        run: bash .github/ci/trial/slowest.sh "$ONE" "$TWO" "$THREE"
+
+  own-repository:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: gragas's own repository, once
+      - name: gragas's own repository
         run: bash .github/ci/trial/own-repository.sh "$GRAGAS_SHA" "$RULEBOOK_SHA"
 
+  # One new project each, set up from init's printed lines alone. What each asks stands in person.sh.
   person:
-    # Off for now: gragas at this commit refuses lines that ESLint, tsc, ast-grep and markdownlint-cli2 ask for.
-    if: false
-    env:
-      # Empty, so the job is red: it takes the gragas main that writes the files ESLint's and tsc's plugins build.
-      GRAGAS_SHA: ""
     strategy:
       fail-fast: false
       matrix:
-        package: [with, without]
+        project: [with, without, five, react, owneslint, beside, toolsgo, folder-ts, folder-go]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: what a person does, ${{ matrix.package }} the rulebook's npm package
-        run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" "${{ matrix.package }}"
-
-  five:
-    env:
-      GRAGAS_SHA: b999452506e1cc376bd3a7c15faa5bf0bbbcf660
-      # tsc, to run with the other four while tsc's plugin has no head.
-      LEAVE_OUT: ""
-      PLUGIN_SHAS: >-
-        golangci-lint=57f98766393b6a9c266747af3a07be52e8bb66fb
-        tsc=57f98766393b6a9c266747af3a07be52e8bb66fb
-        eslint=57f98766393b6a9c266747af3a07be52e8bb66fb
-        ast-grep=57f98766393b6a9c266747af3a07be52e8bb66fb
-        markdownlint-cli2=57f98766393b6a9c266747af3a07be52e8bb66fb
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: the five tools in one project
-        run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" five
-
-  # A project with an eslint.config.js of its own, set up as init says.
-  owneslint:
-    env:
-      GRAGAS_SHA: b999452506e1cc376bd3a7c15faa5bf0bbbcf660
-      PLUGIN_SHAS: >-
-        golangci-lint=57f98766393b6a9c266747af3a07be52e8bb66fb
-        tsc=57f98766393b6a9c266747af3a07be52e8bb66fb
-        eslint=57f98766393b6a9c266747af3a07be52e8bb66fb
-        ast-grep=57f98766393b6a9c266747af3a07be52e8bb66fb
-        markdownlint-cli2=57f98766393b6a9c266747af3a07be52e8bb66fb
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: the five tools, the project with its own ESLint config
-        run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" owneslint
-
-  # How long each plugin call of a release takes, with a gragas of this job's own that does not cut a call at 30 s.
-  measure:
-    if: false
-    env:
-      GRAGAS_SHA: 49c99d4398241cf4c1d3efd7d2ee14164a64d54a
-      PLUGIN_SHAS: >-
-        golangci-lint=fc88cfb2d3bc27b2b87809d275fb41807800c5c7
-        tsc=4d0d57a9f70bda0fec41fb727a71705275675b4f
-        eslint=b30c98fbf32a2d950005a23304e5dc0f70af49dd
-        ast-grep=61c24bcc37b1a22c5914b3d68b9c3afae9dfb0bf
-        markdownlint-cli2=181cef486d19456f005facfd91be5b02db7be5a4
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: each plugin call of a release, timed
-        run: bash .github/ci/trial/measure.sh "$GRAGAS_SHA" "$RULEBOOK_SHA"
+      - name: what a person does, project ${{ matrix.project }}
+        run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" "${{ matrix.project }}"
 
   windows:
-    if: false
-    env:
-      GRAGAS_SHA: 49c99d4398241cf4c1d3efd7d2ee14164a64d54a
-      PLUGIN_SHAS: >-
-        golangci-lint=fc88cfb2d3bc27b2b87809d275fb41807800c5c7
-        tsc=4d0d57a9f70bda0fec41fb727a71705275675b4f
-        eslint=b30c98fbf32a2d950005a23304e5dc0f70af49dd
-        ast-grep=61c24bcc37b1a22c5914b3d68b9c3afae9dfb0bf
-        markdownlint-cli2=181cef486d19456f005facfd91be5b02db7be5a4
     runs-on: windows-latest
     timeout-minutes: 60
     defaults:
@@ -154,36 +99,3 @@ jobs:
         with:
           persist-credentials: false
       - run: bash .github/ci/trial/windows.sh "$GRAGAS_SHA" "$RULEBOOK_SHA"
-
-  # init alone over the same project, on Windows and on Linux: what it proposes, and what it says with the parts
-  # named. No proof of anything else: it ends at init's plan.
-  init-only:
-    if: false
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {os: windows-latest, script: windows}
-          - {os: ubuntu-latest, script: timing}
-    env:
-      INIT_ONLY: "1"
-      GRAGAS_SHA: 49c99d4398241cf4c1d3efd7d2ee14164a64d54a
-      SCRIPT: ${{ matrix.script }}
-      PLUGIN_SHAS: >-
-        golangci-lint=fc88cfb2d3bc27b2b87809d275fb41807800c5c7
-        tsc=4d0d57a9f70bda0fec41fb727a71705275675b4f
-        eslint=b30c98fbf32a2d950005a23304e5dc0f70af49dd
-        ast-grep=61c24bcc37b1a22c5914b3d68b9c3afae9dfb0bf
-        markdownlint-cli2=181cef486d19456f005facfd91be5b02db7be5a4
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    defaults:
-      run:
-        shell: bash
-    steps:
-      # A converted line end would change what the plugins and the release are built from.
-      - run: git config --global core.autocrlf false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: bash ".github/ci/trial/$SCRIPT.sh" "$GRAGAS_SHA" "$RULEBOOK_SHA"

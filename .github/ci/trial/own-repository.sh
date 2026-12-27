@@ -10,11 +10,11 @@
 # After all of it is printed the run is red where the first check ends 0 or does not miss the line in CI, where the
 # second still misses it, where either leaves a tool of this release not checked or says of one of its files or
 # rules that it is not judged, or where either has judged no rule that golangci-lint alone checks. It is red at once,
-# before any check, where the plugin built here has not the sha256 given.
+# before any check, where the plugin built here is not the one committed. The first check's time is printed and held
+# to the mark, with the formatter that the repository's own lint settings ask for in golangci-lint's project.yml.
 #
 # usage, from the repository's root: bash .github/ci/trial/own-repository.sh <full gragas sha> <full rulebook sha>
-# With GOLANGCI_SHA set to a full sha of this repository, golangci-lint's plugin is that commit's, not this tree's.
-# GOLANGCI_WASM_SHA256 is the sha256 its plugin.wasm has to have.
+# PLUGIN_SHAS, "name=sha" pairs, takes the plugins from those commits of this repository.
 if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
   echo "own-repository: refused: this approves plugins, so it runs on a GitHub-hosted runner alone" >&2
   exit 2
@@ -23,23 +23,13 @@ set -euo pipefail
 GRAGAS_SHA=${1:?the full sha of gragas} RULEBOOK_SHA=${2:?the full sha of the rulebook}
 . .github/ci/trial/lib.sh
 . .github/ci/trial/proof.sh
-# For now the release holds golangci-lint alone, so that what it says of this repository is read before the other
-# tools' plugins are ready. Their rules are listed as hand-written, so nothing here judges them.
+# The release here holds golangci-lint alone. The other tools' rules are listed as hand-written, so nothing here
+# judges them.
 left_out="eslint tsc ast-grep markdownlint-cli2"
 
-if [ -n "${GOLANGCI_SHA:-}" ]; then
-  [[ $GOLANGCI_SHA =~ ^[0-9a-f]{40}$ ]] || { echo "::error::GOLANGCI_SHA is not a full sha"; exit 2; }
-  git fetch -q --depth 1 https://github.com/birdtable/gragas-plugins "$GOLANGCI_SHA"
-  # The folder is taken away first, so that no file of this tree's plugin stays beside the commit's.
-  rm -rf plugins/golangci-lint
-  git checkout -q "$GOLANGCI_SHA" -- plugins/golangci-lint
-  echo "golangci-lint's plugin is taken from $GOLANGCI_SHA"
-fi
-
+take_plugins
 gragas_and_book
-wasm=("$work/bundles/golangci-lint"/*/plugin.wasm)
-digest_is "${wasm[0]}" "${GOLANGCI_WASM_SHA256:-}" ||
-  { echo "::error::red: golangci-lint's plugin.wasm is not the expected one"; exit 1; }
+same_modules
 tools
 
 repo=$work/own
@@ -57,6 +47,11 @@ place_files "$repo"
   { echo "::error::golangci-lint's file is not there after init --apply"; exit 1; }
 echo "files placed:"
 find "$repo/.gragas/presets" -type f
+# The repository's own formatter, in the file a release builds into the placed one.
+own=$repo/.gragas/presets/golangci-lint/project.yml
+[ ! -e "$own" ] || { echo "::error::the repository has a project.yml already"; exit 1; }
+printf 'formatters:\n  enable: [gofumpt]\n' >"$own"
+gg "$repo" preset --apply || { echo "::error::preset --apply with a formatter in project.yml failed"; exit 1; }
 # A holds file that git tracks is not written by check, so none is committed.
 rm -f "$repo/.gragas/holds.json"
 committed "$repo" "trial: pinned"
@@ -67,9 +62,11 @@ pinned=$(git -C "$repo" rev-parse HEAD)
 
 echo "================ first check (judged): as the repository is, base $GRAGAS_SHA"
 first=0
+began=$(now_ms)
 gg "$repo" check >"$work/first.out" 2>&1 || first=$?
+own_ms=$(($(now_ms) - began))
 cat "$work/first.out"
-echo "================ first check ended $first"
+echo "================ first check ended $first, after $own_ms ms"
 [ "$first" != 0 ] ||
   echo "::error::FAULT: check ended 0 for golangci-lint although its line is not in the repository"
 rm -f "$repo/.gragas/holds.json"
@@ -148,6 +145,12 @@ echo "as it is: $first; with golangci-lint's line: $second"
 red=0
 fail() { echo "::error::red: $1"; red=1; }
 [ "$first" != 0 ] || fail "the first check ended 0"
+[ "$own_ms" -le 60000 ] || fail "the first check took $own_ms ms, over the mark of 60000 ms"
+# A formatter in project.yml brings no exclusion that check names as new.
+if jq -e 'any(.findings[]; (.msg | test("exclu")) and ((.entity + " " + .msg) | contains("golangci-lint")))' "$work/first.json" >/dev/null; then
+  jq -c '.findings[] | select((.msg | test("exclu")) and ((.entity + " " + .msg) | contains("golangci-lint")))' "$work/first.json"
+  fail "the first check names an exclusion of golangci-lint"
+fi
 # A row of check --json that names a tool this release holds a plugin for: by its tool, or, for a row that has
 # none, by saying that the tool's own lines were not compared or that its place in CI could not be told.
 served=$(jq -cn '$ARGS.positional' --args "${moved[@]}")
