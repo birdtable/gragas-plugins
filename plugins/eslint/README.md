@@ -211,6 +211,8 @@ it instead: files `**/<folder>/**`, not on. What `gragas check` makes of the exc
 - it reaches none, as with a folder a tool writes and git ignores: it is counted, and the check does not fail;
 - git's list is not to be had: it is not judged.
 
+Any tracked file in the folder counts, also one that ESLint does not lint, as a Markdown file under `docs/**`.
+
 The exception names the folder wherever it stands. So `gen/**` ignored at the root also reaches a tracked
 `packages/a/gen/` that is linted, and the check fails for it. A folder where one of the two files still has a config is
 told under `scope.notFor` as above, and so is every folder of a project whose root has a config for only one of the
