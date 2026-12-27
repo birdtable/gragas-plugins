@@ -1,0 +1,1 @@
+{"ok":{"entries":[{"key":"import-x/consistent-type-specifier-style","on":true,"severity":"error","value":"prefer-top-level","except":[]},{"key":"no-cond-assign","on":true,"severity":"error","value":"except-parens","except":[]}]}}
