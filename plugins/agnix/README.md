@@ -38,7 +38,8 @@ stand over the built ones: `disabled_rules`, a category that is `false` and a `s
 and the compare says each one that is weaker. Of the other keys, `ignore_inline_suppressions` and `locale` are written;
 the rest that a config may hold are accepted and not written. A file with any other key is refused. agnix has one level a rule and the
 project one config, so what is decided of one folder alone is listed as not done. No rule takes a value or exempts
-files.
+files. Two entries of one rule that differ in one folder are refused. A `severity` in the project's file for a rule that
+no entry turns on is not written.
 
 The project's `.agnix.toml` is not read by the run, which names the built config. gragas's check reports the file and
 says where its lines belong.

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -221,5 +222,22 @@ func TestManifestNamesTheProjectsOwnConfig(t *testing.T) {
 	}
 	if !slices.Equal(m.Config.Files, []string{".agnix.toml"}) || m.Build.Own != "project.toml" || !slices.Contains(m.Setting.Argv, "--config") {
 		t.Fatalf("config.files %q, build.own %q, setting.argv %q", m.Config.Files, m.Build.Own, m.Setting.Argv)
+	}
+}
+
+// One config has one level a rule: across folders the strictest is built, and in one folder two that differ are refused.
+func TestTwoEntriesOfOneRule(t *testing.T) {
+	one, other := entryOf("AS-001", wire.SeverityError), entryOf("AS-001", wire.SeverityWarning)
+	if _, err := (Agnix{}).Build(buildOf("", one, other)); err == nil {
+		t.Error("two levels in one folder are built")
+	}
+	req := buildOf("", one)
+	req.Packages = append(req.Packages, wire.BuildPackage{Folder: "sub", Tags: []string{}, Entries: []wire.BuildEntry{other}})
+	got, err := Agnix{}.Build(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got.Files[0].Text, `"AS-001" = "Error"`) {
+		t.Error("the strictest level of the folders is not built")
 	}
 }

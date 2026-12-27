@@ -133,11 +133,24 @@ func joined(packages []wire.BuildPackage, left []wire.RuleLeftOut, level []wire.
 	uses := []use{}
 	for i, pkg := range packages {
 		in := func(folders []string) bool { return len(folders) == 0 || slices.Contains(folders, pkg.Folder) }
+		asks := map[string]string{} // id to what its entry in this folder writes, "" for off
 		for j, e := range pkg.Entries {
 			at := fmt.Sprintf("/packages/%d/entries/%d", i, j)
 			if err := check(e.PresetEntry, at); err != nil {
 				return nil, nil, err
 			}
+			line := ""
+			switch {
+			case e.Off:
+			case e.Trial || e.Severity == wire.SeverityWarning:
+				line = levelWarning
+			default:
+				line = levelError
+			}
+			if prior, ok := asks[e.Key]; ok && prior != line {
+				return nil, nil, plugin.Refusedf(at+"/key", "two entries of %s differ in one folder, and the config writes one line", e.Key)
+			}
+			asks[e.Key] = line
 			u := use{id: e.Key, folder: pkg.Folder, exempt: len(e.Exempt) > 0}
 			warned := 0
 			for _, rule := range e.Rules {
