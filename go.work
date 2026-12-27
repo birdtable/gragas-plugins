@@ -13,4 +13,5 @@ use (
 	./plugins/golangci-lint
 	./plugins/markdownlint-cli2
 	./plugins/tsc
+	./plugins/zizmor
 )

@@ -1,6 +1,6 @@
 # zizmor
 
-The zizmor plugin of plugin contract 3, for zizmor 1.32.0. One entry for each of the 41 audits of that release; an entry's
+The zizmor plugin of plugin contract 4, for zizmor 1.32.0. One entry for each of the 41 audits of that release; an entry's
 value lists the ignores the config holds for it, and the audit's own `config` where the config sets one. The run is
 offline and fails on a file it cannot parse, so that such a file never reads as clean. It reports what zizmor's default
 persona reports, and of the stricter `pedantic` persona the findings of `excessive-permissions` alone: zizmor ranks a
@@ -23,16 +23,21 @@ entry's value, so a finding waived that way is waived without being shown.
 zizmor's report holds the pedantic findings the run drops, so a project with many workflows reaches gragas's output
 cap sooner; a report that was cut short is a run that did not run, never a clean one.
 
-## The preset and the list of paths
+## The built file and the list of paths
 
-`preset` writes `zizmor.yml` from the entries: an entry off disables its audit, a warning or an info remaps the
-severity. `unpinned-uses` has one option, `any-ref`: the paths a workflow may use at any ref, each
-`owner/repository/path` to one workflow or action. The plugin writes the policies and always ends them with
-`"*": hash-pin`. An owner alone, a repository alone, a wildcard, a ref, an empty line and a path listed twice are
-refused. No list, or an empty one, is the strict form. `entries` reads the list back in byte order.
+`build` writes `zizmor.yml` from the entries: an entry off disables its audit, a warning or an info remaps the
+severity, and a rule on trial or set to warn is a warning. `unpinned-uses` has one option, `any-ref`: the paths a
+workflow may use at any ref, each `owner/repository/path` to one workflow or action. The plugin writes the policies and
+always ends them with `"*": hash-pin`. An owner alone, a repository alone, a wildcard, a ref, an empty line and a path
+listed twice are refused. No list, or an empty one, is the strict form. `entries` reads the list back in byte order.
 
-`merge` merges the project's own config over the preset. An entry sent with the request takes its key's place first.
-A note names each audit the project's file switches off, ignores, ranks lower, lets something through or sets a config for.
+The project's own file, `project.yml`, is merged over what the entries say. zizmor reads one
+config for the whole repository, so an audit stays on while one folder has it on, and what a project leaves out of one
+folder alone is named as not done.
+
+`compare` reads the project's own file against the entries. An audit of theirs that the file switches off, ignores a
+place for, ranks lower or lets more through by ref is weaker. A `config` of such an audit that the plugin cannot judge
+is not read. A `zizmor.yml` of the project's elsewhere is not read by the run, which names the built file.
 
 ## Setting zizmor up for gragas
 
