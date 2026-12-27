@@ -8,6 +8,7 @@ import (
 	_ "embed"
 	"fmt"
 	"os"
+	"runtime/debug"
 
 	"github.com/birdtable/gragas-plugin-sdk/declarative"
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -43,7 +44,14 @@ func New() (plugin.Plugin, error) {
 	return g, nil
 }
 
+// memoryLimit is the heap at which the collector runs, half of the 256 MiB a call may hold.
+const memoryLimit = 128 << 20
+
 func main() {
+	// A module is one call and then gone, and gragas interprets it, so what the collector does is time taken from the
+	// call. It stays off until the memory held comes near the limit.
+	debug.SetGCPercent(-1)
+	debug.SetMemoryLimit(memoryLimit)
 	p, err := New()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "ast-grep plugin:", err)
