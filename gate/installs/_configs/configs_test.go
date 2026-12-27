@@ -692,10 +692,18 @@ func pinRelease(t *testing.T, dir string, env []string, bin string, made release
 	// check reads a file the release placed before the project's own config,
 	// and what is held from here is the project's own: the placed file is taken
 	// away. It must be there, which shows that init placed it.
-	setting, _ := manifest["setting"].(map[string]any)
-	name, _ := setting["file"].(string)
-	if name == "" {
-		t.Fatalf("the manifest of %s provides build and names no setting.file", p.plugin)
+	// Its name is the first the manifest places, else the first it builds, as preset_of in gate/load.sh takes it.
+	var name string
+	if place, _ := manifest["place"].([]any); len(place) > 0 {
+		name, _ = place[0].(string)
+	}
+	if build, _ := manifest["build"].(map[string]any); name == "" {
+		if names, _ := build["names"].([]any); len(names) > 0 {
+			name, _ = names[0].(string)
+		}
+	}
+	if name == "" || strings.ContainsAny(name, "*?[") {
+		t.Fatalf("the manifest of %s provides build and names no file it places or builds", p.plugin)
 	}
 	if err := os.Remove(filepath.Join(dir, ".gragas", "presets", tool, name)); err != nil {
 		t.Fatalf("init placed no file of %s: %v", p.plugin, err)
