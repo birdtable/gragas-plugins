@@ -64,7 +64,7 @@ jobs:
 
   five:
     env:
-      GRAGAS_SHA: 1460b7a8db2a59e66d596da78088e8cb733cb092
+      GRAGAS_SHA: 49c99d4398241cf4c1d3efd7d2ee14164a64d54a
       # tsc, to run with the other four while tsc's plugin has no head.
       LEAVE_OUT: ""
       PLUGIN_SHAS: >-
@@ -85,7 +85,7 @@ jobs:
   # How long each plugin call of a release takes, with a gragas of this job's own that does not cut a call at 30 s.
   measure:
     env:
-      GRAGAS_SHA: 1460b7a8db2a59e66d596da78088e8cb733cb092
+      GRAGAS_SHA: 49c99d4398241cf4c1d3efd7d2ee14164a64d54a
       PLUGIN_SHAS: >-
         golangci-lint=fc88cfb2d3bc27b2b87809d275fb41807800c5c7
         tsc=4d0d57a9f70bda0fec41fb727a71705275675b4f
