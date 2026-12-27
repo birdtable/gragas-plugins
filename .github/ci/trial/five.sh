@@ -3,7 +3,7 @@
 # things of all five tools at once:
 #   1. check leaves none of them unchecked, says of nothing of theirs that it is not judged, and misses no line;
 #   2. each tool's own file loosening one rule is named by check, by the tool's key or the rulebook's rule. ESLint
-#      twice: for all files, and for src/** alone.
+#      twice: for all files, and for src/** alone, whose finding has to show src/ too.
 # A line check alone prints is not added by this job: its finding, wiring-missing, is red and prints the line.
 
 # CI's lines go in a workflow, which init names no file for.
@@ -36,11 +36,11 @@ if read_check base; then
   [ -z "$missing" ] || { printf '%s\n' "$missing"; fail "check misses a line"; }
 fi
 
-# named <case> <tool> <key>: after a loosening, check has a finding it did not have, of that tool, that is a judgment
+# named <case> <tool> <key> [text the same finding has to show]: after a loosening, check has a finding it did not have, of that tool, that is a judgment
 # and holds the loosened key or the id of a rule the book binds to it. Every new finding is printed. The project is
 # then put back.
 named_by_check() {
-  local case=$1 tool=$2 key=$3 new names
+  local case=$1 tool=$2 key=$3 also=${4:-} new names
   names=$(find "$work/book" -path '*/rules/*.jsonl' -exec cat {} + | jq -r --arg t "$tool" --arg k "$key" \
     'select(any(.bindings[]?; .tool == $t and .entry == $k)) | .id' | jq -R . | jq -sc --arg k "$key" '. + [$k]')
   echo "---------------- $case: a finding has to hold one of $names"
@@ -51,9 +51,9 @@ named_by_check() {
     new=$(jq -c --slurpfile base "$work/base.json" '.findings - $base[0].findings | .[]' "$work/$case.json")
     echo "---------------- $case: findings the loosening brought"
     printf '%s\n' "$new"
-    jq -se --arg t "$tool" --argjson names "$names" 'any(.[]; (.msg | contains("is not judged") | not) and
+    jq -se --arg t "$tool" --argjson names "$names" --arg also "$also" 'any(.[]; (.msg | contains("is not judged") | not) and
       ((.entity | startswith($t + " ")) or (.msg | contains(" " + $t + " "))) and
-      ("\(.rule // "") \(.entity) \(.msg)" as $said | $names | any(. as $n | $said | contains($n))))' <<<"$new" >/dev/null ||
+      ("\(.rule // "") \(.entity) \(.msg)" as $said | ($said | contains($also)) and ($names | any(. as $n | $said | contains($n)))))' <<<"$new" >/dev/null ||
       fail "$case: check does not name the loosened rule of $tool"
   fi
   git -C "$folder" checkout -q -- .
@@ -66,7 +66,15 @@ if [ -e "$own" ]; then
   fail "golangci-lint: the project has a project.yml already, which this case does not edit"
 else
   mkdir -p "$(dirname "$own")"
-  printf 'linters:\n  disable:\n    - unused\n' >"$own"
+  printf 'linters:\n  disable: [unused]\n' >"$own"
+  # First with the placed file not built again: check has to say something of golangci-lint it did not.
+  if read_check golangci-unplaced && [ -f "$work/base.json" ]; then
+    stale=$(jq -c --slurpfile base "$work/base.json" '.findings - $base[0].findings | .[]' "$work/golangci-unplaced.json")
+    echo "---------------- project.yml written, the placed file not built again: new findings"
+    printf '%s\n' "$stale"
+    grep -q 'golangci-lint' <<<"$stale" || fail "golangci-unplaced: check says nothing of a placed file out of date"
+  fi
+  gg "$folder" preset --apply || fail "golangci-lint: preset --apply failed"
   named_by_check golangci-lint golangci-lint unused
   # By name, since an ignored file outlives the clean.
   rm -f "$own"
@@ -83,11 +91,15 @@ for case in "eslint-all:{ $off }," "eslint-src:{ files: [\"src/**\"], $off },"; 
   # The entry goes last in the exported list, so it wins.
   awk -v entry="  ${case#*:}" '$0 == "];" { print entry } { print }' "$folder/$config" >"$work/eslint.new"
   cp "$work/eslint.new" "$folder/$config"
-  named_by_check "${case%%:*}" eslint "@eslint-community/eslint-comments/no-unlimited-disable"
+  also=""
+  [ "${case%%:*}" != eslint-src ] || also=src/
+  named_by_check "${case%%:*}" eslint "@eslint-community/eslint-comments/no-unlimited-disable" "$also"
 done
 
 # tsc: noUnusedLocals is off in the project's tsconfig.json.
-if [ -f "$folder/tsconfig.json" ] && jq '.compilerOptions.noUnusedLocals = false' "$folder/tsconfig.json" >"$work/ts.new"; then
+if [ -n "$left_out" ]; then
+  echo "tsc: LEFT OUT of this run"
+elif [ -f "$folder/tsconfig.json" ] && jq '.compilerOptions.noUnusedLocals = false' "$folder/tsconfig.json" >"$work/ts.new"; then
   cp "$work/ts.new" "$folder/tsconfig.json"
   named_by_check tsc tsc noUnusedLocals
 else
@@ -119,4 +131,4 @@ else
 fi
 
 [ "$red" = 0 ] || { echo "::error::red: the errors above name each thing that failed"; exit 1; }
-echo "all five: nothing left unchecked, and each loosened rule is named"
+echo "${served[*]}: nothing left unchecked, and each loosened rule is named"

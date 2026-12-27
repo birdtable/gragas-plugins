@@ -7,7 +7,7 @@
 # Third argument: "with" installs the rulebook's npm package, from the release made here, before init; "without"
 # does not. "five" is "without" for a project with a package below and an ast-grep config, and ends in five.sh:
 # nothing of the five left unchecked, and each tool's own loosening of one rule named. PLUGIN_SHAS, "name=sha"
-# pairs, takes those plugins from those commits of this repository. The machine's own settings (the tools' programs, the network block) are the trial's, as in the other
+# pairs, takes those plugins from those commits of this repository. LEAVE_OUT=tsc runs "five" with the other four. The machine's own settings (the tools' programs, the network block) are the trial's, as in the other
 # jobs: they are no file of the project.
 #
 # Approves plugins, so it refuses any machine but a GitHub-hosted runner.
@@ -20,7 +20,8 @@ GRAGAS_SHA=${1:-} RULEBOOK_SHA=${2:-} package=${3:-}
 [ -n "$GRAGAS_SHA" ] || { echo "::error::this job's GRAGAS_SHA is empty: no gragas commit is named for it yet"; exit 1; }
 # shellcheck source=lib.sh
 . .github/ci/trial/lib.sh
-left_out=""
+left_out=${LEAVE_OUT:-}
+[[ -z $left_out || ($package = five && $left_out = tsc) ]] || { echo "::error::LEAVE_OUT is empty, or tsc for five"; exit 2; }
 for pair in ${PLUGIN_SHAS:-}; do
   name=${pair%%=*} sha=${pair#*=}
   [[ $name =~ ^[a-z0-9-]+$ && $sha =~ ^[0-9a-f]{40}$ ]] || { echo "::error::PLUGIN_SHAS: $pair is no name=full sha"; exit 2; }
@@ -53,6 +54,10 @@ case " ${moved[*]} " in
 esac
 
 served=(golangci-lint eslint tsc ast-grep markdownlint-cli2)
+if [ -n "$left_out" ]; then
+  served=(golangci-lint eslint ast-grep markdownlint-cli2)
+  echo "LEFT OUT of this run, by name: $left_out"
+fi
 folder=$work/person
 home=$work/home-person
 red=0

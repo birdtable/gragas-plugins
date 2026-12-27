@@ -64,6 +64,8 @@ jobs:
     if: false
     env:
       GRAGAS_SHA: ""
+      # tsc, to run with the other four while tsc's plugin has no head.
+      LEAVE_OUT: ""
       PLUGIN_SHAS: >-
         eslint=59e51f5207fde3efad1852f4b30bfaee496a4ab6
         ast-grep=ee986b621f7498b015f4a228b3faf6449770006c
