@@ -6,9 +6,9 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// TestARuleOnTrialIsLookedForAsItIsWritten: the built file writes a rule on trial as a warning, so that is what compare
-// looks for in it and in a project's own copy.
-func TestARuleOnTrialIsLookedForAsItIsWritten(t *testing.T) {
+// TestARuleIsLookedForAsItIsWritten: the built file writes a rule on trial as a warning and info as a hint, so that is
+// what compare looks for in it and in a project's own copy.
+func TestARuleIsLookedForAsItIsWritten(t *testing.T) {
 	doc := func(severity string) string {
 		return "id: a-rule\nlanguage: TypeScript\nseverity: " + severity + "\nrule:\n  pattern: eval($A)\n"
 	}
@@ -17,6 +17,7 @@ func TestARuleOnTrialIsLookedForAsItIsWritten(t *testing.T) {
 	}
 	for name, row := range map[string]struct {
 		trial        bool
+		severity     wire.Severity
 		built, own   string
 		missing      int
 		verdict      wire.Verdict
@@ -30,9 +31,19 @@ func TestARuleOnTrialIsLookedForAsItIsWritten(t *testing.T) {
 		"on trial, own at hint":          {trial: true, built: "warning", own: "hint", verdict: wire.VerdictWeaker, ours: `"warning"`, theirs: `"hint"`},
 		"on trial, own off":              {trial: true, built: "warning", own: "off", verdict: wire.VerdictWeaker, ours: `"warning"`, theirs: `"off"`},
 		"not on trial, own at a warning": {built: "error", own: "warning", verdict: wire.VerdictWeaker, ours: `"error"`, theirs: `"warning"`},
+		"at info, as built":              {severity: "info", built: "hint"},
+		"at info, not in the built":      {severity: "info", missing: 1},
+		"at info, built as a warning":    {severity: "info", built: "warning", missing: 1},
+		"at info, own at info":           {severity: "info", built: "hint", own: "info", verdict: wire.VerdictCovered, ours: `"hint"`, theirs: `"info"`},
+		"at info, own at hint":           {severity: "info", built: "hint", own: "hint", verdict: wire.VerdictCovered, ours: `"hint"`, theirs: `"hint"`},
+		"at info, own off":               {severity: "info", built: "hint", own: "off", verdict: wire.VerdictWeaker, ours: `"hint"`, theirs: `"off"`},
+		"at info, on trial, as built":    {trial: true, severity: "info", built: "warning"},
 	} {
+		if row.severity == "" {
+			row.severity = wire.SeverityError
+		}
 		entry := wire.BuildEntry{PresetEntry: wire.PresetEntry{
-			Key: "a-rule", Target: "source", Severity: wire.SeverityError, Trial: row.trial, Rules: []string{"a"},
+			Key: "a-rule", Target: "source", Severity: row.severity, Trial: row.trial, Rules: []string{"a"},
 			Value: wire.Value(`{"pattern":"eval($A)"}`), Options: wire.Value(`{"language":"TypeScript","message":"no"}`),
 		}}
 		ask := wire.CompareRequest{Packages: []wire.BuildPackage{{Entries: []wire.BuildEntry{entry}}}}

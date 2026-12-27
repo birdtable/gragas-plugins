@@ -81,10 +81,10 @@ func twice(n *yaml.Node) bool {
 	return slices.ContainsFunc(n.Content, twice)
 }
 
-// writtenAt is the severity the built file gives an entry: a rule on trial is written as a warning (word), whatever
-// the rulebook will have it at.
+// writtenAt is the severity the built file gives an entry (word): a rule on trial is written as a warning, whatever the
+// rulebook will have it at, and info as ast-grep's hint.
 func writtenAt(e wire.PresetEntry) wire.Severity {
-	if level, ok := word(e); ok && e.Trial {
+	if level, ok := word(e); ok {
 		return wire.Severity(level)
 	}
 	return e.Severity

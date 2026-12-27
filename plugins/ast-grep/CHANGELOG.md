@@ -13,8 +13,8 @@ Since 4.0.0. A major version: the manifest is of plugin contract 4. It is the on
 - The plugin answers contract 4 alone.
 - The manifest names the line that runs the tool, `node_modules/.bin/ast-grep scan`, so gragas asks a project for
   it in its hooks and in CI.
-- `compare` looks for a rule on trial at the severity it is written at, a warning. Before, it called the built file's
-  own rule missing.
+- `compare` looks for a rule on trial at the severity it is written at, a warning, and for a rule at info as a hint.
+  Before, it called the built file's own rule missing.
 - One `rules.yml` for every package: where one rule of an id cannot carry each entry, it runs wider or stricter and
   `not_done` names the rule and the folder.
 
