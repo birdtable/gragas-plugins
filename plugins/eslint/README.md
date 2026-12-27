@@ -133,7 +133,8 @@ is tighter than the first:
 - `no-cond-assign`: `except-parens`, `always`
 - `consistent-type-specifier-style`: `prefer-inline`, `prefer-top-level`
 
-There is no order for any other value or rule, so another changed value is neither tighter nor looser.
+The two import styles are opposites, and the plugin ranks `prefer-inline` as the weaker one. There is no order for any
+other value or rule, so another changed value is neither tighter nor looser.
 
 A value that is an object or a boolean, and a value beside options, are refused by name. So are options that are a
 plain string: that is a binding's `value`.
@@ -202,9 +203,9 @@ storybook takes them from the prints of such files, and then takes 21 folders at
 
 A config read prints the config of a JavaScript and a TypeScript file at the root, and of one in each folder that
 `files`, `ignores` and `globalIgnores` name plainly. A pattern names the folders written before its first glob sign, a
-leading `**/` passed over: `src/te*/**` names `src/`. With no glob sign, a last part with a dot in it is taken for a
-file, and the pattern names the folder that holds it. A rule that is
-on at the root and not on in such a folder has the folder under `scope.notFor` in its options. A rule that is on in such folders and not at the root has an entry that names them under `scope.onlyFor`, and each of
+leading `**/` passed over: `src/te*/**` names `src/`. With no glob sign, a last part with a dot after its first
+character is taken for a file, so `.storybook` is a folder, and the pattern then names the folder that holds the file. A
+rule that is on at the root and not on in such a folder has the folder under `scope.notFor` in its options. A rule that is on in such folders and not at the root has an entry that names them under `scope.onlyFor`, and each of
 them where it is on for one of JavaScript and TypeScript alone under `scope.notFor` too. A
 folder of made files that the config ignores as a whole is left out: `node_modules`, `dist`, `build`, `out`, `coverage`,
 `.next`, `.nuxt`, `.output`, `.svelte-kit`, `.turbo`, `.cache`, `.vercel`, `storybook-static`. So is

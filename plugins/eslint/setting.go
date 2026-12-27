@@ -93,6 +93,9 @@ func isScalar(v json.RawMessage) bool {
 // valueRules are the rules the rulebook binds with a value. The read of a config cannot see the preset, and an entry
 // read with a value stands as set against a preset entry that states none, so no other rule's option is read as one:
 // it stays the entry's options, which differ from a preset that states none. A rule bound with a value is added here.
+// no-cond-assign has no value in the rulebook yet. Any value of it then passes as set, which is safe for this rule
+// because its default, except-parens, is the looser of its two options. A rule added later on that pattern needs its
+// own reason.
 var valueRules = []string{returnAwait, condAssign, typeSpecifierStyle}
 
 var returnAwait = scopeMark + "typescript-eslint/return-await"
