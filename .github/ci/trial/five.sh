@@ -124,6 +124,12 @@ for file in src/answer.ts src/answer.test.ts; do
     jq -c '.rules as $rules | ["vitest/no-conditional-expect", "vitest/expect-expect", "vitest/no-focused-tests",
       "no-empty", "preserve-caught-error"][] | {key: ., held: $rules[.]}' || echo "not read"
 done
+# Beside it, what the release binds for the same five keys, rule by rule.
+echo "---------------- what the release binds for the five keys"
+find "$work/book" -path '*/rules/*.jsonl' -exec cat {} + |
+  jq -c 'select(.id) | .id as $id | .bindings[]? | select(.tool == "eslint" and (.entry as $key |
+    ["vitest/no-conditional-expect", "vitest/expect-expect", "vitest/no-focused-tests", "no-empty",
+      "preserve-caught-error"] | index($key))) | {rule: $id, binding: .}' || echo "not read"
 
 # named <case> <tool> <key> [row]: with "row" the finding expected is instead exactly the not-judged row on
 # gates.exemptions.1 in eslint.config.mjs that fails the check, printed. After a loosening, check has a finding it did not have, of that tool, that is a judgment
