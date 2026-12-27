@@ -1,0 +1,20 @@
+name: published road
+
+# A trial: what a new project meets with what is published today. It runs on a push to its own branch alone.
+on:
+  push:
+    branches: [trial/published-road]
+
+permissions:
+  contents: read
+
+jobs:
+  published-road:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: a new project with the published gragas and rulebook
+        run: bash .github/ci/trial/published-road.sh v0.5.0
