@@ -38,6 +38,9 @@ settings_file() {
   fi
 }
 
+# What check says where a served tool did not run; the rows of tools no plugin serves are not it.
+unready='is not ready on this machine|bindings not judged'
+
 # mend <output file> <command>: one remedy, not yet applied, for what the output says. Ends 1 where there is none.
 mend() {
   local out=$1
@@ -54,15 +57,15 @@ mend() {
   elif [ ! -e "$state/base" ] && grep -q -F 'GRAGAS_BASE_REF' "$out"; then
     : >"$state/base"
     echo ">> the words name it: GRAGAS_BASE_REF is set to the branch base" >>"$walk"
-  elif [ "$2" = check ] && [ ! -e "$state/userns" ] && grep -q -i 'not checked' "$out"; then
+  elif [ "$2" = check ] && [ ! -e "$state/userns" ] && grep -q -E "$unready" "$out"; then
     sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >>"$walk"
     : >"$state/userns"
     echo ">> a user stands here, unless the words above name this: Ubuntu's user namespace setting is opened by sudo" \
       >>"$walk"
-  elif [ "$2" = check ] && [ ! -e "$state/netblock" ] && grep -q -i 'not checked' "$out"; then
+  elif [ "$2" = check ] && [ ! -e "$state/netblock" ] && grep -q -E "$unready" "$out"; then
     : >"$state/netblock"
     echo ">> a user stands here: no words ask for sandbox: netblock; the trial writes it" >>"$walk"
-  elif [ "$2" = check ] && [ ! -e "$state/tools" ] && grep -q -i 'not checked' "$out"; then
+  elif [ "$2" = check ] && [ ! -e "$state/tools" ] && grep -q -E "$unready" "$out"; then
     outside_tools >>"$work/outside.log" 2>&1
     : >"$state/tools"
     echo ">> a user stands here: no words ask for tool-paths; the trial names the tools" >>"$walk"
