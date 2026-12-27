@@ -61,15 +61,13 @@ jobs:
         run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" "${{ matrix.package }}"
 
   five:
-    # Off until it has its commits: a gragas that takes the lines ESLint, tsc and ast-grep ask for, and in
-    # PLUGIN_SHAS golangci-lint's and tsc's.
-    if: false
     env:
-      GRAGAS_SHA: ""
+      GRAGAS_SHA: 39b2dab5a48517f177a8acf0f3f4c7ae65c2e0cb
       # tsc, to run with the other four while tsc's plugin has no head.
       LEAVE_OUT: ""
       PLUGIN_SHAS: >-
         golangci-lint=fc88cfb2d3bc27b2b87809d275fb41807800c5c7
+        tsc=4d0d57a9f70bda0fec41fb727a71705275675b4f
         eslint=59e51f5207fde3efad1852f4b30bfaee496a4ab6
         ast-grep=ee986b621f7498b015f4a228b3faf6449770006c
         markdownlint-cli2=181cef486d19456f005facfd91be5b02db7be5a4

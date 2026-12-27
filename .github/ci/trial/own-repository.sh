@@ -10,7 +10,7 @@
 # After all of it is printed the run is red where the first check ends 0 or does not miss the line in CI, where the
 # second still misses it, where either leaves a tool of this release not checked or says of one of its files or
 # rules that it is not judged, or where either has judged no rule that golangci-lint alone checks. It is red at once,
-# before any approval, where the plugin built here has not the sha256 given.
+# before any check, where the plugin built here has not the sha256 given.
 #
 # usage, from the repository's root: bash .github/ci/trial/own-repository.sh <full gragas sha> <full rulebook sha>
 # With GOLANGCI_SHA set to a full sha of this repository, golangci-lint's plugin is that commit's, not this tree's.
