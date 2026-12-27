@@ -26,8 +26,10 @@ since markdownlint-cli2 0.24.0 takes it in place of the `config` object of a `.m
 latter; else in a new `.markdownlint.jsonc`. A config extends one file, so where it already names another, or is
 JavaScript, no line is added and every rule of the built file is named under `not_done`.
 
-The manifest's setting is `/extends`. In a project whose only config is a `.markdownlint-cli2.*` one, `build` asks
-for the line under `/config/extends`, and `gragas check`, which looks at `/extends`, lists the setting as not checked.
+The manifest's setting is `/extends`. gragas hands `build` none of the project's own config files, so in a project
+the line it asks for is always `extends` in `.markdownlint.jsonc`. Where the project keeps its settings in a
+`.markdownlint-cli2.*` file, a new `.markdownlint.jsonc` takes the place of that file's `config`, and it is read before
+a `.markdownlint.json` or `.yaml` too, so carry those settings over into the new file.
 
 markdownlint holds one setting of a rule for every file. The built file is the root package's. An entry that a package
 below has otherwise, a root entry it lacks, a level or a leave-out asked for some folders only, and an entry's `files`
