@@ -1,0 +1,31 @@
+# A trial on the branch trial/own-repository, which is never merged: gragas's own repository, checked with all five
+# plugins. It approves plugins, so it refuses any machine but a GitHub-hosted runner. No secret, read access only.
+name: own-repository
+on:
+  push:
+    branches: [trial/own-repository]
+permissions:
+  contents: read
+env:
+  GRAGAS_SHA: e9a81ca3ff3747d987cae50c14301eb42b52df3d
+  # A commit merged into it in each job, for a pull request that has not landed. Empty: none.
+  GRAGAS_WITH: ""
+  RULEBOOK_SHA: 00ab3aa68d4c4672103205b97c4428bebe22d0b6
+  # The release every job makes from that commit; a job whose release has another number is red.
+  RULEBOOK_VERSION: 4.0.0
+  PLUGIN_SHAS: >-
+    golangci-lint=8c2b8a664a4f21bbbf582944adeebd791a9db1b8
+    tsc=8c2b8a664a4f21bbbf582944adeebd791a9db1b8
+    eslint=8c2b8a664a4f21bbbf582944adeebd791a9db1b8
+    ast-grep=8c2b8a664a4f21bbbf582944adeebd791a9db1b8
+    markdownlint-cli2=8c2b8a664a4f21bbbf582944adeebd791a9db1b8
+jobs:
+  own-repository:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: gragas's own repository
+        run: bash .github/ci/trial/own-repository.sh "$GRAGAS_SHA" "$RULEBOOK_SHA"

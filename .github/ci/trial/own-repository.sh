@@ -23,9 +23,8 @@ set -euo pipefail
 GRAGAS_SHA=${1:?the full sha of gragas} RULEBOOK_SHA=${2:?the full sha of the rulebook}
 . .github/ci/trial/lib.sh
 . .github/ci/trial/proof.sh
-# The release here holds golangci-lint alone. The other tools' rules are listed as hand-written, so nothing here
-# judges them.
-left_out="eslint tsc ast-grep markdownlint-cli2"
+# The release here holds all five plugins, so each judges what the repository has for it.
+left_out=""
 
 take_plugins
 gragas_and_book
@@ -38,13 +37,18 @@ fetched "$repo" "$work/source" "$GRAGAS_SHA"
 git -C "$repo" remote set-url origin https://github.com/birdtable/gragas
 git -C "$repo" checkout -q -b trial
 machine "$work/home-own" "$repo"
-# Its pin names an older release from another source, so it is taken away and the repository is pinned anew. Its
-# dependencies are not installed: what needs them says so below.
+# Its pin names an older release from another source, so it is taken away and the repository is pinned anew.
 git -C "$repo" rm -q --ignore-unmatch .gragas/pin.json .gragas/pin-commit .gragas/pin-fingerprint
 committed "$repo" "trial: the old pin taken away"
 set_up "$repo" --kind project --rulebook gragas-rules --from "$from" --version "$version_made" \
   --kinds cli,web-app
 place_files "$repo"
+# The explorer's own packages, as its lock file has them and with no install script: its ESLint config and its
+# tsconfigs are read with them. The pnpm is the one its package.json names.
+pnpm_version=$(jq -er '.packageManager | capture("^pnpm@(?<v>[0-9.]+)").v' "$repo/explorer/package.json")
+npm install --silent --ignore-scripts --no-audit --no-fund -g --prefix "$work/pnpm" "pnpm@$pnpm_version"
+(cd "$repo/explorer" && node "$work/pnpm/lib/node_modules/pnpm/bin/pnpm.mjs" install --frozen-lockfile --ignore-scripts)
+[ -d "$repo/explorer/node_modules" ] || { echo "::error::the explorer's packages are not there"; exit 1; }
 [ -f "$repo/.gragas/presets/golangci-lint/.golangci.yml" ] ||
   { echo "::error::golangci-lint's file is not there after init --apply"; exit 1; }
 echo "files placed:"
