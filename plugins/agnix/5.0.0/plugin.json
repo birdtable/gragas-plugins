@@ -1,0 +1,34 @@
+{
+  "contract": 4,
+  "needs": ["off-entries", "pair-trees"],
+  "kind": "tool",
+  "name": "agnix",
+  "version": "5.0.0",
+  "tool": "agnix",
+  "tool_versions": ">=0.62.0 <0.62.1",
+  "targets": ["prose"],
+  "provides": ["plan", "entries", "findings", "build", "compare"],
+  "delivery": "place",
+  "extends": false,
+  "pair_trees": true,
+  "warning": true,
+  "config_loads_code": false,
+  "code_configs": [],
+  "wiring": {
+    "run_line": "agnix --config .gragas/presets/agnix/shared.agnix.toml ."
+  },
+  "programs": [
+    {
+      "id": "agnix",
+      "versions": ">=0.62.0 <0.62.1",
+      "version_argv": ["--version"],
+      "version_pattern": "agnix ([0-9]+\\.[0-9]+\\.[0-9]+)",
+      "path": ".tools/bin/agnix"
+    }
+  ],
+  "build": {"names": ["shared.agnix.toml"], "inputs": [], "mark": true, "own": "project.toml"},
+  "setting": {"file": "shared.agnix.toml", "argv": ["--config", "{file}"]},
+  "waive": {"comment": "<!-- agnix-disable-next-line {entry} gragas waiver {waiver} -->"},
+  "config": {"files": [".agnix.toml"]},
+  "wasm": "sha256:dd1f2dde071082ef14c5326c020d861ece970f36b6452de15ccdd9a0bba39993"
+}

@@ -1,0 +1,32 @@
+{
+  "ok": {
+    "lines": [
+      {
+        "file": "project.toml",
+        "line": 2,
+        "end_line": 2,
+        "rule": "agents.instructions.2",
+        "folders": [
+          ""
+        ],
+        "verdict": "weaker",
+        "theirs": "CC-MEM-018 is disabled",
+        "looser": true
+      },
+      {
+        "file": "project.toml",
+        "line": 5,
+        "end_line": 5,
+        "rule": "agents.instructions.2",
+        "folders": [
+          ""
+        ],
+        "verdict": "weaker",
+        "theirs": "CC-MEM-018 = Warning",
+        "looser": true
+      }
+    ],
+    "missing": [],
+    "unread": []
+  }
+}
