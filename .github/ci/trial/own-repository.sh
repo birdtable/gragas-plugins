@@ -47,7 +47,9 @@ place_files "$repo"
 # tsconfigs are read with them. The pnpm is the one its package.json names.
 pnpm_version=$(jq -er '.packageManager | capture("^pnpm@(?<v>[0-9.]+)").v' "$repo/explorer/package.json")
 npm install --silent --ignore-scripts --no-audit --no-fund -g --prefix "$work/pnpm" "pnpm@$pnpm_version"
-(cd "$repo/explorer" && node "$work/pnpm/lib/node_modules/pnpm/bin/pnpm.mjs" install --frozen-lockfile --ignore-scripts)
+# The Node here is the rulebook's, which the explorer's engines field doesn't name, so that field stops nothing.
+(cd "$repo/explorer" && node "$work/pnpm/lib/node_modules/pnpm/bin/pnpm.mjs" install --frozen-lockfile --ignore-scripts \
+  --config.engine-strict=false)
 [ -d "$repo/explorer/node_modules" ] || { echo "::error::the explorer's packages are not there"; exit 1; }
 [ -f "$repo/.gragas/presets/golangci-lint/.golangci.yml" ] ||
   { echo "::error::golangci-lint's file is not there after init --apply"; exit 1; }
