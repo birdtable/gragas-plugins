@@ -46,6 +46,8 @@ them with the rules the rulebook binds to ast-grep. With `languageGlobs`, `langu
 set, it says of no rule that it is held.
 
 - `gragas build` writes `rules.yml` from the rulebook's bindings.
+- A rule on trial is written as a warning, and `compare` looks for a warning, in the built file and in a project's
+  own copy.
 - The run line gragas asks a project for is `node_modules/.bin/ast-grep scan`, over the whole project.
 - `gragas prove` runs the rules' example pairs with that file. If it says that it leaves the tool out, name the
   level with `--level`.

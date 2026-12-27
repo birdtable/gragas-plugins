@@ -81,6 +81,15 @@ func twice(n *yaml.Node) bool {
 	return slices.ContainsFunc(n.Content, twice)
 }
 
+// writtenAt is the severity the built file gives an entry: a rule on trial is written as a warning (word), whatever
+// the rulebook will have it at.
+func writtenAt(e wire.PresetEntry) wire.Severity {
+	if level, ok := word(e); ok && e.Trial {
+		return wire.Severity(level)
+	}
+	return e.Severity
+}
+
 // built is whether a built file's rules give ast-grep what the entry says: the id, what it matches and its severity.
 // Where it is left out of folders the built file says so itself, which is no difference.
 func built(ours wire.PresetEntry, rules []ownRule) bool {
@@ -91,7 +100,7 @@ func built(ours wire.PresetEntry, rules []ownRule) bool {
 	return slices.ContainsFunc(rules, func(r ownRule) bool {
 		id, _ := r.members["id"].(string)
 		severity, _ := r.members["severity"].(string)
-		return id == ours.Key && severity == string(ours.Severity) && reflect.DeepEqual(value, r.members["rule"])
+		return id == ours.Key && severity == string(writtenAt(ours)) && reflect.DeepEqual(value, r.members["rule"])
 	})
 }
 
@@ -254,8 +263,8 @@ func compare(r wire.CompareRequest) wire.CompareResponse {
 					out.Unread = append(out.Unread, wire.Unread{File: o.file, Why: at + ours.Key + " has a severity ast-grep has no level for"})
 					continue
 				}
-				line := wire.CompareLine{File: o.file, Line: o.severityAt, EndLine: o.severityAt, Folders: folders, Verdict: wire.VerdictCovered, Ours: said(ours.Severity), Theirs: said(severity)}
-				if want := strengths[string(ours.Severity)]; got != want {
+				line := wire.CompareLine{File: o.file, Line: o.severityAt, EndLine: o.severityAt, Folders: folders, Verdict: wire.VerdictCovered, Ours: said(writtenAt(ours.PresetEntry)), Theirs: said(severity)}
+				if want := strengths[string(writtenAt(ours.PresetEntry))]; got != want {
 					looser := got < want
 					line.Looser = &looser
 					line.Verdict = wire.VerdictStricter
