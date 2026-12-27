@@ -1,13 +1,13 @@
 {
-  "contract": 3,
+  "contract": 4,
   "features": [],
-  "op": "entries",
+  "op": "findings",
   "body": {
     "tool_version": "1.7.12",
     "scratch": "/scratch",
     "config": [
       {
-        "path": "actionlint.yaml",
+        "path": ".github/actionlint.yaml",
         "data": {
           "text": "paths:\n  '**':\n    ignore: [unknown]\n"
         }
@@ -29,6 +29,8 @@
         "files": []
       }
     ],
-    "target": "source"
+    "fixtures": [
+      ".github/workflows/a.yml"
+    ]
   }
 }

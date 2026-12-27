@@ -1,7 +1,7 @@
 {
-  "contract": 3,
+  "contract": 4,
   "features": [],
-  "op": "entries",
+  "op": "findings",
   "body": {
     "tool_version": "1.7.12",
     "scratch": "/scratch",
@@ -18,9 +18,9 @@
         "round": 0,
         "step": 0,
         "kind": "run",
-        "exit": 0,
+        "exit": 1,
         "stdout": {
-          "text": ""
+          "text": ".github/workflows/a.yml:5:3: m [expression]\n"
         },
         "stderr": {
           "text": ""
@@ -29,6 +29,8 @@
         "files": []
       }
     ],
-    "target": "source"
+    "fixtures": [
+      ".github/workflows/a.yml"
+    ]
   }
 }

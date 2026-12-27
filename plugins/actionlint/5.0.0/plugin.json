@@ -1,9 +1,9 @@
 {
-  "contract": 3,
+  "contract": 4,
   "needs": [],
   "kind": "tool",
   "name": "actionlint",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "config_loads_code": false,
   "code_configs": [],
   "tool": "actionlint",

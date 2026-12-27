@@ -1,4 +1,4 @@
-// Command actionlint is the actionlint plugin of plugin contract 3: one entry for each kind of problem the pinned
+// Command actionlint is the actionlint plugin of plugin contract 4: one entry for each kind of problem the pinned
 // release reports, its config's ignore patterns as the entry's value. Built for wasip1 it is
 // plugins/actionlint/<version>/plugin.wasm.
 package main

@@ -1,5 +1,5 @@
 {
-  "contract": 3,
+  "contract": 4,
   "features": [],
   "op": "plan",
   "body": {
@@ -7,7 +7,7 @@
     "scratch": "/scratch",
     "config": [
       {
-        "path": "actionlint.yaml",
+        "path": ".github/actionlint.yaml",
         "data": {
           "text": "paths:\n  '**':\n    ignore: [unknown]\n"
         }

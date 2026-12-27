@@ -15,7 +15,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "4.0.0"
+const bundle = "5.0.0"
 
 var update = flag.Bool("update", false, "write the testdata/cases that this package makes; a person reads the diff")
 
@@ -51,6 +51,7 @@ func cases() []kase {
 		{"21-entries", "entries", en(ran(0, "")[0])},
 		{"22-entries", "entries", en(ran(3, "")[0])},
 		{"23-entries", "entries", wire.EntriesRequest{Gathered: gathered(byBase, ran(0, "")[0]), Target: "source"}},
+		{"24-entries", "entries", wire.EntriesRequest{Gathered: gathered(nil, ran(0, "")[0]), Target: "source"}},
 		{"25-findings", "findings", fd(ran(0, "")[0])},
 		{"26-findings", "findings", fd(ran(1, row)[0])},
 		{"27-findings", "findings", fd(ran(3, "")[0])},
@@ -68,7 +69,7 @@ func envelope(t *testing.T, k kase) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := json.MarshalIndent(wire.Request{Contract: 3, Features: []string{}, Op: k.op, Body: body}, "", "  ")
+	b, err := json.MarshalIndent(wire.Request{Contract: 4, Features: []string{}, Op: k.op, Body: body}, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
