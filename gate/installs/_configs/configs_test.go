@@ -112,7 +112,7 @@ var projects = []project{
 		name: "go", plugin: "go", want: noFile, met: "one", missed: "two",
 	},
 	{
-		name: "markdownlint-cli2", plugin: "markdownlint-cli2", want: noReader, met: "one", missed: "two",
+		name: "markdownlint-cli2", plugin: "markdownlint-cli2", want: notReady, met: "one", missed: "two",
 		files: map[string]string{".markdownlint-cli2.jsonc": `{"config":{"MD013":false}}` + "\n"},
 	},
 	{
