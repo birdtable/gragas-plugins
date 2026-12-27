@@ -366,8 +366,9 @@ b_point() {
   [[ $ended = 0 || $ended = 1 ]] || fail "check ended $ended, so it did not judge"
   not_checked "$folder" "$served" || fail "check after the move did not judge every tool; its rows are above"
   own_kept "$folder"
-  # A plan of one more waiver, nothing applied: gragas refuses a file that is not in its own form.
-  said "$folder" waive code.size.1 --path src --reason "a plan alone" --waiver-kind planned-fix \
+  # A plan of one more waiver, nothing applied: gragas refuses a file that is not in its own form. It is for a path no
+  # waiver covers, since a waiver that is there already is a plan with nothing to do, which reads no form.
+  said "$folder" waive code.size.1 --path main.go --reason "a plan alone" --waiver-kind planned-fix \
     --waiver-owner orchard --expiry "$(date -u -d '+60 days' +%F)"
   [[ $ended = 6 && $(said_whole) == *"This was a dry run and nothing was changed."* ]] ||
     fail "one more waiver's plan ended $ended: gragas does not take waivers.jsonl as the notes' command writes it"
