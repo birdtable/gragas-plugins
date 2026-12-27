@@ -401,7 +401,7 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 			}
 		}
 	}
-	return out
+	return netted(r, file, out)
 }
 
 // Compare holds what ESLint printed of the project's config, which is what the plugin's own plan for the config gave,
