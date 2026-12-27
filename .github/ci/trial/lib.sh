@@ -223,6 +223,17 @@ set_up() {
   plan=$(gg "$folder" init "$@" 2>&1) || true
   printf '%s\n' "$plan"
   joined=$(tr -s '[:space:]' ' ' <<<"$plan")
+  # No words here name the parts: they are the ones init proposes and prints, taken as printed, as a person would.
+  local parts base
+  parts=$(grep -oE 'the parts proposed: [a-z0-9, -]+; --parts decides' <<<"$joined" | head -n 1) ||
+    { echo "::error::init, given no --parts, proposed none"; return 1; }
+  parts=${parts#the parts proposed: }
+  parts=${parts%; --parts decides}
+  parts=${parts// /}
+  for base in code gates docs; do
+    [[ ",$parts," == *",$base,"* ]] || { echo "::error::init proposes no part $base of the base: $parts"; return 1; }
+  done
+  set -- "$@" --parts "$parts"
   approval=$(grep -oE 'gragas plugin approve --from-lock --digest sha256:[0-9a-f]{64} --apply' <<<"$joined" |
     tail -n 1) || approval=""
   release=$(grep -oE 'plugin approve --from [^ ]+ --version [^ ]+ --content-hash t2:[0-9a-f]{64}( --digest sha256:[0-9a-f]{64})?' \
@@ -301,7 +312,7 @@ project() {
   committed "$folder" project
   machine "$work/home-$(basename "$folder")" "$folder"
   set_up "$folder" --kind project --rulebook gragas-rules --from "$from" --version "$version_made" \
-    --parts "ts${with_go:+,go}" --kinds cli
+    --kinds cli
   [ -n "$approval" ] || { echo "::error::no line for CI's approval in init's plan"; return 1; }
   # Only the plugins' own install lines: they hold what the built ESLint file imports. The rulebook's npm
   # package is not installed, since no config extends a file of it.

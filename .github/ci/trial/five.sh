@@ -44,7 +44,7 @@ if read_check base; then
   missing=$(jq -c '.findings[] | select(.kind == "wiring-missing")' "$work/base.json")
   [ -z "$missing" ] || { printf '%s\n' "$missing"; fail "check misses a line"; }
   for tool in "${served[@]}"; do
-    tool_judged "$folder/.gragas/holds.json" "$tool" || fail "check judged no rule of $tool"
+    tool_judged "$folder/.gragas/holds.json" "$tool" "$folder/.gragas/pin.json" || fail "check judged no rule of $tool"
   done
 fi
 

@@ -102,7 +102,7 @@ fi
 committed "$folder" project
 
 set_up "$folder" --kind project --rulebook gragas-rules --from "$from" --version "$version_made" \
-  --parts ts,go --kinds cli
+  --kinds cli
 
 # What init --apply printed, one line to add a row: label, tool, text, place.
 rows=$work/rows.tsv

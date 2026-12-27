@@ -22,16 +22,20 @@ witnesses() {
   esac
 }
 
-# tool_judged <holds.json> <tool>: check writes there how many rules that apply are held, and names each that is open,
-# among them every one whose tool it did not judge. So one of the tool's own rules that is not named was judged. The
-# file has no list of the rules that apply: the project's parts have to be the witnesses' own.
+# tool_judged <holds.json> <tool> <pin.json>: check writes in the first how many rules that apply are held, and names
+# each that is open, among them every one whose tool it did not judge. It has no list of the rules that apply: a rule
+# applies only where the first word of its id is a part of the pin. So one of the tool's own rules that is of such a
+# part and is not named open was judged. A tool none of whose rules applies has none held, and is red.
 tool_judged() {
   local rules
   rules=$(witnesses "$2")
   [ -n "$rules" ] || { echo "no rule is named for $2"; return 1; }
-  jq -e --arg rules "$rules" '(.holds.held | type) == "number" and .holds.held > 0 and (.holds.open | type) == "array"
-    and (($rules | split(" ")) - [.holds.open[].rule] | length) > 0' "$1" >/dev/null 2>&1 ||
-    { echo "no rule of $2 alone is judged: $rules"; return 1; }
+  jq -e --arg rules "$rules" --slurpfile pin "$3" '
+    [$pin[0].tags[] | select(startswith("part:")) | ltrimstr("part:")] as $parts
+    | (.holds.held | type) == "number" and .holds.held > 0 and (.holds.open | type) == "array"
+    and ([.holds.open[].rule] as $open
+      | [$rules | split(" ")[] | select((split(".")[0]) as $p | $parts | index([$p]))] - $open | length) > 0' \
+    "$1" >/dev/null 2>&1 || { echo "no rule of $2 alone is judged: $rules"; return 1; }
 }
 
 # calls <log>: each plugin call a measuring build said: plugin, operation, time.

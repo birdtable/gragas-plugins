@@ -51,7 +51,7 @@ machine "$work/home-own" "$repo"
 git -C "$repo" rm -q --ignore-unmatch .gragas/pin.json .gragas/pin-commit .gragas/pin-fingerprint
 committed "$repo" "trial: the old pin taken away"
 set_up "$repo" --kind project --rulebook gragas-rules --from "$from" --version "$version_made" \
-  --parts go,ts,cli,code,tests,arch,gates,supply,agents --kinds cli,web-app
+  --kinds cli,web-app
 place_files "$repo"
 [ -f "$repo/.gragas/presets/golangci-lint/.golangci.yml" ] ||
   { echo "::error::golangci-lint's file is not there after init --apply"; exit 1; }
@@ -153,7 +153,7 @@ fail() { echo "::error::red: $1"; red=1; }
 served=$(jq -cn '$ARGS.positional' --args "${moved[@]}")
 missed=()
 for run in first second; do
-  tool_judged "$work/$run.holds.json" golangci-lint || fail "the $run check judged no rule of golangci-lint"
+  tool_judged "$work/$run.holds.json" golangci-lint "$repo/.gragas/pin.json" || fail "the $run check judged no rule of golangci-lint"
   if ! jq -e '(.not_checked | type) == "array" and (.findings | type) == "array"' "$work/$run.json" >/dev/null; then
     fail "the $run check gave no JSON to judge"
     continue
