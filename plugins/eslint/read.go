@@ -69,6 +69,12 @@ func (e Eslint) printSteps(req wire.PlanRequest) (wire.PlanResponse, error) {
 // plan's two prints are both in have they are merged: a rule of TypeScript files alone is read from the TypeScript print,
 // and of any other rule the weaker of the two, so that a rule off or lower for one of the files is not hidden.
 func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
+	// gragas sends no config where there is none at the project's root, and the plan then holds no print
+	if len(req.Config) == 0 {
+		return wire.EntriesResponse{}, plugin.Unreadablef("/config", "there is no ESLint config at the project's root, "+
+			"the folder that holds .gragas, and one in a folder below does not stand in for it: "+
+			"add eslint.config.mjs at the root with the lines `gragas init` prints")
+	}
 	var built []byte
 	reads := 0
 	if takesBuilt(req.Config) {

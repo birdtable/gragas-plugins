@@ -127,7 +127,7 @@ func readRules(t *testing.T, rules string) string {
 		t.Fatal(err)
 	}
 	have := `{"cut":false,"exit":0,"files":[],"kind":"run","round":0,"stderr":{"text":""},"stdout":{"text":` + string(printed) + `},"step":0}`
-	return string(answer(t, []byte(`{"body":{"config":[],"have":[`+have+`,`+have+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`)))
+	return string(answer(t, []byte(`{"body":{"config":`+anyConfig+`,"have":[`+have+`,`+have+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`)))
 }
 
 func wantEntries(t *testing.T, out string, want ...string) {
@@ -184,7 +184,7 @@ func TestTheReadTellsNoInlineConfig(t *testing.T) {
 			t.Fatal(err)
 		}
 		run := `{"cut":false,"exit":0,"files":[],"kind":"run","round":0,"stderr":{"text":""},"stdout":{"text":` + string(b) + `},"step":0}`
-		return string(answer(t, []byte(`{"body":{"config":[],"have":[`+run+`,`+run+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`)))
+		return string(answer(t, []byte(`{"body":{"config":`+anyConfig+`,"have":[`+run+`,`+run+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`)))
 	}
 	const told = `{"key":"linterOptions.noInlineConfig","on":true,"severity":"error","except":[]}`
 	if out := read(`{"noInlineConfig":true}`); strings.Count(out, told) != 1 {
