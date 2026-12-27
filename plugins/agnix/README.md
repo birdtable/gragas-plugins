@@ -35,7 +35,8 @@ a rule set to warn, and an entry on trial, is written `Warning`.
 
 A project's own lines stand in `.gragas/presets/agnix/project.toml`, under the same keys as a config (below). They
 stand over the built ones: `disabled_rules`, a category that is `false` and a `severity` replace what the entries ask,
-and the compare says each one that is weaker. A file with any other key is refused. agnix has one level a rule and the
+and the compare says each one that is weaker. Of the other keys, `ignore_inline_suppressions` and `locale` are written;
+the rest that a config may hold are accepted and not written. A file with any other key is refused. agnix has one level a rule and the
 project one config, so what is decided of one folder alone is listed as not done. No rule takes a value or exempts
 files.
 
