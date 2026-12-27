@@ -87,8 +87,8 @@ func TestGragasOwnRequests(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// The project's file sets lll, which no rule bound here holds: an answer that lists it as unread, "not known",
-		// answers for the file as a line does.
+		// The file sets gocyclo's min-complexity, bound by code.idioms.4, and the entry gives gocyclo no value to compare
+		// with: an answer that lists it as unread, "not known", answers for the file as a line does.
 		own := r.Own[0].Path
 		if !slices.ContainsFunc(got.Lines, func(l wire.CompareLine) bool { return l.File == own }) &&
 			!slices.ContainsFunc(got.Unread, func(u wire.Unread) bool { return u.File == own }) {
