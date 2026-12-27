@@ -116,11 +116,9 @@ fi
 
 # ast-grep: the project's own rule of the same id and match, off.
 rule=code-comments-2-todo-ts
-awk -v id="id: $rule" '
-  /^---/ { if (hit) exit; doc = ""; next }
-  { sub(/^severity: .*/, "severity: off"); doc = doc $0 "\n"; if ($0 == id) hit = 1 }
-  END { if (hit) printf "%s", doc }
-' "$folder/.gragas/presets/ast-grep/rules.yml" >"$work/loose.yml" || true
+# The built file's documents are JSON, between "---" lines and under a comment.
+sed -e '/^---$/d' -e '/^#/d' "$folder/.gragas/presets/ast-grep/rules.yml" |
+  jq --arg id "$rule" 'select(.id == $id) | .severity = "off"' >"$work/loose.yml" || true
 if [ -s "$work/loose.yml" ]; then
   cp "$work/loose.yml" "$folder/rules/loose.yml"
   named_by_check ast-grep ast-grep "$rule"

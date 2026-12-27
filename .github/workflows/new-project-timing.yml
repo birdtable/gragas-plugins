@@ -26,6 +26,8 @@ jobs:
       - name: the check of a new project, three times, then by call
         run: bash .github/ci/trial/timing.sh "$GRAGAS_SHA" "$RULEBOOK_SHA"
   own-repository:
+    # Its proof is done and what it proved has landed.
+    if: false
     env:
       GRAGAS_SHA: 6bed3ff695debe3556a0e2062a6f97e125b738af
       # Empty: golangci-lint's plugin is this tree's. A full sha of this repository: that commit's.
@@ -62,14 +64,14 @@ jobs:
 
   five:
     env:
-      GRAGAS_SHA: 39b2dab5a48517f177a8acf0f3f4c7ae65c2e0cb
+      GRAGAS_SHA: 3e9c8c3d71c915118d372b10326d994d4556551e
       # tsc, to run with the other four while tsc's plugin has no head.
       LEAVE_OUT: ""
       PLUGIN_SHAS: >-
         golangci-lint=fc88cfb2d3bc27b2b87809d275fb41807800c5c7
         tsc=4d0d57a9f70bda0fec41fb727a71705275675b4f
         eslint=59e51f5207fde3efad1852f4b30bfaee496a4ab6
-        ast-grep=ee986b621f7498b015f4a228b3faf6449770006c
+        ast-grep=61c24bcc37b1a22c5914b3d68b9c3afae9dfb0bf
         markdownlint-cli2=181cef486d19456f005facfd91be5b02db7be5a4
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -83,12 +85,12 @@ jobs:
   # How long each plugin call of a release takes, with a gragas of this job's own that does not cut a call at 30 s.
   measure:
     env:
-      GRAGAS_SHA: 39b2dab5a48517f177a8acf0f3f4c7ae65c2e0cb
+      GRAGAS_SHA: 3e9c8c3d71c915118d372b10326d994d4556551e
       PLUGIN_SHAS: >-
         golangci-lint=fc88cfb2d3bc27b2b87809d275fb41807800c5c7
         tsc=4d0d57a9f70bda0fec41fb727a71705275675b4f
         eslint=59e51f5207fde3efad1852f4b30bfaee496a4ab6
-        ast-grep=ee986b621f7498b015f4a228b3faf6449770006c
+        ast-grep=61c24bcc37b1a22c5914b3d68b9c3afae9dfb0bf
         markdownlint-cli2=181cef486d19456f005facfd91be5b02db7be5a4
     runs-on: ubuntu-latest
     timeout-minutes: 45

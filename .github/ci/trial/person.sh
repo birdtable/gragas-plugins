@@ -141,7 +141,7 @@ while IFS= read -r row; do
   else
     block=0
   fi
-done <"$work/init.out"
+done < <(awk -f .github/ci/trial/flat.awk "$work/init.out")
 awk '!seen[$0]++' "$rows" >"$rows.once"
 echo "---------------- the lines read from init --apply"
 cat "$rows.once"
