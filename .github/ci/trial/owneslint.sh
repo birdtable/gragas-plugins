@@ -28,8 +28,10 @@ read_own() {
 
 if read_own with-own; then
   passed=$ended
-  # A config that was not read leaves a row and no finding: red, whatever ESLint holds.
-  unread=$(jq -c '(.not_checked[]? | select(.tool == "eslint" or (.msg | test("eslint[.]config[.]js|^eslint:")))),
+  # A config that was not read leaves a row and no finding: red, whatever ESLint holds. The row that says that the
+  # placed rules may not be in force, since ESLint may go by the other file, is the true word here and no such row.
+  unread=$(jq -c '(.not_checked[]? | select(.tool == "eslint" or (.msg | test("eslint[.]config[.]js|^eslint:"))) |
+      select(.msg | startswith("eslint: the rules placed for it may not be in force: eslint.config.js is a config") | not)),
     (.findings[] | select(.kind == "not-judged" and (.msg | test("eslint[.]config[.]js"))))' "$work/with-own.json")
   [ -z "$unread" ] || { printf '%s\n' "$unread"; fail "check did not read something of ESLint's, and left a row"; }
   if jq -e '.[0] == 2' <<<"${held:-null}" >/dev/null; then
