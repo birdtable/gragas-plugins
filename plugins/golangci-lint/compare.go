@@ -299,6 +299,12 @@ func (c comparison) item(n *yaml.Node, path []string) {
 			return
 		}
 		c.line(n, "", wire.VerdictWeaker, "", text(n), "theirs")
+	case "formatters.exclusions.paths":
+		if n.Value == installedPackages {
+			c.line(n, "", wire.VerdictCovered, n.Value, n.Value, "")
+			return
+		}
+		c.line(n, "", wire.VerdictExtra, "", text(n), "")
 	default:
 		if linter == "" {
 			c.line(n, "", wire.VerdictExtra, "", text(n), "")

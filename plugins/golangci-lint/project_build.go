@@ -558,7 +558,7 @@ func leaveOutInstalled(text []byte) ([]byte, error) {
 		paths := valueAt(root, []string{block, "exclusions", "paths"})
 		if paths == nil {
 			paths = &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
-			put(mappingAt(mappingAt(root, block), "exclusions"), "paths", paths)
+			put(foldedAt(foldedAt(root, block), "exclusions"), "paths", paths)
 		}
 		if paths.Kind != yaml.SequenceNode {
 			// The tool reads one string as rows parted by commas, and null as no row.
@@ -577,6 +577,16 @@ func leaveOutInstalled(text []byte) ([]byte, error) {
 	var b bytes.Buffer
 	writeJSON(&b, root)
 	return b.Bytes(), nil
+}
+
+// foldedAt is mappingAt for a key the project may have written in other capitals: the tool reads both as one.
+func foldedAt(m *yaml.Node, key string) *yaml.Node {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if strings.EqualFold(m.Content[i].Value, key) {
+			return mappingAt(m, m.Content[i].Value)
+		}
+	}
+	return mappingAt(m, key)
 }
 
 // rootPaths sets the path mode of the built file or of a fixture run's copy of it, last: the project's lines are checked
