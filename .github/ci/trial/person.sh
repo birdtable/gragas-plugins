@@ -138,10 +138,13 @@ while IFS= read -r row; do
     printf '%s\n' "${row# }" >>"$saved/$hook"
   elif [[ $row == "  "* ]]; then
     fail "a line of a kind this job does not know: $row"
-  else
+  elif [[ -z $row || $row == "Take these out,"* ]]; then
     block=0
+  else
+    # The block ends on an empty row: any other row at the margin is the rest of a line gragas broke.
+    fail "a broken row in the printed block: $row"
   fi
-done < <(awk -f .github/ci/trial/flat.awk "$work/init.out")
+done <"$work/init.out"
 awk '!seen[$0]++' "$rows" >"$rows.once"
 echo "---------------- the lines read from init --apply"
 cat "$rows.once"
