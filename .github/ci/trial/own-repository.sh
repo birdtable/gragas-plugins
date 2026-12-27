@@ -3,12 +3,16 @@
 # with golangci-lint's CI line added. No other line is added to its configs. The whole output stays in the log.
 # Three checks, two of them judged:
 #   first  (judged)      the pinned tree, base $GRAGAS_SHA: must not end 0
-#   second (judged)      the line added, base $GRAGAS_SHA: must end 0
+#   second (judged)      the line added, base $GRAGAS_SHA: must no longer miss that line in CI. It need not end 0:
+#                        gragas's repository has findings of its own
 #   third  (not judged)  the first one's tree on an empty base: shows what the first one takes as old
 # Then golangci-lint's line itself, outside gragas and not judged: check never runs it over the project's code.
-# After all of it is printed the run is red where the first check ends 0, or the second does not.
+# After all of it is printed the run is red where the first check ends 0 or does not miss the line in CI, where the
+# second still misses it, or where either leaves a tool of this release not checked or says of one of its files or
+# rules that it is not judged.
 #
 # usage, from the repository's root: bash .github/ci/trial/own-repository.sh <full gragas sha> <full rulebook sha>
+# With GOLANGCI_SHA set to a full sha of this repository, golangci-lint's plugin is that commit's, not this tree's.
 if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
   echo "own-repository: refused: this approves plugins, so it runs on a GitHub-hosted runner alone" >&2
   exit 2
@@ -19,6 +23,15 @@ GRAGAS_SHA=${1:?the full sha of gragas} RULEBOOK_SHA=${2:?the full sha of the ru
 # For now the release holds golangci-lint alone, so that what it says of this repository is read before the other
 # tools' plugins are ready. Their rules are listed as hand-written, so nothing here judges them.
 left_out="eslint tsc ast-grep markdownlint-cli2"
+
+if [ -n "${GOLANGCI_SHA:-}" ]; then
+  [[ $GOLANGCI_SHA =~ ^[0-9a-f]{40}$ ]] || { echo "::error::GOLANGCI_SHA is not a full sha"; exit 2; }
+  git fetch -q --depth 1 https://github.com/birdtable/gragas-plugins "$GOLANGCI_SHA"
+  # The folder is taken away first, so that no file of this tree's plugin stays beside the commit's.
+  rm -rf plugins/golangci-lint
+  git checkout -q "$GOLANGCI_SHA" -- plugins/golangci-lint
+  echo "golangci-lint's plugin is taken from $GOLANGCI_SHA"
+fi
 
 gragas_and_book
 tools
@@ -119,5 +132,40 @@ else
 fi
 
 echo "as it is: $first; with golangci-lint's line: $second"
-[ "$first" != 0 ] && [ "$second" = 0 ] ||
-  { echo "::error::red: the first check must not end 0, and the second must"; exit 1; }
+red=0
+fail() { echo "::error::red: $1"; red=1; }
+[ "$first" != 0 ] || fail "the first check ended 0"
+# A row of check --json that names a tool this release holds a plugin for: by its tool, or, for a row that has
+# none, by saying that the tool's own lines were not compared or that its place in CI could not be told.
+served=$(jq -cn '$ARGS.positional' --args "${moved[@]}")
+missed=()
+for run in first second; do
+  if ! jq -e '(.not_checked | type) == "array" and (.findings | type) == "array"' "$work/$run.json" >/dev/null; then
+    fail "the $run check gave no JSON to judge"
+    continue
+  fi
+  rows=$(jq -c --argjson served "$served" '.not_checked[] | select((.tool // "") as $tool | .msg as $msg |
+    $served | any(. as $t | $tool == $t or ($msg | startswith("the own lines of " + $t + " were not held") or
+    startswith("whether CI runs " + $t + ","))))' "$work/$run.json")
+  if [ -n "$rows" ]; then
+    printf '%s\n' "$rows"
+    fail "the $run check left a tool of this release not checked"
+  fi
+  # A finding that a file or a rule of such a tool is not judged: its entity starts with the tool, or its words
+  # name the tool's plugin.
+  rows=$(jq -c --argjson served "$served" '.findings[] | select((.msg | contains("is not judged")) and
+    (.entity as $entity | .msg as $msg | $served | any(. as $t |
+    ($entity | startswith($t + " ")) or ($msg | contains("the plugin of " + $t + " ")))))' "$work/$run.json")
+  if [ -n "$rows" ]; then
+    printf '%s\n' "$rows"
+    fail "the $run check did not judge something of a tool of this release"
+  fi
+  missed+=("$(jq '[.findings[] | select(.kind == "wiring-missing" and .entity == "the CI step of golangci-lint")] |
+    length' "$work/$run.json")")
+done
+if [ "${#missed[@]}" = 2 ]; then
+  # Without the first one's miss, a second without it would say nothing.
+  [ "${missed[0]}" != 0 ] || fail "the first check does not miss golangci-lint's line in CI"
+  [ "${missed[1]}" = 0 ] || fail "the second check still misses golangci-lint's line in CI"
+fi
+[ "$red" = 0 ] || exit 1
