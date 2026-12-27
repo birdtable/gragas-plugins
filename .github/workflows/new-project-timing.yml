@@ -86,6 +86,17 @@ jobs:
       - name: what a person does, project ${{ matrix.project }}
         run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" "${{ matrix.project }}"
 
+  # A project on the published rulebook 2.0.0, set up with the released gragas 0.5.0, moved as the release notes say.
+  road:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the road from a published rulebook to the next
+        run: bash .github/ci/trial/upgrade-road.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" v0.5.0
+
   windows:
     runs-on: windows-latest
     timeout-minutes: 60
