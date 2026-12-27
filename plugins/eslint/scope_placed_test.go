@@ -96,3 +96,24 @@ func TestTheReadNamesALooseningBesideThePlacedIgnore(t *testing.T) {
 		t.Errorf("got %s", out)
 	}
 }
+
+// TestThePlacedPatternRepeatedIsNoFolderOfTheProjects: gragas's placed files are ignored by the built file itself, so a
+// config that says so again, in globalIgnores or beside a files key, ignores no folder of the project's. Risk: each rule
+// gets an exception for .gragas/presets, whose files git tracks, and check fails on every one.
+func TestThePlacedPatternRepeatedIsNoFolderOfTheProjects(t *testing.T) {
+	root, none := `{"rules":{"no-var":[2]}}`, "undefined"
+	for config, folder := range map[string]int{
+		`export default [globalIgnores([".gragas/presets/**"])];`:                       1,
+		`export default [{ files: ["src/**"], ignores: [".gragas/presets/**"] }];`:      2,
+		`export default [{ ignores: ["!.gragas/presets/**"] }, { files: ["src/**"] }];`: 2,
+	} {
+		have := []string{root, root, none, none}
+		if folder == 2 {
+			have = append(have, root, root)
+		}
+		out := readOf(t, config, have...)
+		if !strings.Contains(out, `"key":"no-var"`) || strings.Contains(out, `"files":[`) || strings.Contains(out, "scope.notFor") {
+			t.Errorf("%s: %s", config, out)
+		}
+	}
+}

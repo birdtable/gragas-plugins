@@ -421,6 +421,12 @@ func excepted(dirs []string) []wire.Except {
 	return out
 }
 
+// madeDir says whether the config's ignoring the folder as a whole is no difference: a folder of made files, or the
+// one gragas places its presets in, which the built file ignores itself.
+func madeDir(dir string) bool {
+	return dir == folder(placedFiles) || slices.ContainsFunc(strings.Split(dir, "/"), func(s string) bool { return slices.Contains(madeFolders, s) })
+}
+
 // ignoredWhole says whether the folder at index n of read's has no config printed for either probe, where the root has one
 // for each.
 func (e Eslint) ignoredWhole(req wire.EntriesRequest, runs []int, read reading, n int) (bool, error) {
@@ -461,7 +467,7 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, res
 		if err != nil {
 			return resp, err
 		}
-		if whole && !slices.ContainsFunc(strings.Split(dir, "/"), func(s string) bool { return slices.Contains(madeFolders, s) }) {
+		if whole && !madeDir(dir) {
 			ignored = append(ignored, dir)
 		}
 	}
@@ -492,7 +498,7 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, res
 					inner[key] = entry
 				}
 			}
-			made := slices.ContainsFunc(strings.Split(dir, "/"), func(s string) bool { return slices.Contains(madeFolders, s) })
+			made := madeDir(dir)
 			if !rootSaid || !said && made || slices.Contains(ignored, dir) {
 				continue
 			}
@@ -513,7 +519,7 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, res
 		}
 	}
 	for n, dir := range dirs {
-		made := slices.ContainsFunc(strings.Split(dir, "/"), func(s string) bool { return slices.Contains(madeFolders, s) })
+		made := madeDir(dir)
 		for kind := range probes {
 			_, rootSaid, err := e.onIn(req, runs[kind])
 			if err != nil {

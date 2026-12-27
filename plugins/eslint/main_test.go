@@ -15,7 +15,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
-const bundle = "5.0.1"
+const bundle = "5.1.0"
 
 var update = flag.Bool("update", false, "write each case's response.json from the plugin's answer; a person reads the diff")
 

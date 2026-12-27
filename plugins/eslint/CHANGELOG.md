@@ -1,5 +1,16 @@
 # Changelog of the eslint plugin
 
+## 5.1.0
+
+Since 5.0.1. It is the only version the folder holds.
+
+**Changed**
+
+- A config read gives the option of `no-cond-assign` and of `import-x/consistent-type-specifier-style` as the entry's
+  `value`, and ranks it: `always` is tighter than `except-parens`, and `prefer-top-level` than `prefer-inline`.
+- A config that ignores `.gragas/presets` again, in `globalIgnores` or beside a `files` key, gives no rule an exception
+  for that folder.
+
 ## 5.0.1
 
 Since 5.0.0. It is the only version the folder holds.

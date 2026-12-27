@@ -196,3 +196,25 @@ func TestTheReadTellsNoInlineConfig(t *testing.T) {
 		}
 	}
 }
+
+// TestThePresetsOwnValuesAreReadAndRanked: gragas's preset sets an option for no-cond-assign and for
+// import-x/consistent-type-specifier-style, so a read gives each back as the entry's value, and the weaker of the two
+// options each rule has is ranked so. Risk: a new project that imports the preset has both rules "not judged".
+func TestThePresetsOwnValuesAreReadAndRanked(t *testing.T) {
+	const style = "import-x/consistent-type-specifier-style"
+	wantEntries(t, readRules(t, `"no-cond-assign":[2,"except-parens"],"`+style+`":[2,"prefer-top-level"]`),
+		`{"key":"`+style+`","on":true,"severity":"error","value":"prefer-top-level","except":[]}`,
+		`{"key":"no-cond-assign","on":true,"severity":"error","value":"except-parens","except":[]}`,
+	)
+	pair := func(key, preset, found string) string {
+		return `{"aspect":"value","found":"` + found + `","key":"` + key + `","preset":"` + preset + `"}`
+	}
+	pairs := []string{
+		pair("no-cond-assign", "except-parens", "always"),
+		pair("no-cond-assign", "always", "except-parens"),
+		pair(style, "prefer-top-level", "prefer-inline"),
+		pair(style, "prefer-inline", "prefer-top-level"),
+	}
+	out := string(answer(t, []byte(`{"body":{"pairs":[`+strings.Join(pairs, ",")+`],"tool_version":"10.16.0"},"contract":4,"features":[],"op":"rank"}`)))
+	wantEntries(t, out, `"words":["tighter","weaker","weaker","tighter"]`)
+}

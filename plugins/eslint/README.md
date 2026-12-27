@@ -125,10 +125,15 @@ project's own `eslint.config.mjs`.
 
 A rule's options are written as they are, nested objects included. A binding's `value` that is a string or a number is
 written as the rule's one option: `["error", "error-handling-correctness-only"]`. A read of a config gives the option
-back as the entry's `value` for `@typescript-eslint/return-await`, the one rule the rulebook binds with a value. For
-every other rule it stays the entry's `options`. For `return-await`, `in-try-catch` is tighter than
-`error-handling-correctness-only`. There is no order for any other value or rule, so another changed value is neither
-tighter nor looser.
+back as the entry's `value` for `@typescript-eslint/return-await`, `no-cond-assign` and
+`import-x/consistent-type-specifier-style`. For every other rule it stays the entry's `options`. In each pair the second
+is tighter than the first:
+
+- `return-await`: `error-handling-correctness-only`, `in-try-catch`
+- `no-cond-assign`: `except-parens`, `always`
+- `consistent-type-specifier-style`: `prefer-inline`, `prefer-top-level`
+
+There is no order for any other value or rule, so another changed value is neither tighter nor looser.
 
 A value that is an object or a boolean, and a value beside options, are refused by name. So are options that are a
 plain string: that is a binding's `value`.
@@ -196,12 +201,14 @@ storybook takes them from the prints of such files, and then takes 21 folders at
 ## Folders with other rules
 
 A config read prints the config of a JavaScript and a TypeScript file at the root, and of one in each folder that
-`files`, `ignores` and `globalIgnores` name plainly: the text of a pattern before its first glob sign, a leading `**/`
-passed over. A rule that is on at the root and not on in such a folder has the folder under `scope.notFor` in its options. A
-rule that is on in such folders and not at the root has an entry that names them under `scope.onlyFor`, and each of
+`files`, `ignores` and `globalIgnores` name plainly. A pattern names the folders written before its first glob sign, a
+leading `**/` passed over: `src/te*/**` names `src/`. With no glob sign, a last part with a dot in it is taken for a
+file, and the pattern names the folder that holds it. A rule that is
+on at the root and not on in such a folder has the folder under `scope.notFor` in its options. A rule that is on in such folders and not at the root has an entry that names them under `scope.onlyFor`, and each of
 them where it is on for one of JavaScript and TypeScript alone under `scope.notFor` too. A
 folder of made files that the config ignores as a whole is left out: `node_modules`, `dist`, `build`, `out`, `coverage`,
-`.next`, `.nuxt`, `.output`, `.svelte-kit`, `.turbo`, `.cache`, `.vercel`, `storybook-static`.
+`.next`, `.nuxt`, `.output`, `.svelte-kit`, `.turbo`, `.cache`, `.vercel`, `storybook-static`. So is
+`.gragas/presets`, where gragas puts its built presets and which the built file ignores itself.
 
 A folder of your own that the config ignores as a whole, so that ESLint prints no config for either file there while
 it prints one for both at the root, is not written into any rule's options. Each rule that is on has an exception for
