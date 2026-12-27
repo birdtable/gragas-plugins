@@ -64,27 +64,34 @@ func TestEntriesSayARuleOffForSomeFilesIsNotJudged(t *testing.T) {
 }
 
 // TestOptionsSetOtherwiseForSomeFilesAreNotJudged: a rule at the root's severity with other options, in a folder or for
-// TypeScript files, is named under the member. What the built file itself sets apart is not.
+// TypeScript files, is named under the member, however the project's config says it. What the built file itself sets
+// apart, in a project that adds nothing to it, is not.
 func TestOptionsSetOtherwiseForSomeFilesAreNotJudged(t *testing.T) {
-	built := builtOf(t, "", packageEntries{Folder: "", Entries: []packageEntry{ofPackage("max-lines", wire.Value("300"), nil, []string{"size"})}})
-	for _, c := range []struct{ name, own, apart, named string }{
-		{"a folder", `, { files: ["src/legacy/**"], rules: { "max-lines": ["error", { max: 5000 }] } }`, "src/legacy/", "src/legacy"},
-		{"TypeScript files", `, { files: ["**/*.ts"], rules: { "max-lines": ["error", { max: 5000 }] } }`, ".ts", "**/*.ts"},
-		{"the built file alone, a folder", ``, "src/", ""},
-		{"the built file alone, TypeScript files", ``, ".ts", ""},
+	lines := func(most string, files []string) packageEntry {
+		return ofPackage("max-lines", wire.Value(most), files, []string{"size"})
+	}
+	one := builtOf(t, "", packageEntries{Folder: "", Entries: []packageEntry{lines("300", nil)}})
+	byFolder := builtOf(t, "", packageEntries{Folder: "", Entries: []packageEntry{lines("300", nil)}}, packageEntries{Folder: "src/legacy", Entries: []packageEntry{lines("5000", nil)}})
+	byKind := builtOf(t, "", packageEntries{Folder: "", Entries: []packageEntry{lines("5000", []string{"**/*.ts"})}})
+	for _, c := range []struct{ name, built, own, apart, named string }{
+		{"a folder", one, `, { files: ["src/legacy/**"], rules: { "max-lines": ["error", { max: 5000 }] } }`, "src/legacy/", "src/legacy/"},
+		{"TypeScript files", one, `, { files: ["**/*.ts"], rules: { "max-lines": ["error", { max: 5000 }] } }`, ".ts", "**/*.ts"},
+		{"rules by a name", one, `, { files: ["src/legacy/**"], rules: legacyRules }`, "src/legacy/", "src/legacy/"},
+		{"an object taken in", one, `, { files: ["src/legacy/**"], extends: [legacy] }`, "src/legacy/", "src/legacy/"},
+		{"the built file alone, a folder", byFolder, ``, "src/legacy/", ""},
+		{"the built file alone, TypeScript files", byKind, ``, ".ts", ""},
 	} {
-		own := c.own
-		if own == "" {
-			// the folder is named by an object that sets no rule, so the read probes it
-			own = `, { files: ["src/legacy/**"] }`
-		}
-		entries, _ := readPrinting(t, built, own, func(probe string) string {
-			apart := strings.HasPrefix(probe, c.apart) || c.apart == ".ts" && strings.HasSuffix(probe, ".ts")
-			if apart {
+		entries, probed := readPrinting(t, c.built, c.own, func(probe string) string {
+			if strings.HasPrefix(probe, c.apart) || c.apart == ".ts" && strings.HasSuffix(probe, ".ts") {
 				return `{"rules":{"max-lines":[2,{"max":5000}]}}`
 			}
 			return `{"rules":{"max-lines":[2,{"max":300}]}}`
 		})
+		if !slices.ContainsFunc(probed, func(p string) bool {
+			return strings.HasPrefix(p, c.apart) || c.apart == ".ts" && strings.HasSuffix(p, ".ts")
+		}) {
+			t.Fatalf("%s: no probe stands where the print differs: %v", c.name, probed)
+		}
 		at := slices.IndexFunc(entries, func(e wire.Entry) bool { return e.Key == "max-lines" })
 		if at < 0 {
 			t.Fatalf("%s: no entry of the rule", c.name)
