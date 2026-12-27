@@ -10,6 +10,9 @@ only is not done either. `compare` reads the project's config and the one file i
 taken the line is read for its rules together with the built file, which has to be in git: `plan` reads that file, and
 `entries` lays the project's config over it. A findings run of such a config is refused by name.
 
+The manifest's setting is `/extends`, so gragas looks for the built file in the project's config, not in a command
+line.
+
 ## 3.0.2
 
 Since 3.0.1. The plugin is named `markdownlint-cli2`, as its tool is, where it was named `markdownlint`: gragas releases

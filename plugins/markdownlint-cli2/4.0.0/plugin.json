@@ -29,7 +29,7 @@
   },
   "build": {"names": ["shared.markdownlint.jsonc", "shown.json"], "inputs": [], "mark": true},
   "place": ["shared.markdownlint.jsonc"],
-  "setting": {"file": "shared.markdownlint.jsonc", "argv": ["--config", "{file}"]},
+  "setting": {"file": "shared.markdownlint.jsonc", "at": "/extends", "form": "string"},
   "wiring": {
     "install": [
       "npm",
