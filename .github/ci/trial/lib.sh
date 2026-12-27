@@ -261,8 +261,13 @@ init_only() {
   code=0
   gg "$folder" init "$@" --parts "$all" 2>&1 || code=$?
   echo "init, with --parts and without --apply, ended $code"
-  grep -qE 'the parts proposed: [a-z0-9, -]+; --parts decides' <<<"$(tr -s '[:space:]' ' ' <<<"$plan")" ||
+  local proposed
+  proposed=$(tr -s '[:space:]' ' ' <<<"$plan" | grep -oE 'the parts proposed: [a-z0-9, -]+; --parts decides') ||
     { echo "::error::init, given no --parts, proposed none"; return 1; }
+  proposed=", ${proposed#*: }"
+  proposed="${proposed%;*}, "
+  [[ $proposed == *", go, "* && $proposed == *", ts, "* ]] ||
+    { echo "::error::init, given no --parts, did not propose both go and ts"; return 1; }
 }
 
 # set_up <folder> <init's words>...: the user's way into a release whose plugins this machine has not approved.

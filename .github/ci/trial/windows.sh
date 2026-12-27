@@ -35,7 +35,8 @@ left_out=""
 take_plugins
 gragas_and_book
 same_modules
-from=$(cygpath -w "$from")
+# With forward slashes: a pin's source with backslashes is refused.
+from=$(cygpath -m "$from")
 pinned_packages
 
 # The programs, outside every project, each script named as itself and not by its shim.
