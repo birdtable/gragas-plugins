@@ -18,7 +18,7 @@ jobs:
       PLUGIN_SHAS: >-
         golangci-lint=fc88cfb2d3bc27b2b87809d275fb41807800c5c7
         tsc=4d0d57a9f70bda0fec41fb727a71705275675b4f
-        eslint=e0ab10101270646e438bd0b95561169eaf7d0094
+        eslint=b30c98fbf32a2d950005a23304e5dc0f70af49dd
         ast-grep=61c24bcc37b1a22c5914b3d68b9c3afae9dfb0bf
         markdownlint-cli2=181cef486d19456f005facfd91be5b02db7be5a4
     runs-on: ubuntu-latest
@@ -74,7 +74,7 @@ jobs:
       PLUGIN_SHAS: >-
         golangci-lint=fc88cfb2d3bc27b2b87809d275fb41807800c5c7
         tsc=4d0d57a9f70bda0fec41fb727a71705275675b4f
-        eslint=e0ab10101270646e438bd0b95561169eaf7d0094
+        eslint=b30c98fbf32a2d950005a23304e5dc0f70af49dd
         ast-grep=61c24bcc37b1a22c5914b3d68b9c3afae9dfb0bf
         markdownlint-cli2=181cef486d19456f005facfd91be5b02db7be5a4
     runs-on: ubuntu-latest
@@ -93,7 +93,7 @@ jobs:
       PLUGIN_SHAS: >-
         golangci-lint=fc88cfb2d3bc27b2b87809d275fb41807800c5c7
         tsc=4d0d57a9f70bda0fec41fb727a71705275675b4f
-        eslint=e0ab10101270646e438bd0b95561169eaf7d0094
+        eslint=b30c98fbf32a2d950005a23304e5dc0f70af49dd
         ast-grep=61c24bcc37b1a22c5914b3d68b9c3afae9dfb0bf
         markdownlint-cli2=181cef486d19456f005facfd91be5b02db7be5a4
     runs-on: ubuntu-latest
@@ -111,7 +111,7 @@ jobs:
       PLUGIN_SHAS: >-
         golangci-lint=fc88cfb2d3bc27b2b87809d275fb41807800c5c7
         tsc=4d0d57a9f70bda0fec41fb727a71705275675b4f
-        eslint=e0ab10101270646e438bd0b95561169eaf7d0094
+        eslint=b30c98fbf32a2d950005a23304e5dc0f70af49dd
         ast-grep=61c24bcc37b1a22c5914b3d68b9c3afae9dfb0bf
         markdownlint-cli2=181cef486d19456f005facfd91be5b02db7be5a4
     runs-on: windows-latest

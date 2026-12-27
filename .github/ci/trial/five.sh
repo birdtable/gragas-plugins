@@ -13,6 +13,9 @@ mkdir -p "$folder/.github/workflows"
   printf 'name: check\non: [push]\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check\n'
   awk -F'\t' '$1 == "ci" { print "      - run: " $3 }' "$rows.once"
 } >"$folder/.github/workflows/check.yml"
+# The printed hooks call gragas by name, as it is on the PATH of a person who ran gragas init.
+mkdir -p "$work/bin"
+ln -sf "$gragas" "$work/bin/gragas"
 # A holds file that git tracks is not written by check, so none is committed.
 rm -f "$folder/.gragas/holds.json"
 committed "$folder" "CI" || fail "the workflow could not be committed"
@@ -57,11 +60,12 @@ if read_check base; then
   done
 fi
 
-# named <case> <tool> <key> [text the same finding has to show]: after a loosening, check has a finding it did not have, of that tool, that is a judgment
+# named <case> <tool> <key> [text the same finding has to show] [unjudged]: with "unjudged" the finding expected is
+# instead the one that says the plugin can't tell whether the rule is weaker. After a loosening, check has a finding it did not have, of that tool, that is a judgment
 # and holds the loosened key or the id of a rule the book binds to it. Every new finding is printed. The project is
 # then put back.
 named_by_check() {
-  local case=$1 tool=$2 key=$3 also=${4:-} new names
+  local case=$1 tool=$2 key=$3 also=${4:-} want=${5:-} new names
   names=$(find "$work/book" -path '*/rules/*.jsonl' -exec cat {} + | jq -r --arg t "$tool" --arg k "$key" \
     'select(any(.bindings[]?; .tool == $t and .entry == $k)) | .id' | jq -R . | jq -sc --arg k "$key" '. + [$k]')
   echo "---------------- $case: a finding has to hold one of $names"
@@ -87,8 +91,9 @@ named_by_check() {
         select($names | any(. as $n | $said | contains($n))) | "\($p | map(tostring) | join(".")): \($said)"' \
         "$work/$doc.json" || true
     done
-    jq -se --arg t "$tool" --argjson names "$names" --arg also "$also" 'any(.[]; (.msg | contains("is not judged") | not) and
-      ((.entity | startswith($t + " ")) or (.msg | contains(" " + $t + " "))) and
+    jq -se --arg t "$tool" --argjson names "$names" --arg also "$also" --arg want "$want" 'any(.[];
+      (if $want == "unjudged" then (.msg | contains("is not judged: the plugin can")) else (.msg | contains("is not judged") | not) end) and
+      ((.entity | startswith($t + " ")) or (.msg | contains(" " + $t + " ")) or (.msg | contains("(" + $t + " "))) and
       ("\(.rule // "") \(.entity) \(.msg)" as $said | ($said | contains($also)) and ($names | any(. as $n | $said | contains($n)))))' <<<"$new" >/dev/null ||
       fail "$case: check does not name the loosened rule of $tool"
   fi
@@ -132,6 +137,17 @@ for case in "eslint-all:{ $off }," "eslint-src:{ files: [\"src/**\"], $off },"; 
   named_by_check "${case%%:*}" eslint "@eslint-community/eslint-comments/no-unlimited-disable" "$also"
 done
 
+# ESLint: the same rule off for the test files alone, in a project that has one. An entry for some files can't be
+# followed, so what is expected is that check says it is not judged and names the rule.
+# Expected red until the ESLint plugin of this run says so.
+if [ -z "$config" ] || [ -z "$(git -C "$folder" ls-files '*.test.ts')" ]; then
+  fail "eslint-tests: the project has no ESLint config to loosen, or no test file"
+else
+  awk -v entry="  { files: [\"**/*.test.ts\"], $off }," '$0 == "];" { print entry } { print }' "$folder/$config" >"$work/eslint.new"
+  cp "$work/eslint.new" "$folder/$config"
+  named_by_check eslint-tests eslint "@eslint-community/eslint-comments/no-unlimited-disable" "" unjudged
+fi
+
 # tsc: noUnusedLocals is off in the project's tsconfig.json.
 if [ -n "$left_out" ]; then
   echo "tsc: LEFT OUT of this run"
@@ -160,9 +176,8 @@ else
 fi
 
 # markdownlint-cli2: MD040 is off in the project's own config.
-own=$folder/.markdownlint-cli2.jsonc
-[ -f "$own" ] || echo '{}' >"$own"
-if jq '.config.MD040 = false' "$own" >"$work/md.new"; then
+own=$folder/.markdownlint.jsonc
+if [ -f "$own" ] && jq '.MD040 = false' "$own" >"$work/md.new"; then
   cp "$work/md.new" "$own"
   named_by_check markdownlint-cli2 markdownlint-cli2 MD040
 else

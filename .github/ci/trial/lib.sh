@@ -336,6 +336,8 @@ project() {
   printf 'node_modules/\n' >"$folder/.gitignore"
   echo '{"name":"trial","private":true,"type":"module"}' >"$folder/package.json"
   echo 'export const answer = 42;' >"$folder/src/answer.ts"
+  # A TypeScript project has one, and init proposes the ts part by it.
+  echo '{}' >"$folder/tsconfig.json"
   printf '# Trial\n\nA new project.\n' >"$folder/README.md"
   # A Go module beside the TypeScript, where the script asks for one.
   if [ -n "${with_go:-}" ]; then

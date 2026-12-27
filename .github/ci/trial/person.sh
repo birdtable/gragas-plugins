@@ -95,6 +95,9 @@ if [ "$package" = five ]; then
   mkdir -p "$folder/packages/lib/src" "$folder/rules"
   echo '{"name":"lib","version":"0.0.0","private":true,"type":"module"}' >"$folder/packages/lib/package.json"
   echo 'export const below = 1;' >"$folder/packages/lib/src/below.ts"
+  echo 'export const tested = 1;' >"$folder/src/answer.test.ts"
+  # A TypeScript project has one, and init proposes the ts part by it.
+  echo '{}' >"$folder/tsconfig.json"
   printf 'ruleDirs:\n  - rules\n' >"$folder/sgconfig.yml"
   printf 'id: own-no-debugger\nlanguage: TypeScript\nseverity: error\nrule:\n  pattern: debugger\n' >"$folder/rules/own.yml"
 fi
