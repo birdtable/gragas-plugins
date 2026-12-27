@@ -141,7 +141,7 @@ while IFS= read -r row; do
     printf '%s\n' "${row# }" >>"$saved/$hook"
   elif [[ $row == "  "* ]]; then
     fail "a line of a kind this job does not know: $row"
-  elif [[ -z $row || $row == "Take these out,"* ]]; then
+  elif [[ -z $row || $row == "Take these out,"* || $row == "Once these are in, check names any step still to add." ]]; then
     block=0
   else
     # The block ends on an empty row: any other row at the margin is the rest of a line gragas broke.

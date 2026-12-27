@@ -5,7 +5,8 @@
 #      judged, for each, a rule that tool alone checks;
 #   2. each tool's own file loosening one rule is named by check, by the tool's key or the rulebook's rule. ESLint
 #      twice: for all files, and for src/** alone, whose finding has to show src/ too.
-# A line check alone prints is not added by this job: its finding, wiring-missing, is red and prints the line.
+# A CI step check prints is added as printed, once, and check is asked again. Any other line check alone prints is not
+# added by this job: its finding, wiring-missing, is red and prints the line.
 
 # CI's lines go in a workflow, which init names no file for.
 mkdir -p "$folder/.github/workflows"
@@ -18,7 +19,10 @@ mkdir -p "$work/bin"
 ln -sf "$gragas" "$work/bin/gragas"
 # A holds file that git tracks is not written by check, so none is committed.
 rm -f "$folder/.gragas/holds.json"
-committed "$folder" "CI" || fail "the workflow could not be committed"
+# Staged, not committed: check judges the files git tracks. A commit would run the printed hook, whose check ends 1
+# while the untouched project has a finding that ends it, so the hook is run by itself and printed only.
+git -C "$folder" add -A || fail "the workflow could not be staged"
+in_env "$folder" "$home" .git/hooks/pre-commit || echo "the printed pre-commit hook ended $?"
 
 # Printed only: whether the hook's line, eslint over the whole project, lints the file gragas placed, and which config
 # files ESLint loads when it is handed that file.
@@ -44,6 +48,27 @@ read_check() {
 }
 
 gg "$folder" check || echo "check ended $?"
+
+# init's last line says check names any step still to add. Each CI step check prints is added word for word, and the
+# check after that is the one judged.
+step='^add the step to your CI: (?<run>[A-Za-z0-9._/ -]+); or, where a script of yours runs [a-z0-9-]+, write a waiver of the rule whose path is that script$'
+if read_check first; then
+  jq -r '.findings[] | select(.kind == "wiring-missing") | .fix // "" | select(startswith("add the step to your CI"))' \
+    "$work/first.json" | awk '!seen[$0]++' >"$work/steps"
+  while IFS= read -r said; do
+    line=$(jq -rn --arg said "$said" --arg step "$step" '$said | capture($step).run')
+    if [ -z "$line" ]; then
+      fail "a CI step check printed can't be taken word for word: $said"
+      continue
+    fi
+    echo "added to the workflow, as check printed it: $line"
+    printf '      - run: %s\n' "$line" >>"$folder/.github/workflows/check.yml"
+  done <"$work/steps"
+  # Staged, since each case below puts the project back to what git holds.
+  rm -f "$folder/.gragas/holds.json"
+  git -C "$folder" add -A || fail "the added CI steps could not be staged"
+fi
+
 if read_check base; then
   rows_left=$(jq -c --argjson served "$served_json" '.not_checked[] | select((.tool // "") as $tool | .msg as $msg |
     $served | any(. as $t | $tool == $t or ($msg | startswith("the own lines of " + $t + " were not held") or
@@ -55,17 +80,30 @@ if read_check base; then
   [ -z "$unjudged" ] || { printf '%s\n' "$unjudged"; fail "check did not judge something of a tool"; }
   missing=$(jq -c '.findings[] | select(.kind == "wiring-missing")' "$work/base.json")
   [ -z "$missing" ] || { printf '%s\n' "$missing"; fail "check misses a line"; }
+  # Every not-judged row of the untouched project is printed. Red on any but these six, each by its rule and key.
+  known='["tests.admission.11 (eslint vitest/no-conditional-expect)",
+    "tests.admission.2 (eslint vitest/expect-expect)",
+    "tests.admission.2 (eslint vitest/no-conditional-expect)",
+    "tests.admission.5 (eslint vitest/no-focused-tests)",
+    "ts.errors.1 (eslint no-empty)",
+    "ts.errors.2 (eslint preserve-caught-error)"]'
+  echo "---------------- the not-judged rows of the untouched project"
+  jq -c '.findings[] | select(.kind == "not-judged")' "$work/base.json"
+  others=$(jq -c --argjson known "$known" '.findings[] | select(.kind == "not-judged") | select(.entity as $entity |
+    .msg as $msg | ($entity == "eslint.config.mjs" and ($known | any(. as $k | $msg | startswith($k + ": not judged:"))))
+    | not)' "$work/base.json")
+  [ -z "$others" ] || { printf '%s\n' "$others"; fail "check leaves a rule not judged that is none of the six known"; }
   for tool in "${served[@]}"; do
     tool_judged "$folder/.gragas/holds.json" "$tool" "$folder/.gragas/pin.json" || fail "check judged no rule of $tool"
   done
 fi
 
-# named <case> <tool> <key> [text the same finding has to show] [unjudged]: with "unjudged" the finding expected is
-# instead the one that says the plugin can't tell whether the rule is weaker. After a loosening, check has a finding it did not have, of that tool, that is a judgment
+# named <case> <tool> <key> [row]: with "row" the finding expected is instead exactly the not-judged row on
+# gates.exemptions.1 in eslint.config.mjs that fails the check, printed. After a loosening, check has a finding it did not have, of that tool, that is a judgment
 # and holds the loosened key or the id of a rule the book binds to it. Every new finding is printed. The project is
 # then put back.
 named_by_check() {
-  local case=$1 tool=$2 key=$3 also=${4:-} want=${5:-} new names
+  local case=$1 tool=$2 key=$3 want=${4:-} new names
   names=$(find "$work/book" -path '*/rules/*.jsonl' -exec cat {} + | jq -r --arg t "$tool" --arg k "$key" \
     'select(any(.bindings[]?; .tool == $t and .entry == $k)) | .id' | jq -R . | jq -sc --arg k "$key" '. + [$k]')
   echo "---------------- $case: a finding has to hold one of $names"
@@ -91,11 +129,18 @@ named_by_check() {
         select($names | any(. as $n | $said | contains($n))) | "\($p | map(tostring) | join(".")): \($said)"' \
         "$work/$doc.json" || true
     done
-    jq -se --arg t "$tool" --argjson names "$names" --arg also "$also" --arg want "$want" 'any(.[];
-      (if $want == "unjudged" then (.msg | contains("is not judged: the plugin can")) else (.msg | contains("is not judged") | not) end) and
-      ((.entity | startswith($t + " ")) or (.msg | contains(" " + $t + " ")) or (.msg | contains("(" + $t + " "))) and
-      ("\(.rule // "") \(.entity) \(.msg)" as $said | ($said | contains($also)) and ($names | any(. as $n | $said | contains($n)))))' <<<"$new" >/dev/null ||
-      fail "$case: check does not name the loosened rule of $tool"
+    if [ "$want" = row ]; then
+      echo "---------------- $case: the row accepted"
+      jq -se --arg said "(eslint $key): not judged:" '[.[] | select(.kind == "not-judged" and .rule == "gates.exemptions.1"
+        and .entity == "eslint.config.mjs" and .fails == true and (.msg | contains($said)))] | if length > 0 then .[] else false end' \
+        <<<"$new" || fail "$case: check gives no not-judged row for the loosened rule of $tool"
+    else
+      jq -se --arg t "$tool" --argjson names "$names" 'any(.[];
+        (.msg | contains("is not judged") | not) and
+        ((.entity | startswith($t + " ")) or (.msg | contains(" " + $t + " ")) or (.msg | contains("(" + $t + " "))) and
+        ("\(.rule // "") \(.entity) \(.msg)" as $said | $names | any(. as $n | $said | contains($n))))' <<<"$new" >/dev/null ||
+        fail "$case: check does not name the loosened rule of $tool"
+    fi
   fi
   git -C "$folder" checkout -q -- .
   git -C "$folder" clean -qfd -e node_modules
@@ -121,7 +166,7 @@ else
   rm -f "$own"
 fi
 
-# ESLint: one rule off, for all files and then for src/** alone.
+# ESLint: one rule off, for all files and then for src/** alone, which check can't follow: it says so in a row.
 config=$(git -C "$folder" ls-files 'eslint.config.*' | head -n 1)
 off='rules: { "@eslint-community/eslint-comments/no-unlimited-disable": "off" }'
 for case in "eslint-all:{ $off }," "eslint-src:{ files: [\"src/**\"], $off },"; do
@@ -132,20 +177,19 @@ for case in "eslint-all:{ $off }," "eslint-src:{ files: [\"src/**\"], $off },"; 
   # The entry goes last in the exported list, so it wins.
   awk -v entry="  ${case#*:}" '$0 == "];" { print entry } { print }' "$folder/$config" >"$work/eslint.new"
   cp "$work/eslint.new" "$folder/$config"
-  also=""
-  [ "${case%%:*}" != eslint-src ] || also=src/
-  named_by_check "${case%%:*}" eslint "@eslint-community/eslint-comments/no-unlimited-disable" "$also"
+  want=""
+  [ "${case%%:*}" != eslint-src ] || want=row
+  named_by_check "${case%%:*}" eslint "@eslint-community/eslint-comments/no-unlimited-disable" "$want"
 done
 
 # ESLint: the same rule off for the test files alone, in a project that has one. An entry for some files can't be
 # followed, so what is expected is that check says it is not judged and names the rule.
-# Expected red until the ESLint plugin of this run says so.
 if [ -z "$config" ] || [ -z "$(git -C "$folder" ls-files '*.test.ts')" ]; then
   fail "eslint-tests: the project has no ESLint config to loosen, or no test file"
 else
   awk -v entry="  { files: [\"**/*.test.ts\"], $off }," '$0 == "];" { print entry } { print }' "$folder/$config" >"$work/eslint.new"
   cp "$work/eslint.new" "$folder/$config"
-  named_by_check eslint-tests eslint "@eslint-community/eslint-comments/no-unlimited-disable" "" unjudged
+  named_by_check eslint-tests eslint "@eslint-community/eslint-comments/no-unlimited-disable" row
 fi
 
 # tsc: noUnusedLocals is off in the project's tsconfig.json.
