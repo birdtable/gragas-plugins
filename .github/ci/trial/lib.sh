@@ -450,10 +450,41 @@ project() {
       line=$(jq -r '.wiring.run_line // ""' "$work/bundles/$name"/*/plugin.json)
       [ -z "$line" ] || printf '      - run: %s\n' "$line"
     done
-    printf '      - run: ast-grep scan\n'
+    # As check prints it for ast-grep, and the job that lands a change.
+    printf '      - run: %s\n' 'node_modules/.bin/ast-grep scan' 'task landing'
   } >"$folder/.github/workflows/ci.yml"
   cp "$root/.github/ci/trial/Taskfile.yml" "$folder/Taskfile.yml"
+  # The hooks as init printed them whole, in the folder check reads, and the pre-push one runs the tier.
+  mkdir -p "$folder/hooks"
+  for name in pre-commit pre-push; do
+    awk -v want="Or save .git/hooks/$name whole" 'index($0, want) == 1 { on = !seen++; next }
+      on && /^  \|/ { sub(/^  \| ?/, ""); print; next } { on = 0 }' "$work/init.out" >"$folder/hooks/$name"
+    [ -s "$folder/hooks/$name" ] || { echo "::error::init --apply printed no $name hook to save whole"; return 1; }
+    chmod 755 "$folder/hooks/$name"
+  done
+  echo 'task pre-push' >>"$folder/hooks/pre-push"
   committed "$folder" good
+}
+
+# calls_build: $work/gragas-calls, a build of its own that says each plugin call, so that $gragas stays the release's.
+calls_build() {
+  local calls_go=$work/source/internal/host/plugin/call.go
+  cp .github/ci/trial/sizes.go.txt "$work/source/internal/host/plugin/trial_call.go"
+  perl -pi -e 's|^(\s*)(return timed\(o\.host\.cfg\.Clock,)|$1defer trialCall(o.manifest.Name, string(op), req)()\n$1$2|' "$calls_go"
+  [ "$(grep -c 'defer trialCall(' "$calls_go")" = 1 ] || { echo "::error::the call line was not added"; return 1; }
+  build "$work/gragas-calls"
+}
+# calls_of <folder>: one check of the project by that build: each call, and the sum by plugin and operation. What the
+# build said stays in $work/calls.out.
+calls_of() {
+  local gragas=$work/gragas-calls code=0
+  gg "$1" check >"$work/calls.out" 2>&1 || code=$?
+  echo "check ended $code"
+  awk '$1 == "call-time" { n++; if (!first) first = $5
+      printf "call %d: %s %s %.0f ms, from %.0f to %.0f ms, request %d bytes sha256 %s\n", n, $2, $3, $4 / 1e6, ($5 - first) / 1e6, ($6 - first) / 1e6, $7, $8; total += $4; by[$2 " " $3] += $4 }
+    { if ($1 == "call-time") count[$2 " " $3]++ }
+    END { for (k in by) printf "plugin and operation: %s %.0f ms in %d calls\n", k, by[k] / 1e6, count[k]
+          printf "%d plugin calls, %.0f ms in all\n", n, total / 1e6 }' "$work/calls.out"
 }
 
 # judged <check --json output>: every member of the document, a list or a table by its size alone, so the log holds

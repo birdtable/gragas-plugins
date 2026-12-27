@@ -88,6 +88,7 @@ for tool in eslint tsc markdownlint-cli2; do
   jq -e --arg tool "$tool" 'any(.not_checked[]; .tool == $tool and (.msg | test("network block|sandboxed")))' \
     "$work/check.json" >/dev/null || failed+=("$tool is not in not_checked with the missing block as its reason")
 done
+[ ! -e "$work/w1/.gragas/holds.json" ] || { echo "holds.json, its first 3000 bytes:"; head -c 3000 "$work/w1/.gragas/holds.json"; echo; }
 # holds.json says how far the rules are held, and is written only when every tool could be compared.
 [ ! -e "$work/w1/.gragas/holds.json" ] || failed+=("holds.json tells rules as held, with three tools not checked")
 ! grep -q 'could not be released' "$work/preset.out" "$work/check.out" "$work/check.err" "$work/check.json" ||

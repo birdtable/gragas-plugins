@@ -56,21 +56,9 @@ for i in 1 2 3; do
 done
 
 echo "================ by plugin and by call (a fourth project, a build that says each call)"
-calls_go=$work/source/internal/host/plugin/call.go
-cp .github/ci/trial/sizes.go.txt "$work/source/internal/host/plugin/trial_call.go"
-perl -pi -e 's|^(\s*)(return timed\(o\.host\.cfg\.Clock,)|$1defer trialCall(o.manifest.Name, string(op), req)()\n$1$2|' "$calls_go"
-[ "$(grep -c 'defer trialCall(' "$calls_go")" = 1 ] || { echo "::error::the call line was not added"; exit 1; }
 project "$work/p4"
-build "$work/gragas-calls"
-gragas=$work/gragas-calls
-code=0
-gg "$work/p4" check >"$work/calls.out" 2>&1 || code=$?
-echo "check ended $code"
-awk '$1 == "call-time" { n++; if (!first) first = $5
-    printf "call %d: %s %s %.0f ms, from %.0f to %.0f ms, request %d bytes sha256 %s\n", n, $2, $3, $4 / 1e6, ($5 - first) / 1e6, ($6 - first) / 1e6, $7, $8; total += $4; by[$2 " " $3] += $4 }
-  { if ($1 == "call-time") count[$2 " " $3]++ }
-  END { for (k in by) printf "plugin and operation: %s %.0f ms in %d calls\n", k, by[k] / 1e6, count[k]
-        printf "%d plugin calls, %.0f ms in all\n", n, total / 1e6 }' "$work/calls.out"
+calls_build
+calls_of "$work/p4"
 
 sum=$(awk '$1 == "call-time" { total += $4 } END { printf "%.0f", total / 1e6 }' "$work/calls.out")
 slowest_calls=$(awk '$1 == "call-time" { printf "%.0f %s %s\n", $4 / 1e6, $2, $3 }' "$work/calls.out" | sort -rn |

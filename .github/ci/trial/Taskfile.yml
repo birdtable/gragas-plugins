@@ -1,7 +1,7 @@
 # The gate. The hooks run pre-commit and pre-push; a landing runs pre-push, then full.
 # Each member is one cmds line with its own timeout, which only stops a hang.
-# No member writes to the tree.
-# Needs, besides the dev dependencies and golangci-lint: gitleaks, govulncheck, vitest.
+# No member writes to the tree but the tests of full, whose output goes to out.txt.
+# Needs, besides the dev dependencies and golangci-lint: gitleaks, govulncheck, gotestsum, vitest.
 version: "3"
 
 tasks:
@@ -47,6 +47,8 @@ tasks:
   # what pre-push leaves out: these need the network or prove the whole project
   full:
     cmds:
+      - {cmd: gotestsum --format testname -- -count=1 ./... | tee out.txt, timeout: 20m, set: [pipefail]}
+      - grep -q -e EMPTY -e "DONE 0 tests" out.txt && exit 1 || true
       - cmd: go mod verify
         timeout: 5m
       - cmd: govulncheck ./...
@@ -57,6 +59,12 @@ tasks:
         timeout: 5m
       - cmd: gragas check
         timeout: 5m
+
+  # The job a change passes on its way to main.
+  landing:
+    cmds:
+      - task: pre-push
+      - task: full
 
   # Nothing proves only a release here: no artifact is built or published.
   release:

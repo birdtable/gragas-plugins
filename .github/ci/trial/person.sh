@@ -75,10 +75,17 @@ fi
 # commands where there is no Go, and with them in the module's folder where that is not the root.
 taskfile() {
   awk -v at="$1" '
+    function root(folder) { gsub(/[^\/]+/, "..", folder); return folder }
+    /^ .*(gotestsum|DONE 0 tests)/ {
+      if (at == "none") next
+      if (at != ".") sub(/gotestsum/, "cd " at " \\&\\& gotestsum")
+      if (at != ".") sub(/tee out/, "tee " root(at) "/out")
+      print; next
+    }
     /gofmt|go mod|go vet|go build|go test|golangci-lint|govulncheck|GOFLAGS/ && /^ *(- cmd:|#)/ && !/^# / {
       if (at == "none") { gone = /- cmd:/; next }
       if (at != ".") {
-        up = at; gsub(/[^\/]+/, "..", up)
+        up = root(at)
         sub(/go mod/, "go -C " at " mod"); sub(/go vet/, "go -C " at " vet"); sub(/go build/, "go -C " at " build")
         sub(/go test/, "go -C " at " test"); sub(/govulncheck \./, "govulncheck -C " at " .")
         if (/cmd: golangci-lint/) { sub(/golangci-lint/, "cd " at " \\&\\& golangci-lint"); sub(/--config /, "--config " up "/") }
