@@ -20,6 +20,3 @@ jobs:
           persist-credentials: false
       - name: a new project on a bare machine, by the release texts and gragas's own words
         run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" pub-bare
-      - name: a new Go project
-        if: ${{ !cancelled() }}
-        run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" pub-go

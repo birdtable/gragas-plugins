@@ -1,5 +1,6 @@
 # shellcheck shell=bash
-# The walk on a bare machine: no settings file, no GRAGAS_GIT, no GRAGAS_BASE_REF, Ubuntu's user namespace setting as
+# The walk on a bare machine: git named by GRAGAS_GIT, as the release text says first; no settings file, no
+# GRAGAS_BASE_REF, Ubuntu's user namespace setting as
 # it is. Each gragas command is run as it stands, and its exit, time and whole words are kept. Where the words name a
 # remedy, that one is applied and the command run again. Where they name none and something is still not checked, the
 # walk says "a user stands here", sets what the trial knows and goes on. Sourced by person.sh, after published-lib.sh.
@@ -8,6 +9,10 @@ walk=$work/walk.txt
 state=$work/state
 mkdir -p "$state" "$work/gobin" "$work/home-person"
 : >"$walk"
+# Nothing ends the walk: each command after a stop is still run and its words kept.
+set +e +u +o pipefail
+: >"$state/git"
+echo "GRAGAS_GIT is set from the start, as the release text says: tell gragas which git to run first" >>"$walk"
 export PATH="$work/gobin:$(dirname "$gragas"):$PATH"
 echo "Ubuntu's user namespace setting: $(sysctl -n kernel.apparmor_restrict_unprivileged_userns)" >>"$walk"
 : >"$work/outside.log"
@@ -44,10 +49,7 @@ unready='is not ready on this machine|bindings not judged'
 # mend <output file> <command>: one remedy, not yet applied, for what the output says. Ends 1 where there is none.
 mend() {
   local out=$1
-  if [ ! -e "$state/git" ] && grep -q -E 'GRAGAS_GIT|programs\.git' "$out"; then
-    : >"$state/git"
-    echo ">> the words name it: GRAGAS_GIT is set to git's path" >>"$walk"
-  elif [ ! -e "$state/netblock" ] && grep -q -F 'sandbox: netblock' "$out"; then
+  if [ ! -e "$state/netblock" ] && grep -q -F 'sandbox: netblock' "$out"; then
     : >"$state/netblock"
     echo ">> the words name it: sandbox: netblock is written in the settings file" >>"$walk"
   elif [ ! -e "$state/tools" ] && grep -q -F 'tool-paths' "$out"; then
@@ -57,11 +59,6 @@ mend() {
   elif [ ! -e "$state/base" ] && grep -q -F 'GRAGAS_BASE_REF' "$out"; then
     : >"$state/base"
     echo ">> the words name it: GRAGAS_BASE_REF is set to the branch base" >>"$walk"
-  elif [ "$2" = check ] && [ ! -e "$state/userns" ] && grep -q -E "$unready" "$out"; then
-    sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >>"$walk"
-    : >"$state/userns"
-    echo ">> a user stands here, unless the words above name this: Ubuntu's user namespace setting is opened by sudo" \
-      >>"$walk"
   elif [ "$2" = check ] && [ ! -e "$state/netblock" ] && grep -q -E "$unready" "$out"; then
     : >"$state/netblock"
     echo ">> a user stands here: no words ask for sandbox: netblock; the trial writes it" >>"$walk"
@@ -69,6 +66,11 @@ mend() {
     outside_tools >>"$work/outside.log" 2>&1
     : >"$state/tools"
     echo ">> a user stands here: no words ask for tool-paths; the trial names the tools" >>"$walk"
+  elif [ "$2" = check ] && [ ! -e "$state/userns" ] && grep -q -E "$unready" "$out"; then
+    sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >>"$walk"
+    : >"$state/userns"
+    echo ">> a user stands here, unless the words above name this: Ubuntu's user namespace setting is opened by sudo" \
+      >>"$walk"
   else
     return 1
   fi
