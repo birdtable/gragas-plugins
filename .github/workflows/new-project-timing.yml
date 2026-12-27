@@ -126,3 +126,31 @@ jobs:
         with:
           persist-credentials: false
       - run: bash .github/ci/trial/windows.sh "$GRAGAS_SHA" "$RULEBOOK_SHA"
+
+  # init alone on Windows, at gragas main and at the head on trial, over the same project: does both say the same?
+  windows-init:
+    strategy:
+      fail-fast: false
+      matrix:
+        gragas: [15f66dd0bb475abef3bc013dbf5a81af7bc5c1b7, 49c99d4398241cf4c1d3efd7d2ee14164a64d54a]
+    env:
+      INIT_ONLY: "1"
+      GRAGAS_SHA: ${{ matrix.gragas }}
+      PLUGIN_SHAS: >-
+        golangci-lint=fc88cfb2d3bc27b2b87809d275fb41807800c5c7
+        tsc=4d0d57a9f70bda0fec41fb727a71705275675b4f
+        eslint=b30c98fbf32a2d950005a23304e5dc0f70af49dd
+        ast-grep=61c24bcc37b1a22c5914b3d68b9c3afae9dfb0bf
+        markdownlint-cli2=181cef486d19456f005facfd91be5b02db7be5a4
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # A converted line end would change what the plugins and the release are built from.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash .github/ci/trial/windows.sh "$GRAGAS_SHA" "$RULEBOOK_SHA"

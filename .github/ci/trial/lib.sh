@@ -252,8 +252,12 @@ set_up() {
   local folder=$1 plan joined release shown digest code=0
   shift
   # Without --apply nothing is written, and the plan ends not ready: what it prints is what is read.
-  plan=$(gg "$folder" init "$@" 2>&1) || true
+  local planned=0
+  plan=$(gg "$folder" init "$@" 2>&1) || planned=$?
   printf '%s\n' "$plan"
+  echo "init, without --parts or --apply, ended $planned"
+  # INIT_ONLY: a job that compares what init says, and does nothing after it.
+  [ -z "${INIT_ONLY:-}" ] || exit 0
   joined=$(tr -s '[:space:]' ' ' <<<"$plan")
   # No words here name the parts: they are the ones init proposes and prints, taken as printed, as a person would.
   local parts base
