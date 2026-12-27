@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -30,6 +31,10 @@ func TestTheBuiltFileLeavesPlacedAndConfigFilesAlone(t *testing.T) {
 			t.Errorf("want %s in:\n%s", want, text)
 		}
 	}
+	// the read leaves both objects out, an escaped folder among them
+	if left := string(ownObjects.ReplaceAll([]byte(text), nil)); strings.Contains(left, "eslint.config") || strings.Contains(left, ".gragas") {
+		t.Errorf("left for the read:\n%s", left)
+	}
 	below := builtOf(t, "apps", packageEntries{Folder: "apps/web", Entries: []packageEntry{modules}})
 	if strings.Contains(below, ".gragas") || !strings.Contains(below, "\"files\": [\n      \"eslint.config.{js,mjs,cjs,ts,mts,cts}\",\n      \"web/eslint.config.{js,mjs,cjs,ts,mts,cts}\"\n    ]") {
 		t.Errorf("a config below the root:\n%s", below)
@@ -43,50 +48,54 @@ func TestTheBuiltFileLeavesPlacedAndConfigFilesAlone(t *testing.T) {
 	}
 }
 
+// readOver is the read of a project that takes the built text and adds own after it: its entries and the files probed.
+func readOver(t *testing.T, built, own string) (entries []wire.Entry, probed []string) {
+	t.Helper()
+	p, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := []wire.Config{{Path: builtPath, Data: &wire.Bytes{Data: []byte("import preset from \"" + builtTarget + "\";\n\nexport default [...preset" + own + "];\n")}}}
+	var have []wire.Result
+	for round := range rounds {
+		plan, err := p.Plan(wire.PlanRequest{Gathered: wire.Gathered{ToolVersion: "10.16.0", Config: config, Have: have}, For: wire.ForConfig, Target: "source", Round: round})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range plan.Steps {
+			if s.Read != nil {
+				have = append(have, wire.Result{Kind: wire.KindRead, Files: []wire.File{{Path: s.Read.Glob, Data: wire.Bytes{Data: []byte(built)}}}})
+				continue
+			}
+			probe, zero := s.Run.Place[0].Path, 0
+			probed = append(probed, probe)
+			printed := `{"rules":{"` + defaultExportRule + `":[2]}}`
+			if own != "" && strings.HasPrefix(probe, "src/") {
+				printed = `{"rules":{"` + defaultExportRule + `":[0]}}`
+			}
+			// no config names a file of an ignored folder
+			if strings.HasPrefix(probe, ".gragas/") {
+				printed = "undefined"
+			}
+			have = append(have, wire.Result{Kind: wire.KindRun, Exit: &zero, Stdout: &wire.Bytes{Data: []byte(printed)}})
+		}
+		if plan.Final {
+			break
+		}
+	}
+	out, err := p.Entries(wire.EntriesRequest{Gathered: wire.Gathered{ToolVersion: "10.16.0", Config: config, Have: have}, Target: "source"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out.Entries, probed
+}
+
 // TestAProjectThatTakesTheBuiltFileHasNoLooseningOfItsOwn: the read places no probe for what the build says of placed
 // and config files and names no pattern of it, and a project that switches the rule off under src is still told.
 func TestAProjectThatTakesTheBuiltFileHasNoLooseningOfItsOwn(t *testing.T) {
 	modules := ofPackage(defaultExportRule, nil, nil, []string{"modules"})
 	built := builtOf(t, "", packageEntries{Folder: "", Entries: []packageEntry{modules}}, packageEntries{Folder: "apps/web", Entries: []packageEntry{modules}})
-	p, err := New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	read := func(own string) (entries []wire.Entry, probed []string) {
-		config := []wire.Config{{Path: builtPath, Data: &wire.Bytes{Data: []byte("import preset from \"" + builtTarget + "\";\n\nexport default [...preset" + own + "];\n")}}}
-		var have []wire.Result
-		for round := range rounds {
-			plan, err := p.Plan(wire.PlanRequest{Gathered: wire.Gathered{ToolVersion: "10.16.0", Config: config, Have: have}, For: wire.ForConfig, Target: "source", Round: round})
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, s := range plan.Steps {
-				if s.Read != nil {
-					have = append(have, wire.Result{Kind: wire.KindRead, Files: []wire.File{{Path: s.Read.Glob, Data: wire.Bytes{Data: []byte(built)}}}})
-					continue
-				}
-				probe, zero := s.Run.Place[0].Path, 0
-				probed = append(probed, probe)
-				printed := `{"rules":{"` + defaultExportRule + `":[2]}}`
-				if own != "" && strings.HasPrefix(probe, "src/") {
-					printed = `{"rules":{"` + defaultExportRule + `":[0]}}`
-				}
-				// no config names a file of an ignored folder
-				if strings.HasPrefix(probe, ".gragas/") {
-					printed = "undefined"
-				}
-				have = append(have, wire.Result{Kind: wire.KindRun, Exit: &zero, Stdout: &wire.Bytes{Data: []byte(printed)}})
-			}
-			if plan.Final {
-				break
-			}
-		}
-		out, err := p.Entries(wire.EntriesRequest{Gathered: wire.Gathered{ToolVersion: "10.16.0", Config: config, Have: have}, Target: "source"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return out.Entries, probed
-	}
+	read := func(own string) ([]wire.Entry, []string) { return readOver(t, built, own) }
 
 	entries, probed := read("")
 	if len(entries) != 1 || entries[0].Key != defaultExportRule || !entries[0].On || len(entries[0].Options) != 0 {
@@ -101,5 +110,24 @@ func TestAProjectThatTakesTheBuiltFileHasNoLooseningOfItsOwn(t *testing.T) {
 	entries, _ = read(`, { files: ["src/**"], rules: { "import-x/no-default-export": "off" } }`)
 	if len(entries) != 1 || string(entries[0].Options) != `{"scope.notFor":["src/"]}` {
 		t.Errorf("switched off under src: %+v", entries)
+	}
+}
+
+// TestABuiltFileChangedByHandIsReadAsAnyOtherIs: only the objects build can write are left out of the read. A pattern
+// put there by hand is named, even where the project's own config turns the rule on again for the root's files.
+func TestABuiltFileChangedByHandIsReadAsAnyOtherIs(t *testing.T) {
+	modules := ofPackage(defaultExportRule, nil, nil, []string{"modules"})
+	built := builtOf(t, "", packageEntries{Folder: "", Entries: []packageEntry{modules}})
+	// each as it stands in the file, and a part of it that the read names
+	for _, c := range [][2]string{{`!x/`, "!x/"}, {`**/`, "**/"}, {`\u0021x/`, "x/"}, {`\x21x/`, "x/"}} {
+		pattern := c[0] + configFiles
+		changed := strings.Replace(built, "\n];", ",\n  {\n    \"files\": [\n      "+"\""+pattern+"\"\n    ],\n    \"rules\": {\n      "+quote(defaultExportRule)+": \"off\"\n    }\n  }\n];", 1)
+		if changed == built {
+			t.Fatalf("no end of the array in:\n%s", built)
+		}
+		entries, _ := readOver(t, changed, `, { files: ["*.js", "*.ts"], rules: { "import-x/no-default-export": "error" } }`)
+		if !slices.ContainsFunc(entries, func(e wire.Entry) bool { return strings.Contains(string(e.Options), c[1]) }) {
+			t.Errorf("%s is not named: %+v", pattern, entries)
+		}
 	}
 }
