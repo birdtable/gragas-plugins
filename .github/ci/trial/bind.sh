@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# A trial on the branch trial/bind, never merged: a new rule with its check and pair goes into a throwaway copy of the
-# public rulebook with gragas rule new and gragas bind, no file edited by hand, and gragas prove judges the pair. gragas
-# 0.7.0 as released, the plugins of rulebook 4.0.0 as released, the rulebook's source at a fixed commit.
+# A trial on the branch trial/bind-2, never merged: a new rule with its check and pair goes into a throwaway whole
+# checkout of the public rulebook's source for 4.1.0 with gragas rule new and gragas bind, and gragas prove judges the
+# pair. gragas 0.7.0 as released, the plugins the checkout locks, the tools' packages installed as the rulebook's CI
+# installs them. No file is edited by hand but the one case that says so.
 #
 # APPROVES those plugins, at the digest the run prints, so it refuses any machine but a GitHub-hosted runner, which is
 # thrown away. Nothing is pushed from the copy. It runs to its end and says what it saw; it is red only where a step
@@ -13,8 +14,8 @@ fi
 set -euo pipefail
 
 GRAGAS_ARCHIVE_SHA256=781525f18c83d09e82673b3b9605fa97524dff07bfaf3678cb5fb619efef0378
-RULEBOOK_VERSION=4.0.0
-RULEBOOK_SOURCE=838ae942003eb7a5b3346365f10f6e89045de50e
+RULEBOOK_VERSION=4.1.0
+RULEBOOK_SOURCE=fe9312ec
 source_url=https://github.com/birdtable/rulebook.git
 work=$(mktemp -d "${RUNNER_TEMP:?}/trial.XXXXXX")
 export GIT_AUTHOR_NAME=trial GIT_AUTHOR_EMAIL=trial@example.invalid
@@ -29,13 +30,13 @@ tar -xzf "$work/gragas.tar.gz" -C "$work/release"
 gragas=$(find "$work/release" -type f -name gragas)
 "$gragas" version
 
-# The release for its plugins, and the source for the copy that is written to.
-git clone -q --depth 1 --branch "v$RULEBOOK_VERSION" "$source_url" "$work/tag"
-git clone -q "$source_url" "$work/main"
-git -C "$work/main" checkout -q "$RULEBOOK_SOURCE"
+# The whole source, at the commit 4.1.0 was made from.
+git clone -q "$source_url" "$work/copy"
+git -C "$work/copy" checkout -q -b trial "$RULEBOOK_SOURCE"
+echo "source $(git -C "$work/copy" log -1 --format='%h %s'), which the release $RULEBOOK_VERSION was made from"
 sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 here=$PWD
-cd "$work/main"
+cd "$work/copy"
 # shellcheck source=/dev/null
 . .github/ci/pins.sh
 pinned_node "$work"
@@ -46,8 +47,8 @@ export PATH="$work/bin:$PATH"
 # The tools at the versions their released plugins name.
 declare -A plugin
 for name in eslint golangci-lint ast-grep; do
-  plugin[$name]=$(find "$work/tag/plugins/$name" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
-  echo "plugin $name: ${plugin[$name]#"$work/tag/"}"
+  plugin[$name]=$work/copy/plugins/$name/$(jq -r --arg n "$name" '.plugins[] | select(.name == $n) | .version' "$work/copy/plugins/lock.json")
+  echo "plugin $name: ${plugin[$name]#"$work/copy/"}"
 done
 words() { jq -r '.wiring.install // [] | .[]' "${plugin[$1]}/plugin.json"; }
 packages=()
@@ -75,19 +76,18 @@ GOTOOLCHAIN=go1.27.5 GOBIN="$work/bin" go install "$golangci_module"
 goroot=$(GOTOOLCHAIN=go1.27.5 go env GOROOT)
 export PATH="$work/bin:$goroot/bin:$PATH"
 
-# The throwaway copy: the rulebook's folder alone, in a repository of its own.
-book=$work/copy/rulebook home=$work/home
-mkdir -p "$work/copy" "$home/.config/gragas"
-cp -R "$work/main/rulebook" "$book"
-git -C "$work/copy" init -q -b main
-committed() {
-  git -C "$work/copy" add -A
-  git -C "$work/copy" commit -q --allow-empty -m "$1"
-}
+# The checkout, and the packages a project of these tools has beside its files.
+book=$work/copy home=$work/home
+mkdir -p "$home/.config/gragas"
 # gragas asks git who is writing, and gg runs it with this home.
 printf '[user]\n\tname = trial\n\temail = trial@example.invalid\n' >"$home/.gitconfig"
-committed "the rulebook as it is"
-git -C "$work/copy" branch base
+printf '%s\n' node_modules package.json package-lock.json >>"$book/.git/info/exclude"
+(cd "$book" && npm install --silent --save-exact --legacy-peer-deps --ignore-scripts --no-audit --no-fund "${packages[@]}")
+committed() {
+  git -C "$book" add -A
+  git -C "$book" commit -q --allow-empty -m "$1"
+}
+git -C "$book" branch base
 (umask 022 && {
   printf 'version: 1\nsandbox: netblock\ntool-paths:\n  %s:\n' "$book"
   printf '    eslint@%s: %s\n' "$eslint_version" "$work/npm/bin/eslint"
@@ -110,15 +110,14 @@ shown() {
   echo "---------------- ended $code"
 }
 
-for name in eslint golangci-lint ast-grep; do
-  shown "plugin add $name" gg plugin add "${plugin[$name]}" --apply
-  [ "$code" = 0 ] || continue
+# Every locked plugin, since a command may load all of them.
+for name in $(jq -r '.plugins[].name' "$book/plugins/lock.json"); do
   shown "what the approval of $name covers" gg plugin approve "$name"
   digest=$(tr -s '[:space:]' ' ' <"$work/last.out" | grep -oE -e '--digest sha256:[0-9a-f]{64} --apply' |
     tail -n 1 | grep -oE 'sha256:[0-9a-f]{64}') || { echo "::error::no digest to approve"; exit 1; }
   shown "the approval of $name, on this runner alone" gg plugin approve "$name" --digest "$digest" --apply
 done
-committed "the plugins"
+committed "as approved"
 
 # The pairs, outside the copy: bind copies them in.
 pairs=$work/pairs
@@ -143,10 +142,10 @@ attempt() {
   echo "################ $label"
   shown "$label: rule new" gg rule new --concern "$concern" --statement "$statement" --strength must --apply
   made=$code
-  id=$(git -C "$work/copy" diff -U0 -- '*/rules/*.jsonl' | sed -n 's/^+{/{/p' | jq -r '.id // empty' | tail -n 1)
+  id=$(git -C "$book" diff -U0 -- '*/rules/*.jsonl' | sed -n 's/^+{/{/p' | jq -r '.id // empty' | tail -n 1)
   if [ "$made" != 0 ] || [ -z "$id" ]; then
     summary+=("$label: rule new ended $made, no rule")
-    git -C "$work/copy" checkout -q -- . && git -C "$work/copy" clean -qfd
+    git -C "$book" checkout -q -- . && git -C "$book" clean -qfd
     return 0
   fi
   committed "$label: the rule"
@@ -157,9 +156,18 @@ attempt() {
   shown "$label: bind --apply" gg "${words[@]}" --apply
   bound=$code
   echo "---------------- what bind changed, no file edited by hand"
-  git -C "$work/copy" status --porcelain --untracked-files=all
-  grep -h "\"id\":\"$id\"" "$book"/*/*/rules/*.jsonl || true
+  git -C "$book" status --porcelain --untracked-files=all
+  grep -h "\"id\":\"$id\"" "$book"/rulebook/*/*/rules/*.jsonl || true
   if [ "$bound" = 0 ]; then
+    if [ -n "${body:-}" ]; then
+      echo "---------------- BY HAND: the rule's body as the binding's value, which bind has no flag for"
+      local file
+      file=$(grep -l "\"id\":\"$id\"" "$book"/rulebook/*/*/rules/*.jsonl)
+      jq -c --arg id "$id" --argjson body "$body" 'if .id == $id then .bindings[0].value = $body else . end' \
+        "$file" >"$work/edited.jsonl"
+      cp "$work/edited.jsonl" "$file"
+      git -C "$book" diff --stat
+    fi
     committed "$label: bound"
     shown "$label: prove, the pair judged" gg prove "$id" --apply
     proved=$code
@@ -170,11 +178,12 @@ attempt() {
 
 attempt eslint eslint no-debugger ts.errors "Leave no debugger statement in the source."
 attempt golangci-lint golangci-lint errcheck go.errors "Check the error of every call that returns one."
-# A rule of ast-grep's own has a body, and the rulebook's lines hold it as the binding's value. bind has no flag for a
-# value, so both ways a user would try are run.
+# A rule of ast-grep's own has a body, and the rulebook's lines hold it as the binding's value.
 attempt "ast-grep, the entry alone" ast-grep trial-no-debugger ts.errors "Keep debugger out of the source."
-attempt "ast-grep, the body as options" ast-grep trial-no-debugger-2 ts.errors "Keep every debugger out of the source." \
-  --option language=TypeScript --option 'rule={"pattern":"debugger"}'
+body='{"kind":"debugger_statement"}'
+attempt "ast-grep, the body in the rule's line" ast-grep trial-no-debugger ts.errors "Keep every debugger out of the source." \
+  --option language=typescript --option 'message=No debugger.'
+body=
 
 echo "================ summary"
 printf '%s\n' "${summary[@]}"
