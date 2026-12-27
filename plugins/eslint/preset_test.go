@@ -51,6 +51,10 @@ func flatFault(text string) string {
 		if !strings.Contains(obj, `"rules": {`) && !strings.Contains(obj, `"linterOptions": {`) {
 			continue
 		}
+		// the one object of ESLint's own config files, which holds no other rule
+		if strings.Contains(obj, configFiles+"\"\n    ],\n    \"rules\": {\n      "+quote(defaultExportRule)+": \"off\"\n    }") {
+			continue
+		}
 		if !strings.Contains(obj, "\"files\": [\n      \""+flatFiles+"\"\n    ],\n") && !strings.Contains(obj, "\"files\": [\n      \""+typedGlob+"\"\n    ],\n") {
 			return "a config object has no files"
 		}

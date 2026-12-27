@@ -5,6 +5,11 @@ import tseslint from "typescript-eslint";
 
 export default [
   {
+    "ignores": [
+      ".gragas/presets/**"
+    ]
+  },
+  {
     "files": [
       "**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"
     ],

@@ -14,6 +14,8 @@ Since 4.0.1. A major version: the manifest is of plugin contract 4. It is the on
 
 **Added**
 
+- The built file ignores gragas's preset folder, `.gragas/presets/`, and switches `import-x/no-default-export` off in
+  ESLint's own config file, at the root and in each package's folder: ESLint reads a config by its default export alone.
 - A config that imports the built file is read for its rules, where the built file is in git and at or below the
   config's own folder. Any other relative import is refused as before. The folders the built file names are read too,
   and any left out for want of steps are named.

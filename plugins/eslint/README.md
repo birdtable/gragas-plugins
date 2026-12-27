@@ -54,6 +54,18 @@ project's decisions about them:
 - a rule at **report** is left out of the config, and listed in `eslint.shown.json`, which ESLint never loads;
 - a **changed** value is written over the entry's, in the folders the change names.
 
+Two things of the built file are no decision of a project's, and are in it for every project:
+
+- gragas's own preset folder, `.gragas/presets/`, is ignored: the files there are placed by gragas, and are not the
+  project's to mend. A config in a folder below the root holds no such line, the folder not being below it;
+- `import-x/no-default-export` is `off` in ESLint's own config file, `eslint.config.{js,mjs,cjs,ts,mts,cts}`, in the
+  folder the config stands in and in each package's folder below it, where the build writes the rule at all. ESLint
+  reads a config by its default export alone, so the file cannot be written another way. The rule stays on everywhere
+  else, and every other rule stays on in the config file.
+
+The read of a project's config skips these two objects as the build writes them, so neither is compared as something
+the project loosened. A project that switches the rule off itself is still told.
+
 Where `build` cannot do what a decision asks, its answer says so under `not_done`, with the rule, the folder and why:
 for one, a key that another rule of the same entry still needs as an error. It also answers under `requires` the
 packages the built file imports, with the rules that need each.
