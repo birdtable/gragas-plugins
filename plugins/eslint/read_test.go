@@ -125,9 +125,16 @@ func TestTheReadReportsESLintReactsSettings(t *testing.T) {
 	plain := `{` + rules + `}`
 	set := `{"settings":{"react-x":{"importSource":"@pika/react"}},` + rules + `}`
 	const carried = `"options":{"settings.react-x":{"importSource":"@pika/react"}}`
-	for name, out := range map[string]string{"both": read(set, set), "TypeScript alone": read(plain, set), "JavaScript alone": read(set, plain)} {
-		if strings.Count(out, carried) != 1 || !strings.Contains(out, `"@eslint-react/no-missing-key","on":true,"severity":"error",`+carried) {
-			t.Errorf("%s: the setting is not on the one @eslint-react rule that is on: %s", name, out)
+	// a setting one kind of file alone has is also a difference between the two, which the read names beside it where
+	// the config is not bare
+	const oneKind = `"options":{"scope.notJudgedFor":["**/*.ts"],"settings.react-x":{"importSource":"@pika/react"}}`
+	for name, c := range map[string]struct{ out, want string }{
+		"both":             {read(set, set), carried},
+		"TypeScript alone": {read(plain, set), oneKind},
+		"JavaScript alone": {read(set, plain), oneKind},
+	} {
+		if strings.Count(c.out, `"settings.react-x"`) != 1 || !strings.Contains(c.out, `"@eslint-react/no-missing-key","on":true,"severity":"error",`+c.want) {
+			t.Errorf("%s: the setting is not on the one @eslint-react rule that is on: %s", name, c.out)
 		}
 	}
 	if out := read(plain, plain); strings.Contains(out, "react-x") {
