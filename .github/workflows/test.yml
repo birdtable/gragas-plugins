@@ -36,8 +36,8 @@ jobs:
       secrets-config: gate/leaks-plugins.toml
       # A drain's run tests the whole tree and names it, so its verdict uploads the proof that a release looks for.
       batch-branch: drain-*
-      # A pull request runs Linux and Windows, never macOS: the night's run has it, and macOS is no part of the
-      # release proof either (release.yml, os-proof: report). A push runs nothing.
+      # A pull request runs Linux and Windows, never macOS: the night's run has it, and the release proof has
+      # macOS reported, no condition (release.yml, os-proof: report). A push runs nothing.
       os-pr: '["ubuntu-latest", "windows-latest"]'
       macos: never
       api: false
