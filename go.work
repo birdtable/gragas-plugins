@@ -12,5 +12,6 @@ use (
 	./plugins/eslint
 	./plugins/golangci-lint
 	./plugins/markdownlint-cli2
+	./plugins/syncpack
 	./plugins/tsc
 )

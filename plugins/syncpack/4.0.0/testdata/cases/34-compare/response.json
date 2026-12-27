@@ -1,0 +1,24 @@
+{
+  "ok": {
+    "lines": [
+      {
+        "file": "project.json",
+        "line": 1,
+        "end_line": 1,
+        "rule": "supply.install.9",
+        "folders": [],
+        "verdict": "weaker",
+        "ours": "error",
+        "theirs": "source !packages/a/package.json",
+        "looser": true
+      }
+    ],
+    "missing": [],
+    "unread": [
+      {
+        "file": "project.json",
+        "why": "source names the package.json files syncpack reads, and whether it leaves one out is not judged"
+      }
+    ]
+  }
+}
