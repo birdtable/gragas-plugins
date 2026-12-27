@@ -1,0 +1,1 @@
+{"ok":{"lines":[{"file":"tsconfig.json","line":4,"end_line":4,"rule":"strict","folders":[""],"verdict":"weaker","ours":true,"theirs":false,"looser":true},{"file":"tsconfig.json","line":5,"end_line":5,"rule":"unused","folders":[""],"verdict":"covered","ours":true,"theirs":true}],"missing":[],"unread":[]}}

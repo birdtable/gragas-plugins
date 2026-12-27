@@ -1,1 +1,1 @@
-{"ok":{"findings":[{"column":7,"key":"TS2322","line":1,"message":"no","path":"app/(shop)/page.ts","severity":"error"}],"ran":true}}
+{"ok":{"ran":true,"findings":[{"key":"TS2322","message":"no","path":"app/(shop)/page.ts","line":1,"column":7,"severity":"error"}]}}

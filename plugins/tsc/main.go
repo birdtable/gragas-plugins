@@ -1,4 +1,4 @@
-// Command tsc is the TypeScript compiler plugin of plugin contract 3: tsc's adapter, a flat list of compiler options,
+// Command tsc is the TypeScript compiler plugin of plugin contract 4: tsc's adapter, a flat list of compiler options,
 // served by the SDK's declarative package. Built for wasip1 it is plugins/tsc/<version>/plugin.wasm.
 package main
 
@@ -22,23 +22,31 @@ import (
 var adapter []byte
 
 // Tsc is the declarative plugin with three things added: a plan refuses a config that is unsafe or reaches beyond its
-// one file, a preset refuses an entry the pinned TypeScript does not know, and a run with a diagnostic that names no
+// one file, a build refuses an entry the pinned TypeScript does not know, and a run with a diagnostic that names no
 // file is tsc's own failure.
 type Tsc struct{ *declarative.Plugin }
 
-// Preset refuses an unknown option, then is the declarative preset.
-func (t Tsc) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
-	if err := refuseUnknownOptions(req.Entries); err != nil {
-		return wire.PresetResponse{}, err
+// written is the built file of one package's entries, and what of it is not carried out. An unknown option and an
+// entry that cannot be written are refused.
+func (t Tsc) written(version, mark string, entries []wire.PresetEntry) (string, []wire.NotDone, error) {
+	if err := refuseUnknownOptions(entries); err != nil {
+		return "", nil, err
 	}
-	resp, err := t.Plugin.Preset(req)
+	all := []wire.BuildEntry{}
+	for _, e := range entries {
+		all = append(all, wire.BuildEntry{PresetEntry: e})
+	}
+	resp, err := t.Plugin.Build(wire.BuildRequest{ToolVersion: version, Mark: mark, Packages: []wire.BuildPackage{{Entries: all}}})
 	if err != nil {
-		return resp, err
+		return "", nil, err
 	}
-	if err := refuseDropped(resp); err != nil {
-		return wire.PresetResponse{}, err
+	if err := refuseDropped(resp.NotDone); err != nil {
+		return "", nil, err
 	}
-	return resp, nil
+	if len(resp.Files) != 1 {
+		return "", nil, plugin.Bugf("build: the writer gave %d files", len(resp.Files))
+	}
+	return resp.Files[0].Text, resp.NotDone, nil
 }
 
 // Plan refuses an unsafe or a reaching config, then is the declarative plan. A config read asks first for the bases the

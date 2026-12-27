@@ -1,5 +1,5 @@
 {
-  "contract": 3,
+  "contract": 4,
   "needs": [],
   "kind": "tool",
   "name": "tsc",
@@ -7,16 +7,15 @@
   "tool": "tsc",
   "tool_versions": ">=6.0.3 <7.0.0",
   "targets": ["source"],
-  "provides": ["plan", "entries", "findings", "rank", "preset"],
+  "provides": ["plan", "entries", "findings", "rank", "build", "compare"],
   "delivery": "extend",
   "extends": true,
   "warning": false,
   "config_loads_code": false,
   "code_configs": [],
-  "preset": {"path": "tsconfig.json", "inputs": [], "mark": true},
+  "build": {"names": ["tsconfig.json", "tsc.shown.json"], "inputs": [], "mark": true},
   "wiring": {
     "run_line": "node_modules/.bin/tsc --noEmit",
-    "import": {"at": "/extends", "form": "string", "target": "{build}/presets/tsc/tsconfig.json"},
     "install": ["npm", "install", "--save-dev", "--save-exact", "typescript@6.0.3"]
   },
   "resolve_from": "node_modules",
@@ -35,7 +34,8 @@
   "config": {
     "files": [
       "tsconfig.json"
-    ]
+    ],
+    "project": true
   },
   "counted": {
     "directives": [
@@ -139,5 +139,5 @@
       }
     ]
   },
-  "wasm": "sha256:8c547c93ca5a41eec47bed5b378246205c4c593f9bf72fbfc72e5bd76886de00"
+  "wasm": "sha256:c187fa5644bda357326188f1fbba781de2a4e81ab639295d0ce3536cf98f2dd3"
 }
