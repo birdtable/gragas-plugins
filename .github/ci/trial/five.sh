@@ -71,7 +71,7 @@ fi
 
 if read_check base; then
   rows_left=$(jq -c --argjson served "$served_json" '.not_checked[] | select((.tool // "") as $tool | .msg as $msg |
-    $served | any(. as $t | $tool == $t or ($msg | startswith("the own lines of " + $t + " were not held") or
+    $served | any(. as $t | $tool == $t or ($msg | startswith($t + ":") or startswith("the own lines of " + $t + " were not held") or
     startswith("whether CI runs " + $t + ","))))' "$work/base.json")
   [ -z "$rows_left" ] || { printf '%s\n' "$rows_left"; fail "check left a tool not checked"; }
   unjudged=$(jq -c --argjson served "$served_json" '.findings[] | select((.msg | contains("is not judged")) and
@@ -80,19 +80,27 @@ if read_check base; then
   [ -z "$unjudged" ] || { printf '%s\n' "$unjudged"; fail "check did not judge something of a tool"; }
   missing=$(jq -c '.findings[] | select(.kind == "wiring-missing")' "$work/base.json")
   [ -z "$missing" ] || { printf '%s\n' "$missing"; fail "check misses a line"; }
-  # Every not-judged row of the untouched project is printed. Red on any but these six, each by its rule and key.
+  # Every finding of the untouched project that fails the check, and every not-judged row, is printed. Red on each but
+  # seven named one by one: six ESLint keys not judged, and the Taskfile the project does not have.
   known='["tests.admission.11 (eslint vitest/no-conditional-expect)",
     "tests.admission.2 (eslint vitest/expect-expect)",
     "tests.admission.2 (eslint vitest/no-conditional-expect)",
     "tests.admission.5 (eslint vitest/no-focused-tests)",
     "ts.errors.1 (eslint no-empty)",
     "ts.errors.2 (eslint preserve-caught-error)"]'
-  echo "---------------- the not-judged rows of the untouched project"
-  jq -c '.findings[] | select(.kind == "not-judged")' "$work/base.json"
-  others=$(jq -c --argjson known "$known" '.findings[] | select(.kind == "not-judged") | select(.entity as $entity |
-    .msg as $msg | ($entity == "eslint.config.mjs" and ($known | any(. as $k | $msg | startswith($k + ": not judged:"))))
+  echo "---------------- the failing and the not-judged rows of the untouched project"
+  jq -c '.findings[] | select(.fails or .kind == "not-judged")' "$work/base.json"
+  others=$(jq -c --argjson known "$known" '.findings[] | select(.fails or .kind == "not-judged") | select(
+    (.kind == "not-judged" and .entity == "eslint.config.mjs" and
+      (.msg as $msg | $known | any(. as $k | $msg | startswith($k + ": not judged:")))) or
+    (.kind == "tier-contract" and .entity == "Taskfile.yml" and
+      (.msg | startswith("gates.command.1 (task tiers): there is no Taskfile.yml")))
     | not)' "$work/base.json")
-  [ -z "$others" ] || { printf '%s\n' "$others"; fail "check leaves a rule not judged that is none of the six known"; }
+  [ -z "$others" ] || { printf '%s\n' "$others"; fail "the untouched project has a row that is none of the seven named"; }
+  # The plugin of this run looks for a rule on trial as an error: 23 rows of ast-grep are expected, listed, and no more.
+  short=$(jq '[.findings[] | select(.msg | contains("leaves ast-grep without what release"))] | length' "$work/base.json")
+  echo "rows that say ast-grep is left without what the release gives it: $short"
+  [ "$short" = 23 ] || fail "$short rows say ast-grep is left without what the release gives it, where 23 are expected"
   # What the untouched project's check only lists is printed: counted by tool and reason, then the rules of the rows
   # that call a severity weaker. Neither is judged.
   echo "---------------- the listed rows of the untouched project, by tool and reason"
