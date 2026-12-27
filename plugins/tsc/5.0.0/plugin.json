@@ -13,7 +13,7 @@
   "warning": false,
   "config_loads_code": false,
   "code_configs": [],
-  "build": {"names": ["tsconfig.json", "tsc.shown.json"], "inputs": [], "mark": true},
+  "build": {"names": ["tsconfig.json", "tsc.shown.json"], "inputs": [], "mark": true, "readback": {"severity": false}},
   "wiring": {
     "run_line": "node_modules/.bin/tsc --noEmit",
     "install": ["npm", "install", "--save-dev", "--save-exact", "typescript@6.0.3"]

@@ -35,8 +35,10 @@
     "readback": {
       "severity": false,
       "defaults": [
+        "formatters.exclusions.paths",
         "govet",
         "ineffassign",
+        "linters.exclusions.paths",
         "staticcheck",
         "unused"
       ]

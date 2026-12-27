@@ -19,7 +19,7 @@ func TestARuleMadeFromItsEntryIsTheSDKs(t *testing.T) {
 	texts := []string{"", " ", "a", "a b", "a  b", " a", "a ", "- a", "a: b", "a #b", "#a", "{a}", "[a]", "&a", "*a", "!a", "|a", ">a", "%a", "@a", "`a", "'a", `"a`, `a\b`,
 		"true", "True", "TRUE", "false", "null", "Null", "NULL", "~", "yes", "no", "on", "off", "y", "n", "Y", "N", "nan", "inf", "-inf", "<<", "=", "-", "?", ":", ",", "+1", "-1", "_1", "__", "_", "/1", "/", "a-b", "a.b", "a/b", "e1", "x0", "1", "01", "1.5", "1e5", "0x1F", "0o7", "0b1", "1_000", "1:30", "2001-01-01", "2 of 3", "1st", ".5", ".inf", ".nan", "._1",
 		"$A == $B", "console.log($$$)", "^[A-Z]+$", "a\nb", "a\r\nb", "a\tb", "\x00\x01\x08\x0c\x1f\x7f", "\u0085\u009f\u00a0\u2028\u2029\ufeff\ufffd\uffff", "é", "😀", "<a href=x>&</a>", "a\n---\nb", "...", "---", strings.Repeat("long ", 400)}
-	values := []any{nil, true, false, 0, -5, 123456789012345678, []any{}, map[string]any{}, []any{[]any{}, []any{"a", 1, nil}}, map[string]any{"b": 1, "a": map[string]any{"B": "c", "A": []any{}}, "Z": nil, "_": true}}
+	values := []any{nil, true, false, 0, -5, int64(123456789012345678), []any{}, map[string]any{}, []any{[]any{}, []any{"a", 1, nil}}, map[string]any{"b": 1, "a": map[string]any{"B": "c", "A": []any{}}, "Z": nil, "_": true}}
 	for _, s := range texts {
 		values = append(values, s, []any{s}, map[string]any{"pattern": s})
 		if s != "" && len(s) <= maxKey {

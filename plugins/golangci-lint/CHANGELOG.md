@@ -9,7 +9,8 @@ Since 6.0.0. A major version: the manifest is of plugin contract 4. It is the on
 - The built file leaves out what is below `node_modules`, at any depth: a package from npm may carry Go files.
 - `preset` and `merge` are gone, as operations and from the manifest. `build` writes the placed `.golangci.yml`, with
   the project's own `project.yml` (`build.own`) in it, and `compare` reads that file line by line.
-- What `preset.readback` declared is `build.readback`.
+- What `preset.readback` declared is `build.readback`. Its defaults also name `linters.exclusions.paths` and
+  `formatters.exclusions.paths`: the plugin writes these rows itself, for `node_modules`.
 - The built file sets `run.relative-path-mode` to `gitroot`, where 6.0.0 wrote `wd`: its paths are read from the
   repository's root, also in a run started in a module below it. The project's own rows count from it.
 - A build refuses a project's file that names a custom linter, as a read and a run do.

@@ -6,6 +6,7 @@ Since 4.0.0.
 
 - The manifest is of plugin contract 4 and provides `compare`. `tsconfig.json` takes in the built one, so there is no
   `build.own`.
+- `build.readback` says the plugin places no severity: a compiler option has none.
 - `compare` reads the text of the project's configs, comments and trailing commas as `tsc` reads them, and holds each option
   a config sets to the rules, at its line. It needs no run of `tsc`.
 - There is no preset file to extend any more: `build` writes one `tsconfig.json` for each package and gives the line,
