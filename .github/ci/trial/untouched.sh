@@ -77,6 +77,11 @@ if read_check base; then
       (.msg | contains($below)))' <<<"$ci_rows")
     [ "$(grep -c . <<<"$known")" = 1 ] || fail "not one row says that CI was not looked at for golangci-lint, with the module in $go_at"
     ci_rows=$(jq -c --arg below "$below" 'select(.msg | contains($below) | not)' <<<"$ci_rows")
+    # Its must rules stay counted: the number is above what the two tools without a plugin explain alone.
+    jq -e '([.not_checked[].msg | select(startswith("whether CI runs changie,") or startswith("whether CI runs goreleaser,")) |
+      scan("[a-z]+[.][a-z-]+[.][0-9]+")] | unique | length) as $others | (.must_rules_not_known_in_ci // 0) > $others' \
+      "$work/base.json" >/dev/null ||
+      fail "golangci-lint's must rules are not counted among those not known to run in CI: $(jq -c .must_rules_not_known_in_ci "$work/base.json")"
     ;;
   esac
   [ -z "$ci_rows" ] || { printf '%s\n' "$ci_rows"; fail "check did not look whether CI runs a tool"; }

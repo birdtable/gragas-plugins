@@ -33,7 +33,9 @@ same_modules
 tools
 
 repo=$work/own
-fetched "$repo" https://github.com/birdtable/gragas "$GRAGAS_SHA"
+# From the clone above: a commit merged in this job is on GitHub nowhere.
+fetched "$repo" "$work/source" "$GRAGAS_SHA"
+git -C "$repo" remote set-url origin https://github.com/birdtable/gragas
 git -C "$repo" checkout -q -b trial
 machine "$work/home-own" "$repo"
 # Its pin names an older release from another source, so it is taken away and the repository is pinned anew. Its

@@ -53,10 +53,20 @@ same_modules() {
   return "$differs"
 }
 
-# fetched <folder> <repository> <sha>: a plain clone at that commit.
+# fetched <folder> <repository> <sha>: a plain clone at that commit. Where GRAGAS_WITH names a second commit
+# of gragas, that one is merged in and GRAGAS_SHA is the merge from here on. Its dates are fixed, so that every
+# job makes the same commit; two commits that conflict end the job.
 fetched() {
   git clone -q "$2" "$1"
   git -C "$1" checkout -q --detach "$3"
+  [[ $2 == */gragas && -n ${GRAGAS_WITH:-} ]] || return 0
+  [[ $GRAGAS_WITH =~ ^[0-9a-f]{40}$ ]] || { echo "::error::GRAGAS_WITH is no full sha"; exit 2; }
+  GIT_AUTHOR_DATE='2026-12-27T00:00:00Z' GIT_COMMITTER_DATE='2026-12-27T00:00:00Z' \
+    git -C "$1" -c user.name=trial -c user.email=trial@example.invalid \
+    merge -q --no-ff -m "trial: $3 with $GRAGAS_WITH" "$GRAGAS_WITH" ||
+    { echo "::error::$3 and $GRAGAS_WITH do not merge"; exit 1; }
+  GRAGAS_SHA=$(git -C "$1" rev-parse HEAD)
+  echo "gragas $GRAGAS_SHA is $3 with $GRAGAS_WITH merged in"
 }
 
 # build <out> [linker flags]: gragas of $work/source with the flags of its release build, stamped with the
@@ -168,6 +178,9 @@ gragas_and_book() {
   from=$work/rulebook.git
   git clone -q --bare "$work/book" "$from"
   echo "release $version_made made"
+  # Which release the projects are set up on is part of what a run shows, so it is demanded and not only printed.
+  [ "$version_made" = "${RULEBOOK_VERSION:-}" ] ||
+    { echo "::error::the release made here is $version_made, and the workflow names '${RULEBOOK_VERSION:-}'"; exit 1; }
 }
 
 # pinned_packages: the npm packages the moved plugins' install lines name, and the tools' versions among them.

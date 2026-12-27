@@ -13,10 +13,21 @@ case $go_at in
   # in the module's folder, with the placed config by its path from there.
   ! grep -q golangci-lint "$saved/pre-commit" "$saved/pre-push" || fail "a printed hook runs golangci-lint, with no go.mod at the root"
   up=$(sed 's|[^/][^/]*|..|g' <<<"$go_at")
-  echo "---------------- golangci-lint in $go_at, with the placed config"
-  in_env "$folder/$go_at" "$home" env PATH="$work/gobin:$PATH" GOTOOLCHAIN="$go_pin" \
-    golangci-lint run --config "$up/.gragas/presets/golangci-lint/.golangci.yml" ||
-    fail "golangci-lint does not pass in the module's folder with the placed config"
+  below_run() {
+    in_env "$folder/$go_at" "$home" env PATH="$work/gobin:$PATH" GOTOOLCHAIN="$go_pin" \
+      golangci-lint run --config "$up/.gragas/presets/golangci-lint/.golangci.yml"
+  }
+  echo "---------------- in $go_at: golangci-lint run --config $up/.gragas/presets/golangci-lint/.golangci.yml"
+  below_run || fail "golangci-lint does not pass in the module's folder with the placed config"
+  # The same command with one break of a placed rule: red, and by the name of the linter that found it.
+  printf 'package main\n\nfunc neverCalled() {}\n' >"$folder/$go_at/planted.go"
+  ended=0
+  below_run >"$work/below.out" 2>&1 || ended=$?
+  rm -f "$folder/$go_at/planted.go"
+  echo "---------------- the same, with a planted break (ended $ended)"
+  cat "$work/below.out"
+  { [ "$ended" != 0 ] && grep -q -E 'neverCalled.*unused' "$work/below.out"; } ||
+    fail "golangci-lint in the module's folder did not find the planted break by the name of its linter"
   ;;
 esac
 if [ "$package" = toolsgo ] || [ "$package" = react ]; then

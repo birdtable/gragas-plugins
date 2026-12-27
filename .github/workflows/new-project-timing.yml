@@ -9,8 +9,12 @@ on:
 permissions:
   contents: read
 env:
-  GRAGAS_SHA: 39124faa4e44cb1d4cd46d79784883c5c06b8c5d
-  RULEBOOK_SHA: cbe094c966fe84146aca90c043f8f51405aa9d91
+  GRAGAS_SHA: 4387c6e522b8c339bd662c4e0791761011145e60
+  # A commit merged into it in each job, for a pull request that has not landed. Empty: none.
+  GRAGAS_WITH: 56795bb789159d263aa65195ae10c02dbb2b0d1f
+  RULEBOOK_SHA: 56f80edde9927f42a627874c836f426f85cec29a
+  # The release every job makes from that commit; a job whose release has another number is red.
+  RULEBOOK_VERSION: 3.0.0
   PLUGIN_SHAS: >-
     golangci-lint=6cd7ab64a9b8a0d67e77741c1508eb484b4649bd
     tsc=6cd7ab64a9b8a0d67e77741c1508eb484b4649bd

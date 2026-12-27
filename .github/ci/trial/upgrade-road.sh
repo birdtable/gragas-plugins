@@ -29,8 +29,8 @@ fetched() {
 }
 
 take_plugins
+RULEBOOK_VERSION=4.0.0
 gragas_and_book
-[ "$version_made" = 4.0.0 ] || { echo "::error::the release made here is $version_made, not 4.0.0"; exit 1; }
 same_modules
 tools
 new=$gragas next=$from
