@@ -42,9 +42,42 @@ The block works on Linux on amd64 and arm64, with Landlock on and a kernel that 
 ESLint 10.16.0 config behind the block was recorded on both. On any other system, Windows included, gragas cannot read
 an ESLint config.
 
-## The preset
+## Build
 
-`eslint.config.js` (the path the manifest names) is a JS module whose default export is an array of config objects:
+`build` writes `eslint.config.mjs`, which gragas places in `.gragas/presets/eslint/`. The project's own config takes it
+in (see "What a project writes"), and `build` answers the line for that. It is given each package's entries and the
+project's decisions about them:
+
+- a package's rules hold in its folder, without the folders of packages below it: a file belongs to its deepest package;
+- a rule **left out** is not written, or is set `off` for the folders it is left out of;
+- a rule at **warn** is set to `warn` on the files the rule's own object holds;
+- a rule at **report** is left out of the config, and listed in `eslint.shown.json`, which ESLint never loads;
+- a **changed** value is written over the entry's, in the folders the change names.
+
+Where `build` cannot do what a decision asks, its answer says so under `not_done`, with the rule, the folder and why:
+for one, a key that another rule of the same entry still needs as an error. It also answers under `requires` the
+packages the built file imports, with the rules that need each.
+
+`compare` reads what ESLint printed of the project's own config against the same entries, and says for each rule
+whether it is covered, stricter, weaker or extra. A print holds no line numbers, so an answer names the file with line 0.
+With no print the file is unread.
+
+Once the config imports the built file, the read of the project's own config for its rules reads that file first. Two
+things are asked of it:
+
+- the built file is in git: placed and not yet added, it is not read, and the read says so ("add it to git");
+- the config stands beside `.gragas/`: a config in a folder below, importing the built file from above with `../`, is
+  refused by name.
+
+Every other relative import of the config is refused, as is one the built file itself would make.
+
+The folders the built file names are read too, in a second round of prints. A read holds 48 steps, so where a config
+and its built file name more folders than that, the ones left out are listed under `scope.notLookedAt` as
+`not printed: <folder>`.
+
+## The built file
+
+`eslint.config.mjs` is a JS module whose default export is an array of config objects:
 
 - every object has `files`, so no rule applies to a file the project did not mean;
 - the rules of core ESLint stand in one object;
@@ -69,13 +102,13 @@ the package must be a dependency of the project itself. The manifest's install l
 
 ## Settings, and keys with no place
 
-One key is a setting and not a rule: `linterOptions.reportUnusedDisableDirectives`. The preset writes it under
+One key is a setting and not a rule: `linterOptions.reportUnusedDisableDirectives`. The built file writes it under
 `linterOptions`, in an object of its own, with the entry's severity, and a read of the printed config reports it. It
 takes no options. ESLint prints it in every config (`warn` unless the project says otherwise), so every read holds it.
 
 Any other key with a dot, and the name of a config object's member (`ignores`, `languageOptions`, `globals`,
 `allowDefaultProject` and the like), is refused by name. These name the project's own folders, so they stay in the
-project's `eslint.config.js`.
+project's own `eslint.config.mjs`.
 
 A rule's options are written as they are, nested objects included. A binding's `value` that is a string or a number is
 written as the rule's one option: `["error", "error-handling-correctness-only"]`. A read of a config gives the option
@@ -123,7 +156,7 @@ merge the two. A project that sets `no-restricted-imports` after the preset ther
 and a read reports each one missing. To add bans and keep the preset's, take the preset's setting and extend it:
 
 ```js
-import preset from "<package>/presets/eslint/eslint.config.js"; // <package>: the package your release is installed as
+import preset from "./.gragas/presets/eslint/eslint.config.mjs";
 
 const held = preset.findLast((c) => c.rules?.["no-restricted-syntax"]).rules["no-restricted-syntax"];
 
@@ -152,10 +185,13 @@ storybook takes them from the prints of such files, and then takes 21 folders at
 A config read prints the config of a JavaScript and a TypeScript file at the root, and of one in each folder that
 `files`, `ignores` and `globalIgnores` name plainly: the text of a pattern before its first glob sign, a leading `**/`
 passed over. A rule that is on at the root and not on in such a folder has the folder under `scope.notFor` in its options. A
+rule that is on in such folders and not at the root has an entry that names them under `scope.onlyFor`, and each of
+them where it is on for one of JavaScript and TypeScript alone under `scope.notFor` too. A
 folder of made files that the config ignores as a whole is left out: `node_modules`, `dist`, `build`, `out`, `coverage`,
 `.next`, `.nuxt`, `.output`, `.svelte-kit`, `.turbo`, `.cache`, `.vercel`, `storybook-static`.
 
-A read takes 23 folders at most and refuses a config that names more. A rule that a folder holds at a weaker severity
+A read takes 23 folders at most (21 with storybook) and refuses a config that names more, so a built file read on its
+own that names more than 23, as one of a repository with that many packages does, is refused by name. A rule that a folder holds at a weaker severity
 than the root has the folder under `scope.notFor` too, and options that are a text or a list are kept there under
 `scope.options`. A folder read compares whether a rule is on and its severity, not its options.
 
@@ -179,10 +215,10 @@ reads no disable comment.
 
 ## What a project writes
 
-The project's own `eslint.config.js` spreads the preset and adds its own objects after it:
+The project's own `eslint.config.mjs` spreads the built file and adds its own objects after it:
 
 ```js
-import preset from "<package>/presets/eslint/eslint.config.js"; // <package>: the package your release is installed as
+import preset from "./.gragas/presets/eslint/eslint.config.mjs";
 
 export default [...preset /* , the project's own objects */];
 ```
@@ -250,10 +286,13 @@ plugin that declares eslint 10.
 
 `TestPresetRunsUnderPnpmIsolated` (in `_pnpm/`, a member of the Taskfile of its own, `plugins-pnpm`, that `go-tests` does
 not run: a folder with a leading underscore is left out of `./...`) copies `_pnpm/fixture/` (isolated linker, no
-hoisting, `packageManager` pinned, lockfile frozen), takes the preset that case `19-preset` holds (`gragas plugin test`
+hoisting, `packageManager` pinned, lockfile frozen), takes the built file that case `19-preset` holds (`gragas plugin test`
 holds that file to the plugin's own answer), and runs ESLint with `--max-warnings 0`: the good JavaScript and TypeScript
 files pass, the bad ones fail with the plugin's rule, and the same project without the preset's registration fails
 because the plugin is not found. It needs `corepack` and `node` on the PATH and the npm registry.
+
+`TestTheLineBuildGivesBringsTheBuiltRules`, beside it, places that built file under `.gragas/presets/eslint/` and takes
+it in by the line `build` gives: a file that breaks a built rule has the finding, and none without the line.
 
 The ESLint plugin wraps the SDK's plan: the config round runs `--print-config` on the plugin's own `probe.js` and
 `probe.ts` at the sandboxed level, since an ESLint config is code. A rule that needs types is read from the `probe.ts`

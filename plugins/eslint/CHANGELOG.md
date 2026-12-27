@@ -1,5 +1,26 @@
 # Changelog of the eslint plugin
 
+## 5.0.0
+
+Since 4.0.1. A major version: the manifest is of plugin contract 4. It is the only version the folder holds.
+
+**Changed**
+
+- `preset` is gone; `build` takes its place. It is given each package's entries and the project's decisions, and holds
+  a package's rules without the packages below it.
+- The built file is `eslint.config.mjs`, no longer `eslint.config.js`.
+- The line a project imports changes: `import preset from "./.gragas/presets/eslint/eslint.config.mjs";`.
+- `compare` is in the manifest. ESLint's config takes in the built one, so there is no `build.own`.
+
+**Added**
+
+- A config that imports the built file is read for its rules, where the built file is in git and at or below the
+  config's own folder. Any other relative import is refused as before. The folders the built file names are read too,
+  and any left out for want of steps are named.
+- A rule on in folders the config names and not at the root has an entry that names them under `scope.onlyFor`.
+- `build` also writes `eslint.shown.json` for the rules at report, names under `not_done` what it could not do, and
+  names under `requires` the packages the built file imports.
+
 ## 4.0.1
 
 Update from 4.0.0. The manifest file is `plugin.json`. Nothing else changes.

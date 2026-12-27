@@ -33,13 +33,11 @@ var tables = []table{
 }
 
 func typescriptHas(rule string) (bool, error) {
-	var doc struct {
-		Rules map[string]bool `json:"rules"`
-	}
-	if err := json.Unmarshal(typedRulesFile, &doc); err != nil {
+	rules, err := typedRules()
+	if err != nil {
 		return false, plugin.Bugf("typed_rules.json: %v", err)
 	}
-	_, ok := doc.Rules[rule]
+	_, ok := rules[rule]
 	return ok, nil
 }
 
@@ -144,16 +142,14 @@ func releasesOf(have []wire.Result) (releases, error) {
 		if result.Kind != wire.KindRun || result.Stdout == nil {
 			continue
 		}
-		var print struct {
-			Plugins  []string        `json:"plugins"`
-			Settings json.RawMessage `json:"settings"`
-		}
+		var plugins []string
 		// The word undefined, or a print that does not read, which is refused where its entries are. The settings are
 		// read apart, since a config may hold anything there.
-		if json.Unmarshal(result.Stdout.Data, &print) != nil {
+		print, err := decoded(result.Stdout.Data)
+		if err != nil || member(print.Plugins, &plugins) != nil {
 			continue
 		}
-		for _, p := range print.Plugins {
+		for _, p := range plugins {
 			prefix, named, ok := strings.Cut(p, ":")
 			at := strings.LastIndex(named, "@")
 			if !ok || at <= 0 {

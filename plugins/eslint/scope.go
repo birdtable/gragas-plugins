@@ -16,6 +16,8 @@ import (
 const (
 	// notFor is the member a rule's options carry those folders under. No option of a rule has a dot in its name.
 	notFor = "scope.notFor"
+	// onlyFor is the member of a rule that is on in some folders and not at the root.
+	onlyFor = "scope.onlyFor"
 	// keptOptions is the member that holds them where they are no object: a text or a list.
 	keptOptions = "scope.options"
 	// notLookedAtKey is the entry a read holds where the config names what no probe answers. No preset writes it.
@@ -223,8 +225,8 @@ func unseen(config []wire.Config) []string {
 }
 
 // withNotLookedAt adds the entry that names the patterns the read does not follow, where the config has one.
-func withNotLookedAt(config []wire.Config, resp wire.EntriesResponse) (wire.EntriesResponse, error) {
-	named := unseen(config)
+func withNotLookedAt(config []wire.Config, resp wire.EntriesResponse, left ...string) (wire.EntriesResponse, error) {
+	named := append(unseen(config), left...)
 	if len(named) == 0 {
 		return resp, nil
 	}
@@ -268,17 +270,20 @@ func probed(config []wire.Config) []string {
 
 // refuseTooManyFolders refuses a config that names more folders than a plan's rounds hold.
 func refuseTooManyFolders(config []wire.Config) error {
-	most := (stepsInARound*rounds - len(rootProbes(config))) / len(probes)
+	room := stepsInARound*rounds - len(rootProbes(config))
+	if takesBuilt(config) {
+		room-- // the read of the built file
+	}
+	most := room / len(probes)
 	if n := len(folders(config)); n > most {
 		return plugin.Refusedf("/config/0/data/text", "the config names %d folders under files and ignores, and a read takes %d at most", n, most)
 	}
 	return nil
 }
 
-// onIn is how strong each rule that is on is in the print at index at of have, or none for the word undefined; said is
-// false there.
-func (e Eslint) onIn(req wire.EntriesRequest, at int) (on map[string]int, said bool, err error) {
-	on = map[string]int{}
+// onIn is each rule that is on in the print at index at of have, or none for the word undefined; said is false there.
+func (e Eslint) onIn(req wire.EntriesRequest, at int) (on map[string]wire.Entry, said bool, err error) {
+	on = map[string]wire.Entry{}
 	if r := req.Have[at]; r.Exit != nil && *r.Exit == 0 && r.Stdout != nil && strings.TrimSpace(string(r.Stdout.Raw())) == "undefined" {
 		return on, false, nil
 	}
@@ -289,57 +294,124 @@ func (e Eslint) onIn(req wire.EntriesRequest, at int) (on map[string]int, said b
 	}
 	for _, entry := range resp.Entries {
 		if entry.On {
-			on[entry.Key] = int(strength(entry))
+			on[entry.Key] = entry
 		}
 	}
 	return on, true, nil
 }
 
+// otherKind is whether the probe of kind does not tell of the rule: a typed rule, or one of TypeScript alone, is read
+// from the TypeScript print alone.
+func otherKind(kind int, key string) (bool, error) {
+	typed, err := readsTyped(key)
+	return probes[kind] == "probe.js" && (typed || typeScriptAlone(key)), err
+}
+
 // withScope adds to each rule that is on the folders where one of the probes has it not on, or weaker than the root's
-// print of that probe's kind has it. runs are the indexes in have of the prints, in the order of probed.
-func (e Eslint) withScope(req wire.EntriesRequest, runs []int, resp wire.EntriesResponse) (wire.EntriesResponse, error) {
-	dirs := folders(req.Config)
+// print of that probe's kind has it. A rule on in such folders alone gets an entry that names them, as the weakest of
+// them has it, and names under notFor too each of them where a probe has it not on. runs are the indexes in have of the prints, the root's and then each folder's of read.
+func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, resp wire.EntriesResponse) (wire.EntriesResponse, error) {
+	dirs := read.dirs
 	if len(dirs) == 0 {
 		return resp, nil
 	}
-	lost := map[string][]string{}
+	lost, only, inner := map[string][]string{}, map[string][]string{}, map[string]wire.Entry{}
+	// part is the folders of only where a probe has the rule not on.
+	part := map[string][]string{}
+	atRoot := map[string]bool{}
+	for _, entry := range resp.Entries {
+		atRoot[entry.Key] = entry.On
+	}
 	for kind := range probes {
 		root, said, err := e.onIn(req, runs[kind])
 		if err != nil {
 			return resp, err
 		}
-		if !said {
-			continue
-		}
+		rootSaid := said
 		for n, dir := range dirs {
-			on, said, err := e.onIn(req, runs[len(rootProbes(req.Config))+len(probes)*n+kind])
+			on, said, err := e.onIn(req, runs[len(read.root)+len(probes)*n+kind])
 			if err != nil {
 				return resp, err
 			}
-			made := slices.ContainsFunc(strings.Split(dir, "/"), func(s string) bool { return slices.Contains(madeFolders, s) })
-			if !said && made {
-				continue
-			}
-			for key := range root {
-				typed, err := readsTyped(key)
+			other := func(key string) (bool, error) { return otherKind(kind, key) }
+			for key, entry := range on {
+				skip, err := other(key)
 				if err != nil {
 					return resp, err
 				}
-				// A typed rule, or one of TypeScript alone, is read from the TypeScript print alone.
-				if probes[kind] == "probe.js" && (typed || typeScriptAlone(key)) {
+				if skip || atRoot[key] {
 					continue
 				}
-				if on[key] < root[key] && !slices.Contains(lost[key], dir) {
+				if !slices.Contains(only[key], dir) {
+					only[key] = append(only[key], dir)
+				}
+				if held, ok := inner[key]; !ok || strength(entry) < strength(held) {
+					inner[key] = entry
+				}
+			}
+			made := slices.ContainsFunc(strings.Split(dir, "/"), func(s string) bool { return slices.Contains(madeFolders, s) })
+			if !rootSaid || !said && made {
+				continue
+			}
+			for key, at := range root {
+				skip, err := other(key)
+				if err != nil {
+					return resp, err
+				}
+				if skip {
+					continue
+				}
+				if held, ok := on[key]; (!ok || strength(held) < strength(at)) && !slices.Contains(lost[key], dir) {
 					lost[key] = append(lost[key], dir)
 				}
 			}
 		}
 	}
+	for n, dir := range dirs {
+		made := slices.ContainsFunc(strings.Split(dir, "/"), func(s string) bool { return slices.Contains(madeFolders, s) })
+		for kind := range probes {
+			_, rootSaid, err := e.onIn(req, runs[kind])
+			if err != nil {
+				return resp, err
+			}
+			on, said, err := e.onIn(req, runs[len(read.root)+len(probes)*n+kind])
+			if err != nil {
+				return resp, err
+			}
+			// A kind the config lints nowhere lacks no rule, nor does a made folder that is ignored.
+			if !said && (!rootSaid || made) {
+				continue
+			}
+			for key, dirs := range only {
+				if _, ok := on[key]; ok || !slices.Contains(dirs, dir) || slices.Contains(part[key], dir) {
+					continue
+				}
+				skip, err := otherKind(kind, key)
+				if err != nil {
+					return resp, err
+				}
+				if !skip {
+					part[key] = append(part[key], dir)
+				}
+			}
+		}
+	}
+	resp.Entries = slices.DeleteFunc(resp.Entries, func(entry wire.Entry) bool { _, ok := inner[entry.Key]; return ok })
+	for _, entry := range inner {
+		resp.Entries = append(resp.Entries, entry)
+	}
+	slices.SortFunc(resp.Entries, func(a, b wire.Entry) int { return strings.Compare(a.Key, b.Key) })
 	for n, entry := range resp.Entries {
-		if !entry.On || len(lost[entry.Key]) == 0 {
+		member, named := notFor, lost[entry.Key]
+		if len(only[entry.Key]) > 0 {
+			member, named = onlyFor, only[entry.Key]
+		}
+		if !entry.On || len(named) == 0 {
 			continue
 		}
-		slices.Sort(lost[entry.Key])
+		slices.Sort(named)
+		unlike := part[entry.Key]
+		slices.Sort(unlike)
 		options := map[string]json.RawMessage{}
 		if o := strings.TrimSpace(string(entry.Options)); strings.HasPrefix(o, "{") {
 			if err := json.Unmarshal(entry.Options, &options); err != nil {
@@ -348,11 +420,16 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, resp wire.Entries
 		} else if o != "" && o != "null" {
 			options[keptOptions] = json.RawMessage(entry.Options)
 		}
-		said, err := marshal(lost[entry.Key])
+		said, err := marshal(named)
 		if err != nil {
 			return resp, err
 		}
-		options[notFor] = said
+		options[member] = said
+		if member == onlyFor && len(unlike) > 0 {
+			if options[notFor], err = marshal(unlike); err != nil {
+				return resp, err
+			}
+		}
 		b, err := marshal(options)
 		if err != nil {
 			return resp, err

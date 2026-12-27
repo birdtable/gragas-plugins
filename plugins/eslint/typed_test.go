@@ -39,7 +39,7 @@ func TestTheRunPlacesATsconfigWhereThereIsNone(t *testing.T) {
 		config, kind string
 		placed       bool
 	}{"typed": {preset, "run", true}, "with its own": {own, "run", false}, "no types": {plain, "run", false}, "a config read": {preset, "config", false}} {
-		req := `{"body":{"config":[` + c.config + `],"fixtures":["a.ts"],"for":"` + c.kind + `","have":[],"round":0,"target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"plan"}`
+		req := `{"body":{"config":[` + c.config + `],"fixtures":["a.ts"],"for":"` + c.kind + `","have":[],"round":0,"target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"plan"}`
 		var resp struct {
 			Ok struct {
 				Steps []struct{ Place []struct{ Path string } }

@@ -26,9 +26,27 @@ func (e Eslint) printSteps(req wire.PlanRequest) (wire.PlanResponse, error) {
 	}
 	round := req.Round
 	files := probed(req.Config)
-	from := min(round*stepsInARound, len(files))
-	to := min(from+stepsInARound, len(files))
-	for _, probe := range files[from:to] {
+	// a config that imports the built file has it read before the first print
+	reads := 0
+	if takesBuilt(req.Config) {
+		reads = 1
+	}
+	from := round * stepsInARound
+	// after the first round the built file is in hand, and the folders it alone names follow
+	if reads > 0 && round > 0 {
+		files = readingOf(req.Config, builtText(req.Have), reads).issued
+		if builtText(req.Have) == nil {
+			files = nil
+		}
+		from = len(req.Have)
+	}
+	all := reads + len(files)
+	from = min(from, all)
+	to := min(from+stepsInARound, all)
+	if from < reads {
+		out.Steps = append(out.Steps, wire.Step{Read: &wire.Read{Glob: builtRead}})
+	}
+	for _, probe := range files[max(from-reads, 0):max(to-reads, 0)] {
 		req.Fixtures, req.Round, req.Have = []string{probe}, 0, []wire.Result{}
 		resp, err := e.Plugin.Plan(req)
 		if err != nil {
@@ -42,7 +60,8 @@ func (e Eslint) printSteps(req wire.PlanRequest) (wire.PlanResponse, error) {
 		}
 		out.Steps = append(out.Steps, resp.Steps...)
 	}
-	out.Final = to == len(files)
+	// the first round of a config that imports the built file cannot know what that file names
+	out.Final = to == all && (reads == 0 || round > 0)
 	return out, nil
 }
 
@@ -50,17 +69,28 @@ func (e Eslint) printSteps(req wire.PlanRequest) (wire.PlanResponse, error) {
 // plan's two prints are both in have they are merged: a rule of TypeScript files alone is read from the TypeScript print,
 // and of any other rule the weaker of the two, so that a rule off or lower for one of the files is not hidden.
 func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
+	var built []byte
+	reads := 0
+	if takesBuilt(req.Config) {
+		built, reads = builtText(req.Have), 1
+		have, err := readBuilt(req.Have)
+		if err != nil {
+			return wire.EntriesResponse{}, err
+		}
+		req.Have = have
+	}
 	var runs []int
 	for i, r := range req.Have {
 		if r.Kind == wire.KindRun {
 			runs = append(runs, i)
 		}
 	}
-	asked := len(probed(req.Config))
+	read := readingOf(req.Config, built, reads)
+	asked := len(read.issued)
 	if len(runs) < asked {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "the read holds %d prints and asks for %d, so it is not read", len(runs), asked)
 	}
-	runs = runs[len(runs)-asked:]
+	runs = read.ordered(runs[len(runs)-asked:])
 	first, second := runs[0], runs[1]
 	js := req
 	js.Have = req.Have[:first+1]
@@ -88,16 +118,20 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if both, err = withReleases(both, released, out.Entries, ts.Entries); err != nil {
 		return both, err
 	}
-	if len(rootProbes(req.Config)) > len(probes) {
+	if len(read.root) > len(probes) {
 		if both, err = e.withStories(req, runs[len(probes):], both); err != nil {
 			return both, err
 		}
 	}
-	scoped, err := e.withScope(req, runs, both)
+	scoped, err := e.withScope(req, runs, read, both)
 	if err != nil {
 		return scoped, err
 	}
-	return withNotLookedAt(req.Config, scoped)
+	config := req.Config
+	if built != nil {
+		config = append(slices.Clone(config), wire.Config{Path: builtRead, Data: &wire.Bytes{Data: built}})
+	}
+	return withNotLookedAt(config, scoped, read.left...)
 }
 
 // printed is the entries of the last print in have.
@@ -217,14 +251,16 @@ func withReactSettings(resp wire.EntriesResponse, have []wire.Result) (wire.Entr
 		if have[i].Kind != wire.KindRun || have[i].Stdout == nil {
 			continue
 		}
-		var printed struct {
-			Settings map[string]json.RawMessage `json:"settings"`
-		}
+		var settings map[string]json.RawMessage
 		where := fmt.Sprintf("/have/%d/stdout", i)
-		if err := json.Unmarshal(have[i].Stdout.Data, &printed); err != nil {
+		p, err := decoded(have[i].Stdout.Data)
+		if err == nil {
+			err = member(p.Settings, &settings)
+		}
+		if err != nil {
 			return resp, plugin.Unreadablef(where, "the printed config's settings do not read: %v", err)
 		}
-		set := printed.Settings["react-x"]
+		set := settings["react-x"]
 		if set == nil || string(set) == "{}" || string(set) == "null" {
 			return resp, nil
 		}

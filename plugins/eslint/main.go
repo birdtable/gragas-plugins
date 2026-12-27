@@ -1,4 +1,4 @@
-// Command eslint is the ESLint plugin of plugin contract 3: ESLint's adapter, a flat list of rules, served by the
+// Command eslint is the ESLint plugin of plugin contract 4: ESLint's adapter, a flat list of rules, served by the
 // SDK's declarative package. Built for wasip1 it is plugins/eslint/<version>/plugin.wasm.
 package main
 
@@ -24,7 +24,11 @@ func (e Eslint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err := refuseUnsafeConfig(req.Config); err != nil {
 		return wire.PlanResponse{}, err
 	}
-	if err := refuseReachingConfig(req.Config); err != nil {
+	var let []string
+	if req.For == wire.ForConfig {
+		let = []string{builtTarget}
+	}
+	if err := refuseReachingConfig(req.Config, let...); err != nil {
 		return wire.PlanResponse{}, err
 	}
 	if req.For == wire.ForConfig {

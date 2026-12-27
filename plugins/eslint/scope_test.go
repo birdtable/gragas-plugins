@@ -22,7 +22,7 @@ func scoped(t *testing.T, text string) string {
 
 func scopePlan(t *testing.T, config string, round int) string {
 	t.Helper()
-	return string(answer(t, []byte(fmt.Sprintf(`{"body":{"config":%s,"for":"config","have":[],"round":%d,"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"plan"}`, scoped(t, config), round))))
+	return string(answer(t, []byte(fmt.Sprintf(`{"body":{"config":%s,"for":"config","have":[],"round":%d,"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"plan"}`, scoped(t, config), round))))
 }
 
 // TestTheReadProbesTheFoldersTheConfigNames: a JavaScript and a TypeScript file in each folder that files and ignores
@@ -79,7 +79,7 @@ func TestTheReadTellsWhereARuleIsNotOn(t *testing.T) {
 	have := []string{both, both, none, none, none, none, less, both}
 	config := `export default [{ignores: ["dist/**", "src/**"]}, {files: ["tests/**"]}]`
 	out := string(answer(t, []byte(`{"body":{"config":`+scoped(t, config)+`,"have":[`+strings.Join(have, ",")+
-		`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"entries"}`)))
+		`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`)))
 	for _, want := range []string{
 		`{"key":"no-alert","on":true,"severity":"error","options":{"scope.notFor":["src/"]}}`,
 		`{"key":"no-var","on":true,"severity":"error","options":{"scope.notFor":["src/","tests/"]}}`,
@@ -95,9 +95,11 @@ func TestTheReadTellsWhereARuleIsNotOn(t *testing.T) {
 
 // TestThePresetRefusesAScope: the folders a read tells are the config's, and no option of the rule.
 func TestThePresetRefusesAScope(t *testing.T) {
-	err := refuseNoPlace([]wire.PresetEntry{{Key: "no-var", Rules: []string{"r"}, Target: "source", Severity: wire.SeverityError, Options: wire.Value(`{"scope.notFor":["tests/"]}`)}})
-	if err == nil || !strings.Contains(err.Error(), notFor) {
-		t.Fatalf("got %v, want a refusal naming %s", err, notFor)
+	for _, member := range []string{notFor, onlyFor} {
+		err := refuseNoPlace([]wire.PresetEntry{{Key: "no-var", Rules: []string{"r"}, Target: "source", Severity: wire.SeverityError, Options: wire.Value(`{"` + member + `":["tests/"]}`)}})
+		if err == nil || !strings.Contains(err.Error(), member) {
+			t.Errorf("got %v, want a refusal naming %s", err, member)
+		}
 	}
 }
 
@@ -112,7 +114,7 @@ func readOf(t *testing.T, config string, prints ...string) string {
 		have = append(have, `{"cut":false,"exit":0,"files":[],"kind":"run","round":0,"stderr":{"text":""},"stdout":{"text":`+string(b)+`},"step":0}`)
 	}
 	return string(answer(t, []byte(`{"body":{"config":`+scoped(t, config)+`,"have":[`+strings.Join(have, ",")+
-		`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"entries"}`)))
+		`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`)))
 }
 
 // TestTheReadRefusesFewerPrintsThanItAskedFor: without every print, a folder's rules would pass for the root's.
@@ -211,15 +213,11 @@ func TestTheReadKeepsAnOptionThatIsNoObject(t *testing.T) {
 // TestTheReadNamesWhatAProjectWritesUnderThePresetsPatterns: the preset's own objects raise no entry, and a rule a
 // project switches off or weakens under the same pattern is named.
 func TestTheReadNamesWhatAProjectWritesUnderThePresetsPatterns(t *testing.T) {
-	p, err := New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	preset, err := p.Preset(wire.PresetRequest{ToolVersion: "10.16.0", Entries: []wire.PresetEntry{
+	preset, err := buildFrom(t, []wire.PresetEntry{
 		{Key: "no-var", Rules: []string{"r"}, Target: "source", Severity: wire.SeverityError},
 		{Key: "storybook/await-interactions", Rules: []string{"r"}, Target: "source", Severity: wire.SeverityWarning},
 		{Key: "storybook/no-uninstalled-addons", Rules: []string{"r"}, Target: "source", Severity: wire.SeverityError},
-	}})
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,6 +258,23 @@ func TestTheReadNamesWhatAProjectWritesUnderThePresetsPatterns(t *testing.T) {
 		}
 		if want == "" && strings.Contains(out, notLookedAtKey) || !strings.Contains(out, want) {
 			t.Errorf("%s: want %q: %s", c.name, want, out)
+		}
+	}
+}
+
+// TestTheReadTellsAFolderThatHasARuleForOneKindOfFile: off at the root and on for TypeScript alone in a folder does
+// not read as on for both there.
+func TestTheReadTellsAFolderThatHasARuleForOneKindOfFile(t *testing.T) {
+	off, on := `{"rules":{"no-var":[0]}}`, `{"rules":{"no-var":[2]}}`
+	config := `export default [{files: ["src/**"]}]`
+	both := `{"key":"no-var","on":true,"severity":"error","options":{"scope.onlyFor":["src/"]}}`
+	if out := readOf(t, config, off, off, on, on); !strings.Contains(out, both) {
+		t.Errorf("on for both: want %s, got %s", both, out)
+	}
+	one := `{"key":"no-var","on":true,"severity":"error","options":{"scope.notFor":["src/"],"scope.onlyFor":["src/"]}}`
+	for _, out := range []string{readOf(t, config, off, off, off, on), readOf(t, config, off, off, on, off)} {
+		if !strings.Contains(out, one) {
+			t.Errorf("on for one: want %s, got %s", one, out)
 		}
 	}
 }
