@@ -150,3 +150,18 @@ func TestWhatStandsAroundAnObjectLeftOutDoesNotJoin(t *testing.T) {
 		t.Errorf("switched off by a pattern behind the object: %+v", entries)
 	}
 }
+
+// TestACommentBeforeAnObjectLeftOutEndsWithItsLine: a "//" right before the object does not run on over what follows it.
+func TestACommentBeforeAnObjectLeftOutEndsWithItsLine(t *testing.T) {
+	modules := ofPackage(defaultExportRule, nil, nil, []string{"modules"})
+	built := builtOf(t, "", packageEntries{Folder: "", Entries: []packageEntry{modules}})
+	own := ownObjects.FindString(built[strings.Index(built, configFiles)-40:])
+	changed := strings.Replace(built, "\n];", ",\n//"+own+", { files: [\"!x/"+configFiles+"\"], rules: { "+quote(defaultExportRule)+": \"off\" } },\n];", 1)
+	if !strings.Contains(own, configFiles) || changed == built {
+		t.Fatalf("no object of the config files, or no end of the array, in:\n%s", built)
+	}
+	entries, _ := readOver(t, changed, `, { files: ["*.js"], rules: { "import-x/no-default-export": "error" } }`)
+	if !slices.ContainsFunc(entries, func(e wire.Entry) bool { return strings.Contains(string(e.Options), "!x/"+configFiles) }) {
+		t.Errorf("switched off by a pattern behind the object: %+v", entries)
+	}
+}

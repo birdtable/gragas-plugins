@@ -1,6 +1,12 @@
 package main
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+)
+
+// afterWord is a word that a regular expression can follow and a division cannot.
+var afterWord = regexp.MustCompile(`(?:^|[^.\w$])(?:await|case|delete|do|else|in|instanceof|new|of|return|throw|typeof|void|yield)\s*$`)
 
 // lex.go tells a config's comments, texts and regular expressions from its code. A comment sign that stands in a text or
 // in a regular expression starts no comment.
@@ -29,7 +35,7 @@ func lexeme(code string, i int, last byte) int {
 		}
 	case rest[0] == '`':
 		return templateLength(rest)
-	case rest[0] == '/' && (last == 0 || strings.IndexByte("(,=:[!&|?{};>", last) >= 0):
+	case rest[0] == '/' && (last == 0 || strings.IndexByte("(,=:[!&|?{};>", last) >= 0 || afterWord.MatchString(code[max(0, i-12):i])):
 		class := false
 		for j := 1; j < len(rest) && rest[j] != '\n'; j++ {
 			switch c := rest[j]; {

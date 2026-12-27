@@ -20,6 +20,7 @@ func TestACommentSignInATextHidesNothing(t *testing.T) {
 		"{ rules: { r: [\"error\", { p: `\\`${a}/*` }] } },\n",
 		`{ rules: { r: ["error", { p: /^https:\/\// }] } }, `,
 		"{ rules: { r: [\"error\", { p: /[/*]/ }] } },\n",
+		"{ rules: { r: [\"error\", { p: (s) => { return /[/*]/.test(s) } }] } },\n",
 		"{ rules: { r: [\"error\", { p: (s) => /[\"']\\/*/.test(s) }] } },\n",
 	} {
 		if got := patterns(config(before + later)); !slices.Contains(got, "**/legacy/**") {
