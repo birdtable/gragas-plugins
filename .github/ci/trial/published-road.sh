@@ -2,6 +2,7 @@
 # What a new project meets with what is published today: a released gragas and the rulebook's releases.
 #   a: init with no --version in an empty project, then check: which release, which words, which exit.
 #   b: init --version 2.0.0, then check. Red where it does not judge.
+#   d: in a copy of b's project, whether init --agents writes files for a harness plugin, or refuses.
 #   c: how the project a leaves gets back to 2.0.0 with that gragas's own commands, if at all.
 # Each part runs whatever the others do. A line that starts with "$ gragas" is the command as typed.
 #   published-road.sh <gragas release>
@@ -149,8 +150,42 @@ part_c() {
   checked c
 }
 
+# The harness plugin claude-code 1.0.0, built, as the public plugins repository holds it on the contract of
+# the released gragas.
+harness_sha=85fbead8ef01ea9d9f8ce7a017903ab821a399c4
+
+# d: whether that gragas can write files for agents at all, in a copy of the project b leaves.
+part_d() {
+  if [ ! -f "$work/b/.gragas/pin.json" ]; then
+    echo "b left no project: files for agents were not tried"
+    return 1
+  fi
+  cp -R "$work/b" "$work/d"
+  cp -R "$work/home-b" "$work/home-d"
+  git init -q "$work/gp"
+  git -C "$work/gp" fetch -q --depth 1 https://github.com/birdtable/gragas-plugins "$harness_sha"
+  git -C "$work/gp" checkout -q FETCH_HEAD
+  typed d plugin add "$work/gp/plugins/claude-code/1.0.0" --apply
+  typed d plugin approve --from-lock --apply
+  changed d
+  typed d init --agents claude-code
+  # Where it asks for git to be named, it is named as its words say and the plan is asked again.
+  if grep -qF 'the settings name no git' "$work/said.out"; then
+    GRAGAS_GIT=$(command -v git)
+    export GRAGAS_GIT
+    echo "\$ export GRAGAS_GIT=$GRAGAS_GIT"
+    typed d init --agents claude-code
+  fi
+  typed d init --agents claude-code --apply
+  local answer=$ended
+  echo "--- files under .claude, AGENTS.md and CLAUDE.md after it:"
+  (cd "$work/d" && find . -path ./.git -prune -o -type f \( -path './.claude/*' -o -name AGENTS.md -o -name CLAUDE.md \) -print)
+  changed d
+  echo "d: init --agents claude-code --apply ended $answer"
+}
+
 red=0
-for part in a b c; do
+for part in a b d c; do
   echo
   echo "================ part $part"
   # Not after || or in an if: there the shell would drop -e inside the part.
@@ -163,8 +198,8 @@ for part in a b c; do
   set -e
   if [ "$code" != 0 ]; then
     echo "part $part ended $code"
-    # c asks a question: whatever it finds is an answer.
-    [ "$part" = c ] || red=1
+    # c and d ask a question: whatever they find is an answer.
+    [[ $part = c || $part = d ]] || red=1
     [ "$part" != a ] || echo "::warning::a did not run to its end; its words are above"
   fi
 done
