@@ -56,9 +56,9 @@ func TestGragasOwnRequests(t *testing.T) {
 	t.Run("entries", func(t *testing.T) {
 		var r wire.EntriesRequest
 		recorded(t, "02-entries.json", "entries", &r)
-		// The entries come from ESLint's prints of the config, and a recorded request holds none (have is empty): the
-		// answer is that it is unreadable there, not that the config is refused.
-		if _, err := p.Entries(r); err == nil || !strings.Contains(err.Error(), "so it is not read") {
+		// The recorded config imports the built file, and the recorded request holds no read of it (have is empty):
+		// the config is refused there. Asked here is that the request decodes and that the plugin asks for that file.
+		if _, err := p.Entries(r); err == nil || !strings.Contains(err.Error(), "which is not among the tracked files of its folder") {
 			t.Fatal(err)
 		}
 	})
