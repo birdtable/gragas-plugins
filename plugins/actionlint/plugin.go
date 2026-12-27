@@ -176,11 +176,15 @@ func (Actionlint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error)
 		if k == "expression" && s.variables != nil {
 			v.Variables = &s.variables
 		}
-		value, err := json.Marshal(v)
-		if err != nil {
-			return wire.EntriesResponse{}, plugin.Bugf("the value of %s did not encode: %v", k, err)
+		e := wire.Entry{Key: k, On: !slices.Contains(external, k)}
+		// With nothing set the value is none, as in a preset entry.
+		if len(v.Ignore) > 0 || len(v.Labels) > 0 || v.Variables != nil {
+			value, err := json.Marshal(v)
+			if err != nil {
+				return wire.EntriesResponse{}, plugin.Bugf("the value of %s did not encode: %v", k, err)
+			}
+			e.Value = value
 		}
-		e := wire.Entry{Key: k, On: !slices.Contains(external, k), Value: value}
 		if e.On {
 			e.Severity = wire.SeverityError
 		}

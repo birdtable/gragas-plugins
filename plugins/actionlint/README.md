@@ -11,7 +11,9 @@ and `expression` its `config-variables`, since each changes what that kind repor
 The plugin builds `actionlint.yaml`, and actionlint is run with `-config-file` on it. The project's own lines stand in
 `.gragas/presets/actionlint/project.yml`, in actionlint's own form. Its `self-hosted-runner` labels and
 `config-variables` go into the built file, and are no finding. Its ignore patterns do not: a pattern is over a
-message of any kind, so each one is a finding against every rule that an entry holds.
+message of any kind, so each one is a finding against every rule that an entry holds. A runner label is a pattern:
+one that matches any name, such as `*`, would silence `runner-label`, so it is not written and is a finding against
+that kind's rules.
 
 A `.github/actionlint.yaml` or `.github/actionlint.yml` is a second config, which actionlint takes by itself. gragas
 says so by its name, and that its lines belong in `project.yml`.

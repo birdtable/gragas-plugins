@@ -11,11 +11,13 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// Compare lists each ignore of the project's own file. A pattern is over a problem's message, whatever its kind, so
-// it loosens every rule that an entry that is on holds. The runner labels and config variables are the project's own.
+// Compare lists each ignore of the project's own file, and each runner label that matches any name. A pattern is over
+// a problem's message, whatever its kind, so it loosens every rule that an entry that is on holds; such a label
+// loosens the rules of runner-label. Other runner labels and the config variables are the project's own.
 func (Actionlint) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 	out := wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}}
-	rules, folders := bound(req.Packages)
+	rules, folders := bound(req.Packages, "")
+	runnerRules, runnerFolders := bound(req.Packages, "runner-label")
 	for _, f := range req.Own {
 		theirs, err := decodeConfig(f.Data.Text())
 		var doc yaml.Node
@@ -26,13 +28,8 @@ func (Actionlint) Compare(req wire.CompareRequest) (wire.CompareResponse, error)
 			out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: err.Error()})
 			continue
 		}
-		for _, glob := range slices.Sorted(maps.Keys(theirs.Paths)) {
-			n := len(theirs.Paths[glob].Ignore)
-			if n == 0 {
-				continue
-			}
-			start, end := linesOf(&doc, glob)
-			said, _ := json.Marshal(fmt.Sprintf("ignore in %s: %d listed", glob, n))
+		weaker := func(start, end int, what string, rules []string, folders map[string][]string) {
+			said, _ := json.Marshal(what)
 			l := wire.CompareLine{File: f.Path, Line: start, EndLine: end, Folders: []string{}, Verdict: wire.VerdictExtra, Theirs: said}
 			if len(rules) == 0 {
 				out.Lines = append(out.Lines, l)
@@ -43,16 +40,38 @@ func (Actionlint) Compare(req wire.CompareRequest) (wire.CompareResponse, error)
 				out.Lines = append(out.Lines, l)
 			}
 		}
+		for _, label := range theirs.SelfHostedRunner.Labels {
+			if !anyName(label) {
+				continue
+			}
+			line := 1
+			if len(doc.Content) > 0 {
+				_, runner := at(doc.Content[0], "self-hosted-runner")
+				if key, _ := at(runner, "labels"); key != nil {
+					line = key.Line
+				}
+			}
+			weaker(line, line, "runner label "+label+" matches any name", runnerRules, runnerFolders)
+		}
+		for _, glob := range slices.Sorted(maps.Keys(theirs.Paths)) {
+			n := len(theirs.Paths[glob].Ignore)
+			if n == 0 {
+				continue
+			}
+			start, end := linesOf(&doc, glob)
+			weaker(start, end, fmt.Sprintf("ignore in %s: %d listed", glob, n), rules, folders)
+		}
 	}
 	return out, nil
 }
 
-// bound is the rules that an entry that is on holds, sorted, each with the folders it holds in.
-func bound(packages []wire.BuildPackage) ([]string, map[string][]string) {
+// bound is the rules that an entry that is on holds, of kind alone where one is named, sorted, each with the folders
+// it holds in.
+func bound(packages []wire.BuildPackage, kind string) ([]string, map[string][]string) {
 	folders := map[string][]string{}
 	for _, pkg := range packages {
 		for _, e := range pkg.Entries {
-			if e.Off {
+			if e.Off || kind != "" && e.Key != kind {
 				continue
 			}
 			for _, r := range e.Rules {

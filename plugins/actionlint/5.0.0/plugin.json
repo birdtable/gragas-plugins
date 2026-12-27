@@ -1,6 +1,6 @@
 {
   "contract": 4,
-  "needs": [],
+  "needs": ["off-entries"],
   "kind": "tool",
   "name": "actionlint",
   "version": "5.0.0",
@@ -22,7 +22,7 @@
   "extends": false,
   "warning": true,
   "wiring": {
-    "run_line": "actionlint -config-file .gragas/presets/actionlint/actionlint.yaml",
+    "run_line": "actionlint -shellcheck= -pyflakes= -config-file .gragas/presets/actionlint/actionlint.yaml",
     "install": [
       "go",
       "install",
@@ -48,7 +48,10 @@
     ],
     "inputs": [],
     "mark": false,
-    "own": "project.yml"
+    "own": "project.yml",
+    "readback": {
+      "defaults": ["action", "credentials", "deprecated-commands", "env-var", "events", "expression", "glob", "id", "if-cond", "job-needs", "matrix", "permissions", "runner-label", "shell-name", "syntax-check", "workflow-call"]
+    }
   },
   "programs": [
     {

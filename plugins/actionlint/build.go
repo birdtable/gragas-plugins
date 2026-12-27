@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
@@ -14,7 +15,7 @@ import (
 const builtName = "actionlint.yaml"
 
 // config is what Build writes: the two settings that are a project's own. It has no ignore patterns, which would
-// take a finding of any kind away.
+// take a finding of any kind away, and no label that matches any name, which would silence runner-label.
 type config struct {
 	SelfHostedRunner *runners  `json:"self-hosted-runner,omitempty"`
 	ConfigVariables  *[]string `json:"config-variables,omitempty"`
@@ -40,8 +41,8 @@ func (Actionlint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		if err != nil {
 			return wire.BuildResponse{}, plugin.Refusedf("/own/0", "actionlint would not load the config: %v", err)
 		}
-		if len(f.SelfHostedRunner.Labels) > 0 {
-			own.SelfHostedRunner = &runners{f.SelfHostedRunner.Labels}
+		if labels := slices.DeleteFunc(f.SelfHostedRunner.Labels, anyName); len(labels) > 0 {
+			own.SelfHostedRunner = &runners{labels}
 		}
 		// An empty list allows no variable, so it is kept.
 		if f.ConfigVariables != nil {
@@ -54,6 +55,14 @@ func (Actionlint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	}
 	return wire.BuildResponse{Files: []wire.BuiltFile{{Path: builtName, Text: string(text) + "\n", Role: wire.RoleBuilt}},
 		Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: notDone}, nil
+}
+
+// anyName reports a runner label that matches any name. actionlint matches a label as a pattern of path.Match, so
+// one that takes two names with nothing in common takes whatever a workflow asks for.
+func anyName(label string) bool {
+	one, _ := path.Match(label, "q")
+	other, _ := path.Match(label, "gragas-9.probe_label")
+	return one && other
 }
 
 // undone checks the entries and lists what of the request no config of actionlint can do.
@@ -97,8 +106,7 @@ func check(e wire.PresetEntry, at string) error {
 	if !e.Off && slices.Contains(external, e.Key) {
 		return plugin.Refusedf(at+"/key", "the run turns %s off, so it cannot be turned on", e.Key)
 	}
-	// The value of a config with no ignore pattern is what Entries gives with no config, and asks nothing.
-	if v := strings.TrimSpace(string(e.Value)); v != "" && v != "null" && v != `{"ignore":[]}` {
+	if v := strings.TrimSpace(string(e.Value)); v != "" && v != "null" {
 		return plugin.Refusedf(at+"/value", "an actionlint entry takes no value, and %s has one", e.Key)
 	}
 	if o := strings.TrimSpace(string(e.Options)); o != "" && o != "null" {

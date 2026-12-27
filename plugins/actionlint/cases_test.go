@@ -64,6 +64,13 @@ func cases() []kase {
 	compare := func(text string) wire.CompareRequest {
 		return wire.CompareRequest{ToolVersion: "1.7.12", Packages: packages, Built: []wire.File{}, Own: own(text), Results: []wire.Result{}}
 	}
+	// A label that matches any name would silence runner-label; a pattern of the project's own stays.
+	runner := []wire.BuildPackage{{Tags: []string{}, Entries: []wire.BuildEntry{entry("runner-label", "supply.workflows.2"), entry("syntax-check", "supply.workflows.2")}}}
+	const anyLabel = "self-hosted-runner:\n  labels: ['*', 'linux-go*']\n"
+	labelled := build(anyLabel)
+	labelled.Packages = runner
+	labelCompare := compare(anyLabel)
+	labelCompare.Packages = runner
 	const kept = "self-hosted-runner:\n  labels: [gpu]\nconfig-variables: [REGION]\n"
 	const ignoring = kept + "paths:\n  '**':\n    ignore: [unexpected]\n"
 	return []kase{
@@ -84,9 +91,11 @@ func cases() []kase {
 		{"33-build", "build", build("")},
 		{"34-build", "build", warned},
 		{"35-build", "build", reported},
+		{"36-build", "build", labelled},
 		{"41-compare", "compare", compare(kept)},
 		{"42-compare", "compare", compare(ignoring)},
 		{"43-compare", "compare", compare("other: 1\n")},
+		{"44-compare", "compare", labelCompare},
 	}
 }
 
@@ -190,7 +199,7 @@ func TestManifestNamesTheProjectsOwnConfig(t *testing.T) {
 	for member, want := range map[string]string{
 		"setting": `{"argv":["-config-file","{file}"],"file":"actionlint.yaml"}`,
 		"config":  `{"files":[".github/actionlint.yaml",".github/actionlint.yml"]}`,
-		"build":   `{"inputs":[],"mark":false,"names":["actionlint.yaml"],"own":"project.yml"}`,
+		"build":   `{"inputs":[],"mark":false,"names":["actionlint.yaml"],"own":"project.yml","readback":{"defaults":["action","credentials","deprecated-commands","env-var","events","expression","glob","id","if-cond","job-needs","matrix","permissions","runner-label","shell-name","syntax-check","workflow-call"]}}`,
 	} {
 		got, err := json.Marshal(m[member])
 		if err != nil || string(got) != want {
