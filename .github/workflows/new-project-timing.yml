@@ -58,6 +58,25 @@ jobs:
       - name: what a person does, ${{ matrix.package }} the rulebook's npm package
         run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" "${{ matrix.package }}"
 
+  five:
+    # Off until it has its commits: a gragas that takes the lines ESLint, tsc and ast-grep ask for, and in
+    # PLUGIN_SHAS golangci-lint's and tsc's.
+    if: false
+    env:
+      GRAGAS_SHA: ""
+      PLUGIN_SHAS: >-
+        eslint=59e51f5207fde3efad1852f4b30bfaee496a4ab6
+        ast-grep=ee986b621f7498b015f4a228b3faf6449770006c
+        markdownlint-cli2=181cef486d19456f005facfd91be5b02db7be5a4
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the five tools in one project
+        run: bash .github/ci/trial/person.sh "$GRAGAS_SHA" "$RULEBOOK_SHA" five
+
   windows:
     # Off for now: gragas at this commit refuses lines that ESLint, tsc, ast-grep and markdownlint-cli2 ask for.
     if: false

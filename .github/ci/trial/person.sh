@@ -5,7 +5,9 @@
 # Where a line cannot be taken from the output, the run is red and names it. Not timed.
 #
 # Third argument: "with" installs the rulebook's npm package, from the release made here, before init; "without"
-# does not. The machine's own settings (the tools' programs, the network block) are the trial's, as in the other
+# does not. "five" is "without" for a project with a package below and an ast-grep config, and ends in five.sh:
+# nothing of the five left unchecked, and each tool's own loosening of one rule named. PLUGIN_SHAS, "name=sha"
+# pairs, takes those plugins from those commits of this repository. The machine's own settings (the tools' programs, the network block) are the trial's, as in the other
 # jobs: they are no file of the project.
 #
 # Approves plugins, so it refuses any machine but a GitHub-hosted runner.
@@ -13,11 +15,20 @@
   { echo "this runs on a GitHub-hosted runner alone"; exit 2; }
 set -euo pipefail
 GRAGAS_SHA=${1:-} RULEBOOK_SHA=${2:-} package=${3:-}
-[[ $package = with || $package = without ]] || { echo "::error::the third argument is with or without"; exit 2; }
+[[ $package = with || $package = without || $package = five ]] ||
+  { echo "::error::the third argument is with, without or five"; exit 2; }
 [ -n "$GRAGAS_SHA" ] || { echo "::error::this job's GRAGAS_SHA is empty: no gragas commit is named for it yet"; exit 1; }
 # shellcheck source=lib.sh
 . .github/ci/trial/lib.sh
 left_out=""
+for pair in ${PLUGIN_SHAS:-}; do
+  name=${pair%%=*} sha=${pair#*=}
+  [[ $name =~ ^[a-z0-9-]+$ && $sha =~ ^[0-9a-f]{40}$ ]] || { echo "::error::PLUGIN_SHAS: $pair is no name=full sha"; exit 2; }
+  git fetch -q --depth 1 https://github.com/birdtable/gragas-plugins "$sha"
+  rm -rf "plugins/$name"
+  git checkout -q "$sha" -- "plugins/$name"
+  echo "the plugin of $name is taken from $sha"
+done
 gragas_and_book
 tools
 case " ${moved[*]} " in
@@ -56,6 +67,15 @@ if [ "$package" = with ]; then
     "$folder/node_modules/gragas-rules/package.json" >/dev/null ||
     { echo "::error::what the release installs is not the package gragas-rules $version_made"; exit 1; }
   echo "installed: gragas-rules $version_made, from the tag of the release made here"
+fi
+
+if [ "$package" = five ]; then
+  echo '{"name":"trial","private":true,"type":"module","workspaces":["packages/*"]}' >"$folder/package.json"
+  mkdir -p "$folder/packages/lib/src" "$folder/rules"
+  echo '{"name":"lib","version":"0.0.0","private":true,"type":"module"}' >"$folder/packages/lib/package.json"
+  echo 'export const below = 1;' >"$folder/packages/lib/src/below.ts"
+  printf 'ruleDirs:\n  - rules\n' >"$folder/sgconfig.yml"
+  printf 'id: own-no-debugger\nlanguage: TypeScript\nseverity: error\nrule:\n  pattern: debugger\n' >"$folder/rules/own.yml"
 fi
 
 committed "$folder" project
@@ -252,6 +272,12 @@ for name in "${served[@]}"; do
     [ -e "$folder/$file" ] || fail "$name: the file its line names is not there: $file"
   done
 done
+
+if [ "$package" = five ]; then
+  # shellcheck source=five.sh
+  . .github/ci/trial/five.sh
+  exit 0
+fi
 
 # check read every one of them.
 gg "$folder" check || echo "check ended $?"
