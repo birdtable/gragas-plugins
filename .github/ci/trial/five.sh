@@ -93,6 +93,16 @@ if read_check base; then
     .msg as $msg | ($entity == "eslint.config.mjs" and ($known | any(. as $k | $msg | startswith($k + ": not judged:"))))
     | not)' "$work/base.json")
   [ -z "$others" ] || { printf '%s\n' "$others"; fail "check leaves a rule not judged that is none of the six known"; }
+  # What the untouched project's check only lists is printed: counted by tool and reason, then the rules of the rows
+  # that call a severity weaker. Neither is judged.
+  echo "---------------- the listed rows of the untouched project, by tool and reason"
+  jq -r '[.findings[] | select(.fails | not) |
+      ((.msg | capture("^[^(]*\\((?<tool>[a-z0-9-]+) [^)]*\\): (?<reason>.*)$")) //
+       {tool: (.entity | split(" ")[0]), reason: (.msg | sub(" for [a-z0-9.-]+ in .*$"; ""))}) |
+      "\(.tool): \(.reason)"] | group_by(.) | .[] | "\(length) \(.[0])"' "$work/base.json"
+  echo "---------------- the rules of the rows that say severity warning where the rulebook has error"
+  jq -r '[.findings[] | select(.msg | test("severity warning( options .*)?, where the rulebook has severity error")) | .rule] |
+    unique | .[]' "$work/base.json"
   for tool in "${served[@]}"; do
     tool_judged "$folder/.gragas/holds.json" "$tool" "$folder/.gragas/pin.json" || fail "check judged no rule of $tool"
   done
