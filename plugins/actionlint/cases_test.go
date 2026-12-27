@@ -59,6 +59,8 @@ func cases() []kase {
 	}
 	warned := build("")
 	warned.Level = []wire.RuleLevel{{Rule: "supply.workflows.2", Level: wire.SetWarn, Folders: []string{}}}
+	reported := build("")
+	reported.Level = []wire.RuleLevel{{Rule: "supply.workflows.2", Level: wire.SetReport, Folders: []string{}}}
 	compare := func(text string) wire.CompareRequest {
 		return wire.CompareRequest{ToolVersion: "1.7.12", Packages: packages, Built: []wire.File{}, Own: own(text), Results: []wire.Result{}}
 	}
@@ -81,6 +83,7 @@ func cases() []kase {
 		{"32-build", "build", build("other: 1\n")},
 		{"33-build", "build", build("")},
 		{"34-build", "build", warned},
+		{"35-build", "build", reported},
 		{"41-compare", "compare", compare(kept)},
 		{"42-compare", "compare", compare(ignoring)},
 		{"43-compare", "compare", compare("other: 1\n")},

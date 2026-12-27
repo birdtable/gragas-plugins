@@ -70,7 +70,8 @@ func undone(req wire.BuildRequest) ([]wire.NotDone, error) {
 				out = append(out, wire.NotDone{Rule: rule, What: what, Folders: []string{pkg.Folder}, Why: why})
 			}
 			for _, r := range e.Rules {
-				if e.Off && !slices.Contains(external, e.Key) || slices.ContainsFunc(req.LeftOut, func(d wire.RuleLeftOut) bool { return d.Rule == r && in(d.Folders) }) {
+				if e.Off && !slices.Contains(external, e.Key) || slices.ContainsFunc(req.LeftOut, func(d wire.RuleLeftOut) bool { return d.Rule == r && in(d.Folders) }) ||
+					slices.ContainsFunc(req.Level, func(l wire.RuleLevel) bool { return l.Rule == r && l.Level == wire.SetReport && in(l.Folders) }) {
 					no(r, "leave-out", "actionlint has no setting that turns "+e.Key+" off")
 				}
 				if e.Trial || !e.Off && e.Severity != wire.SeverityError || slices.ContainsFunc(req.Level, func(l wire.RuleLevel) bool { return l.Rule == r && l.Level == wire.SetWarn && in(l.Folders) }) {
