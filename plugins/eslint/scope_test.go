@@ -63,6 +63,30 @@ func TestTheReadTakesUpToThreeRounds(t *testing.T) {
 	}
 }
 
+// exceptionOf is the JSON of the exception of one folder ignored as a whole.
+func exceptionOf(dir string) string {
+	var files []string
+	for _, ending := range []string{"js", "mjs", "cjs", "ts", "mts", "cts", "jsx", "tsx"} {
+		files = append(files, `"**/`+dir+`**/*.`+ending+`"`)
+	}
+	return `{"files":[` + strings.Join(files, ",") + `],"on":false}`
+}
+
+// TestTheExceptionsFilesAreThoseTheBuiltFileLints: a glob for each ending of flatFiles, no more and no fewer.
+func TestTheExceptionsFilesAreThoseTheBuiltFileLints(t *testing.T) {
+	var endings []string
+	for _, glob := range excepted([]string{"docs/"})[0].Files {
+		ending, ok := strings.CutPrefix(glob, "**/docs/**/*.")
+		if !ok {
+			t.Fatalf("got the glob %s", glob)
+		}
+		endings = append(endings, ending)
+	}
+	if got := "**/*.{" + strings.Join(endings, ",") + "}"; got != flatFiles {
+		t.Errorf("the exception names %s, the built file lints %s", got, flatFiles)
+	}
+}
+
 // TestTheReadTellsWhereARuleIsNotOn: a rule on at the root and not on for a file of a linted folder says the folder in
 // its options, a folder ignored as a whole is an exception, and one of made files that is ignored says nothing.
 func TestTheReadTellsWhereARuleIsNotOn(t *testing.T) {
@@ -81,8 +105,8 @@ func TestTheReadTellsWhereARuleIsNotOn(t *testing.T) {
 	out := string(answer(t, []byte(`{"body":{"config":`+scoped(t, config)+`,"have":[`+strings.Join(have, ",")+
 		`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`)))
 	for _, want := range []string{
-		`{"key":"no-alert","on":true,"severity":"error","except":[{"files":["**/src/**"],"on":false}]}`,
-		`{"key":"no-var","on":true,"severity":"error","options":{"scope.notFor":["tests/"]},"except":[{"files":["**/src/**"],"on":false}]}`,
+		`{"key":"no-alert","on":true,"severity":"error","except":[` + exceptionOf("src/") + `]}`,
+		`{"key":"no-var","on":true,"severity":"error","options":{"scope.notFor":["tests/"]},"except":[` + exceptionOf("src/") + `]}`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("want %s: %s", want, out)
@@ -196,7 +220,7 @@ func TestTheReadKeepsAnOptionThatIsNoObject(t *testing.T) {
 	config := `export default [{files: ["src/**"]}]`
 	for _, c := range []struct{ name, root, folder, want string }{
 		{"a text", `{"rules":{"eqeqeq":[2,"always"]}}`, `{"rules":{"eqeqeq":[0]}}`, `"scope.notFor":["src/"],"scope.options":"always"`},
-		{"an ignored folder", `{"rules":{"eqeqeq":[2,"always"]}}`, "undefined", `"options":"always","except":[{"files":["**/src/**"],"on":false}]`},
+		{"an ignored folder", `{"rules":{"eqeqeq":[2,"always"]}}`, "undefined", `"options":"always","except":[` + exceptionOf("src/") + `]`},
 		{"a list", `{"rules":{"eqeqeq":[2,["a","b"]]}}`, `{"rules":{"eqeqeq":[0]}}`, `"scope.notFor":["src/"],"scope.options":["a","b"]`},
 	} {
 		out := readOf(t, config, c.root, c.root, c.folder, c.folder)
@@ -286,7 +310,7 @@ func TestAnIgnoredFolderIsAnException(t *testing.T) {
 	whole := readOf(t, `export default [{ignores: [".sst/**", "packages/a/gen/**"]}]`,
 		root, root, "undefined", "undefined", "undefined", "undefined")
 	for _, want := range []string{
-		`{"key":"no-var","on":true,"severity":"error","except":[{"files":["**/.sst/**"],"on":false},{"files":["**/packages/a/gen/**"],"on":false}]}`,
+		`{"key":"no-var","on":true,"severity":"error","except":[` + exceptionOf(".sst/") + `,` + exceptionOf("packages/a/gen/") + `]}`,
 		`{"key":"no-alert","on":false,"except":[]}`,
 	} {
 		if !strings.Contains(whole, want) {

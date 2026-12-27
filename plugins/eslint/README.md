@@ -205,13 +205,16 @@ folder of made files that the config ignores as a whole is left out: `node_modul
 
 A folder of your own that the config ignores as a whole, so that ESLint prints no config for either file there while
 it prints one for both at the root, is not written into any rule's options. Each rule that is on has an exception for
-it instead: files `**/<folder>/**`, not on. What `gragas check` makes of the exception goes by what git tracks:
+it instead, not on: files `**/<folder>/**/*.js` and the same for `mjs`, `cjs`, `ts`, `mts`, `cts`, `jsx` and `tsx`,
+the endings the built file lints. What `gragas check` makes of the exception goes by what git tracks:
 
 - it reaches a tracked file: a finding that names the folder, and the check fails;
 - it reaches none, as with a folder a tool writes and git ignores: it is counted, and the check does not fail;
 - git's list is not to be had: it is not judged.
 
-Any tracked file in the folder counts, also one that ESLint does not lint, as a Markdown file under `docs/**`.
+A tracked file counts here where it has one of those endings. So an ignored `docs/**` that holds Markdown alone is
+counted and does not fail the check, and a file of another ending that only your own config lints, as `.vue`, is not
+seen in an ignored folder.
 
 The exception names the folder wherever it stands. So `gen/**` ignored at the root also reaches a tracked
 `packages/a/gen/` that is linted, and the check fails for it. A folder where one of the two files still has a config is

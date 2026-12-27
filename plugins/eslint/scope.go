@@ -403,13 +403,20 @@ const mostExcepts = 1024
 
 // excepted is the exceptions of a rule that is on for the folders the config ignores as a whole, or one partial one where
 // they are more than an entry holds. A folder is matched at any depth, since what a pattern is counted from is not read.
+// Its files are those of the endings the built file lints, so that a folder with no such file in it is no finding.
 func excepted(dirs []string) []wire.Except {
 	if len(dirs) > mostExcepts {
 		return []wire.Except{{Partial: true, At: "ignores"}}
 	}
+	// gragas's globs take no braces, so each ending of flatFiles has a glob of its own
+	endings := strings.Split(strings.TrimSuffix(strings.TrimPrefix(flatFiles, "**/*.{"), "}"), ",")
 	var out []wire.Except
 	for _, dir := range dirs {
-		out = append(out, wire.Except{Files: []string{"**/" + dir + "**"}, On: new(bool)})
+		files := make([]string, 0, len(endings))
+		for _, ending := range endings {
+			files = append(files, "**/"+dir+"**/*."+ending)
+		}
+		out = append(out, wire.Except{Files: files, On: new(bool)})
 	}
 	return out
 }
