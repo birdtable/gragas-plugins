@@ -214,7 +214,8 @@ it instead: files `**/<folder>/**`, not on. What `gragas check` makes of the exc
 The exception names the folder wherever it stands. So `gen/**` ignored at the root also reaches a tracked
 `packages/a/gen/` that is linted, and the check fails for it. A folder where one of the two files still has a config is
 told under `scope.notFor` as above, and so is every folder of a project whose root has a config for only one of the
-two. A rule has at most 1024 exceptions; past that it has one that says it was not judged.
+two. The built file names both, so a project that takes it meets this only where its own config leaves out `.js` or
+`.ts` files: it ignores them, or does not take the built file for them. A rule has at most 1024 exceptions; past that it has one that says it was not judged.
 
 A folder is only seen where the config names it plainly. A pattern such as `{src,lib}/**` or `packages/*/src/**`, or an
 imported list of ignores, gives no exception and so no finding for what it ignores; the read names it under
