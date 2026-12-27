@@ -11,6 +11,8 @@ Since 4.0.0. A major version: the manifest is of plugin contract 4. It is the on
   files stay the project's own.
 - `project.json` is read no more: a project's own rules are files below a folder its `sgconfig.yml` names.
 - The plugin answers contract 4 alone.
+- The manifest names the line that runs the tool, `node_modules/.bin/ast-grep scan`, so gragas asks a project for
+  it in its hooks and in CI.
 - One `rules.yml` for every package: where one rule of an id cannot carry each entry, it runs wider or stricter and
   `not_done` names the rule and the folder.
 
