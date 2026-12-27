@@ -450,7 +450,7 @@ func check(t *testing.T, p project, bundleDir string) result {
 			t.Fatal(err)
 		}
 		env = append(env, "GRAGAS_BASE_REF=base", "COLUMNS=10000")
-		pinRelease(t, dir, env, bin, made, p.plugin, tool, manifest)
+		pinRelease(t, dir, env, bin, made, p, tool, manifest)
 	} else {
 		// The project pins the book in its folder book, and gragas takes a
 		// plugin there alone: the project reads the plugins that folder holds.
@@ -459,6 +459,12 @@ func check(t *testing.T, p project, bundleDir string) result {
 		}
 	}
 
+	return checked(t, dir, env, bin, tool)
+}
+
+// checked runs gragas check in dir and reads its document for the tool.
+func checked(t *testing.T, dir string, env []string, bin, tool string) result {
+	t.Helper()
 	// The exit code is the findings' and the unchecked rows' business: the
 	// document is what is judged.
 	cmd := exec.Command(bin, "check", "--json")
@@ -547,6 +553,11 @@ func releaseBook(p project, tool, target, bundle, id string, manifest map[string
 	if err != nil {
 		return none, err
 	}
+	// The long name: on Windows the temp folder comes as a short (8.3) one, and
+	// the pin and the printed lines carry this path.
+	if top, err = filepath.EvalSymlinks(top); err != nil {
+		return none, err
+	}
 	files := tables(p, tool, target)
 	// The files the plugin's build reads from the book, with no settings.
 	build, ok := manifest["build"].(map[string]any)
@@ -583,11 +594,17 @@ func releaseBook(p project, tool, target, bundle, id string, manifest map[string
 	if err != nil {
 		return none, err
 	}
-	env := append(freshHome(home), "GRAGAS_GIT="+git,
-		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.invalid",
-		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.invalid")
-	if err := done(rulebook, env, git, "init", "--quiet"); err != nil {
-		return none, err
+	env := append(freshHome(home), "GRAGAS_GIT="+git)
+	// gragas asks git's config who tags the release, and hands git nothing of
+	// the environment, so the book's own config names a made-up person.
+	for _, args := range [][]string{
+		{"init", "--quiet"},
+		{"config", "user.name", "Example Person"},
+		{"config", "user.email", "person@example.invalid"},
+	} {
+		if err := done(rulebook, env, git, args...); err != nil {
+			return none, err
+		}
 	}
 	if err := approve(rulebook, rulebook, env, bin, bundle, id); err != nil {
 		return none, err
@@ -622,7 +639,7 @@ func releaseBook(p project, tool, target, bundle, id string, manifest map[string
 // names the release to approve, the approval's own screen ends on the digest,
 // and init then writes the pin and places the built files. The plugin's run
 // line goes into a CI file, so nothing is asked of the project that it lacks.
-func pinRelease(t *testing.T, dir string, env []string, bin string, made release, plugin, tool string, manifest map[string]any) {
+func pinRelease(t *testing.T, dir string, env []string, bin string, made release, p project, tool string, manifest map[string]any) {
 	t.Helper()
 	words := []string{"init", "--kind", "project", "--rulebook", "example", "--from", made.from, "--version", made.version, "--parts", "go"}
 	// Without --apply nothing is written, and the plan ends not ready.
@@ -645,25 +662,38 @@ func pinRelease(t *testing.T, dir string, env []string, bin string, made release
 	run(t, dir, env, bin, append(approval, "--digest", digests[len(digests)-1][1], "--apply")...)
 	run(t, dir, env, bin, append(words, "--apply")...)
 	run(t, dir, env, bin, "fetch", "--apply")
-	// check reads a file the release placed before the project's own config,
-	// and what is held here is the project's own: the placed file is taken
-	// away. It must be there, which shows that init placed it.
-	setting, _ := manifest["setting"].(map[string]any)
-	name, _ := setting["file"].(string)
-	if name == "" {
-		t.Fatalf("the manifest of %s provides build and names no setting.file", plugin)
-	}
-	if err := os.Remove(filepath.Join(dir, ".gragas", "presets", tool, name)); err != nil {
-		t.Fatalf("init placed no file of %s: %v", plugin, err)
-	}
 	wiring, _ := manifest["wiring"].(map[string]any)
 	if runLine, _ := wiring["run_line"].(string); runLine != "" {
 		ci := "on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check\n      - run: " + runLine + "\n"
 		write(t, filepath.Join(dir, ".github", "workflows", "ci.yml"), ci)
 	}
-	run(t, dir, env, "git", "add", "-A")
-	run(t, dir, env, "git", "commit", "--quiet", "-m", "the project")
-	run(t, dir, env, "git", "branch", "base")
+	commit := func() {
+		t.Helper()
+		run(t, dir, env, "git", "add", "-A")
+		run(t, dir, env, "git", "commit", "--quiet", "-m", "the project")
+		run(t, dir, env, "git", "branch", "--force", "base")
+	}
+	commit()
+	// The project as init left it, with the built file placed: where the case's
+	// config is to be read, the tool has no row of not checked. Risk: a built
+	// file the tool cannot read the config of.
+	if p.want == read {
+		if out := checked(t, dir, env, bin, tool); out.notChecked[tool] != "" {
+			t.Errorf("the project as init left it: %s is not checked: %s\n%s", tool, out.notChecked[tool], out.text)
+		}
+	}
+	// check reads a file the release placed before the project's own config,
+	// and what is held from here is the project's own: the placed file is taken
+	// away. It must be there, which shows that init placed it.
+	setting, _ := manifest["setting"].(map[string]any)
+	name, _ := setting["file"].(string)
+	if name == "" {
+		t.Fatalf("the manifest of %s provides build and names no setting.file", p.plugin)
+	}
+	if err := os.Remove(filepath.Join(dir, ".gragas", "presets", tool, name)); err != nil {
+		t.Fatalf("init placed no file of %s: %v", p.plugin, err)
+	}
+	commit()
 }
 
 // find is the object below v that holds key.
@@ -693,7 +723,11 @@ func find(v any, key string) (map[string]any, bool) {
 // leave a new folder group-writable.
 func owned(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	// The long name, where Windows gives a short (8.3) one: git answers with it.
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Chmod(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

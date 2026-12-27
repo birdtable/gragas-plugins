@@ -14,6 +14,7 @@ import (
 
 	"github.com/birdtable/gragas-plugin-sdk/declarative"
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/scratch"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 	"go.yaml.in/yaml/v3"
 )
@@ -76,7 +77,13 @@ func (p *plug) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		// The declarative plan is one round: the run it plans is the second step of a read, so it is asked for as round 0.
 		req.Round = 0
 	}
-	return p.Plugin.Plan(req)
+	plan, err := p.Plugin.Plan(req)
+	if err != nil {
+		return plan, err
+	}
+	// The config is read in the engine's scratch folder, which is no repository and holds no module, so a mode that
+	// counts from one of those is read on a copy that counts from the working folder. The linters printed are the same.
+	return plan, countFromHere(plan.Steps, req.Gathered, builtPathMode, "gomod")
 }
 
 // oldNames are golangci-lint 1's names of linters, each with its name now, as convertAlternativeNames and
@@ -319,10 +326,10 @@ func runOnly(root *yaml.Node, f folded) string {
 func (p *plug) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	var out wire.EntriesResponse
 	var printed []byte
-	ran := false
+	ran, said := false, ""
 	for _, r := range req.Have {
 		if r.Kind == wire.KindRun {
-			printed, ran = r.Stdout.Raw(), true
+			printed, ran, said = r.Stdout.Raw(), true, saidBy(r, req.Scratch)
 			break
 		}
 	}
@@ -331,7 +338,7 @@ func (p *plug) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	}
 	lin, err := lintersOf(printed)
 	if err != nil {
-		return out, plugin.Unreadablef("/have", "%v", err)
+		return out, plugin.Unreadablef("/have", "%v%s", err, said)
 	}
 	out.Entries = lin
 	if len(req.Config) == 0 {
@@ -353,6 +360,26 @@ func (p *plug) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		return out, plugin.Unreadablef("/config/0", "%v", err)
 	}
 	return out, nil
+}
+
+// saidBy is how a run that failed ended and the first lines of what it wrote to stderr, cut of the scratch folder, short
+// enough for a message.
+func saidBy(r wire.Result, dir string) string {
+	said := ""
+	if r.Exit != nil {
+		said = fmt.Sprintf(": it exited %d", *r.Exit)
+	}
+	if r.Stderr == nil {
+		return said
+	}
+	text := strings.TrimSpace(scratch.Text(strings.ToValidUTF8(string(r.Stderr.Raw()), "?"), dir))
+	if len(text) > 1500 {
+		text = strings.ToValidUTF8(text[:1500], "")
+	}
+	if text == "" {
+		return said
+	}
+	return said + "; its stderr began:\n" + text
 }
 
 // withSettings gives each entry its linter's settings block, adds an entry, on, for a block that has none, and one for

@@ -116,17 +116,23 @@ func builtPaths(root *yaml.Node) *yaml.Node {
 	return nil
 }
 
+// hasPathMode is whether the config's path mode is one of modes.
+func hasPathMode(root *yaml.Node, modes []string) bool {
+	n := valueAt(root, []string{"run", "relative-path-mode"})
+	return n != nil && n.Tag == "!!str" && slices.Contains(modes, n.Value)
+}
+
 // fixtureConfig is the copy of the built file a fixture run is given.
 const fixtureConfig = "golangci.fixture.json"
 
-// countFromHere gives each run that loads a config with the built file's path mode a copy of it with the run's own.
-func countFromHere(steps []wire.Step, g wire.Gathered) error {
+// countFromHere gives each run that loads a config whose path mode is one of modes a copy of it with the run's own.
+func countFromHere(steps []wire.Step, g wire.Gathered, modes ...string) error {
 	for _, c := range g.Config {
 		data, ok := configData(g, c)
 		if !ok {
 			continue
 		}
-		if root, err := document(data); err != nil || builtPaths(root) == nil {
+		if root, err := document(data); err != nil || !hasPathMode(root, modes) {
 			continue
 		}
 		text, err := rootPaths(data, pathMode)
@@ -182,7 +188,7 @@ func (p *plug) planRun(req wire.PlanRequest) (wire.PlanResponse, error) {
 		if len(r.Steps) == 0 {
 			return none, nil
 		}
-		if err := countFromHere(r.Steps, req.Gathered); err != nil {
+		if err := countFromHere(r.Steps, req.Gathered, builtPathMode); err != nil {
 			return wire.PlanResponse{}, err
 		}
 		out.Steps = append(out.Steps, r.Steps...)
