@@ -213,14 +213,26 @@ Each folder that is named plainly is read, and the rest is listed in the read un
 pattern with a wildcard or another sign among its folders, one that names files other than by `js` or `ts`,
 `files` or `ignores` that are built or imported, and `basePath`. `gragas check` reports no finding for that entry
 itself; the project's tools listing shows it. A rule that is on, and that an object with any of these, or with a
-computed or escaped key, sets to anything but `error` or 2, has what was not followed under `scope.notJudgedFor` in its
-options: they then differ from the preset's, so `gragas check` calls the rule not judged and names it. What an imported
+computed or escaped key, sets to anything but `error` or 2 under the rule's own name, written in that object in the
+project's text, has what was not followed under `scope.notJudgedFor` in its options: they then differ from the preset's,
+so `gragas check` calls the rule not judged and names it. What an imported
 or spread config object holds for its own folders and files is not seen and not named,
 and where a later object sets a rule again for only some of an earlier object's files, the read can show the rule as
 those files have it and say nothing of the rest. The read goes by the config's text: it follows keys
 and patterns written out in full, and lists under `scope.notLookedAt` an object it cannot follow, one that holds `rules`,
 `plugins` or `languageOptions` beside a key that is computed or written with an escape. `files` or `ignores` that reach an
 object in another way, as by a spread, are not seen and not named either.
+
+Some loosenings are not seen at all. Where the read can't follow an object's files and the object does not set a
+rule under its own name, written out as a key in the project's text, no folder's print shows it and `gragas check` says nothing of it. So it is where the
+rules come under a name from elsewhere, by a spread inside `rules`, or under a computed key inside `rules`:
+
+```js
+{ files: ["**/*.test.ts"], rules: testRules }
+{ files: ["**/*.test.ts"], extends: [testConfig] }
+{ files: ["**/*.test.ts"], rules: { ...relaxed } }
+{ files: ["**/*.test.ts"], rules: { ["no-eval"]: "off" } }
+```
 
 ## Disable comments
 
