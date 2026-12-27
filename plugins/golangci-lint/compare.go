@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -60,7 +61,7 @@ func entryValues(packages []wire.BuildPackage) (*yaml.Node, map[string]wire.Seve
 
 func (p *plug) Compare(r wire.CompareRequest) (wire.CompareResponse, error) {
 	resp := wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}}
-	at := slices.IndexFunc(r.Built, func(f wire.File) bool { return f.Path == mergeFile })
+	at := slices.IndexFunc(r.Built, func(f wire.File) bool { return path.Base(f.Path) == mergeFile })
 	if at < 0 {
 		return resp, plugin.Refusedf("/built", "the built files hold no %s", mergeFile)
 	}

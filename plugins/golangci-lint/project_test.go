@@ -89,7 +89,7 @@ func TestProjectDecisions(t *testing.T) {
 		// gragas asks of the entries that still have a rule: unused was left out everywhere.
 		got, err := p.Compare(wire.CompareRequest{
 			Packages: []wire.BuildPackage{{Folder: "services/api", Entries: packages[0].Entries[:2]}},
-			Built:    []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(after.Files[0].Text)}}},
+			Built:    []wire.File{{Path: asGragasGives, Data: wire.Bytes{Data: []byte(after.Files[0].Text)}}},
 			Own:      []wire.File{file},
 		})
 		if err != nil {
@@ -124,7 +124,7 @@ func TestProjectDecisions(t *testing.T) {
 	} {
 		got, err := p.Compare(wire.CompareRequest{
 			Packages: packages,
-			Built:    []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(text)}}},
+			Built:    []wire.File{{Path: asGragasGives, Data: wire.Bytes{Data: []byte(text)}}},
 			Own:      []wire.File{{Path: "project.yml", Data: wire.Bytes{Data: []byte(c.own)}}},
 		})
 		if err != nil {
@@ -143,7 +143,7 @@ func TestProjectDecisions(t *testing.T) {
 		t.Helper()
 		got, err := p.Compare(wire.CompareRequest{
 			Packages: of,
-			Built:    []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(built)}}},
+			Built:    []wire.File{{Path: asGragasGives, Data: wire.Bytes{Data: []byte(built)}}},
 			Own:      []wire.File{{Path: "project.yml", Data: wire.Bytes{Data: []byte(own)}}},
 		})
 		if err != nil {
@@ -186,7 +186,7 @@ func TestProjectDecisions(t *testing.T) {
 	}
 	// The same weaker line in a second module's file is in force there too.
 	twice, err := p.Compare(wire.CompareRequest{Packages: packages,
-		Built: []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(text)}}},
+		Built: []wire.File{{Path: asGragasGives, Data: wire.Bytes{Data: []byte(text)}}},
 		Own: []wire.File{
 			{Path: "a/project.yml", Data: wire.Bytes{Data: []byte("linters:\n  disable: [lll]\n")}},
 			{Path: "b/project.yml", Data: wire.Bytes{Data: []byte("linters:\n  disable: [lll]\n")}},

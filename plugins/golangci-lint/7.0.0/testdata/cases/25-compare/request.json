@@ -28,7 +28,7 @@
     ],
     "built": [
       {
-        "path": ".golangci.yml",
+        "path": ".gragas/presets/golangci-lint/.golangci.yml",
         "data": {
           "text": "{\"linters\":{\"enable\":[\"lll\"],\"settings\":{\"lll\":{\"line-length\":120}}}}"
         }
