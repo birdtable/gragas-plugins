@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # Sourced by person.sh when its third argument is five, after every line init printed is in the project. It asks two
 # things of all five tools at once:
-#   1. check leaves none of them unchecked, says of nothing of theirs that it is not judged, and misses no line;
+#   1. check leaves none of them unchecked, says of nothing of theirs that it is not judged, misses no line, and has
+#      judged, for each, a rule that tool alone checks;
 #   2. each tool's own file loosening one rule is named by check, by the tool's key or the rulebook's rule. ESLint
 #      twice: for all files, and for src/** alone, whose finding has to show src/ too.
 # A line check alone prints is not added by this job: its finding, wiring-missing, is red and prints the line.
@@ -12,11 +13,15 @@ mkdir -p "$folder/.github/workflows"
   printf 'name: check\non: [push]\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check\n'
   awk -F'\t' '$1 == "ci" { print "      - run: " $3 }' "$rows.once"
 } >"$folder/.github/workflows/check.yml"
+# A holds file that git tracks is not written by check, so none is committed.
+rm -f "$folder/.gragas/holds.json"
 committed "$folder" "CI" || fail "the workflow could not be committed"
 
+. .github/ci/trial/proof.sh
 served_json=$(printf '%s\n' "${served[@]}" | jq -R . | jq -sc .)
 # read_check <name>: check --json into $work/<name>.json.
 read_check() {
+  rm -f "$folder/.gragas/holds.json"
   gg "$folder" check --json >"$work/$1.json" 2>"$work/$1.err" || true
   jq -e '(.not_checked | type) == "array" and (.findings | type) == "array"' "$work/$1.json" >/dev/null ||
     { cat "$work/$1.err"; fail "the check $1 gave no JSON to judge"; return 1; }
@@ -34,6 +39,9 @@ if read_check base; then
   [ -z "$unjudged" ] || { printf '%s\n' "$unjudged"; fail "check did not judge something of a tool"; }
   missing=$(jq -c '.findings[] | select(.kind == "wiring-missing")' "$work/base.json")
   [ -z "$missing" ] || { printf '%s\n' "$missing"; fail "check misses a line"; }
+  for tool in "${served[@]}"; do
+    tool_judged "$folder/.gragas/holds.json" "$tool" || fail "check judged no rule of $tool"
+  done
 fi
 
 # named <case> <tool> <key> [text the same finding has to show]: after a loosening, check has a finding it did not have, of that tool, that is a judgment
@@ -131,4 +139,5 @@ else
 fi
 
 [ "$red" = 0 ] || { echo "::error::red: the errors above name each thing that failed"; exit 1; }
-echo "${served[*]}: nothing left unchecked, and each loosened rule is named"
+echo "proved: ${served[*]}: each judged a rule it alone checks, nothing was left unchecked, and each loosened rule" \
+  "is named"

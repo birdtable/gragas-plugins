@@ -30,6 +30,8 @@ jobs:
       GRAGAS_SHA: 6bed3ff695debe3556a0e2062a6f97e125b738af
       # Empty: golangci-lint's plugin is this tree's. A full sha of this repository: that commit's.
       GOLANGCI_SHA: fc88cfb2d3bc27b2b87809d275fb41807800c5c7
+      # What the plugin.wasm built from that commit's source has to be.
+      GOLANGCI_WASM_SHA256: 342459f8830b7e84da04d65b61ddfa2f867732c68ba56daa351ef0854dd936f8
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

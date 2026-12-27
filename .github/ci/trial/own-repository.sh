@@ -8,11 +8,13 @@
 #   third  (not judged)  the first one's tree on an empty base: shows what the first one takes as old
 # Then golangci-lint's line itself, outside gragas and not judged: check never runs it over the project's code.
 # After all of it is printed the run is red where the first check ends 0 or does not miss the line in CI, where the
-# second still misses it, or where either leaves a tool of this release not checked or says of one of its files or
-# rules that it is not judged.
+# second still misses it, where either leaves a tool of this release not checked or says of one of its files or
+# rules that it is not judged, or where either has judged no rule that golangci-lint alone checks. It is red at once,
+# before any approval, where the plugin built here has not the sha256 given.
 #
 # usage, from the repository's root: bash .github/ci/trial/own-repository.sh <full gragas sha> <full rulebook sha>
 # With GOLANGCI_SHA set to a full sha of this repository, golangci-lint's plugin is that commit's, not this tree's.
+# GOLANGCI_WASM_SHA256 is the sha256 its plugin.wasm has to have.
 if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
   echo "own-repository: refused: this approves plugins, so it runs on a GitHub-hosted runner alone" >&2
   exit 2
@@ -20,6 +22,7 @@ fi
 set -euo pipefail
 GRAGAS_SHA=${1:?the full sha of gragas} RULEBOOK_SHA=${2:?the full sha of the rulebook}
 . .github/ci/trial/lib.sh
+. .github/ci/trial/proof.sh
 # For now the release holds golangci-lint alone, so that what it says of this repository is read before the other
 # tools' plugins are ready. Their rules are listed as hand-written, so nothing here judges them.
 left_out="eslint tsc ast-grep markdownlint-cli2"
@@ -34,6 +37,9 @@ if [ -n "${GOLANGCI_SHA:-}" ]; then
 fi
 
 gragas_and_book
+wasm=("$work/bundles/golangci-lint"/*/plugin.wasm)
+digest_is "${wasm[0]}" "${GOLANGCI_WASM_SHA256:-}" ||
+  { echo "::error::red: golangci-lint's plugin.wasm is not the expected one"; exit 1; }
 tools
 
 repo=$work/own
@@ -51,6 +57,8 @@ place_files "$repo"
   { echo "::error::golangci-lint's file is not there after init --apply"; exit 1; }
 echo "files placed:"
 find "$repo/.gragas/presets" -type f
+# A holds file that git tracks is not written by check, so none is committed.
+rm -f "$repo/.gragas/holds.json"
 committed "$repo" "trial: pinned"
 # The base is the commit main stands on, as for a user who moves to this rulebook: lines that were there before are
 # not new. The pin, and later the line, are commits on top of it.
@@ -64,7 +72,10 @@ cat "$work/first.out"
 echo "================ first check ended $first"
 [ "$first" != 0 ] ||
   echo "::error::FAULT: check ended 0 for golangci-lint although its line is not in the repository"
+rm -f "$repo/.gragas/holds.json"
 gg "$repo" check --json >"$work/first.json" 2>"$work/first.err" || true
+cp "$repo/.gragas/holds.json" "$work/first.holds.json" || echo "the first check wrote no holds file"
+rm -f "$repo/.gragas/holds.json"
 cat "$work/first.err"
 judged "$work/first.json"
 cat "$work/first.json"
@@ -87,7 +98,9 @@ echo "================ second check (judged): with golangci-lint's line, base $G
 second=0
 gg "$repo" check || second=$?
 echo "================ second check ended $second"
+rm -f "$repo/.gragas/holds.json"
 gg "$repo" check --json >"$work/second.json" 2>"$work/second.err" || true
+cp "$repo/.gragas/holds.json" "$work/second.holds.json" || echo "the second check wrote no holds file"
 cat "$work/second.err"
 judged "$work/second.json"
 cat "$work/second.json"
@@ -140,6 +153,7 @@ fail() { echo "::error::red: $1"; red=1; }
 served=$(jq -cn '$ARGS.positional' --args "${moved[@]}")
 missed=()
 for run in first second; do
+  tool_judged "$work/$run.holds.json" golangci-lint || fail "the $run check judged no rule of golangci-lint"
   if ! jq -e '(.not_checked | type) == "array" and (.findings | type) == "array"' "$work/$run.json" >/dev/null; then
     fail "the $run check gave no JSON to judge"
     continue
@@ -169,3 +183,6 @@ if [ "${#missed[@]}" = 2 ]; then
   [ "${missed[1]}" = 0 ] || fail "the second check still misses golangci-lint's line in CI"
 fi
 [ "$red" = 0 ] || exit 1
+echo "proved: golangci-lint's plugin.wasm has the expected sha256; in both judged checks golangci-lint judged a rule" \
+  "it alone checks and no tool of this release was left unjudged; the first check was red and missed golangci-lint's" \
+  "line in CI, and the second missed it no longer"
