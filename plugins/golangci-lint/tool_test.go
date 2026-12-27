@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
 // realTool is the golangci-lint that gate/ci-prepare.sh and the Taskfile place from tools.yaml's row, seen from
@@ -125,6 +127,35 @@ func TestAWholeNumberReachesRevive(t *testing.T) {
 				t.Errorf("want Seven found and not Six under %s, exit %d:\n%s", laid, code, out)
 			}
 		})
+	}
+}
+
+// TestAWholeNumberReachesReviveThroughTheCopy runs the pinned golangci-lint over the copy a fixture run is given, under
+// the copy's name, for the same risk: the copy is not the laid file.
+func TestAWholeNumberReachesReviveThroughTheCopy(t *testing.T) {
+	tool := pinnedTool(t)
+	r, err := presetWith(t, `{"linters": {"settings": {"revive": {"rules": [{"name": "argument-limit", "arguments": [6]}]}}}}`, "revive")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := runRequest([]string{"pairs/a/bad.go"}, 0)
+	built, err := rootPaths([]byte(r.Files[0].Text), builtPathMode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Config = []wire.Config{cfg(r.Files[0].Path, string(built))}
+	plan, err := newTest(t).Plan(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	placed := plan.Steps[len(plan.Steps)-1].Run.Place
+	if len(placed) != 1 {
+		t.Fatalf("the run places no copy: %v", placed)
+	}
+	out, code := lint(t, tool, placed[0].Path, string(placed[0].Data.Raw()), "// Package p is a fixture.\npackage p\n\n"+
+		"// Seven takes seven.\nfunc Seven(a, b, c, d, e, f, g int) {}\n")
+	if code != 1 || !strings.Contains(out, "max 6 but got 7") {
+		t.Errorf("want Seven found under %s, exit %d:\n%s", placed[0].Path, code, out)
 	}
 }
 

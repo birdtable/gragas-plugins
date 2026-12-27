@@ -676,10 +676,17 @@ func pinRelease(t *testing.T, dir string, env []string, bin string, made release
 	commit()
 	// The project as init left it, with the built file placed: where the case's
 	// config is to be read, the tool has no row of not checked. Risk: a built
-	// file the tool cannot read the config of.
+	// file the tool cannot read the config of. The placed file sets the missed
+	// key and the project's own does not, so no finding for it shows that check
+	// read the placed file.
 	if p.want == read {
-		if out := checked(t, dir, env, bin, tool); out.notChecked[tool] != "" {
-			t.Errorf("the project as init left it: %s is not checked: %s\n%s", tool, out.notChecked[tool], out.text)
+		out := checked(t, dir, env, bin, tool)
+		if msg, there := out.notChecked[tool]; there {
+			t.Errorf("the project as init left it: %s is not checked: %s\n%s", tool, msg, out.text)
+		}
+		missed := "(" + tool + " " + p.missed + ")"
+		if slices.ContainsFunc(out.findings, func(f string) bool { return strings.Contains(f, missed) }) {
+			t.Errorf("the project as init left it: a finding for %s, so the placed file was not read\n%s", missed, out.text)
 		}
 	}
 	// check reads a file the release placed before the project's own config,

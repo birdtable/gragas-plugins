@@ -1,10 +1,13 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"path"
 	"slices"
 	"strings"
+	"unicode"
 
 	"go.yaml.in/yaml/v3"
 
@@ -116,14 +119,30 @@ func builtPaths(root *yaml.Node) *yaml.Node {
 	return nil
 }
 
-// hasPathMode is whether the config's path mode is one of modes.
-func hasPathMode(root *yaml.Node, modes []string) bool {
-	n := valueAt(root, []string{"run", "relative-path-mode"})
-	return n != nil && n.Tag == "!!str" && slices.Contains(modes, n.Value)
+// pathModeIn is the path mode's node of a config whose path mode is one of modes, or nil.
+func pathModeIn(root *yaml.Node, modes []string) *yaml.Node {
+	if n := valueAt(root, []string{"run", "relative-path-mode"}); n != nil && n.Tag == "!!str" && slices.Contains(modes, n.Value) {
+		return n
+	}
+	return nil
 }
 
 // fixtureConfig is the copy of the built file a fixture run is given.
-const fixtureConfig = "golangci.fixture.json"
+const fixtureConfig = "golangci.fixture.yml"
+
+// indented is a config someone may have written by hand, as indented JSON, which is YAML too: each scalar is decoded,
+// so `True` and a key with no value are written as JSON has them.
+func indented(root *yaml.Node) ([]byte, error) {
+	var b, out bytes.Buffer
+	if err := writeNode(&b, root); err != nil {
+		return nil, err
+	}
+	if err := json.Indent(&out, b.Bytes(), "", "  "); err != nil {
+		return nil, err
+	}
+	out.WriteByte('\n')
+	return out.Bytes(), nil
+}
 
 // countFromHere gives each run that loads a config whose path mode is one of modes a copy of it with the run's own.
 func countFromHere(steps []wire.Step, g wire.Gathered, modes ...string) error {
@@ -132,10 +151,17 @@ func countFromHere(steps []wire.Step, g wire.Gathered, modes ...string) error {
 		if !ok {
 			continue
 		}
-		if root, err := document(data); err != nil || !hasPathMode(root, modes) {
+		root, err := document(data)
+		if err != nil {
 			continue
 		}
-		text, err := rootPaths(data, pathMode)
+		mode := pathModeIn(root, modes)
+		if mode == nil {
+			continue
+		}
+		// Set where the tool reads it, so no second key is added under another spelling.
+		mode.Value = pathMode
+		text, err := indented(root)
 		if err != nil {
 			return err
 		}
@@ -272,6 +298,15 @@ func errorText(stderr string) string {
 			lines = append(lines, l)
 		}
 	}
-	text := []rune(strings.Join(lines, "; "))
-	return string(text[:min(len(text), mostWhy)])
+	text := strings.Join(lines, "; ")
+	if runes := []rune(text); len(runes) > mostWhy {
+		return wholeWords(string(runes[:mostWhy+1]))
+	}
+	return text
+}
+
+// wholeWords is a cut text without its last word, which the cut may have broken: the engine hides a login by its shape,
+// and no longer knows half of one. A text with no white space is dropped.
+func wholeWords(cut string) string {
+	return strings.TrimRight(cut[:max(strings.LastIndexFunc(cut, unicode.IsSpace), 0)], " ;\n\t")
 }

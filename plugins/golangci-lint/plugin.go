@@ -81,9 +81,9 @@ func (p *plug) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err != nil {
 		return plan, err
 	}
-	// The config is read in the engine's scratch folder, which is no repository and holds no module, so a mode that
-	// counts from one of those is read on a copy that counts from the working folder. The linters printed are the same.
-	return plan, countFromHere(plan.Steps, req.Gathered, builtPathMode, "gomod")
+	// The config is read in the engine's scratch folder, which is no repository, so the mode that counts from one is read
+	// on a copy that counts from the working folder. The linters printed are the same.
+	return plan, countFromHere(plan.Steps, req.Gathered, builtPathMode)
 }
 
 // oldNames are golangci-lint 1's names of linters, each with its name now, as convertAlternativeNames and
@@ -362,8 +362,7 @@ func (p *plug) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	return out, nil
 }
 
-// saidBy is how a run that failed ended and the first lines of what it wrote to stderr, cut of the scratch folder, short
-// enough for a message.
+// saidBy is how a run that failed ended and the tool's own error, cut of the scratch folder, short enough for a message.
 func saidBy(r wire.Result, dir string) string {
 	said := ""
 	if r.Exit != nil {
@@ -372,15 +371,23 @@ func saidBy(r wire.Result, dir string) string {
 	if r.Stderr == nil {
 		return said
 	}
-	text := strings.TrimSpace(scratch.Text(strings.ToValidUTF8(string(r.Stderr.Raw()), "?"), dir))
-	if len(text) > 1500 {
-		text = strings.ToValidUTF8(text[:1500], "")
+	text := strings.ToValidUTF8(string(r.Stderr.Raw()), "?")
+	if dir != "" {
+		// A Mac's temporary folder is a link: the tool may print the folder behind it, which holds the name it was given.
+		text = scratch.Text(text, "/private"+dir)
+	}
+	text = errorText(scratch.Text(text, dir))
+	if len(text) > mostSaid {
+		text = wholeWords(text[:mostSaid+1])
 	}
 	if text == "" {
 		return said
 	}
-	return said + "; its stderr began:\n" + text
+	return said + "; " + text
 }
+
+// mostSaid is the most bytes of the tool's error a message about an unread print holds.
+const mostSaid = 400
 
 // withSettings gives each entry its linter's settings block, adds an entry, on, for a block that has none, and one for
 // each list of linters.exclusions.
