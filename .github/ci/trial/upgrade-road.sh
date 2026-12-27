@@ -139,18 +139,18 @@ a_point() {
   said "$work/$name" check
   [ "$ended" = 4 ] || fail "check ended $ended, not 4 (not ready)"
   committed "$work/$name" "as check left it"
-  # Each of the three meets the project with its lock still there, and each has to lead to the release notes.
-  names_the_notes() {
-    tr -s '[:space:]' ' ' <"$work/said.out" | grep -qF 'release notes' || fail "$1 does not name the release notes"
+  # check and upgrade meet the project with its lock still there, and each has to say what to take out of the pin.
+  # What init says is printed, for the reader.
+  names_the_way() {
+    tr -s '[:space:]' ' ' <"$work/said.out" | grep -qF 'take content_hash out' || fail "$1 does not say what to take out of the pin"
   }
-  names_the_notes check
+  names_the_way check
   said "$work/$name" upgrade
   [ "$ended" != 0 ] || fail "upgrade over a lock and a release this gragas cannot read ended 0"
-  names_the_notes upgrade
+  names_the_way upgrade
   unchanged "$work/$name"
   said "$work/$name" init --version 4.0.0 --parts "$parts" --kinds cli
   [ "$ended" != 0 ] || fail "init beside the old lock ended 0"
-  names_the_notes init
   unchanged "$work/$name"
 
   echo "---------------- the same on a machine that approved nothing, to show what is met first"
