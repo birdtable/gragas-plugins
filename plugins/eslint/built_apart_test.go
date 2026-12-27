@@ -51,6 +51,17 @@ func TestTheBuiltFileLeavesPlacedAndConfigFilesAlone(t *testing.T) {
 // readOver is the read of a project that takes the built text and adds own after it: its entries and the files probed.
 func readOver(t *testing.T, built, own string) (entries []wire.Entry, probed []string) {
 	t.Helper()
+	return readPrinting(t, built, own, func(probe string) string {
+		if own != "" && strings.HasPrefix(probe, "src/") {
+			return `{"rules":{"` + defaultExportRule + `":[0]}}`
+		}
+		return `{"rules":{"` + defaultExportRule + `":[2]}}`
+	})
+}
+
+// readPrinting is readOver with what ESLint prints for each file probed.
+func readPrinting(t *testing.T, built, own string, print func(probe string) string) (entries []wire.Entry, probed []string) {
+	t.Helper()
 	p, err := New()
 	if err != nil {
 		t.Fatal(err)
@@ -69,10 +80,7 @@ func readOver(t *testing.T, built, own string) (entries []wire.Entry, probed []s
 			}
 			probe, zero := s.Run.Place[0].Path, 0
 			probed = append(probed, probe)
-			printed := `{"rules":{"` + defaultExportRule + `":[2]}}`
-			if own != "" && strings.HasPrefix(probe, "src/") {
-				printed = `{"rules":{"` + defaultExportRule + `":[0]}}`
-			}
+			printed := print(probe)
 			// no config names a file of an ignored folder
 			if strings.HasPrefix(probe, ".gragas/") {
 				printed = "undefined"
