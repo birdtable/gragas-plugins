@@ -92,3 +92,46 @@ func TestCompareHoldsEachConfigOfAFolder(t *testing.T) {
 	lines, unread := held(t, []string{"a"}, [2]string{"a/tsconfig.json", `{}`}, [2]string{"a/tsconfig.build.json", loose})
 	want(t, lines, unread, []string{"a/tsconfig.build.json:1 unused weaker"}, nil)
 }
+
+// TestCompareLeavesAMemberItsEntryLetsGo: a member of strict whose own entry is off, or asks for false, does not count
+// against strict, wherever that entry stands. A member with no entry, or with one that asks for true, still does.
+func TestCompareLeavesAMemberItsEntryLetsGo(t *testing.T) {
+	entry := func(key, value string, off bool) wire.BuildEntry {
+		e := wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Value: wire.Value(value), Rules: []string{key}}}
+		e.Off = off
+		return e
+	}
+	strict := entry("strict", "true", false)
+	let := entry("strictNullChecks", "false", false)
+	off := entry("strictNullChecks", "true", true)
+	one := `{"compilerOptions":{"strictNullChecks":false}}`
+	two := "{\"compilerOptions\":{\"strictNullChecks\":false,\n\"noImplicitAny\":false}}"
+	for _, c := range []struct {
+		name    string
+		entries []wire.BuildEntry
+		file    string
+		want    []string
+	}{
+		{"asks for false", []wire.BuildEntry{strict, let}, one, []string{"1 strictNullChecks covered"}},
+		{"off", []wire.BuildEntry{strict, off}, one, nil},
+		{"after strict", []wire.BuildEntry{let, strict}, one, []string{"1 strictNullChecks covered"}},
+		{"beside one with no entry", []wire.BuildEntry{strict, let}, two, []string{"2 strict weaker", "1 strictNullChecks covered"}},
+		{"another entry asks for true", []wire.BuildEntry{strict, off, entry("strictNullChecks", "true", false)}, one,
+			[]string{"1 strict weaker", "1 strictNullChecks weaker"}},
+	} {
+		got, err := Tsc{}.Compare(wire.CompareRequest{
+			Packages: []wire.BuildPackage{{Entries: c.entries}},
+			Own:      []wire.File{{Path: "tsconfig.json", Data: wire.Bytes{Data: []byte(c.file)}}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var lines []string
+		for _, l := range got.Lines {
+			lines = append(lines, fmt.Sprintf("%d %s %s", l.Line, l.Rule, l.Verdict))
+		}
+		if !slices.Equal(lines, c.want) || len(got.Unread) != 0 {
+			t.Errorf("%s: lines %q, unread %v; want %q", c.name, lines, got.Unread, c.want)
+		}
+	}
+}

@@ -123,6 +123,16 @@ func hold(out *wire.CompareResponse, file string, pkg wire.BuildPackage, set []o
 	unread := func(why string) {
 		out.Unread = append(out.Unread, wire.Unread{File: file, Why: why})
 	}
+	// A member whose entries all let it go, each off or asking for false, does not count against strict.
+	let, held := map[string]bool{}, map[string]bool{}
+	for _, ours := range pkg.Entries {
+		switch {
+		case ours.Off || string(ours.Value) == "false":
+			let[ours.Key] = true
+		case string(ours.Value) == "true":
+			held[ours.Key] = true
+		}
+	}
 	asked := map[string]bool{}
 	for _, ours := range pkg.Entries {
 		asked[ours.Key] = true
@@ -134,7 +144,7 @@ func hold(out *wire.CompareResponse, file string, pkg wire.BuildPackage, set []o
 		var off []option
 		if ours.Key == "strict" {
 			for _, o := range set {
-				if slices.Contains(strictFamily, o.key) && o.value == false {
+				if slices.Contains(strictFamily, o.key) && o.value == false && (!let[o.key] || held[o.key]) {
 					off = append(off, o)
 				}
 			}
