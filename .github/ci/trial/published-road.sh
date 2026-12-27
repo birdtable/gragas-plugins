@@ -22,8 +22,14 @@ mkdir -p "$work/bin"
 for file in "$archive" checksums.txt; do
   curl -fsSL -o "$work/bin/$file" "https://github.com/birdtable/gragas/releases/download/$today/$file"
 done
-(cd "$work/bin" && grep -F " $archive" checksums.txt | sha256sum -c - && tar -xzf "$archive")
+(cd "$work/bin" && grep -F " $archive" checksums.txt | sha256sum -c - && tar -xzf "$archive" --strip-components=1)
 export PATH=$work/bin:$PATH
+
+# Without the released gragas, nothing below would be its answer.
+if ! said=$("$work/bin/gragas" --version 2>&1) || [[ $said != *"${today#v}"* ]]; then
+  echo "published-road.sh: gragas $today was not installed: $said" >&2
+  exit 1
+fi
 
 from=https://github.com/birdtable/rulebook
 parts=code,docs,gates,tests
