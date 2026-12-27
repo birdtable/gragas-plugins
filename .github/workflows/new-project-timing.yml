@@ -11,8 +11,8 @@ permissions:
 env:
   GRAGAS_SHA: 4387c6e522b8c339bd662c4e0791761011145e60
   # A commit merged into it in each job, for a pull request that has not landed. Empty: none.
-  GRAGAS_WITH: 56795bb789159d263aa65195ae10c02dbb2b0d1f
-  RULEBOOK_SHA: 56f80edde9927f42a627874c836f426f85cec29a
+  GRAGAS_WITH: 8249086d50c03c6da7fe03b0dc70f7067688eecc
+  RULEBOOK_SHA: f7be1e9ff6621000dde763ec0af82fb43cf85e8a
   # The release every job makes from that commit; a job whose release has another number is red.
   RULEBOOK_VERSION: 3.0.0
   PLUGIN_SHAS: >-
