@@ -1,0 +1,19 @@
+# A trial on the branch trial/bind, which is never merged: gragas 0.7.0's rule new and bind over a throwaway copy of the
+# public rulebook, with ESLint, golangci-lint and ast-grep. It approves plugins, so the script refuses any machine but a
+# GitHub-hosted runner. No secret, read access only.
+name: bind
+on:
+  push:
+    branches: [trial/bind]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: a new rule, bound and proved, for each tool
+        run: bash .github/ci/trial/bind.sh
