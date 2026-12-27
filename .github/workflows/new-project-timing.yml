@@ -13,14 +13,19 @@ env:
   RULEBOOK_SHA: bede179cee2993fbc424875579968d97112b4c7a
 jobs:
   timing:
-    if: false
+    # Three runners, each with the same work: how much one runner differs from another is part of the answer.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [1, 2, 3]
     env:
+      RUNNER_LEG: ${{ matrix.runner }}
       GRAGAS_SHA: 49c99d4398241cf4c1d3efd7d2ee14164a64d54a
       PLUGIN_SHAS: >-
         golangci-lint=fc88cfb2d3bc27b2b87809d275fb41807800c5c7
         tsc=4d0d57a9f70bda0fec41fb727a71705275675b4f
-        eslint=b30c98fbf32a2d950005a23304e5dc0f70af49dd
-        ast-grep=61c24bcc37b1a22c5914b3d68b9c3afae9dfb0bf
+        eslint=474106ee9a5b8d48ee12bd494f484ea00481a333
+        ast-grep=394681e97d7f2c856189c9f5d84a7fc413823f88
         markdownlint-cli2=181cef486d19456f005facfd91be5b02db7be5a4
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -28,7 +33,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: the check of a new project, three times, then by call
+      - name: the check of a new project, three times, then by call, on runner ${{ matrix.runner }} of 3
         run: bash .github/ci/trial/timing.sh "$GRAGAS_SHA" "$RULEBOOK_SHA"
   own-repository:
     # Its proof is done and what it proved has landed.
@@ -134,6 +139,7 @@ jobs:
   # init alone over the same project, on Windows and on Linux: what it proposes, and what it says with the parts
   # named. No proof of anything else: it ends at init's plan.
   init-only:
+    if: false
     strategy:
       fail-fast: false
       matrix:

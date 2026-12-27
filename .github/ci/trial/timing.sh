@@ -6,6 +6,8 @@
 # code 0, and every run prints what check did not check. A fourth project gives the time by plugin and by call,
 # with a build of its own that says each call, so that the three are the release's own build.
 #
+# Each runner prints its processor and the time of one fixed piece of work beside its times.
+#
 # usage, from the repository's root: bash .github/ci/trial/timing.sh <full gragas sha> <full rulebook sha>
 if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
   echo "timing: refused: this approves plugins, so it runs on a GitHub-hosted runner alone" >&2
@@ -23,6 +25,13 @@ take_plugins
 gragas_and_book
 same_modules
 tools
+
+# The runner's own speed: its processor, and one fixed piece of work, the same on every runner and on one core.
+processor="$(sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | sed -n 1p) x $(nproc)"
+began=$(date +%s%N)
+head -c 1073741824 /dev/zero | sha256sum >/dev/null
+fixed_ms=$((($(date +%s%N) - began) / 1000000))
+echo "runner ${RUNNER_LEG:?} of 3: $processor; fixed work (sha256 of 1 GiB): $fixed_ms ms"
 
 times=() codes=() unread=0
 for i in 1 2 3; do
@@ -52,8 +61,13 @@ code=0
 gg "$work/p4" check >"$work/calls.out" 2>&1 || code=$?
 echo "check ended $code"
 awk '$1 == "call-time" { n++; printf "call %d: %s %s %.0f ms\n", n, $2, $3, $4 / 1e6; total += $4; by[$2 " " $3] += $4 }
-  END { for (k in by) printf "plugin and operation: %s %.0f ms\n", k, by[k] / 1e6
+  { if ($1 == "call-time") count[$2 " " $3]++ }
+  END { for (k in by) printf "plugin and operation: %s %.0f ms in %d calls\n", k, by[k] / 1e6, count[k]
         printf "%d plugin calls, %.0f ms in all\n", n, total / 1e6 }' "$work/calls.out"
+
+sum=$(awk '$1 == "call-time" { total += $4 } END { printf "%.0f", total / 1e6 }' "$work/calls.out")
+slowest_calls=$(awk '$1 == "call-time" { printf "%.0f %s %s\n", $4 / 1e6, $2, $3 }' "$work/calls.out" | sort -rn |
+  awk 'NR <= 5 { printf "%s%s %s %s ms", (NR > 1 ? ", " : ""), $2, $3, $1 }')
 
 echo "================ result, mark $mark_ms ms"
 slowest=0 bad=0
@@ -67,6 +81,9 @@ reasons=()
 [ "$unread" = 0 ] || reasons+=("a run did not check all five tools")
 [ "$slowest" -le "$mark_ms" ] || reasons+=("over the mark")
 echo "not in this figure: the tools listed above as not checked"
+echo "runner $RUNNER_LEG: $processor, fixed work $fixed_ms ms; total (slowest of three checks) $slowest ms (${times[*]}); plugin calls of a fourth check $sum ms; five slowest: $slowest_calls"
+# Said on its own, whatever else is red.
+[ "$slowest" -le "$mark_ms" ] || echo "::error::over the mark: runner $RUNNER_LEG, $slowest ms over $mark_ms ms"
 last="slowest of three checks: $slowest ms, $([ "$slowest" -le "$mark_ms" ] && echo within || echo OVER) the mark of $mark_ms ms"
 if [ "${#reasons[@]}" != 0 ]; then
   echo "::error::red: $(printf '%s; ' "${reasons[@]}")$last"
