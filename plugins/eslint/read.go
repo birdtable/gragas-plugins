@@ -123,13 +123,20 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 			return both, err
 		}
 	}
-	scoped, err := e.withScope(req, runs, read, both)
+	differ := map[string][]string{}
+	if err := typedOtherwise(out.Entries, ts.Entries, differ); err != nil {
+		return both, err
+	}
+	scoped, err := e.withScope(req, runs, read, both, differ)
 	if err != nil {
 		return scoped, err
 	}
 	config := req.Config
 	if built != nil {
 		config = append(slices.Clone(config), wire.Config{Path: builtRead, Data: &wire.Bytes{Data: built}})
+	}
+	if scoped, err = withNotJudged(config, scoped, differ); err != nil {
+		return scoped, err
 	}
 	return withNotLookedAt(config, scoped, read.left...)
 }

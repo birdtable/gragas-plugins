@@ -47,6 +47,10 @@ Update from 3.2.1. A major version.
 - What the read finds in the config's own text and does not look at is named under the entry `scope.notLookedAt`: a pattern it does not follow,
   `files` or `ignores` that are built or imported, `basePath`, and a computed or escaped key of an object that holds
   `rules`, `plugins` or `languageOptions`.
+- A rule that is on, and that such an object sets to anything but `error` or 2, names what was not followed under
+  `scope.notJudgedFor` in its options, so `gragas check` calls it not judged.
+- The same member names a folder, or `**/*.ts`, where ESLint prints a rule at the root's severity with other options,
+  unless the project's config takes the built file and adds nothing to it.
 - A config that sets `linterOptions.noInlineConfig` has the entry `linterOptions.noInlineConfig` in its read.
 
 ## 3.2.1

@@ -1,19 +1,31 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// net.go is what check hears of an object the read cannot follow: no print shows what its rules do in its files, so a
-// rule of the entries that it sets below error is not judged.
+// net.go is what check hears of an object the read cannot follow: no print shows what its rules do in its files. A rule
+// that is on and that such an object sets below error says so in its options, which then differ from the rule book's,
+// and check calls the rule not judged.
 
-// quietRules is each rule that such an object sets to anything but "error" or 2, by its key in the object's rules.
-func quietRules(config []wire.Config) map[string]bool {
-	out := map[string]bool{}
+// notJudgedFor is the member a rule's options carry what was not followed under.
+const notJudgedFor = "scope.notJudgedFor"
+
+// typeScriptFiles is what notJudgedFor names a rule under that is set otherwise for TypeScript files.
+const typeScriptFiles = "**/*.ts"
+
+// quietRules is each rule that such an object sets to anything but "error" or 2, by its key in the object's rules, with
+// what of those objects was not followed.
+func quietRules(config []wire.Config) map[string][]string {
+	out := map[string][]string{}
 	whole := unseen(config)
 	for _, f := range config {
 		if f.Data == nil {
@@ -31,8 +43,9 @@ func quietRules(config []wire.Config) map[string]bool {
 			}
 			object := text[from : end+1]
 			alone := []wire.Config{{Path: f.Path, Data: &wire.Bytes{Data: []byte(withoutObjects(object, code[from:end+1]))}}}
-			if slices.ContainsFunc(unseen(alone), func(s string) bool { return slices.Contains(whole, s) }) {
-				quietIn(object, code[from:end+1], out)
+			named := slices.DeleteFunc(unseen(alone), func(s string) bool { return !slices.Contains(whole, s) })
+			if len(named) > 0 {
+				quietIn(object, code[from:end+1], named, out)
 			}
 		}
 	}
@@ -58,7 +71,7 @@ func withoutObjects(object, code string) string {
 }
 
 // quietIn adds to out each rule that a written out rules object within object sets below error.
-func quietIn(object, code string, out map[string]bool) {
+func quietIn(object, code string, named []string, out map[string][]string) {
 	for _, open := range rulesAt.FindAllStringIndex(object, -1) {
 		end := closing(code, open[1]-1)
 		if end < 0 {
@@ -74,7 +87,8 @@ func quietIn(object, code string, out map[string]bool) {
 			case depth == 0 && (i == end || c == ','):
 				key, value, ok := strings.Cut(strings.TrimSpace(object[start:i]), ":")
 				if ok && !atError.MatchString(strings.TrimSpace(value)) {
-					out[strings.Trim(strings.TrimSpace(key), "\"'`")] = true
+					rule := strings.Trim(strings.TrimSpace(key), "\"'`")
+					out[rule] = append(out[rule], named...)
 				}
 				start = i + 1
 			}
@@ -82,8 +96,8 @@ func quietIn(object, code string, out map[string]bool) {
 	}
 }
 
-// netted adds a line for each rule of the entries that is on and that quietRules names, with no looser: check says it is
-// not judged. A rule that has a weaker line already needs none.
+// netted adds a line to compare's answer for each rule of the entries that is on and that quietRules names, with no
+// looser. A rule that has a weaker line already needs none. gragas does not ask compare of this plugin.
 func netted(r compareRequest, file string, out compareResponse) compareResponse {
 	quiet := quietRules(r.Config)
 	folders := map[string][]string{}
@@ -93,7 +107,7 @@ func netted(r compareRequest, file string, out compareResponse) compareResponse 
 			if rule, _, ban := splitBan(key); ban {
 				key = rule
 			}
-			if ours.Off || !quiet[key] {
+			if ours.Off || len(quiet[key]) == 0 {
 				continue
 			}
 			for _, rule := range ours.Rules {
@@ -112,4 +126,114 @@ func netted(r compareRequest, file string, out compareResponse) compareResponse 
 		out.Lines = append(out.Lines, comparedLine{File: file, Rule: rule, Folders: folders[rule], Verdict: verdictStricter})
 	}
 	return out
+}
+
+// unlike says whether two entries of a rule that is on stand at one strength and are set otherwise.
+func unlike(a, b wire.Entry) bool {
+	return a.On && b.On && strength(a) == strength(b) && (!bytes.Equal(a.Options, b.Options) || !bytes.Equal(a.Value, b.Value))
+}
+
+// typedOtherwise adds to differ, under the TypeScript files, each rule that the two kinds' prints hold at one strength
+// and set otherwise: merged keeps the JavaScript print's. A rule read from the TypeScript print alone has nothing to differ.
+func typedOtherwise(js, ts []wire.Entry, differ map[string][]string) error {
+	held := map[string]wire.Entry{}
+	for _, e := range js {
+		held[e.Key] = e
+	}
+	for _, e := range ts {
+		typed, err := readsTyped(e.Key)
+		if err != nil {
+			return err
+		}
+		if at, ok := held[e.Key]; ok && !typed && !typeScriptAlone(e.Key) && unlike(at, e) {
+			differ[e.Key] = append(differ[e.Key], typeScriptFiles)
+		}
+	}
+	return nil
+}
+
+// commented is a comment of a config, and bare a config that takes the built file and adds nothing to it, its comments
+// gone: every setting ESLint prints for such a config is the built file's.
+var (
+	commented = regexp.MustCompile(`//[^\n]*|/\*(?s:.*?)\*/`)
+	bare      = regexp.MustCompile(`^\s*import\s+([\w$]+)\s+from\s+["']` + regexp.QuoteMeta(builtTarget) + `["'];?\s*export\s+default\s+(?:\[\s*\.\.\.([\w$]+)\s*,?\s*\]|([\w$]+))\s*;?\s*$`)
+)
+
+// addsNothing says whether each of the project's own config files is bare.
+func addsNothing(config []wire.Config) bool {
+	for _, f := range config {
+		if f.Data == nil || f.Path == builtRead {
+			continue
+		}
+		m := bare.FindStringSubmatch(commented.ReplaceAllString(string(f.Data.Data), " "))
+		if m == nil || m[1] != m[2]+m[3] {
+			return false
+		}
+	}
+	return true
+}
+
+// ownText is the text of the project's own config files, the built file left out.
+func ownText(config []wire.Config) string {
+	var out strings.Builder
+	for _, f := range config {
+		if f.Data != nil && f.Path != builtRead {
+			out.WriteString(written(f) + "\n")
+		}
+	}
+	return out.String()
+}
+
+// withNotJudged adds notJudgedFor to the options of each entry that is on. It names the patterns that quietRules has
+// for the rule, where the project's own text names the rule too, and what differ has for the entry, unless the project
+// adds nothing to the built file: what the prints hold apart is then the release's, and otherwise the read can't tell.
+func withNotJudged(config []wire.Config, resp wire.EntriesResponse, differ map[string][]string) (wire.EntriesResponse, error) {
+	quiet, own, release := quietRules(config), ownText(config), addsNothing(config)
+	for n, entry := range resp.Entries {
+		rule := entry.Key
+		if base, _, ban := splitBan(rule); ban {
+			rule = base
+		}
+		var named []string
+		if strings.Contains(own, rule) {
+			named = append(named, quiet[rule]...)
+		}
+		if !release {
+			named = append(named, differ[entry.Key]...)
+		}
+		if !entry.On || len(named) == 0 {
+			continue
+		}
+		slices.Sort(named)
+		options, err := membersOf(entry)
+		if err != nil {
+			return resp, err
+		}
+		// a value beside the member would rank as the preset's own, so it goes under the options with it
+		if len(entry.Value) > 0 {
+			options[keptOptions], resp.Entries[n].Value = json.RawMessage(entry.Value), nil
+		}
+		if options[notJudgedFor], err = marshal(slices.Compact(named)); err != nil {
+			return resp, err
+		}
+		b, err := marshal(options)
+		if err != nil {
+			return resp, err
+		}
+		resp.Entries[n].Options = wire.Value(b)
+	}
+	return resp, nil
+}
+
+// membersOf is an entry's options as an object that a member can be added to; a text or a list is kept under keptOptions.
+func membersOf(entry wire.Entry) (map[string]json.RawMessage, error) {
+	out := map[string]json.RawMessage{}
+	if o := strings.TrimSpace(string(entry.Options)); strings.HasPrefix(o, "{") {
+		if err := json.Unmarshal(entry.Options, &out); err != nil {
+			return nil, plugin.Unreadablef("/have", "the options of %s are not an object: %v", entry.Key, err)
+		}
+	} else if o != "" && o != "null" {
+		out[keptOptions] = json.RawMessage(entry.Options)
+	}
+	return out, nil
 }

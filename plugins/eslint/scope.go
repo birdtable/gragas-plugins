@@ -364,8 +364,9 @@ func otherKind(kind int, key string) (bool, error) {
 
 // withScope adds to each rule that is on the folders where one of the probes has it not on, or weaker than the root's
 // print of that probe's kind has it. A rule on in such folders alone gets an entry that names them, as the weakest of
-// them has it, and names under notFor too each of them where a probe has it not on. runs are the indexes in have of the prints, the root's and then each folder's of read.
-func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, resp wire.EntriesResponse) (wire.EntriesResponse, error) {
+// them has it, and names under notFor too each of them where a probe has it not on. A folder whose print has a rule at
+// the root's strength and set otherwise is added to differ. runs are the indexes in have of the prints, the root's and then each folder's of read.
+func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, resp wire.EntriesResponse, differ map[string][]string) (wire.EntriesResponse, error) {
 	dirs := read.dirs
 	if len(dirs) == 0 {
 		return resp, nil
@@ -418,6 +419,8 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, res
 				}
 				if held, ok := on[key]; (!ok || strength(held) < strength(at)) && !slices.Contains(lost[key], dir) {
 					lost[key] = append(lost[key], dir)
+				} else if ok && unlike(at, held) && !slices.Contains(differ[key], dir) {
+					differ[key] = append(differ[key], dir)
 				}
 			}
 		}
@@ -467,13 +470,9 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, res
 		slices.Sort(named)
 		unlike := part[entry.Key]
 		slices.Sort(unlike)
-		options := map[string]json.RawMessage{}
-		if o := strings.TrimSpace(string(entry.Options)); strings.HasPrefix(o, "{") {
-			if err := json.Unmarshal(entry.Options, &options); err != nil {
-				return resp, plugin.Unreadablef("/have", "the options of %s are not an object: %v", entry.Key, err)
-			}
-		} else if o != "" && o != "null" {
-			options[keptOptions] = json.RawMessage(entry.Options)
+		options, err := membersOf(entry)
+		if err != nil {
+			return resp, err
 		}
 		said, err := marshal(named)
 		if err != nil {

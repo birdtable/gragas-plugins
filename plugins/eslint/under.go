@@ -18,7 +18,7 @@ var (
 	// rulesAt is rules as it is written out: the key and the brace that opens them.
 	rulesAt = regexp.MustCompile(`\brules["']?\s*:\s*\{`)
 	// atError is a rule's value that switches off and weakens nothing.
-	atError = regexp.MustCompile(`^(?:\[\s*)?(?:"error"|'error'|2)\s*(?:$|[,\]])`)
+	atError = regexp.MustCompile(`^(?:(?:"error"|'error'|2)|\[\s*(?:"error"|'error'|2)\s*(?:,\s*(?:\{\s*\}\s*)?)?\])(?:\s+(?:as|satisfies)\s.*)?$`)
 )
 
 // ofPreset says whether a pattern is one of those.
