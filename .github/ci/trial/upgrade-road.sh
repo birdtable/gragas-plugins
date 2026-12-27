@@ -20,14 +20,6 @@ GRAGAS_SHA=${1:-} RULEBOOK_SHA=${2:-} today=${3:-}
 . .github/ci/trial/lib.sh
 left_out=
 
-# The rulebook at RULEBOOK_SHA still declares the published number; the release made here is 4.0.0.
-eval "$(declare -f fetched | sed '1s/^fetched/plain_fetched/')"
-fetched() {
-  plain_fetched "$@"
-  [ "$1" = "$work/book" ] || return 0
-  sed -i 's/^\(  "version": \)"3\.0\.0",$/\1"4.0.0",/' "$1/rulebook/rulebook.json"
-}
-
 take_plugins
 RULEBOOK_VERSION=4.0.0
 gragas_and_book

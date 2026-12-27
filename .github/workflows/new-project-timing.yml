@@ -11,16 +11,16 @@ permissions:
 env:
   GRAGAS_SHA: 4387c6e522b8c339bd662c4e0791761011145e60
   # A commit merged into it in each job, for a pull request that has not landed. Empty: none.
-  GRAGAS_WITH: 8249086d50c03c6da7fe03b0dc70f7067688eecc
+  GRAGAS_WITH: ""
   RULEBOOK_SHA: f7be1e9ff6621000dde763ec0af82fb43cf85e8a
   # The release every job makes from that commit; a job whose release has another number is red.
-  RULEBOOK_VERSION: 3.0.0
+  RULEBOOK_VERSION: 4.0.0
   PLUGIN_SHAS: >-
-    golangci-lint=6cd7ab64a9b8a0d67e77741c1508eb484b4649bd
-    tsc=6cd7ab64a9b8a0d67e77741c1508eb484b4649bd
-    eslint=6cd7ab64a9b8a0d67e77741c1508eb484b4649bd
-    ast-grep=6cd7ab64a9b8a0d67e77741c1508eb484b4649bd
-    markdownlint-cli2=6cd7ab64a9b8a0d67e77741c1508eb484b4649bd
+    golangci-lint=8c2b8a664a4f21bbbf582944adeebd791a9db1b8
+    tsc=8c2b8a664a4f21bbbf582944adeebd791a9db1b8
+    eslint=8c2b8a664a4f21bbbf582944adeebd791a9db1b8
+    ast-grep=8c2b8a664a4f21bbbf582944adeebd791a9db1b8
+    markdownlint-cli2=8c2b8a664a4f21bbbf582944adeebd791a9db1b8
 jobs:
   timing:
     # Three Linux runners, each with the same work: how much one runner differs from another is part of the answer.

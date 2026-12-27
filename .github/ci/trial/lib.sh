@@ -95,6 +95,10 @@ committed() {
 gragas_and_book() {
   fetched "$work/source" https://github.com/birdtable/gragas "$GRAGAS_SHA"
   fetched "$work/book" https://github.com/birdtable/rulebook "$RULEBOOK_SHA"
+  # The rulebook declares the last published number until the next release's records land, so it is raised here.
+  [ "$RULEBOOK_VERSION" = 3.0.0 ] ||
+    sed -i.was "s/^\(  \"version\": \)\"3\.0\.0\",\$/\1\"$RULEBOOK_VERSION\",/" "$work/book/rulebook/rulebook.json"
+  rm -f "$work/book/rulebook/rulebook.json.was"
   # gragas asks git's config who tags the release, and hands git nothing of the environment.
   git -C "$work/book" config user.name trial
   git -C "$work/book" config user.email trial@example.invalid
