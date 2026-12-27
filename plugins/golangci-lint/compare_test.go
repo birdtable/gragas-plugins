@@ -6,6 +6,9 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
+// asGragasGives is the path gragas gives compare the built file at.
+const asGragasGives = ".gragas/presets/golangci-lint/" + mergeFile
+
 // TestCompareNeverHoldsALooserLine: each of these lines of a project's own file takes something from the entries, or
 // may. Built with the line in it, compare answers it as weaker, lists it as unread, or names a rule as missing; or
 // build refuses the line.
@@ -92,7 +95,7 @@ func TestCompareNeverHoldsALooserLine(t *testing.T) {
 			continue
 		}
 		got, err := p.Compare(wire.CompareRequest{Packages: packages, Own: file,
-			Built: []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(built.Files[0].Text)}}}})
+			Built: []wire.File{{Path: asGragasGives, Data: wire.Bytes{Data: []byte(built.Files[0].Text)}}}})
 		if err != nil {
 			t.Errorf("%s: %v", own, err)
 			continue

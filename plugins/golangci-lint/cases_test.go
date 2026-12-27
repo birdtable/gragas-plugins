@@ -68,7 +68,7 @@ func cases() []kase {
 		// The project has a stricter line length than the built file, and a linter the rulebook does not have.
 		{"25-compare", "compare", wire.CompareRequest{ToolVersion: "2.15.0",
 			Packages: []wire.BuildPackage{{Tags: []string{}, Entries: []wire.BuildEntry{{PresetEntry: wire.PresetEntry{Key: "lll", Target: "source", Severity: wire.SeverityError, Options: json.RawMessage(`{"line-length":120}`), Rules: []string{"go.style.5"}}, Files: []string{}, Exempt: []string{}}}}},
-			Built:    []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(`{"linters":{"enable":["lll"],"settings":{"lll":{"line-length":120}}}}`)}}},
+			Built:    []wire.File{{Path: asGragasGives, Data: wire.Bytes{Data: []byte(`{"linters":{"enable":["lll"],"settings":{"lll":{"line-length":120}}}}`)}}},
 			Own:      []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte("linters:\n  enable: [lll, godox]\n  settings:\n    lll:\n      line-length: 100\n")}}},
 			Results:  []wire.Result{}}},
 		{"13-rank", "rank", wire.RankRequest{ToolVersion: "2.15.0", Pairs: []wire.Pair{
