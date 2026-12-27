@@ -116,3 +116,43 @@ func TestAFileWithRulesOfBothWaysIsTheSDKs(t *testing.T) {
 	same("an id beyond ASCII", append(mixed, entry("é", nil)))
 	same("a refusal", append(mixed, entry("off", func(e *wire.BuildEntry) { e.Off = true })))
 }
+
+// TestAnEntryOfAnUnusualShapeIsAnsweredAsTheSDKAnswersIt: a repeated member, an empty member name, an off entry that
+// holds more than its key, and a severity no level names.
+func TestAnEntryOfAnUnusualShapeIsAnsweredAsTheSDKAnswersIt(t *testing.T) {
+	sdk, err := declarative.New(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := merger{ranksNothing{sdk}}
+	value, options := json.RawMessage(`{"pattern":"x"}`), json.RawMessage(`{"message":"m"}`)
+	for name, e := range map[string]wire.PresetEntry{
+		"a repeated member of the value":        {Severity: wire.SeverityError, Value: json.RawMessage(`{"pattern":"x","pattern":"y"}`)},
+		"a repeated member below it":            {Severity: wire.SeverityError, Value: json.RawMessage(`{"all":[{"kind":"a","kind":"a"}]}`)},
+		"a repeated option":                     {Severity: wire.SeverityError, Value: value, Options: json.RawMessage(`{"message":"m","message":"n"}`)},
+		"an empty member name in the value":     {Severity: wire.SeverityError, Value: json.RawMessage(`{"":"x"}`)},
+		"an empty member name below it":         {Severity: wire.SeverityError, Value: json.RawMessage(`{"all":[{"":1}]}`)},
+		"an empty option name":                  {Severity: wire.SeverityError, Value: value, Options: json.RawMessage(`{"":"x"}`)},
+		"an off entry with a value":             {Off: true, Value: value},
+		"an off entry with options":             {Off: true, Options: options},
+		"an off entry with a value and options": {Off: true, Value: value, Options: options},
+		"an unknown severity":                   {Severity: "fatal", Value: value},
+		"an unknown severity on trial":          {Severity: "fatal", Trial: true, Value: value},
+		"an unknown severity on an off entry":   {Severity: "fatal", Off: true},
+	} {
+		e.Key, e.Target, e.Rules = "a-rule", "source", []string{"A-1"}
+		entries := []wire.BuildEntry{{PresetEntry: e}}
+		head, docs, notDone, err := m.documents("0.51.0", "gragas:preset", entries)
+		wantHead, wantDocs, wantNotDone, wantErr := m.readBack("0.51.0", "gragas:preset", entries)
+		got, _ := json.Marshal([]any{head, docs, notDone})
+		want, _ := json.Marshal([]any{wantHead, wantDocs, wantNotDone})
+		if string(got) != string(want) {
+			t.Errorf("%s:\nmade %s\nSDK  %s", name, got, want)
+		}
+		if (err == nil) != (wantErr == nil) || err != nil && err.Error() != wantErr.Error() {
+			t.Errorf("%s: %v, and the SDK: %v", name, err, wantErr)
+		}
+		_, taken := direct(e)
+		t.Logf("%s: taken=%t documents=%d not_done=%d err=%v", name, taken, len(wantDocs), len(wantNotDone), wantErr)
+	}
+}
