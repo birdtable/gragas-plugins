@@ -1,0 +1,30 @@
+{
+  "ok": {
+    "lines": [
+      {
+        "file": "project.json",
+        "line": 1,
+        "end_line": 1,
+        "rule": "supply.install.8",
+        "folders": [],
+        "verdict": "weaker",
+        "ours": "error",
+        "theirs": "off",
+        "looser": true
+      },
+      {
+        "file": "project.json",
+        "line": 1,
+        "end_line": 1,
+        "rule": "code.deadcode.1",
+        "folders": [],
+        "verdict": "weaker",
+        "ours": "error",
+        "theirs": "off",
+        "looser": true
+      }
+    ],
+    "missing": [],
+    "unread": []
+  }
+}

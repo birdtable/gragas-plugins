@@ -1,0 +1,85 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "6.56.0",
+    "version_from": "manifest",
+    "inputs": [],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "binaries",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "supply.install.8"
+            ],
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "dependencies",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "code.deadcode.1"
+            ],
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "devDependencies",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "code.deadcode.1"
+            ],
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "unlisted",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "supply.install.8"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      },
+      {
+        "folder": "web",
+        "tags": [],
+        "entries": [
+          {
+            "key": "exports",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "code.deadcode.1"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [],
+    "left_out": [],
+    "level": [],
+    "changed": [],
+    "shown": []
+  }
+}

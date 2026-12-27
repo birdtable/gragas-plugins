@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas-plugin-sdk/declarative"
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/scratch"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -15,8 +14,8 @@ import (
 
 const (
 	program = "knip"
-	// presetName is the config the preset op writes, the one the manifest places and its setting names.
-	presetName = "knip.json"
+	// presetName is the config build writes, the one the manifest places and its setting names.
+	presetName = builtName
 	// manifestName is the file knip cannot run without, and probe the one the plan places where no fixture is it.
 	manifestName = "package.json"
 	probe        = "{\"name\":\"probe\",\"private\":true,\"version\":\"0.0.0\"}\n"
@@ -97,15 +96,7 @@ func (Knip) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if placeManifest {
 		run.Place = append(run.Place, wire.File{Path: manifestName, Data: wire.Bytes{Data: []byte(probe)}})
 	}
-	run.Argv = []string{"--config", "{scratch}/" + name, "--reporter", "json", "--no-progress", "--no-config-hints", "--no-gitignore"}
-	// A release without the flag has no suppressions file either.
-	suppresses, err := since(req.ToolVersion, noSuppressionsSince)
-	if err != nil {
-		return wire.PlanResponse{}, err
-	}
-	if suppresses {
-		run.Argv = append(run.Argv, "--no-suppressions")
-	}
+	run.Argv = []string{"--config", "{scratch}/" + name, "--reporter", "json", "--no-progress", "--no-config-hints", "--no-gitignore", "--no-suppressions"}
 	if req.For != wire.ForConfig {
 		run.Collect = []string{manifestName}
 	}
@@ -145,16 +136,9 @@ func (Knip) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if _, why := report(run, req.Scratch); why != "" {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "knip did not load the config: %s", why)
 	}
-	hasSubpaths, err := since(req.ToolVersion, subpathsSince)
-	if err != nil {
-		return wire.EntriesResponse{}, err
-	}
 	reported := s.reported()
 	var out []wire.Entry
 	for _, t := range issueTypes {
-		if t == "subpaths" && !hasSubpaths {
-			continue
-		}
 		e := wire.Entry{Key: t, On: reported[t], Options: s.narrows}
 		if e.On {
 			e.Severity = s.severity(t)
@@ -164,9 +148,6 @@ func (Knip) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	slices.SortFunc(out, func(a, b wire.Entry) int { return strings.Compare(a.Key, b.Key) })
 	return wire.EntriesResponse{Entries: out}, nil
 }
-
-// noSuppressionsSince holds the releases whose source was read and takes --no-suppressions.
-const noSuppressionsSince = ">=6.56.0 <7.0.0"
 
 // ownMember refuses a package.json, read or collected, that holds a knip member: knip merges it under the config the
 // run names, so what it turns off or ignores would not be in the entries.
@@ -186,17 +167,6 @@ func ownMember(have []wire.Result) error {
 		}
 	}
 	return nil
-}
-
-// subpathsSince holds the releases with the subpaths issue type.
-const subpathsSince = ">=6.45.0 <7.0.0"
-
-func since(version, versions string) (bool, error) {
-	r, err := declarative.ParseRange(versions)
-	if err != nil {
-		return false, err
-	}
-	return declarative.InRange(r, version)
 }
 
 // item is one issue of the report: the name knip gives it and where it is.
