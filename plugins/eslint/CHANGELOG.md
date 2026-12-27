@@ -11,6 +11,9 @@ Since 4.0.1. A major version: the manifest is of plugin contract 4. It is the on
 - The built file is `eslint.config.mjs`, no longer `eslint.config.js`.
 - The line a project imports changes: `import preset from "./.gragas/presets/eslint/eslint.config.mjs";`.
 - `compare` is in the manifest. ESLint's config takes in the built one, so there is no `build.own`.
+- A folder that the config ignores as a whole is no longer named under `scope.notFor` in each rule's options, which
+  made every rule not judged. Each rule that is on has an exception for it, so `gragas check` fails where the folder
+  holds a tracked file that ESLint would lint and only counts it where it holds none. The manifest needs the `entry-except` feature.
 
 **Added**
 

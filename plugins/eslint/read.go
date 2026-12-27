@@ -138,7 +138,17 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if scoped, err = withNotJudged(config, scoped, differ); err != nil {
 		return scoped, err
 	}
-	return withNotLookedAt(config, scoped, read.left...)
+	out, err = withNotLookedAt(config, scoped, read.left...)
+	if err != nil {
+		return out, err
+	}
+	// the contract has every entry say its exceptions, the ones added above too
+	for n := range out.Entries {
+		if out.Entries[n].Except == nil {
+			out.Entries[n].Except = []wire.Except{}
+		}
+	}
+	return out, nil
 }
 
 // printed is the entries of the last print in have.

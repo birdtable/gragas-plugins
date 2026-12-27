@@ -398,9 +398,49 @@ func otherKind(kind int, key string) (bool, error) {
 	return probes[kind] == "probe.js" && (typed || typeScriptAlone(key)), err
 }
 
+// mostExcepts is the most exceptions the contract lets an entry hold.
+const mostExcepts = 1024
+
+// excepted is the exceptions of a rule that is on for the folders the config ignores as a whole, or one partial one where
+// they are more than an entry holds. A folder is matched at any depth, since what a pattern is counted from is not read.
+// Its files are those of the endings the built file lints, so that a folder with no such file in it is no finding.
+func excepted(dirs []string) []wire.Except {
+	if len(dirs) > mostExcepts {
+		return []wire.Except{{Partial: true, At: "ignores"}}
+	}
+	// gragas's globs take no braces, so each ending of flatFiles has a glob of its own
+	endings := strings.Split(strings.TrimSuffix(strings.TrimPrefix(flatFiles, "**/*.{"), "}"), ",")
+	var out []wire.Except
+	for _, dir := range dirs {
+		files := make([]string, 0, len(endings))
+		for _, ending := range endings {
+			files = append(files, "**/"+dir+"**/*."+ending)
+		}
+		out = append(out, wire.Except{Files: files, On: new(bool)})
+	}
+	return out
+}
+
+// ignoredWhole says whether the folder at index n of read's has no config printed for either probe, where the root has one
+// for each.
+func (e Eslint) ignoredWhole(req wire.EntriesRequest, runs []int, read reading, n int) (bool, error) {
+	for kind := range probes {
+		_, rootSaid, err := e.onIn(req, runs[kind])
+		if err != nil {
+			return false, err
+		}
+		_, said, err := e.onIn(req, runs[len(read.root)+len(probes)*n+kind])
+		if err != nil || !rootSaid || said {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
 // withScope adds to each rule that is on the folders where one of the probes has it not on, or weaker than the root's
 // print of that probe's kind has it. A rule on in such folders alone gets an entry that names them, as the weakest of
-// them has it, and names under notFor too each of them where a probe has it not on. A folder whose print has a rule at
+// them has it, and names under notFor too each of them where a probe has it not on. A folder the config ignores as a
+// whole is named by no rule's options: each rule that is on gets an exception for it. A folder whose print has a rule at
 // the root's strength and set otherwise is added to differ. runs are the indexes in have of the prints, the root's and then each folder's of read.
 func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, resp wire.EntriesResponse, differ map[string][]string) (wire.EntriesResponse, error) {
 	dirs := read.dirs
@@ -413,6 +453,17 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, res
 	atRoot := map[string]bool{}
 	for _, entry := range resp.Entries {
 		atRoot[entry.Key] = entry.On
+	}
+	// ignored are the folders the config ignores as a whole, a made one left out: that one is not told at all.
+	var ignored []string
+	for n, dir := range dirs {
+		whole, err := e.ignoredWhole(req, runs, read, n)
+		if err != nil {
+			return resp, err
+		}
+		if whole && !slices.ContainsFunc(strings.Split(dir, "/"), func(s string) bool { return slices.Contains(madeFolders, s) }) {
+			ignored = append(ignored, dir)
+		}
 	}
 	for kind := range probes {
 		root, said, err := e.onIn(req, runs[kind])
@@ -442,7 +493,7 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, res
 				}
 			}
 			made := slices.ContainsFunc(strings.Split(dir, "/"), func(s string) bool { return slices.Contains(madeFolders, s) })
-			if !rootSaid || !said && made {
+			if !rootSaid || !said && made || slices.Contains(ignored, dir) {
 				continue
 			}
 			for key, at := range root {
@@ -499,6 +550,9 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, res
 		member, named := notFor, lost[entry.Key]
 		if len(only[entry.Key]) > 0 {
 			member, named = onlyFor, only[entry.Key]
+		}
+		if entry.On {
+			resp.Entries[n].Except = excepted(ignored)
 		}
 		if !entry.On || len(named) == 0 {
 			continue

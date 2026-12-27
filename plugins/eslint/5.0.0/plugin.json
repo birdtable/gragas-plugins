@@ -1,7 +1,8 @@
 {
   "contract": 4,
   "needs": [
-    "off-entries"
+    "off-entries",
+    "entry-except"
   ],
   "kind": "tool",
   "name": "eslint",
@@ -153,5 +154,5 @@
   "waive": {
     "comment": "// eslint-disable-next-line {entry} -- gragas waiver {waiver}"
   },
-  "wasm": "sha256:2c6f4e862da7e93aeaa682fe674514b95ce8deb77567547f99106c7a430d71c8"
+  "wasm": "sha256:82fd09a424d2045d8b7e557ddf35129592327777cb59f08e55943b41d7f631a2"
 }
