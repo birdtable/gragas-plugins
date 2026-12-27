@@ -1,0 +1,12 @@
+{
+  "ok": {
+    "lines": [],
+    "missing": [],
+    "unread": [
+      {
+        "file": "project.yml",
+        "why": "line 1: field other not found in type main.file"
+      }
+    ]
+  }
+}

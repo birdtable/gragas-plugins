@@ -14,18 +14,41 @@
   "provides": [
     "plan",
     "entries",
-    "findings"
+    "findings",
+    "build",
+    "compare"
   ],
-  "delivery": "none",
+  "delivery": "place",
   "extends": false,
   "warning": true,
   "wiring": {
-    "run_line": "actionlint",
+    "run_line": "actionlint -config-file .gragas/presets/actionlint/actionlint.yaml",
     "install": [
       "go",
       "install",
       "github.com/rhysd/actionlint/cmd/actionlint@v1.7.12"
     ]
+  },
+  "setting": {
+    "file": "actionlint.yaml",
+    "argv": [
+      "-config-file",
+      "{file}"
+    ]
+  },
+  "config": {
+    "files": [
+      ".github/actionlint.yaml",
+      ".github/actionlint.yml"
+    ]
+  },
+  "build": {
+    "names": [
+      "actionlint.yaml"
+    ],
+    "inputs": [],
+    "mark": false,
+    "own": "project.yml"
   },
   "programs": [
     {
