@@ -25,6 +25,8 @@ read_check() {
   local ended=0
   gg "$folder" check --json >"$work/$1.json" 2>"$work/$1.err" || ended=$?
   echo "check --json for $1 ended $ended"
+  echo "---------------- $1: check's word, own settings, exempt and given"
+  jq -c '{word, own, exempt, given}' "$work/$1.json" || true
   jq -e '(.not_checked | type) == "array" and (.findings | type) == "array"' "$work/$1.json" >/dev/null ||
     { cat "$work/$1.err"; fail "the check $1 gave no JSON to judge"; return 1; }
 }
@@ -69,6 +71,13 @@ named_by_check() {
     echo "---------------- $case: every finding of it that names one of $names"
     jq -c --argjson names "$names" '.findings[] | select("\(.rule // "") \(.entity) \(.msg)" as $said |
       $names | any(. as $n | $said | contains($n)))' "$work/$case.json" || true
+    local doc
+    for doc in base "$case"; do
+      echo "---------------- $case: every string of the $doc document that holds one of $names, with its path"
+      jq -r --argjson names "$names" 'paths(strings) as $p | getpath($p) as $said |
+        select($names | any(. as $n | $said | contains($n))) | "\($p | map(tostring) | join(".")): \($said)"' \
+        "$work/$doc.json" || true
+    done
     jq -se --arg t "$tool" --argjson names "$names" --arg also "$also" 'any(.[]; (.msg | contains("is not judged") | not) and
       ((.entity | startswith($t + " ")) or (.msg | contains(" " + $t + " "))) and
       ("\(.rule // "") \(.entity) \(.msg)" as $said | ($said | contains($also)) and ($names | any(. as $n | $said | contains($n)))))' <<<"$new" >/dev/null ||
