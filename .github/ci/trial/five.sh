@@ -108,6 +108,15 @@ if read_check base; then
   done
 fi
 
+# Printed once, not judged: what ESLint itself holds, in the untouched project, for the five keys of the rows check
+# leaves not judged, on a source file and on a test file.
+for file in src/answer.ts src/answer.test.ts; do
+  echo "---------------- eslint --print-config $file, the five keys"
+  in_env "$folder" "$home" node_modules/.bin/eslint --print-config "$file" |
+    jq -c '.rules as $rules | ["vitest/no-conditional-expect", "vitest/expect-expect", "vitest/no-focused-tests",
+      "no-empty", "preserve-caught-error"][] | {key: ., held: $rules[.]}' || echo "not read"
+done
+
 # named <case> <tool> <key> [row]: with "row" the finding expected is instead exactly the not-judged row on
 # gates.exemptions.1 in eslint.config.mjs that fails the check, printed. After a loosening, check has a finding it did not have, of that tool, that is a judgment
 # and holds the loosened key or the id of a rule the book binds to it. Every new finding is printed. The project is
