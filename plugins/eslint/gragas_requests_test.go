@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -55,8 +56,9 @@ func TestGragasOwnRequests(t *testing.T) {
 	t.Run("entries", func(t *testing.T) {
 		var r wire.EntriesRequest
 		recorded(t, "02-entries.json", "entries", &r)
-		// No print of the config is recorded (have is empty): asked here is only that it is not refused.
-		if _, err := p.Entries(r); err != nil {
+		// The entries come from ESLint's prints of the config, and a recorded request holds none (have is empty): the
+		// answer is that it is unreadable there, not that the config is refused.
+		if _, err := p.Entries(r); err == nil || !strings.Contains(err.Error(), "so it is not read") {
 			t.Fatal(err)
 		}
 	})
