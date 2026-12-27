@@ -7,6 +7,9 @@ import (
 	"testing"
 )
 
+// anyConfig is a config that names no folder and no rule, for a test whose prints are what it reads.
+const anyConfig = `[{"data":{"text":"export default [];\n"},"path":"eslint.config.mjs"}]`
+
 // readEntries is the entries of a case's request, each key to "off" or its severity.
 func readEntries(t *testing.T, name string) map[string]string {
 	t.Helper()
@@ -67,7 +70,7 @@ func TestARuleLowerForOneFileIsNotHidden(t *testing.T) {
 	}
 	js := printed(`"a":[2],"b":[0],"only-js":[2],"` + typed + `":[0],"` + alone + `":[0]`)
 	ts := printed(`"a":[1],"b":[2],"only-ts":[2],"` + typed + `":[2],"` + alone + `":[2]`)
-	out := answer(t, []byte(`{"body":{"config":[],"have":[`+js+`,`+ts+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`))
+	out := answer(t, []byte(`{"body":{"config":`+anyConfig+`,"have":[`+js+`,`+ts+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`))
 	var resp struct {
 		Ok struct {
 			Entries []struct {
@@ -117,14 +120,21 @@ func TestTheReadReportsESLintReactsSettings(t *testing.T) {
 	}
 	const rules = `"rules":{"@eslint-react/no-missing-key":[2],"@eslint-react/no-array-index-key":[0],"no-var":[2]}`
 	read := func(js, ts string) string {
-		return string(answer(t, []byte(`{"body":{"config":[],"have":[`+printed(js)+`,`+printed(ts)+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`)))
+		return string(answer(t, []byte(`{"body":{"config":`+anyConfig+`,"have":[`+printed(js)+`,`+printed(ts)+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`)))
 	}
 	plain := `{` + rules + `}`
 	set := `{"settings":{"react-x":{"importSource":"@pika/react"}},` + rules + `}`
 	const carried = `"options":{"settings.react-x":{"importSource":"@pika/react"}}`
-	for name, out := range map[string]string{"both": read(set, set), "TypeScript alone": read(plain, set), "JavaScript alone": read(set, plain)} {
-		if strings.Count(out, carried) != 1 || !strings.Contains(out, `"@eslint-react/no-missing-key","on":true,"severity":"error",`+carried) {
-			t.Errorf("%s: the setting is not on the one @eslint-react rule that is on: %s", name, out)
+	// a setting one kind of file alone has is also a difference between the two, which the read names beside it where
+	// the config is not bare
+	const oneKind = `"options":{"scope.notJudgedFor":["**/*.ts"],"settings.react-x":{"importSource":"@pika/react"}}`
+	for name, c := range map[string]struct{ out, want string }{
+		"both":             {read(set, set), carried},
+		"TypeScript alone": {read(plain, set), oneKind},
+		"JavaScript alone": {read(set, plain), oneKind},
+	} {
+		if strings.Count(c.out, `"settings.react-x"`) != 1 || !strings.Contains(c.out, `"@eslint-react/no-missing-key","on":true,"severity":"error",`+c.want) {
+			t.Errorf("%s: the setting is not on the one @eslint-react rule that is on: %s", name, c.out)
 		}
 	}
 	if out := read(plain, plain); strings.Contains(out, "react-x") {
@@ -143,7 +153,7 @@ func TestTheReadTellsAReactVersion(t *testing.T) {
 			t.Fatal(err)
 		}
 		run := `{"cut":false,"exit":0,"files":[],"kind":"run","round":0,"stderr":{"text":""},"stdout":{"text":` + string(b) + `},"step":0}`
-		return string(answer(t, []byte(`{"body":{"config":[],"have":[`+run+`,`+run+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`)))
+		return string(answer(t, []byte(`{"body":{"config":`+anyConfig+`,"have":[`+run+`,`+run+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`)))
 	}
 	for _, tc := range []struct {
 		set     string

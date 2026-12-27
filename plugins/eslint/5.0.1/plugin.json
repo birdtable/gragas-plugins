@@ -6,7 +6,7 @@
   ],
   "kind": "tool",
   "name": "eslint",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "tool": "eslint",
   "tool_versions": ">=10.13.0 <11.0.0",
   "targets": [
@@ -154,5 +154,5 @@
   "waive": {
     "comment": "// eslint-disable-next-line {entry} -- gragas waiver {waiver}"
   },
-  "wasm": "sha256:82fd09a424d2045d8b7e557ddf35129592327777cb59f08e55943b41d7f631a2"
+  "wasm": "sha256:a849c897c814c0c3d68f2543634cb6d6c12d86210f1b0c14669f014f5a4aa0bd"
 }
