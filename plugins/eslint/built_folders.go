@@ -22,13 +22,13 @@ const configsPrefix = `(?:(?:[^"\\\n/!*?\[\]{}()+@|#]|\\\\(?:[!*?\[\]{}()+@|]|\\
 var ownObjects = regexp.MustCompile(regexp.QuoteMeta(ignorePlaced) + `|  \{\n    "files": \[\n(?:      "` + configsPrefix +
 	regexp.QuoteMeta(configFiles) + `",?\n)+    \],\n    "rules": \{\n      "` + regexp.QuoteMeta(defaultExportRule) + `": "off"\n    \}\n  \}`)
 
-// builtText is the built file as a read step of have gave it, or nil, with an empty object for each that ownObjects takes,
-// so what stands on either side does not join. Those objects name no file of the project's source, so no probe is placed
+// builtText is the built file as a read step of have gave it, or nil, with an empty object on two lines for each that ownObjects
+// takes, so what stands on either side does not join, and a "//" before it ends with its first line. Those objects name no file of the project's source, so no probe is placed
 // for them and no pattern of theirs is named as not followed.
 func builtText(have []wire.Result) []byte {
 	for _, r := range have {
 		if r.Kind == wire.KindRead && len(r.Files) > 0 {
-			return ownObjects.ReplaceAll(r.Files[0].Data.Data, []byte("{}"))
+			return ownObjects.ReplaceAll(r.Files[0].Data.Data, []byte("{\n}"))
 		}
 	}
 	return nil

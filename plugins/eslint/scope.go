@@ -43,8 +43,6 @@ var (
 	// storyPattern and mainPattern are what storybook's probes answer, where a config names storybook.
 	storyPattern = regexp.MustCompile(`^(?:[A-Za-z0-9_.@ -]+/)*(?:\*\*/)?\*\.stor(?:y|ies)\.(?:js|ts|\{[a-z,]+\}|@\([a-z|]+\))$`)
 	mainPattern  = regexp.MustCompile(`^\.storybook/main\.(?:js|@\([a-z|]+\))$`)
-	// noise is what a list of written patterns holds beside its brackets and commas.
-	noise = regexp.MustCompile(`//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|` + "`[^`\\\\$]*`")
 	// shorthand is files or ignores given by a variable of that name, and basePath is the key, written or given so.
 	shorthand = regexp.MustCompile(`[{,]\s*(files|ignores)\s*[,}]`)
 	basePath  = regexp.MustCompile(`\bbasePath["']?\s*[:,}]`)
@@ -81,8 +79,8 @@ func listed(text string) string {
 // written is a config's text with its comments blanked, byte for byte, so that no key and no bracket is read out of one
 // or hidden by one.
 func written(f wire.Config) string {
-	return noise.ReplaceAllStringFunc(f.Data.Text(), func(s string) string {
-		if s[0] == '/' {
+	return overLexemes(f.Data.Text(), func(s string) string {
+		if comment(s) {
 			return strings.Repeat(" ", len(s))
 		}
 		return s
@@ -193,6 +191,7 @@ func unseen(config []wire.Config) []string {
 		if basePath.MatchString(text) {
 			out = append(out, "basePath")
 		}
+		out = append(out, unfollowedKeys(text)...)
 		for _, at := range scopeAt.FindAllStringIndex(text, -1) {
 			name := "ignores"
 			if strings.HasPrefix(text[at[0]:], "files") {
@@ -203,7 +202,7 @@ func unseen(config []wire.Config) []string {
 			// A list or a text is taken whole only where nothing but a comma or a closing bracket follows it.
 			after := strings.TrimLeft(value[len(list):], " \t\r\n")
 			whole := after == "" || strings.ContainsRune(",})]", rune(after[0]))
-			if list != "" && whole && strings.Trim(noise.ReplaceAllString(list, ""), "[], \t\r\n") == "" {
+			if list != "" && whole && strings.Trim(overLexemes(list, unbuilt), "[], \t\r\n") == "" {
 				continue
 			}
 			if list != "" && !whole {
@@ -222,6 +221,62 @@ func unseen(config []wire.Config) []string {
 		}
 	}
 	return out
+}
+
+// unfollowedKeys names each key that is computed or written with an escape, so that the read cannot tell which key it
+// is, of an object that also holds rules, plugins or languageOptions. Text is a config's text with its comments blanked.
+func unfollowedKeys(text string) []string {
+	code := masked(text)
+	var out []string
+	for from := range len(code) {
+		end := -1
+		if code[from] == '{' {
+			end = closing(code, from)
+		}
+		if end < 0 {
+			continue
+		}
+		var unfollowed []string
+		holds, depth, start := false, 0, from+1
+		for i := from + 1; i <= end; i++ {
+			c := code[i]
+			switch {
+			case i < end && strings.IndexByte("{[(", c) >= 0:
+				depth++
+			case i < end && strings.IndexByte("}])", c) >= 0:
+				depth--
+			case depth == 0 && (i == end || c == ',' || c == ':'):
+				// start is -1 from a key's colon to the next comma: what stands there is a value.
+				if start >= 0 {
+					key := strings.TrimSpace(text[start:i])
+					switch strings.Trim(key, "[]\"'`") {
+					case "rules", "plugins", "languageOptions":
+						holds = true
+					}
+					if c == ':' && (strings.HasPrefix(key, "[") || strings.Contains(key, `\`)) {
+						unfollowed = append(unfollowed, "key: "+key)
+					}
+				}
+				start = -1
+				if c == ',' {
+					start = i + 1
+				}
+			}
+		}
+		if holds {
+			out = append(out, unfollowed...)
+		}
+	}
+	return out
+}
+
+// unbuilt takes a comment and a text that is written out out of a list, and leaves what is built: a template text with
+// a "$" or an escape, and a regular expression.
+func unbuilt(s string) string {
+	if comment(s) || s[0] == '"' || s[0] == '\'' || s[0] == '`' && !strings.ContainsAny(s, "$\\") {
+		return ""
+	}
+	return s
 }
 
 // withNotLookedAt adds the entry that names the patterns the read does not follow, where the config has one.
@@ -309,8 +364,9 @@ func otherKind(kind int, key string) (bool, error) {
 
 // withScope adds to each rule that is on the folders where one of the probes has it not on, or weaker than the root's
 // print of that probe's kind has it. A rule on in such folders alone gets an entry that names them, as the weakest of
-// them has it, and names under notFor too each of them where a probe has it not on. runs are the indexes in have of the prints, the root's and then each folder's of read.
-func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, resp wire.EntriesResponse) (wire.EntriesResponse, error) {
+// them has it, and names under notFor too each of them where a probe has it not on. A folder whose print has a rule at
+// the root's strength and set otherwise is added to differ. runs are the indexes in have of the prints, the root's and then each folder's of read.
+func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, resp wire.EntriesResponse, differ map[string][]string) (wire.EntriesResponse, error) {
 	dirs := read.dirs
 	if len(dirs) == 0 {
 		return resp, nil
@@ -363,6 +419,8 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, res
 				}
 				if held, ok := on[key]; (!ok || strength(held) < strength(at)) && !slices.Contains(lost[key], dir) {
 					lost[key] = append(lost[key], dir)
+				} else if ok && unlike(at, held) && !slices.Contains(differ[key], dir) {
+					differ[key] = append(differ[key], dir)
 				}
 			}
 		}
@@ -412,13 +470,9 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, res
 		slices.Sort(named)
 		unlike := part[entry.Key]
 		slices.Sort(unlike)
-		options := map[string]json.RawMessage{}
-		if o := strings.TrimSpace(string(entry.Options)); strings.HasPrefix(o, "{") {
-			if err := json.Unmarshal(entry.Options, &options); err != nil {
-				return resp, plugin.Unreadablef("/have", "the options of %s are not an object: %v", entry.Key, err)
-			}
-		} else if o != "" && o != "null" {
-			options[keptOptions] = json.RawMessage(entry.Options)
+		options, err := membersOf(entry)
+		if err != nil {
+			return resp, err
 		}
 		said, err := marshal(named)
 		if err != nil {

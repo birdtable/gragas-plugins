@@ -63,8 +63,8 @@ Two things of the built file are no decision of a project's, and are in it for e
   reads a config by its default export alone, so the file cannot be written another way. The rule stays on everywhere
   else, and every other rule stays on in the config file.
 
-The read of a project's config skips these two objects as the build writes them, so neither is compared as something
-the project loosened. A project that switches the rule off itself is still told.
+The read of a project's config skips these two objects as the build writes them, so neither is read as something the
+project loosened. An object of the project's own that switches the rule off is read as any other is.
 
 Where `build` cannot do what a decision asks, its answer says so under `not_done`, with the rule, the folder and why:
 for one, a key that another rule of the same entry still needs as an error. It also answers under `requires` the
@@ -72,7 +72,8 @@ packages the built file imports, with the rules that need each.
 
 `compare` reads what ESLint printed of the project's own config against the same entries, and says for each rule
 whether it is covered, stricter, weaker or extra. A print holds no line numbers, so an answer names the file with line 0.
-With no print the file is unread.
+With no print the file is unread. `gragas check` does not ask `compare` of this plugin: what it says of a project's
+config comes from the read of its rules.
 
 Once the config imports the built file, the read of the project's own config for its rules reads that file first. Two
 things are asked of it:
@@ -205,16 +206,33 @@ folder of made files that the config ignores as a whole is left out: `node_modul
 A read takes 23 folders at most (21 with storybook) and refuses a config that names more, so a built file read on its
 own that names more than 23, as one of a repository with that many packages does, is refused by name. A rule that a folder holds at a weaker severity
 than the root has the folder under `scope.notFor` too, and options that are a text or a list are kept there under
-`scope.options`. A folder read compares whether a rule is on and its severity, not its options.
+`scope.options`. A rule that a folder, or a TypeScript file, has at the root's severity with other options has the folder, or
+`**/*.ts`, under `scope.notJudgedFor`, unless the project's config takes the built file and adds nothing to it.
 
 Each folder that is named plainly is read, and the rest is listed in the read under the entry `scope.notLookedAt`: a
 pattern with a wildcard or another sign among its folders, one that names files other than by `js` or `ts`,
-`files` or `ignores` that are built or imported, and `basePath`. `gragas check` reports no finding for that entry;
-the project's tools listing shows it. What an imported
+`files` or `ignores` that are built or imported, and `basePath`. `gragas check` reports no finding for that entry
+itself; the project's tools listing shows it. A rule that is on, and that an object with any of these, or with a
+computed or escaped key, sets to anything but `error` or 2 under the rule's own name, written in that object in the
+project's text, has what was not followed under `scope.notJudgedFor` in its options: they then differ from the preset's,
+so `gragas check` calls the rule not judged and names it. What an imported
 or spread config object holds for its own folders and files is not seen and not named,
 and where a later object sets a rule again for only some of an earlier object's files, the read can show the rule as
-those files have it and say nothing of the rest. The read goes by the config's text: `files` or
-`ignores` that do not stand there as a written key are not seen and not named either.
+those files have it and say nothing of the rest. The read goes by the config's text: it follows keys
+and patterns written out in full, and lists under `scope.notLookedAt` an object it cannot follow, one that holds `rules`,
+`plugins` or `languageOptions` beside a key that is computed or written with an escape. `files` or `ignores` that reach an
+object in another way, as by a spread, are not seen and not named either.
+
+Some loosenings are not seen at all. Where the read can't follow an object's files and the object does not set a
+rule under its own name, written out as a key in the project's text, no folder's print shows it and `gragas check` says nothing of it. So it is where the
+rules come under a name from elsewhere, by a spread inside `rules`, or under a computed key inside `rules`:
+
+```js
+{ files: ["**/*.test.ts"], rules: testRules }
+{ files: ["**/*.test.ts"], extends: [testConfig] }
+{ files: ["**/*.test.ts"], rules: { ...relaxed } }
+{ files: ["**/*.test.ts"], rules: { ["no-eval"]: "off" } }
+```
 
 ## Disable comments
 

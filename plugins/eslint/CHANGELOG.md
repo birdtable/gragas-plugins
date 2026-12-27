@@ -45,8 +45,21 @@ Update from 3.2.1. A major version.
   under `scope.notFor` in its options. A read takes 23 such folders at most,
   21 with storybook.
 - What the read finds in the config's own text and does not look at is named under the entry `scope.notLookedAt`: a pattern it does not follow,
-  `files` or `ignores` that are built or imported, and `basePath`.
+  `files` or `ignores` that are built or imported, `basePath`, and a computed or escaped key of an object that holds
+  `rules`, `plugins` or `languageOptions`.
+- A rule that is on, and that such an object sets to anything but `error` or 2 under the rule's own name, written in
+  that object in the project's text, names what was not followed under `scope.notJudgedFor` in its options, so
+  `gragas check` calls it not judged.
+- The same member names a folder, or `**/*.ts`, where ESLint prints a rule at the root's severity with other options,
+  unless the project's config takes the built file and adds nothing to it.
 - A config that sets `linterOptions.noInlineConfig` has the entry `linterOptions.noInlineConfig` in its read.
+
+**Not seen**
+
+- An object for files the read can't follow, whose rules come under a name from elsewhere, by a spread inside `rules`
+  or under a computed key inside `rules`: `{ files: ["**/*.test.ts"], rules: testRules }`,
+  `{ files: ["**/*.test.ts"], extends: [testConfig] }`, `{ files: ["**/*.test.ts"], rules: { ...relaxed } }` or
+  `{ files: ["**/*.test.ts"], rules: { ["no-eval"]: "off" } }`. `gragas check` says nothing of what they switch off.
 
 ## 3.2.1
 

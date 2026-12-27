@@ -51,6 +51,17 @@ func TestTheBuiltFileLeavesPlacedAndConfigFilesAlone(t *testing.T) {
 // readOver is the read of a project that takes the built text and adds own after it: its entries and the files probed.
 func readOver(t *testing.T, built, own string) (entries []wire.Entry, probed []string) {
 	t.Helper()
+	return readPrinting(t, built, own, func(probe string) string {
+		if own != "" && strings.HasPrefix(probe, "src/") {
+			return `{"rules":{"` + defaultExportRule + `":[0]}}`
+		}
+		return `{"rules":{"` + defaultExportRule + `":[2]}}`
+	})
+}
+
+// readPrinting is readOver with what ESLint prints for each file probed.
+func readPrinting(t *testing.T, built, own string, print func(probe string) string) (entries []wire.Entry, probed []string) {
+	t.Helper()
 	p, err := New()
 	if err != nil {
 		t.Fatal(err)
@@ -69,10 +80,7 @@ func readOver(t *testing.T, built, own string) (entries []wire.Entry, probed []s
 			}
 			probe, zero := s.Run.Place[0].Path, 0
 			probed = append(probed, probe)
-			printed := `{"rules":{"` + defaultExportRule + `":[2]}}`
-			if own != "" && strings.HasPrefix(probe, "src/") {
-				printed = `{"rules":{"` + defaultExportRule + `":[0]}}`
-			}
+			printed := print(probe)
 			// no config names a file of an ignored folder
 			if strings.HasPrefix(probe, ".gragas/") {
 				printed = "undefined"
@@ -146,6 +154,21 @@ func TestWhatStandsAroundAnObjectLeftOutDoesNotJoin(t *testing.T) {
 	if changed == built {
 		t.Fatalf("no end of the array in:\n%s", built)
 	}
+	if !slices.ContainsFunc(entries, func(e wire.Entry) bool { return strings.Contains(string(e.Options), "!x/"+configFiles) }) {
+		t.Errorf("switched off by a pattern behind the object: %+v", entries)
+	}
+}
+
+// TestACommentBeforeAnObjectLeftOutEndsWithItsLine: a "//" right before the object does not run on over what follows it.
+func TestACommentBeforeAnObjectLeftOutEndsWithItsLine(t *testing.T) {
+	modules := ofPackage(defaultExportRule, nil, nil, []string{"modules"})
+	built := builtOf(t, "", packageEntries{Folder: "", Entries: []packageEntry{modules}})
+	own := ownObjects.FindString(built[strings.Index(built, configFiles)-40:])
+	changed := strings.Replace(built, "\n];", ",\n//"+own+", { files: [\"!x/"+configFiles+"\"], rules: { "+quote(defaultExportRule)+": \"off\" } },\n];", 1)
+	if !strings.Contains(own, configFiles) || changed == built {
+		t.Fatalf("no object of the config files, or no end of the array, in:\n%s", built)
+	}
+	entries, _ := readOver(t, changed, `, { files: ["*.js"], rules: { "import-x/no-default-export": "error" } }`)
 	if !slices.ContainsFunc(entries, func(e wire.Entry) bool { return strings.Contains(string(e.Options), "!x/"+configFiles) }) {
 		t.Errorf("switched off by a pattern behind the object: %+v", entries)
 	}

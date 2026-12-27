@@ -18,7 +18,7 @@ var (
 	// rulesAt is rules as it is written out: the key and the brace that opens them.
 	rulesAt = regexp.MustCompile(`\brules["']?\s*:\s*\{`)
 	// atError is a rule's value that switches off and weakens nothing.
-	atError = regexp.MustCompile(`^(?:\[\s*)?(?:"error"|'error'|2)\s*(?:$|[,\]])`)
+	atError = regexp.MustCompile(`^(?:(?:"error"|'error'|2)|\[\s*(?:"error"|'error'|2)\s*(?:,\s*(?:\{\s*\}\s*)?)?\])(?:\s+(?:as|satisfies)\s.*)?$`)
 )
 
 // ofPreset says whether a pattern is one of those.
@@ -36,8 +36,8 @@ func ofPreset(pattern string, stories bool) bool {
 // masked is the text with its comments blanked and the inside of its texts filled, byte for byte, so that brackets and
 // commas are the code's own.
 func masked(text string) string {
-	return noise.ReplaceAllStringFunc(text, func(s string) string {
-		if s[0] == '/' {
+	return overLexemes(text, func(s string) string {
+		if comment(s) {
 			return strings.Repeat(" ", len(s))
 		}
 		return s[:1] + strings.Repeat("x", len(s)-2) + s[len(s)-1:]
@@ -124,8 +124,8 @@ func harmless(text string, at int, pattern string, among []string, flat, stories
 		default:
 			continue
 		}
-		member := strings.TrimSpace(noise.ReplaceAllStringFunc(object[start:i], func(s string) string {
-			if s[0] == '/' {
+		member := strings.TrimSpace(overLexemes(object[start:i], func(s string) string {
+			if comment(s) {
 				return ""
 			}
 			return s
