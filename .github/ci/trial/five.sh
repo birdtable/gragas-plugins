@@ -22,7 +22,9 @@ served_json=$(printf '%s\n' "${served[@]}" | jq -R . | jq -sc .)
 # read_check <name>: check --json into $work/<name>.json.
 read_check() {
   rm -f "$folder/.gragas/holds.json"
-  gg "$folder" check --json >"$work/$1.json" 2>"$work/$1.err" || true
+  local ended=0
+  gg "$folder" check --json >"$work/$1.json" 2>"$work/$1.err" || ended=$?
+  echo "check --json for $1 ended $ended"
   jq -e '(.not_checked | type) == "array" and (.findings | type) == "array"' "$work/$1.json" >/dev/null ||
     { cat "$work/$1.err"; fail "the check $1 gave no JSON to judge"; return 1; }
 }
@@ -59,6 +61,14 @@ named_by_check() {
     new=$(jq -c --slurpfile base "$work/base.json" '.findings - $base[0].findings | .[]' "$work/$case.json")
     echo "---------------- $case: findings the loosening brought"
     printf '%s\n' "$new"
+    # What that check says of itself, printed only: nothing here judges.
+    echo "---------------- $case: what that check did not check"
+    jq -c '.not_checked[]' "$work/$case.json" || true
+    echo "---------------- $case: what it holds"
+    jq -c '{held: .holds.held, open: [.holds.open[]?.rule]}' "$folder/.gragas/holds.json" || true
+    echo "---------------- $case: every finding of it that names one of $names"
+    jq -c --argjson names "$names" '.findings[] | select("\(.rule // "") \(.entity) \(.msg)" as $said |
+      $names | any(. as $n | $said | contains($n)))' "$work/$case.json" || true
     jq -se --arg t "$tool" --argjson names "$names" --arg also "$also" 'any(.[]; (.msg | contains("is not judged") | not) and
       ((.entity | startswith($t + " ")) or (.msg | contains(" " + $t + " "))) and
       ("\(.rule // "") \(.entity) \(.msg)" as $said | ($said | contains($also)) and ($names | any(. as $n | $said | contains($n)))))' <<<"$new" >/dev/null ||
@@ -124,6 +134,11 @@ if [ -s "$work/loose.yml" ]; then
   named_by_check ast-grep ast-grep "$rule"
 else
   fail "ast-grep: the built rules hold no $rule"
+  echo "---------------- the built file: its start, and every id it holds"
+  head -c 1500 "$folder/.gragas/presets/ast-grep/rules.yml" || true
+  echo
+  grep -oE '"?id"?: *"?[A-Za-z0-9_-]+' "$folder/.gragas/presets/ast-grep/rules.yml" | tr '\n' ' ' || true
+  echo
 fi
 
 # markdownlint-cli2: MD040 is off in the project's own config.
