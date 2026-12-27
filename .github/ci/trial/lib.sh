@@ -225,10 +225,22 @@ tools() {
   rm "$work/npm/bin/ast-grep"
 }
 
+# mac_go: the pinned Go where the Mac runner has none on PATH, held to the sum go.dev lists for it.
+mac_go() {
+  [ "$(uname -s)" = Darwin ] || return 0
+  local file=$go_pin.darwin-arm64.tar.gz sum
+  curl -fsSL --retry 3 -o "$work/go.json" 'https://go.dev/dl/?mode=json&include=all'
+  sum=$(jq -er --arg f "$file" '[.[].files[] | select(.filename == $f) | .sha256][0]' "$work/go.json")
+  curl -fsSL --retry 3 -o "$work/$file" "https://dl.google.com/go/$file"
+  echo "$sum  $work/$file" | shasum -a 256 -c -
+  tar -xzf "$work/$file" -C "$work"
+  export PATH="$work/go/bin:$PATH"
+}
+
 # mac_tools: the same programs on an Apple silicon runner, where the rulebook's scripts have no download: Node from
 # its release, held to that release's own list of sums, and golangci-lint by the plugin's own install line.
 mac_tools() {
-  local node name lint goroot binary
+  local node name lint binary
   node=$(sed -n -E 's/^node: ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' "$work/book/tools.yaml")
   name=node-v${node:?no version of node in tools.yaml}-darwin-arm64
   curl -fsSL --retry 3 -o "$work/$name.tar.gz" "https://nodejs.org/dist/v$node/$name.tar.gz"
@@ -236,8 +248,7 @@ mac_tools() {
   (cd "$work" && grep -F "  $name.tar.gz" node.sums | shasum -a 256 -c -)
   tar -xzf "$work/$name.tar.gz" -C "$work"
   install -m 755 "$work/$name/bin/node" "$work/bin/node"
-  goroot=$(env GOTOOLCHAIN="$go_pin" go env GOROOT)
-  export PATH="$work/bin:$work/$name/bin:$goroot/bin:$PATH"
+  export PATH="$work/bin:$work/$name/bin:$PATH"
   lint=$(jq -er '.wiring.install[] | select(test("golangci-lint@v"))' "$work/bundles/golangci-lint"/*/plugin.json)
   lint_version=${lint##*@v}
   env GOBIN="$work/bin" GOTOOLCHAIN="$go_pin" CGO_ENABLED=0 go install "$lint"

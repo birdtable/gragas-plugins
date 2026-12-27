@@ -21,6 +21,7 @@ left_out=""
 with_go=1
 served='["golangci-lint","eslint","tsc","ast-grep","markdownlint-cli2"]'
 
+mac_go
 take_plugins
 gragas_and_book
 same_modules

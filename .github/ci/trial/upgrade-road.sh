@@ -188,7 +188,7 @@ follow() {
     echo "---------------- $line"
     in_env "$folder" "$work/home-$(basename "$folder")" env GOTOOLCHAIN="$go_pin" GOBIN="$work/gobin" "${argv[@]}" ||
       fail "the printed install line failed: $line"
-  done < <(sed -n 's/^  install [a-z0-9-]\+ \+//p' "$work/preset.out" | awk '!seen[$0]++')
+  done < <(sed -n -E 's/^  install [a-z0-9-]+ +((npm|go) )/\1/p' "$work/preset.out" | awk '!seen[$0]++')
 
   import=$(asked eslint 'a line among the imports at the top of ')
   spread=$(asked eslint 'an entry of the list [^ ]* exports')
@@ -249,7 +249,7 @@ plan_then_apply() {
   unchanged "$folder"
   if [ "$ended" != 0 ]; then
     grep -qF 'plugin approve' "$work/said.out" || { fail "init's plan ended $ended and names no line to approval"; return; }
-    run_printed "$folder" "$ran" 'plugin approve'
+    run_printed "$folder" "$ran" 'plugin approve --from'
     said "$folder" "$@"
     [ "$ended" = 0 ] || { fail "init's plan, after the approval it names, ended $ended"; return; }
     unchanged "$folder"
@@ -267,7 +267,7 @@ plan_then_apply() {
 failing() {
   gg "$1" check --json >"$work/$2.json" 2>"$work/$2.err" || true
   jq -r '"word \(.word)", (.findings[] | select(.fails) | "\(.kind) \(.rule // "") \(.entity)")' "$work/$2.json" |
-    sort -u >"$work/$2.failing" || { cat "$work/$2.err"; fail "check of $2 gave no JSON to judge"; }
+    sort -u >"$work/$2.failing" || { cat "$work/$2.json" "$work/$2.err"; fail "check of $2 gave no JSON to judge"; }
 }
 
 # n_point <release>: the files the old project began with, set up anew on 4.0.0.
@@ -294,10 +294,11 @@ b_point() {
   copy_of "old-$release" "$name"
   local folder=$work/$name ran=$work/ran-$release
   : >"$ran"
-  # Step 2: the lock is deleted, the pin is kept, and content_hash and key are taken out of it.
+  # Step 2: the lock is deleted, the pin is kept, and content_hash and key are taken out of it. It stays one line, the
+  # only form gragas reads.
   local -a move=(init --version 4.0.0 --parts "$parts" --kinds cli)
   rm "$folder/.gragas/lock.json"
-  jq 'del(.content_hash, .key)' "$folder/.gragas/pin.json" >"$work/pin.new"
+  jq -c 'del(.content_hash, .key)' "$folder/.gragas/pin.json" >"$work/pin.new"
   cp "$work/pin.new" "$folder/.gragas/pin.json"
   cat "$folder/.gragas/pin.json"
   committed "$folder" "the lock deleted, and two members taken out of the pin"

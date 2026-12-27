@@ -415,7 +415,8 @@ planted() {
   fi
   local more
   read -r -a more <<<"${words[$name]}"
-  argv+=("${more[@]+"${more[@]}"}")
+  # The printed run line may hold those words already.
+  [[ " ${argv[*]} " == *" ${more[*]-} "* ]] || argv+=("${more[@]+"${more[@]}"}")
   out=$(own_run "${argv[@]}") || true
   ! grep -q -E "$finding" <<<"$out" || { fail "$name: $finding is found before it is planted"; return 0; }
   printf '%b' "$content" >"$folder/$file"
