@@ -34,7 +34,9 @@ unloaded() {
       grep -q -F "$tool" <<<"$new$rows" || fail "$tool: check says nothing of its loading line taken out"
     else
       [ "$ended" != 0 ] || fail "$tool: check ends 0 with its loading line taken out"
-      jq -se --arg t "$tool" 'any(.[]; .kind == "wiring-missing" and .fails and ((.entity + " " + .msg) | contains($t)))' \
+      # ESLint's preset out of the file shows as every entry it held missing there: a failing row names the file.
+      jq -se --arg t "$tool" --arg f "$file" 'any(.[]; .fails and (if $t == "eslint" then .entity == $f
+        else .kind == "wiring-missing" and ((.entity + " " + .msg) | contains($t)) end))' \
         <<<"$new" >/dev/null || fail "$tool: no failing finding says that its loading line is out"
     fi
   fi

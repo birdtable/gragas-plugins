@@ -5,8 +5,9 @@
 # taken from the output, the run is red and names it.
 #
 # The third argument is the project:
-#   with, without  Go, TypeScript and Markdown, with the rulebook's npm package installed from the release made here,
-#                  or not; goes through untouched.sh, then one planted break for each tool is found by its own run
+#   with, without  Go, TypeScript and Markdown; "with" had the rulebook's npm package installed, from the release made
+#                  here, and takes it out before init, as the rulebook's page on ESLint says; both go through
+#                  untouched.sh, then one planted break for each tool is found by its own run
 #   five           a package below and an ast-grep config of its own; ends in five.sh
 #   react          a React app, with a tsconfig that turns JSX on; ends in untouched.sh
 #   beside         a Go module beside a TypeScript package; ends in untouched.sh, and nothing of a TypeScript tool is
@@ -117,6 +118,12 @@ if [ "$package" = with ]; then
     "$folder/node_modules/gragas-rules/package.json" >/dev/null ||
     { echo "::error::what the release installs is not the package gragas-rules $version_made"; exit 1; }
   echo "installed: gragas-rules $version_made, from the tag of the release made here"
+  committed "$folder" "gragas-rules installed"
+  in_env "$folder" "$home" npm uninstall --no-audit --no-fund gragas-rules
+  jq -e '[.dependencies, .devDependencies] | all(. == null or (has("gragas-rules") | not))' "$folder/package.json" >/dev/null &&
+    [ ! -e "$folder/node_modules/gragas-rules" ] ||
+    { echo "::error::gragas-rules is still in the project after npm uninstall"; exit 1; }
+  echo "taken out: gragas-rules, before init"
 fi
 
 if [ "$package" = five ]; then
@@ -132,7 +139,8 @@ fi
 if [ "$package" = react ]; then
   kinds=web-app
   echo '{"compilerOptions":{"jsx":"react-jsx"}}' >"$folder/tsconfig.json"
-  printf 'export function App() {\n  return <main>Hello</main>;\n}\n' >"$folder/src/App.tsx"
+  printf 'import type { JSX } from "react";\n\nexport function App(): JSX.Element {\n  return <main>Hello</main>;\n}\n' \
+    >"$folder/src/app.tsx"
   in_env "$folder" "$home" npm install --silent --no-audit --no-fund --save-exact react react-dom
   in_env "$folder" "$home" npm install --silent --no-audit --no-fund --save-dev --save-exact @types/react @types/react-dom
 fi

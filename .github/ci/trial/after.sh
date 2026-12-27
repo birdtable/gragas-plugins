@@ -6,6 +6,19 @@ if [ "$package" = beside ] && [ -f "$work/base.json" ]; then
     (tostring | test("eslint|tsc|tsconfig|TypeScript")))' "$work/base.json")
   [ -z "$wrong" ] || { printf '%s\n' "$wrong"; fail "check says something of a TypeScript tool for the Go module"; }
 fi
+case $go_at in
+. | none) ;;
+*)
+  # golangci-lint can't run from the root here, so no printed hook does it, and the page's way out is run as it says:
+  # in the module's folder, with the placed config by its path from there.
+  ! grep -q golangci-lint "$saved/pre-commit" "$saved/pre-push" || fail "a printed hook runs golangci-lint, with no go.mod at the root"
+  up=$(sed 's|[^/][^/]*|..|g' <<<"$go_at")
+  echo "---------------- golangci-lint in $go_at, with the placed config"
+  in_env "$folder/$go_at" "$home" env PATH="$work/gobin:$PATH" GOTOOLCHAIN="$go_pin" \
+    golangci-lint run --config "$up/.gragas/presets/golangci-lint/.golangci.yml" ||
+    fail "golangci-lint does not pass in the module's folder with the placed config"
+  ;;
+esac
 if [ "$package" = toolsgo ] || [ "$package" = react ]; then
   git -C "$folder" log --oneline | wc -l | sed 's/^ */commits of the project: /'
   slowest=0

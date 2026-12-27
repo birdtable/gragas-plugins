@@ -241,19 +241,37 @@ run_printed() {
   done
 }
 
-# plan_then_apply <folder> <file of the lines run already> <init's words>...: step 3 of the notes.
+# said_whole: what $work/said.out holds, on one line, since gragas wraps its words.
+said_whole() { tr -s '[:space:]' ' ' <"$work/said.out"; }
+
+# plan_then_apply <folder> <file of the lines run already> <init's words>...: step 3 of the notes. Where it names a
+# file under .gragas/presets/ that gragas did not place, the file goes out of the project and the step is run again,
+# as the notes say. A plan nobody said yes to ends on 6 and changes nothing.
 plan_then_apply() {
-  local folder=$1 ran=$2
+  local folder=$1 ran=$2 unplaced out round
   shift 2
   said "$folder" "$@"
   unchanged "$folder"
-  if [ "$ended" != 0 ]; then
+  if [[ $(said_whole) =~ plugins?\ not\ approved\ on ]]; then
     grep -qF 'plugin approve' "$work/said.out" || { fail "init's plan ended $ended and names no line to approval"; return; }
     run_printed "$folder" "$ran" 'plugin approve --from'
     said "$folder" "$@"
-    [ "$ended" = 0 ] || { fail "init's plan, after the approval it names, ended $ended"; return; }
     unchanged "$folder"
   fi
+  out=$work/out-$(basename "$folder")
+  for round in 1 2 3 4 5; do
+    unplaced=$(said_whole | grep -oE '\.gragas/presets/[A-Za-z0-9._/-]+ is there and gragas did not place it' | head -n 1) || true
+    unplaced=${unplaced%% *}
+    [ -n "$unplaced" ] || break
+    echo "---------------- $unplaced goes out of the project, as the notes say, and step 3 is run again (round $round)"
+    mkdir -p "$out/$(dirname "$unplaced")"
+    mv "$folder/$unplaced" "$out/$unplaced"
+    committed "$folder" "$unplaced moved out"
+    said "$folder" "$@"
+    unchanged "$folder"
+  done
+  [[ $ended = 6 && $(said_whole) == *"This was a dry run and nothing was changed."* ]] ||
+    { fail "init's plan ended $ended and is no plan to say yes to"; return; }
   said "$folder" "$@" --apply
   # Where init asks for a yes to a publisher and writes nothing without it, it is run again with that yes.
   local -a yes

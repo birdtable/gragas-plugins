@@ -59,10 +59,26 @@ if read_check first; then
   git -C "$folder" add -A || fail "the added CI steps could not be staged"
 fi
 
+if [ "$go_at" = . ] && [ -f "$work/first.json" ]; then
+  # shellcheck source=goroot.sh
+  . .github/ci/trial/goroot.sh
+fi
+
 if read_check base; then
-  # No row says that CI was not looked at but for the two tools no plugin of this release serves.
+  # No row says that CI was not looked at but for the two tools no plugin of this release serves, and, where the Go
+  # module lies below the root alone, one row that says so of golangci-lint.
   ci_rows=$(jq -c '.not_checked[] | select((.msg | startswith("whether CI runs ")) and
     (.msg | (startswith("whether CI runs changie,") or startswith("whether CI runs goreleaser,")) | not))' "$work/base.json")
+  case $go_at in
+  . | none) ;;
+  *)
+    below='was not checked: no go.mod lies in this folder or above it, and gragas takes golangci-lint, a source checker installed with go install, to need one'
+    known=$(jq -c --arg below "$below" 'select((.msg | startswith("whether CI runs golangci-lint, which holds ")) and
+      (.msg | contains($below)))' <<<"$ci_rows")
+    [ "$(grep -c . <<<"$known")" = 1 ] || fail "not one row says that CI was not looked at for golangci-lint, with the module in $go_at"
+    ci_rows=$(jq -c --arg below "$below" 'select(.msg | contains($below) | not)' <<<"$ci_rows")
+    ;;
+  esac
   [ -z "$ci_rows" ] || { printf '%s\n' "$ci_rows"; fail "check did not look whether CI runs a tool"; }
   rows_left=$(jq -c --argjson served "$served_json" '.not_checked[] | select((.tool // "") as $tool | .msg as $msg |
     $served | any(. as $t | $tool == $t or ($msg | startswith($t + ":") or startswith("the own lines of " + $t + " were not held"))))' \
@@ -115,3 +131,6 @@ echo "---------------- the first push, through the printed hooks"
 git init -q --bare "$work/remote.git"
 rm -f "$folder/.gragas/holds.json"
 in_env "$folder" "$home" git push "$work/remote.git" HEAD:refs/heads/main || fail "the first push is refused by the printed hooks"
+if [ "$go_at" = . ]; then
+  grep -qx 'pre-push' "$work/task.calls" 2>/dev/null || fail "the push did not run the hook's call of task pre-push"
+fi
