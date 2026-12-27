@@ -31,6 +31,15 @@ if ! said=$("$work/bin/gragas" --version 2>&1) || [[ $said != *"${today#v}"* ]];
   exit 1
 fi
 
+# gragas runs only the git it is told of, as a person would have to name it.
+GRAGAS_GIT=$(command -v git)
+export GRAGAS_GIT
+echo "GRAGAS_GIT=$GRAGAS_GIT"
+if ! "$GRAGAS_GIT" --version; then
+  echo "published-road.sh: the named git does not answer" >&2
+  exit 1
+fi
+
 from=https://github.com/birdtable/rulebook
 parts=code,docs,gates,tests
 ended=0
