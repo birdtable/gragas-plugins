@@ -15,7 +15,7 @@ set -euo pipefail
 
 GRAGAS_ARCHIVE_SHA256=781525f18c83d09e82673b3b9605fa97524dff07bfaf3678cb5fb619efef0378
 RULEBOOK_VERSION=4.1.0
-RULEBOOK_SOURCE=fe9312ec
+RULEBOOK_SOURCE=fe9312ece0d0120789d9ad06c4cf5202c130f85e
 source_url=https://github.com/birdtable/rulebook.git
 work=$(mktemp -d "${RUNNER_TEMP:?}/trial.XXXXXX")
 export GIT_AUTHOR_NAME=trial GIT_AUTHOR_EMAIL=trial@example.invalid
@@ -118,6 +118,7 @@ for name in $(jq -r '.plugins[].name' "$book/plugins/lock.json"); do
   shown "the approval of $name, on this runner alone" gg plugin approve "$name" --digest "$digest" --apply
 done
 committed "as approved"
+git -C "$book" branch approved
 
 # The pairs, outside the copy: bind copies them in.
 pairs=$work/pairs
@@ -181,6 +182,8 @@ attempt golangci-lint golangci-lint errcheck go.errors "Check the error of every
 # A rule of ast-grep's own has a body, and the rulebook's lines hold it as the binding's value.
 attempt "ast-grep, the entry alone" ast-grep trial-no-debugger ts.errors "Keep debugger out of the source."
 body='{"kind":"debugger_statement"}'
+# From the state before the first attempt, which may have bound this entry.
+git -C "$book" switch -q -c with-body approved
 attempt "ast-grep, the body in the rule's line" ast-grep trial-no-debugger ts.errors "Keep every debugger out of the source." \
   --option language=typescript --option 'message=No debugger.'
 body=
