@@ -12,13 +12,18 @@ import (
 // takes them from the built file's text, once that is read, and prints the ones no probe of the first round covers in
 // the rounds after it.
 
-// ownObjects is the two objects build writes for files that are not the project's source, byte for byte as it writes
-// them. One changed by hand is read as any other object is.
-var ownObjects = regexp.MustCompile(regexp.QuoteMeta(ignorePlaced) + `|  \{\n    "files": \[\n(?:      "[^"\n]*` +
+// configsPrefix is what build can write before configFiles in a line of the file: nothing, or folders that each end in
+// "/", as globbed and then quote write them. A glob sign stands there only escaped and a backslash only as globbed's own,
+// so no line negates or widens, by a sign or by an escape of JavaScript's.
+const configsPrefix = `(?:(?:[^"\\\n/!*?\[\]{}()+@|#]|\\\\(?:[!*?\[\]{}()+@|]|\\\\))+/)*`
+
+// ownObjects is the two objects build writes for files that are not the project's source: the ignore byte for byte, and
+// the rule off in ESLint's own config files of any folders configsPrefix takes. Anything else is read as any object is.
+var ownObjects = regexp.MustCompile(regexp.QuoteMeta(ignorePlaced) + `|  \{\n    "files": \[\n(?:      "` + configsPrefix +
 	regexp.QuoteMeta(configFiles) + `",?\n)+    \],\n    "rules": \{\n      "` + regexp.QuoteMeta(defaultExportRule) + `": "off"\n    \}\n  \}`)
 
-// builtText is the built file as a read step of have gave it, without ownObjects, or nil. Neither names a file of the
-// project's source, so no probe is placed for them and no pattern of theirs is named as one the read does not follow.
+// builtText is the built file as a read step of have gave it, without what ownObjects takes, or nil. Those objects name
+// no file of the project's source, so no probe is placed for them and no pattern of theirs is named as not followed.
 func builtText(have []wire.Result) []byte {
 	for _, r := range have {
 		if r.Kind == wire.KindRead && len(r.Files) > 0 {
