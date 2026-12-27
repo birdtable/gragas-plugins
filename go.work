@@ -7,6 +7,10 @@ use (
 	./gate/taskfile
 	./gate/wasm
 	./gate/workflows
+	./plugins/ast-grep
 	./plugins/claude-code
+	./plugins/eslint
 	./plugins/golangci-lint
+	./plugins/markdownlint-cli2
+	./plugins/tsc
 )

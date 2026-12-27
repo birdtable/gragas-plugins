@@ -1,5 +1,28 @@
 # Changelog of the eslint plugin
 
+## 5.0.0
+
+Since 4.0.1. A major version: the manifest is of plugin contract 4. It is the only version the folder holds.
+
+**Changed**
+
+- `preset` is gone; `build` takes its place. It is given each package's entries and the project's decisions, and holds
+  a package's rules without the packages below it.
+- The built file is `eslint.config.mjs`, no longer `eslint.config.js`.
+- The line a project imports changes: `import preset from "./.gragas/presets/eslint/eslint.config.mjs";`.
+- `compare` is in the manifest. ESLint's config takes in the built one, so there is no `build.own`.
+
+**Added**
+
+- The built file ignores gragas's preset folder, `.gragas/presets/`, and switches `import-x/no-default-export` off in
+  ESLint's own config file, at the root and in each package's folder: ESLint reads a config by its default export alone.
+- A config that imports the built file is read for its rules, where the built file is in git and at or below the
+  config's own folder. Any other relative import is refused as before. The folders the built file names are read too,
+  and any left out for want of steps are named.
+- A rule on in folders the config names and not at the root has an entry that names them under `scope.onlyFor`.
+- `build` also writes `eslint.shown.json` for the rules at report, names under `not_done` what it could not do, and
+  names under `requires` the packages the built file imports.
+
 ## 4.0.1
 
 Update from 4.0.0. The manifest file is `plugin.json`. Nothing else changes.
@@ -22,8 +45,21 @@ Update from 3.2.1. A major version.
   under `scope.notFor` in its options. A read takes 23 such folders at most,
   21 with storybook.
 - What the read finds in the config's own text and does not look at is named under the entry `scope.notLookedAt`: a pattern it does not follow,
-  `files` or `ignores` that are built or imported, and `basePath`.
+  `files` or `ignores` that are built or imported, `basePath`, and a computed or escaped key of an object that holds
+  `rules`, `plugins` or `languageOptions`.
+- A rule that is on, and that such an object sets to anything but `error` or 2 under the rule's own name, written in
+  that object in the project's text, names what was not followed under `scope.notJudgedFor` in its options, so
+  `gragas check` calls it not judged.
+- The same member names a folder, or `**/*.ts`, where ESLint prints a rule at the root's severity with other options,
+  unless the project's config takes the built file and adds nothing to it.
 - A config that sets `linterOptions.noInlineConfig` has the entry `linterOptions.noInlineConfig` in its read.
+
+**Not seen**
+
+- An object for files the read can't follow, whose rules come under a name from elsewhere, by a spread inside `rules`
+  or under a computed key inside `rules`: `{ files: ["**/*.test.ts"], rules: testRules }`,
+  `{ files: ["**/*.test.ts"], extends: [testConfig] }`, `{ files: ["**/*.test.ts"], rules: { ...relaxed } }` or
+  `{ files: ["**/*.test.ts"], rules: { ["no-eval"]: "off" } }`. `gragas check` says nothing of what they switch off.
 
 ## 3.2.1
 

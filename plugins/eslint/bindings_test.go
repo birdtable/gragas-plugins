@@ -19,17 +19,19 @@ func TestTheBindingsGiveAWholePreset(t *testing.T) {
 	request := bindingsFile(t, "request.json")
 	var req struct {
 		Body struct {
-			Entries []struct {
-				Key            string
-				Options, Value json.RawMessage
+			Packages []struct {
+				Entries []struct {
+					Key            string
+					Options, Value json.RawMessage
+				}
 			}
 		}
 	}
 	if err := json.Unmarshal(request, &req); err != nil {
 		t.Fatal(err)
 	}
-	if len(req.Body.Entries) != 167 {
-		t.Fatalf("the request holds %d entries, want the book's 167", len(req.Body.Entries))
+	if len(req.Body.Packages[0].Entries) != 167 {
+		t.Fatalf("the request holds %d entries, want the book's 167", len(req.Body.Packages[0].Entries))
 	}
 	var got, golden any
 	if err := json.Unmarshal(answer(t, request), &got); err != nil {
@@ -45,7 +47,7 @@ func TestTheBindingsGiveAWholePreset(t *testing.T) {
 	if why := flatFault(text); why != "" {
 		t.Fatal(why)
 	}
-	for _, e := range req.Body.Entries {
+	for _, e := range req.Body.Packages[0].Entries {
 		_, rest, ok := strings.Cut(text, "\n      "+quote(e.Key)+": [")
 		if !ok {
 			t.Errorf("the preset lacks %s", e.Key)

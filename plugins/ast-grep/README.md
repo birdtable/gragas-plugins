@@ -1,24 +1,23 @@
 # ast-grep
 
-The ast-grep plugin (contract 3) is the SDK's declarative one over one file of rules, with a merge of its own.
+The ast-grep plugin (contract 4) is the SDK's declarative one over one file of rules, with a build and a compare of its own.
 
-- **Where the rules are read from.** A project that installed the release's package reads `presets/ast-grep/rules.yml`
-  in it, and nothing is placed. A project without the package (a Go project), or with a `project.json` of its own, has
-  the file placed. `ruleDirs` names whichever folder holds it, and `gragas check` goes by what the lock holds.
-- **`rules.yml` is rendered output, never edited by hand.** It is the one file gragas places in `.gragas/presets/ast-grep/`:
-  one rule to a YAML document, opened by `---`, each document the rule's JSON object (YAML takes JSON, so the pinned
-  ast-grep reads many rules from one file). Edits go in `project.json`.
-- **`project.json` is the project's own rules**, `{"rules": [ ... ]}`. The engine sends it to the merge at the path of the
-  manifest's `merge.file`, `rules.yml`, not at `project.json`; the merge refuses a project file at any other path. The
-  merge (`merge.go`) is the SDK's `Merge` with the list key `/rules` by `id`, and a project's rules are added after the
-  preset's. **A rule of the preset is not the project's to change:** a project rule with its id may only repeat it. One
-  that changes a member, or adds one (a `kind`, `ignores`, `files`), is refused by the rule's id. Give the project's
-  rule its own id, and turn a rule off by gragas's exemption or rung. The plugin reads the preset's documents as JSON,
-  calls `Merge`, and renders `rules.yml` again, which is a format step.
-- **The tool is pointed at the file by `ruleDirs`** (`setting` in `plugin.json`), or run on it by `--rule`.
+- **`build` writes `rules.yml`** (`build.go`) into `.gragas/presets/ast-grep/`, one rule to a YAML document, opened by
+  `---`, each document the rule's JSON object (YAML takes JSON, so the pinned ast-grep reads many rules from one file).
+  It is rendered output, never edited by hand. The project's `sgconfig.yml` names the folder in `ruleDirs`, a line
+  `build` asks the project to add. A rule is held to the folders that have it by its own `files` and `ignores`, which
+  ast-grep counts from `sgconfig.yml`'s folder. What one rule of an id cannot carry for some folders only is named in
+  `not_done`, and the rule runs wider there: the build is not refused for two packages that differ, nor for two
+  entries of one package. Where they differ in level, the rule is written at the stricter one; `compare` then answers
+  "missing" for the package that asked for the softer one, though the rule runs there. A package below another is
+  judged by its own entry wherever one rule can say it, and named where it cannot. A rule whose own document has
+  `files` keeps them, said in `not_done`; its own `ignores` are kept beside the ones build adds. A rule at report is in no built file, and stands in `shown.json` with what waits for a person.
+- **The project's own rules stay in its own files** and are never merged in. `compare` (`compare.go`) reads them
+  against the rulebook's entries, a rule by its id: covered, weaker, stricter or extra. A rule of the same id that
+  matches something else is unread, never covered.
 - The pinned ast-grep 0.51.0 reads a JSON rule file, one rule to a file or many to a file as `---` documents; it does not read
   a list of rules as one JSON value. `multidoc_test.go` runs the real tool over the rendered file, through `--rule` and through
-  the `ruleDirs` of an `sgconfig.yml`, and every merged rule fires. It needs the pinned binary at
+  the `ruleDirs` of an `sgconfig.yml`, and every written rule fires. It needs the pinned binary at
   `.tools/bin/ast-grep` (`gragas-dev fetch ast-grep -C . --platform <os>/<arch>`).
 
 A run places an `sgconfig.yml` of its own in the scratch folder, with `ruleDirs: []`, and names it by `--config`, so
@@ -32,10 +31,11 @@ it away from a file whose language it names. A `rules.yml` of more than 1 MiB is
 its bytes.
 
 `plugin.json` holds one delivery, `place`, and says that the tool extends an installed build too. The plugin's cases
-are in `4.0.0/testdata/cases/` (`go test -update` writes a
-response from the plugin's own answer, to be read before it is committed). They hold plan, entries, findings (planted, clean, tool failure) and preset, with a golden and a recording of the real tool; the merge is held by `merge_test.go` and `multidoc_test.go`, since the pinned `gragas plugin test` reads no merge case. The wasm is built with:
+are in `5.0.0/testdata/cases/` (`go test -update` writes a
+response from the plugin's own answer, to be read before it is committed). They hold plan, entries, findings (planted, clean, tool failure), build and compare, with a golden and a recording of the real tool; `merge_test.go`
+and `multidoc_test.go` hold the written file. The wasm is built with:
 
-    GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-buildid= -s -w" -o 4.0.0/plugin.wasm .
+    GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-buildid= -s -w" -o 5.0.0/plugin.wasm .
 
 and its sha256 is the `wasm` line of the manifest.
 
@@ -45,7 +45,8 @@ and its sha256 is the `wasm` line of the manifest.
 them with the rules the rulebook binds to ast-grep. With `languageGlobs`, `languageInjections` or `customLanguages`
 set, it says of no rule that it is held.
 
-- `gragas preset` writes `rules.yml` from the rulebook's bindings.
-- `gragas prove` runs the rules' example pairs with that preset. If it says that it leaves the tool out, name the
+- `gragas build` writes `rules.yml` from the rulebook's bindings.
+- The run line gragas asks a project for is `node_modules/.bin/ast-grep scan`, over the whole project.
+- `gragas prove` runs the rules' example pairs with that file. If it says that it leaves the tool out, name the
   level with `--level`.
 - `gragas plugin record` records a run of the tool.

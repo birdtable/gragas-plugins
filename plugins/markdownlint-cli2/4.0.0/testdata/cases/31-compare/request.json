@@ -1,0 +1,79 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "compare",
+  "body": {
+    "tool_version": "0.24.0",
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "MD013",
+            "target": "source",
+            "trial": false,
+            "rules": [
+              "docs.a"
+            ],
+            "off": true,
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "MD040",
+            "target": "source",
+            "trial": false,
+            "rules": [
+              "docs.b"
+            ],
+            "severity": "error",
+            "files": [],
+            "exempt": [
+              "CHANGELOG.md"
+            ]
+          },
+          {
+            "key": "MD041",
+            "target": "source",
+            "trial": false,
+            "rules": [
+              "docs.c"
+            ],
+            "severity": "error",
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "MD047",
+            "target": "source",
+            "trial": false,
+            "rules": [
+              "docs.d"
+            ],
+            "severity": "error",
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "built": [
+      {
+        "path": ".gragas/presets/markdownlint-cli2/shared.markdownlint.jsonc",
+        "data": {
+          "text": "{\"default\": false, \"MD013\": false, \"MD040\": true, \"MD041\": true}\n"
+        }
+      }
+    ],
+    "own": [
+      {
+        "path": ".markdownlint.jsonc",
+        "data": {
+          "text": "{\n  \"extends\": \".gragas/presets/markdownlint-cli2/shared.markdownlint.jsonc\",\n  /* two\n     lines */\n  \"MD040\": \"warning\",\n  \"MD013\": true,\n  \"MD010\": true\n}\n"
+        }
+      }
+    ],
+    "results": []
+  }
+}

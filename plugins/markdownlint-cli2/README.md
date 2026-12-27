@@ -14,11 +14,32 @@ config under any name the tool finds by itself is refused too: the tool would no
 this tool can load code, so the manifest says `config_loads_code`.
 
 Its entries are keyed by MD number. `rules.txt` lists the rules of markdownlint 0.42.0, the library that
-markdownlint-cli2 0.24.0 runs, so the bundle takes that release alone; a test holds the list's digest. The preset op
+markdownlint-cli2 0.24.0 runs, so the bundle takes that release alone; a test holds the list's digest. `build`
 writes `shared.markdownlint.jsonc`, which `--config {file}` hands the tool and a project's own config names by
 `extends`, holding its own changes alone. That file says `"default": false` and then the bound entries: it turns on
 the rules an entry names and no other, so a project gets no rule of the library under no rule id, line length among
 them. A project's own config is read as markdownlint reads it.
+
+`build` asks for one line, `extends`, in the config whose rules count: a `.markdownlint.*` file where there is one,
+since markdownlint-cli2 0.24.0 takes it in place of the `config` object of a `.markdownlint-cli2.*` file
+(`markdownlint-cli2.mjs`: `config: markdownlintConfig || markdownlintOptions?.config`); else under `config` in the
+latter; else in a new `.markdownlint.jsonc`. A config extends one file, so where it already names another, or is
+JavaScript, no line is added and every rule of the built file is named under `not_done`.
+
+The manifest's setting is `/extends`. In a project whose only config is a `.markdownlint-cli2.*` one, `build` asks
+for the line under `/config/extends`, and `gragas check`, which looks at `/extends`, lists the setting as not checked.
+
+markdownlint holds one setting of a rule for every file. The built file is the root package's. An entry that a package
+below has otherwise, a root entry it lacks, a level or a leave-out asked for some folders only, and an entry's `files`
+and `exempt` are each named under `not_done`.
+
+A config that has taken the line is read for its rules together with the built file: the config's `plan` reads that
+file, so `entries` lists the built rules with the project's config over them, and `build` and `compare` accept the config. A findings
+run is given no file it did not ask for up front, so the plugin refuses a config that extends the built file there, by
+name. The built file must be tracked by git, and like any extended file may not extend another.
+
+`compare` reads the project's config and the one file it extends, rule by rule. A rule whose options differ from the
+rulebook's is named as unread, since which is tighter cannot be told.
 
 No config that passes writes a file: `fix` and `outputFormatters` are refused. A config can hide a finding by turning a
 rule off or by loosening a rule's options, and the entries show both. A `markdownlint-disable` or

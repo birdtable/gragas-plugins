@@ -1,1 +1,0 @@
-{"error":{"code":"refused","message":"\"linterOptions.noInlineConfig\" is not a rule, and the only setting this plugin writes is linterOptions.reportUnusedDisableDirectives","path":"/entries/0/key"}}

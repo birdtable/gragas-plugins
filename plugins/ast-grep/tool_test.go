@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
 // readByAstGrep is what the real tool says of one rule file, scanned over an empty folder, so it matches nothing and
@@ -24,10 +26,10 @@ func readByAstGrep(t *testing.T, tool, rules string) ([]byte, error) {
 	return cmd.CombinedOutput()
 }
 
-// TestTheToolReadsEveryRecordedPreset gives the pinned ast-grep every preset the cases record. Risk: a preset the
+// TestTheToolReadsEveryRecordedBuild gives the pinned ast-grep every rules.yml the cases record. Risk: a file the
 // tool refuses, which every test that only compares text passes. Planted failures: a rule of a language the tool
 // does not have, and a rule that matches by nothing, are refused.
-func TestTheToolReadsEveryRecordedPreset(t *testing.T) {
+func TestTheToolReadsEveryRecordedBuild(t *testing.T) {
 	tool := pinnedAstGrep(t)
 	for name, rules := range map[string]string{
 		"an unknown language": "id: a\nlanguage: NoSuchLanguage\nrule:\n  pattern: a\n",
@@ -37,7 +39,7 @@ func TestTheToolReadsEveryRecordedPreset(t *testing.T) {
 			t.Fatalf("the tool accepts %s, so it holds nothing: %s", name, out)
 		}
 	}
-	answers, err := filepath.Glob(filepath.Join(bundle, "testdata", "cases", "*-preset", "response.json"))
+	answers, err := filepath.Glob(filepath.Join(bundle, "testdata", "cases", "*-build", "response.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +51,7 @@ func TestTheToolReadsEveryRecordedPreset(t *testing.T) {
 		}
 		var resp struct {
 			Ok *struct {
-				Files []struct{ Text string }
+				Files []struct{ Text, Role string }
 			}
 		}
 		if err := json.Unmarshal(b, &resp); err != nil {
@@ -60,13 +62,16 @@ func TestTheToolReadsEveryRecordedPreset(t *testing.T) {
 			continue
 		}
 		for _, f := range resp.Ok.Files {
+			if f.Role != string(wire.RoleBuilt) {
+				continue
+			}
 			held++
 			if out, err := readByAstGrep(t, tool, f.Text); err != nil {
-				t.Errorf("%s: the tool refuses the preset: %v\n%s", answer, err, out)
+				t.Errorf("%s: the tool refuses the built file: %v\n%s", answer, err, out)
 			}
 		}
 	}
 	if held == 0 {
-		t.Fatalf("no recorded preset under %s, so the tool held nothing", bundle)
+		t.Fatalf("no recorded build under %s, so the tool held nothing", bundle)
 	}
 }

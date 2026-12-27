@@ -1,0 +1,4 @@
+# gragas:preset
+{"id":"no-console-log","ignores":["apps/web/**"],"language":"JavaScript","message":"console.log is left in","rule":{"pattern":"console.log($A)"},"severity":"warning"}
+---
+{"id":"no-eval","ignores":["**/*.test.js","apps/web/**"],"language":"JavaScript","message":"eval is called","rule":{"pattern":"eval($A)"},"severity":"error"}

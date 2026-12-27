@@ -7,6 +7,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
@@ -16,6 +17,15 @@ import (
 //
 //go:embed typed_rules.json
 var typedRulesFile []byte
+
+// typedRules is typedRulesFile read, once for a call: each typescript-eslint entry asks it, more than one time.
+var typedRules = sync.OnceValues(func() (map[string]bool, error) {
+	var doc struct {
+		Rules map[string]bool `json:"rules"`
+	}
+	err := json.Unmarshal(typedRulesFile, &doc)
+	return doc.Rules, err
+})
 
 // typedGlob is the files a rule that needs types lints: ESLint has type information for TypeScript alone here, and
 // stops on a JavaScript file that such a rule reaches.
@@ -58,13 +68,11 @@ func needsTypes(key string) (bool, error) {
 	if !ok {
 		return false, nil
 	}
-	var doc struct {
-		Rules map[string]bool `json:"rules"`
-	}
-	if err := json.Unmarshal(typedRulesFile, &doc); err != nil {
+	rules, err := typedRules()
+	if err != nil {
 		return false, fmt.Errorf("typed_rules.json: %w", err)
 	}
-	typed, known := doc.Rules[name]
+	typed, known := rules[name]
 	return typed || !known, nil
 }
 

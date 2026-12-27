@@ -16,6 +16,8 @@ import (
 const (
 	// notFor is the member a rule's options carry those folders under. No option of a rule has a dot in its name.
 	notFor = "scope.notFor"
+	// onlyFor is the member of a rule that is on in some folders and not at the root.
+	onlyFor = "scope.onlyFor"
 	// keptOptions is the member that holds them where they are no object: a text or a list.
 	keptOptions = "scope.options"
 	// notLookedAtKey is the entry a read holds where the config names what no probe answers. No preset writes it.
@@ -41,8 +43,6 @@ var (
 	// storyPattern and mainPattern are what storybook's probes answer, where a config names storybook.
 	storyPattern = regexp.MustCompile(`^(?:[A-Za-z0-9_.@ -]+/)*(?:\*\*/)?\*\.stor(?:y|ies)\.(?:js|ts|\{[a-z,]+\}|@\([a-z|]+\))$`)
 	mainPattern  = regexp.MustCompile(`^\.storybook/main\.(?:js|@\([a-z|]+\))$`)
-	// noise is what a list of written patterns holds beside its brackets and commas.
-	noise = regexp.MustCompile(`//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|` + "`[^`\\\\$]*`")
 	// shorthand is files or ignores given by a variable of that name, and basePath is the key, written or given so.
 	shorthand = regexp.MustCompile(`[{,]\s*(files|ignores)\s*[,}]`)
 	basePath  = regexp.MustCompile(`\bbasePath["']?\s*[:,}]`)
@@ -79,8 +79,8 @@ func listed(text string) string {
 // written is a config's text with its comments blanked, byte for byte, so that no key and no bracket is read out of one
 // or hidden by one.
 func written(f wire.Config) string {
-	return noise.ReplaceAllStringFunc(f.Data.Text(), func(s string) string {
-		if s[0] == '/' {
+	return overLexemes(f.Data.Text(), func(s string) string {
+		if comment(s) {
 			return strings.Repeat(" ", len(s))
 		}
 		return s
@@ -191,6 +191,7 @@ func unseen(config []wire.Config) []string {
 		if basePath.MatchString(text) {
 			out = append(out, "basePath")
 		}
+		out = append(out, unfollowedKeys(text)...)
 		for _, at := range scopeAt.FindAllStringIndex(text, -1) {
 			name := "ignores"
 			if strings.HasPrefix(text[at[0]:], "files") {
@@ -201,7 +202,7 @@ func unseen(config []wire.Config) []string {
 			// A list or a text is taken whole only where nothing but a comma or a closing bracket follows it.
 			after := strings.TrimLeft(value[len(list):], " \t\r\n")
 			whole := after == "" || strings.ContainsRune(",})]", rune(after[0]))
-			if list != "" && whole && strings.Trim(noise.ReplaceAllString(list, ""), "[], \t\r\n") == "" {
+			if list != "" && whole && strings.Trim(overLexemes(list, unbuilt), "[], \t\r\n") == "" {
 				continue
 			}
 			if list != "" && !whole {
@@ -222,9 +223,65 @@ func unseen(config []wire.Config) []string {
 	return out
 }
 
+// unfollowedKeys names each key that is computed or written with an escape, so that the read cannot tell which key it
+// is, of an object that also holds rules, plugins or languageOptions. Text is a config's text with its comments blanked.
+func unfollowedKeys(text string) []string {
+	code := masked(text)
+	var out []string
+	for from := range len(code) {
+		end := -1
+		if code[from] == '{' {
+			end = closing(code, from)
+		}
+		if end < 0 {
+			continue
+		}
+		var unfollowed []string
+		holds, depth, start := false, 0, from+1
+		for i := from + 1; i <= end; i++ {
+			c := code[i]
+			switch {
+			case i < end && strings.IndexByte("{[(", c) >= 0:
+				depth++
+			case i < end && strings.IndexByte("}])", c) >= 0:
+				depth--
+			case depth == 0 && (i == end || c == ',' || c == ':'):
+				// start is -1 from a key's colon to the next comma: what stands there is a value.
+				if start >= 0 {
+					key := strings.TrimSpace(text[start:i])
+					switch strings.Trim(key, "[]\"'`") {
+					case "rules", "plugins", "languageOptions":
+						holds = true
+					}
+					if c == ':' && (strings.HasPrefix(key, "[") || strings.Contains(key, `\`)) {
+						unfollowed = append(unfollowed, "key: "+key)
+					}
+				}
+				start = -1
+				if c == ',' {
+					start = i + 1
+				}
+			}
+		}
+		if holds {
+			out = append(out, unfollowed...)
+		}
+	}
+	return out
+}
+
+// unbuilt takes a comment and a text that is written out out of a list, and leaves what is built: a template text with
+// a "$" or an escape, and a regular expression.
+func unbuilt(s string) string {
+	if comment(s) || s[0] == '"' || s[0] == '\'' || s[0] == '`' && !strings.ContainsAny(s, "$\\") {
+		return ""
+	}
+	return s
+}
+
 // withNotLookedAt adds the entry that names the patterns the read does not follow, where the config has one.
-func withNotLookedAt(config []wire.Config, resp wire.EntriesResponse) (wire.EntriesResponse, error) {
-	named := unseen(config)
+func withNotLookedAt(config []wire.Config, resp wire.EntriesResponse, left ...string) (wire.EntriesResponse, error) {
+	named := append(unseen(config), left...)
 	if len(named) == 0 {
 		return resp, nil
 	}
@@ -243,16 +300,52 @@ func withNotLookedAt(config []wire.Config, resp wire.EntriesResponse) (wire.Entr
 }
 
 // folders is the folders the config's text names under files and ignores, sorted. A pattern that is built or imported is
-// not seen.
+// not seen. The plugin's own ignore of its placed files names none.
 func folders(config []wire.Config) []string {
 	var out []string
 	for _, p := range patterns(config) {
-		if dir := folder(p); dir != "" {
+		if dir := folder(p); dir != "" && p != placedFiles {
 			out = append(out, dir)
 		}
 	}
+	if placedNamedElsewhere(config) {
+		out = append(out, folder(placedFiles))
+	}
 	slices.Sort(out)
 	return slices.Compact(out)
+}
+
+// placedNamedElsewhere says whether placedFiles stands anywhere but under the ignores key of an object with no files
+// key, which is where build writes it.
+func placedNamedElsewhere(config []wire.Config) bool {
+	for _, f := range config {
+		if f.Data == nil {
+			continue
+		}
+		text := written(f)
+		code := masked(text)
+		filed := map[int]bool{} // where each object with a files key opens
+		for _, at := range scopeAt.FindAllStringIndex(text, -1) {
+			if from, _, ok := enclosing(code, at[0]); ok && strings.HasPrefix(text[at[0]:], "files") {
+				filed[from] = true
+			}
+		}
+		for _, m := range shorthand.FindAllStringSubmatchIndex(code, -1) {
+			if from, _, ok := enclosing(code, m[2]); ok && code[m[2]:m[3]] == "files" {
+				filed[from] = true
+			}
+		}
+		for _, at := range scopeAt.FindAllStringIndex(text, -1) {
+			from, _, ok := enclosing(code, at[0])
+			own := ok && !filed[from] && strings.HasPrefix(text[at[0]:], "ignores")
+			for _, m := range quoted.FindAllStringSubmatch(listed(text[at[1]:]), -1) {
+				if !own && m[1]+m[2]+m[3] == placedFiles {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // probed is the files a config read of this config prints the config for, in the order of its prints.
@@ -268,17 +361,20 @@ func probed(config []wire.Config) []string {
 
 // refuseTooManyFolders refuses a config that names more folders than a plan's rounds hold.
 func refuseTooManyFolders(config []wire.Config) error {
-	most := (stepsInARound*rounds - len(rootProbes(config))) / len(probes)
+	room := stepsInARound*rounds - len(rootProbes(config))
+	if takesBuilt(config) {
+		room-- // the read of the built file
+	}
+	most := room / len(probes)
 	if n := len(folders(config)); n > most {
 		return plugin.Refusedf("/config/0/data/text", "the config names %d folders under files and ignores, and a read takes %d at most", n, most)
 	}
 	return nil
 }
 
-// onIn is how strong each rule that is on is in the print at index at of have, or none for the word undefined; said is
-// false there.
-func (e Eslint) onIn(req wire.EntriesRequest, at int) (on map[string]int, said bool, err error) {
-	on = map[string]int{}
+// onIn is each rule that is on in the print at index at of have, or none for the word undefined; said is false there.
+func (e Eslint) onIn(req wire.EntriesRequest, at int) (on map[string]wire.Entry, said bool, err error) {
+	on = map[string]wire.Entry{}
 	if r := req.Have[at]; r.Exit != nil && *r.Exit == 0 && r.Stdout != nil && strings.TrimSpace(string(r.Stdout.Raw())) == "undefined" {
 		return on, false, nil
 	}
@@ -289,70 +385,141 @@ func (e Eslint) onIn(req wire.EntriesRequest, at int) (on map[string]int, said b
 	}
 	for _, entry := range resp.Entries {
 		if entry.On {
-			on[entry.Key] = int(strength(entry))
+			on[entry.Key] = entry
 		}
 	}
 	return on, true, nil
 }
 
+// otherKind is whether the probe of kind does not tell of the rule: a typed rule, or one of TypeScript alone, is read
+// from the TypeScript print alone.
+func otherKind(kind int, key string) (bool, error) {
+	typed, err := readsTyped(key)
+	return probes[kind] == "probe.js" && (typed || typeScriptAlone(key)), err
+}
+
 // withScope adds to each rule that is on the folders where one of the probes has it not on, or weaker than the root's
-// print of that probe's kind has it. runs are the indexes in have of the prints, in the order of probed.
-func (e Eslint) withScope(req wire.EntriesRequest, runs []int, resp wire.EntriesResponse) (wire.EntriesResponse, error) {
-	dirs := folders(req.Config)
+// print of that probe's kind has it. A rule on in such folders alone gets an entry that names them, as the weakest of
+// them has it, and names under notFor too each of them where a probe has it not on. A folder whose print has a rule at
+// the root's strength and set otherwise is added to differ. runs are the indexes in have of the prints, the root's and then each folder's of read.
+func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, resp wire.EntriesResponse, differ map[string][]string) (wire.EntriesResponse, error) {
+	dirs := read.dirs
 	if len(dirs) == 0 {
 		return resp, nil
 	}
-	lost := map[string][]string{}
+	lost, only, inner := map[string][]string{}, map[string][]string{}, map[string]wire.Entry{}
+	// part is the folders of only where a probe has the rule not on.
+	part := map[string][]string{}
+	atRoot := map[string]bool{}
+	for _, entry := range resp.Entries {
+		atRoot[entry.Key] = entry.On
+	}
 	for kind := range probes {
 		root, said, err := e.onIn(req, runs[kind])
 		if err != nil {
 			return resp, err
 		}
-		if !said {
-			continue
-		}
+		rootSaid := said
 		for n, dir := range dirs {
-			on, said, err := e.onIn(req, runs[len(rootProbes(req.Config))+len(probes)*n+kind])
+			on, said, err := e.onIn(req, runs[len(read.root)+len(probes)*n+kind])
 			if err != nil {
 				return resp, err
 			}
-			made := slices.ContainsFunc(strings.Split(dir, "/"), func(s string) bool { return slices.Contains(madeFolders, s) })
-			if !said && made {
-				continue
-			}
-			for key := range root {
-				typed, err := readsTyped(key)
+			other := func(key string) (bool, error) { return otherKind(kind, key) }
+			for key, entry := range on {
+				skip, err := other(key)
 				if err != nil {
 					return resp, err
 				}
-				// A typed rule, or one of TypeScript alone, is read from the TypeScript print alone.
-				if probes[kind] == "probe.js" && (typed || typeScriptAlone(key)) {
+				if skip || atRoot[key] {
 					continue
 				}
-				if on[key] < root[key] && !slices.Contains(lost[key], dir) {
+				if !slices.Contains(only[key], dir) {
+					only[key] = append(only[key], dir)
+				}
+				if held, ok := inner[key]; !ok || strength(entry) < strength(held) {
+					inner[key] = entry
+				}
+			}
+			made := slices.ContainsFunc(strings.Split(dir, "/"), func(s string) bool { return slices.Contains(madeFolders, s) })
+			if !rootSaid || !said && made {
+				continue
+			}
+			for key, at := range root {
+				skip, err := other(key)
+				if err != nil {
+					return resp, err
+				}
+				if skip {
+					continue
+				}
+				if held, ok := on[key]; (!ok || strength(held) < strength(at)) && !slices.Contains(lost[key], dir) {
 					lost[key] = append(lost[key], dir)
+				} else if ok && unlike(at, held) && !slices.Contains(differ[key], dir) {
+					differ[key] = append(differ[key], dir)
 				}
 			}
 		}
 	}
+	for n, dir := range dirs {
+		made := slices.ContainsFunc(strings.Split(dir, "/"), func(s string) bool { return slices.Contains(madeFolders, s) })
+		for kind := range probes {
+			_, rootSaid, err := e.onIn(req, runs[kind])
+			if err != nil {
+				return resp, err
+			}
+			on, said, err := e.onIn(req, runs[len(read.root)+len(probes)*n+kind])
+			if err != nil {
+				return resp, err
+			}
+			// A kind the config lints nowhere lacks no rule, nor does a made folder that is ignored.
+			if !said && (!rootSaid || made) {
+				continue
+			}
+			for key, dirs := range only {
+				if _, ok := on[key]; ok || !slices.Contains(dirs, dir) || slices.Contains(part[key], dir) {
+					continue
+				}
+				skip, err := otherKind(kind, key)
+				if err != nil {
+					return resp, err
+				}
+				if !skip {
+					part[key] = append(part[key], dir)
+				}
+			}
+		}
+	}
+	resp.Entries = slices.DeleteFunc(resp.Entries, func(entry wire.Entry) bool { _, ok := inner[entry.Key]; return ok })
+	for _, entry := range inner {
+		resp.Entries = append(resp.Entries, entry)
+	}
+	slices.SortFunc(resp.Entries, func(a, b wire.Entry) int { return strings.Compare(a.Key, b.Key) })
 	for n, entry := range resp.Entries {
-		if !entry.On || len(lost[entry.Key]) == 0 {
+		member, named := notFor, lost[entry.Key]
+		if len(only[entry.Key]) > 0 {
+			member, named = onlyFor, only[entry.Key]
+		}
+		if !entry.On || len(named) == 0 {
 			continue
 		}
-		slices.Sort(lost[entry.Key])
-		options := map[string]json.RawMessage{}
-		if o := strings.TrimSpace(string(entry.Options)); strings.HasPrefix(o, "{") {
-			if err := json.Unmarshal(entry.Options, &options); err != nil {
-				return resp, plugin.Unreadablef("/have", "the options of %s are not an object: %v", entry.Key, err)
-			}
-		} else if o != "" && o != "null" {
-			options[keptOptions] = json.RawMessage(entry.Options)
-		}
-		said, err := marshal(lost[entry.Key])
+		slices.Sort(named)
+		unlike := part[entry.Key]
+		slices.Sort(unlike)
+		options, err := membersOf(entry)
 		if err != nil {
 			return resp, err
 		}
-		options[notFor] = said
+		said, err := marshal(named)
+		if err != nil {
+			return resp, err
+		}
+		options[member] = said
+		if member == onlyFor && len(unlike) > 0 {
+			if options[notFor], err = marshal(unlike); err != nil {
+				return resp, err
+			}
+		}
 		b, err := marshal(options)
 		if err != nil {
 			return resp, err

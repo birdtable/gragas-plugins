@@ -35,8 +35,10 @@
     "readback": {
       "severity": false,
       "defaults": [
+        "formatters.exclusions.paths",
         "govet",
         "ineffassign",
+        "linters.exclusions.paths",
         "staticcheck",
         "unused"
       ]
@@ -354,5 +356,5 @@
     ],
     "directive": "nolint"
   },
-  "wasm": "sha256:342459f8830b7e84da04d65b61ddfa2f867732c68ba56daa351ef0854dd936f8"
+  "wasm": "sha256:d0cf5a0f8cfab6d1da7af4eb1df54cf73ca386b8432eb34895cdc24dd8da7387"
 }

@@ -55,8 +55,10 @@ func refuseNoPlace(entries []wire.PresetEntry) error {
 				return plugin.Refusedf(fmt.Sprintf("/entries/%d/options", i), "%s has %s among its options: the config read writes it, and it is no option of the rule", e.Key, member)
 			}
 		}
-		if said && options[notFor] != nil {
-			return plugin.Refusedf(fmt.Sprintf("/entries/%d/options", i), "%s has %s among its options: it says where the config read has the rule not on, and is no option of the rule", e.Key, notFor)
+		for _, member := range []string{notFor, onlyFor, notJudgedFor} {
+			if said && options[member] != nil {
+				return plugin.Refusedf(fmt.Sprintf("/entries/%d/options", i), "%s has %s among its options: it says where the config read has the rule, and is no option of the rule", e.Key, member)
+			}
 		}
 		_, _, list := listOf(e)
 		if v := string(e.Value); !list && v != "" && v != "null" {
@@ -134,12 +136,12 @@ func asValues(resp wire.EntriesResponse) wire.EntriesResponse {
 
 // directivesObject is the config object that holds the setting, from what the declarative writer made of its entry:
 // an array of the severity alone.
-func directivesObject(written json.RawMessage) (string, error) {
+func directivesObject(written json.RawMessage, at scope) (string, error) {
 	var value []json.RawMessage
 	if err := json.Unmarshal(written, &value); err != nil || len(value) != 1 {
 		return "", plugin.Bugf("preset: %s was not written as a severity alone: %s", directivesKey, written)
 	}
-	return "  {\n    \"files\": [\n      " + quote(flatFiles) + "\n    ],\n" +
+	return "  {\n" + at.head([]string{flatFiles}) +
 		"    \"linterOptions\": {\n      \"reportUnusedDisableDirectives\": " + string(value[0]) + "\n    }\n  }", nil
 }
 
@@ -150,21 +152,23 @@ func withDirectives(resp wire.EntriesResponse, have []wire.Result) (wire.Entries
 		if have[i].Kind != wire.KindRun || have[i].Stdout == nil {
 			continue
 		}
-		var printed struct {
-			LinterOptions struct {
-				ReportUnusedDisableDirectives *int `json:"reportUnusedDisableDirectives"`
-				NoInlineConfig                bool `json:"noInlineConfig"`
-			} `json:"linterOptions"`
+		var linter struct {
+			ReportUnusedDisableDirectives *int `json:"reportUnusedDisableDirectives"`
+			NoInlineConfig                bool `json:"noInlineConfig"`
 		}
 		where := fmt.Sprintf("/have/%d/stdout", i)
-		if err := json.Unmarshal(have[i].Stdout.Data, &printed); err != nil {
+		p, err := decoded(have[i].Stdout.Data)
+		if err == nil {
+			err = member(p.LinterOptions, &linter)
+		}
+		if err != nil {
 			return resp, plugin.Unreadablef(where, "the printed config's linterOptions do not read: %v", err)
 		}
-		if printed.LinterOptions.NoInlineConfig {
+		if linter.NoInlineConfig {
 			resp.Entries = append(resp.Entries, wire.Entry{Key: noInlineKey, On: true, Severity: wire.SeverityError})
 			slices.SortFunc(resp.Entries, func(a, b wire.Entry) int { return strings.Compare(a.Key, b.Key) })
 		}
-		n := printed.LinterOptions.ReportUnusedDisableDirectives
+		n := linter.ReportUnusedDisableDirectives
 		if n == nil {
 			return resp, nil
 		}

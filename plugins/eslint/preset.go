@@ -3,9 +3,11 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -60,83 +62,177 @@ var registry = map[string]registered{
 	"storybook":                                    {ident: "storybook", pkg: "eslint-plugin-storybook", ref: "storybook"},
 }
 
-// Preset writes the flat config array. The SDK's declarative writer decides every rule's severity and options (the
-// same words as before), and this reshapes its object: the rules of core ESLint in one config object, and the rules
-// of each plugin in an object that registers the plugin under its prefix. Every object carries `files`. An array
-// is what a project's eslint.config spreads, and the import of each plugin sits in this file, so under an isolated
-// linker the package resolves from the project's own node_modules and not from a hoisted root.
-func (e Eslint) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
-	if err := refuseNoPlace(req.Entries); err != nil {
-		return wire.PresetResponse{}, err
+// written is the config of the entries in parts, with every object held in at. The SDK's declarative writer decides
+// every rule's severity and options, and this reshapes its object: the rules of core ESLint in one config object, and
+// the rules of each plugin in an object that registers the plugin under its prefix. Every object carries `files`. The
+// import of each plugin sits in the file, so under an isolated linker the package resolves from the project's own
+// node_modules. A refusal points at /entries/<n> of the entries given.
+func (e Eslint) written(version, mark string, entries []wire.PresetEntry, at scope) ([]flatConfig, []wire.NotDone, error) {
+	if err := refuseNoPlace(entries); err != nil {
+		return nil, nil, err
 	}
-	bans, err := readBans(req.Entries)
+	bans, err := readBans(entries)
 	if err != nil {
-		return wire.PresetResponse{}, err
+		return nil, nil, err
 	}
-	merged, banNotes, err := writeBans(bans)
+	merged, _, err := writeBans(bans)
 	if err != nil {
-		return wire.PresetResponse{}, err
+		return nil, nil, err
 	}
 	// the declarative writer is given neither the bans, which are merged here, nor a list, which it would write as one
-	// option
-	declared := req
-	declared.Entries = []wire.PresetEntry{}
-	for _, entry := range req.Entries {
+	// option. from is where each entry it is given stands in entries.
+	declared := []wire.BuildEntry{}
+	var from []int
+	for i, entry := range entries {
 		if _, _, ok := splitBan(entry.Key); ok {
 			continue
 		}
 		if _, _, ok := listOf(entry); ok {
 			entry.Value, entry.Options = nil, nil
 		}
-		declared.Entries = append(declared.Entries, entry)
+		declared = append(declared, wire.BuildEntry{PresetEntry: entry, Files: []string{}, Exempt: []string{}})
+		from = append(from, i)
 	}
-	resp, err := e.Plugin.Preset(declared)
+	resp, err := e.Plugin.Build(wire.BuildRequest{ToolVersion: version, VersionFrom: wire.VersionManifest, Mark: mark,
+		Packages: []wire.BuildPackage{{Tags: []string{}, Entries: declared}}})
 	if err != nil {
-		return resp, err
+		return nil, nil, repointed(err, "/packages/0/entries/", "/entries/", from)
 	}
-	for i := range resp.Files {
-		text, err := reshape(resp.Files[i].Text, req.Entries, merged)
+	var parts []flatConfig
+	for _, f := range resp.Files {
+		p, err := reshapeParts(f.Text, entries, merged, at)
 		if err != nil {
-			return wire.PresetResponse{}, err
+			return nil, nil, err
 		}
-		resp.Files[i].Text = text
+		parts = append(parts, p)
 	}
-	resp.Notes = append(resp.Notes, append(banNotes, notesOf(resp.Files)...)...)
-	return resp, nil
+	return parts, resp.NotDone, nil
+}
+
+// repointed is err with a pointer that starts with old made to start with new, its entry's number taken through from.
+func repointed(err error, old, new string, from []int) error {
+	var refused *wire.Error
+	if !errors.As(err, &refused) {
+		return err
+	}
+	rest, ok := strings.CutPrefix(refused.Path, old)
+	if !ok {
+		return err
+	}
+	number, tail, _ := strings.Cut(rest, "/")
+	n, numbered := strconv.Atoi(number)
+	if numbered != nil || n < 0 || n >= len(from) {
+		return err
+	}
+	out := *refused
+	out.Path = new + strconv.Itoa(from[n])
+	if tail != "" {
+		out.Path += "/" + tail
+	}
+	return &out
 }
 
 // projectService is the member of the typed rules' object that has them read the project's tsconfig.
 const projectService = "    \"languageOptions\": {\n      \"parserOptions\": {\n        \"projectService\": true\n      }\n    },\n"
 
-// projectServiceNote is the line a person reads where the preset holds a typed rule.
-const projectServiceNote = "typed rules need a tsconfig.json that holds the linted files"
+// tsconfigNote stands at the head of a built config that has a typed rule.
+const tsconfigNote = "typed rules need a tsconfig.json that holds the linted files"
 
-// reactWaiverNote says why the install line carries --legacy-peer-deps: eslint-plugin-react 7.37.5 declares no
-// eslint 10 in its peer range (it stops at ^9.7) and has no later release, so npm's peer check is waived for the
-// install, and its rules run under eslint 10.
-const reactWaiverNote = "the install line waives npm's peer check (--legacy-peer-deps) for eslint-plugin-react 7.37.5, whose peer range stops at eslint ^9.7; its rules run under eslint 10"
-
-// notesOf is the notes of a preset, display only: the tsconfig line where the file turns projectService on, and the
-// react waiver where it imports eslint-plugin-react.
-func notesOf(files []wire.PresetFile) []string {
-	var notes []string
-	for _, f := range files {
-		if strings.Contains(f.Text, "\"projectService\": true") {
-			notes = append(notes, projectServiceNote)
+// filesOf is the files a rule of this key stands on, in an object held in at.
+func filesOf(key string, at scope) ([]string, error) {
+	if key == addonsRule {
+		// the main file is named from the config's folder, and below a folder it is any .storybook/main
+		if len(at.within) > 0 {
+			return []string{"**/" + mainFiles}, nil
 		}
-		if strings.Contains(f.Text, "from \"eslint-plugin-react\";") {
-			notes = append(notes, reactWaiverNote)
-		}
+		return []string{mainFiles}, nil
 	}
-	return notes
+	if strings.HasPrefix(key, storyPrefix) {
+		return storyFiles, nil
+	}
+	needs, err := needsTypes(key)
+	if err != nil {
+		return nil, plugin.Bugf("preset: %v", err)
+	}
+	if needs || typeScriptAlone(key) {
+		return []string{typedGlob}, nil
+	}
+	return []string{flatFiles}, nil
 }
 
-// reshape reads the declarative writer's file, `export default { "rules": {...} };` under its comment lines, and
-// writes the flat config from it, with the merged bans and each list in place.
+// scope is where a config object holds: every alternative of within is a list of globs a file matches all of, and
+// exempt is the globs it is not held in. The zero scope is the preset's: every file the object names.
+type scope struct {
+	within [][]string
+	exempt []string
+}
+
+// head is the object's `files`, and its `ignores` where the scope has any.
+func (s scope) head(files []string) string {
+	var items []string
+	for _, f := range files {
+		if len(s.within) == 0 {
+			items = append(items, quote(f))
+		}
+		for _, all := range s.within {
+			var and []string
+			for _, glob := range append(slices.Clone(all), f) {
+				and = append(and, quote(glob))
+			}
+			items = append(items, "["+strings.Join(and, ", ")+"]")
+		}
+	}
+	out := "    \"files\": [\n      " + strings.Join(items, ",\n      ") + "\n    ],\n"
+	if len(s.exempt) > 0 {
+		var not []string
+		for _, glob := range s.exempt {
+			not = append(not, quote(glob))
+		}
+		out += "    \"ignores\": [\n      " + strings.Join(not, ",\n      ") + "\n    ],\n"
+	}
+	return out
+}
+
+// flatConfig is a config file in parts: its comment lines, its imports, and its objects.
+type flatConfig struct {
+	head    string
+	imports []string
+	objects []string
+}
+
+func (c flatConfig) assemble() string {
+	var out strings.Builder
+	out.WriteString(c.head)
+	if len(c.imports) > 0 {
+		out.WriteString("\n")
+		for _, i := range c.imports {
+			out.WriteString(i)
+		}
+		out.WriteString("\n")
+	}
+	if len(c.objects) == 0 {
+		out.WriteString("export default [];\n")
+	} else {
+		out.WriteString("export default [\n" + strings.Join(c.objects, ",\n") + "\n];\n")
+	}
+	return out.String()
+}
+
+// reshape is the whole file as the preset writes it.
 func reshape(text string, entries []wire.PresetEntry, merged map[string]json.RawMessage) (string, error) {
+	parts, err := reshapeParts(text, entries, merged, scope{})
+	if err != nil {
+		return "", err
+	}
+	return parts.assemble(), nil
+}
+
+// reshapeParts reads the declarative writer's file, `export default { "rules": {...} };` under its comment lines, and
+// writes the flat config from it, with the merged bans and each list in place.
+func reshapeParts(text string, entries []wire.PresetEntry, merged map[string]json.RawMessage, at scope) (flatConfig, error) {
 	head, body, ok := strings.Cut(text, "export default ")
 	if !ok {
-		return "", plugin.Bugf("preset: the declarative preset has no default export to reshape")
+		return flatConfig{}, plugin.Bugf("preset: the declarative preset has no default export to reshape")
 	}
 	var doc struct {
 		Rules map[string]json.RawMessage `json:"rules"`
@@ -144,7 +240,7 @@ func reshape(text string, entries []wire.PresetEntry, merged map[string]json.Raw
 	dec := json.NewDecoder(strings.NewReader(strings.TrimSuffix(strings.TrimSpace(body), ";")))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&doc); err != nil {
-		return "", plugin.Bugf("preset: the declarative preset is not the object this plugin reshapes: %v", err)
+		return flatConfig{}, plugin.Bugf("preset: the declarative preset is not the object this plugin reshapes: %v", err)
 	}
 	if doc.Rules == nil {
 		doc.Rules = map[string]json.RawMessage{}
@@ -153,7 +249,7 @@ func reshape(text string, entries []wire.PresetEntry, merged map[string]json.Raw
 		if list, _, ok := listOf(entry); ok && doc.Rules[entry.Key] != nil {
 			written, err := appendList(doc.Rules[entry.Key], list)
 			if err != nil {
-				return "", err
+				return flatConfig{}, err
 			}
 			doc.Rules[entry.Key] = written
 		}
@@ -164,9 +260,9 @@ func reshape(text string, entries []wire.PresetEntry, merged map[string]json.Raw
 	alone := map[string][]string{}  // the same, of the rules that stand on TypeScript files alone and need no types
 	var settings []string
 	if written, ok := doc.Rules[directivesKey]; ok {
-		object, err := directivesObject(written)
+		object, err := directivesObject(written, at)
 		if err != nil {
-			return "", err
+			return flatConfig{}, err
 		}
 		settings = append(settings, object)
 		delete(doc.Rules, directivesKey)
@@ -178,11 +274,11 @@ func reshape(text string, entries []wire.PresetEntry, merged map[string]json.Raw
 		}
 		if _, ok := registry[prefix]; prefix != "" && !ok && (prefix != trialPrefix || merged[key] == nil) {
 			at := slices.IndexFunc(entries, func(e wire.PresetEntry) bool { return e.Key == key })
-			return "", plugin.Refusedf(fmt.Sprintf("/entries/%d/key", max(at, 0)), "the rule %q is of the plugin %q, which this plugin does not register: it has no row in plugins/installs.yaml, so the preset cannot import it", key, prefix)
+			return flatConfig{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/key", max(at, 0)), "the rule %q is of the plugin %q, which this plugin does not register: it has no row in plugins/installs.yaml, so the preset cannot import it", key, prefix)
 		}
 		needs, err := needsTypes(key)
 		if err != nil {
-			return "", plugin.Bugf("preset: %v", err)
+			return flatConfig{}, plugin.Bugf("preset: %v", err)
 		}
 		if needs {
 			typed[prefix] = append(typed[prefix], key)
@@ -210,11 +306,7 @@ func reshape(text string, entries []wire.PresetEntry, merged map[string]json.Raw
 	object := func(files []string, prefix, language string, keys []string) error {
 		slices.Sort(keys)
 		var o bytes.Buffer
-		quoted := make([]string, len(files))
-		for i, f := range files {
-			quoted[i] = quote(f)
-		}
-		o.WriteString("  {\n    \"files\": [\n      " + strings.Join(quoted, ",\n      ") + "\n    ],\n" + language)
+		o.WriteString("  {\n" + at.head(files) + language)
 		if prefix == trialPrefix {
 			if !slices.Contains(imports, builtinImport) {
 				imports = append(imports, builtinImport)
@@ -255,45 +347,35 @@ func reshape(text string, entries []wire.PresetEntry, merged map[string]json.Raw
 			story := slices.DeleteFunc(groups[p], func(k string) bool { return k == addonsRule })
 			if len(story) > 0 {
 				if err := object(storyFiles, p, "", story); err != nil {
-					return "", err
+					return flatConfig{}, err
 				}
 			}
 			if len(main) > 0 {
-				if err := object([]string{mainFiles}, p, "", main); err != nil {
-					return "", err
+				files, err := filesOf(addonsRule, at)
+				if err != nil {
+					return flatConfig{}, err
+				}
+				if err := object(files, p, "", main); err != nil {
+					return flatConfig{}, err
 				}
 			}
 			continue
 		}
 		if err := object([]string{flatFiles}, p, "", groups[p]); err != nil {
-			return "", err
+			return flatConfig{}, err
 		}
 	}
 	for _, p := range slices.Sorted(maps.Keys(alone)) {
 		if err := object([]string{typedGlob}, p, "", alone[p]); err != nil {
-			return "", err
+			return flatConfig{}, err
 		}
 	}
 	for _, p := range slices.Sorted(maps.Keys(typed)) {
 		if err := object([]string{typedGlob}, p, projectService, typed[p]); err != nil {
-			return "", err
+			return flatConfig{}, err
 		}
 	}
-	var out strings.Builder
-	out.WriteString(head)
-	if len(imports) > 0 {
-		out.WriteString("\n")
-		for _, i := range imports {
-			out.WriteString(i)
-		}
-		out.WriteString("\n")
-	}
-	if len(objects) == 0 {
-		out.WriteString("export default [];\n")
-	} else {
-		out.WriteString("export default [\n" + strings.Join(objects, ",\n") + "\n];\n")
-	}
-	return out.String(), nil
+	return flatConfig{head: head, imports: imports, objects: objects}, nil
 }
 
 // quote is a JSON string, which is also a JS string.

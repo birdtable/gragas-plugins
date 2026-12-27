@@ -24,6 +24,7 @@ const vetLine = "go vet -vettool $(go tool -modfile=tools/go.mod -n go-analyzers
 var starts = map[string]string{
 	"actionlint":    "actionlint",
 	"agnix":         "agnix",
+	"ast-grep":      "node_modules/.bin/ast-grep",
 	"cspell":        "node_modules/.bin/cspell",
 	"eslint":        "node_modules/.bin/eslint",
 	"gitleaks":      "gitleaks",
@@ -40,7 +41,6 @@ var starts = map[string]string{
 
 // noLine is the plugins with no run line, each with why.
 var noLine = map[string]string{
-	"ast-grep":           "its 4.0.0 states none, and no run has tried one",
 	"claude-code":        "a harness, not a linter",
 	"conftest":           "only the project knows its inputs",
 	"dependency-cruiser": "only the project knows its source folders",

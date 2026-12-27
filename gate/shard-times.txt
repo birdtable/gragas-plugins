@@ -4,7 +4,7 @@
 # row here only balances the shards better.
 actionlint/3.0.0 20
 agnix/3.0.0 94
-ast-grep/4.0.0 34
+ast-grep/5.0.0 34
 conftest/3.0.3 25
 cspell/3.0.1 146
 dependency-cruiser/3.0.1 30
@@ -26,7 +26,7 @@ html-validate/3.0.0 99
 html-validate/3.0.1 184
 knip/3.0.0 240
 lychee/3.0.0 156
-markdownlint-cli2/3.0.2 166
+markdownlint-cli2/4.0.0 166
 oasdiff/3.0.0 88
 osv-scanner/3.0.0 23
 prettier/3.0.1 146

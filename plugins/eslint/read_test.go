@@ -67,7 +67,7 @@ func TestARuleLowerForOneFileIsNotHidden(t *testing.T) {
 	}
 	js := printed(`"a":[2],"b":[0],"only-js":[2],"` + typed + `":[0],"` + alone + `":[0]`)
 	ts := printed(`"a":[1],"b":[2],"only-ts":[2],"` + typed + `":[2],"` + alone + `":[2]`)
-	out := answer(t, []byte(`{"body":{"config":[],"have":[`+js+`,`+ts+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"entries"}`))
+	out := answer(t, []byte(`{"body":{"config":[],"have":[`+js+`,`+ts+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`))
 	var resp struct {
 		Ok struct {
 			Entries []struct {
@@ -117,7 +117,7 @@ func TestTheReadReportsESLintReactsSettings(t *testing.T) {
 	}
 	const rules = `"rules":{"@eslint-react/no-missing-key":[2],"@eslint-react/no-array-index-key":[0],"no-var":[2]}`
 	read := func(js, ts string) string {
-		return string(answer(t, []byte(`{"body":{"config":[],"have":[`+printed(js)+`,`+printed(ts)+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"entries"}`)))
+		return string(answer(t, []byte(`{"body":{"config":[],"have":[`+printed(js)+`,`+printed(ts)+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`)))
 	}
 	plain := `{` + rules + `}`
 	set := `{"settings":{"react-x":{"importSource":"@pika/react"}},` + rules + `}`
@@ -143,7 +143,7 @@ func TestTheReadTellsAReactVersion(t *testing.T) {
 			t.Fatal(err)
 		}
 		run := `{"cut":false,"exit":0,"files":[],"kind":"run","round":0,"stderr":{"text":""},"stdout":{"text":` + string(b) + `},"step":0}`
-		return string(answer(t, []byte(`{"body":{"config":[],"have":[`+run+`,`+run+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":3,"features":[],"op":"entries"}`)))
+		return string(answer(t, []byte(`{"body":{"config":[],"have":[`+run+`,`+run+`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`)))
 	}
 	for _, tc := range []struct {
 		set     string

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -60,7 +61,7 @@ func entryValues(packages []wire.BuildPackage) (*yaml.Node, map[string]wire.Seve
 
 func (p *plug) Compare(r wire.CompareRequest) (wire.CompareResponse, error) {
 	resp := wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}}
-	at := slices.IndexFunc(r.Built, func(f wire.File) bool { return f.Path == mergeFile })
+	at := slices.IndexFunc(r.Built, func(f wire.File) bool { return path.Base(f.Path) == mergeFile })
 	if at < 0 {
 		return resp, plugin.Refusedf("/built", "the built files hold no %s", mergeFile)
 	}
@@ -292,7 +293,18 @@ func (c comparison) item(n *yaml.Node, path []string) {
 	case "linters.exclusions.rules", "severity.rules":
 		c.row(n, at)
 	case "linters.exclusions.paths", "linters.exclusions.paths-except", "linters.exclusions.presets":
+		// The build leaves installed packages out itself (project_build.go).
+		if at == "linters.exclusions.paths" && n.Value == installedPackages {
+			c.line(n, "", wire.VerdictCovered, n.Value, n.Value, "")
+			return
+		}
 		c.line(n, "", wire.VerdictWeaker, "", text(n), "theirs")
+	case "formatters.exclusions.paths":
+		if n.Value == installedPackages {
+			c.line(n, "", wire.VerdictCovered, n.Value, n.Value, "")
+			return
+		}
+		c.line(n, "", wire.VerdictExtra, "", text(n), "")
 	default:
 		if linter == "" {
 			c.line(n, "", wire.VerdictExtra, "", text(n), "")

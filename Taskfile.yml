@@ -514,14 +514,14 @@ tasks:
       - cmd: env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins-plants.sh
         timeout: 20m
 
-  # The test that runs ESLint in a pnpm project, a member of its own: it needs node with corepack and the npm registry and takes
-  # seconds the Go tests do not, so go-tests does not run it (its folder, plugins/eslint/_pnpm, has a leading underscore, which
-  # `./...` leaves out) and this names it.
+  # The tests that run a real tool from npm, a member of their own: ESLint in a pnpm project, and markdownlint-cli2 on the line
+  # build gives. They need node with corepack and the npm registry and take seconds the Go tests do not, so go-tests does not
+  # run them (their folders have a leading underscore, which `./...` leaves out) and this names them.
   plugins-pnpm:
-    desc: The eslint plugin's preset run by ESLint in a pnpm project with the isolated linker (plugins/eslint/_pnpm), which go-tests leaves out
+    desc: The eslint plugin's preset run by ESLint in a pnpm project with the isolated linker (plugins/eslint/_pnpm), and the line build gives run by the pinned markdownlint-cli2 (plugins/markdownlint-cli2/_npm); go-tests leaves both out
     cmds:
-      - cmd: sh gate/go-work.sh test . "{{.GO}}" plugins/eslint:./_pnpm
-        timeout: 10m
+      - cmd: sh gate/go-work.sh test . "{{.GO}}" plugins/eslint:./_pnpm plugins/markdownlint-cli2:./_npm
+        timeout: 20m
 
   # The rule list the oasdiff plugin holds, against the list the pinned oasdiff prints: a member of its own, since the
   # tool is placed for Linux alone and go-tests, which also runs elsewhere, leaves the folder out.
