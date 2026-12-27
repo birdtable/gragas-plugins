@@ -3,10 +3,11 @@
 # step check prints is added as printed, once, and check is asked again; any other line check alone prints is not
 # added, and is red. Then check leaves none of the served tools unchecked, says of nothing of theirs that it is not
 # judged, misses no line, lists nothing that gragas's own files cause but one row known by name, has judged for each a
-# rule that tool alone checks, and ends on done with 0. Last, a person's own commit goes through the printed hooks.
+# rule that tool alone checks, and ends on done with 0. Last, a person's own commit and push go
+# through the printed hooks.
 
 # The Taskfile is written from what check and the rulebook say, and from nothing else.
-cp .github/ci/trial/Taskfile.yml "$folder/Taskfile.yml"
+taskfile "$go_at"
 
 # CI's lines go in a workflow, which init names no file for.
 mkdir -p "$folder/.github/workflows"
@@ -103,3 +104,7 @@ echo "---------------- the first commit, through the printed hooks"
 in_env "$folder" "$home" env GIT_AUTHOR_NAME=trial GIT_AUTHOR_EMAIL=trial@example.invalid GIT_COMMITTER_NAME=trial \
   GIT_COMMITTER_EMAIL=trial@example.invalid git commit --allow-empty -m "the first commit" ||
   fail "the first commit is refused by the printed hooks"
+echo "---------------- the first push, through the printed hooks"
+git init -q --bare "$work/remote.git"
+rm -f "$folder/.gragas/holds.json"
+in_env "$folder" "$home" git push "$work/remote.git" HEAD:refs/heads/main || fail "the first push is refused by the printed hooks"

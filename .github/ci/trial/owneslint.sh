@@ -49,5 +49,12 @@ if read_own with-own; then
   fi
 fi
 
+# For the reader: a failing finding nobody can explain is a fault, whatever else holds.
+for name in with-own without-own; do
+  [ -f "$work/$name.json" ] || continue
+  echo "================ $name: closing word and every failing finding"
+  jq -r '"word: \(.word)", (.findings[] | select(.fails) | "\(.kind) \(.rule // "") \(.entity): \(.msg)")' "$work/$name.json" || true
+done
+
 [ "$red" = 0 ] || { echo "::error::red: the errors above name each thing that failed"; exit 1; }
 echo "proved: a project with its own eslint.config.js has the rule in force, or check fails because of that file"

@@ -402,5 +402,11 @@ else
   fail "no project on $release to run a, b and c on"
 fi
 
+# For the reader: what still fails after the move, line by line.
+for name in new moved; do
+  echo "================ what check fails on, $name"
+  cat "$work/$name.failing" || echo "not read"
+done
+
 [ "$red" = 0 ] || { echo "::error::red: the errors above name each point that failed"; exit 1; }
 echo "the road from 2.0.0 to 4.0.0 holds"

@@ -6,7 +6,7 @@
 #
 # The third argument is the project:
 #   with, without  Go, TypeScript and Markdown, with the rulebook's npm package installed from the release made here,
-#                  or not; ends in one planted break for each tool, found by the tool's own run
+#                  or not; goes through untouched.sh, then one planted break for each tool is found by its own run
 #   five           a package below and an ast-grep config of its own; ends in five.sh
 #   react          a React app, with a tsconfig that turns JSX on; ends in untouched.sh
 #   beside         a Go module beside a TypeScript package; ends in untouched.sh, and nothing of a TypeScript tool is
@@ -71,7 +71,31 @@ if [ "$package" != folder-go ]; then
   # A TypeScript project has one, and init proposes the ts part by it.
   echo '{}' >"$folder/tsconfig.json"
 fi
+# taskfile <folder of the Go module, or none>: Taskfile.yml as a person would write it for that project: without the Go
+# commands where there is no Go, and with them in the module's folder where that is not the root.
+taskfile() {
+  awk -v at="$1" '
+    /gofmt|go mod|go vet|go build|go test|golangci-lint|govulncheck|GOFLAGS/ && /^ *(- cmd:|#)/ && !/^# / {
+      if (at == "none") { gone = /- cmd:/; next }
+      if (at != ".") {
+        up = at; gsub(/[^\/]+/, "..", up)
+        sub(/go mod/, "go -C " at " mod"); sub(/go vet/, "go -C " at " vet"); sub(/go build/, "go -C " at " build")
+        sub(/go test/, "go -C " at " test"); sub(/govulncheck \./, "govulncheck -C " at " .")
+        if (/cmd: golangci-lint/) { sub(/golangci-lint/, "cd " at " \\&\\& golangci-lint"); sub(/--config /, "--config " up "/") }
+      }
+    }
+    gone && /timeout:/ { gone = 0; next }
+    { gone = 0; print }' .github/ci/trial/Taskfile.yml >"$folder/Taskfile.yml"
+  echo "---------------- Taskfile.yml, the Go module at: $1"
+  cat "$folder/Taskfile.yml"
+}
 kinds=cli
+go_at=.
+case $package in
+react | folder-ts) go_at=none ;;
+beside) go_at=packages/server ;;
+toolsgo) go_at=tools ;;
+esac
 case $package in
 with | without | five | owneslint | folder-go) go_module "$folder" trial ;;
 esac
@@ -343,6 +367,8 @@ fi
 
 case $package in
 owneslint)
+  taskfile "$go_at"
+  git -C "$folder" add Taskfile.yml
   # shellcheck source=owneslint.sh
   . .github/ci/trial/owneslint.sh
   exit 0
@@ -360,6 +386,9 @@ react | beside | toolsgo)
   exit 0
   ;;
 esac
+
+# shellcheck source=untouched.sh
+. .github/ci/trial/untouched.sh
 
 # check read every one of them.
 gg "$folder" check || echo "check ended $?"
