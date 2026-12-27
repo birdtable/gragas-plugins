@@ -39,5 +39,5 @@
   ],
   "place": ["rules.yml"],
   "setting": {"file": "rules.yml", "at": "/ruleDirs", "form": "list"},
-  "wasm": "sha256:61780a1deecadf578313716061be2a1e5c2cfe81777820dd5f12b075cd5ea751"
+  "wasm": "sha256:ed13cb31cb804475963cb26597771d71bfbc2e9c3da368f5cc5fbd1cacc856aa"
 }
