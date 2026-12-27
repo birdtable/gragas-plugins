@@ -43,8 +43,6 @@ var (
 	// storyPattern and mainPattern are what storybook's probes answer, where a config names storybook.
 	storyPattern = regexp.MustCompile(`^(?:[A-Za-z0-9_.@ -]+/)*(?:\*\*/)?\*\.stor(?:y|ies)\.(?:js|ts|\{[a-z,]+\}|@\([a-z|]+\))$`)
 	mainPattern  = regexp.MustCompile(`^\.storybook/main\.(?:js|@\([a-z|]+\))$`)
-	// noise is what a list of written patterns holds beside its brackets and commas.
-	noise = regexp.MustCompile(`//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|` + "`[^`\\\\$]*`")
 	// shorthand is files or ignores given by a variable of that name, and basePath is the key, written or given so.
 	shorthand = regexp.MustCompile(`[{,]\s*(files|ignores)\s*[,}]`)
 	basePath  = regexp.MustCompile(`\bbasePath["']?\s*[:,}]`)
@@ -81,8 +79,8 @@ func listed(text string) string {
 // written is a config's text with its comments blanked, byte for byte, so that no key and no bracket is read out of one
 // or hidden by one.
 func written(f wire.Config) string {
-	return noise.ReplaceAllStringFunc(f.Data.Text(), func(s string) string {
-		if s[0] == '/' {
+	return overLexemes(f.Data.Text(), func(s string) string {
+		if comment(s) {
 			return strings.Repeat(" ", len(s))
 		}
 		return s
@@ -204,7 +202,7 @@ func unseen(config []wire.Config) []string {
 			// A list or a text is taken whole only where nothing but a comma or a closing bracket follows it.
 			after := strings.TrimLeft(value[len(list):], " \t\r\n")
 			whole := after == "" || strings.ContainsRune(",})]", rune(after[0]))
-			if list != "" && whole && strings.Trim(noise.ReplaceAllString(list, ""), "[], \t\r\n") == "" {
+			if list != "" && whole && strings.Trim(overLexemes(list, unbuilt), "[], \t\r\n") == "" {
 				continue
 			}
 			if list != "" && !whole {
@@ -270,6 +268,15 @@ func unfollowedKeys(text string) []string {
 		}
 	}
 	return out
+}
+
+// unbuilt takes a comment and a text that is written out out of a list, and leaves what is built: a template text with
+// a "$" or an escape, and a regular expression.
+func unbuilt(s string) string {
+	if comment(s) || s[0] == '"' || s[0] == '\'' || s[0] == '`' && !strings.ContainsAny(s, "$\\") {
+		return ""
+	}
+	return s
 }
 
 // withNotLookedAt adds the entry that names the patterns the read does not follow, where the config has one.
