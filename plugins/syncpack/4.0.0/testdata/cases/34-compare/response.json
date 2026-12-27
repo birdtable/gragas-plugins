@@ -14,11 +14,6 @@
       }
     ],
     "missing": [],
-    "unread": [
-      {
-        "file": "project.json",
-        "why": "source names the package.json files syncpack reads, and whether it leaves one out is not judged"
-      }
-    ]
+    "unread": []
   }
 }

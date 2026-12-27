@@ -83,8 +83,10 @@ func (Syncpack) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 				}
 			}
 		}
-		if _, ok := root["source"]; ok && len(asked) > 0 {
-			out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: "source names the package.json files syncpack reads, and whether it leaves one out is not judged"})
+		// What source leaves unread is not judged, so it is shown; a pattern that is weaker has its own row.
+		var value bytes.Buffer
+		if raw, ok := root["source"]; ok && !slices.ContainsFunc(found, func(w weak) bool { return w.at == "source" }) && json.Compact(&value, raw) == nil {
+			out.Lines = append(out.Lines, wire.CompareLine{File: f.Path, Line: at["source"], EndLine: at["source"], Folders: []string{}, Verdict: wire.VerdictExtra, Theirs: value.Bytes()})
 		}
 	}
 

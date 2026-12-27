@@ -3,9 +3,9 @@
 The syncpack plugin, for syncpack 15.3.3 up to 16. syncpack cannot extend a config, so gragas builds
 `.gragas/presets/syncpack/syncpackrc.json` and the setting is `syncpack lint --config <that file>`. The project's own
 lines stand in `project.json` beside it: they go into the built file (objects key by key, the project winning, a list
-the project writes its own whole) and are held to the same allowlist as a config, so a line that weakens a check builds
-nothing. `gragas check` names such a line in either file. `source` says which `package.json` files syncpack reads, and
-whether it leaves one out is not judged: check says so. A config syncpack would take by itself (`.syncpackrc`,
+the project writes its own whole) and are held to the same allowlist as a config, so a line that weakens a check
+builds nothing. `gragas check` names such a line in either file. It shows the project's `source`, which says which
+`package.json` files syncpack reads, and does not judge it. A config syncpack would take by itself (`.syncpackrc`,
 `.syncpackrc.json`) is named by check, to be moved into `project.json`. One run of syncpack reads the whole workspace,
 so there is one built file: what a rulebook or a decision asks of one folder alone, or asks to be off or lower, is
 listed as not done.
