@@ -100,9 +100,12 @@ func nodeJSON(b *bytes.Buffer, n *yaml.Node) error {
 		}
 		b.WriteString("]")
 	case yaml.ScalarNode:
-		var v any
-		if err := n.Decode(&v); err != nil {
-			return fmt.Errorf("line %d: %w", n.Line, err)
+		// a string is its own text, and decoding it again costs the interpreter for every one
+		var v any = n.Value
+		if n.Tag != "!!str" {
+			if err := n.Decode(&v); err != nil {
+				return fmt.Errorf("line %d: %w", n.Line, err)
+			}
 		}
 		vb, err := json.Marshal(v)
 		if err != nil {

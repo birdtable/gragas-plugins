@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -83,13 +84,6 @@ func reachesInto(glob, folder string) bool {
 
 func (m merger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	out := wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}}
-	// each package's entries are written once as they were sent, so that a refusal points at the entry it is of
-	for i, pkg := range req.Packages {
-		if _, err := m.written(req.ToolVersion, req.Mark, pkg.Entries); err != nil {
-			return wire.BuildResponse{}, ofPackage(i, err)
-		}
-	}
-
 	// a rule at report is in no built file, as a rule left out is
 	left := slices.Clone(req.LeftOut)
 	var report []wire.RuleLevel
@@ -290,6 +284,12 @@ func (m merger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	}
 	resp, err := m.written(req.ToolVersion, req.Mark, entries)
 	if err != nil {
+		if at := m.refusedAsSent(req, req.Packages); at != nil {
+			return wire.BuildResponse{}, at
+		}
+		return wire.BuildResponse{}, err
+	}
+	if err := m.refusedAsSent(req, unwritten(req.Packages, entries)); err != nil {
 		return wire.BuildResponse{}, err
 	}
 	out.NotDone = append(out.NotDone, resp.NotDone...)
@@ -316,6 +316,43 @@ func (m merger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		out.Files = append(out.Files, wire.BuiltFile{Path: shownName, Text: string(b) + "\n", Role: wire.RoleShown})
 	}
 	return out, nil
+}
+
+// refusedAsSent is the refusal of the first package whose entries the SDK does not take, pointing at the entry where it
+// stands in the request. packages are req's, each with all of its entries or with some: an entry is refused for what it
+// holds alone, so the whole package is written again only to say where.
+func (m merger) refusedAsSent(req wire.BuildRequest, packages []wire.BuildPackage) error {
+	for i, pkg := range packages {
+		if len(pkg.Entries) == 0 {
+			continue
+		}
+		if _, err := m.written(req.ToolVersion, req.Mark, pkg.Entries); err != nil {
+			if _, whole := m.written(req.ToolVersion, req.Mark, req.Packages[i].Entries); whole != nil {
+				err = whole
+			}
+			return ofPackage(i, err)
+		}
+	}
+	return nil
+}
+
+// unwritten is each package with the entries that were not written as they were sent: those left out or at report, and
+// those that differ from the one written under their id.
+func unwritten(packages []wire.BuildPackage, written []wire.BuildEntry) []wire.BuildPackage {
+	byKey := map[string]wire.BuildEntry{}
+	for _, e := range written {
+		byKey[e.Key] = e
+	}
+	out := make([]wire.BuildPackage, len(packages))
+	for i, pkg := range packages {
+		for _, e := range pkg.Entries {
+			w, ok := byKey[e.Key]
+			if !ok || e.Target != w.Target || e.Severity != w.Severity || e.Off != w.Off || !bytes.Equal(e.Value, w.Value) || !bytes.Equal(e.Options, w.Options) {
+				out[i].Entries = append(out[i].Entries, e)
+			}
+		}
+	}
+	return out
 }
 
 // written is the SDK's build of entries as one package at the root, which writes rules.yml. Where an entry holds is
