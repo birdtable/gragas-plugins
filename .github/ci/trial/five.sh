@@ -70,7 +70,14 @@ if read_check first; then
 fi
 
 if read_check base; then
-  rows_left=$(jq -c --argjson served "$served_json" '.not_checked[] | select((.tool // "") as $tool | .msg as $msg |
+  # One row is expected and named: markdownlint-cli2 has no run line, since the form cannot hold its pattern.
+  no_line='(.msg | startswith("whether CI runs markdownlint-cli2, which holds ") and
+    endswith(", was not checked: its plugin gives no command that reads the whole tree"))'
+  echo "---------------- the one row named: whether CI runs markdownlint-cli2"
+  named=$(jq -c ".not_checked[] | select($no_line)" "$work/base.json")
+  printf '%s\n' "$named"
+  [ "$(printf '%s' "$named" | grep -c .)" = 1 ] || fail "the named row of markdownlint-cli2 is not there exactly once"
+  rows_left=$(jq -c --argjson served "$served_json" ".not_checked[] | select($no_line | not)"' | select((.tool // "") as $tool | .msg as $msg |
     $served | any(. as $t | $tool == $t or ($msg | startswith($t + ":") or startswith("the own lines of " + $t + " were not held") or
     startswith("whether CI runs " + $t + ","))))' "$work/base.json")
   [ -z "$rows_left" ] || { printf '%s\n' "$rows_left"; fail "check left a tool not checked"; }
