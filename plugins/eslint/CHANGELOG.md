@@ -45,7 +45,8 @@ Update from 3.2.1. A major version.
   under `scope.notFor` in its options. A read takes 23 such folders at most,
   21 with storybook.
 - What the read finds in the config's own text and does not look at is named under the entry `scope.notLookedAt`: a pattern it does not follow,
-  `files` or `ignores` that are built or imported, and `basePath`.
+  `files` or `ignores` that are built or imported, `basePath`, and a computed or escaped key of an object that holds
+  `rules`, `plugins` or `languageOptions`.
 - A config that sets `linterOptions.noInlineConfig` has the entry `linterOptions.noInlineConfig` in its read.
 
 ## 3.2.1

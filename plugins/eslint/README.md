@@ -213,8 +213,10 @@ pattern with a wildcard or another sign among its folders, one that names files 
 the project's tools listing shows it. What an imported
 or spread config object holds for its own folders and files is not seen and not named,
 and where a later object sets a rule again for only some of an earlier object's files, the read can show the rule as
-those files have it and say nothing of the rest. The read goes by the config's text: `files` or
-`ignores` that do not stand there as a written key are not seen and not named either.
+those files have it and say nothing of the rest. The read goes by the config's text: it follows keys
+and patterns written out in full, and lists under `scope.notLookedAt` an object it cannot follow, one that holds `rules`,
+`plugins` or `languageOptions` beside a key that is computed or written with an escape. `files` or `ignores` that reach an
+object in another way, as by a spread, are not seen and not named either.
 
 ## Disable comments
 

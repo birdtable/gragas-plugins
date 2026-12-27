@@ -193,6 +193,7 @@ func unseen(config []wire.Config) []string {
 		if basePath.MatchString(text) {
 			out = append(out, "basePath")
 		}
+		out = append(out, unfollowedKeys(text)...)
 		for _, at := range scopeAt.FindAllStringIndex(text, -1) {
 			name := "ignores"
 			if strings.HasPrefix(text[at[0]:], "files") {
@@ -219,6 +220,53 @@ func unseen(config []wire.Config) []string {
 		}
 		for _, m := range shorthand.FindAllStringSubmatch(masked(text), -1) {
 			out = append(out, m[1]+": "+m[1])
+		}
+	}
+	return out
+}
+
+// unfollowedKeys names each key that is computed or written with an escape, so that the read cannot tell which key it
+// is, of an object that also holds rules, plugins or languageOptions. Text is a config's text with its comments blanked.
+func unfollowedKeys(text string) []string {
+	code := masked(text)
+	var out []string
+	for from := range len(code) {
+		end := -1
+		if code[from] == '{' {
+			end = closing(code, from)
+		}
+		if end < 0 {
+			continue
+		}
+		var unfollowed []string
+		holds, depth, start := false, 0, from+1
+		for i := from + 1; i <= end; i++ {
+			c := code[i]
+			switch {
+			case i < end && strings.IndexByte("{[(", c) >= 0:
+				depth++
+			case i < end && strings.IndexByte("}])", c) >= 0:
+				depth--
+			case depth == 0 && (i == end || c == ',' || c == ':'):
+				// start is -1 from a key's colon to the next comma: what stands there is a value.
+				if start >= 0 {
+					key := strings.TrimSpace(text[start:i])
+					switch strings.Trim(key, "[]\"'`") {
+					case "rules", "plugins", "languageOptions":
+						holds = true
+					}
+					if c == ':' && (strings.HasPrefix(key, "[") || strings.Contains(key, `\`)) {
+						unfollowed = append(unfollowed, "key: "+key)
+					}
+				}
+				start = -1
+				if c == ',' {
+					start = i + 1
+				}
+			}
+		}
+		if holds {
+			out = append(out, unfollowed...)
 		}
 	}
 	return out
