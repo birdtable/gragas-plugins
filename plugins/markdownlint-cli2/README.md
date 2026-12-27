@@ -29,7 +29,10 @@ JavaScript, no line is added and every rule of the built file is named under `no
 The manifest's setting is `/extends`. gragas hands `build` none of the project's own config files, so in a project
 the line it asks for is always `extends` in `.markdownlint.jsonc`. Where the project keeps its settings in a
 `.markdownlint-cli2.*` file, a new `.markdownlint.jsonc` takes the place of that file's `config`, and it is read before
-a `.markdownlint.json` or `.yaml` too, so carry those settings over into the new file.
+a `.markdownlint.json` or `.yaml` too, so carry those settings over into the new file and delete the old
+`.markdownlint-cli2.*` file. `gragas check` reads one config, and a `.markdownlint-cli2.*` file comes before
+`.markdownlint.jsonc`, so an old file that stays is the one it reads. The old file's other options, such as `ignores`,
+have no place in a `.markdownlint.jsonc` and end with that file.
 
 markdownlint holds one setting of a rule for every file. The built file is the root package's. An entry that a package
 below has otherwise, a root entry it lacks, a level or a leave-out asked for some folders only, and an entry's `files`
