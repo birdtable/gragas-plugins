@@ -30,6 +30,14 @@ case $go_at in
     fail "golangci-lint in the module's folder did not find the planted break by the name of its linter"
   ;;
 esac
+if [ "$package" = react ]; then
+  echo "---------------- ESLint's own run over the project, its test file among them"
+  in_env "$folder" "$home" node_modules/.bin/eslint --format json . >"$work/react-eslint.json" 2>"$work/react-eslint.err" ||
+    { cat "$work/react-eslint.err"; fail "ESLint does not pass over the untouched React project"; }
+  jq -r '.[] | .filePath as $file | .messages[] | "\($file): \(.ruleId // "no rule"): \(.message)"' "$work/react-eslint.json" || true
+  jq -e 'any(.[]; .filePath | endswith("/src/app.test.tsx"))' "$work/react-eslint.json" >/dev/null ||
+    fail "ESLint did not lint the React project's test file"
+fi
 if [ "$package" = toolsgo ] || [ "$package" = react ]; then
   git -C "$folder" log --oneline | wc -l | sed 's/^ */commits of the project: /'
   slowest=0

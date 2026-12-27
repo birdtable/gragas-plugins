@@ -112,7 +112,8 @@ setup_old() {
   printf 'ruleDirs:\n  - rules\n' >"$folder/sgconfig.yml"
   printf '# Orchard\n\nA small project.\n' >"$folder/README.md"
   # A file too long, for the waiver to cover a real finding; a Go module with a tool config of its own at the root.
-  seq -f 'export const n%g = 1;' 1 3000 >"$folder/src/long.ts"
+  # Its first line cites the waiver's id, which the first waiver of a project gets: check reads configs and comments.
+  { echo '/* eslint-disable max-lines -- w-1 */'; seq -f 'export const n%g = 1;' 1 3000; } >"$folder/src/long.ts"
   printf 'module example.invalid/orchard\n\ngo 1.24\n' >"$folder/go.mod"
   printf 'package main\n\nfunc main() {}\n' >"$folder/main.go"
   printf 'version: "2"\nlinters:\n  enable:\n    - misspell\n' >"$folder/.golangci.yml"
@@ -346,14 +347,22 @@ b_point() {
   else
     fail "no project set up anew to compare with"
   fi
-  # That point: each waiver of waivers.json is written as a line of waivers.jsonl, and the old file removed.
+  # That point: each waiver of waivers.json becomes a line of waivers.jsonl, by the notes' own command, and the old
+  # file is removed.
   echo "---------------- waivers.json, as today's gragas left it"
   cat "$folder/.gragas/waivers.json"
-  jq -c '.. | objects | select(has("rule"))' "$folder/.gragas/waivers.json" >>"$folder/.gragas/waivers.jsonl"
+  jq -e '[.waivers[].id] == ["w-1"]' "$folder/.gragas/waivers.json" >/dev/null ||
+    fail "the waiver's id is not w-1, so the comment in src/long.ts cites another"
+  (cd "$folder" && jq -cS '.waivers[] | {format: 1} + .' .gragas/waivers.json >.gragas/waivers.jsonl)
+  cat "$folder/.gragas/waivers.jsonl"
   rm "$folder/.gragas/waivers.json"
   committed "$folder" "the waivers written anew"
   said "$folder" check
   if grep -F 'src/long.ts' "$work/said.out" | grep -qv 'waive'; then fail "the waiver does not count after it is written anew"; fi
+  # A plan of one more waiver, nothing applied: gragas refuses a file that is not in its own form.
+  gg "$folder" waive code.size.1 --path src --reason "a plan alone" --waiver-kind planned-fix \
+    --waiver-owner orchard --expiry "$(date -u -d '+60 days' +%F)" >"$work/plan.out" 2>&1 ||
+    { cat "$work/plan.out"; fail "gragas does not take waivers.jsonl as the notes' command writes it"; }
   [[ $ended = 0 || $ended = 1 ]] || fail "check ended $ended, so it did not judge"
   not_checked "$folder" "$served" || fail "check after the move did not judge every tool; its rows are above"
   own_kept "$folder"

@@ -47,7 +47,21 @@ unloaded eslint "${eslint_file:-eslint.config.mjs}" awk '!/\.gragas\/presets\/es
 unloaded tsc tsconfig.json jq 'del(.extends)'
 unloaded ast-grep sgconfig.yml grep -v -F .gragas/presets/ast-grep
 unloaded markdownlint-cli2 .markdownlint.jsonc jq 'del(.extends)'
-unloaded golangci-lint .github/workflows/check.yml grep -v -F 'golangci-lint run'
+# golangci-lint's line is a CI step. The workflow calls "task landing" too, which gragas does not follow, and the
+# Taskfile names golangci-lint: with its own step out, check says that it cannot be told and counts nothing as held.
+# With that call out as well, nothing is left that may run it, and a failing finding says so.
+grep -v -F 'golangci-lint run' "$folder/.github/workflows/check.yml" >"$work/untold.yml" || true
+cp "$work/untold.yml" "$folder/.github/workflows/check.yml"
+echo "---------------- golangci-lint: its CI step taken out, the call of task landing left"
+if read_check untold; then
+  jq -c '.not_checked[] | select(.msg | startswith("whether CI runs golangci-lint, "))' "$work/untold.json" >"$work/untold.rows"
+  cat "$work/untold.rows"
+  { [ "$(grep -c . "$work/untold.rows")" = 1 ] && grep -q -F 'cannot be told' "$work/untold.rows" &&
+    grep -q -F 'it is not counted as held' "$work/untold.rows"; } ||
+    fail "golangci-lint: with its CI step out, not one row says that it cannot be told and is not counted as held"
+fi
+back
+unloaded golangci-lint .github/workflows/check.yml grep -v -E 'golangci-lint run|task landing'
 
 # ESLint itself over the rulebook's own pairs of ts.errors.2, with the config as placed. Pair 2 is the one the rule is
 # bound with; pair 1 is printed and not judged.

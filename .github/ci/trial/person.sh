@@ -141,6 +141,10 @@ if [ "$package" = react ]; then
   echo '{"compilerOptions":{"jsx":"react-jsx"}}' >"$folder/tsconfig.json"
   printf 'import type { JSX } from "react";\n\nexport function App(): JSX.Element {\n  return <main>Hello</main>;\n}\n' \
     >"$folder/src/app.tsx"
+  # A test file with && in its JSX: two React rules need types, which a test file is linted without.
+  printf '%s\n' 'import type { JSX } from "react";' '' 'import { App } from "./app.js";' '' \
+    'export function Shown({ count }: { count: number }): JSX.Element {' \
+    '  return <section>{count > 0 && <App />}</section>;' '}' >"$folder/src/app.test.tsx"
   in_env "$folder" "$home" npm install --silent --no-audit --no-fund --save-exact react react-dom
   in_env "$folder" "$home" npm install --silent --no-audit --no-fund --save-dev --save-exact @types/react @types/react-dom
 fi
@@ -415,6 +419,7 @@ not_checked "$folder" "$(printf '%s\n' "${served[@]}" | jq -R . | jq -sc .)" ||
 own_run() {
   in_env "$folder" "$home" env PATH="$work/gobin:$PATH" GOTOOLCHAIN="$go_pin" "$@" 2>&1
 }
+# With warns=1 the rule is one the release sets as a warning: the tool names it as such, and ends 0.
 planted() {
   local name=$1 file=$2 content=$3 finding=$4 code=0 line out
   shift 4
@@ -439,7 +444,11 @@ planted() {
   rm -f "$folder/$file"
   echo "---------------- $name, with a planted break: ${argv[*]} (ended $code)"
   printf '%s\n' "$out"
-  { [ "$code" != 0 ] && grep -q -E "$finding" <<<"$out"; } || fail "$name: its own run did not find $finding"
+  if [ -n "${warns:-}" ]; then
+    { [ "$code" = 0 ] && grep -q -E "warning.*$finding" <<<"$out"; } || fail "$name: its own run did not warn of $finding"
+  else
+    { [ "$code" != 0 ] && grep -q -E "$finding" <<<"$out"; } || fail "$name: its own run did not find $finding"
+  fi
 }
 planted golangci-lint planted.go 'package main\n\nfunc neverCalled() {}\n' 'neverCalled.*unused'
 planted eslint src/planted.ts '// eslint-disable-next-line\nexport const planted = 1;\n' 'no-unlimited-disable'
@@ -447,7 +456,7 @@ planted tsc src/planted.ts 'export function planted(): void {\n  const unused = 
 planted ast-grep src/planted.ts '// TODO later\nexport const planted = 1;\n' 'code-comments-2-todo-ts' \
   node_modules/.bin/ast-grep scan
 # shellcheck disable=SC2016 # the backticks are Markdown's
-planted markdownlint-cli2 planted.md '# Planted\n\n```\ntext\n```\n' 'MD040' \
+warns=1 planted markdownlint-cli2 planted.md '# Planted\n\n```\ntext\n```\n' 'MD040' \
   node_modules/.bin/markdownlint-cli2 planted.md
 
 [ "$red" = 0 ] || { echo "::error::red: the errors above name each thing that failed"; exit 1; }

@@ -65,17 +65,17 @@ if [ "$go_at" = . ] && [ -f "$work/first.json" ]; then
 fi
 
 if read_check base; then
-  # No row says that CI was not looked at but for the two tools no plugin of this release serves, and, where the Go
-  # module lies below the root alone, one row that says so of golangci-lint.
+  # No row says that CI was not looked at but for the two tools no plugin of this release serves, and, where no Go
+  # module lies at the root, below it or not at all, one row that says so of golangci-lint.
   ci_rows=$(jq -c '.not_checked[] | select((.msg | startswith("whether CI runs ")) and
     (.msg | (startswith("whether CI runs changie,") or startswith("whether CI runs goreleaser,")) | not))' "$work/base.json")
   case $go_at in
-  . | none) ;;
+  .) ;;
   *)
     below='was not checked: no go.mod lies in this folder or above it, and gragas takes golangci-lint, a source checker installed with go install, to need one'
     known=$(jq -c --arg below "$below" 'select((.msg | startswith("whether CI runs golangci-lint, which holds ")) and
       (.msg | contains($below)))' <<<"$ci_rows")
-    [ "$(grep -c . <<<"$known")" = 1 ] || fail "not one row says that CI was not looked at for golangci-lint, with the module in $go_at"
+    [ "$(grep -c . <<<"$known")" = 1 ] || fail "not one row says that CI was not looked at for golangci-lint, the Go module at: $go_at"
     ci_rows=$(jq -c --arg below "$below" 'select(.msg | contains($below) | not)' <<<"$ci_rows")
     # Its must rules stay counted: the number is above what the two tools without a plugin explain alone.
     jq -e '([.not_checked[].msg | select(startswith("whether CI runs changie,") or startswith("whether CI runs goreleaser,")) |
