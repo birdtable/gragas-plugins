@@ -1,0 +1,34 @@
+# A trial on the branch trial/golangci-one-value, which is never merged: whether golangci-lint takes a second value of
+# one linter's setting for a folder, by a config there. No secret, no checkout.
+name: golangci-one-value
+on:
+  push:
+    branches: [trial/golangci-one-value]
+permissions: {}
+jobs:
+  one-value:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: two values of lll line-length, one for a folder
+        run: |
+          set -eu
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+          lint="$(go env GOPATH)/bin/golangci-lint"
+          mkdir -p try/sub && cd try
+          go mod init example.invalid/try
+          line='const held = "a line of more than sixty characters, and of fewer than two hundred"'
+          printf 'package try\n\n%s\n' "$line" > a.go
+          printf 'package sub\n\n%s\n' "$line" > sub/b.go
+          printf 'version: "2"\nlinters:\n  default: none\n  enable: [lll]\n  settings:\n    lll:\n      line-length: 200\n' > .golangci.yml
+          sed 's/200/60/' .golangci.yml > sub/.golangci.yml
+          cat .golangci.yml sub/.golangci.yml
+          "$lint" version
+          echo "--- run from the root over both folders"
+          "$lint" run ./... && echo "exit 0" || echo "exit $?"
+          echo "--- the sub folder's config alone, which shows that 60 does report the line"
+          "$lint" run -c sub/.golangci.yml ./... && echo "exit 0" || echo "exit $?"
