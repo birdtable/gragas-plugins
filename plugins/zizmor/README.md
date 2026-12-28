@@ -67,3 +67,6 @@ tool-paths:
 ```
 
 To name it for every project, write the `zizmor@1.32.0` line in the tools file instead.
+
+A new pin of zizmor takes a look at its changelog for a kind of file it collects and `wiring.judges` does not name;
+`judges_test.go` runs only the kinds it lists.

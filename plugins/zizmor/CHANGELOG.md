@@ -1,10 +1,15 @@
 # zizmor
 
-## 5.0.1
+## 5.1.0
 
-Since 5.0.0.
+Since 5.0.0. It needs the gragas that reads `wiring.judges`.
 
 - Built on gragas-plugin-sdk v0.17.0.
+
+**Changed**
+
+- The manifest says which files the run line collects by itself (`wiring.judges`): the workflows, action files and Dependabot file. gragas asks for no hook line
+  and no CI step of zizmor while no file matches one, and says so.
 
 ## 5.0.0
 

@@ -48,3 +48,6 @@ tool-paths:
 ```
 
 To name it for every project, write the `actionlint@1.7.12` line in the tools file instead.
+
+A new pin of actionlint takes a look at its changelog for a kind of file it collects and `wiring.judges` does not name;
+`judges_test.go` runs only the kinds it lists.
