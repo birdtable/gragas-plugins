@@ -92,6 +92,8 @@ func TestProjectDecisions(t *testing.T) {
 
 	exempt := entry("no-debugger", "", "debug")
 	exempt.Exempt = []string{"apps/web/scripts/**"}
+	exemptAll := entry("no-debugger", "", "debug")
+	exemptAll.Exempt = []string{"apps/web/**"}
 	for _, c := range []struct {
 		entry  packageEntry
 		prints []string
@@ -103,8 +105,9 @@ func TestProjectDecisions(t *testing.T) {
 		{packageEntry{PresetEntry: wire.PresetEntry{Key: "max-lines", Target: "source", Severity: wire.SeverityError, Rules: []string{"logs"}, Options: wire.Value(`{"max":300}`)}}, []string{`[2,{"max":300,"skipComments":true}]`}, []string{"logs weaker"}, 0},
 		// The looser of the JavaScript and the TypeScript value is the answer.
 		{entry("complexity", "10", "size"), []string{`[2,10]`, `[2,20]`}, []string{"size weaker"}, 0},
-		// The file printed may be an exempt one.
-		{exempt, []string{`[0]`}, nil, 1},
+		// A probed file outside the exempt ones shows it off; where each probe is exempt, nothing is known.
+		{exempt, []string{`[0]`}, []string{"debug weaker"}, 0},
+		{exemptAll, []string{`[0]`}, nil, 1},
 	} {
 		var prints []wire.Result
 		for _, rule := range c.prints {

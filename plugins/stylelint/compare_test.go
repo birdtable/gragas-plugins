@@ -166,8 +166,8 @@ func TestCompareSaysAKnownDifferenceAsALine(t *testing.T) {
 		name, own, print, want string
 		unread                 int
 	}{
-		{"off", shaped("null"), `{"rules":{"color-no-hex":[true]}}`, `hex weaker true [""]`, 0},
-		{"off beside files left out", shaped("null"), `{"ignoreFiles":["vendor/**"],"rules":{"color-no-hex":[true]}}`, `hex weaker true [""]`, 1},
+		{"off", shaped("null"), `{"rules":{"color-no-hex":[true]}}`, `hex weaker true ["old"]`, 0},
+		{"off beside files left out", shaped("null"), `{"ignoreFiles":["vendor/**"],"rules":{"color-no-hex":[true]}}`, `hex weaker true ["old"]`, 1},
 		{"weaker beside a package", `{"extends":["shared"]}`, `{"rules":{"color-no-hex":[true,{"severity":"warning"}]}}`, `hex weaker true [""]`, 1},
 		{"covered beside a package", `{"extends":["shared"]}`, `{"rules":{"color-no-hex":[true]}}`, ``, 1},
 		{"no direction", `{"rules":{}}`, `{"rules":{"color-no-hex":["long"]}}`, `hex weaker ? [""]`, 0},
@@ -209,17 +209,18 @@ func TestCompareKeepsAKnownDifferenceBesideWhatIsNotRead(t *testing.T) {
 		return `{"files": ["` + glob + `"], "rules": {"color-no-hex": ` + rule + `}}`
 	}
 	const on, warn = `{"rules":{"color-no-hex":[true]}}`, `{"rules":{"color-no-hex":[true,{"severity":"warning"}]}}`
-	const want = `hex weaker true [""]`
+	const old, root = `hex weaker true ["old"]`, `hex weaker true [""]`
 	for _, c := range []struct {
 		name, file, own, print string
 		unread                 int
+		want                   string
 	}{
-		{"off beside a brace", builtName, shaped("[true]", over("old/**", "null"), over("new/{a,b}.css", "[true]")), on, 1},
-		{"off beside a class", builtName, shaped("[true]", over("old/**", "null"), over("new/[!a].css", "[true]")), on, 1},
-		{"off under a brace", builtName, shaped("[true]", over("new/{a,b}.css", "null")), on, 1},
-		{"a warning repeated", builtName, shaped(`[true, {"severity": "warning"}]`, over("**/*.{css,scss}", `[true, {"severity": "warning"}]`)), warn, 1},
-		{"off in JSON", ".stylelintrc.json", `{"rules":{"color-no-hex":true},"overrides":[{"files":["old/**"],"rules":{"color-no-hex":null}}]}`, on, 0},
-		{"off in YAML", ".stylelintrc.yaml", "rules:\n  color-no-hex: true\noverrides:\n  - files: old/**\n    rules:\n      color-no-hex: null\n", on, 0},
+		{"off beside a brace", builtName, shaped("[true]", over("old/**", "null"), over("new/{a,b}.css", "[true]")), on, 1, old},
+		{"off beside a class", builtName, shaped("[true]", over("old/**", "null"), over("new/[!a].css", "[true]")), on, 1, old},
+		{"off under a brace", builtName, shaped("[true]", over("new/{a,b}.css", "null")), on, 1, root},
+		{"a warning repeated", builtName, shaped(`[true, {"severity": "warning"}]`, over("**/*.{css,scss}", `[true, {"severity": "warning"}]`)), warn, 1, root},
+		{"off in JSON", ".stylelintrc.json", `{"rules":{"color-no-hex":true},"overrides":[{"files":["old/**"],"rules":{"color-no-hex":null}}]}`, on, 0, old},
+		{"off in YAML", ".stylelintrc.yaml", "rules:\n  color-no-hex: true\noverrides:\n  - files: old/**\n    rules:\n      color-no-hex: null\n", on, 0, old},
 	} {
 		out, err := Stylelint{}.Compare(wire.CompareRequest{
 			ToolVersion: "18.2.0",
@@ -238,8 +239,25 @@ func TestCompareKeepsAKnownDifferenceBesideWhatIsNotRead(t *testing.T) {
 			}
 			got = append(got, fmt.Sprintf("%s %s %s %q", l.Rule, l.Verdict, looser, l.Folders))
 		}
-		if strings.Join(got, "; ") != want || len(out.Unread) != c.unread {
+		if strings.Join(got, "; ") != c.want || len(out.Unread) != c.unread {
 			t.Errorf("%s: lines %q, unread %+v", c.name, got, out.Unread)
 		}
+	}
+}
+
+// TestCompareTakesTheRootsRulesFromTheFile: the probe's print holds what an override sets for it, so a rule the
+// override alone sets is not held in every file.
+func TestCompareTakesTheRootsRulesFromTheFile(t *testing.T) {
+	out, err := Stylelint{}.Compare(wire.CompareRequest{
+		ToolVersion: "18.2.0",
+		Packages:    []wire.BuildPackage{{Folder: "", Entries: []wire.BuildEntry{preset("color-no-hex", "", "hex")}}},
+		Own:         []wire.File{{Path: ".stylelintrc.json", Data: wire.Bytes{Data: []byte(`{"rules":{},"overrides":[{"files":["**/*.css"],"rules":{"color-no-hex":true}}]}`)}}},
+		Results:     []wire.Result{ran(0, `{"rules":{"color-no-hex":[true]}}`, "", "")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Lines) != 0 || len(out.Missing) != 1 {
+		t.Errorf("lines %+v, missing %+v", out.Lines, out.Missing)
 	}
 }

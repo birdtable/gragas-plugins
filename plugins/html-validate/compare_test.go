@@ -76,7 +76,7 @@ func TestCompareSaysAKnownDifferenceAsALine(t *testing.T) {
 		unread  int
 	}{
 		{"no direction", []wire.BuildEntry{preset("attr-case", `{"style":"lower"}`, "case")}, []string{"case weaker ?"}, 0},
-		{"beside what one file does not show", []wire.BuildEntry{preset("no-inline-style", "", "covered"), preset("attr-case", `{"style":"lower"}`, "case"), tests}, []string{"case weaker ?"}, 1},
+		{"beside what one file does not show", []wire.BuildEntry{preset("no-inline-style", "", "covered"), preset("attr-case", `{"style":"lower"}`, "case"), tests}, []string{"covered covered ?", "case weaker ?"}, 0},
 	} {
 		out, err := HTMLValidate{}.Compare(wire.CompareRequest{
 			ToolVersion: "11.29.0",
@@ -100,6 +100,34 @@ func TestCompareSaysAKnownDifferenceAsALine(t *testing.T) {
 		}
 		if !slices.Equal(got, c.want) || len(out.Unread) != c.unread {
 			t.Errorf("%s: lines %q, unread %+v", c.name, got, out.Unread)
+		}
+	}
+}
+
+// TestCompareOfARuleForSomeFiles: a rule the config holds nowhere is missing; one the probe shows off is weaker where
+// the probe is one of its files, and unseen where it is not.
+func TestCompareOfARuleForSomeFiles(t *testing.T) {
+	for _, c := range []struct {
+		name, files, print     string
+		lines, missing, unseen int
+	}{
+		{"nowhere", "test/**", `{"rules":{}}`, 0, 1, 0},
+		{"off where the probe is", "**/*.html", `{"rules":{"void-style":"off"}}`, 1, 0, 0},
+		{"off outside its files", "test/**", `{"rules":{"void-style":"off"}}`, 0, 0, 1},
+	} {
+		entry := preset("void-style", "", "tests")
+		entry.Files = []string{c.files}
+		out, unseen, err := HTMLValidate{}.compared(wire.CompareRequest{
+			ToolVersion: "11.29.0",
+			Packages:    []wire.BuildPackage{{Folder: "", Entries: []wire.BuildEntry{entry}}},
+			Own:         []wire.File{{Path: ".htmlvalidate.json", Data: wire.Bytes{Data: []byte(`{"rules":{}}`)}}},
+			Results:     []wire.Result{ran(0, c.print, "")},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(out.Lines) != c.lines || len(out.Missing) != c.missing || len(unseen) != c.unseen {
+			t.Errorf("%s: lines %+v, missing %+v, unseen %+v", c.name, out.Lines, out.Missing, unseen)
 		}
 	}
 }

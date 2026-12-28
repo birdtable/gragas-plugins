@@ -3,8 +3,10 @@ package main
 import (
 	"encoding/json"
 	"maps"
+	"path"
 	"reflect"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
@@ -63,8 +65,20 @@ func (h HTMLValidate) compared(req wire.CompareRequest) (out wire.CompareRespons
 			theirs := have[ours.Key]
 			if !theirs.On {
 				if len(ours.Files) > 0 || len(ours.Exempt) > 0 {
-					unseen = append(unseen, wire.Unread{File: own.Path, Why: pkg.Folder + ": the config printed is for one file, and " + ours.Key + " does not hold in every file"})
-					continue
+					_, stated := have[ours.Key]
+					probe := path.Join(path.Dir(own.Path), probeName)
+					switch {
+					case !stated:
+					case (pkg.Folder == "" || strings.HasPrefix(probe, pkg.Folder+"/")) && inScope(ours.Files, ours.Exempt, probe):
+						looser := true
+						for _, rule := range ours.Rules {
+							out.Lines = append(out.Lines, wire.CompareLine{File: own.Path, Rule: rule, Folders: folders, Verdict: wire.VerdictWeaker, Looser: &looser, Ours: shownEntry(ours.Severity, ours.Options)})
+						}
+						continue
+					default:
+						unseen = append(unseen, wire.Unread{File: own.Path, Why: pkg.Folder + ": no file of the scope of " + ours.Key + " was looked at, so whether it holds there is not known"})
+						continue
+					}
 				}
 				for _, rule := range ours.Rules {
 					out.Missing = append(out.Missing, wire.MissingRule{Rule: rule, Folders: folders})

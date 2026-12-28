@@ -129,19 +129,19 @@ func ownData(config []wire.Config, name string) (string, string) {
 
 // writtenLayers is what the overrides of a JSON or YAML config set, and the config without them. It answers where
 // overridden refuses such a config for its rules alone, so that compare can say how those stand.
-func writtenLayers(name, text string) (overrides []layer, without string, ok bool) {
+func writtenLayers(name, text string) (root *layer, overrides []layer, without string, ok bool) {
 	if javascript(name) {
-		return nil, "", false
+		return nil, nil, "", false
 	}
 	doc, ok := readDoc(text)
 	list, listed := doc["overrides"].([]any)
 	if !ok || !listed {
-		return nil, "", false
+		return nil, nil, "", false
 	}
 	for _, one := range list {
 		override, ok := one.(map[string]any)
 		if !ok {
-			return nil, "", false
+			return nil, nil, "", false
 		}
 		o := layer{Rules: map[string]json.RawMessage{}}
 		for key, value := range override {
@@ -154,7 +154,7 @@ func writtenLayers(name, text string) (overrides []layer, without string, ok boo
 					for _, f := range files {
 						glob, ok := f.(string)
 						if !ok {
-							return nil, "", false
+							return nil, nil, "", false
 						}
 						o.Files = append(o.Files, glob)
 					}
@@ -162,7 +162,7 @@ func writtenLayers(name, text string) (overrides []layer, without string, ok boo
 			case "rules":
 				rules, ok := value.(map[string]any)
 				if !ok {
-					return nil, "", false
+					return nil, nil, "", false
 				}
 				for rule, setting := range rules {
 					// A print writes each setting as null or a list, and a config may leave the list out.
@@ -171,24 +171,43 @@ func writtenLayers(name, text string) (overrides []layer, without string, ok boo
 					}
 					raw, err := json.Marshal(setting)
 					if err != nil {
-						return nil, "", false
+						return nil, nil, "", false
 					}
 					o.Rules[rule] = raw
 				}
 			case "customSyntax", "name", "plugins":
 			default:
-				return nil, "", false
+				return nil, nil, "", false
 			}
 		}
 		if len(o.Files) == 0 {
-			return nil, "", false
+			return nil, nil, "", false
 		}
 		overrides = append(overrides, o)
+	}
+	// The print holds what the overrides set for its probe, so what holds in every file is the file's own, unless the
+	// config takes from another, which only the print says.
+	if doc["extends"] == nil {
+		raw, err := json.Marshal(doc)
+		if err != nil || json.Unmarshal(raw, &root) != nil {
+			return nil, nil, "", false
+		}
+		for rule, setting := range root.Rules {
+			root.Rules[rule] = listedSetting(setting)
+		}
 	}
 	delete(doc, "overrides")
 	rest, err := json.Marshal(doc)
 	if err != nil {
-		return nil, "", false
+		return nil, nil, "", false
 	}
-	return overrides, string(rest), true
+	return root, overrides, string(rest), true
+}
+
+// listedSetting is a setting as a print writes it, null or a list; a config may leave the list out.
+func listedSetting(setting json.RawMessage) json.RawMessage {
+	if text := strings.TrimSpace(string(setting)); text == "null" || strings.HasPrefix(text, "[") {
+		return setting
+	}
+	return json.RawMessage("[" + string(setting) + "]")
 }

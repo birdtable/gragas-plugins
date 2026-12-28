@@ -9,8 +9,8 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// elsewhere.go is which whole objects of the config's list are made outside its own text. Such an object may switch a
-// rule off for some files, which no print shows, so compare calls nothing beside it covered.
+// elsewhere.go is which expressions of the config's list are followed whole. Anything else may switch a rule off for
+// some files, which no print shows, so compare names it and calls nothing beside it covered.
 
 var (
 	// moduleWord and exportsWord are the two words of a CommonJS export.
@@ -20,41 +20,51 @@ var (
 	imports     = regexp.MustCompile(`\bimport\s+([A-Za-z_$][\w$]*)?\s*,?\s*(\{[^{}]*\}|\*\s*as\s+[A-Za-z_$][\w$]*)?\s*from\s*["']([^"'\n]+)["']`)
 	required    = regexp.MustCompile(`\b(?:const|let|var)\s+([A-Za-z_$][\w$]*|\{[^{}]*\})\s*=\s*require\(\s*["']([^"'\n]+)["']\s*\)`)
 	declared    = regexp.MustCompile(`\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*`)
-	chainHead   = regexp.MustCompile(`^[A-Za-z_$][\w$]*`)
-	chainStep   = regexp.MustCompile(`^\s*\??\.\s*[A-Za-z_$][\w$]*`)
 	statement   = regexp.MustCompile(`;|\n\s*(?:const|let|var|export|import|module)\b`)
 	// handsOn are the calls that give their arguments back as the config's list.
 	handsOn = map[string]string{"defineConfig": "eslint/config", "globalIgnores": "eslint/config", "tseslint.config": "typescript-eslint"}
+
+	nameAlone  = regexp.MustCompile(`^[A-Za-z_$][\w$]*$`)
+	callOf     = regexp.MustCompile(`^([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s*\(`)
+	exemptSet  = regexp.MustCompile(`^([A-Za-z_$][\w$]*)\s*\.\s*configs\s*\.\s*(?:recommended|all)$`)
+	setChanged = regexp.MustCompile(`\.\s*configs\s*\.\s*(?:recommended|all)\s*[.\[=]`)
+	required1  = regexp.MustCompile(`^require\s*\(\s*["']([^"'\n]+)["']\s*\)$`)
+	keyedBy    = regexp.MustCompile(`^(?:([A-Za-z_$][\w$]*)|"([^"\\\n]*)"|'([^'\\\n]*)')\s*:`)
+	atom       = regexp.MustCompile("^(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|`[^`$\\\\]*`|-?\\d+(?:\\.\\d+)?|true|false|null)$")
 )
 
-// outside walks what a config exports and collects what it takes whole from elsewhere.
+// outside walks what a config exports and collects what it does not follow.
 type outside struct {
 	text, code string
 	from       map[string]string
 	local      map[string]int
-	seen       map[string]bool
 	found      []string
 }
 
-// takenWhole names each whole object that an ESLint config file takes from elsewhere. The placed built file is
-// gragas's own, and @eslint/js 10.0.1's recommended and all name no files and switch nothing off.
-func takenWhole(config []wire.Config) []string {
+// notFollowed is each expression of an ESLint config file's list that is not followed whole. Followed are: a list and
+// an object literal with plain keys, a local that is one and is named nowhere else, the placed file, @eslint/js
+// 10.0.1's recommended and all, which name no files and switch nothing off, and defineConfig, tseslint.config and
+// globalIgnores around those.
+func notFollowed(config []wire.Config) []string {
 	var found []string
 	for _, f := range config {
 		if f.Data == nil || !strings.HasPrefix(path.Base(f.Path), "eslint.config.") {
 			continue
 		}
 		text := plainKeys(written(f))
-		o := outside{text: text, code: masked(text), from: map[string]string{}, local: map[string]int{}, seen: map[string]bool{}}
+		o := outside{text: text, code: masked(text), from: map[string]string{}, local: map[string]int{}}
 		o.names()
 		if root := exportRoot.FindStringIndex(o.code); root != nil {
-			o.value(root[1], o.end(root[1]))
+			o.element(root[1], o.end(root[1]))
 			// Only the first export is followed, so any other place that names it may change it.
 			if strings.HasPrefix(o.code[root[0]:], "module") && (len(moduleWord.FindAllString(o.code, -1)) > 1 || len(exportsWord.FindAllString(o.code, -1)) > 1) {
-				o.found = append(o.found, "module.exports is named more than once")
+				o.found = append(o.found, "module.exports, which is named more than once")
+			}
+			if setChanged.MatchString(o.code) {
+				o.found = append(o.found, "a set of @eslint/js that is changed or read in part")
 			}
 		} else {
-			o.found = append(o.found, "what the file exports cannot be followed")
+			o.found = append(o.found, "what the file exports")
 		}
 		found = append(found, o.found...)
 	}
@@ -110,9 +120,14 @@ func (o *outside) end(from int) int {
 	return len(o.code)
 }
 
-// items are the spans between the commas of code[from:to].
+// items are the spans between the commas of code[from:to], each trimmed, the empty ones left out.
 func (o *outside) items(from, to int) [][2]int {
 	var out [][2]int
+	add := func(a, b int) {
+		if a, b = o.trim(a, b); a < b {
+			out = append(out, [2]int{a, b})
+		}
+	}
 	depth, start := 0, from
 	for i := from; i < to; i++ {
 		switch o.code[i] {
@@ -122,11 +137,13 @@ func (o *outside) items(from, to int) [][2]int {
 			depth--
 		case ',':
 			if depth == 0 {
-				out, start = append(out, [2]int{start, i}), i+1
+				add(start, i)
+				start = i + 1
 			}
 		}
 	}
-	return append(out, [2]int{start, to})
+	add(start, to)
+	return out
 }
 
 func (o *outside) trim(from, to int) (int, int) {
@@ -139,128 +156,131 @@ func (o *outside) trim(from, to int) (int, int) {
 	return from, to
 }
 
-// value reads an expression that stands where an object of the list, or a list of them, does.
-func (o *outside) value(from, to int) {
+// inside is the items of code[from:to] where it is one bracket that opens with open and closes at its end.
+func (o *outside) inside(from, to int, open byte) ([][2]int, bool) {
+	if o.code[from] != open || closing(o.code, from) != to-1 {
+		return nil, false
+	}
+	return o.items(from+1, to-1), true
+}
+
+// say names an expression that is not followed, and where its name comes from.
+func (o *outside) say(from, to int) {
+	said := strings.Join(strings.Fields(o.text[from:to]), " ")
+	if len(said) > 80 {
+		said = strings.ToValidUTF8(said[:80], "") + "..."
+	}
+	if pkg := o.from[word.FindString(o.code[from:to])]; pkg != "" {
+		said += " from " + pkg
+	}
+	o.found = append(o.found, said)
+}
+
+func placed(from string) bool {
+	return strings.Contains(from, strings.TrimSuffix(placedFiles, "**"))
+}
+
+// element reads an expression that stands where an object of the list, or a list of them, does.
+func (o *outside) element(from, to int) {
 	from, to = o.trim(from, to)
 	if from >= to {
 		return
 	}
-	rest := o.code[from:to]
-	if strings.HasPrefix(rest, "...") {
-		o.value(from+3, to)
-		return
-	}
-	switch rest[0] {
-	case '[', '{', '(':
-		end := closing(o.code, from)
-		if end < 0 || end >= to {
-			break
-		}
-		for _, item := range o.items(from+1, end) {
-			if rest[0] == '{' {
-				o.member(item[0], item[1])
-			} else {
-				o.value(item[0], item[1])
-			}
-		}
-		o.after(end+1, to)
-		return
-	case '"', '\'', '`':
-		o.found = append(o.found, o.text[from:to]+" is named and not written out")
-		return
-	}
-	o.chain(from, to)
-}
-
-// member reads one item of an object of the list: a spread and extends bring whole objects in.
-func (o *outside) member(from, to int) {
-	from, to = o.trim(from, to)
-	switch item := o.code[from:to]; {
-	case strings.HasPrefix(item, "..."):
-		o.value(from+3, to)
-	case strings.HasPrefix(item, "extends"):
-		if colon := strings.IndexByte(item, ':'); colon >= 0 {
-			o.value(from+colon+1, to)
+	code := o.code[from:to]
+	if strings.HasPrefix(code, "...") {
+		at, _ := o.trim(from+3, to)
+		if at < to && (o.code[at] == '[' || nameAlone.MatchString(o.code[at:to]) && placed(o.from[o.code[at:to]])) {
+			o.element(at, to)
 		} else {
-			o.chain(from, to)
+			o.say(from, to)
 		}
+		return
+	}
+	if items, ok := o.inside(from, to, '['); ok {
+		for _, item := range items {
+			o.element(item[0], item[1])
+		}
+		return
+	}
+	if items, ok := o.inside(from, to, '{'); ok {
+		for _, item := range items {
+			o.member(item[0], item[1])
+		}
+		return
+	}
+	if m := required1.FindStringSubmatch(o.text[from:to]); m != nil && placed(m[1]) {
+		return
+	}
+	if m := exemptSet.FindStringSubmatch(code); m != nil && o.from[m[1]] == "@eslint/js" {
+		return
+	}
+	if m := callOf.FindStringSubmatch(code); m != nil {
+		callee := strings.Join(strings.Fields(m[1]), "")
+		head := word.FindString(callee)
+		open := from + len(m[0]) - 1
+		if _, mine := o.local[head]; !mine && handsOn[callee] != "" && (o.from[head] == handsOn[callee] || o.from[head] == "") && closing(o.code, open) == to-1 {
+			// globalIgnores is handed patterns, which ignoredBeside reads.
+			if callee == "globalIgnores" {
+				return
+			}
+			for _, item := range o.items(open+1, to-1) {
+				o.element(item[0], item[1])
+			}
+			return
+		}
+	}
+	// A name stands twice: where it is made and here.
+	if nameAlone.MatchString(code) && o.mentions(code) == 2 {
+		if placed(o.from[code]) {
+			return
+		}
+		if start, ok := o.local[code]; ok {
+			a, b := o.trim(start, o.end(start))
+			if a < b && (o.code[a] == '{' || o.code[a] == '[') && closing(o.code, a) == b-1 {
+				o.element(a, b)
+				return
+			}
+		}
+	}
+	o.say(from, to)
+}
+
+// member reads one item of an object of the list: rules written out, and extends a list that is followed.
+func (o *outside) member(from, to int) {
+	m := keyedBy.FindStringSubmatch(o.text[from:to])
+	if m == nil {
+		// A shorthand of another key sets no rule.
+		if code := o.code[from:to]; !nameAlone.MatchString(code) || code == "rules" || code == "extends" {
+			o.say(from, to)
+		}
+		return
+	}
+	switch m[1] + m[2] + m[3] {
+	case "rules":
+		if at, end := o.trim(from+len(m[0]), to); at >= end || o.code[at] != '{' || !o.literal(at, end) {
+			o.say(from, to)
+		}
+	case "extends":
+		o.element(from+len(m[0]), to)
 	}
 }
 
-// after reads what follows a value: nothing, or a concat.
-func (o *outside) after(from, to int) {
+// literal says whether an expression is written out whole.
+func (o *outside) literal(from, to int) bool {
 	from, to = o.trim(from, to)
 	if from >= to {
-		return
+		return false
 	}
-	if strings.HasPrefix(o.code[from:to], ".concat(") {
-		open := from + len(".concat")
-		if end := closing(o.code, open); end >= 0 && end < to {
-			for _, item := range o.items(open+1, end) {
-				o.value(item[0], item[1])
-			}
-			o.after(end+1, to)
-			return
-		}
+	if items, ok := o.inside(from, to, '['); ok {
+		return !slices.ContainsFunc(items, func(i [2]int) bool { return !o.literal(i[0], i[1]) })
 	}
-	o.found = append(o.found, "an expression that cannot be followed")
-}
-
-// chain reads a name, its members and a call of it.
-func (o *outside) chain(from, to int) {
-	name := chainHead.FindString(o.code[from:to])
-	if name == "" {
-		o.found = append(o.found, "an expression that cannot be followed")
-		return
+	if items, ok := o.inside(from, to, '{'); ok {
+		return !slices.ContainsFunc(items, func(i [2]int) bool {
+			m := keyedBy.FindString(o.text[i[0]:i[1]])
+			return m == "" || !o.literal(i[0]+len(m), i[1])
+		})
 	}
-	at := from + len(name)
-	for step := chainStep.FindString(o.code[at:to]); step != ""; step = chainStep.FindString(o.code[at:to]) {
-		at += len(step)
-	}
-	full := strings.Join(strings.Fields(o.code[from:at]), "")
-	call := strings.HasPrefix(strings.TrimSpace(o.code[at:to]), "(")
-	if name == "require" && call {
-		if m := quoted.FindStringSubmatch(o.text[at:to]); m != nil {
-			o.from["require"] = m[1] + m[2] + m[3]
-			o.take(name, "", false)
-			return
-		}
-	}
-	if _, mine := o.local[name]; call && handsOn[full] != "" && !mine && (o.from[name] == handsOn[full] || o.from[name] == "") {
-		// globalIgnores is handed patterns, which ignoredBeside reads.
-		if full == "globalIgnores" {
-			return
-		}
-		open := at + strings.IndexByte(o.code[at:to], '(')
-		if end := closing(o.code, open); end >= 0 && end < to {
-			for _, item := range o.items(open+1, end) {
-				o.value(item[0], item[1])
-			}
-			o.after(end+1, to)
-			return
-		}
-	}
-	switch start, ok := o.local[name]; {
-	case o.from[name] != "":
-		o.take(name, strings.TrimPrefix(full, name), call || strings.TrimSpace(o.code[at:to]) != "")
-	// Something that was not followed comes after the name: a condition, a call.
-	case at != to:
-		o.found = append(o.found, "an expression that cannot be followed")
-	case name == "undefined" || name == "null" || name == "false" || name == "true":
-	case ok:
-		// Its declaration and this use: any other use could change it.
-		// A member's value is not followed: an object can hold another's under any name.
-		if at != to || full != name || o.mentions(name) > 2 {
-			o.found = append(o.found, name+" is changed or read in part after it is made")
-		}
-		if !o.seen[name] {
-			o.seen[name] = true
-			o.value(start, o.end(start))
-		}
-	// A name that stands once is declared nowhere.
-	case o.mentions(name) > 1:
-		o.found = append(o.found, name+" is made in a way that cannot be followed")
-	}
+	return atom.MatchString(o.text[from:to])
 }
 
 // word is a name in code.
@@ -277,17 +297,6 @@ func (o *outside) mentions(name string) int {
 		}
 	}
 	return n
-}
-
-// take notes a whole object that comes under an imported name. more says that something follows the name's members.
-func (o *outside) take(name, members string, more bool) {
-	from := o.from[name]
-	switch {
-	case strings.Contains(from, strings.TrimSuffix(placedFiles, "**")):
-	case from == "@eslint/js" && !more && (members == ".configs.recommended" || members == ".configs.all"):
-	default:
-		o.found = append(o.found, name+" comes from "+from)
-	}
 }
 
 // keyInQuotes is a rules or extends key written as a text or as a computed one.

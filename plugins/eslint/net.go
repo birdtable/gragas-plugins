@@ -96,6 +96,7 @@ func withoutObjects(object, code string) string {
 var (
 	offValue  = regexp.MustCompile(`^\[?\s*(?:"off"|'off'|0)\s*(?:[,\]]|$)`)
 	warnValue = regexp.MustCompile(`^\[?\s*(?:"warn"|'warn'|1)\s*(?:[,\]]|$)`)
+	warnAlone = regexp.MustCompile(`^\[?\s*(?:"warn"|'warn'|1)\s*,?\s*\]?$`)
 )
 
 // quietValues is each value that such an object sets a rule to below error, by the rule's key.
@@ -163,8 +164,8 @@ func netted(r compareRequest, file string, out compareResponse) compareResponse 
 		}
 		out.Unseen = append(out.Unseen, unreadFile{File: file, Why: "under " + dir + " no config is printed for some files, so what holds for them is not compared"})
 	}
-	if taken := takenWhole(r.Config); len(taken) > 0 {
-		out.Unseen = append(out.Unseen, unreadFile{File: file, Why: strings.Join(taken, "; ") + ": gragas cannot see whether any of this switches a rule off for some files"})
+	for _, expression := range notFollowed(r.Config) {
+		out.Unseen = append(out.Unseen, unreadFile{File: file, Why: "the config holds " + expression + ", which is not followed, so it may switch a rule off for some files"})
 	}
 	if len(out.Unseen) > 0 {
 		out.Lines = slices.DeleteFunc(out.Lines, func(l comparedLine) bool { return l.Verdict == verdictCovered })
@@ -178,7 +179,10 @@ func netted(r compareRequest, file string, out compareResponse) compareResponse 
 			if rule, _, ban := splitBan(key); ban {
 				key = rule
 			}
-			if ours.Off || len(quiet[key]) == 0 {
+			// Where ours only warns, "warn" with no options is the same setting.
+			warns := ours.Trial || ours.Severity == wire.SeverityWarning
+			same := warns && len(values[key]) > 0 && !slices.ContainsFunc(values[key], func(v string) bool { return !warnAlone.MatchString(v) })
+			if ours.Off || len(quiet[key]) == 0 || same {
 				continue
 			}
 			for _, rule := range ours.Rules {

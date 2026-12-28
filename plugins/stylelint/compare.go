@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"maps"
+	"path"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
+	"go.yaml.in/yaml/v3"
 )
 
 // Compare holds what Stylelint printed of the project's config, which is what the plugin's own plan for that config
@@ -45,7 +48,7 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 	}
 	data := own.Data
 	read := data
-	written, without, isWritten := writtenLayers(own.Path, data.Text())
+	root, written, without, isWritten := writtenLayers(own.Path, data.Text())
 	if isWritten {
 		read = wire.Bytes{Data: []byte(without)}
 	}
@@ -65,23 +68,19 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 	}
 	if isWritten {
 		overrides = written
+		if root != nil {
+			// defaultSeverity is in the file where it is anywhere, since nothing is extended.
+			if got.Entries, err = readEntries(root.Rules, root.Directives, defaultSeverity(req.Results)); err != nil {
+				unread(own.Path, err.Error())
+				return out, nil, nil
+			}
+		}
 		if got.Entries, err = excepted(got.Entries, written); err != nil {
 			unread(own.Path, err.Error())
 			return out, nil, nil
 		}
 	}
-	// stated is what is set for some files, said whether or not their globs are read.
-	stated := map[string]wire.Entry{}
-	if len(overrides) > 0 {
-		every, err := excepted(slices.Clone(got.Entries), everyRead(overrides))
-		if err != nil {
-			unread(own.Path, err.Error())
-			return out, nil, nil
-		}
-		for _, e := range every {
-			stated[e.Key] = e
-		}
-	}
+	lines := overrideLines(own.Path, data.Text())
 	if leavesOut(req.Results) {
 		notSeen("the config sets ignoreFiles, and whether the files it names are checked is not compared")
 	}
@@ -122,8 +121,20 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 			}
 			if !found {
 				if len(ours.Files) > 0 || len(ours.Exempt) > 0 {
-					notSeen(pkg.Folder + ": the config printed is for one file, and " + ours.Key + " does not hold in every file")
-					continue
+					_, stated := have[held]
+					probe := path.Join(path.Dir(own.Path), probeName)
+					switch {
+					case !stated && !overrideSets(overrides, held) && !goesBeyond(own.Path, data.Text()):
+					case (pkg.Folder == "" || strings.HasPrefix(probe, pkg.Folder+"/")) && inScope(ours.Files, ours.Exempt, probe):
+						looser := true
+						for _, rule := range ours.Rules {
+							out.Lines = append(out.Lines, wire.CompareLine{File: own.Path, Rule: rule, Folders: folders, Verdict: wire.VerdictWeaker, Looser: &looser, Ours: shown(ours.Severity, ours.Value, ours.Options)})
+						}
+						continue
+					default:
+						notSeen(pkg.Folder + ": no file of the scope of " + ours.Key + " was looked at, so whether it holds there is not known")
+						continue
+					}
 				}
 				for _, rule := range ours.Rules {
 					out.Missing = append(out.Missing, wire.MissingRule{Rule: rule, Folders: folders})
@@ -133,18 +144,42 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 			side, known := stands(ours.PresetEntry, theirs)
 			line := wire.CompareLine{File: own.Path, Folders: folders, Verdict: wire.VerdictCovered,
 				Ours: shown(ours.Severity, ours.Value, ours.Options), Theirs: shown(theirs.Severity, theirs.Value, theirs.Options)}
-			some := have[held]
-			if e, ok := stated[held]; ok {
-				some = e
-			}
-			switch otherwise, less := setOtherwise(some); {
-			case otherwise:
-				// Some files hold another setting: a difference, looser where one has the rule off or lower.
-				line.Verdict = wire.VerdictWeaker
-				if less || side < 0 {
-					looser := true
-					line.Looser = &looser
+			// Each override that holds another setting is a line of its own: a difference, looser where it has the rule
+			// off or lower.
+			differs := false
+			for i, o := range overrides {
+				root := have[held]
+				root.Key = held
+				set, err := excepted([]wire.Entry{root}, everyRead([]layer{o}))
+				if err != nil {
+					unread(own.Path, err.Error())
+					return out, nil, nil
 				}
+				at := slices.IndexFunc(set, func(e wire.Entry) bool { return e.Key == held })
+				if at < 0 {
+					continue
+				}
+				otherwise, less := setOtherwise(set[at])
+				if !otherwise {
+					continue
+				}
+				differs = true
+				x := set[at].Except[0]
+				there := line
+				there.Verdict, there.Theirs, there.Folders = wire.VerdictWeaker, shown(x.Severity, x.Value, x.Options), plainly(o.Files, pkg.Folder)
+				if less {
+					looser := true
+					there.Looser = &looser
+				}
+				if i < len(lines) {
+					there.Line = lines[i]
+				}
+				for _, rule := range ours.Rules {
+					there.Rule = rule
+					out.Lines = append(out.Lines, there)
+				}
+			}
+			switch {
 			case !known:
 				line.Verdict = wire.VerdictWeaker
 			case side != 0:
@@ -153,6 +188,8 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 				if looser {
 					line.Verdict = wire.VerdictWeaker
 				}
+			case differs:
+				continue
 			}
 			for _, rule := range ours.Rules {
 				line.Rule = rule
@@ -391,4 +428,50 @@ func shown(severity wire.Severity, value, options wire.Value) wire.Value {
 	// every member is JSON already
 	data, _ := json.Marshal(out)
 	return data
+}
+
+// defaultSeverity is the printed config's.
+func defaultSeverity(have []wire.Result) string {
+	var doc printed
+	if run := lastRun(have); run != nil && run.Stdout != nil && json.Unmarshal(run.Stdout.Raw(), &doc) == nil {
+		return doc.DefaultSeverity
+	}
+	return ""
+}
+
+// plainPattern is a pattern that names a folder plainly, as old/** does.
+var plainPattern = regexp.MustCompile(`^(?:\./)?([^*?{}\[\]!()]+)/\*\*(?:/\*(?:\.\w+)?)?$`)
+
+// plainly is the folders of an override whose every pattern names one plainly, else the package's.
+func plainly(files []string, folder string) []string {
+	var out []string
+	for _, f := range files {
+		m := plainPattern.FindStringSubmatch(f)
+		if m == nil {
+			return []string{folder}
+		}
+		out = append(out, m[1])
+	}
+	return out
+}
+
+// overrideLines is the line each override of a JSON or YAML config starts on.
+func overrideLines(name, text string) []int {
+	var doc struct {
+		Overrides []yaml.Node `yaml:"overrides"`
+	}
+	if javascript(name) || yaml.Unmarshal([]byte(text), &doc) != nil {
+		return nil
+	}
+	var out []int
+	for _, o := range doc.Overrides {
+		out = append(out, o.Line)
+	}
+	return out
+}
+
+// overrideSets says whether an override names the rule.
+func overrideSets(overrides []layer, key string) bool {
+	rule, _, _ := strings.Cut(key, ":")
+	return slices.ContainsFunc(overrides, func(o layer) bool { _, ok := o.Rules[rule]; return ok })
 }

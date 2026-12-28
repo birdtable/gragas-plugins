@@ -90,15 +90,15 @@ func TestCompareSaysAnObjectItCannotRead(t *testing.T) {
 		`{ ` + files + `extends: [{ rules: {} }, quiet] }`,
 		`{ ` + files + `rules: { ...quiet } }`,
 		`{ ` + files + `rules }`,
+		`{ files: ["src/**"], rules: quiet }`,
 	} {
-		if unread(object) != 1 {
+		if unread(object) == 0 {
 			t.Errorf("not said to be unread: %s", object)
 		}
 	}
 	for _, object := range []string{
 		`{ ` + files + `rules: { "no-debugger": "off" } }`,
 		`{ ` + files + `extends: [{ rules: { "no-debugger": "off" } }] }`,
-		`{ files: ["src/**"], rules: quiet }`,
 	} {
 		if unread(object) != 0 {
 			t.Errorf("said to be unread: %s", object)
@@ -132,7 +132,7 @@ func TestCompareSaysIgnoredFilesAndQuotedKeys(t *testing.T) {
 		on + `{ ignores: ["src/legacy/old.ts"] }`,
 		`{ ignores: ["**/*.test.ts"], rules: { "no-debugger": "error" } }`,
 	} {
-		if got := netOf(t, "export default [\n"+list+"\n];\n").Unread; len(got) != 1 {
+		if got := netOf(t, "export default [\n"+list+"\n];\n").Unread; len(got) == 0 {
 			t.Errorf("%s: unread %v", list, got)
 		}
 	}
@@ -173,7 +173,7 @@ func TestCompareCoversNothingBesideAPackagesObject(t *testing.T) {
 		quiet + `const cfg = {}; Object.assign(cfg, quiet); export default [cfg];`,
 	} {
 		got := netOf(t, text+"\n").Unread
-		if len(got) != 1 || !strings.Contains(got[0].Why, "switches a rule off for some files") {
+		if len(got) != 1 || !strings.Contains(got[0].Why, "switch a rule off for some files") {
 			t.Errorf("%s: unread %v", text, got)
 		}
 	}
@@ -318,5 +318,18 @@ func TestTheReadersInputsAreNotCovered(t *testing.T) {
 		if len(lines) != 1 || lines[0].Verdict != verdictWeaker || lines[0].Looser == nil || !*lines[0].Looser {
 			t.Errorf("%s: want one weaker line that is looser, got %+v", object, lines)
 		}
+	}
+}
+
+// TestAWarningWhereOursWarnsIsTheSame: "warn" for some files takes nothing from a rule that only warns here.
+func TestAWarningWhereOursWarnsIsTheSame(t *testing.T) {
+	entry := packageEntry{PresetEntry: wire.PresetEntry{Key: "no-debugger", Target: "source", Severity: wire.SeverityWarning, Rules: []string{"dbg"}}}
+	r := compareRequest{
+		Config:   []wire.Config{{Path: "eslint.config.mjs", Data: &wire.Bytes{Data: []byte("export default [{ files: [\"src/**\"], rules: { \"no-debugger\": \"warn\" } }];\n")}}},
+		Packages: []packageEntries{{Entries: []packageEntry{entry}}},
+	}
+	covered := comparedLine{Rule: "dbg", Verdict: verdictCovered}
+	if got := netted(r, "eslint.config.mjs", compareResponse{Lines: []comparedLine{covered}}); len(got.Lines) != 1 || got.Lines[0].Verdict != verdictCovered {
+		t.Errorf("lines %+v, unseen %v", got.Lines, got.Unseen)
 	}
 }

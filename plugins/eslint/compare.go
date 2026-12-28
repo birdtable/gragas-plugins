@@ -346,11 +346,33 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 				matched[rule] = append(matched[rule], got...)
 			}
 			if len(found) == 0 || !found[0].On {
-				if len(ours.Files) > 0 || len(ours.Exempt) > 0 {
-					unseen("the config printed is for one file, and " + ours.Key + " does not hold in every file")
+				if len(ours.Files) == 0 && len(ours.Exempt) == 0 {
+					missing()
 					continue
 				}
-				missing()
+				key := ours.Key
+				rule, _, ban := splitBan(key)
+				if ban {
+					key = rule
+				}
+				if len(have[key]) == 0 && nowhere(r.Config, below, key) {
+					missing()
+					continue
+				}
+				looked, off, err := e.shownOff(r, prints, pkg.Folder, ours, key)
+				switch {
+				case err != nil:
+					unread(err.Error())
+				case off:
+					looser := true
+					for _, rule := range ours.Rules {
+						out.Lines = append(out.Lines, comparedLine{File: file, Rule: rule, Folders: folders, Verdict: verdictWeaker, Looser: &looser, Ours: shownEntry(ours.Severity, ours.Value, ours.Options)})
+					}
+				case !looked:
+					unseen("no file of the scope of " + ours.Key + " was looked at, so whether it holds there is not known")
+				default:
+					unseen("the config printed is for one file, and " + ours.Key + " does not hold in every file")
+				}
 				continue
 			}
 			theirs, side, known := loosest(want, found)
@@ -614,4 +636,34 @@ func compareValue(key, name string, ours, theirs any) (int, bool) {
 		return -1, true
 	}
 	return 1, true
+}
+
+// nowhere says whether no print under a folder the config names holds the rule, and no file of the project's config
+// names it.
+func nowhere(config []wire.Config, below map[string]map[string][]wire.Entry, key string) bool {
+	for _, there := range below {
+		if len(there[key]) > 0 {
+			return false
+		}
+	}
+	return !slices.ContainsFunc(config, func(f wire.Config) bool {
+		return f.Data != nil && !placed(f.Path) && strings.Contains(f.Data.Text(), key)
+	})
+}
+
+// shownOff says whether a probed file lies in the entry's scope, and whether one that does shows the rule off or not at
+// all.
+func (e Eslint) shownOff(r compareRequest, prints []wire.Result, folder string, ours packageEntry, key string) (looked, off bool, err error) {
+	for i, probe := range probes {
+		if i >= len(prints) || !inScope(ours.Files, ours.Exempt, path.Join(folder, probe)) {
+			continue
+		}
+		looked = true
+		one, err := e.printed(wire.EntriesRequest{Gathered: wire.Gathered{ToolVersion: r.ToolVersion, Config: r.Config, Have: prints[:i+1]}, Target: "source"})
+		if err != nil {
+			return false, false, err
+		}
+		off = off || !slices.ContainsFunc(one.Entries, func(x wire.Entry) bool { return x.Key == key && x.On })
+	}
+	return looked, off, nil
 }

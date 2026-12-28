@@ -105,7 +105,7 @@ func TestCompareSaysAWeakerRuleBesideAPackagesObject(t *testing.T) {
 		for _, l := range out.Lines {
 			got = append(got, l.Rule+" "+string(l.Verdict))
 		}
-		if !slices.Equal(got, want) || len(out.Unread) != 1 || !strings.Contains(out.Unread[0].Why, "quiet comes from quiet-pkg") {
+		if !slices.Equal(got, want) || len(out.Unread) != 1 || !strings.Contains(out.Unread[0].Why, "holds quiet from quiet-pkg") {
 			t.Errorf("%s: lines %v, unread %v", printed, got, out.Unread)
 		}
 	}
