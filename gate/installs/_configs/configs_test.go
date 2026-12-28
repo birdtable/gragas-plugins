@@ -1008,7 +1008,7 @@ func install(name string, argv []string) (string, error) {
 
 // engine is the version the pinned gragas is built as: the release tagged on
 // the pinned commit.
-const engine = "0.8.2"
+const engine = "0.10.0"
 
 var pinned = sync.OnceValues(func() (string, error) {
 	data, err := os.ReadFile(filepath.Join(root, "gate", "pins.conf"))
