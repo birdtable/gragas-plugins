@@ -130,19 +130,19 @@ printf 'export function stop(): void {\n  debugger;\n}\n' >"$pairs/eslint/bad/sr
 printf 'export function stop(): void {\n  return;\n}\n' >"$pairs/eslint/good/src/stop.ts"
 cp "$pairs/eslint/bad/src/stop.ts" "$pairs/ast-grep/bad/src/stop.ts"
 cp "$pairs/eslint/good/src/stop.ts" "$pairs/ast-grep/good/src/stop.ts"
-for side in bad good; do
-  printf 'module example.invalid/trial\n\ngo 1.27\n' >"$pairs/golangci-lint/$side/go.mod"
-done
+# golangci-lint takes a pair of one file a side and no pair of several, so its two examples are one file each.
 printf 'package src\n\nimport "os"\n\n// Drop removes a file.\nfunc Drop(name string) {\n\tos.Remove(name)\n}\n' \
-  >"$pairs/golangci-lint/bad/src/drop.go"
+  >"$pairs/golangci-lint/bad.go"
 printf 'package src\n\nimport "os"\n\n// Drop removes a file.\nfunc Drop(name string) error {\n\treturn os.Remove(name)\n}\n' \
-  >"$pairs/golangci-lint/good/src/drop.go"
+  >"$pairs/golangci-lint/good.go"
 
 summary=()
 # attempt <label> <tool> <entry> <concern> <statement> <bind option>...
 attempt() {
   local label=$1 tool=$2 entry=$3 concern=$4 statement=$5 id made planned bound proved=-
   shift 5
+  local ext=
+  if [ "$tool" = golangci-lint ]; then ext=.go; fi
   echo "################ $label"
   shown "$label: rule new" gg rule new --concern "$concern" --statement "$statement" --strength must --apply
   made=$code
@@ -154,7 +154,7 @@ attempt() {
   fi
   committed "$label: the rule"
   local words=(bind "$id" "$tool" "$entry" --rung 1 --run-point commit
-    --bad "$pairs/$tool/bad" --good "$pairs/$tool/good" "$@")
+    --bad "$pairs/$tool/bad$ext" --good "$pairs/$tool/good$ext" "$@")
   shown "$label: bind, plan" gg "${words[@]}"
   planned=$code
   shown "$label: bind --apply" gg "${words[@]}" --apply
@@ -181,6 +181,7 @@ attempt() {
 }
 
 attempt eslint eslint no-debugger ts.errors "Leave no debugger statement in the source."
+attempt golangci-lint golangci-lint errcheck go.errors "Check the error of every call that returns one."
 # A rule of ast-grep's own has a body, and the rulebook's lines hold it as the binding's value.
 attempt "ast-grep, the entry alone" ast-grep trial-no-debugger ts.errors "Keep debugger out of the source."
 body='{"kind":"debugger_statement"}'
