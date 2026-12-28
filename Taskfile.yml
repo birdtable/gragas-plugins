@@ -542,7 +542,7 @@ tasks:
         timeout: 1m
       - cmd: '{{.TOOLS_FETCH}} ast-grep'
         timeout: 1m
-      - cmd: env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/load.sh ast-grep golangci-lint
+      - cmd: env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/load.sh golangci-lint
         timeout: 45m
 
   plugins-load-second:

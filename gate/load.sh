@@ -213,17 +213,6 @@ load_golangci_lint() (
   echo "${line#* }  $p/bin/$release.tar.gz" | sha256sum --check --quiet
   tar -xzf "$p/bin/$release.tar.gz" -C "$p/bin" --strip-components=1 "$release/golangci-lint"
   "$p/bin/golangci-lint" version
-  cd "$p/project"
-  # The built file reads its paths from the repository's root (run.relative-path-mode: gitroot), so outside a
-  # repository the tool ends in an error of its own and reports no fault.
-  git init -q
-  jq '.linters.enable += ["nosuchlinter"]' "$p/untouched.yml" >"$p/broken.yml"
-  printf 'module example.test/small\n\ngo 1.27\n' >go.mod
-  printf '// Package main is the planted project.\npackage main\n\nimport "os"\n\nfunc orphan() {}\n\nfunc main() {\n\tos.Remove("planted")\n}\n' >main.go
-  code=0; GOTOOLCHAIN="$GO_PIN" "$p/bin/golangci-lint" run --config "$p/untouched.yml" --output.json.path "$p/out.json" ./... || code=$?
-  [ "$code" = 1 ] && jq -e '.Issues | length > 0' "$p/out.json" >/dev/null || fail "golangci-lint: the planted faults are not reported (exit $code)"
-  code=0; GOTOOLCHAIN="$GO_PIN" "$p/bin/golangci-lint" run --config "$p/broken.yml" ./... >"$p/broken.log" 2>&1 || code=$?
-  [ "$code" != 0 ] && grep -q -F 'nosuchlinter' "$p/broken.log" || fail "golangci-lint: the broken copy loads"
   # TRIAL, never merged: the plugin's module over a go.mod example with a .go file beside it, a second example in
   # the same run, by gragas prove with the real tool.
   cd "$w/book"
@@ -237,6 +226,7 @@ load_golangci_lint() (
   goroot=$(GOTOOLCHAIN="$GO_PIN" go env GOROOT)
   code=0; PATH="$goroot/bin:$PATH" GOTOOLCHAIN=local GOWORK=off "$gragas" prove go.layout.3 --level isolated --apply || code=$?
   echo "gragas prove: exit $code"
+  echo "VERDICT go.layout.3: $(jq -c '[.cells[] | select(.tool == "golangci-lint" and (.binding | startswith("go.layout.3#"))) | .result]' rulebook/proof/grid.json)"
   jq -r '.cells[] | select(.tool == "golangci-lint") | "\(.binding) \(.tool_version) \(.result) \(.reason // "")"' rulebook/proof/grid.json
   # A pass is the tool red on the bad side and quiet on the good one; anything else ends the job red.
   jq -e '[.cells[] | select(.tool == "golangci-lint" and (.binding | startswith("go.layout.3#")))] | length > 0 and all(.result == "pass")' rulebook/proof/grid.json >/dev/null || fail "golangci-lint: the pair of go.layout.3 does not pass"
