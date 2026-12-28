@@ -13,8 +13,8 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// Conftest provides plan, entries and findings. It has no rank (a policy rule has no value to compare) and no preset
-// (policy packages are out of scope).
+// Conftest provides plan, entries and findings. It has no rank (a policy rule has no value to compare) and no build or
+// compare: its rules are the project's own policy files.
 type Conftest struct{ plugin.Unsupported }
 
 const program = "conftest"

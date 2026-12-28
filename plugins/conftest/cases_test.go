@@ -18,7 +18,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "3.0.4"
+const bundle = "4.0.0"
 
 var update = flag.Bool("update", false, "write the testdata/cases that this file makes from the plugin's answers; a person reads the diff")
 
@@ -246,12 +246,12 @@ func TestManifestDigest(t *testing.T) {
 }
 
 // TestManifestAnswers holds what the manifest answers for conftest: there is nothing to place and nothing to extend,
-// so it says delivery none, with no place list, no setting and no preset. Risk: a bundle that claims a place list or a
-// preset the plugin never writes, which gragas would then ask it for.
+// so it says delivery none, with no place list and no setting, and it builds nothing. Risk: a bundle that claims a place list or a
+// build the plugin never does, which gragas would then ask it for.
 func TestManifestAnswers(t *testing.T) {
 	m := manifest(t)
-	if m["contract"] != float64(3) || m["kind"] != "tool" || m["name"] != "conftest" || m["version"] != bundle {
-		t.Errorf("plugin.json is not conftest %s of contract 3: %v %v %v %v", bundle, m["contract"], m["kind"], m["name"], m["version"])
+	if m["contract"] != float64(4) || m["kind"] != "tool" || m["name"] != "conftest" || m["version"] != bundle {
+		t.Errorf("plugin.json is not conftest %s of contract 4: %v %v %v %v", bundle, m["contract"], m["kind"], m["name"], m["version"])
 	}
 	// true: the .rego files the tool loads are code.
 	if m["config_loads_code"] != true {
@@ -260,7 +260,7 @@ func TestManifestAnswers(t *testing.T) {
 	if m["delivery"] != "none" || m["extends"] != false {
 		t.Errorf("conftest places nothing and extends nothing: delivery %v, extends %v", m["delivery"], m["extends"])
 	}
-	for _, key := range []string{"place", "setting", "preset"} {
+	for _, key := range []string{"place", "setting", "build"} {
 		if _, ok := m[key]; ok {
 			t.Errorf("plugin.json holds %q, which a delivery of none does not", key)
 		}
@@ -270,6 +270,9 @@ func TestManifestAnswers(t *testing.T) {
 	}
 	if want := []any{"config"}; !reflect.DeepEqual(m["targets"], want) {
 		t.Errorf("targets %v, want %v", m["targets"], want)
+	}
+	if want := map[string]any{"files": []any{configFile}}; !reflect.DeepEqual(m["config"], want) {
+		t.Errorf("config %v, want %v", m["config"], want)
 	}
 }
 
