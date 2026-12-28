@@ -15,7 +15,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "3.2.0"
+const bundle = "4.0.0"
 
 var update = flag.Bool("update", false, "write the testdata/cases that this package makes; a person reads the diff")
 
@@ -46,16 +46,14 @@ func cases() []kase {
 	}
 	off := entry("template-injection", "")
 	off.Severity, off.Off = "", true
-	pr := func(e wire.PresetEntry) wire.PresetRequest {
-		return wire.PresetRequest{ToolVersion: "1.32.0", Inputs: []wire.File{}, Entries: []wire.PresetEntry{e}}
+	bd := func(own []wire.File, entries ...wire.PresetEntry) wire.BuildRequest {
+		return buildOf(own, entries...)
+	}
+	cmpOwn := func(text string) wire.CompareRequest {
+		return compareOf(text, entry("template-injection", ""), entry("excessive-permissions", ""), entry(unpinned, ""))
 	}
 	sent := func(path, text string) []wire.File {
 		return []wire.File{{Path: path, Data: wire.Bytes{Data: []byte(text)}}}
-	}
-	loosens := wire.MergeRequest{
-		ToolVersion: "1.32.0",
-		Preset:      sent(placedName, `{"rules":{"template-injection":{},"unpinned-uses":{"config":{"policies":{"*":"hash-pin"}}}}}`+"\n"),
-		Project:     sent(placedName, "rules:\n  template-injection:\n    disable: true\n"),
 	}
 	return []kase{
 		{"1-plan", "plan", pl(wire.ForConfig, gathered(cfg))},
@@ -65,13 +63,17 @@ func cases() []kase {
 		{"21-entries", "entries", en(ran(0, "[]")[0])},
 		{"22-entries", "entries", en(ran(1, "")[0])},
 		{"23-entries", "entries", wire.EntriesRequest{Gathered: gathered(conf("rules:\n  unpinned-uses:\n    config:\n      policies: {\"*\": any}\n  forbidden-uses:\n    config:\n      deny: [actions/*]\n"), ran(0, "[]")[0]), Target: "source"}},
+		{"24-entries", "entries", wire.EntriesRequest{Gathered: gathered(nil, ran(0, "[]")[0]), Target: "source"}},
 		{"25-findings", "findings", fd(ran(0, "[]")[0])},
 		{"26-findings", "findings", fd(ran(13, row)[0])},
 		{"27-findings", "findings", fd(ran(1, "")[0])},
-		{"31-preset", "preset", pr(entry(unpinned, `{"any-ref":["o/r/setup"]}`))},
-		{"32-preset", "preset", pr(entry(unpinned, `{"any-ref":["o/r"]}`))},
-		{"33-merge", "merge", loosens},
-		{"34-preset", "preset", pr(off)},
+		{"31-build", "build", bd(nil, entry(unpinned, `{"any-ref":["o/r/setup"]}`))},
+		{"32-build", "build", bd(nil, entry(unpinned, `{"any-ref":["o/r"]}`))},
+		{"33-build", "build", bd(sent("project.yml", "rules:\n  template-injection:\n    disable: true\n"), entry("template-injection", ""), entry(unpinned, ""))},
+		{"34-build", "build", bd(nil, off)},
+		{"41-compare", "compare", cmpOwn("")},
+		{"42-compare", "compare", cmpOwn("rules:\n  template-injection:\n    disable: true\n  excessive-permissions:\n    ignore: [ci.yml]\n  unpinned-uses:\n    config:\n      policies: {\"actions/*\": ref-pin}\n")},
+		{"43-compare", "compare", cmpOwn("other: 1\n")},
 	}
 }
 
@@ -86,7 +88,7 @@ func envelope(t *testing.T, k kase) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := json.MarshalIndent(wire.Request{Contract: 3, Features: []string{}, Op: k.op, Body: body}, "", "  ")
+	b, err := json.MarshalIndent(wire.Request{Contract: 4, Features: []string{}, Op: k.op, Body: body}, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}

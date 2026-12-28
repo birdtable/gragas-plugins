@@ -1,0 +1,53 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "1.32.0",
+    "version_from": "manifest",
+    "inputs": [],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "template-injection",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "zizmor.template-injection"
+            ],
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "unpinned-uses",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "zizmor.unpinned-uses"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [
+      {
+        "path": "project.yml",
+        "data": {
+          "text": "rules:\n  template-injection:\n    disable: true\n"
+        }
+      }
+    ],
+    "left_out": [],
+    "level": [],
+    "changed": [],
+    "shown": []
+  }
+}

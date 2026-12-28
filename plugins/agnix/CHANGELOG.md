@@ -1,5 +1,10 @@
 # Changelog of the agnix plugin
 
+## 5.0.0
+
+A major version: the plugin is on contract 4. It builds `shared.agnix.toml` from the entries with the project's
+`.gragas/presets/agnix/project.toml` over them, and compares that file with the entries.
+
 ## 4.0.1
 
 Update from 4.0.0. The manifest names the config files the tool takes by itself.

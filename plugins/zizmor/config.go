@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -87,25 +88,38 @@ func readConfig(config []wire.Config) (string, file, error) {
 	if len(config) == 0 {
 		return "", f, nil
 	}
-	at := "/config/0/data"
-	dec := yaml.NewDecoder(strings.NewReader(config[0].Data.Text()))
+	f, err := decode([]byte(config[0].Data.Text()))
+	if err != nil {
+		return "", f, plugin.Refusedf("/config/0/data", "zizmor would not load the config: %v", err)
+	}
+	return config[0].Path, f, nil
+}
+
+// decode reads the text of a config as zizmor would load it.
+func decode(text []byte) (file, error) {
+	var f file
+	dec := yaml.NewDecoder(bytes.NewReader(text))
 	dec.KnownFields(true)
 	if err := dec.Decode(&f); err != nil && !errors.Is(err, io.EOF) {
+		// A type error says what is wrong on the lines under its first.
+		if wrong, ok := errors.AsType[*yaml.TypeError](err); ok && len(wrong.Errors) > 0 {
+			return f, errors.New(wrong.Errors[0])
+		}
 		line, _, _ := strings.Cut(err.Error(), "\n")
-		return "", f, plugin.Refusedf(at, "zizmor would not load the config: %s", line)
+		return f, errors.New(line)
 	}
 	for id, r := range f.Rules {
 		if _, ok := slices.BinarySearch(audits, id); !ok {
-			return "", f, plugin.Refusedf(at, "zizmor 1.32.0 has no audit %q", id)
+			return f, fmt.Errorf("zizmor 1.32.0 has no audit %q", id)
 		}
 		if _, ok := severities[r.Remap.Severity]; !ok && r.Remap.Severity != "" {
-			return "", f, plugin.Refusedf(at, "%s: %q is not a severity", id, r.Remap.Severity)
+			return f, fmt.Errorf("%s: %q is not a severity", id, r.Remap.Severity)
 		}
 		for _, ig := range r.Ignore {
 			if !ignoreForm.MatchString(ig) {
-				return "", f, plugin.Refusedf(at, "%s: an ignore is file[:line[:column]], not %q", id, ig)
+				return f, fmt.Errorf("%s: an ignore is file[:line[:column]], not %q", id, ig)
 			}
 		}
 	}
-	return config[0].Path, f, nil
+	return f, nil
 }

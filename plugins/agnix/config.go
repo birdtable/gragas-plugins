@@ -10,7 +10,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 )
 
-// configNames are the config names the plugin reads: agnix's own and the preset's.
+// configNames are the config names the plugin reads: agnix's own and the built one.
 var configNames = []string{".agnix.toml", presetName}
 
 // The plugin reads a config by an allowlist of agnix 0.62.0's keys. In [rules] it takes the category keys,

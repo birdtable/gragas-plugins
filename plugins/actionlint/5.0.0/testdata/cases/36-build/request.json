@@ -1,0 +1,53 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "1.7.12",
+    "version_from": "manifest",
+    "inputs": [],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "runner-label",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "supply.workflows.2"
+            ],
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "syntax-check",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "supply.workflows.2"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [
+      {
+        "path": "project.yml",
+        "data": {
+          "text": "self-hosted-runner:\n  labels: ['*', 'linux-go*']\n"
+        }
+      }
+    ],
+    "left_out": [],
+    "level": [],
+    "changed": [],
+    "shown": []
+  }
+}
