@@ -101,3 +101,18 @@ func TestAProjectWithTheLine(t *testing.T) {
 		}
 	})
 }
+
+// TestRunOfCodeAfterTheMark: JavaScript ends a // comment at U+2028 and U+2029 too, so what follows one in the mark's
+// line is code. Such a file is not taken as built, and is not run unprinted.
+func TestRunOfCodeAfterTheMark(t *testing.T) {
+	config := builtConfig(t)
+	if !isBuilt(builtName, config) {
+		t.Fatalf("the built file is not taken as built:\n%s", config)
+	}
+	for _, end := range []string{"\u2028", "\u2029"} {
+		planted := strings.Replace(config, "\n", end+"globalThis.planted = true;\n", 1)
+		if isBuilt(builtName, planted) {
+			t.Errorf("code after %U in the mark's line is taken as plain data", []rune(end))
+		}
+	}
+}

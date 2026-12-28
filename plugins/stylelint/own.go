@@ -10,8 +10,9 @@ import (
 // A findings run may be given the built file itself as its config. That file is plain data this plugin wrote, so
 // Stylelint runs with it: a print of one .css file would hold none of its overrides.
 
-// builtShape is the text written makes: the mark's line, then `export default` of one JSON object.
-var builtShape = regexp.MustCompile(`^// [^\r\n]*\nexport default (\{\n(?:.*\n)*\});\n$`)
+// builtShape is the text written makes: the mark's line, then `export default` of one JSON object. JavaScript ends the
+// mark's comment at each of its line ends, U+2028 and U+2029 among them.
+var builtShape = regexp.MustCompile(`^// [^\r\n\x{2028}\x{2029}]*\nexport default (\{\n(?:.*\n)*\});\n$`)
 
 // isBuilt reports whether the config is a built file, of the keys build writes and no other.
 func isBuilt(name, text string) bool {
