@@ -7,8 +7,9 @@ import (
 )
 
 // A module of its own under a folder named testdata is test data: go leaves testdata out of ./..., so the tool's run
-// over a project never looks at it. Its files stay where they lie and none is linted. Any other module below the root
-// fails the run, so none of its files passes unread.
+// over a project never looks at it. Its files stay where they lie and none is linted: gragas runs the tool with go.work
+// off, so no go.work holds such a module either. Any other module below the root fails the run, so none of its files
+// passes unread.
 
 // rootMod is the path of the go.mod of the module a run starts in.
 const rootMod = "go.mod"

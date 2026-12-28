@@ -8,7 +8,8 @@ Since 7.0.4. It is the only version the folder holds.
 
 - A run over named files leaves out the files of a module under a folder named `testdata`, where its `go.mod` is
   named, and judges the rest. With every named file left out it is "did not run". The files of any other module below
-  the root are linted from the root, where the tool fails them unless a `go.work` holds their module.
+  the root are linted from the root, where the tool fails them. gragas runs the tool with `go.work` off, so a `go.work`
+  holds no module of either kind.
 - A `go.mod` named at the root with `.go` files of its module below it alone is judged: the tool reads it from their
   package. With `.go` files of another module alone it is "did not run".
 
