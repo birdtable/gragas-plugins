@@ -99,6 +99,43 @@ func (Syncpack) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			}
 		}
 	}
+	// What one package gets and did not ask for, or asked for less of: the file is one for them all, so each such code
+	// has a line of its own for each folder, with the rule that asked for it.
+	asking := map[string][]string{}
+	for _, pkg := range req.Packages {
+		for _, e := range pkg.Entries {
+			if !e.Off {
+				asking[e.Key] = append(asking[e.Key], e.Rules...)
+			}
+		}
+	}
+	for key, rules := range asking {
+		slices.Sort(rules)
+		asking[key] = slices.Compact(rules)
+	}
+	for _, pkg := range req.Packages {
+		for _, code := range codes {
+			i := slices.IndexFunc(pkg.Entries, func(e wire.BuildEntry) bool { return e.Key == code })
+			switch {
+			case i < 0:
+				for _, rule := range asking[code] {
+					miss(rule, "exempt", noSwitch+", so "+code+" is reported in this folder too", pkg.Folder)
+				}
+			case pkg.Entries[i].Off:
+				rules := asking[code]
+				if len(rules) == 0 {
+					rules = pkg.Entries[i].Rules
+				}
+				for _, rule := range rules {
+					miss(rule, "leave-out", noSwitch+", so "+code+" stays on", pkg.Folder)
+				}
+			case file.Strict && pkg.Entries[i].Severity == wire.SeverityWarning && slices.Contains(suspects, code):
+				for _, rule := range pkg.Entries[i].Rules {
+					miss(rule, "level-warn", "strict covers every suspect code, so a run fails on "+code, pkg.Folder)
+				}
+			}
+		}
+	}
 	for _, c := range req.Changed {
 		miss(c.Rule, "change", "syncpack has no value for a status code", c.Folders...)
 	}
