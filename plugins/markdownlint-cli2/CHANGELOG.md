@@ -1,5 +1,11 @@
 # Changelog of the markdownlint-cli2 plugin
 
+## 4.0.1
+
+Since 4.0.0.
+
+- Built on gragas-plugin-sdk v0.17.0.
+
 ## 4.0.0
 
 Since 3.0.2. Plugin contract 4: `build` and `compare` take the place of `preset`. `build` writes

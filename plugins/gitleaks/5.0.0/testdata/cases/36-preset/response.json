@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "a gitleaks rule's value is its own regex in the project's config, and the plugin writes none of generic-api-key",
-    "path": "/entries/0/value"
-  }
-}

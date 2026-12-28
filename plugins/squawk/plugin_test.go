@@ -18,7 +18,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "4.0.1"
+const bundle = "5.0.0"
 
 var update = flag.Bool("update", false, "write the testdata/cases that this package makes; a person reads the diff")
 
@@ -84,15 +84,19 @@ func cases() []kase {
 	found := func(r wire.Result) wire.FindingsRequest {
 		return wire.FindingsRequest{Gathered: gathered(cfg, had(r, fx...)), Fixtures: fx}
 	}
-	preset := func(entries ...wire.PresetEntry) wire.PresetRequest {
-		return wire.PresetRequest{ToolVersion: "2.75.0", Mark: markGenerated, Inputs: []wire.File{}, Entries: append([]wire.PresetEntry{}, entries...)}
+	entry := func(key string, off bool) wire.BuildEntry {
+		return built(key, off, "r")
 	}
-	entry := func(key string, off bool) wire.PresetEntry {
-		e := wire.PresetEntry{Key: key, Target: "migration", Off: off, Rules: []string{"r"}}
-		if !off {
-			e.Severity = wire.SeverityError
+	build := func(entries ...wire.BuildEntry) wire.BuildRequest {
+		return buildOf(wire.BuildPackage{Entries: append([]wire.BuildEntry{}, entries...)})
+	}
+	compare := func(ownText string, entries ...wire.BuildEntry) wire.CompareRequest {
+		resp, err := Squawk{}.Build(build(entries...))
+		if err != nil {
+			panic(err)
 		}
-		return e
+		return wire.CompareRequest{ToolVersion: "2.75.0", Packages: build(entries...).Packages,
+			Built: []wire.File{file(builtName, resp.Files[0].Text)}, Own: []wire.File{file(".squawk.toml", ownText)}, Results: []wire.Result{}}
 	}
 	return []kase{
 		{"1-plan", "plan", pl(wire.ForConfig, cfg)},
@@ -109,12 +113,15 @@ func cases() []kase {
 		{"12-findings", "findings", found(ran(0, "[]\n", ""))},
 		{"13-findings", "findings", found(ran(1, broken, ""))},
 		{"14-findings", "findings", found(ran(1, "", "Failed to find files for provided patterns\n"))},
-		{"15-preset", "preset", preset(entry("require-lock-timeout", false), entry("require-statement-timeout", false), entry("require-table-schema", false), entry("prefer-robust-stmts", true))},
-		{"16-preset", "preset", preset(entry("nope", false))},
+		{"15-build", "build", build(entry("require-lock-timeout", false), entry("require-statement-timeout", false), entry("require-table-schema", false), entry("prefer-robust-stmts", true))},
+		{"16-build", "build", build(entry("nope", false))},
 		{"17-plan", "plan", pl(wire.ForConfig, one("pg_version = \"11\"\n"))},
 		{"18-plan", "plan", pl(wire.ForConfig, one("assume_in_transaction = true\n"))},
 		{"19-plan", "plan", pl(wire.ForConfig, []wire.Config{conf("db{1}.toml", own)})},
 		{"20-plan", "plan", wire.PlanRequest{Gathered: gathered(cfg), For: wire.ForConfig, Target: "source"}},
+		{"27-compare", "compare", compare("included_rules = [\"require-table-schema\", \"ban-char-field\"]\nexcluded_rules = [\n  \"prefer-timestamptz\",\n]\n",
+			entry("require-table-schema", false), entry("prefer-timestamp-tz", false))},
+		{"28-compare", "compare", compare("excluded_paths = [\"*.sql\"]\n", entry("ban-drop-column", false))},
 	}
 }
 
@@ -124,7 +131,7 @@ func envelope(t *testing.T, k kase) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := json.MarshalIndent(wire.Request{Contract: 3, Features: []string{}, Op: k.op, Body: body}, "", "  ")
+	b, err := json.MarshalIndent(wire.Request{Contract: 4, Features: []string{}, Op: k.op, Body: body}, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,12 +216,14 @@ func TestAnswers(t *testing.T) {
 		"12-findings": {`"ran":true`, `"findings":[]`},
 		"13-findings": {`"ran":true`, `"key":"syntax-error"`},
 		"14-findings": {`"ran":false`, "exited 1"},
-		"15-preset":   {`included_rules = [\"require-table-schema\"]`, `excluded_rules = [\"adding-field-with-default\"`, `\"prefer-robust-stmts\"`},
-		"16-preset":   {`"refused"`},
+		"15-build":    {`included_rules = [\"require-table-schema\"]`, `excluded_rules = [\"adding-field-with-default\"`, `\"prefer-robust-stmts\"`},
+		"16-build":    {`"refused"`},
 		"17-plan":     {`"refused"`, "pg_version"},
 		"18-plan":     {`"refused"`, "assume_in_transaction"},
 		"19-plan":     {`"refused"`, "brace"},
 		"20-plan":     {"migration target"},
+		"27-compare":  {`"verdict":"covered"`, `"verdict":"weaker"`, `"looser":true`, `"line":3`, `"verdict":"extra"`},
+		"28-compare":  {`"unread"`, "excluded_paths"},
 	} {
 		got := served(t, name)
 		for _, w := range want {
@@ -300,22 +309,88 @@ func TestEntries(t *testing.T) {
 	}
 }
 
-// TestPresetRefusesTheAlias holds that a preset names rules that are entries: the alias would read back as its two
-// rules, so the entries of the preset would never be the ones asked for.
-func TestPresetRefusesTheAlias(t *testing.T) {
-	for _, off := range []bool{false, true} {
-		_, err := Squawk{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{{Key: alias, Target: "migration", Off: off, Severity: wire.SeverityError}}})
-		if err == nil || !strings.Contains(err.Error(), "require-lock-timeout and require-statement-timeout") {
-			t.Errorf("off %v: %v, want a refusal that names the two rules", off, err)
+// built is one entry of a build's package.
+func built(key string, off bool, rules ...string) wire.BuildEntry {
+	e := wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "migration", Off: off, Rules: rules}, Files: []string{}, Exempt: []string{}}
+	if !off {
+		e.Severity = wire.SeverityError
+	}
+	return e
+}
+
+func buildOf(packages ...wire.BuildPackage) wire.BuildRequest {
+	for i := range packages {
+		packages[i].Tags = []string{}
+	}
+	return wire.BuildRequest{ToolVersion: "2.75.0", VersionFrom: "manifest", Mark: markGenerated, Inputs: []wire.File{}, Places: map[string]wire.Value{}, Packages: packages,
+		Own: []wire.File{}, LeftOut: []wire.RuleLeftOut{}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}}
+}
+
+func file(path, text string) wire.File {
+	return wire.File{Path: path, Data: wire.Bytes{Data: []byte(text)}}
+}
+
+// TestBuildRefusesTheAlias holds that a build names rules that are entries: the alias would read back as its two
+// rules, so the entries of the built file would never be the ones asked for.
+func TestBuildRefusesTheAlias(t *testing.T) {
+	_, err := Squawk{}.Build(buildOf(wire.BuildPackage{Entries: []wire.BuildEntry{built(alias, false, "r")}}))
+	if err == nil || !strings.Contains(err.Error(), "require-lock-timeout and require-statement-timeout") {
+		t.Errorf("%v, want a refusal that names the two rules", err)
+	}
+}
+
+// TestNotDone holds what one config for a run cannot carry out: a warning, a rule of one folder alone, a rule left
+// out of a folder below. Risk: a project told a rule warns, or is off, where squawk fails the run.
+func TestNotDone(t *testing.T) {
+	warn := built("require-table-schema", false, "warns")
+	warn.Severity = wire.SeverityWarning
+	req := buildOf(
+		wire.BuildPackage{Folder: "", Entries: []wire.BuildEntry{built("ban-drop-column", false, "kept")}},
+		wire.BuildPackage{Folder: "db", Entries: []wire.BuildEntry{warn}},
+	)
+	req.LeftOut = []wire.RuleLeftOut{{Rule: "kept", Folders: []string{"old"}, Until: "2027-01-01"}}
+	resp, err := Squawk{}.Build(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, n := range resp.NotDone {
+		got[n.Rule+" "+n.What+" "+strings.Join(n.Folders, ",")] = true
+	}
+	for _, want := range []string{"warns level-warn db", "kept leave-out-folder old", "kept exempt db", "warns exempt "} {
+		if !got[want] {
+			t.Errorf("not_done %v does not hold %q", got, want)
 		}
 	}
 }
 
-// TestReadBack holds that the config the preset writes turns on the rules its entries turn on, and no other but
+// TestLeftOut holds that a rule left out everywhere, or at report everywhere, is not in the built file, and that
+// what is at report is written apart.
+func TestLeftOut(t *testing.T) {
+	req := buildOf(wire.BuildPackage{Entries: []wire.BuildEntry{built("require-table-schema", false, "gone"), built("ban-char-field", false, "seen")}})
+	req.LeftOut = []wire.RuleLeftOut{{Rule: "gone", Folders: []string{}, Until: "2027-01-01"}}
+	req.Level = []wire.RuleLevel{{Rule: "seen", Level: wire.SetReport, Folders: []string{}}}
+	resp, err := Squawk{}.Build(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(resp.Files[0].Text, "included_rules") {
+		t.Errorf("the built file holds a rule that is out: %s", resp.Files[0].Text)
+	}
+	if len(resp.Files) != 2 || resp.Files[1].Path != shownName || !strings.Contains(resp.Files[1].Text, "seen") {
+		t.Errorf("files %+v, want the report apart", resp.Files)
+	}
+}
+
+// TestReadBack holds that the config a build writes turns on the rules its entries turn on, and no other but
 // syntax-error and unused-ignore, which no config sets.
 func TestReadBack(t *testing.T) {
-	resp, err := Squawk{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{
-		{Key: "require-lock-timeout", Target: "migration", Severity: wire.SeverityError}, {Key: "require-statement-timeout", Target: "migration", Severity: wire.SeverityError}, {Key: "require-table-schema", Target: "migration", Severity: wire.SeverityError}, {Key: "prefer-robust-stmts", Target: "migration", Off: true}}})
+	var entries []wire.BuildEntry
+	for _, key := range []string{"require-lock-timeout", "require-statement-timeout", "require-table-schema"} {
+		entries = append(entries, built(key, false, "r"))
+	}
+	entries = append(entries, built("prefer-robust-stmts", true, "r"))
+	resp, err := Squawk{}.Build(buildOf(wire.BuildPackage{Entries: entries}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +425,7 @@ func manifest(t *testing.T) map[string]any {
 	return m
 }
 
-// TestManifest holds the manifest to the code: the version range, the preset the op writes, and no config file run as
+// TestManifest holds the manifest to the code: the version range, the file the build writes, and no config file run as
 // code (squawk reads TOML alone). The wasm digest is that of the plugin.wasm beside it.
 func TestManifest(t *testing.T) {
 	m := manifest(t)
@@ -373,7 +448,7 @@ func TestManifest(t *testing.T) {
 	}
 	want := []string{syntaxError, "unused-ignore"}
 	var got struct {
-		Preset struct {
+		Build struct {
 			Readback struct{ Defaults []string }
 		}
 	}
@@ -381,11 +456,11 @@ func TestManifest(t *testing.T) {
 	if err == nil {
 		err = json.Unmarshal(data, &got)
 	}
-	if err != nil || !slices.Equal(got.Preset.Readback.Defaults, want) {
-		t.Errorf("preset.readback.defaults is %v (%v), want %v", got.Preset.Readback.Defaults, err, want)
+	if err != nil || !slices.Equal(got.Build.Readback.Defaults, want) {
+		t.Errorf("build.readback.defaults is %v (%v), want %v", got.Build.Readback.Defaults, err, want)
 	}
-	if !reflect.DeepEqual(m["place"], []any{presetName}) {
-		t.Errorf("place is %v, want %s", m["place"], presetName)
+	if !reflect.DeepEqual(m["place"], []any{builtName}) {
+		t.Errorf("place is %v, want %s", m["place"], builtName)
 	}
 	wasm, err := os.ReadFile(filepath.Join(bundle, "plugin.wasm"))
 	if err != nil {
@@ -397,8 +472,8 @@ func TestManifest(t *testing.T) {
 	}
 }
 
-// TestUnreadName holds unused-ignore, which squawk prints and no config can name: a config or a preset that holds it
-// does not load. Risk: a preset the tool refuses, or an entry off for a rule that runs.
+// TestUnreadName holds unused-ignore, which squawk prints and no config can name: a config that holds it
+// does not load. Risk: a built file the tool refuses, or an entry off for a rule that runs.
 func TestUnreadName(t *testing.T) {
 	for _, list := range []string{"included_rules", "excluded_rules"} {
 		_, err := readConfig([]wire.Config{conf(".squawk.toml", list+` = ["unused-ignore"]`+"\n")})
@@ -406,17 +481,15 @@ func TestUnreadName(t *testing.T) {
 			t.Errorf("%s: %v, want a refusal", list, err)
 		}
 	}
-	for name, entries := range map[string][]wire.PresetEntry{
-		"unbound": {{Key: "ban-drop-column", Target: "migration", Severity: wire.SeverityError}},
-		"bound":   {{Key: "unused-ignore", Target: "migration", Severity: wire.SeverityError}},
+	for name, entry := range map[string]wire.BuildEntry{
+		"unbound":      built("ban-drop-column", false, "r"),
+		"bound":        built("unused-ignore", false, "r"),
+		"switched off": built("unused-ignore", true, "r"),
 	} {
-		resp, err := Squawk{}.Preset(wire.PresetRequest{Entries: entries})
+		resp, err := Squawk{}.Build(buildOf(wire.BuildPackage{Entries: []wire.BuildEntry{entry}}))
 		if err != nil || strings.Contains(resp.Files[0].Text, "unused-ignore") {
-			t.Errorf("%s: %v, %+v, want a preset without the name", name, err, resp.Files)
+			t.Errorf("%s: %v, %+v, want a built file without the name", name, err, resp.Files)
 		}
-	}
-	if _, err := (Squawk{}).Preset(wire.PresetRequest{Entries: []wire.PresetEntry{{Key: "unused-ignore", Target: "migration", Off: true}}}); err == nil {
-		t.Error("the preset switches unused-ignore off, which no config can")
 	}
 }
 
@@ -438,27 +511,27 @@ func TestProbe(t *testing.T) {
 	}
 }
 
-// TestRecordedPreset holds the config the record job loads into the real squawk to the preset's own output, so the tool
-// has read every name the preset writes.
-func TestRecordedPreset(t *testing.T) {
+// TestRecordedBuild holds the config the record job loads into the real squawk to the build's own output, so the tool
+// has read every name a build writes.
+func TestRecordedBuild(t *testing.T) {
 	for _, k := range cases() {
-		if k.name != "15-preset" {
+		if k.name != "15-build" {
 			continue
 		}
-		resp, err := Squawk{}.Preset(k.body.(wire.PresetRequest))
+		resp, err := Squawk{}.Build(k.body.(wire.BuildRequest))
 		if err != nil {
 			t.Fatal(err)
 		}
 		got, err := os.ReadFile(filepath.Join(bundle, "testdata", "record", "squawk.toml"))
 		if err != nil || string(got) != resp.Files[0].Text {
-			t.Errorf("testdata/record/squawk.toml (%v) is not the preset of case 15:\n%s", err, resp.Files[0].Text)
+			t.Errorf("testdata/record/squawk.toml (%v) is not the built file of case 15:\n%s", err, resp.Files[0].Text)
 		}
 		return
 	}
-	t.Fatal("no case 15-preset")
+	t.Fatal("no case 15-build")
 }
 
-// gragas plugin test reads a preset back with the run of the first entries case by name that holds one, so that case
+// gragas plugin test reads a built file back with the run of the first entries case by name that holds one, so that case
 // must be a run squawk finished: a refused one there fails every read-back.
 func TestTheFirstRecordedRunIsOneSquawkFinished(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join(bundle, "testdata", "cases", "*-entries"))

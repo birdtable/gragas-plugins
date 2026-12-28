@@ -115,16 +115,16 @@ func TestGuard(t *testing.T) {
 }
 
 // TestUnreadDocument holds that a document of a format Spectral does not know is no clean run: never under the
-// preset, and under a project's own ruleset only where a rule that names no format is on. Risk: a document no
+// build, and under a project's own ruleset only where a rule that names no format is on. Risk: a document no
 // rule judged, passed.
 func TestUnreadDocument(t *testing.T) {
-	const preset = "# generated\n{\"extends\": [[\"spectral:oas\", \"off\"]], \"rules\": {\"mine\": {\"given\": \"$\", \"then\": {\"function\": \"truthy\"}}}}\n"
+	const built = "# generated\n{\"extends\": [[\"spectral:oas\", \"off\"]], \"rules\": {\"mine\": {\"given\": \"$\", \"then\": {\"function\": \"truthy\"}}}}\n"
 	have := []wire.Result{asked(), second(ran(0, unknown, ""))}
 	for name, c := range map[string]struct {
 		text string
 		ran  bool
 	}{
-		"the preset":                   {preset, false},
+		"the build":                    {built, false},
 		"the ruleset of the tool":      {"extends: spectral:oas\n", false},
 		"a rule of a format":           {"rules:\n  mine: {given: $, formats: [oas3], then: {function: truthy}}\n", false},
 		"a rule of no format, off":     {"rules:\n  mine: {given: $, recommended: false, then: {function: truthy}}\n", false},
@@ -150,8 +150,8 @@ func TestRefusedRulesets(t *testing.T) {
 		}
 	}
 	on := wire.PresetEntry{Key: "info-contact", Severity: wire.SeverityError}
-	_, err := Spectral{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{on, on}})
+	_, err := Spectral{}.Build(buildOf(on, on))
 	if err == nil || !strings.Contains(err.Error(), "two entries") {
-		t.Errorf("preset: %v, want a refusal of the second entry", err)
+		t.Errorf("build: %v, want a refusal of the second entry", err)
 	}
 }

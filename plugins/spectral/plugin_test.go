@@ -18,7 +18,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "3.0.1"
+const bundle = "4.0.0"
 
 var update = flag.Bool("update", false, "write the testdata/cases that this package makes; a person reads the diff")
 
@@ -79,9 +79,6 @@ func cases() []kase {
 		r.Step = 1
 		return wire.FindingsRequest{Gathered: gathered(cfg, asked(), r), Fixtures: fx}
 	}
-	preset := func(entries ...wire.PresetEntry) wire.PresetRequest {
-		return wire.PresetRequest{ToolVersion: "6.17.1", Mark: markGenerated, Inputs: []wire.File{}, Entries: append([]wire.PresetEntry{}, entries...)}
-	}
 	entry := func(key string, off bool, value string) wire.PresetEntry {
 		e := wire.PresetEntry{Key: key, Target: "api-spec", Off: off, Rules: []string{"r"}, Value: wire.Value(value)}
 		if !off {
@@ -106,10 +103,10 @@ func cases() []kase {
 		{"14-findings", "findings", found(ran(0, warned, ""))},
 		{"15-findings", "findings", found(ran(1, elsewhere, ""))},
 		{"16-findings", "findings", found(ran(2, "", "No files found to lint.\n"))},
-		{"17-preset", "preset", preset(entry("operation-description", false, ""), entry("info-contact", true, ""),
+		{"17-build", "build", buildOf(entry("operation-description", false, ""), entry("info-contact", true, ""),
 			entry("paths-kebab-case", false, `{"given":"$.paths[*]~","then":{"function":"pattern","functionOptions":{"match":"^[a-z0-9/{}-]+$"}}}`))},
-		{"18-preset", "preset", preset(entry("nope", false, ""))},
-		{"19-preset", "preset", preset(entry(parser, true, ""))},
+		{"18-build", "build", buildOf(entry("nope", false, ""))},
+		{"19-build", "build", buildOf(entry(parser, true, ""))},
 		{"20-plan", "plan", pl(wire.ForConfig, one(".spectral.json", "{\"extends\": \"spectral:oas\", \"rules\": {\n# \"oas3-schema\": \"off\"\n}}\n"))},
 		{"21-plan", "plan", pl(wire.ForConfig, one(".spectral.yaml", "extends: spectral:oas\nrules:\n  oas3-schema: error\n  <<: {oas3-schema: \"off\"}\n"))},
 		{"22-plan", "plan", pl(wire.ForConfig, one(".spectral.yaml", "rules:\n  mine:\n    given: $.info\n    then: {function: truthy}\n    severity: error\n    \"<<\": {severity: \"off\"}\n"))},
@@ -127,7 +124,7 @@ func envelope(t *testing.T, k kase) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := json.MarshalIndent(wire.Request{Contract: 3, Features: []string{}, Op: k.op, Body: body}, "", "  ")
+	b, err := json.MarshalIndent(wire.Request{Contract: 4, Features: []string{}, Op: k.op, Body: body}, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,9 +211,9 @@ func TestAnswers(t *testing.T) {
 		"14-findings": {`"ran":true`, `info-description`, `"severity":"warning"`},
 		"15-findings": {`"ran":false`, "no fixture"},
 		"16-findings": {`"ran":false`, "exited 2"},
-		"17-preset":   {`\"spectral:oas\",\n      \"off\"`, `\"info-contact\": \"off\"`, `\"operation-description\": \"error\"`, `\"paths-kebab-case\"`},
-		"18-preset":   {`"refused"`},
-		"19-preset":   {`"refused"`},
+		"17-build":    {`\"spectral:oas\",\n      \"off\"`, `\"info-contact\": \"off\"`, `\"operation-description\": \"error\"`, `\"paths-kebab-case\"`},
+		"18-build":    {`"refused"`},
+		"19-build":    {`"refused"`},
 		"20-plan":     {`"refused"`, "not JSON"},
 		"21-plan":     {`"refused"`, "merge key"},
 		"22-plan":     {`"refused"`, "merge key"},
@@ -325,10 +322,10 @@ func TestOneReading(t *testing.T) {
 	if _, err := readConfig([]wire.Config{conf("a.yaml", plain)}); err != nil {
 		t.Errorf("decimals and quoted text: %v", err)
 	}
-	_, err := Spectral{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{{Key: "mine", Severity: wire.SeverityError,
-		Value: wire.Value(`{"given":"$.info","then":{"function":"truthy"},"<<":{"severity":"off"}}`)}}})
+	_, err := Spectral{}.Build(buildOf(wire.PresetEntry{Key: "mine", Severity: wire.SeverityError,
+		Value: wire.Value(`{"given":"$.info","then":{"function":"truthy"},"<<":{"severity":"off"}}`)}))
 	if err == nil || !strings.Contains(err.Error(), "merge key") {
-		t.Errorf("preset: %v, want a refusal naming the merge key", err)
+		t.Errorf("build: %v, want a refusal naming the merge key", err)
 	}
 	// The preset reads what it wrote: a key of an entry's own, and a number rounded on the way, are refused.
 	for name, c := range map[string]struct{ key, value, want string }{
@@ -336,7 +333,7 @@ func TestOneReading(t *testing.T) {
 		"a prototype as the entry": {"__proto__", `{"given":"$.info","then":{"function":"truthy"}}`, "__proto__"},
 		"a number past 2^53":       {"mine", `{"given":"$.info","then":{"function":"length","functionOptions":{"max":9007199254740993}}}`, "BigInt"},
 	} {
-		_, err := Spectral{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{{Key: c.key, Severity: wire.SeverityError, Value: wire.Value(c.value)}}})
+		_, err := Spectral{}.Build(buildOf(wire.PresetEntry{Key: c.key, Severity: wire.SeverityError, Value: wire.Value(c.value)}))
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want a refusal holding %s", name, err, c.want)
 		}
@@ -361,22 +358,23 @@ func TestFormat(t *testing.T) {
 	}
 }
 
-// TestReadBack holds that the ruleset the preset writes reads back as the entries it was written from, and that every
+// TestReadBack holds that the ruleset the build writes reads back as the entries it was written from, and that every
 // rule it leaves on beside them is one the manifest names.
 func TestReadBack(t *testing.T) {
-	var req wire.PresetRequest
+	var req wire.BuildRequest
 	for _, k := range cases() {
-		if k.name == "17-preset" {
-			req = k.body.(wire.PresetRequest)
+		if k.name == "17-build" {
+			req = k.body.(wire.BuildRequest)
 		}
 	}
-	resp, err := Spectral{}.Preset(req)
+	resp, err := Spectral{}.Build(req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := entries(t, resp.Files[0].Text)
 	named := map[string]bool{}
-	for _, e := range req.Entries {
+	for _, b := range req.Packages[0].Entries {
+		e := b.PresetEntry
 		named[e.Key] = true
 		g := got[e.Key]
 		if g.On == e.Off || g.Severity != e.Severity {
@@ -392,7 +390,7 @@ func TestReadBack(t *testing.T) {
 	defaults := readbackDefaults(t)
 	for key, e := range got {
 		if e.On && !named[key] && !slices.Contains(defaults, key) {
-			t.Errorf("%s reads back on, and the preset does not name it and neither does the manifest", key)
+			t.Errorf("%s reads back on, and the build does not name it and neither does the manifest", key)
 		}
 	}
 }
@@ -400,7 +398,7 @@ func TestReadBack(t *testing.T) {
 func readbackDefaults(t *testing.T) []string {
 	t.Helper()
 	var m struct {
-		Preset struct {
+		Build struct {
 			Readback struct{ Defaults []string }
 		}
 	}
@@ -411,10 +409,10 @@ func readbackDefaults(t *testing.T) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return m.Preset.Readback.Defaults
+	return m.Build.Readback.Defaults
 }
 
-// TestManifest holds the manifest to the code: the version range, the preset the op writes, the codes on by default,
+// TestManifest holds the manifest to the code: the version range, the build the op writes, the codes on by default,
 // and every ruleset name spectral looks for, each of which can load code. The wasm digest is that of the plugin.wasm
 // beside it.
 func TestManifest(t *testing.T) {
@@ -440,10 +438,10 @@ func TestManifest(t *testing.T) {
 	}
 	want := slices.Sorted(maps.Keys(always))
 	if got := readbackDefaults(t); !slices.Equal(got, want) {
-		t.Errorf("preset.readback.defaults is %v, want %v", got, want)
+		t.Errorf("build.readback.defaults is %v, want %v", got, want)
 	}
-	if !reflect.DeepEqual(m["place"], []any{presetName}) {
-		t.Errorf("place is %v, want %s", m["place"], presetName)
+	if !reflect.DeepEqual(m["place"], []any{builtName}) {
+		t.Errorf("place is %v, want %s", m["place"], builtName)
 	}
 	wasm, err := os.ReadFile(filepath.Join(bundle, "plugin.wasm"))
 	if err != nil {
@@ -482,19 +480,19 @@ func TestNoWeakening(t *testing.T) {
 	}
 }
 
-// TestPresetAlias holds that the preset refuses a declared rule's given that names an alias, in a string or a list: the
+// TestBuildAlias holds that the build refuses a declared rule's given that names an alias, in a string or a list: the
 // entry's value does not hold what the alias points to.
-func TestPresetAlias(t *testing.T) {
+func TestBuildAlias(t *testing.T) {
 	for _, given := range []string{`"#Name"`, `["$.info","#Name"]`} {
-		_, err := Spectral{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{{Key: "mine", Severity: wire.SeverityError,
-			Value: wire.Value(`{"given":` + given + `,"then":{"function":"truthy"}}`)}}})
+		_, err := Spectral{}.Build(buildOf(wire.PresetEntry{Key: "mine", Severity: wire.SeverityError,
+			Value: wire.Value(`{"given":` + given + `,"then":{"function":"truthy"}}`)}))
 		if err == nil || !strings.Contains(err.Error(), "alias") {
 			t.Errorf("given %s: %v, want a refusal naming the alias", given, err)
 		}
 	}
 }
 
-// TestCoreFunctions holds that a declared rule calls core functions only, in a ruleset that is read and in a preset.
+// TestCoreFunctions holds that a declared rule calls core functions only, in a ruleset that is read and in a build.
 // Risk: a rule bound as on that Spectral cannot run, or one that runs a function of a file.
 func TestCoreFunctions(t *testing.T) {
 	for name, c := range map[string]struct {
@@ -511,11 +509,80 @@ func TestCoreFunctions(t *testing.T) {
 	} {
 		def := `{"given":"$.info","then":` + c.then + `}`
 		_, read := parse(`{"rules":{"mine":` + def + `}}`)
-		_, written := Spectral{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{{Key: "mine", Severity: wire.SeverityError, Value: wire.Value(def)}}})
-		for op, err := range map[string]error{"read": read, "preset": written} {
+		_, written := Spectral{}.Build(buildOf(wire.PresetEntry{Key: "mine", Severity: wire.SeverityError, Value: wire.Value(def)}))
+		for op, err := range map[string]error{"read": read, "build": written} {
 			if (err == nil) != c.ok {
 				t.Errorf("%s, %s: %v, want accepted %v", name, op, err, c.ok)
 			}
 		}
+	}
+}
+
+func buildOf(entries ...wire.PresetEntry) wire.BuildRequest {
+	list := []wire.BuildEntry{}
+	for _, e := range entries {
+		list = append(list, wire.BuildEntry{PresetEntry: e, Files: []string{}, Exempt: []string{}})
+	}
+	return wire.BuildRequest{ToolVersion: "6.17.1", VersionFrom: "manifest", Mark: markGenerated, Inputs: []wire.File{}, Places: map[string]wire.Value{},
+		Packages: []wire.BuildPackage{{Tags: []string{}, Entries: list}}, Own: []wire.File{}, LeftOut: []wire.RuleLeftOut{},
+		Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}}
+}
+
+// TestBuildLevels: a rule at warning is written at warn, one at report is switched off and shown, and what only a
+// folder asks is named as not done.
+func TestBuildLevels(t *testing.T) {
+	req := buildOf(wire.PresetEntry{Key: "info-contact", Severity: wire.SeverityError, Rules: []string{"r"}})
+	for level, want := range map[wire.RuleSetting]string{wire.SetWarn: `"info-contact": "warn"`, wire.SetReport: `"info-contact": "off"`} {
+		req.Level = []wire.RuleLevel{{Rule: "r", Level: level}}
+		resp, err := Spectral{}.Build(req)
+		if err != nil || !strings.Contains(resp.Files[0].Text, want) || len(resp.NotDone) != 0 {
+			t.Errorf("%s: %v %+v", level, err, resp)
+		}
+	}
+	req.Level, req.LeftOut = nil, []wire.RuleLeftOut{{Rule: "r", Folders: []string{"web"}}}
+	resp, err := Spectral{}.Build(req)
+	if err != nil || !strings.Contains(resp.Files[0].Text, `"info-contact": "error"`) || len(resp.NotDone) != 1 {
+		t.Errorf("left out in a folder: %v %+v", err, resp)
+	}
+}
+
+// TestCompare: the project's own ruleset is weaker, covered, stricter or extra rule by rule, a ruleset of code is not
+// read, and a rule the built file does not hold is missing.
+func TestCompare(t *testing.T) {
+	req := buildOf(wire.PresetEntry{Key: "info-contact", Severity: wire.SeverityWarning, Rules: []string{"r"}})
+	built, err := Spectral{}.Build(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := func(path, text string) []wire.File {
+		return []wire.File{{Path: path, Data: wire.Bytes{Data: []byte(text)}}}
+	}
+	for _, c := range []struct {
+		name, own, verdict string
+		line               int
+	}{
+		{".spectral.yaml", "extends: spectral:oas\nrules:\n  info-contact: off\n", "weaker", 3},
+		{".spectral.yaml", "rules:\n  info-contact: warn\nextends: spectral:oas\n", "covered", 2},
+		{".spectral.json", `{"extends": "spectral:oas", "rules": {"info-contact": "error"}}`, "stricter", 1},
+		{".spectral.yaml", "extends: spectral:oas\nrules:\n  info-license: error\n", "extra", 3},
+		{".spectral.js", "export default {};\n", "", 0},
+		{"spectral.yml", "extends: spectral:oas\nrules:\n  info-contact: off\n", "weaker", 3},
+	} {
+		resp, err := Spectral{}.Compare(wire.CompareRequest{Packages: req.Packages, Built: file(".gragas/presets/spectral/spectral.yaml", built.Files[0].Text), Own: file(c.name, c.own)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var verdict string
+		var at int
+		if len(resp.Lines) == 1 {
+			verdict, at = string(resp.Lines[0].Verdict), resp.Lines[0].Line
+		}
+		if verdict != c.verdict || at != c.line || len(resp.Missing) != 0 || (len(resp.Unread) == 1) != (c.verdict == "") {
+			t.Errorf("%s: %+v", c.own, resp)
+		}
+	}
+	resp, err := Spectral{}.Compare(wire.CompareRequest{Packages: req.Packages})
+	if err != nil || len(resp.Missing) != 1 {
+		t.Errorf("nothing built: %v %+v", err, resp)
 	}
 }

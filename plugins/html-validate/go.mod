@@ -2,7 +2,7 @@ module github.com/birdtable/gragas-plugins/plugins/html-validate
 
 go 1.27.5
 
-require github.com/birdtable/gragas-plugin-sdk v0.15.1
+require github.com/birdtable/gragas-plugin-sdk v0.17.0
 
 require (
 	github.com/birdtable/go-files v0.29.0 // indirect

@@ -1,5 +1,15 @@
 # Changelog of the dependency-cruiser plugin
 
+## 5.0.0
+
+Since 4.0.0.
+
+- `build` writes the config and `compare` reads the project's own. The project's config extends the built file.
+- Built on gragas-plugin-sdk v0.17.0.
+- A project's config with an option off its default that can change what a check finds (`exclude`, `includeOnly`,
+  `focus`, `maxDepth`, `moduleSystems` and any other, but for a `doNotFollow` of `node_modules`), and a JavaScript
+  config, are "not judged".
+
 ## 4.0.0
 
 Since 3.1.1. A major version: the manifest is plugin.json, where it was manifest.json. It is the only version the folder

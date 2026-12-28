@@ -1,5 +1,11 @@
 # Changelog of the agnix plugin
 
+## 5.0.2
+
+Since 5.0.1.
+
+- Built on gragas-plugin-sdk v0.17.0.
+
 ## 5.0.1
 
 Since 5.0.0. It is the only version the folder holds.

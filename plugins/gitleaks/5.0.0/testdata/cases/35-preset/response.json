@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "gitleaks has no options for a rule, and the plugin writes none of generic-api-key",
-    "path": "/entries/0/options"
-  }
-}

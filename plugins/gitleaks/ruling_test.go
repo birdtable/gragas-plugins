@@ -13,18 +13,15 @@ func planOf(t *testing.T, config ...wire.Config) (wire.PlanResponse, error) {
 	return Gitleaks{}.Plan(wire.PlanRequest{Gathered: gathered(config), For: wire.ForConfig, Target: "source"})
 }
 
-// TestPresetStatesTheWorkingFolder: the preset op's answer prints the stated cwd line, the mark stands in the first
-// line of the file it writes, and the file is gitleaks.toml reading the default rules.
-func TestPresetStatesTheWorkingFolder(t *testing.T) {
-	resp, err := Gitleaks{}.Preset(wire.PresetRequest{ToolVersion: "8.30.1", Mark: "mine", Inputs: []wire.File{}, Entries: []wire.PresetEntry{}})
+// TestBuiltFile: the mark stands in the first line of the file build writes, and the file is gitleaks.toml reading the
+// default rules.
+func TestBuiltFile(t *testing.T) {
+	resp, err := Gitleaks{}.Build(buildOf("mine", []wire.BuildPackage{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(resp.Notes) != 1 || resp.Notes[0] != cwdLine || !strings.Contains(cwdLine, "scratch folder as its working folder") {
-		t.Errorf("notes %q do not state the working folder", resp.Notes)
-	}
 	if len(resp.Files) != 1 || resp.Files[0].Path != "gitleaks.toml" || resp.Files[0].Text != "# mine\n[extend]\nuseDefault = true\n" {
-		t.Errorf("preset files %+v", resp.Files)
+		t.Errorf("built files %+v", resp.Files)
 	}
 }
 
@@ -110,13 +107,13 @@ func TestBaseFileSettingsShowInTheListing(t *testing.T) {
 // of TOML the plugin did not write. A control character is refused at /mark, and a plain mark is written.
 func TestMarkWithALineBreakIsRefused(t *testing.T) {
 	for _, mark := range []string{"one\n[extend]\npath = \"/etc/x\"", "one\r\ntwo", "bell\a", "nul\x00"} {
-		_, err := Gitleaks{}.Preset(wire.PresetRequest{ToolVersion: "8.30.1", Mark: mark, Inputs: []wire.File{}, Entries: []wire.PresetEntry{}})
+		_, err := Gitleaks{}.Build(buildOf(mark, []wire.BuildPackage{}))
 		var re *wire.Error
 		if !errors.As(err, &re) || re.Path != "/mark" {
 			t.Errorf("mark %q: want a refusal at /mark, got %v", mark, err)
 		}
 	}
-	resp, err := Gitleaks{}.Preset(wire.PresetRequest{ToolVersion: "8.30.1", Mark: "tab\there", Inputs: []wire.File{}, Entries: []wire.PresetEntry{}})
+	resp, err := Gitleaks{}.Build(buildOf("tab\there", []wire.BuildPackage{}))
 	if err != nil || !strings.HasPrefix(resp.Files[0].Text, "# tab\there\n[extend]") {
 		t.Errorf("a mark with a tab: %v, %v", resp, err)
 	}

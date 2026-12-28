@@ -1,0 +1,43 @@
+{
+  "ok": {
+    "lines": [
+      {
+        "file": "oasdiff-severity-levels.txt",
+        "line": 1,
+        "end_line": 1,
+        "rule": "r",
+        "folders": [
+          ""
+        ],
+        "verdict": "weaker",
+        "ours": "err",
+        "theirs": "none",
+        "looser": true
+      },
+      {
+        "file": "oasdiff-severity-levels.txt",
+        "line": 2,
+        "end_line": 2,
+        "rule": "",
+        "folders": [],
+        "verdict": "extra",
+        "theirs": "warn"
+      },
+      {
+        "file": "oasdiff-severity-levels.txt",
+        "line": 3,
+        "end_line": 3,
+        "rule": "r",
+        "folders": [
+          ""
+        ],
+        "verdict": "stricter",
+        "ours": "warn",
+        "theirs": "err",
+        "looser": false
+      }
+    ],
+    "missing": [],
+    "unread": []
+  }
+}

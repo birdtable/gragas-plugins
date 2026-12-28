@@ -1,5 +1,11 @@
 # Changelog of the go plugin
 
+## 5.0.0
+
+Since 4.0.0.
+
+- Built on gragas-plugin-sdk v0.17.0.
+
 ## 4.0.0
 
 Since 3.0.1. A major version: the manifest is plugin.json, where it was manifest.json. It is the only version the folder

@@ -23,20 +23,20 @@ func manifest(t *testing.T) map[string]any {
 }
 
 // TestGitleaksAnswers holds what the manifest answers for gitleaks: it is delivered by "place" (one file, gitleaks.toml,
-// which the setting hands the tool by --config), it does not extend, and it prints its install line. Risk: a flipped
-// delivery with no place list behind it, or a setting that names a file the preset op does not write.
+// which the project's config extends by path), and it prints its install line. Risk: a flipped
+// delivery with no place list behind it, or a setting that names a file build does not write.
 func TestGitleaksAnswers(t *testing.T) {
 	m := manifest(t)
 	want := map[string]any{
 		"delivery": "place",
-		"extends":  false,
+		"extends":  true,
 		// false: gitleaks loads no code from its config.
 		"config_loads_code": false,
 		"place":             []any{"gitleaks.toml"},
-		"setting":           map[string]any{"file": "gitleaks.toml", "argv": []any{"--config", "{file}"}},
-		"preset":            map[string]any{"path": "gitleaks.toml", "inputs": []any{}, "mark": true},
-		"provides":          []any{"plan", "entries", "findings", "preset"},
-		"wiring": map[string]any{"run_line": "gitleaks git --pre-commit --staged --redact --config .gragas/presets/gitleaks/gitleaks.toml",
+		"setting":           map[string]any{"file": "gitleaks.toml", "at": "/extend/path", "form": "string"},
+		"build":             map[string]any{"names": []any{"gitleaks.toml", "shown.json"}, "inputs": []any{}, "mark": true},
+		"provides":          []any{"plan", "entries", "findings", "build", "compare"},
+		"wiring": map[string]any{"run_line": "gitleaks git --pre-commit --staged --redact",
 			"install": []any{"go", "install", "-tags=gore2regex",
 				"-ldflags=-X=github.com/zricethezav/gitleaks/v8/version.Version=8.30.1", "github.com/zricethezav/gitleaks/v8@v8.30.1"}},
 	}

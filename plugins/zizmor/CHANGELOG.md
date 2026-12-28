@@ -1,5 +1,11 @@
 # zizmor
 
+## 5.0.1
+
+Since 5.0.0.
+
+- Built on gragas-plugin-sdk v0.17.0.
+
 ## 5.0.0
 
 Since 4.0.0. A major version: a project that was green can turn red. It is the only version the folder holds.

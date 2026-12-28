@@ -1,4 +1,4 @@
-// Command osv-scanner is the osv-scanner plugin of plugin contract 3, written on the SDK's plugin package:
+// Command osv-scanner is the osv-scanner plugin of plugin contract 4, written on the SDK's plugin package:
 // osv-scanner has no rules, only advisories a package matches, so the one entry is `vulnerability`, and its config
 // (osv-scanner.toml) holds exemptions the plugin lists and never lets pass without a reason. Built for wasip1 it is
 // plugins/osv-scanner/<version>/plugin.wasm.

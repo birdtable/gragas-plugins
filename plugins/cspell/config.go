@@ -25,6 +25,8 @@ type settings struct {
 	dictionaries []string
 	// names is every config path, which no fixture may take.
 	names []string
+	// unlisted is whether the config imports the built file and it was not given, so a run reads it first.
+	unlisted bool
 }
 
 // optionKeys are the settings of the spelling check an entry carries as its options, and the preset writes.
@@ -140,6 +142,10 @@ func readConfig(config []wire.Config) (settings, error) {
 	at := fmt.Sprintf("/config/%d/data", mains[0])
 	for _, name := range m.imports {
 		i := slices.IndexFunc(read, func(p parsed) bool { return p.path == name })
+		if i < 0 && name == builtPath {
+			s.unlisted = true
+			continue
+		}
 		if i < 0 {
 			return s, plugin.Refusedf(at, "import names %q, and the project's config set does not hold that file, so its settings would not be read", name)
 		}
@@ -319,8 +325,10 @@ func plainJSON(text string) string {
 			if end < 0 {
 				return out.String() + "/*"
 			}
-			i += end + 3
+			// The line breaks stay, so that a place in the plain text is on its line in the config.
 			out.WriteByte(' ')
+			out.WriteString(strings.Repeat("\n", strings.Count(text[i:i+end+4], "\n")))
+			i += end + 3
 			continue
 		case c == ',':
 			comma = out.Len()

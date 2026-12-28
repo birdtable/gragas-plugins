@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/birdtable/go-files/confine"
 )
 
 var digestLine = regexp.MustCompile(`--digest (sha256:[0-9a-f]{64}) --apply`)
@@ -146,7 +148,7 @@ func record(dir, plugin, out string) error {
 		return err
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
-	if tmp, err = filepath.EvalSymlinks(tmp); err != nil {
+	if tmp, err = confine.Final(tmp); err != nil {
 		return err
 	}
 	bin, work, state := filepath.Join(tmp, "bin"), filepath.Join(tmp, "work"), filepath.Join(tmp, "state")

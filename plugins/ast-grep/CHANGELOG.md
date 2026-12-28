@@ -1,5 +1,11 @@
 # Changelog of the ast-grep plugin
 
+## 5.0.1
+
+Since 5.0.0.
+
+- Built on gragas-plugin-sdk v0.17.0.
+
 ## 5.0.0
 
 Since 4.0.0. A major version: the manifest is of plugin contract 4. It is the only version the folder holds.

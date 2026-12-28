@@ -1,5 +1,14 @@
 # Changelog of the squawk plugin
 
+## 5.0.0
+
+Since 4.0.1. The plugin builds `squawk.toml` from the entries of every folder of the project. It
+is built on gragas-plugin-sdk v0.17.0.
+
+- Squawk has one config for a whole run and no warning level. What a folder or a level asks beyond that is named as
+  not done.
+- What is at report, or waits for a person, is written to `shown.json`.
+
 ## 4.0.1
 
 Update from 4.0.0. The manifest names the config files the tool takes by itself.
