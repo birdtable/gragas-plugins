@@ -6,7 +6,7 @@
   ],
   "kind": "tool",
   "name": "eslint",
-  "version": "5.1.1",
+  "version": "5.1.2",
   "tool": "eslint",
   "tool_versions": ">=10.13.0 <11.0.0",
   "targets": [

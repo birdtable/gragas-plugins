@@ -384,7 +384,7 @@ func placedNamedElsewhere(config []wire.Config) bool {
 // probed is the files a config read of this config prints the config for, in the order of its prints.
 func probed(config []wire.Config) []string {
 	out := rootProbes(config)
-	for _, dir := range folders(config) {
+	for _, dir := range probedFolders(config) {
 		for _, probe := range probes {
 			out = append(out, dir+probe)
 		}

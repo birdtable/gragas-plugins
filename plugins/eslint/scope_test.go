@@ -100,7 +100,7 @@ func TestTheReadTellsWhereARuleIsNotOn(t *testing.T) {
 	both := run(`{"rules":{"no-var":[2],"no-alert":[2]}}`)
 	less := run(`{"rules":{"no-var":[0],"no-alert":[2]}}`)
 	none := run("undefined")
-	have := []string{both, both, none, none, none, none, less, both}
+	have := []string{both, both, none, none, less, both}
 	config := `export default [{ignores: ["dist/**", "src/**"]}, {files: ["tests/**"]}]`
 	out := string(answer(t, []byte(`{"body":{"config":`+scoped(t, config)+`,"have":[`+strings.Join(have, ",")+
 		`],"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"entries"}`)))

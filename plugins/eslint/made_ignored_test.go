@@ -1,0 +1,45 @@
+package main
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+func TestAMadeFolderIgnoredAsAWholeIsNotProbed(t *testing.T) {
+	const whole = `{ignores: ["**/dist/**", "**/coverage/**", "**/.cache/**", "**/.sst/**", "**/cdk.out/**", "**/*.gen.ts"]}`
+	for _, c := range []struct {
+		name, config string
+		probes       int
+	}{
+		{"the documented config", "const tests = [\"**/*.test.ts\"];\nexport default [\n" + whole + ",\n...rulebook,\n{files: tests, rules: {}},\n];", 6},
+		{"a name and other shapes", `export default defineConfig([{name: "made", ignores: ["dist", "coverage/", "./.cache/**"]}])`, 2},
+		{"globalIgnores", `export default defineConfig([globalIgnores(["dist/**"])])`, 2},
+		{"brought back", `export default [{ignores: ["dist/**"]}, {ignores: ["!dist/keep.js"]}]`, 4},
+		{"another negation", `export default [{ignores: ["dist/**", "!keep/**"]}]`, 6},
+		{"files before", `export default [{files: ["dist/**/*.js"]}, {ignores: ["dist/**"]}]`, 4},
+		{"files after", `export default [{ignores: ["dist/**"]}, {files: ["dist/**"], rules: {}}]`, 4},
+		{"files by a variable", "const made = [\"dist/**\"];\nexport default [{ignores: [\"dist/**\"]}, {files: made}]", 4},
+		{"beside files", `export default [{files: ["**/*.js"], ignores: ["dist/**"]}]`, 4},
+		{"beside rules", `export default [{ignores: ["dist/**"], rules: {}}]`, 4},
+		{"a folder in it", `export default [{ignores: ["dist/gen"]}]`, 4},
+		{"some files of it", `export default [{ignores: ["dist/*.js"]}]`, 4},
+		{"a variable", "const made = [\"x\"];\nexport default [{ignores: [\"dist/**\"]}, {ignores: made}]", 4},
+		{"a spread in the list", `export default [{ignores: ["dist/**", ...more]}]`, 4},
+		{"a function", `export default [{ignores: ["dist/**"]}, {ignores: made()}]`, 4},
+		{"a spread in the object", `export default [{...base, ignores: ["dist/**"]}]`, 4},
+		{"an ignore file", `export default [includeIgnoreFile(path), {ignores: ["dist/**"]}]`, 4},
+		{"an object kept aside", `const made = {ignores: ["dist/**"]}; export default [{...made, files: ["a.js"]}]`, 4},
+		{"inside extends", `export default [{files: ["a.js"], extends: [{ignores: ["dist/**"]}]}]`, 4},
+	} {
+		config := []wire.Config{{Path: "eslint.config.js", Data: &wire.Bytes{Data: []byte(c.config)}}}
+		if got := probed(config); len(got) != c.probes {
+			t.Errorf("%s: %d probes %q, want %d", c.name, len(got), got, c.probes)
+		}
+	}
+	kept := []wire.Config{{Path: "eslint.config.js", Data: &wire.Bytes{Data: []byte("export default [" + whole + "]")}}}
+	if got := probedFolders(kept); !slices.Equal(got, []string{".sst/", "cdk.out/"}) {
+		t.Errorf("the folders probed are %q", got)
+	}
+}
