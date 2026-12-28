@@ -63,3 +63,42 @@ func TestARuleThatIsOffForSomeFilesIsNotJudged(t *testing.T) {
 		}
 	}
 }
+
+// TestCompareSaysAnObjectItCannotRead: an object for files no probe answers, whose rules are not written out in it, is
+// unread. Risk: a rule that is off there reads as covered.
+func TestCompareSaysAnObjectItCannotRead(t *testing.T) {
+	p, err := declarative.New(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := Eslint{p}
+	unread := func(object string) int {
+		return len(e.compare(compareRequest{
+			ToolVersion: "10.16.0",
+			Config:      []wire.Config{{Path: "eslint.config.mjs", Data: &wire.Bytes{Data: []byte("export default [\n  " + object + ",\n];\n")}}},
+			Own:         []wire.File{{Path: "eslint.config.mjs"}},
+		}).Unread)
+	}
+	const files = `files: ["**/*.test.ts"], `
+	for _, object := range []string{
+		`{ ` + files + `rules: quiet }`,
+		`{ ` + files + `...quiet }`,
+		`{ ` + files + `extends: [quiet] }`,
+		`{ ` + files + `extends: [{ rules: {} }, quiet] }`,
+		`{ ` + files + `rules: { ...quiet } }`,
+		`{ ` + files + `rules }`,
+	} {
+		if unread(object) != 1 {
+			t.Errorf("not said to be unread: %s", object)
+		}
+	}
+	for _, object := range []string{
+		`{ ` + files + `rules: { "no-debugger": "off" } }`,
+		`{ ` + files + `extends: [{ rules: { "no-debugger": "off" } }] }`,
+		`{ files: ["src/**"], rules: quiet }`,
+	} {
+		if unread(object) != 0 {
+			t.Errorf("said to be unread: %s", object)
+		}
+	}
+}

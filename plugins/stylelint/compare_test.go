@@ -124,3 +124,33 @@ func TestCompareCoversNothingSetOtherwise(t *testing.T) {
 		t.Errorf("control: an override that keeps the setting: %+v", same)
 	}
 }
+
+// TestCompareCoversNothingBehindTheConfig: what a package or an import brings is not in the request, and may switch a
+// rule off for some files. Risk: that reads as covered.
+func TestCompareCoversNothingBehindTheConfig(t *testing.T) {
+	const placed = "./.gragas/presets/stylelint/stylelint.config.mjs"
+	for _, c := range []struct {
+		name, own string
+		covered   bool
+	}{
+		{".stylelintrc.json", `{"extends":["stylelint-config-shared"]}`, false},
+		{".stylelintrc.json", `{"extends":["` + placed + `","stylelint-config-shared"]}`, false},
+		{"stylelint.config.js", `module.exports = { extends: ["stylelint-config-shared"] };`, false},
+		{"stylelint.config.mjs", `import base from "stylelint-config-shared"; export default { ...base };`, false},
+		{".stylelintrc.json", `{"extends":["` + placed + `"]}`, true},
+		{"stylelint.config.js", `module.exports = { extends: ["` + placed + `"] };`, true},
+	} {
+		out, err := Stylelint{}.Compare(wire.CompareRequest{
+			ToolVersion: "18.2.0",
+			Packages:    []wire.BuildPackage{{Folder: "", Entries: []wire.BuildEntry{preset("color-no-hex", "", "hex")}}},
+			Own:         []wire.File{{Path: c.name, Data: wire.Bytes{Data: []byte(c.own)}}},
+			Results:     []wire.Result{ran(0, `{"rules":{"color-no-hex":[true]}}`, "", "")},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if covered := len(out.Lines) == 1 && len(out.Unread) == 0; covered != c.covered || !c.covered && len(out.Unread) == 0 {
+			t.Errorf("%s: lines %+v, unread %+v; want covered %v", c.own, out.Lines, out.Unread, c.covered)
+		}
+	}
+}

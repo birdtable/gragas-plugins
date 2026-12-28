@@ -7,6 +7,7 @@ Since 5.1.3. It is the only version the folder holds.
 **Changed**
 
 - `compare` reads the prints of the folders that only the built file names.
+- `compare` says as unread a pattern no print answers whose object takes its rules from elsewhere.
 - The manifest needs `built-results`. `compare` judges the defaults ESLint fills in against its print of the built
   file, once the SDK's request carries that print.
 

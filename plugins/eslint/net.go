@@ -31,6 +31,25 @@ func quietRules(config []wire.Config) map[string][]string {
 // quietBeside is quietRules where what unseen says of the config is in hand.
 func quietBeside(config []wire.Config, whole []string) map[string][]string {
 	out := map[string][]string{}
+	unfollowed(config, whole, func(object, code, _ string, named []string) { quietIn(object, code, named, out) })
+	return out
+}
+
+// hiddenBeside is each pattern unseen names whose object may set a rule that is not written out in it.
+func hiddenBeside(config []wire.Config, whole []string) []string {
+	var out []string
+	unfollowed(config, whole, func(_, code, top string, named []string) {
+		if hidesRules(code, top) {
+			out = append(out, named...)
+		}
+	})
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// unfollowed gives each object that itself names something unseen says of the config: its text, its masked text, that
+// with what the objects inside it hold blanked, and what it names.
+func unfollowed(config []wire.Config, whole []string, each func(object, code, top string, named []string)) {
 	for _, f := range config {
 		if f.Data == nil {
 			continue
@@ -49,11 +68,10 @@ func quietBeside(config []wire.Config, whole []string) map[string][]string {
 			alone := []wire.Config{{Path: f.Path, Data: &wire.Bytes{Data: []byte(withoutObjects(object, code[from:end+1]))}}}
 			named := slices.DeleteFunc(unseen(alone), func(s string) bool { return !slices.Contains(whole, s) })
 			if len(named) > 0 {
-				quietIn(object, code[from:end+1], named, out)
+				each(object, code[from:end+1], withoutObjects(code[from:end+1], code[from:end+1]), named)
 			}
 		}
 	}
-	return out
 }
 
 // withoutObjects is an object's text with what the objects inside it hold blanked, so that only its own keys are read.
@@ -101,9 +119,14 @@ func quietIn(object, code string, named []string, out map[string][]string) {
 }
 
 // netted adds a line to compare's answer for each rule of the entries that is on and that quietRules names, with no
-// looser. A rule that has a weaker line already needs none. gragas does not ask compare of this plugin.
+// looser. A rule that has a weaker line already needs none. An object that may hold more than is written out in it
+// makes the config unread.
 func netted(r compareRequest, file string, out compareResponse) compareResponse {
-	quiet := quietRules(r.Config)
+	whole := unseen(r.Config)
+	for _, pattern := range hiddenBeside(r.Config, whole) {
+		out.Unread = append(out.Unread, unreadFile{File: file, Why: "the config names " + pattern + ", which no print answers, and what is set there is not written out"})
+	}
+	quiet := quietBeside(r.Config, whole)
 	folders := map[string][]string{}
 	for _, pkg := range r.Packages {
 		for _, ours := range pkg.Entries {

@@ -46,6 +46,10 @@ func (s Stylelint) Compare(req wire.CompareRequest) (wire.CompareResponse, error
 		unread(own.Path, "the config sets ignoreFiles, and whether the files it names are checked is not compared")
 		return out, nil
 	}
+	if goesBeyond(own.Path, data.Text()) {
+		unread(own.Path, "the config takes from a package or a file beside it, whose overrides are not compared")
+		return out, nil
+	}
 	have := map[string]wire.Entry{}
 	for _, e := range got.Entries {
 		have[e.Key] = e
