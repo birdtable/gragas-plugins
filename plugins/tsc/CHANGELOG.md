@@ -1,5 +1,12 @@
 # tsc
 
+## 5.0.1
+
+Since 5.0.0.
+
+- A config that extends a file git does not track is refused as before, and the refusal now says what to do: add
+  the file to git, then check again. What is judged is unchanged.
+
 ## 5.0.0
 
 Since 4.0.0.
