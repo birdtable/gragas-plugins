@@ -87,7 +87,7 @@ func TestAChainOfTwoBasesIsReadInTwoRounds(t *testing.T) {
 
 func TestABaseThatIsNotGivenIsRefused(t *testing.T) {
 	_, err := configRead(t, `{"extends":"./base.json"}`, 1)
-	if msg := refusal(t, err, "/config/0/data/text"); !strings.Contains(msg, `"base.json"`) || !strings.Contains(msg, "tracked") {
+	if msg := refusal(t, err, "/config/0/data/text"); !strings.Contains(msg, `"base.json"`) || !strings.HasSuffix(msg, "is not a tracked file: add it to git, then check again") {
 		t.Fatalf("refused as %q", msg)
 	}
 }
