@@ -1,0 +1,38 @@
+# A trial on the branch trial/eslint-entries-profile, which is never merged: where the time of the eslint plugin's
+# entries step goes in a new TypeScript project. No secret, read access to the contents only. It sets the project up
+# with the gragas and the rulebook that birdtable/gragas's measure script pins, which approves the release's plugins on
+# this hosted runner: gate/ci-measure.sh of birdtable/gragas at the commit below, its inner script cut after the set up
+# of the project by gate/trial-profile.sh.
+name: eslint-entries-profile
+on:
+  push:
+    branches: [trial/eslint-entries-profile]
+permissions: {}
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - name: set up the project, then time and profile entries over ESLint's own prints
+        env:
+          GRAGAS_COMMIT: ad34e4285dd382e7220716b96d3bde548422fc93
+          PLUGINS_DIR: ${{ github.workspace }}
+        run: |
+          set -eu
+          GIT_TERMINAL_PROMPT=0 git -c credential.helper= clone --quiet --no-checkout https://github.com/birdtable/gragas.git "$RUNNER_TEMP/gragas"
+          git -C "$RUNNER_TEMP/gragas" checkout --quiet --detach "$GRAGAS_COMMIT"
+          cd "$RUNNER_TEMP/gragas"
+          mark='set_up "$work/speed" ts all'
+          [ "$(grep -cxF "$mark" gate/measure-inner.sh)" = 1 ]
+          { awk -v mark="$mark" '{print} $0 == mark {exit}' gate/measure-inner.sh; cat "$PLUGINS_DIR/gate/trial-profile.sh"; } >"$RUNNER_TEMP/inner.sh"
+          cp "$RUNNER_TEMP/inner.sh" gate/measure-inner.sh
+          sh gate/ci-measure.sh

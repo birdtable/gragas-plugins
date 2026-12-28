@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -69,6 +70,13 @@ func (e Eslint) printSteps(req wire.PlanRequest) (wire.PlanResponse, error) {
 // plan's two prints are both in have they are merged: a rule of TypeScript files alone is read from the TypeScript print,
 // and of any other rule the weaker of the two, so that a rule off or lower for one of the files is not hidden.
 func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
+	var done func()
+	defer func() {
+		if os.Getenv("TRACE") != "" {
+			writeTrace(os.Stderr)
+		}
+	}()
+	defer timed("Entries")()
 	// gragas sends no config where there is none at the repository's root, and the plan then holds no print
 	if len(req.Config) == 0 {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/config", "there is no ESLint config at the root of the repository, "+
@@ -113,15 +121,22 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 			return ts, err
 		}
 	}
+	done = timed("merged")
 	both, err := merged(out, ts)
+	done()
 	if err != nil {
 		return both, err
 	}
+	done = timed("releasesOf")
 	released, err := releasesOf(req.Have)
+	done()
 	if err != nil {
 		return both, err
 	}
-	if both, err = withReleases(both, released, out.Entries, ts.Entries); err != nil {
+	done = timed("withReleases")
+	both, err = withReleases(both, released, out.Entries, ts.Entries)
+	done()
+	if err != nil {
 		return both, err
 	}
 	if len(read.root) > len(probes) {
@@ -133,7 +148,9 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err := typedOtherwise(out.Entries, ts.Entries, differ); err != nil {
 		return both, err
 	}
+	done = timed("withScope")
 	scoped, err := e.withScope(req, runs, read, both, differ)
+	done()
 	if err != nil {
 		return scoped, err
 	}
@@ -141,10 +158,15 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if built != nil {
 		config = append(slices.Clone(config), wire.Config{Path: builtRead, Data: &wire.Bytes{Data: built}})
 	}
-	if scoped, err = withNotJudged(config, scoped, differ); err != nil {
+	done = timed("withNotJudged")
+	scoped, err = withNotJudged(config, scoped, differ)
+	done()
+	if err != nil {
 		return scoped, err
 	}
+	done = timed("withNotLookedAt")
 	out, err = withNotLookedAt(config, scoped, read.left...)
+	done()
 	if err != nil {
 		return out, err
 	}
@@ -159,16 +181,27 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 
 // printed is the entries of the last print in have.
 func (e Eslint) printed(req wire.EntriesRequest) (wire.EntriesResponse, error) {
+	countPrint(req.Have)
+	defer timed("printed")()
+	done := timed("printed: sdk Entries")
 	resp, err := e.Plugin.Entries(req)
+	done()
 	if err != nil {
 		return resp, err
 	}
-	if resp, err = readArgs(asValues(resp), req.Have); err != nil {
+	done = timed("printed: readArgs")
+	resp, err = readArgs(asValues(resp), req.Have)
+	done()
+	if err != nil {
 		return resp, err
 	}
-	if resp, err = withDirectives(resp, req.Have); err != nil {
+	done = timed("printed: directives")
+	resp, err = withDirectives(resp, req.Have)
+	done()
+	if err != nil {
 		return resp, err
 	}
+	defer timed("printed: react")()
 	return withReactSettings(resp, req.Have)
 }
 
