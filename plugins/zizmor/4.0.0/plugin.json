@@ -72,9 +72,7 @@
   "config": {
     "files": [
       "zizmor.yml",
-      "zizmor.yaml",
-      ".github/zizmor.yml",
-      ".github/zizmor.yaml"
+      "zizmor.yaml"
     ]
   },
   "place": [
