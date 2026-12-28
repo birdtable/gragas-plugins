@@ -137,6 +137,7 @@ func TestCompareCoversNothingBehindTheConfig(t *testing.T) {
 		{".stylelintrc.json", `{"extends":["` + placed + `","stylelint-config-shared"]}`, false},
 		{"stylelint.config.js", `module.exports = { extends: ["stylelint-config-shared"] };`, false},
 		{"stylelint.config.mjs", `import base from "stylelint-config-shared"; export default { ...base };`, false},
+		{"stylelint.config.mjs", `const shared = "stylelint-config-shared"; export default { extends: ["` + placed + `"].concat(shared) };`, false},
 		{".stylelintrc.json", `{"extends":["` + placed + `"]}`, true},
 		{"stylelint.config.js", `module.exports = { extends: ["` + placed + `"] };`, true},
 	} {

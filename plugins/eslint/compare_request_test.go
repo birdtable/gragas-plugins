@@ -84,3 +84,29 @@ func TestCompareReadsThePrintsOfTheBuiltFile(t *testing.T) {
 		}
 	}
 }
+
+// TestCompareSaysAWeakerRuleBesideAPackagesObject: the unread takes "covered" away and nothing else.
+func TestCompareSaysAWeakerRuleBesideAPackagesObject(t *testing.T) {
+	packages := []packageEntries{{Folder: "apps/web", Entries: []packageEntry{{PresetEntry: wire.PresetEntry{Key: "no-console", Target: "source", Severity: wire.SeverityError, Rules: []string{"logs"}}}}}}
+	built := builtOf(t, "", packages...)
+	config := "import preset from \"" + builtTarget + "\";\nimport quiet from \"quiet-pkg\";\n\nexport default [...preset, quiet];\n"
+	for printed, want := range map[string][]string{`{"no-console":[2]}`: nil, `{"no-console":[1]}`: {"logs weaker"}} {
+		out, err := buildPlugin(t).compareOf(wire.CompareRequest{
+			ToolVersion: "10.16.0",
+			Packages:    packages,
+			Built:       []wire.File{{Path: builtRead, Data: wire.Bytes{Data: []byte(built)}}},
+			Own:         []wire.File{{Path: builtPath, Data: wire.Bytes{Data: []byte(config)}}},
+			Results:     planned(t, builtPath, config, built, printed),
+		}, planned(t, builtRead, built, built, `{"no-console":[2]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, l := range out.Lines {
+			got = append(got, l.Rule+" "+string(l.Verdict))
+		}
+		if !slices.Equal(got, want) || len(out.Unread) != 1 || !strings.Contains(out.Unread[0].Why, "quiet comes from quiet-pkg") {
+			t.Errorf("%s: lines %v, unread %v", printed, got, out.Unread)
+		}
+	}
+}

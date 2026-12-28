@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/declarative"
@@ -99,6 +100,80 @@ func TestCompareSaysAnObjectItCannotRead(t *testing.T) {
 	} {
 		if unread(object) != 0 {
 			t.Errorf("said to be unread: %s", object)
+		}
+	}
+}
+
+// netOf is compare of a config alone, with no print.
+func netOf(t *testing.T, text string) compareResponse {
+	t.Helper()
+	p, err := declarative.New(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return Eslint{p}.compare(compareRequest{
+		ToolVersion: "10.16.0",
+		Config:      []wire.Config{{Path: "eslint.config.mjs", Data: &wire.Bytes{Data: []byte(text)}}},
+		Own:         []wire.File{{Path: "eslint.config.mjs"}},
+	})
+}
+
+func TestCompareSaysIgnoredFilesAndQuotedKeys(t *testing.T) {
+	const on = `{ rules: { "no-debugger": "error" } },`
+	for _, list := range []string{
+		on + `{ files: ["**/*.test.ts"], "rules": quiet }`,
+		on + `{ files: ["**/*.test.ts"], ["rules"]: quiet }`,
+		on + `{ files: ["**/*.test.ts"], "extends": [quiet] }`,
+		on + `{ files: ["**/*.test.ts"], "rules": { "no-debugger": "off", ...quiet } }`,
+		on + `{ ignores: ["**/*.test.ts"] }`,
+		on + `globalIgnores(["**/*.test.ts"])`,
+		on + `{ ignores: ["src/legacy/old.ts"] }`,
+		`{ ignores: ["**/*.test.ts"], rules: { "no-debugger": "error" } }`,
+	} {
+		if got := netOf(t, "export default [\n"+list+"\n];\n").Unread; len(got) != 1 {
+			t.Errorf("%s: unread %v", list, got)
+		}
+	}
+	for _, list := range []string{
+		on + `{ ignores: ["dist/**"] }`,
+		on + `globalIgnores([".gragas/presets/**", "**/node_modules/**"])`,
+	} {
+		if got := netOf(t, "export default [\n"+list+"\n];\n").Unread; len(got) != 0 {
+			t.Errorf("%s: unread %v", list, got)
+		}
+	}
+}
+
+func TestCompareCoversNothingBesideAPackagesObject(t *testing.T) {
+	const quiet = `import quiet from "quiet-pkg";` + "\n"
+	const ours = `import built from "./.gragas/presets/eslint/eslint.config.mjs";` + "\n"
+	const js = `import js from "@eslint/js";` + "\n"
+	for _, text := range []string{
+		quiet + `export default [quiet];`,
+		quiet + `export default [...quiet];`,
+		quiet + `export default quiet;`,
+		quiet + `const shared = [quiet]; export default [...shared];`,
+		quiet + `export default defineConfig([{ extends: [quiet] }]);`,
+		quiet + `export default [{ ...quiet.configs.recommended }];`,
+		js + `export default [{ plugins: { js }, extends: ["js/recommended"] }];`,
+		js + `export default [js.configs.other];`,
+		`const quiet = require("quiet-pkg"); module.exports = [quiet];`,
+		`module.exports = require("quiet-pkg");`,
+	} {
+		got := netOf(t, text+"\n").Unread
+		if len(got) != 1 || !strings.Contains(got[0].Why, "switches a rule off for some files") {
+			t.Errorf("%s: unread %v", text, got)
+		}
+	}
+	for _, text := range []string{
+		ours + `export default [...built];`,
+		ours + js + `export default [js.configs.recommended, ...built, js.configs.all];`,
+		js + `import { defineConfig } from "eslint/config"; import globals from "globals";` +
+			` export default defineConfig([js.configs.recommended, { languageOptions: { globals: { ...globals.node } } }]);`,
+		quiet + `export default [{ plugins: { quiet }, rules: {} }];`,
+	} {
+		if got := netOf(t, text+"\n").Unread; len(got) != 0 {
+			t.Errorf("%s: unread %v", text, got)
 		}
 	}
 }

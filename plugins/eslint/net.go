@@ -54,7 +54,7 @@ func unfollowed(config []wire.Config, whole []string, each func(object, code, to
 		if f.Data == nil {
 			continue
 		}
-		text := written(f)
+		text := plainKeys(written(f))
 		code := masked(text)
 		for from := range len(code) {
 			if code[from] != '{' {
@@ -125,6 +125,13 @@ func netted(r compareRequest, file string, out compareResponse) compareResponse 
 	whole := unseen(r.Config)
 	for _, pattern := range hiddenBeside(r.Config, whole) {
 		out.Unread = append(out.Unread, unreadFile{File: file, Why: "the config names " + pattern + ", which no print answers, and what is set there is not written out"})
+	}
+	for _, pattern := range ignoredBeside(r.Config, whole) {
+		out.Unread = append(out.Unread, unreadFile{File: file, Why: "the config ignores " + pattern + ", and no print shows what is off there"})
+	}
+	if taken := takenWhole(r.Config); len(taken) > 0 {
+		out.Unread = append(out.Unread, unreadFile{File: file, Why: strings.Join(taken, "; ") + ": gragas cannot see whether any of this switches a rule off for some files"})
+		out.Lines = slices.DeleteFunc(out.Lines, func(l comparedLine) bool { return l.Verdict == verdictCovered })
 	}
 	quiet := quietBeside(r.Config, whole)
 	folders := map[string][]string{}

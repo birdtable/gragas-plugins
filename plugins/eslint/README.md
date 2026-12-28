@@ -272,6 +272,10 @@ rules come under a name from elsewhere, by a spread inside `rules`, or under a c
 { files: ["**/*.test.ts"], rules: { ["no-eval"]: "off" } }
 ```
 
+These limits hold for the read alone. `compare` does not call a rule covered beside a whole object taken from
+elsewhere, other than the built file and `@eslint/js`'s `recommended` and `all`, and it says as unread such objects,
+ignored files and the forms above.
+
 ## Disable comments
 
 A message that ESLint suppresses is a finding at its own severity, and its text ends by saying what silenced it. That

@@ -12,8 +12,8 @@ import (
 const placedText = `["'][^"'\n\r]*` + `\.gragas/presets/stylelint/[^"'\n\r]*["']`
 
 var (
-	// extendsPlaced is an `extends` of placed files alone, written out.
-	extendsPlaced = regexp.MustCompile(`\bextends["']?\s*:\s*(?:` + placedText + `|\[\s*(?:` + placedText + `\s*,?\s*)*\])`)
+	// extendsPlaced is an `extends` of placed files alone, written out, with nothing done to it.
+	extendsPlaced = regexp.MustCompile(`\bextends["']?\s*:\s*(?:` + placedText + `|\[\s*(?:` + placedText + `\s*,?\s*)*\])\s*[,}]`)
 	takes         = regexp.MustCompile(`\b(?:import|require|from|extends)\b`)
 )
 
