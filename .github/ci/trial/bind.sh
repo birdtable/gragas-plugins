@@ -15,7 +15,7 @@ fi
 set -euo pipefail
 
 tool=${1:?eslint, golangci-lint or ast-grep}
-GRAGAS_HEAD=c9a1942ff0d89ff45dc694bac04db2e05dae6b8d
+GRAGAS_HEAD=f9d2297a83dce9bd020491b8aff9fd022e30c1e1
 RULEBOOK_SOURCE=4e5f03b3e23339c64bc21b6f7b1a98880df547ed
 work=$(mktemp -d "${RUNNER_TEMP:?}/trial.XXXXXX")
 export GIT_AUTHOR_NAME=trial GIT_AUTHOR_EMAIL=trial@example.invalid
@@ -142,8 +142,7 @@ eslint)
   ;;
 ast-grep)
   entry=trial-no-debugger concern=ts.errors statement="Keep debugger out of the source."
-  # bind has no flag for an entry's value, where ast-grep's rule body stands, so these are all it can be told.
-  extra=(--option language=typescript --option 'message=No debugger.')
+  extra=(--option language=typescript --option 'message=No debugger.' --value '{"kind":"debugger_statement"}')
   printf 'export function stop(): void {\n  debugger;\n}\n' >"$pairs/bad.ts"
   printf 'export function stop(): void {\n  return;\n}\n' >"$pairs/good.ts"
   printf 'export function stop(): void {\n  debugger;\n}\n' >"$pairs/bad/src/stop.ts"
@@ -163,10 +162,11 @@ committed "the rule"
 failed=0
 if [ "$tool" = ast-grep ]; then
   shown "the one no: a pair of several files for ast-grep" gg bind "$id" "$tool" "$entry" --rung 1 --run-point commit \
-    --bad "$pairs/bad" --good "$pairs/good" "${extra[@]}" --apply
+    --bad "$pairs/bad" --good "$pairs/good" "${extra[@]}" --apply >"$work/no.out"
+  cat "$work/no.out"
   left=$(git status --porcelain --untracked-files=all)
-  if [ "$code" = 0 ] || [ -n "$left" ]; then
-    echo "NOT REFUSED, or something was written: ended $code"
+  if [ "$code" = 0 ] || [ -n "$left" ] || ! tr -s '[:space:]' ' ' <"$work/no.out" | grep -qF 'a folder is taken as several'; then
+    echo "NOT REFUSED for the folders, or something was written: ended $code"
     echo "$left"
     failed=1
     git checkout -q -- . && git clean -qfd
