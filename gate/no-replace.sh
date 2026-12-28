@@ -1,6 +1,6 @@
 #!/bin/sh
 # sh gate/no-replace.sh [<root>]: no replace directive in any go.mod or go.work at any depth, nor in a modfile of tools/
-# (tools/actionlint.mod, tools/gitleaks.mod: the pinned tools' modfiles reach what the gate builds and runs).
+# (tools/actionlint.mod, tools/gitleaks.mod, tools/hatch.mod: the pinned tools' modfiles reach what the gate builds and runs).
 # Red: the file and line, on stderr, begin "no-replace:", and exit 1.
 set -eu
 root="${1:-.}"

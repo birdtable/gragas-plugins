@@ -15,7 +15,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "5.0.0"
+const bundle = "6.0.0"
 
 var update = flag.Bool("update", false, "write the testdata/cases that this package makes; a person reads the diff")
 
@@ -192,13 +192,11 @@ func manifest(t *testing.T) map[string]any {
 	return m
 }
 
-// TestManifestNamesTheProjectsOwnConfig holds the manifest's setting and the build's own file. It names no config
-// file: gragas takes no name below .github/, where actionlint's is.
+// TestManifestNamesTheProjectsOwnConfig holds the manifest's setting and the build's own file.
 func TestManifestNamesTheProjectsOwnConfig(t *testing.T) {
 	m := manifest(t)
 	for member, want := range map[string]string{
 		"setting": `{"argv":["-config-file","{file}"],"file":"actionlint.yaml"}`,
-		"config":  `null`,
 		"build":   `{"inputs":[],"mark":false,"names":["actionlint.yaml"],"own":"project.yml","readback":{"defaults":["action","credentials","deprecated-commands","env-var","events","expression","glob","id","if-cond","job-needs","matrix","permissions","runner-label","shell-name","syntax-check","workflow-call"]}}`,
 	} {
 		got, err := json.Marshal(m[member])

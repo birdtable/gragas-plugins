@@ -67,16 +67,11 @@ func install(root, bin string, p plan) (string, error) {
 		_, err := run(build, []string{"GOWORK=off", "GOFLAGS=-mod=readonly"}, "go", append(args, "-o", program, p.Pin.Package)...)
 		return program, err
 	}
-	hatch, err := pinOf(root, "HATCH_PIN")
-	if err != nil {
-		return "", err
-	}
 	goenv, err := run(root, nil, "go", "env", "GOOS", "GOARCH")
 	if err != nil {
 		return "", err
 	}
-	_, err = run(root, []string{"GOWORK=off", "GOFLAGS=-mod=mod", "GOPRIVATE=github.com/birdtable"}, "go", "run",
-		"github.com/birdtable/hatch/cmd/hatch@"+hatch, "tools", "fetch", "-C", ".", "--pins", "tools.yaml",
+	_, err = run(root, nil, "sh", "gate/hatch.sh", "tools", "fetch", "-C", ".", "--pins", "tools.yaml",
 		"--bin", bin, "--platform", strings.Join(strings.Fields(goenv), "/"), p.Calls.Tool)
 	return program, err
 }
