@@ -10,6 +10,7 @@ use (
 	./plugins/actionlint
 	./plugins/agnix
 	./plugins/ast-grep
+	./plugins/changie
 	./plugins/claude-code
 	./plugins/commitlint
 	./plugins/eslint

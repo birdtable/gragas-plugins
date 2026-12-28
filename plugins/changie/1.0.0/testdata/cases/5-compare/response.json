@@ -1,0 +1,12 @@
+{
+  "ok": {
+    "lines": [],
+    "missing": [],
+    "unread": [
+      {
+        "file": ".changie.yaml",
+        "why": "yaml: line 1: did not find expected node content"
+      }
+    ]
+  }
+}
