@@ -1,8 +1,21 @@
 # Changelog of the golangci-lint plugin
 
+## 7.0.4
+
+Since 7.0.3. It is the only version the folder holds.
+
+**Changed**
+
+- A `gomoddirectives` finding counts at a named `go.mod`. Below the root its folder is linted; at the root the `.go`
+  files named beside it are, and a `go.mod` named without one is "did not run". The tool reads it only where the folder
+  is a package of the module the run starts in.
+- The plugin takes a pair whose sides are folders of files (`pair_trees`), so an example of a `go.mod` can bring
+  the `.go` file the tool needs beside it. Such an example stands at the root, since a folder below it with its own
+  `go.mod` is another module.
+
 ## 7.0.3
 
-Since 7.0.2. It is the only version the folder holds.
+Since 7.0.2.
 
 **Changed**
 

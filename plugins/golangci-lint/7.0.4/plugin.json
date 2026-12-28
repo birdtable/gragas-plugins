@@ -1,9 +1,11 @@
 {
   "contract": 4,
-  "needs": [],
+  "needs": [
+    "pair-trees"
+  ],
   "kind": "tool",
   "name": "golangci-lint",
-  "version": "7.0.3",
+  "version": "7.0.4",
   "tool": "golangci-lint",
   "tool_versions": ">=2.15.0 <3.0.0",
   "targets": [
@@ -20,6 +22,7 @@
   "delivery": "place",
   "extends": false,
   "warning": true,
+  "pair_trees": true,
   "config_loads_code": false,
   "code_configs": [],
   "cannot": {
@@ -359,5 +362,5 @@
     ],
     "directive": "nolint"
   },
-  "wasm": "sha256:49033f4c319631b2ea7e6e24975ed20ff2447bf621f96e8aa145ee01cf8265b1"
+  "wasm": "sha256:9e74f704e921f4f181d269346ec12623d8b3767fb560017b5b4a28a43dc37a0e"
 }

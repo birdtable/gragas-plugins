@@ -136,7 +136,8 @@ fixed from the report, and `run.modules-download-mode` other than `readonly` or 
 
 golangci-lint takes named files of one folder only, and only `.go` files, so the plan runs it once a folder
 (`run.go`): sixteen steps a round, three rounds, the first of them a read of the named files, so at most 47 folders and
-256 files, and more are refused.
+256 files, and more are refused. A named `go.mod` is taken too, since `gomoddirectives` reads it: below the root its
+folder is linted, and at the root the `.go` files named beside it are.
 
 The tool does not read a file its build leaves out, and says nothing of it. So a run is "did not run", with the file's
 name, unless the file's name and build lines put it in the build (`build.go`). A tag of `run.build-tags` counts as set
@@ -144,7 +145,7 @@ and any other tag of your own as unset. The run's system and Go version are not 
 name that turns on them is "did not run" too.
 A file with `//go:build go1.22` is such a file, though most Go versions build it. The findings answer
 holds one
-`ran` for all the runs. It is false where a named file is not `.go`, where a run failed (the answer then says the tool's
-own error text), and where a folder has `typecheck` findings alone, since the tool runs no other linter over code it
+`ran` for all the runs. It is false where a named file is neither `.go` nor a `go.mod`, where a `go.mod` at the root is
+named with no `.go` file beside it, where a run failed (the answer then says the tool's own error text), and where a folder has `typecheck` findings alone, since the tool runs no other linter over code it
 cannot type-check. A run over the whole project names no file and is one run. A finding at a path that is no file of the
 project, outside it or its root, keeps the tool's message and has no path, line or column.
