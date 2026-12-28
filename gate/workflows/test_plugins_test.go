@@ -16,7 +16,7 @@ import (
 )
 
 // testFile is the workflow that tests every pull request birdtable/ci's test caller runs: it calls go-lib.yml, whose extra check
-// the shards of the plugins member (plugins-first and on), plugins-plants, plugins-pnpm (ESLint and markdownlint-cli2 run from npm) and ledger are its extra checks, a job each.
+// the shards of the plugins member (plugins-first and on), plugins-plants, plugins-pnpm (tools run from npm) and ledger are its extra checks, a job each.
 const testFile = ".github/workflows/test.yml"
 
 // shards are the tasks of Taskfile.yml that run a shard of the plugins member, in the order of their numbers.
@@ -35,7 +35,7 @@ var extraChecks = append(slices.Clone(pluginsChecks), "go-tests", "go-tests-alon
 // pinned Go and gragas, numbered from 1 with no gap, and its plants.
 var pluginsTaskLines = withShards(map[string]string{
 	"plugins-plants":        "env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins-plants.sh",
-	"plugins-pnpm":          `sh gate/go-work.sh test . "{{.GO}}" plugins/eslint:./_pnpm plugins/markdownlint-cli2:./_npm plugins/tsc:./_npm`,
+	"plugins-pnpm":          `sh gate/go-work.sh test . "{{.GO}}" plugins/eslint:./_pnpm plugins/markdownlint-cli2:./_npm plugins/stylelint:./_npm plugins/tsc:./_npm`,
 	"plugins-oasdiff-rules": `sh gate/ci-prepare.sh oasdiff && sh gate/go-work.sh test . "{{.GO}}" plugins/oasdiff:./_rules`,
 	"plugins-configs":       "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -v ./_configs",
 })

@@ -168,7 +168,7 @@ var projects = []project{
 		files: map[string]string{".prettierrc": "semi: true\n"},
 	},
 	{
-		name: "stylelint", plugin: "stylelint", want: noReader, met: "one", missed: "two",
+		name: "stylelint", plugin: "stylelint", want: noReader, met: "color-no-hex", missed: "block-no-empty",
 		files: map[string]string{".stylelintrc.json": `{"rules":{}}` + "\n"},
 	},
 	{

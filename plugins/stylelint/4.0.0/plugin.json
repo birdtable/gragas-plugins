@@ -1,0 +1,66 @@
+{
+  "contract": 4,
+  "needs": [
+    "off-entries"
+  ],
+  "kind": "tool",
+  "name": "stylelint",
+  "version": "4.0.0",
+  "tool": "stylelint",
+  "tool_versions": ">=18.2.0 <19.0.0",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "plan",
+    "entries",
+    "findings",
+    "build"
+  ],
+  "delivery": "extend",
+  "extends": true,
+  "warning": true,
+  "config_loads_code": true,
+  "code_configs": [
+    "package.json"
+  ],
+  "build": {
+    "names": [
+      "stylelint.config.mjs",
+      "stylelint.shown.json"
+    ],
+    "inputs": [],
+    "mark": true
+  },
+  "wiring": {
+    "install": [
+      "npm",
+      "install",
+      "--save-dev",
+      "--save-exact",
+      "stylelint@18.2.0"
+    ]
+  },
+  "resolve_from": "node_modules",
+  "locate": {
+    "manifest": "package.json",
+    "name": "/name",
+    "version": "/version"
+  },
+  "programs": [
+    {
+      "id": "stylelint",
+      "versions": ">=18.2.0 <19.0.0",
+      "version_argv": [
+        "--version"
+      ],
+      "manifest": "node_modules/stylelint/package.json",
+      "script_at": "/bin/stylelint",
+      "interpreter": "node"
+    }
+  ],
+  "waive": {
+    "comment": "/* stylelint-disable-next-line {entry} -- gragas waiver {waiver} */"
+  },
+  "wasm": "sha256:045cff0bb90f69c60e8fcad0aba08df73fca72a5b956c01ae0c910c8dd883692"
+}
