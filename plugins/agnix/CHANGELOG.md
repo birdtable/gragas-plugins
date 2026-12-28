@@ -1,5 +1,13 @@
 # Changelog of the agnix plugin
 
+## 5.0.1
+
+Since 5.0.0. It is the only version the folder holds.
+
+**Changed**
+
+- A rule set to warn that shares its key with a rule kept an error is in `not_done`: agnix has one level for a key.
+
 ## 5.0.0
 
 A major version: the plugin is on contract 4. It builds `shared.agnix.toml` from the entries with the project's

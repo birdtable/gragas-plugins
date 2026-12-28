@@ -3,7 +3,7 @@
   "needs": [],
   "kind": "tool",
   "name": "golangci-lint",
-  "version": "7.0.2",
+  "version": "7.0.3",
   "tool": "golangci-lint",
   "tool_versions": ">=2.15.0 <3.0.0",
   "targets": [
@@ -22,6 +22,9 @@
   "warning": true,
   "config_loads_code": false,
   "code_configs": [],
+  "cannot": {
+    "change-folder": "golangci-lint holds one value of a linter's setting for every file. golangci-lint 2.15.0, lll line-length 200 in .golangci.yml at the root and 60 in sub/.golangci.yml, run from the root over both folders: 0 issues, exit 0. With -c sub/.golangci.yml the same files give 2 lll issues, so the sub folder's config was not read."
+  },
   "build": {
     "names": [
       ".golangci.yml",
@@ -356,5 +359,5 @@
     ],
     "directive": "nolint"
   },
-  "wasm": "sha256:db958ee5e873b4379a0dfdd6897093d4f6b911b5ee48202158eeff16b6cbc281"
+  "wasm": "sha256:49033f4c319631b2ea7e6e24975ed20ff2447bf621f96e8aa145ee01cf8265b1"
 }

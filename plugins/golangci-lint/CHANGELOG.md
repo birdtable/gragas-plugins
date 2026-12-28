@@ -1,8 +1,19 @@
 # Changelog of the golangci-lint plugin
 
+## 7.0.3
+
+Since 7.0.2. It is the only version the folder holds.
+
+**Changed**
+
+- `compare` answers a depguard rule of the project's own as `extra`, its `files` and `allow` too: such a rule only
+  forbids more. The README says where a rule still reads as not judged.
+- The manifest says what golangci-lint cannot do, with the try that showed it: one value of a linter's setting for every
+  file.
+
 ## 7.0.2
 
-Since 7.0.1. It is the only version the folder holds.
+Since 7.0.1.
 
 **Changed**
 

@@ -17,6 +17,13 @@ depguard with no list of its own refuses every import that is not of the standar
 `settings.yml` nor a binding's options give it one under `rules`, `build` refuses its entry by rule and linter
 (`refused_by_default.go`). So is an entry of another target than source.
 
+depguard judges a file by every rule that matches it, so a rule of the project's own only forbids more: `compare`
+answers each of its lines as `extra`, its `files` and `allow` too. `compare` is not given `settings.yml`, so it reads
+the built file, and takes a rule as the project's own where no entry has its name, the built rule holds nothing
+`project.yml` doesn't say, and every other rule of the built file is an entry's or `project.yml`'s. Else, and where no
+entry gives depguard a rule, a new rule's `files`, `allow` and `list-mode` are listed as not judged. One case it can't
+see: a rule of `settings.yml`'s that `project.yml` writes over whole, its `deny` rows too, reads as the project's own.
+
 The built file sets `run.relative-path-mode` to `gitroot`, so a path in it is read from the repository's root, wherever
 the file stands and also when the tool starts in a module below the root. A project that is no git repository gets an
 error of the tool's own. The project's own rows count from the repository's root, wherever its folder lies in it. Inside a git hook git may set `GIT_DIR`, and then the tool takes the folder it started in for the root: right at

@@ -1,5 +1,19 @@
 # Changelog of the eslint plugin
 
+## 5.1.2
+
+Since 5.1.1. It is the only version the folder holds.
+
+**Changed**
+
+- The manifest says what `compare` cannot name, a rule a project sets twice, and the try that showed it.
+
+**Fixed**
+
+- A config read starts no ESLint for `dist`, `coverage` or `.cache` where the config's own list ignores the
+  folder as a whole, names it nowhere else and takes nothing unread after that ignore but the rulebook's list: ESLint has no
+  config to print there. Any doubt keeps the two starts.
+
 ## 5.1.1
 
 Since 5.1.0. It is the only version the folder holds.

@@ -43,7 +43,7 @@ type reading struct {
 // readingOf is the reading of a config, with the built file's text where the config imports it and it is read. reads is
 // how many read steps stand before the probes.
 func readingOf(config []wire.Config, built []byte, reads int) reading {
-	out := reading{issued: probed(config), root: rootProbes(config), dirs: folders(config)}
+	out := reading{issued: probed(config), root: rootProbes(config), dirs: probedFolders(config)}
 	if built == nil {
 		return out
 	}

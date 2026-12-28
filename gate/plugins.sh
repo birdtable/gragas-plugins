@@ -10,6 +10,11 @@
 # A plugin folder with no bundle passes ("no bundle yet") only while RELEASES names no release of it (a tag
 # <name>/v*); once RELEASES names one, a plugin that holds no bundle is red, so a released plugin keeps its bundle.
 # This rule is permanent. A plugin's version does not say which plugin contract it speaks: plugin.json does.
+# `plugin test` is asked for its document, and each check that did not pass is printed on its own line: its number,
+# whether it failed, was not run or was not asked, its name, and why, in `plugin test`'s own words. Not ready (exit
+# 4: a check that applies did not run) is red for a bundle whose version folder the base commit (below) does not
+# hold, and RELEASES does not record. A folder the base holds, and a released one, stays green. A check not asked,
+# for an operation the manifest does not provide, is named and is not red.
 # The plugin contract, read by jq from each bundle's plugin.json (the pinned gragas speaks one, 4):
 #   4          every check below
 #   3          not tested. The bundle is on the list "not moved yet", printed by name with its count in every run, and is
@@ -208,6 +213,50 @@ $hits
 EOF
   printf '%s' "$said"
 }
+# unpassed <ref> <plugin test --json document>: one line per check that did not pass. It fails on a document that
+# holds no list of checks.
+unpassed() {
+  jq -s -r --arg ref "$1" 'if length == 1 and (.[0].checks | type) == "array" and (.[0].checks | length) > 0 then
+    .[0].checks[] | select(.status != "passed") |
+    "plugins: \($ref): C\(.n) \(.status): \(.name)\(if .what then ": " + (.what | join("; ") | gsub("\n"; " ")) else "" end)"
+    else error("no checks") end' "$2" 2>/dev/null
+}
+# judge <ref> <tag> <released 0|1> <plugin test's exit>: says what `plugin test` found, from its document in
+# $tmp/doc and what it wrote beside it in $tmp/err, and sets bad=1 where that is red.
+judge() {
+  ref="$1"; released="$3"; rc="$4"
+  readable=1
+  lines="$(unpassed "$ref" "$tmp/doc")" || readable=0
+  case "$rc" in
+    0 | 4)
+      if [ "$readable" = 0 ]; then
+        echo "plugins: $ref: plugin test ended $rc, and its document holds no checks:" >&2; cat "$tmp/doc" "$tmp/err" >&2; bad=1
+        return 0
+      fi
+      [ -z "$lines" ] || printf '%s\n' "$lines"
+      if [ "$rc" = 0 ]; then
+        echo "plugins: $ref: plugin test passed"
+        return 0
+      fi
+      echo "plugins: $ref: plugin test: no check failed, and a check that applies did not run (not ready, as the pinned gragas ends it)"
+      [ "$released" = 0 ] || return 0
+      if ! base="$(base_commit)"; then
+        echo "plugins: $ref: not ready, and whether the version folder is new is not known: red, not a pass" >&2; bad=1
+      elif ! git -C "$root" cat-file -e "$base:$ref/plugin.json" 2>/dev/null; then
+        echo "plugins: $ref: a new version folder (not at $base) runs every check that applies: red (lines above)" >&2; bad=1
+      fi
+      ;;
+    *)
+      # Only a bundle with no RELEASES line, and only under PLUGINS_RED=1, has a failed check accepted.
+      if [ "$released" = 0 ] && [ "${PLUGINS_RED:-}" = 1 ] && skipped="$(red_skips "$tmp/$ref" "$(cat "$tmp/doc")")"; then
+        echo "plugins: $ref: skipped on a red/ branch:$skipped fail for want of a case or a recording, and no RELEASES line names $2: CI writes them on the branch"
+      else
+        echo "plugins: $ref: plugin test is red (exit $rc):" >&2
+        if [ "$readable" = 1 ]; then printf '%s\n' "$lines" >&2; cat "$tmp/err" >&2; else cat "$tmp/doc" "$tmp/err" >&2; fi
+        bad=1
+      fi ;;
+  esac
+}
 # contract_of <plugin.json>: 4, 3, none, unreadable, or the value the file holds, as JSON.
 contract_of() {
   jq -s -r 'if length == 1 and (.[0] | type) == "object" then
@@ -393,20 +442,8 @@ for d in "$root"/plugins/*/; do
       continue
     fi
     rc=0
-    asked=""
-    # Only a bundle with no RELEASES line, and only under PLUGINS_RED=1, reads the document.
-    if [ "$released" = 0 ] && [ "${PLUGINS_RED:-}" = 1 ]; then asked="--json"; fi
-    out="$(cd "$tmp" && XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin test "$ref" $asked 2>&1)" || rc=$?
-    case "$rc" in
-      0) echo "plugins: $ref: plugin test passed" ;;
-      4) echo "plugins: $ref: plugin test: no check failed, and one of C1 to C17 was not run or not asked (not ready, as the pinned gragas ends it)" ;;
-      *)
-        if [ -n "$asked" ] && skipped="$(red_skips "$tmp/$ref" "$out")"; then
-          echo "plugins: $ref: skipped on a red/ branch:$skipped fail for want of a case or a recording, and no RELEASES line names $name/v$v: CI writes them on the branch"
-        else
-          echo "plugins: $ref: plugin test is red (exit $rc):" >&2; echo "$out" >&2; bad=1
-        fi ;;
-    esac
+    (cd "$tmp" && XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin test "$ref" --json >"$tmp/doc" 2>"$tmp/err") || rc=$?
+    judge "$ref" "$name/v$v" "$released" "$rc"
   done
   if [ "$n" -eq 0 ]; then
     # The rule: a plugin folder with no bundle passes only while RELEASES names no release of it (a tag
