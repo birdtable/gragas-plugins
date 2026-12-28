@@ -5,7 +5,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -18,9 +17,6 @@ var judgeFuncs = []string{"red_skips", "unpassed", "judge", "base_commit"}
 // Planted failures: a new folder left green, and a released folder or one the base holds turned red.
 func TestANewVersionThatIsNotReadyIsRed(t *testing.T) {
 	t.Parallel()
-	if runtime.GOOS == "windows" {
-		t.Skip("the plugins member runs on Linux: git's path and the shell's differ here")
-	}
 	for _, tool := range []string{"sh", "jq", "git"} {
 		if _, err := exec.LookPath(tool); err != nil {
 			t.Skipf("no %s here", tool)
@@ -36,11 +32,7 @@ func TestANewVersionThatIsNotReadyIsRed(t *testing.T) {
 		funcs += fn + "\n"
 	}
 	tmp := t.TempDir()
-	// The path git gives back, which base_commit holds the root to.
-	root, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
+	dir := t.TempDir()
 	// No GIT_ variable of the caller's: with GIT_DIR, git -C would work on the caller's repository.
 	var env []string
 	for _, v := range os.Environ() {
@@ -58,18 +50,29 @@ func TestANewVersionThatIsNotReadyIsRed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write(filepath.Join(root, "plugins", "a", "1.0.0", "plugin.json"), "{}")
+	write(filepath.Join(dir, "plugins", "a", "1.0.0", "plugin.json"), "{}")
 	for _, argv := range [][]string{
 		{"init", "-q", "-b", "main"}, {"add", "-A"},
 		{"-c", "user.name=plant", "-c", "user.email=plant@example.org", "-c", "core.hooksPath=", "commit", "-q", "-m", "base"},
 		{"update-ref", "refs/remotes/origin/main", "HEAD"},
 	} {
-		git := exec.Command("git", append([]string{"-C", root}, argv...)...)
+		git := exec.Command("git", append([]string{"-C", dir}, argv...)...)
 		git.Env = env
 		if out, err := git.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v\n%s", argv, err, out)
 		}
 	}
+	// The root as git itself prints it, which base_commit holds it to: on Windows that is not the form Go gives.
+	top := exec.Command("git", "-C", dir, "rev-parse", "--show-toplevel")
+	top.Env = env
+	printed, err := top.Output()
+	if err != nil {
+		t.Fatalf("git rev-parse --show-toplevel: %v", err)
+	}
+	root := strings.TrimSpace(string(printed))
+	// A file, not sh -c: Windows would pass the script as one quoted command line.
+	judging := filepath.Join(tmp, "judge.sh")
+	write(judging, "set -eu\n"+funcs+`root="$1" tmp="$2" bad=0; judge "$3" a/v1 "$4" "$5"; echo "bad=$bad"`+"\n")
 	const notRun = `{"checks":[{"n":1,"name":"one","status":"passed"},{"n":6,"name":"each request passes its schema",` +
 		`"status":"not run","what":["testdata/cases holds no case"]},{"n":13,"name":"steps","status":"not asked","what":["no plan"]}]}`
 	const skipLine = `: C6 not run: each request passes its schema: testdata/cases holds no case`
@@ -87,9 +90,8 @@ func TestANewVersionThatIsNotReadyIsRed(t *testing.T) {
 	} {
 		write(filepath.Join(tmp, "doc"), c.doc)
 		write(filepath.Join(tmp, "err"), "")
-		run := exec.Command("sh", "-c", "set -eu\n"+funcs+`root="$1" tmp="$2" bad=0; judge "$3" a/v1 "$4" "$5"; echo "bad=$bad"`,
-			"sh", root, tmp, c.ref, c.released, c.rc)
-		run.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + tmp}
+		run := exec.Command("sh", filepath.ToSlash(judging), root, filepath.ToSlash(tmp), c.ref, c.released, c.rc)
+		run.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + filepath.ToSlash(tmp)}
 		out, err := run.CombinedOutput()
 		red := strings.Contains(string(out), "bad=1")
 		if err != nil || red != c.red || !strings.Contains(string(out), c.want) {
