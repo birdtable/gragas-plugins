@@ -139,7 +139,6 @@ func (p *plug) Build(r wire.BuildRequest) (wire.BuildResponse, error) {
 		return wire.BuildResponse{}, asked(err, from)
 	}
 	resp.NotDone = append(resp.NotDone, written.NotDone...)
-	text := []byte(written.Files[0].Text)
 	// A standard linter runs without being enabled, so one the project left out everywhere is disabled by name.
 	var disabled []string
 	for _, u := range gone {
@@ -148,17 +147,20 @@ func (p *plug) Build(r wire.BuildRequest) (wire.BuildResponse, error) {
 			disabled = append(disabled, key)
 		}
 	}
-	text, err = scoped(text, exclusions, severities, disabled)
+	// The file is read into one tree, each step works on it, and it is written once, at the end.
+	root, err := document([]byte(written.Files[0].Text))
 	if err != nil {
 		return wire.BuildResponse{}, plugin.Refusedf("/packages", "%v", err)
 	}
-	if text, err = withOwn(text, r.Own); err != nil {
+	if err := scoped(root, exclusions, severities, disabled); err != nil {
+		return wire.BuildResponse{}, plugin.Refusedf("/packages", "%v", err)
+	}
+	if root, err = withOwn(root, r.Own); err != nil {
 		return wire.BuildResponse{}, err
 	}
-	if text, err = leaveOutInstalled(text); err != nil {
-		return wire.BuildResponse{}, err
-	}
-	if text, err = rootPaths(text, builtPathMode); err != nil {
+	leaveOutInstalled(root)
+	text, err := rootPaths(root, builtPathMode)
+	if err != nil {
 		return wire.BuildResponse{}, err
 	}
 	resp.Files = append(resp.Files, wire.BuiltFile{Path: mergeFile, Text: string(text), Role: wire.RoleBuilt})
@@ -544,11 +546,7 @@ const installedPackages = `(^|/)node_modules/`
 
 // leaveOutInstalled adds installedPackages to the excluded paths of the linters and of the formatters. It runs after
 // the project's lines are merged, since a list of the project's replaces the file's.
-func leaveOutInstalled(text []byte) ([]byte, error) {
-	root, err := document(text)
-	if err != nil {
-		return nil, err
-	}
+func leaveOutInstalled(root *yaml.Node) {
 	// The formatters' row is written where none is on too: gragas counts exclusions by their text, and the release's
 	// file, built with no project.yml, has to hold as many as the project's.
 	for _, block := range []string{"linters", "formatters"} {
@@ -572,9 +570,6 @@ func leaveOutInstalled(text []byte) ([]byte, error) {
 			paths.Content = append(paths.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: installedPackages})
 		}
 	}
-	var b bytes.Buffer
-	writeJSON(&b, root)
-	return b.Bytes(), nil
 }
 
 // foldedAt is mappingAt for a key the project may have written in other capitals: the tool reads both as one.
@@ -587,13 +582,9 @@ func foldedAt(m *yaml.Node, key string) *yaml.Node {
 	return mappingAt(m, key)
 }
 
-// rootPaths sets the path mode of the built file or of a fixture run's copy of it, last: the project's lines are checked
-// against the file as preset writes it.
-func rootPaths(text []byte, mode string) ([]byte, error) {
-	root, err := document(text)
-	if err != nil {
-		return nil, err
-	}
+// rootPaths sets the path mode of the built file or of a fixture run's copy of it and writes it, last: the project's
+// lines are checked against the file as preset writes it.
+func rootPaths(root *yaml.Node, mode string) ([]byte, error) {
 	put(mappingAt(root, "run"), "relative-path-mode", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: mode})
 	var b bytes.Buffer
 	writeJSON(&b, root)
@@ -608,13 +599,9 @@ func rootPaths(text []byte, mode string) ([]byte, error) {
 
 // scoped is the file with the rows added: exclusions after those settings.yml holds, severity rows first, since the
 // first row that matches a finding wins.
-func scoped(text []byte, exclusions, severities []map[string]any, disabled []string) ([]byte, error) {
+func scoped(root *yaml.Node, exclusions, severities []map[string]any, disabled []string) error {
 	if len(exclusions) == 0 && len(severities) == 0 && len(disabled) == 0 {
-		return text, nil
-	}
-	root, err := document(text)
-	if err != nil {
-		return nil, err
+		return nil
 	}
 	rows := func(values any) ([]*yaml.Node, error) {
 		b, err := json.Marshal(values)
@@ -639,7 +626,7 @@ func scoped(text []byte, exclusions, severities []map[string]any, disabled []str
 	if len(exclusions) > 0 {
 		add, err := rows(exclusions)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		at := list(mappingAt(linters, "exclusions"), "rules")
 		at.Content = append(at.Content, add...)
@@ -647,7 +634,7 @@ func scoped(text []byte, exclusions, severities []map[string]any, disabled []str
 	if len(severities) > 0 {
 		add, err := rows(severities)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		severity := mappingAt(root, "severity")
 		if child(severity, "default") == nil {
@@ -659,20 +646,17 @@ func scoped(text []byte, exclusions, severities []map[string]any, disabled []str
 	if len(disabled) > 0 {
 		add, err := rows(disabled)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		at := list(linters, "disable")
 		at.Content = append(at.Content, add...)
 	}
-	var b bytes.Buffer
-	writeJSON(&b, root)
-	b.WriteByte('\n')
-	return b.Bytes(), nil
+	return nil
 }
 
 // withOwn is the file with the project's own lines, which win over the rulebook's: what they weaken, compare answers.
 // What would make the file load code, write, or read paths from elsewhere is still refused.
-func withOwn(base []byte, own []wire.File) ([]byte, error) {
+func withOwn(base *yaml.Node, own []wire.File) (*yaml.Node, error) {
 	for i, f := range own {
 		at := fmt.Sprintf("/own/%d", i)
 		if len(own) > 1 {
@@ -685,17 +669,16 @@ func withOwn(base []byte, own []wire.File) ([]byte, error) {
 		if err != nil {
 			return nil, plugin.Refusedf(at, "%v", err)
 		}
-		out, err := declarative.Merge(base, over, nil)
+		var from bytes.Buffer
+		writeJSON(&from, base)
+		from.WriteByte('\n')
+		out, err := declarative.Merge(from.Bytes(), over, nil)
 		if err != nil {
 			return nil, plugin.Refusedf(at, "%v", err)
 		}
 		// An escaped one is in the JSON as written, and reading it as YAML below would fold it away.
 		if breaksLine(out) {
 			return nil, plugin.Refusedf(at, "the file holds %s", lineBreakWhy)
-		}
-		preset, err := document(base)
-		if err != nil {
-			return nil, plugin.Refusedf(at, "%v", err)
 		}
 		theirs, err := document(over)
 		if err != nil {
@@ -714,7 +697,7 @@ func withOwn(base []byte, own []wire.File) ([]byte, error) {
 		if why := writes(theirs); len(why) > 0 {
 			return nil, plugin.Refusedf(at, "%s", strings.Join(why, "; "))
 		}
-		walk(preset, theirs, merged, nil)
+		walk(base, theirs, merged, nil)
 		// golangci-lint takes no linter that is in both lists, and the project's word is the one that stays.
 		drop(merged, theirs, "enable", "disable")
 		drop(merged, theirs, "disable", "enable")
@@ -734,7 +717,7 @@ func withOwn(base []byte, own []wire.File) ([]byte, error) {
 		if breaksLine(b.Bytes()) {
 			return nil, plugin.Refusedf(at, "the file holds %s", lineBreakWhy)
 		}
-		base = b.Bytes()
+		base = merged
 	}
 	return base, nil
 }

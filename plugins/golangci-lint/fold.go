@@ -30,10 +30,14 @@ const (
 // tool. Each path is the lower-cased segments joined by a dot.
 type folded map[string]kind
 
+// onRead is told the size of each config document reads. A test counts them.
+var onRead = func(int) {}
+
 // document is the root mapping of a config, or the reason it is not read: the text is no YAML or JSON, is not one
 // document, is not a mapping, or uses a form that makes one place stand for another (an anchor, an alias, a merge
 // key, a tag) or writes a key twice.
 func document(data []byte) (*yaml.Node, error) {
+	onRead(len(data))
 	var doc yaml.Node
 	d := yaml.NewDecoder(bytes.NewReader(data))
 	if err := d.Decode(&doc); err != nil && !errors.Is(err, io.EOF) {

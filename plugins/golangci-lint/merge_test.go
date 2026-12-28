@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"flag"
 	"os"
@@ -28,7 +29,17 @@ func file(path string, data []byte) wire.File {
 // own is build's merge of the project's file into the preset's.
 func own(t *testing.T, preset, project []byte) ([]byte, error) {
 	t.Helper()
-	return withOwn(preset, []wire.File{file(mergeFile, project)})
+	root, err := document(preset)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if root, err = withOwn(root, []wire.File{file(mergeFile, project)}); err != nil {
+		return nil, err
+	}
+	var b bytes.Buffer
+	writeJSON(&b, root)
+	b.WriteByte('\n')
+	return b.Bytes(), nil
 }
 
 // merged is own where the file is taken.
