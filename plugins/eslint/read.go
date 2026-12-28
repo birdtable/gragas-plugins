@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -164,7 +165,7 @@ type printsRead struct {
 	read map[int]wire.EntriesResponse
 }
 
-// at is what printed answers for the print at index i of have. Its list of entries is the caller's own.
+// at is what printed answers for the print at index i of have. What it answers is the caller's own, to the last byte.
 func (p printsRead) at(i int) (wire.EntriesResponse, error) {
 	resp, ok := p.read[i]
 	if !ok {
@@ -176,8 +177,27 @@ func (p printsRead) at(i int) (wire.EntriesResponse, error) {
 		}
 		p.read[i] = resp
 	}
-	resp.Entries = slices.Clone(resp.Entries)
+	resp.Entries = copied(resp.Entries)
 	return resp, nil
+}
+
+// copied is the entries with nothing in common with those given.
+func copied(entries []wire.Entry) []wire.Entry {
+	out := slices.Clone(entries)
+	for i := range out {
+		e := &out[i]
+		e.Value, e.Options, e.Except = bytes.Clone(e.Value), bytes.Clone(e.Options), slices.Clone(e.Except)
+		for j := range e.Except {
+			x := &e.Except[j]
+			x.Files, x.Outside = slices.Clone(x.Files), slices.Clone(x.Outside)
+			x.Value, x.Options = bytes.Clone(x.Value), bytes.Clone(x.Options)
+			if x.On != nil {
+				on := *x.On
+				x.On = &on
+			}
+		}
+	}
+	return out
 }
 
 // printed is the entries of the last print in have.
