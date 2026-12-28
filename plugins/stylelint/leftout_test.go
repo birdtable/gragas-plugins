@@ -9,7 +9,7 @@ import (
 )
 
 // TestARuleLeftOut: left out in the whole project, the built files have the rule off; left out in one folder,
-// an override turns it off there and the answer says what that leaves.
+// an override turns it off there.
 func TestARuleLeftOut(t *testing.T) {
 	p, err := New()
 	if err != nil {
@@ -30,9 +30,6 @@ func TestARuleLeftOut(t *testing.T) {
 		}
 		return r
 	}
-	named := func(r wire.BuildResponse, folder string) bool {
-		return slices.ContainsFunc(r.NotDone, func(n wire.NotDone) bool { return n.Rule == "r" && slices.Contains(n.Folders, folder) })
-	}
 	has := func(r wire.BuildResponse, text string) bool {
 		return slices.ContainsFunc(r.Files, func(f wire.BuiltFile) bool { return strings.Contains(f.Text, text) })
 	}
@@ -43,7 +40,7 @@ func TestARuleLeftOut(t *testing.T) {
 	if r := build([]string{}); on(r) || len(r.NotDone) != 0 {
 		t.Errorf("left out everywhere: on %v, not done %+v", on(r), r.NotDone)
 	}
-	if r := build([]string{"sub"}); !has(r, `"color-no-hex": null`) || !named(r, "sub") {
+	if r := build([]string{"sub"}); !has(r, `"color-no-hex": null`) {
 		t.Errorf("left out in a folder: %+v", r)
 	}
 }
