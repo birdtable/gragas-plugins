@@ -185,8 +185,15 @@ func (Stylelint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) 
 		return out, nil
 	}
 	at, text := ownData(req.Config, name)
-	if err := overridden(name, text, at); err != nil {
+	// A built file's overrides are read from the file; of any other config they must set no rule.
+	every, overrides, err := builtLayers(name, text)
+	if err != nil {
 		return wire.EntriesResponse{}, err
+	}
+	if !isBuilt(name, text) {
+		if err := overridden(name, text, at); err != nil {
+			return wire.EntriesResponse{}, err
+		}
 	}
 	// `entries` has no wrapper, so of a JavaScript config there is nothing to walk.
 	if !javascript(name) {
@@ -208,25 +215,20 @@ func (Stylelint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) 
 	if err := hiding(run.Stdout.Raw(), at); err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	for _, key := range slices.Sorted(maps.Keys(doc.Rules)) {
-		e, err := entry(key, doc.Rules[key], doc.DefaultSeverity)
-		if err != nil {
-			return wire.EntriesResponse{}, err
-		}
-		parts, err := split(e)
-		if err != nil {
-			return wire.EntriesResponse{}, err
-		}
-		out.Entries = append(out.Entries, parts...)
+	// Where the file has overrides, the print holds those the probe is among, so what holds in every file is the file's own.
+	if len(overrides) > 0 {
+		doc.Rules, doc.Directives = every.Rules, every.Directives
 	}
-	if len(doc.Directives) > 0 {
-		e, err := directiveEntry(doc.Directives, doc.DefaultSeverity)
-		if err != nil {
-			return wire.EntriesResponse{}, err
-		}
-		out.Entries = append(out.Entries, e)
+	entries, err := readEntries(doc.Rules, doc.Directives, doc.DefaultSeverity)
+	if err != nil {
+		return wire.EntriesResponse{}, err
 	}
-	return out, nil
+	folder := path.Dir(name)
+	if folder == "." {
+		folder = ""
+	}
+	out.Entries, err = excepted(folder, entries, overrides)
+	return out, err
 }
 
 // entry is one rule of the printed config. An empty list is what Stylelint writes for a rule it does not have.

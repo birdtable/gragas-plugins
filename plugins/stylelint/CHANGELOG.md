@@ -6,6 +6,10 @@ Since 4.0.0. `entries`, and the config read `plan` makes for it, take the built 
 path `build` writes it, such as `apps/web/stylelint.config.mjs`. 4.0.0 refused it, so the built files of a book with
 packages could not be read back. A run still takes a config of the project root alone.
 
+`entries` reads a built file that has `overrides`, at the root and below it: a rule of some files, a folder's and an
+exempt file's come back as exceptions of their entries. 4.0.0 refused such a file. The plugin now needs the engine
+feature `entry-except`, and every entry says its exceptions, none as an empty list.
+
 ## 4.0.0
 
 Since 3.0.1. Plugin contract 4: `build` takes the place of `preset`. It writes `stylelint.config.mjs` for each package

@@ -3,13 +3,15 @@
     "entries": [
       {
         "key": "block-no-empty",
-        "on": false
+        "on": false,
+        "except": []
       },
       {
         "key": "color-no-hex",
         "on": true,
         "severity": "error",
-        "value": true
+        "value": true,
+        "except": []
       },
       {
         "key": "declaration-property-value-allowed-list:stacking",
@@ -19,7 +21,8 @@
           "z-index": [
             "1"
           ]
-        }
+        },
+        "except": []
       },
       {
         "key": "declaration-property-value-disallowed-list:named-color",
@@ -29,7 +32,8 @@
           "/color$/": [
             "red"
           ]
-        }
+        },
+        "except": []
       },
       {
         "key": "declaration-property-value-disallowed-list:negative",
@@ -39,7 +43,8 @@
           "margin": [
             "/^-/"
           ]
-        }
+        },
+        "except": []
       },
       {
         "key": "length-zero-no-unit",
@@ -50,12 +55,14 @@
           "ignore": [
             "custom-properties"
           ]
-        }
+        },
+        "except": []
       },
       {
         "key": "reportDescriptionlessDisables",
         "on": true,
-        "severity": "error"
+        "severity": "error",
+        "except": []
       }
     ]
   }

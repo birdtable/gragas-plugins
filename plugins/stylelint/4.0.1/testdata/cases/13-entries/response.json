@@ -3,13 +3,15 @@
     "entries": [
       {
         "key": "block-no-empty",
-        "on": false
+        "on": false,
+        "except": []
       },
       {
         "key": "color-no-hex",
         "on": true,
         "severity": "error",
-        "value": true
+        "value": true,
+        "except": []
       },
       {
         "key": "declaration-property-value-disallowed-list",
@@ -22,7 +24,8 @@
         },
         "options": {
           "message": "m"
-        }
+        },
+        "except": []
       }
     ]
   }
