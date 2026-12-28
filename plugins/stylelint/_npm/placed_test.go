@@ -5,14 +5,18 @@
 package npmcheck
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
 // run runs a program in dir with a home of its own, and gives the exit code, stdout and both streams. A program that
@@ -106,11 +110,9 @@ func project(t *testing.T, caseName string, line bool) string {
 	return dir
 }
 
-// TestAProjectReadsThePlacedFile: a made-up project whose own config extends the placed file is red on a bad example
-// under the locked Stylelint. Risk: a built file the project's config does not read, or whose overrides Stylelint
-// takes in another order or against another folder than build means. Planted failure: the same project without the
-// line passes the bad examples, so it is the line that brings the rules.
-func TestAProjectReadsThePlacedFile(t *testing.T) {
+// stylelint installs the locked Stylelint in a temp folder and gives its program and the home of the runs.
+func stylelint(t *testing.T) (string, string) {
+	t.Helper()
 	tool, home := t.TempDir(), t.TempDir()
 	for _, name := range []string{"package.json", "package-lock.json"} {
 		b, err := os.ReadFile(filepath.Join("..", "..", "..", "tools", "stylelint", name))
@@ -122,7 +124,15 @@ func TestAProjectReadsThePlacedFile(t *testing.T) {
 	if code, _, out := run(t, tool, home, "npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"); code != 0 {
 		t.Fatalf("npm ci exited %d:\n%s", code, out)
 	}
-	bin := filepath.Join(tool, "node_modules", "stylelint", "bin", "stylelint.mjs")
+	return filepath.Join(tool, "node_modules", "stylelint", "bin", "stylelint.mjs"), home
+}
+
+// TestAProjectReadsThePlacedFile: a made-up project whose own config extends the placed file is red on a bad example
+// under the locked Stylelint. Risk: a built file the project's config does not read, or whose overrides Stylelint
+// takes in another order or against another folder than build means. Planted failure: the same project without the
+// line passes the bad examples, so it is the line that brings the rules.
+func TestAProjectReadsThePlacedFile(t *testing.T) {
+	bin, home := stylelint(t)
 	const (
 		hex  = "a { color: #fff; }\n"
 		deep = "a { b { c { d { color: red; } } } }\n"
@@ -135,7 +145,7 @@ func TestAProjectReadsThePlacedFile(t *testing.T) {
 		rule string
 	}{
 		{"a bad example", "31-build", "a.css", hex, true, "color-no-hex"},
-		{"a good example", "31-build", "a.css", "a { color: red; }\n", true, ""},
+		{"a good example", "31-build", "a.css", "a { color: blue; }\n", true, ""},
 		{"a bad example without the line", "31-build", "a.css", hex, false, ""},
 		{"the root", "9-build", "a.css", hex, true, "color-no-hex"},
 		{"a folder at report", "9-build", "legacy/a.css", hex, true, ""},
@@ -182,4 +192,154 @@ func TestAProjectReadsThePlacedFile(t *testing.T) {
 			t.Errorf("%s of the print is %v, and case 11-entries holds %v", key, got[key], want[key])
 		}
 	}
+}
+
+// recorded is the tool version of the recorded entries run (testdata/recordings).
+const recorded = "18.2.0"
+
+// same reports whether two JSON values are one value; none is only none.
+func same(t *testing.T, a, b []byte) bool {
+	t.Helper()
+	var x, y any
+	for _, one := range []struct {
+		text []byte
+		into *any
+	}{{a, &x}, {b, &y}} {
+		if len(one.text) == 0 {
+			continue
+		}
+		if err := json.Unmarshal(one.text, one.into); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return reflect.DeepEqual(x, y)
+}
+
+// readBack is the entries the plugin's program reads of a built file, over the real Stylelint's print of it for a
+// stylesheet in the package's folder.
+func readBack(t *testing.T, program, bin, home, folder, text string) []wire.Entry {
+	t.Helper()
+	dir := t.TempDir()
+	built := filepath.Join(dir, ".gragas", "presets", "stylelint", folder, "stylelint.config.mjs")
+	write(t, built, text)
+	probe := filepath.Join(dir, folder, "probe.css")
+	write(t, probe, "")
+	code, stdout, out := run(t, dir, home, "node", bin, "--print-config", probe, "--config", built)
+	if code != 0 {
+		t.Fatalf("--print-config exited %d:\n%s", code, out)
+	}
+	exit, cut := 0, false
+	body, err := json.Marshal(wire.EntriesRequest{Target: "source", Gathered: wire.Gathered{
+		ToolVersion: recorded, Scratch: dir,
+		Config: []wire.Config{{Path: "stylelint.config.mjs", Data: &wire.Bytes{Data: []byte(text)}}},
+		Have:   []wire.Result{{Kind: wire.KindRun, Exit: &exit, Cut: &cut, Stdout: &wire.Bytes{Data: []byte(stdout)}, Stderr: &wire.Bytes{Data: []byte{}}, Files: []wire.File{}}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := json.Marshal(wire.Request{Contract: 4, Features: []string{}, Op: "entries", Body: body})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(program)
+	cmd.Stdin = bytes.NewReader(request)
+	answer, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("entries: %v", err)
+	}
+	var resp struct {
+		OK    *wire.EntriesResponse
+		Error json.RawMessage
+	}
+	if err := json.Unmarshal(answer, &resp); err != nil || resp.OK == nil {
+		t.Fatalf("entries answered %s (%v)", answer, err)
+	}
+	return resp.OK.Entries
+}
+
+// TestPlainBuildsReadBack: of every build case with no own config and no decision, each package's built file, loaded
+// by the locked Stylelint and read by entries, gives every asked entry that is not on trial, with its value, options
+// and severity, and no key besides those on trial and the manifest's build.readback.defaults. What build lists as
+// not done excuses nothing. A case that build refuses has no file to read.
+func TestPlainBuildsReadBack(t *testing.T) {
+	bin, home := stylelint(t)
+	program := filepath.Join(t.TempDir(), "plugin.exe")
+	compile := exec.Command("go", "build", "-o", program, ".")
+	compile.Dir = ".."
+	if out, err := compile.CombinedOutput(); err != nil {
+		t.Fatalf("go build of the plugin: %v\n%s", err, out)
+	}
+	var manifest struct {
+		Build struct{ Readback struct{ Defaults []string } }
+	}
+	read(t, filepath.Join("..", "4.0.0", "plugin.json"), &manifest)
+
+	cases, err := filepath.Glob(filepath.Join("..", "4.0.0", "testdata", "cases", "*-build"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	packages := 0
+	for _, dir := range cases {
+		var request struct{ Body wire.BuildRequest }
+		var response struct {
+			OK    *wire.BuildResponse
+			Error json.RawMessage
+		}
+		read(t, filepath.Join(dir, "request.json"), &request)
+		read(t, filepath.Join(dir, "response.json"), &response)
+		req, name := request.Body, filepath.Base(dir)
+		if req.ToolVersion != recorded {
+			t.Errorf("%s builds for %s, and the recorded entries run is of %s", name, req.ToolVersion, recorded)
+		}
+		if len(req.Own)+len(req.LeftOut)+len(req.Level)+len(req.Changed)+len(req.Shown) > 0 {
+			continue
+		}
+		if response.OK == nil {
+			t.Logf("%s is refused, so it has no file to read", name)
+			continue
+		}
+		for _, pkg := range req.Packages {
+			i := slices.IndexFunc(response.OK.Files, func(f wire.BuiltFile) bool { return f.Role == wire.RoleBuilt && f.Folder == pkg.Folder })
+			if i < 0 {
+				t.Errorf("%s: no built file for the package %q", name, pkg.Folder)
+				continue
+			}
+			packages++
+			got := map[string]wire.Entry{}
+			for _, e := range readBack(t, program, bin, home, pkg.Folder, response.OK.Files[i].Text) {
+				if _, twice := got[e.Key]; twice {
+					t.Errorf("%s: %s is read twice", name, e.Key)
+				}
+				got[e.Key] = e
+			}
+			asked := map[string]bool{}
+			for _, want := range pkg.Entries {
+				asked[want.Key] = true
+				if want.Trial {
+					continue
+				}
+				e, ok := got[want.Key]
+				// an entry on with no value is written true
+				valued := same(t, e.Value, want.Value) || len(want.Value) == 0 && string(e.Value) == "true"
+				switch {
+				case !ok:
+					t.Errorf("%s: %s is not read back", name, want.Key)
+				case e.On == want.Off:
+					t.Errorf("%s: %s is read on=%v, and was asked off=%v", name, want.Key, e.On, want.Off)
+				case !want.Off && (!valued || !same(t, e.Options, want.Options) || e.Severity != want.Severity):
+					t.Errorf("%s: %s is read as value %s, options %s, severity %q, and was asked as value %s, options %s, severity %q",
+						name, want.Key, e.Value, e.Options, e.Severity, want.Value, want.Options, want.Severity)
+				}
+			}
+			for key := range got {
+				if !asked[key] && !slices.Contains(manifest.Build.Readback.Defaults, key) {
+					t.Errorf("%s: %s is read, and no entry asks it", name, key)
+				}
+			}
+		}
+	}
+	if packages == 0 {
+		t.Fatal("no plain build case was read back")
+	}
+	t.Logf("%d package(s) read back", packages)
 }
