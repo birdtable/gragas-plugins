@@ -1,6 +1,9 @@
 package main
 
 import (
+	"path"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -28,7 +31,7 @@ func TestAnswers(t *testing.T) {
 		"6-plan":      {`"steps":[]`},
 		"26-findings": {`"ran":false`, `printed whole, at rules.color-no-hex.1.message`},
 		"3-plan":      {`no config to run with`},
-		"11-entries":  {`"key":"declaration-property-value-allowed-list:stacking","on":true,"severity":"warning","value":{"z-index":["1"]}}`, `"key":"declaration-property-value-disallowed-list:named-color","on":true,"severity":"error","value":{"/color$/":["red"]}}`, `"key":"declaration-property-value-disallowed-list:negative"`, `"key":"reportDescriptionlessDisables","on":true,"severity":"error"}`},
+		"11-entries":  {`"key":"declaration-property-value-allowed-list:stacking","on":true,"severity":"warning","value":{"z-index":["1"]},"except":[]}`, `"key":"declaration-property-value-disallowed-list:named-color","on":true,"severity":"error","value":{"/color$/":["red"]},"except":[]}`, `"key":"declaration-property-value-disallowed-list:negative"`, `"key":"reportDescriptionlessDisables","on":true,"severity":"error","except":[]}`},
 		"24-findings": {`"key":"declaration-property-value-disallowed-list:negative"`, `"key":"declaration-property-value-disallowed-list:named-color"`, `"key":"reportDescriptionlessDisables"`},
 		"13-entries":  {`"key":"block-no-empty","on":false`, `"key":"color-no-hex","on":true,"severity":"error","value":true`, `"severity":"warning","value":{"outline":["none"]},"options":{"message":"m"}`},
 		"12-entries":  {`did not print the config: exit 78: bad config`},
@@ -331,5 +334,126 @@ func TestWritesAndOddRules(t *testing.T) {
 	odd := "overrides:\n  - files: a\n    rules:\n      color-no-hex: null\n      1: null\n"
 	if err := overridden(".stylelintrc.yaml", odd, "/c"); err == nil {
 		t.Error("rules with a key that is no string pass")
+	}
+}
+
+// TestBuiltBelowIsReadBack: a config read plans and reads every file build writes at the path build gives it, a
+// package's below the root too, which is how the built files are read back. Any other config below the root stays
+// refused, and a run takes none.
+func TestBuiltBelowIsReadBack(t *testing.T) {
+	entry := wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: "color-no-hex", Target: "source", Rules: []string{"r.1"}}}
+	req := wire.BuildRequest{}
+	for _, folder := range []string{"", "apps/web", "apps/api"} {
+		req.Packages = append(req.Packages, wire.BuildPackage{Folder: folder, Entries: []wire.BuildEntry{entry}})
+	}
+	built, err := Stylelint{}.Build(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan := func(config []wire.Config, use wire.For) (wire.PlanResponse, error) {
+		return Stylelint{}.Plan(wire.PlanRequest{Gathered: gathered(config), For: use, Target: "source", Fixtures: []string{sheet}})
+	}
+	entries := func(config []wire.Config) (wire.EntriesResponse, error) {
+		return Stylelint{}.Entries(wire.EntriesRequest{Gathered: gathered(config, ran(0, `{"rules":{"color-no-hex":[true]}}`, "", "")), Target: "source"})
+	}
+	read := []string{}
+	for _, f := range built.Files {
+		if f.Role != wire.RoleBuilt {
+			continue
+		}
+		read = append(read, f.Path)
+		got, err := plan(conf(f.Path, f.Text), wire.ForConfig)
+		probe := path.Join(path.Dir(f.Path), probeName)
+		argv := []string{"--print-config", "{scratch}/" + probe, "--config", "{scratch}/" + f.Path}
+		if err != nil || len(got.Steps) != 1 || !slices.Equal(got.Steps[0].Run.Argv, argv) || got.Steps[0].Run.Place[0].Path != probe {
+			t.Errorf("%s: the config read is %+v, %v", f.Path, got.Steps, err)
+		}
+		if got, err := entries(conf(f.Path, f.Text)); err != nil || len(got.Entries) != 1 {
+			t.Errorf("%s: entries %+v, %v", f.Path, got.Entries, err)
+		}
+	}
+	slices.Sort(read)
+	if want := []string{"apps/api/stylelint.config.mjs", "apps/web/stylelint.config.mjs", "stylelint.config.mjs"}; !slices.Equal(read, want) {
+		t.Errorf("build writes %q, want %q", read, want)
+	}
+	other := conf("apps/web/.stylelintrc.json", rc)
+	if _, err := entries(other); err == nil {
+		t.Error("entries takes a project's own config below the root")
+	}
+	if _, err := plan(other, wire.ForConfig); err == nil {
+		t.Error("a config read takes a project's own config below the root")
+	}
+	if _, err := plan(conf("apps/web/stylelint.config.mjs", "export default {}"), wire.ForRun); err == nil {
+		t.Error("a run takes a config below the root")
+	}
+}
+
+// TestBuiltOverridesAreRead: entries reads a built file with overrides, at the root and in a package folder. What holds
+// in every file is the entry, and each override is an exception of the entries it sets, in the file's order.
+func TestBuiltOverridesAreRead(t *testing.T) {
+	entry := func(key, value string, files, exempt []string) wire.BuildEntry {
+		e := wire.PresetEntry{Key: key, Target: "source", Severity: wire.SeverityError, Value: wire.Value(value), Rules: []string{"r.1"}}
+		return wire.BuildEntry{PresetEntry: e, Files: files, Exempt: exempt}
+	}
+	pkg := func(folder string) []wire.BuildEntry {
+		return []wire.BuildEntry{
+			entry("block-no-empty", "true", []string{}, []string{}),
+			entry("color-no-hex", "true", []string{"**/*.scss"}, []string{folder + "legacy/**"}),
+			entry(disallowed+":a", `{"margin":["x"]}`, []string{}, []string{}),
+			entry(disallowed+":b", `{"top":["0"]}`, []string{"**/*.scss"}, []string{}),
+		}
+	}
+	built, err := Stylelint{}.Build(wire.BuildRequest{Mark: "Generated by gragas from the rulebook.", Packages: []wire.BuildPackage{{Folder: "", Entries: pkg("")}, {Folder: "apps/web", Entries: pkg("apps/web/")}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	on, off := true, false
+	read := 0
+	for _, f := range built.Files {
+		if f.Role != wire.RoleBuilt {
+			continue
+		}
+		read++
+		// the print of the .css probe holds what is outside overrides
+		got, err := Stylelint{}.Entries(wire.EntriesRequest{Gathered: gathered(conf(f.Path, f.Text), ran(0, `{"rules":{}}`, "", "")), Target: "source"})
+		if err != nil {
+			t.Errorf("%s: %v", f.Path, err)
+			continue
+		}
+		byKey := map[string]wire.Entry{}
+		keys := []string{}
+		for _, e := range got.Entries {
+			byKey[e.Key] = e
+			keys = append(keys, e.Key)
+			if e.Except == nil {
+				t.Errorf("%s: %s says no exceptions, not even none", f.Path, e.Key)
+			}
+		}
+		if want := []string{"block-no-empty", "color-no-hex", disallowed + ":a", disallowed + ":b"}; !slices.Equal(keys, want) {
+			t.Errorf("%s: read %q, want %q", f.Path, keys, want)
+		}
+		if e := byKey["block-no-empty"]; !e.On || len(e.Except) != 0 {
+			t.Errorf("%s: a rule of every file is %+v", f.Path, e)
+		}
+		want := []wire.Except{
+			{Files: []string{"**/*.scss"}, On: &on, Severity: wire.SeverityError, Value: wire.Value("true")},
+			{Files: []string{"legacy/**"}, On: &off},
+		}
+		if e := byKey["color-no-hex"]; e.On || !reflect.DeepEqual(e.Except, want) {
+			t.Errorf("%s: a rule of some files is %+v", f.Path, e)
+		}
+		if e := byKey[disallowed+":a"]; !e.On || len(e.Except) != 1 || !*e.Except[0].On {
+			t.Errorf("%s: a part of every file, held by the override of some, is %+v", f.Path, e)
+		}
+		if e := byKey[disallowed+":b"]; e.On || len(e.Except) != 1 || !*e.Except[0].On || string(e.Except[0].Value) != `{"top":["0"]}` {
+			t.Errorf("%s: a part of some files is %+v", f.Path, e)
+		}
+	}
+	if read != 2 {
+		t.Errorf("%d built files, want the root's and apps/web's", read)
+	}
+	own := `export default {rules: {}, overrides: [{files: ["a"], rules: {}}]}`
+	if _, err := (Stylelint{}).Entries(wire.EntriesRequest{Gathered: gathered(conf("stylelint.config.mjs", own), ran(0, `{"rules":{}}`, "", "")), Target: "source"}); err == nil {
+		t.Error("a project's own overrides of rules are read")
 	}
 }

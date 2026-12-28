@@ -85,7 +85,7 @@ func show(e *wire.Entry, shown map[string]json.RawMessage) error {
 }
 
 // ownOptions refuses options that hold what show added: the project's own setting and no rule's option, which the
-// preset does not write and so does not take.
+// build does not write and so does not take.
 func ownOptions(e wire.PresetEntry, at string) error {
 	var options map[string]json.RawMessage
 	if json.Unmarshal(e.Options, &options) != nil {
@@ -93,7 +93,7 @@ func ownOptions(e wire.PresetEntry, at string) error {
 	}
 	for _, k := range []string{shownElements, shownAria} {
 		if _, ok := options[k]; ok {
-			return plugin.Refusedf(at+"/options", "the preset does not write %s of %s: it is the project's own config, so it is no option of the entry", k, e.Key)
+			return plugin.Refusedf(at+"/options", "build does not write %s of %s: it is the project's own config, so it is no option of the entry", k, e.Key)
 		}
 	}
 	return nil
