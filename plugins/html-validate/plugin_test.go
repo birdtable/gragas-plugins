@@ -34,30 +34,13 @@ func TestAnswers(t *testing.T) {
 		"9-plan":      {`{\"extends\":[\"./gragas-print.mjs\"],\"root\":true}`, `"path":"gragas-print.mjs"`, `"final":false`},
 		"24-findings": {`"ran":true`, `"key":"html-validate-disable"`, `"line":1,"column":1,"severity":"warning"`},
 		"25-findings": {`"ran":false`, `did not read a.html: an .htmlvalidateignore`},
-		"13-entries":  {`"key":"no-inline-style","on":true,"severity":"error"`},
-		"39-build":    {`{"rule":"r.two","what":"leaving out","folders":["apps/web"]`, `{"rule":"r.three","what":"leaving out","folders":["apps/web"]`, `{"rule":"r.seven","what":"leaving out","folders":["apps/web"]`, `{"rule":"r.six","what":"leaving out","folders":["apps/web/deep"]`},
-		"31-build":    {`\"void-style\": \"off\"`, `\"warn\"`, `export default`, `"at":"/extends","form":"list"`},
+		"31-preset":   {`\"void-style\": \"off\"`, `\"warn\"`, `export default`},
 	} {
 		got := answered(t, name)
 		for _, w := range want {
 			if !strings.Contains(got, w) {
 				t.Errorf("%s: %s is not in %s", name, w, got)
 			}
-		}
-	}
-}
-
-// TestKeyStaysOn: a key that another rule still needs is never switched off in a package below.
-func TestKeyStaysOn(t *testing.T) {
-	for _, name := range []string{"38-build", "39-build"} {
-		got := answered(t, name)
-		for _, key := range []string{"no-dup-id", "void-style", "no-trailing-whitespace"} {
-			if strings.Contains(got, `\"`+key+`\": \"off\"`) {
-				t.Errorf("%s: %s is switched off: %s", name, key, got)
-			}
-		}
-		if name == "39-build" && strings.Contains(got, `\"no-inline-style\": \"off\"`) {
-			t.Errorf("%s: no-inline-style is switched off: %s", name, got)
 		}
 	}
 }
@@ -96,7 +79,7 @@ func TestNotRun(t *testing.T) {
 	}
 }
 
-// TestRefusals holds the entries and the build requests that are refused.
+// TestRefusals holds the entries and the preset requests that are refused.
 func TestRefusals(t *testing.T) {
 	for name, printed := range map[string]string{"no rules": `{}`, "an unknown severity": `{"rules":{"x":"loud"}}`, "three members": `{"rules":{"x":[2,{},{}]}}`} {
 		if _, err := (HTMLValidate{}).Entries(wire.EntriesRequest{Gathered: gathered(conf(".htmlvalidate.json", rc), ran(0, printed, "")), Target: "source"}); err == nil {
@@ -107,14 +90,14 @@ func TestRefusals(t *testing.T) {
 		"a value": {Key: "a", Target: "source", Value: wire.Value("true")},
 		"info":    {Key: "a", Target: "source", Severity: wire.SeverityInfo},
 	} {
-		if _, err := (HTMLValidate{}).Build(asking(e)); err == nil {
+		if _, err := (HTMLValidate{}).Preset(wire.PresetRequest{Entries: []wire.PresetEntry{e}}); err == nil {
 			t.Errorf("%s is written", name)
 		}
 	}
 }
 
 // TestHidden: what changes a report and is no rule's own setting is shown in the options of the rules that are on, or
-// refused by name, and build does not write what is shown.
+// refused by name, and the preset does not write what is shown.
 func TestHidden(t *testing.T) {
 	read := func(printed string) (wire.EntriesResponse, error) {
 		return HTMLValidate{}.Entries(wire.EntriesRequest{Gathered: gathered(conf(".htmlvalidate.json", rc), ran(0, printed, "")), Target: "source"})
@@ -150,9 +133,9 @@ func TestHidden(t *testing.T) {
 		}
 	}
 	for _, key := range []string{"configElements", "configAria"} {
-		_, err := HTMLValidate{}.Build(asking(wire.PresetEntry{Key: "a", Target: "source", Options: wire.Value(`{"` + key + `":[],"relaxed":true}`)}))
-		if err == nil || !strings.Contains(err.Error(), key) || !strings.Contains(err.Error(), "/packages/0/entries/0/options") {
-			t.Errorf("%s: build took it, or did not name it: %v", key, err)
+		_, err := HTMLValidate{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{{Key: "a", Target: "source", Options: wire.Value(`{"` + key + `":[],"relaxed":true}`)}}})
+		if err == nil || !strings.Contains(err.Error(), key) || !strings.Contains(err.Error(), "/entries/0/options") {
+			t.Errorf("%s: the preset took it, or did not name it: %v", key, err)
 		}
 	}
 }
@@ -197,28 +180,5 @@ func TestRunJudgesConfig(t *testing.T) {
 	got, err := plan(1, ran(0, `{"plugins":[],"transform":{},"elements":["html5",{"my-el":{}}],"aria":"1.3","rules":{}}`, ""))
 	if err != nil || !got.Final || len(got.Steps) != 2 || !strings.Contains(strings.Join(got.Steps[1].Run.Argv, " "), "--formatter json") {
 		t.Errorf("round 1 of a config that hides nothing: final %v, %v", got.Final, err)
-	}
-}
-
-// asking is a build request of one entry of the root package.
-func asking(e wire.PresetEntry) wire.BuildRequest {
-	return wire.BuildRequest{ToolVersion: "11.29.0", Packages: []wire.BuildPackage{{Entries: []wire.BuildEntry{{PresetEntry: e}}}}}
-}
-
-// TestPlanOfBuilt: a config that names a built file has it read for the print, and a findings run refuses it.
-func TestPlanOfBuilt(t *testing.T) {
-	for name, text := range map[string]string{
-		".htmlvalidate.json": `{"extends":["./.gragas/presets/html-validate/.htmlvalidate.mjs"]}`,
-		".htmlvalidate.mjs":  `export default { extends: ["./.gragas/presets/html-validate/.htmlvalidate.mjs"] };`,
-	} {
-		req := wire.PlanRequest{Gathered: gathered(conf(name, text)), For: wire.ForConfig, Target: "source"}
-		got, err := HTMLValidate{}.Plan(req)
-		if err != nil || len(got.Steps) != 2 || got.Steps[0].Read == nil || got.Steps[0].Read.Glob != builtPath {
-			t.Errorf("%s: %+v, %v", name, got.Steps, err)
-		}
-		req.For, req.Fixtures = wire.ForRun, []string{page}
-		if _, err := (HTMLValidate{}).Plan(req); err == nil || !strings.Contains(err.Error(), presetsDir) {
-			t.Errorf("%s: a findings run takes it: %v", name, err)
-		}
 	}
 }

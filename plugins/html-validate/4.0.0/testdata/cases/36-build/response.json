@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "the mark is one line",
-    "path": "/mark"
-  }
-}
