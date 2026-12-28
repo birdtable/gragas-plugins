@@ -1,10 +1,10 @@
-# A trial on the branch trial/bind-2, which is never merged: gragas 0.7.0's rule new and bind over a throwaway checkout of the
+# A trial on the branch trial/bind-3, which is never merged: gragas 0.7.0's rule new and bind over a throwaway checkout of the
 # public rulebook, with ESLint, golangci-lint and ast-grep. It approves plugins, so the script refuses any machine but a
 # GitHub-hosted runner. No secret, read access only.
 name: bind
 on:
   push:
-    branches: [trial/bind-2]
+    branches: [trial/bind-3]
 permissions:
   contents: read
 jobs:

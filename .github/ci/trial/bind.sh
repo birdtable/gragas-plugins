@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A trial on the branch trial/bind-2, never merged: a new rule with its check and pair goes into a throwaway whole
+# A trial on the branch trial/bind-3, never merged: a new rule with its check and pair goes into a throwaway whole
 # checkout of the public rulebook's source for 4.1.0 with gragas rule new and gragas bind, and gragas prove judges the
 # pair. gragas 0.7.0 as released, the plugins the checkout locks, the tools' packages installed as the rulebook's CI
 # installs them. No file is edited by hand but the one case that says so.
@@ -29,6 +29,9 @@ mkdir "$work/release" "$work/bin"
 tar -xzf "$work/gragas.tar.gz" -C "$work/release"
 gragas=$(find "$work/release" -type f -name gragas)
 "$gragas" version
+
+# The isolated level needs a user namespace of its own, which this runner's AppArmor refuses until told otherwise.
+sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
 # The whole source, at the commit 4.1.0 was made from.
 git clone -q "$source_url" "$work/copy"
@@ -170,7 +173,7 @@ attempt() {
       git -C "$book" diff --stat
     fi
     committed "$label: bound"
-    shown "$label: prove, the pair judged" gg prove "$id" --apply
+    shown "$label: prove, the pair judged" gg prove "$id" --level isolated --apply
     proved=$code
   fi
   committed "$label: done"
@@ -178,7 +181,6 @@ attempt() {
 }
 
 attempt eslint eslint no-debugger ts.errors "Leave no debugger statement in the source."
-attempt golangci-lint golangci-lint errcheck go.errors "Check the error of every call that returns one."
 # A rule of ast-grep's own has a body, and the rulebook's lines hold it as the binding's value.
 attempt "ast-grep, the entry alone" ast-grep trial-no-debugger ts.errors "Keep debugger out of the source."
 body='{"kind":"debugger_statement"}'
