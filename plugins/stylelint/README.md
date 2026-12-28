@@ -31,9 +31,13 @@ under another name, add the `extends` there instead, or carry its settings over:
   that extends it, and `build` writes them so.
 - A rule left out of some folders, or at report there, is switched off for them by an override. A rule at report is
   also listed in `stylelint.shown.json`, which Stylelint never loads.
+- An override takes the place of the whole of a shared setting (below), so the override of some files holds the parts of
+  every file too.
 - What cannot be said is named under `not_done`: another value within a folder for a rule that holds in some files
   only, a warning level for one part of a shared setting, and a folder that leaves nothing of its own to write, which
-  Stylelint then reads with the config above it.
+  Stylelint then reads with the config above it. Of a shared setting also: two sets of files that may overlap, where the
+  later one's parts hold alone; a part for some files that states another value or severity than one for every file;
+  and a folder where a part cannot be left out, changed or kept within its files.
 
 A findings run whose config is the built file itself runs Stylelint with that file, so its overrides apply. The file is
 taken as built only in the shape `build` writes: the mark's line, then `export default` of JSON with `rules`,
@@ -43,6 +47,9 @@ taken as built only in the shape `build` writes: the mark's line, then `export d
 given the config and its fixtures alone, so it refuses a config that extends a file under `.gragas/presets/stylelint/`,
 by name: run it with the built file as the config, or check the project with Stylelint itself. The project's own
 Stylelint runs read the line as usual.
+
+The line in a package's folder names `.gragas/presets/stylelint/<folder>/`, which `plan` does not read, so `entries`
+cannot print that package's config and fails.
 
 ## One setting, several rules of a book
 

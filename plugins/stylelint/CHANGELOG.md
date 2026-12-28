@@ -5,8 +5,8 @@
 Since 3.0.1. Plugin contract 4: `build` takes the place of `preset`. It writes `stylelint.config.mjs` for each package
 under `.gragas/presets/stylelint/` and asks for one `extends` line in the package's own config. A rule that holds in
 some files, a folder that leaves a rule out and a rule at report are overrides of that file. What cannot be said is
-named under `not_done`. A part of a shared setting that is on trial beside an enforced one is left out, and is named
-there too.
+named under `not_done`. An override of some files holds the parts of every file of a shared setting too. A part of a
+shared setting that is on trial beside an enforced one is left out, and is named there too.
 
 `plan` reads the root's built file for a config that names it, so `entries` can print such a config. A findings run
 is not given the file, and refuses such a config by name. `compare` is not provided.

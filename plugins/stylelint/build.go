@@ -271,8 +271,9 @@ func (b built) config() (map[string]any, error) {
 		}
 		return out
 	}
+	b.overlapping(scoped)
 	for _, g := range scoped {
-		here, err := b.in(g, pkg.Folder)
+		here, err := b.in(b.joined(plain, g), pkg.Folder)
 		if err != nil {
 			return nil, err
 		}
@@ -318,6 +319,11 @@ func (b built) config() (map[string]any, error) {
 			if err != nil {
 				return nil, err
 			}
+			// sharedIn sees to these
+			mine := parted(g)
+			for _, rule := range mine {
+				delete(rulesOf(was), rule)
+			}
 			off := map[string]any{}
 			changed := !reflect.DeepEqual(was[directives], here[directives])
 			for rule, value := range rulesOf(was) {
@@ -338,6 +344,9 @@ func (b built) config() (map[string]any, error) {
 				continue
 			}
 			for _, e := range g.entries {
+				if rule, _ := sets(e.Key); slices.Contains(mine, rule) {
+					continue
+				}
 				b.missed.add(e.Rules, whatChange, []string{f}, e.Key+" holds in some files only, and Stylelint cannot name those files within a folder")
 			}
 		}
@@ -358,7 +367,11 @@ func (b built) config() (map[string]any, error) {
 		if err != nil {
 			return nil, err
 		}
-		if diff := differing(base, here); len(diff) > 0 {
+		diff := differing(base, here)
+		if err := b.sharedIn(diff, here, scoped, above, f); err != nil {
+			return nil, err
+		}
+		if len(diff) > 0 {
 			diff["files"] = []string{folderGlob(pkg.Folder, f)}
 			overrides = append(overrides, diff)
 		}

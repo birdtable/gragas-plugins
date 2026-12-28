@@ -13,6 +13,35 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
+// ask sends one operation to the plugin's program and reads what it answers ok.
+func ask(t *testing.T, program, op string, body, into any) {
+	t.Helper()
+	b, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := json.Marshal(wire.Request{Contract: 4, Features: []string{}, Op: op, Body: b})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(program)
+	cmd.Stdin = bytes.NewReader(request)
+	answer, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("%s: %v", op, err)
+	}
+	var resp struct {
+		OK    json.RawMessage
+		Error json.RawMessage
+	}
+	if err := json.Unmarshal(answer, &resp); err != nil || resp.OK == nil {
+		t.Fatalf("%s answered %s (%v)", op, answer, err)
+	}
+	if err := json.Unmarshal(resp.OK, into); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestAFindingsRunOfTheBuiltFile: the plugin's program plans a run whose config is the built file of one rule for every
 // file and one for a theme folder, the locked Stylelint does each step, and findings reads it. Risk: the rule of the
 // folder does not run, or runs outside it.
@@ -26,30 +55,7 @@ func TestAFindingsRunOfTheBuiltFile(t *testing.T) {
 	}
 	call := func(op string, body, into any) {
 		t.Helper()
-		b, err := json.Marshal(body)
-		if err != nil {
-			t.Fatal(err)
-		}
-		request, err := json.Marshal(wire.Request{Contract: 4, Features: []string{}, Op: op, Body: b})
-		if err != nil {
-			t.Fatal(err)
-		}
-		cmd := exec.Command(program)
-		cmd.Stdin = bytes.NewReader(request)
-		answer, err := cmd.Output()
-		if err != nil {
-			t.Fatalf("%s: %v", op, err)
-		}
-		var resp struct {
-			OK    json.RawMessage
-			Error json.RawMessage
-		}
-		if err := json.Unmarshal(answer, &resp); err != nil || resp.OK == nil {
-			t.Fatalf("%s answered %s (%v)", op, answer, err)
-		}
-		if err := json.Unmarshal(resp.OK, into); err != nil {
-			t.Fatal(err)
-		}
+		ask(t, program, op, body, into)
 	}
 
 	entry := func(key, rule string, files ...string) wire.BuildEntry {
