@@ -10,7 +10,8 @@ The plugin for [Stylelint](https://stylelint.io) 18, from 18.2.0.
   `fix` or `cache` (or another key that hides a finding), fails, or cannot hold the whole config. It then names the
   member: a function, a regular expression or a class instance in a JavaScript config; anything but `files` and `name`
   in an override of a JavaScript config; a `customSyntax` or `plugins` in an override of a JSON or YAML one.
-- `preset` writes `stylelint.config.mjs`, which a project's config takes with `extends`.
+- `build` writes `.gragas/presets/stylelint/stylelint.config.mjs`, one more below it for each package in a folder, and
+  asks for the line that has the project's own config read it (below).
 
 The configs read are `.stylelintrc`, `.stylelintrc.{json,yaml,yml,js,mjs,cjs}` and `stylelint.config.{js,mjs,cjs}`.
 A TypeScript config and the `stylelint` key of `package.json` are not read.
@@ -19,13 +20,31 @@ A config may be JavaScript, so the manifest says `config_loads_code`.
 A `stylelint-disable` comment (also `-line` and `-next-line`) switches a rule off where it stands. No entry shows it:
 `reportDescriptionlessDisables` reports one without a description, and with `ignoreDisables` a run reports as if no comment stood there.
 
+## What `build` writes
+
+Each built file holds the rules bound in its folder. The line is `extends`, a list, in the folder's Stylelint config
+where gragas hands `build` one, and otherwise in a new `.stylelintrc.json`. Where the project already keeps its config
+under another name, add the `extends` there instead, or carry its settings over: Stylelint reads one config in a folder.
+
+- A rule whose entry holds in some files is an override with those `files`; exempt files take a later override that
+  puts back what holds in every file. Stylelint resolves the globs of an extended file against the folder of the config
+  that extends it, and `build` writes them so.
+- A rule left out of some folders, or at report there, is switched off for them by an override. A rule at report is
+  also listed in `stylelint.shown.json`, which Stylelint never loads.
+- What cannot be said is named under `not_done`: another value within a folder for a rule that holds in some files
+  only, a warning level for one part of a shared setting, and a folder that leaves nothing of its own to write, which
+  Stylelint then reads with the config above it.
+
+`plan` reads the built file of the root for a config that names it, so `entries` lists what it brings. A run does not
+place it, so a run of such a config ends as not run.
+
 ## One setting, several rules of a book
 
 `declaration-property-value-disallowed-list` and `declaration-property-value-allowed-list` are each one object of
 properties and their values. An entry with a key `<rule>:<name>` owns a part of it: its `value` is that object with its
 own properties, and it names its rule ids.
 
-- The preset merges the parts into the one setting and writes the setting's `message`, which lists each name, its rule
+- `build` merges the parts into the one setting and writes the setting's `message`, which lists each name, its rule
   ids and its properties. A finding carries that message and goes to the names that list its property.
 - A read gives the named entries back from the message. A property that no name lists stays under the rule's own key.
 - One property stated with two values is refused, naming both entries, and so are parts with two severities, a part
@@ -64,9 +83,10 @@ own properties, and it names its rule ids.
   the command line alone.
 - `validate` passes: a config's `validate: false` has no effect on a run, since the command line's own value is
   written over it.
-- A fixture whose name holds a brace is refused, and so is the key `__proto__` anywhere in what `preset` writes.
+- A fixture whose name holds a brace is refused, and so is the key `__proto__` anywhere in what `build` writes.
 - A config that imports a file by a relative or absolute path is refused.
-- A rule of a Stylelint plugin (`scope/name`) makes `preset` refuse the whole preset.
+- A rule of a Stylelint plugin (`scope/name`) makes `build` refuse the whole build.
+- `compare` and `rank` are not provided.
 - A config over 1 MiB is refused.
 
 ## Setting Stylelint up for gragas
