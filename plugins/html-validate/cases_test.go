@@ -138,6 +138,21 @@ func cases() []kase {
 	half := asked(pkg("", on("r.one", "no-dup-id", wire.SeverityError, ""), on("r.two", "no-inline-style", wire.SeverityError, "")), pkg("apps/web"))
 	half.Packages[0].Entries[0].Rules = []string{"r.one", "r.other"}
 	half.LeftOut = []wire.RuleLeftOut{{Rule: "r.one", Folders: []string{"apps/web"}}, {Rule: "r.two", Folders: []string{"apps/web"}}}
+	// the root holds keys for two rules by two entries, and a package below leaves out the second, or the first; it
+	// asks another rule of two keys itself, and a folder below it leaves that one out
+	two := asked(
+		pkg("",
+			on("r.one", "no-dup-id", wire.SeverityError, "", "a/**"), on("r.two", "no-dup-id", wire.SeverityError, "", "b/**"),
+			on("r.three", "no-inline-style", wire.SeverityError, "", "a/**"), on("r.four", "no-inline-style", wire.SeverityError, "", "b/**"),
+			on("r.five", "void-style", wire.SeverityError, ""), on("r.seven", "no-trailing-whitespace", wire.SeverityError, ""),
+		),
+		pkg("apps/web", on("r.six", "void-style", wire.SeverityError, ""), on("r.eight", "no-trailing-whitespace", wire.SeverityError, "")),
+		pkg("apps/web/deep"),
+	)
+	two.LeftOut = []wire.RuleLeftOut{
+		{Rule: "r.two", Folders: []string{"apps/web"}}, {Rule: "r.three", Folders: []string{"apps/web"}},
+		{Rule: "r.seven", Folders: []string{"apps/web"}}, {Rule: "r.six", Folders: []string{"apps/web/deep"}},
+	}
 	return []kase{
 		{"31-build", "build", asked(pkg("", plain...))},
 		{"32-build", "build", proto},
@@ -151,6 +166,7 @@ func cases() []kase {
 			pkg("apps/api", on("r.inline", "no-inline-style", wire.SeverityError, "")),
 		)},
 		{"38-build", "build", half},
+		{"39-build", "build", two},
 		{"1-plan", "plan", pl(wire.ForConfig, gathered(cfg))},
 		{"2-plan", "plan", pl(wire.ForRun, gathered(cfg), page)},
 		{"3-plan", "plan", pl(wire.ForRun, gathered(nil), page)},
