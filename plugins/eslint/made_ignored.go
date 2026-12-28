@@ -142,7 +142,7 @@ func knownAfter(code, text string, at int) bool {
 // knownItems is knownAfter for the items of the list, or of the call's arguments, between open and end.
 func knownItems(code, text string, open, end, at int) bool {
 	rulebook := rulebookName(code, text)
-	for _, item := range items(code, open, end) {
+	for _, item := range commaSpans(code, open, end) {
 		from, to := item[0], item[1]
 		from += len(code[from:to]) - len(strings.TrimLeft(code[from:to], " \t\r\n"))
 		to = from + len(strings.TrimRight(code[from:to], " \t\r\n"))
@@ -159,7 +159,7 @@ func knownItems(code, text string, open, end, at int) bool {
 				continue
 			}
 			var spread, files bool
-			for _, key := range items(code, from, to-1) {
+			for _, key := range commaSpans(code, from, to-1) {
 				k := text[key[0]:key[1]]
 				spread = spread || spreadKey.MatchString(k) || extendsKey.MatchString(k)
 				files = files || ownFiles.MatchString(k)
@@ -178,8 +178,8 @@ func knownItems(code, text string, open, end, at int) bool {
 	return true
 }
 
-// items are the spans between the commas of the brackets that open at open and close at end.
-func items(code string, open, end int) [][2]int {
+// commaSpans are the spans between the commas of the brackets that open at open and close at end.
+func commaSpans(code string, open, end int) [][2]int {
 	var out [][2]int
 	depth, start := 0, open+1
 	for i := open + 1; i <= end; i++ {
