@@ -70,9 +70,12 @@ func foldersOf(files []string) [][]string {
 	return out
 }
 
-// notGo is the first of the files the tool cannot be given by name, or "".
+// isGoMod is whether the file is a module's go.mod, which a linter reads where the tool lints the folder.
+func isGoMod(f string) bool { return path.Base(f) == "go.mod" }
+
+// notGo is the first of the files that is neither a .go file nor a go.mod, or "".
 func notGo(files []string) string {
-	if i := slices.IndexFunc(files, func(f string) bool { return path.Ext(f) != ".go" }); i >= 0 {
+	if i := slices.IndexFunc(files, func(f string) bool { return path.Ext(f) != ".go" && !isGoMod(f) }); i >= 0 {
 		return files[i]
 	}
 	return ""
@@ -189,7 +192,9 @@ func countFromHere(steps []wire.Step, folder int, g wire.Gathered, modes ...stri
 }
 
 // planRun plans a run over named files: a step a folder, sixteen a round, each the declarative plan of that folder's
-// files. A file that is not .go plans nothing, and the findings say the tool did not run. A config with the built file's
+// files. A folder with a named go.mod is linted as a folder, since the tool takes no go.mod by name; from another
+// module's folder it then fails, where the .go files by name would pass with the go.mod unread. Any other file that is
+// not .go plans nothing, and the findings say the tool did not run. A config with the built file's
 // path mode is run as a copy of it that counts from the working folder.
 func (p *plug) planRun(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err := judgeRunConfigs(req.Gathered); err != nil {
@@ -219,6 +224,9 @@ func (p *plug) planRun(req wire.PlanRequest) (wire.PlanResponse, error) {
 	for i, files := range folders[from:to] {
 		one := req
 		one.Round, one.Fixtures = 0, files
+		if slices.ContainsFunc(files, isGoMod) {
+			one.Fixtures = []string{path.Dir(files[0])}
+		}
 		r, err := p.Plugin.Plan(one)
 		if err != nil {
 			return wire.PlanResponse{}, err
