@@ -6,7 +6,7 @@ Since 5.1.2. It is the only version the folder holds.
 
 **Changed**
 
-- `entries` reads each of ESLint's prints once, and the config's text fewer times: the same answer, in less time.
+- `entries` reads each of ESLint's prints once in a call.
 
 ## 5.1.2
 
