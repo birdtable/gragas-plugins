@@ -224,6 +224,15 @@ load_golangci_lint() (
   printf 'package ledger\n' >"$d/good/a.go"
   printf 'package ledger\n' >"$d/bad/a.go"
   goroot=$(GOTOOLCHAIN="$GO_PIN" go env GOROOT)
+  # TRIAL: gragas leaves out of a run's PATH a folder another account can write, so go's whole tree goes into a
+  # folder only this account writes. The lines show who may write the folders, and the image's own go.
+  ls -ld /opt /opt/hostedtoolcache "$goroot" "$goroot/bin"
+  command -v -p go && /usr/bin/go version || echo "no go in the image's own folders"
+  cp -R "$goroot" "$w/goroot"
+  chmod -R go-w "$w/goroot"
+  goroot=$w/goroot
+  ls -ld "$w" "$goroot" "$goroot/bin"
+  "$goroot/bin/go" version
   code=0; PATH="$goroot/bin:$PATH" GOTOOLCHAIN=local GOWORK=off "$gragas" prove go.layout.3 --level isolated --apply || code=$?
   echo "gragas prove: exit $code"
   echo "VERDICT go.layout.3: $(jq -c '[.cells[] | select(.tool == "golangci-lint" and (.binding | startswith("go.layout.3#"))) | .result]' rulebook/proof/grid.json)"
