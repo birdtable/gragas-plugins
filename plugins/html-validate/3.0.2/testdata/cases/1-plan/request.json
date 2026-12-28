@@ -1,0 +1,21 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "11.29.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".htmlvalidate.json",
+        "data": {
+          "text": "{\"rules\":{\"no-inline-style\":\"error\"}}"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}
