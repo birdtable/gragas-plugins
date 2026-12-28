@@ -27,6 +27,9 @@
     }
   ],
   "build": {"names": ["shared.agnix.toml"], "inputs": [], "mark": true, "own": "project.toml"},
+  "place": [
+    "shared.agnix.toml"
+  ],
   "setting": {"file": "shared.agnix.toml", "argv": ["--config", "{file}"]},
   "waive": {"comment": "<!-- agnix-disable-next-line {entry} gragas waiver {waiver} -->"},
   "config": {"files": [".agnix.toml"]},
