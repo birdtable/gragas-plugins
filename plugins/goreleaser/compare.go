@@ -38,17 +38,15 @@ type override struct {
 // binaryOnly reports an archive that is the bare binary, which holds no other file.
 func (a archive) binaryOnly() bool { return isBinary(a.Format, a.Formats) }
 
-// isBinary reports that one of the formats is binary: formats, or format where formats is not set.
+// isBinary reports that one of the formats is binary. GoReleaser adds format to formats, so both count.
 func isBinary(format string, formats any) bool {
 	switch f := formats.(type) {
-	case nil:
-		return format == "binary"
 	case string:
-		return f == "binary"
+		return format == "binary" || f == "binary"
 	case []any:
-		return slices.Contains(f, any("binary"))
+		return format == "binary" || slices.Contains(f, any("binary"))
 	}
-	return false
+	return format == "binary"
 }
 
 // lacks are the wanted files the archive does not hold. With no files of its own an archive takes GoReleaser's

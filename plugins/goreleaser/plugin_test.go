@@ -47,6 +47,8 @@ func TestCompare(t *testing.T) {
 		"a binary for one os":   {"archives:\n  - files: [LICENSE, NOTICE]\n    format_overrides:\n      - goos: windows\n        formats: [binary]\n", "4 supply.licences.6"},
 		"binary, the old key":   {"archives:\n  - files: [LICENSE, NOTICE]\n    format_overrides:\n      - goos: windows\n        format: binary\n", "4 supply.licences.6"},
 		"a zip for one os":      {"archives:\n  - files: [LICENSE, NOTICE]\n    format_overrides:\n      - goos: windows\n        formats: zip\n", ""},
+		"both keys":             {"archives:\n  - files: [LICENSE, NOTICE]\n    format: binary\n    formats: [zip]\n", "2 supply.licences.6"},
+		"both keys, one os":     {"archives:\n  - files: [LICENSE, NOTICE]\n    format_overrides:\n      - goos: windows\n        format: binary\n        formats: [zip]\n", "4 supply.licences.6"},
 		"a meta archive":        {"archives:\n  - meta: true\n  - files: [LICENSE, NOTICE]\n", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
