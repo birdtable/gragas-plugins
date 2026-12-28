@@ -18,7 +18,9 @@ Judged only: a file of imports and one default export, which is an object litera
 or `vite` around one, with `test` a literal object in it and each setting a plain literal. Anything else is
 **unseen**: a spread, a computed key, a call, a condition, a name, `mergeConfig`, a function, a key that stands twice,
 another statement, `test.projects`, `test.workspace`, or a workspace or projects file. gragas says so and ends no run
-for it, and what was seen is still held.
+for it, and what was seen is still held. A setting written after a spread or a computed key is seen, and so is the
+last of a key written twice. Beside `test.projects` or `test.workspace`, `passWithNoTests` and `coverage.provider` are
+held, which no project can set, and `globals` is not.
 
 A file that could not be read is **unread**, which is not a pass: past 256 KiB or 64 levels of nesting, or text the
 plugin cannot split, such as an unended string or a slash it cannot tell apart.

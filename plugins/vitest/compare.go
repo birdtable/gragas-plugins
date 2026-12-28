@@ -12,26 +12,30 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// found is the one value at the keys of v, nil where the config does not name it. Anything on the way that could put
-// another value in its place is an error.
-func found(v value, keys ...string) (*value, error) {
+// found is the value Vitest takes at the keys of v, nil where the config does not name it, and whether that is known:
+// the last of a key wins, and so does a member written after whatever is not read. The error says what was not seen,
+// and can come with a value that is known.
+func found(v value, keys ...string) (*value, bool, error) {
+	var unseen error
 	for _, key := range keys {
 		if !v.object() {
-			return nil, fmt.Errorf("line %d: what holds %s is not an object literal", v.line, key)
+			return nil, false, fmt.Errorf("line %d: what holds %s is not an object literal", v.line, key)
 		}
-		if v.opaque != "" {
-			return nil, errors.New(v.opaque)
+		if unseen == nil && v.opaque != "" {
+			unseen = errors.New(v.opaque)
 		}
 		next := v.members[key]
 		if len(next) == 0 {
-			return nil, nil
+			return nil, v.opaque == "", unseen
 		}
-		if len(next) > 1 {
-			return nil, fmt.Errorf("line %d: %s stands twice", next[1].line, key)
+		if unseen == nil && len(next) > 1 {
+			unseen = fmt.Errorf("line %d: %s stands twice", next[1].line, key)
 		}
-		v = next[0]
+		if v = next[len(next)-1]; v.shadowed {
+			return &v, false, unseen
+		}
 	}
-	return &v, nil
+	return &v, true, unseen
 }
 
 // literal is the plain literal a value is: true, false or a string without an escape.
@@ -103,19 +107,6 @@ func (Vitest) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 	out.Unseen = append(out.Unseen, unseen...)
 	for _, f := range files {
 		root, err := config(string(f.Data.Raw()))
-		var test *value
-		if err == nil {
-			test, err = found(root, "test")
-		}
-		for _, name := range []string{"projects", "workspace"} {
-			if err != nil || test == nil {
-				break
-			}
-			var v *value
-			if v, err = found(*test, name); err == nil && v != nil {
-				err = fmt.Errorf("line %d: test.%s sets settings of its own, which are not read", v.line, name)
-			}
-		}
 		if err != nil {
 			said := wire.Unread{File: f.Path, Why: err.Error()}
 			if errors.As(err, &refused{}) {
@@ -126,13 +117,37 @@ func (Vitest) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 			continue
 		}
 		var why []string
-		for _, key := range slices.Sorted(maps.Keys(w)) {
-			theirs, line, err := at(root, test, key)
-			if err != nil {
+		note := func(err error) {
+			if err != nil && !slices.Contains(why, err.Error()) {
 				why = append(why, err.Error())
+			}
+		}
+		test, known, err := found(root, "test")
+		note(err)
+		if known && test != nil && !test.object() {
+			note(fmt.Errorf("line %d: test is not an object literal", test.line))
+			known = false
+		}
+		// Beside projects and a workspace only the settings no project can set are held.
+		apart := false
+		for _, name := range []string{"projects", "workspace"} {
+			if !known || test == nil {
+				break
+			}
+			v, _, err := found(*test, name)
+			note(err)
+			if v != nil {
+				apart = true
+				note(fmt.Errorf("line %d: test.%s sets settings of its own, which are not read", v.line, name))
+			}
+		}
+		for _, key := range slices.Sorted(maps.Keys(w)) {
+			if !known || apart && key == globalsKey {
 				continue
 			}
-			if theirs == w[key].value {
+			theirs, line, err := at(root, test, key)
+			note(err)
+			if theirs == nil || theirs == w[key].value {
 				continue
 			}
 			ours, _ := json.Marshal(w[key].value)
@@ -150,20 +165,24 @@ func (Vitest) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 	return out, nil
 }
 
-// at is what a config gives a setting of its test object, and the line that says so. A setting it does not name is
-// Vitest's default.
+// at is what a config gives a setting of its test object, and the line that says so: nil where that is not known. A
+// setting it does not name is Vitest's default. The error says what was not seen.
 func at(root value, test *value, key string) (any, int, error) {
 	line := root.line
 	if test != nil {
 		line = test.line
-		v, err := found(*test, strings.Split(key, ".")...)
-		if err != nil {
-			return nil, 0, err
+		v, known, unseen := found(*test, strings.Split(key, ".")...)
+		if !known {
+			return nil, 0, unseen
 		}
 		if v != nil {
 			theirs, err := literal(*v)
-			return theirs, v.line, err
+			if err != nil {
+				return nil, 0, err
+			}
+			return theirs, v.line, unseen
 		}
+		return defaults[key], line, unseen
 	}
 	return defaults[key], line, nil
 }

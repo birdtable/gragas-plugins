@@ -95,8 +95,6 @@ func TestUnseen(t *testing.T) {
 		"test by name":         "export default { test: shared }\n",
 		"__proto__ at the top": "export default { __proto__: { test: { globals: true } } }\n",
 		"__proto__ in test":    wrap("'__proto__': { globals: true },"),
-		"a key twice":          wrap("globals: false, globals: true,"),
-		"test twice":           "export default { test: {}, test: { globals: true } }\n",
 		"projects":             wrap("projects: ['a'],"),
 		"another statement":    "const x = 1\nexport default {}\n",
 		"a changed export":     "export default {} as const\n",
@@ -140,6 +138,35 @@ func TestAWeakerLineBesideUnseen(t *testing.T) {
 	lines, unread, unseen := compare(t, "5.0.5", own("vitest.config.ts", wrap("passWithNoTests: true, globals: yes,")))
 	if lines != "4 tests.selection.8" || len(unread) != 0 || len(unseen) != 1 {
 		t.Errorf("got %q %q %q", lines, unread, unseen)
+	}
+}
+
+// TestAKnownSettingIsALine: what stands after a spread or a computed key wins, and the two settings no project can
+// set are held beside projects. The file is unseen as well.
+func TestAKnownSettingIsALine(t *testing.T) {
+	const pass, both = "4 tests.selection.8", "4 tests.measures.5; 4 tests.selection.8"
+	for name, c := range map[string]struct{ text, want string }{
+		"after a spread":             {wrap("...base, passWithNoTests: true,"), pass},
+		"after a computed key":       {wrap("[key]: 1, passWithNoTests: true,"), pass},
+		"coverage after a spread":    {wrap("...base, coverage: { provider: 'istanbul' },"), "4 tests.measures.5"},
+		"test after a spread":        {"export default {\n  ...base,\n  test: {\n    passWithNoTests: true },\n}\n", pass},
+		"the last of a key twice":    {wrap("passWithNoTests: false, passWithNoTests: true,"), pass},
+		"a spread last":              {wrap("passWithNoTests: true, coverage: { provider: 'istanbul' }, ...base,"), ""},
+		"the last of test twice":     {"export default { test: {}, test: { passWithNoTests: true } }\n", "1 tests.selection.8"},
+		"a spread after test":        {"export default { test: { globals: true }, ...base }\n", ""},
+		"as asked after a spread":    {wrap("...base, passWithNoTests: false,"), ""},
+		"inside after a spread":      {wrap("coverage: { provider: 'istanbul', ...base },"), ""},
+		"beside projects":            {wrap("projects: ['a'], passWithNoTests: true, coverage: { provider: 'istanbul' },"), both},
+		"beside a workspace":         {wrap("workspace: 'w', passWithNoTests: true, coverage: { provider: 'istanbul' },"), both},
+		"globals beside projects":    {wrap("projects: ['a'], globals: true,"), ""},
+		"globals beside a workspace": {wrap("workspace: 'w', globals: true,"), ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			lines, unread, unseen := compare(t, "5.0.5", own("vitest.config.ts", c.text))
+			if lines != c.want || len(unread) != 0 || len(unseen) != 1 {
+				t.Errorf("got %q %q %q, want %q and the file unseen", lines, unread, unseen, c.want)
+			}
+		})
 	}
 }
 

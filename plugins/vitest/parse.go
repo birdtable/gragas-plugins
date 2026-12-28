@@ -13,7 +13,9 @@ type value struct {
 	members map[string][]value // an object's, each key with every value given for it
 	// opaque says why an object's members are not all known: a spread, a computed key or a form that is not read.
 	opaque string
-	tokens []token
+	// shadowed: a member that is not read stands after this one, and may put another value in its place.
+	shadowed bool
+	tokens   []token
 }
 
 func (v value) object() bool { return v.members != nil }
@@ -145,12 +147,19 @@ func parse(tokens []token, depth int) value {
 			v.members[m[0].text] = append(v.members[m[0].text], parse(m[2:], depth+1))
 		case len(m) == 1 && m[0].kind == word:
 			v.members[m[0].text] = append(v.members[m[0].text], value{line: m[0].line, tokens: m})
-		case v.opaque == "":
-			line := v.line
-			if len(m) > 0 {
-				line = m[0].line
+		default:
+			for _, same := range v.members {
+				for i := range same {
+					same[i].shadowed = true
+				}
 			}
-			v.opaque = fmt.Sprintf("line %d: a spread, a computed key or a member that is not read", line)
+			if v.opaque == "" {
+				line := v.line
+				if len(m) > 0 {
+					line = m[0].line
+				}
+				v.opaque = fmt.Sprintf("line %d: a spread, a computed key or a member that is not read", line)
+			}
 		}
 	}
 	return v
