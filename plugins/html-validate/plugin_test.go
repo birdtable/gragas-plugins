@@ -231,7 +231,7 @@ func TestEntriesOfBuiltBelow(t *testing.T) {
 	var built struct {
 		OK wire.BuildResponse
 	}
-	if err := json.Unmarshal([]byte(answered(t, "37-build")), &built); err != nil {
+	if err := json.Unmarshal([]byte(answered(t, twoPackages)), &built); err != nil {
 		t.Fatal(err)
 	}
 	entries := func(config []wire.Config) error {
@@ -249,7 +249,7 @@ func TestEntriesOfBuiltBelow(t *testing.T) {
 		}
 	}
 	if want := []string{".htmlvalidate.mjs", "apps/api/.htmlvalidate.mjs", "apps/web/.htmlvalidate.mjs"}; !slices.Equal(read, want) {
-		t.Fatalf("case 37-build writes %q, want %q", read, want)
+		t.Fatalf("case %s writes %q, want %q", twoPackages, read, want)
 	}
 	if err := entries(conf("apps/web/.htmlvalidate.json", rc)); err == nil {
 		t.Error("a project's config below the root is read")

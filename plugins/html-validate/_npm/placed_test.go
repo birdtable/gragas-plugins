@@ -253,10 +253,12 @@ func readBack(t *testing.T, program, bin, home, folder, text string) []wire.Entr
 	return resp.OK.Entries
 }
 
-// TestPlainBuildsReadBack: of every build case with no own config and no decision, each package's built file, loaded
-// by the locked html-validate and read by entries, gives every asked entry that is not on trial, with its value, options
-// and severity, and no key besides those on trial and the manifest's build.readback.defaults. What build lists as
-// not done excuses nothing. A case that build refuses has no file to read.
+// TestPlainBuildsReadBack: of every build case with no own config and no decision, those of the bundle and
+// testdata/37-build, each package's built file, loaded by the locked html-validate and read by entries, gives every
+// asked entry that is not on trial, with its value, options and severity, and no key besides those on trial and the
+// manifest's build.readback.defaults. What build lists as not done excuses nothing. A case that build refuses has no
+// file to read. testdata/37-build holds packages that ask different values, and the test is red unless all three are
+// read back.
 func TestPlainBuildsReadBack(t *testing.T) {
 	bin, home := htmlValidate(t)
 	program := filepath.Join(t.TempDir(), "plugin.exe")
@@ -274,8 +276,9 @@ func TestPlainBuildsReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	packages := 0
-	for _, dir := range cases {
+	packages, differing := 0, 0
+	two := filepath.Join("testdata", "37-build")
+	for _, dir := range append(cases, two) {
 		var request struct{ Body wire.BuildRequest }
 		var response struct {
 			OK    *wire.BuildResponse
@@ -301,6 +304,9 @@ func TestPlainBuildsReadBack(t *testing.T) {
 				continue
 			}
 			packages++
+			if dir == two {
+				differing++
+			}
 			got := map[string]wire.Entry{}
 			for _, e := range readBack(t, program, bin, home, pkg.Folder, response.OK.Files[i].Text) {
 				if _, twice := got[e.Key]; twice {
@@ -339,6 +345,9 @@ func TestPlainBuildsReadBack(t *testing.T) {
 	}
 	if packages == 0 {
 		t.Fatal("no plain build case was read back")
+	}
+	if differing != 3 {
+		t.Fatalf("%s: %d package(s) read back, want 3", two, differing)
 	}
 	t.Logf("%d package(s) read back", packages)
 }

@@ -20,6 +20,10 @@ const bundle = "4.0.0"
 
 var update = flag.Bool("update", false, "write the testdata/cases that this package makes; a person reads the diff")
 
+// twoPackages is the build case whose packages ask different values. It stands in _npm/testdata, where gragas plugin
+// test does not look (the CHANGELOG says why), and TestCases and the real-tool test there hold it.
+const twoPackages = "37-build"
+
 type kase struct {
 	name, op string
 	body     any
@@ -160,7 +164,7 @@ func cases() []kase {
 		{"34-build", "build", owned},
 		{"35-build", "build", sets},
 		{"36-build", "build", marked},
-		{"37-build", "build", asked(
+		{twoPackages, "build", asked(
 			pkg("", plain...),
 			pkg("apps/web", on("r.inline", "no-inline-style", wire.SeverityWarning, ""), off("r.void", "void-style"), on("r.raw", "no-raw-characters", wire.SeverityError, "")),
 			pkg("apps/api", on("r.inline", "no-inline-style", wire.SeverityError, "")),
@@ -232,6 +236,9 @@ func TestCases(t *testing.T) {
 			}
 			pretty.WriteByte('\n')
 			dir := filepath.Join(bundle, "testdata", "cases", k.name)
+			if k.name == twoPackages {
+				dir = filepath.Join("_npm", "testdata", k.name)
+			}
 			if *update {
 				if err := os.MkdirAll(dir, 0o755); err != nil {
 					t.Fatal(err)

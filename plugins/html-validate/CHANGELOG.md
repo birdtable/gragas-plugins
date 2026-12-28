@@ -15,6 +15,11 @@ listed in `htmlvalidate.shown.json`.
 `plan` reads the root's built file for a config that names it, so `entries` can print such a config. A findings run
 is not given the file, and refuses such a config by name. `compare` is not provided.
 
+`gragas plugin test` holds no build case whose packages ask different values (37-build). Its round-trip check reads
+every package's built file back with one recorded run of the tool, the run in the first `entries` case of that version,
+and this plugin reads its entries from what the tool prints. The packages that differ from that run are reported as not
+read back. The case is in `_npm/testdata` instead, where the real html-validate prints each package's own file.
+
 ## 3.0.2
 
 Update from 3.0.1. The manifest file is `plugin.json`. Nothing else changes.
