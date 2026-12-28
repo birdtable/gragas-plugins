@@ -53,6 +53,7 @@ Each manifest answers how its tool is wired in, and `answers_test.go` of each pl
 | agnix | no | places `shared.agnix.toml`; the setting is `--config <the placed file>`; the suppression comment is `agnix-disable-next-line`; no install command |
 | prettier | no | the install line only; a `prettier-ignore` comment is a finding |
 | spectral | no | places `spectral.yaml`; the setting is `--ruleset <the placed file>` |
+| goreleaser | no | places a reference file GoReleaser does not read; the project's own config is compared; no run is judged |
 | squawk | no | places `squawk.toml`; the setting is `--config <the placed file>` |
 | oasdiff | no | places `oasdiff-severity-levels.txt`; the setting is `--severity-levels <the placed file>` |
 | html-validate | yes | `"extends": ["<the placed .htmlvalidate.mjs>"]` in the html-validate config |

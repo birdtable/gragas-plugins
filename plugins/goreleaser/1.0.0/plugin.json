@@ -1,0 +1,45 @@
+{
+  "contract": 4,
+  "needs": ["off-entries"],
+  "kind": "tool",
+  "name": "goreleaser",
+  "version": "1.0.0",
+  "config_loads_code": false,
+  "code_configs": [],
+  "tool": "goreleaser",
+  "tool_versions": ">=2.0.0 <3.0.0",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "build",
+    "compare"
+  ],
+  "delivery": "place",
+  "extends": false,
+  "warning": false,
+  "config": {
+    "files": [".config/goreleaser.yml", ".config/goreleaser.yaml", ".goreleaser.yml", ".goreleaser.yaml", "goreleaser.yml", "goreleaser.yaml"]
+  },
+  "place": [
+    "goreleaser.yaml"
+  ],
+  "build": {
+    "names": [
+      "goreleaser.yaml"
+    ],
+    "inputs": [],
+    "mark": false
+  },
+  "programs": [
+    {
+      "id": "goreleaser",
+      "versions": ">=2.0.0 <3.0.0",
+      "version_argv": [
+        "--version"
+      ],
+      "path": ".tools/bin/goreleaser"
+    }
+  ],
+  "wasm": "sha256:18f4a95e6df6be6b0111663ab6134bcc19973d468ce1c06ef6248a567692a842"
+}

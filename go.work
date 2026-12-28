@@ -15,6 +15,7 @@ use (
 	./plugins/eslint
 	./plugins/go
 	./plugins/golangci-lint
+	./plugins/goreleaser
 	./plugins/html-validate
 	./plugins/knip
 	./plugins/lychee

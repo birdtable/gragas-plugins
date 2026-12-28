@@ -44,6 +44,7 @@ var noLine = map[string]string{
 	"claude-code":        "a harness, not a linter",
 	"conftest":           "only the project knows its inputs",
 	"dependency-cruiser": "only the project knows its source folders",
+	"goreleaser":         "nothing runs it before a release",
 	"lychee":             "asks the network",
 	"markdownlint-cli2":  "needs a glob, which the form cannot hold",
 	"oasdiff":            "only the project knows the two specs",
