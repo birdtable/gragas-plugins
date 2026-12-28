@@ -5,9 +5,9 @@
         "file": "package.json",
         "line": 1,
         "end_line": 1,
-        "rule": "",
+        "rule": "code.copy.1",
         "folders": [],
-        "verdict": "extra",
+        "verdict": "weaker",
         "theirs": true
       },
       {

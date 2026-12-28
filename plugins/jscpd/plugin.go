@@ -19,6 +19,8 @@ type Jscpd struct{ plugin.Unsupported }
 
 const (
 	program = "jscpd"
+	// Where the built file is placed. The project's own .config/jscpd.json has the same base name.
+	builtPath = ".gragas/presets/jscpd/" + builtName
 	// The one entry, under the rule book's key: a block that stands twice.
 	entry = "jscpd/duplicate-code"
 	// jscpd's own thresholds, where a config names none.
@@ -80,7 +82,7 @@ func readConfig(files []wire.Config) (thresholds, error) {
 	t := thresholds{defaultTokens, defaultLines}
 	// The built file, where a run is handed it, is the config the run named.
 	names := configs
-	if i := slices.IndexFunc(files, func(c wire.Config) bool { return path.Base(c.Path) == builtName }); i >= 0 {
+	if i := slices.IndexFunc(files, func(c wire.Config) bool { return c.Path == builtPath }); i >= 0 {
 		names = []string{files[i].Path}
 	}
 	for _, name := range names {

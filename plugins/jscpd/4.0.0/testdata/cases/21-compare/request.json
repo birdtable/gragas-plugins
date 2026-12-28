@@ -1,0 +1,48 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "compare",
+  "body": {
+    "tool_version": "5.4.4",
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "jscpd/duplicate-code",
+            "target": "source",
+            "severity": "error",
+            "options": {
+              "minLines": 5,
+              "minTokens": 50
+            },
+            "trial": false,
+            "rules": [
+              "code.copy.1"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "built": [
+      {
+        "path": ".gragas/presets/jscpd/jscpd.json",
+        "data": {
+          "text": "{\n  \"minTokens\": 50,\n  \"minLines\": 5\n}\n"
+        }
+      }
+    ],
+    "own": [
+      {
+        "path": ".jscpd.json",
+        "data": {
+          "text": "{\n  \"path\": [\"src\"],\n  \"exitCode\": 0,\n  \"notAKey\": true\n}\n"
+        }
+      }
+    ],
+    "results": []
+  }
+}

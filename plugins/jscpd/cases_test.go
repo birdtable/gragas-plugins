@@ -87,6 +87,9 @@ func cases() []kase {
 	co := func(built []wire.File, own ...wire.File) wire.CompareRequest {
 		return wire.CompareRequest{ToolVersion: "5.4.4", Packages: packages(root), Built: append([]wire.File{}, built...), Own: append([]wire.File{}, own...), Results: []wire.Result{}}
 	}
+	// The rule book asks for fewer tokens than jscpd's own 50.
+	low := co([]wire.File{file(".gragas/presets/jscpd/jscpd.json", "{\n  \"minTokens\": 30,\n  \"minLines\": 5\n}\n")}, file(".jscpd.json", "{\n  \"minLines\": 5\n}\n"))
+	low.Packages = packages(map[string]string{"": `{"minLines":5,"minTokens":30}`})
 	return []kase{
 		{"plan-config", "plan", pl(wire.ForConfig, gathered(nil))},
 		{"plan-run", "plan", pl(wire.ForRun, gathered(nil), "a.ts", "b.ts")},
@@ -107,6 +110,10 @@ func cases() []kase {
 		{"compare-stricter-extra", "compare", co([]wire.File{built}, file("package.json", `{"name":"p","jscpd":{"minLines":3,"gitignore":true}}`))},
 		{"compare-unread", "compare", co([]wire.File{built}, file(".jscpd.json", "["))},
 		{"compare-missing", "compare", co(nil)},
+		{"compare-spelling", "compare", co([]wire.File{built}, file(".jscpd.json", "{\n  \"min-tokens\": 500,\n  \"minLines\": \"5\"\n}\n"))},
+		{"compare-unknown-keys", "compare", co([]wire.File{built}, file(".jscpd.json", "{\n  \"path\": [\"src\"],\n  \"exitCode\": 0,\n  \"notAKey\": true\n}\n"))},
+		{"compare-number-left-out", "compare", low},
+		{"compare-package-line", "compare", co([]wire.File{built}, file("package.json", "{\n  \"ignore\": [\"x\"],\n  \"jscpd\": {\n    \"ignore\": [\"**/*.gen.ts\"]\n  }\n}\n"))},
 	}
 }
 

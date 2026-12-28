@@ -32,6 +32,5 @@
       "script_at": "/bin/jscpd",
       "interpreter": "node"
     }
-  ],
-  "wasm": "sha256:59cf8109193c323fb4a722af96ef2a2774be5fc878955f7425e7574f196df269"
+  ]
 }

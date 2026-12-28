@@ -74,3 +74,30 @@ func TestAConfigThatNarrowsOrCannotBeReadIsAnError(t *testing.T) {
 		}
 	}
 }
+
+// TestTheProjectsOwnConfigIsNotTheBuiltOne: the built file is told by where it is placed, not by its name.
+func TestTheProjectsOwnConfigIsNotTheBuiltOne(t *testing.T) {
+	t.Parallel()
+	got, err := readConfig([]wire.Config{
+		{Path: ".jscpd.json", Data: &wire.Bytes{Data: []byte(`{"minTokens":80}`)}},
+		{Path: ".config/jscpd.json", Data: &wire.Bytes{Data: []byte(`{"minTokens":90}`)}},
+	})
+	if err != nil || got.MinTokens != 80 {
+		t.Errorf("%+v, %v", got, err)
+	}
+}
+
+// TestCompareSaysAConfigThatIsNullOrGivesAKeyTwice: neither is passed over.
+func TestCompareSaysAConfigThatIsNullOrGivesAKeyTwice(t *testing.T) {
+	t.Parallel()
+	for name, data := range map[string]string{
+		".jscpd.json":  `null`,
+		"package.json": `{"jscpd":null}`,
+		".config.json": `{"min-tokens":50,"minTokens":50}`,
+	} {
+		out, err := Jscpd{}.Compare(wire.CompareRequest{ToolVersion: "5.4.4", Own: []wire.File{{Path: name, Data: wire.Bytes{Data: []byte(data)}}}})
+		if err != nil || len(out.Unread) != 1 {
+			t.Errorf("%s: %+v, %v", data, out, err)
+		}
+	}
+}
