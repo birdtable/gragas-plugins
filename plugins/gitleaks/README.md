@@ -7,6 +7,8 @@ read in lower case as gitleaks reads it, and one file it extends.
 
 The default rules of the release must be in: `useDefault = true` under `[extend]`, in the config or in the file it
 extends. With no config, the plan places one that says so, and the run always names its config.
+So the run does not read `GITLEAKS_CONFIG`. `compare` reads the project's `.gitleaks.toml`: a config that the project's
+own runs name by that variable is not compared.
 
 The keys served are `title`, `description`, `minVersion`, `extend` and `rules`; under `[extend]`, `path`, `url`,
 `useDefault` and `disabledRules`; in a rule, `id`, `description`, `path`, `regex`, `secretGroup`, `entropy`,

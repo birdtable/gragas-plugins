@@ -566,6 +566,7 @@ func TestCompare(t *testing.T) {
 		{".spectral.json", `{"extends": "spectral:oas", "rules": {"info-contact": "error"}}`, "stricter", 1},
 		{".spectral.yaml", "extends: spectral:oas\nrules:\n  info-license: error\n", "extra", 3},
 		{".spectral.js", "export default {};\n", "", 0},
+		{"spectral.yml", "extends: spectral:oas\nrules:\n  info-contact: off\n", "weaker", 3},
 	} {
 		resp, err := Spectral{}.Compare(wire.CompareRequest{Packages: req.Packages, Built: file(".gragas/presets/spectral/spectral.yaml", built.Files[0].Text), Own: file(c.name, c.own)})
 		if err != nil {

@@ -59,6 +59,8 @@ A config's options can change what a check finds. What the plugin does with 18.9
 - Every cruise runs with `--no-cache`.
 - `highlight`, `affected`, `forceDeriveDependents` and `progress` are not in the report.
 - `metrics` and `reporterOptions` change the report's extras, not its violations.
+- `compare` does not judge a config that sets `exclude` or `includeOnly` under `options`: either can leave a rule no
+  module to judge. `doNotFollow` is judged as before.
 
 `gragas check` does not read this tool yet.
 
