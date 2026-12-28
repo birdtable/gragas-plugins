@@ -15,7 +15,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "4.0.0"
+const bundle = "5.0.0"
 
 var update = flag.Bool("update", false, "write the testdata/cases that this package makes; a person reads the diff")
 
@@ -42,6 +42,37 @@ func cases() []kase {
 		return wire.FindingsRequest{Gathered: gathered(cfg, have), Fixtures: []string{workflow}}
 	}
 	byBase := []wire.Config{{Path: "actionlint.yaml", Data: cfg[0].Data}}
+	entry := func(key string, rules ...string) wire.BuildEntry {
+		return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "source", Severity: wire.SeverityError, Rules: rules}, Files: []string{}, Exempt: []string{}}
+	}
+	packages := []wire.BuildPackage{{Tags: []string{}, Entries: []wire.BuildEntry{entry("syntax-check", "supply.workflows.2")}}}
+	own := func(text string) []wire.File {
+		return []wire.File{{Path: "project.yml", Data: wire.Bytes{Data: []byte(text)}}}
+	}
+	build := func(text string) wire.BuildRequest {
+		sent := []wire.File{}
+		if text != "" {
+			sent = own(text)
+		}
+		return wire.BuildRequest{ToolVersion: "1.7.12", VersionFrom: wire.VersionManifest, Inputs: []wire.File{}, Places: map[string]wire.Value{},
+			Packages: packages, Own: sent, LeftOut: []wire.RuleLeftOut{}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}}
+	}
+	warned := build("")
+	warned.Level = []wire.RuleLevel{{Rule: "supply.workflows.2", Level: wire.SetWarn, Folders: []string{}}}
+	reported := build("")
+	reported.Level = []wire.RuleLevel{{Rule: "supply.workflows.2", Level: wire.SetReport, Folders: []string{}}}
+	compare := func(text string) wire.CompareRequest {
+		return wire.CompareRequest{ToolVersion: "1.7.12", Packages: packages, Built: []wire.File{}, Own: own(text), Results: []wire.Result{}}
+	}
+	// A label that matches any name would silence runner-label; a pattern of the project's own stays.
+	runner := []wire.BuildPackage{{Tags: []string{}, Entries: []wire.BuildEntry{entry("runner-label", "supply.workflows.2"), entry("syntax-check", "supply.workflows.2")}}}
+	const anyLabel = "self-hosted-runner:\n  labels: ['*', 'linux-go*']\n"
+	labelled := build(anyLabel)
+	labelled.Packages = runner
+	labelCompare := compare(anyLabel)
+	labelCompare.Packages = runner
+	const kept = "self-hosted-runner:\n  labels: [gpu]\nconfig-variables: [REGION]\n"
+	const ignoring = kept + "paths:\n  '**':\n    ignore: [unexpected]\n"
 	return []kase{
 		{"1-plan", "plan", pl(wire.ForConfig, gathered(cfg))},
 		{"2-plan", "plan", pl(wire.ForRun, gathered(nil), workflow)},
@@ -51,9 +82,20 @@ func cases() []kase {
 		{"21-entries", "entries", en(ran(0, "")[0])},
 		{"22-entries", "entries", en(ran(3, "")[0])},
 		{"23-entries", "entries", wire.EntriesRequest{Gathered: gathered(byBase, ran(0, "")[0]), Target: "source"}},
+		{"24-entries", "entries", wire.EntriesRequest{Gathered: gathered(nil, ran(0, "")[0]), Target: "source"}},
 		{"25-findings", "findings", fd(ran(0, "")[0])},
 		{"26-findings", "findings", fd(ran(1, row)[0])},
 		{"27-findings", "findings", fd(ran(3, "")[0])},
+		{"31-build", "build", build(ignoring)},
+		{"32-build", "build", build("other: 1\n")},
+		{"33-build", "build", build("")},
+		{"34-build", "build", warned},
+		{"35-build", "build", reported},
+		{"36-build", "build", labelled},
+		{"41-compare", "compare", compare(kept)},
+		{"42-compare", "compare", compare(ignoring)},
+		{"43-compare", "compare", compare("other: 1\n")},
+		{"44-compare", "compare", labelCompare},
 	}
 }
 
@@ -68,7 +110,7 @@ func envelope(t *testing.T, k kase) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := json.MarshalIndent(wire.Request{Contract: 3, Features: []string{}, Op: k.op, Body: body}, "", "  ")
+	b, err := json.MarshalIndent(wire.Request{Contract: 4, Features: []string{}, Op: k.op, Body: body}, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,6 +190,22 @@ func manifest(t *testing.T) map[string]any {
 		t.Fatal(err)
 	}
 	return m
+}
+
+// TestManifestNamesTheProjectsOwnConfig holds the manifest's setting and the build's own file. It names no config
+// file: gragas takes no name below .github/, where actionlint's is.
+func TestManifestNamesTheProjectsOwnConfig(t *testing.T) {
+	m := manifest(t)
+	for member, want := range map[string]string{
+		"setting": `{"argv":["-config-file","{file}"],"file":"actionlint.yaml"}`,
+		"config":  `null`,
+		"build":   `{"inputs":[],"mark":false,"names":["actionlint.yaml"],"own":"project.yml","readback":{"defaults":["action","credentials","deprecated-commands","env-var","events","expression","glob","id","if-cond","job-needs","matrix","permissions","runner-label","shell-name","syntax-check","workflow-call"]}}`,
+	} {
+		got, err := json.Marshal(m[member])
+		if err != nil || string(got) != want {
+			t.Errorf("plugin.json %s is %s, want %s (%v)", member, got, want, err)
+		}
+	}
 }
 
 // TestManifestDigest holds plugin.json's wasm to the plugin.wasm beside it.
