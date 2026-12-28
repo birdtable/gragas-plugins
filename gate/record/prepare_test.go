@@ -9,14 +9,20 @@ import (
 
 // TestPreparePlacesEveryToolTestsTool: with no tool named, gate/ci-prepare.sh places the tool of every
 // plugin that has a tool_test.go, each by its own tools.yaml row, and refuses one without a row before it
-// fetches anything. go is a fake here, which writes down what it was asked to run.
+// fetches anything. go is a fake here, whose go tool names a fake hatch, which writes down what it was asked to run
+// and the GOTOOLCHAIN it got: the pinned one, not the caller's.
 func TestPreparePlacesEveryToolTestsTool(t *testing.T) {
 	mark := filepath.Join(t.TempDir(), "ran")
 	fakes := t.TempDir()
-	fake := "#!/bin/sh\nif [ \"$1\" = env ]; then echo \"$2\"; exit 0; fi\necho \"$@\" >>'" + filepath.ToSlash(mark) + "'\n"
-	if err := os.WriteFile(filepath.Join(fakes, "go"), []byte(fake), 0o700); err != nil {
-		t.Fatal(err)
+	for name, fake := range map[string]string{
+		"go":    "if [ \"$1\" = env ]; then echo \"$2\"; else echo '" + filepath.ToSlash(filepath.Join(fakes, "hatch")) + "'; fi\n",
+		"hatch": "echo \"$GOTOOLCHAIN $@\" >>'" + filepath.ToSlash(mark) + "'\n",
+	} {
+		if err := os.WriteFile(filepath.Join(fakes, name), []byte("#!/bin/sh\n"+fake), 0o700); err != nil {
+			t.Fatal(err)
+		}
 	}
+	t.Setenv("GOTOOLCHAIN", "local")
 	t.Setenv("PATH", fakes+string(os.PathListSeparator)+os.Getenv("PATH"))
 	files := map[string]string{
 		"tools.yaml":               "tools:\n  - id: old\n  - id: new\n  - id: unused\n",
@@ -24,7 +30,7 @@ func TestPreparePlacesEveryToolTestsTool(t *testing.T) {
 		"plugins/new/tool_test.go": "x",
 		"plugins/plain/main.go":    "x",
 	}
-	for _, f := range []string{"gate/ci-prepare.sh", "gate/read-pins.sh", "gate/pins.conf"} {
+	for _, f := range []string{"gate/ci-prepare.sh", "gate/hatch.sh", "gate/go-tool.sh", "gate/read-pins.sh", "gate/pins.conf"} {
 		b, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(f)))
 		if err != nil {
 			t.Fatal(err)
@@ -37,7 +43,10 @@ func TestPreparePlacesEveryToolTestsTool(t *testing.T) {
 	}
 	got, err := os.ReadFile(mark)
 	if err != nil || !strings.HasSuffix(string(got), "--platform GOOS/GOARCH new old\n") {
-		t.Fatalf("go ran %q %v, want one fetch of new and old", got, err)
+		t.Fatalf("hatch ran %q %v, want one fetch of new and old", got, err)
+	}
+	if pin, err := pinOf(root, "GOTOOLCHAIN"); err != nil || !strings.HasPrefix(string(got), pin+" tools fetch ") {
+		t.Fatalf("hatch ran %q, want it under the pinned GOTOOLCHAIN %q %v", got, pin, err)
 	}
 
 	if err := os.Remove(mark); err != nil {
@@ -49,6 +58,6 @@ func TestPreparePlacesEveryToolTestsTool(t *testing.T) {
 		t.Fatalf("got %q %v, want the refusal of new", out, err)
 	}
 	if got, err := os.ReadFile(mark); err == nil {
-		t.Fatalf("go ran %q, want nothing", got)
+		t.Fatalf("hatch ran %q, want nothing", got)
 	}
 }

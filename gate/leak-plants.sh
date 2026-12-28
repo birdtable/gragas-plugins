@@ -15,18 +15,12 @@
 # Run from the gate's root.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
-if [ "$#" -gt 0 ]; then
-  hatch="$*"
-else
-  pin="$(sh "$here/read-pins.sh" HATCH_PIN)"
-  gopin="$(sh "$here/read-pins.sh" GOTOOLCHAIN)"
-  hatch="env GOTOOLCHAIN=$gopin GOFLAGS=-mod=mod GOWORK=off GOPRIVATE=github.com/birdtable go run github.com/birdtable/hatch/cmd/hatch@$pin"
-fi
+hatch_cmd="$*"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 fail() { echo "leak-plants: $*" >&2; exit 1; }
-# go run reports its program's exit 2 as its own exit 1 and a line "exit status 2": read both as exit 2.
+# A HATCH_COMMAND that is a go run reports its program's exit 2 as its own exit 1 and a line "exit status 2": read both as exit 2.
 usage_code() { if [ "$rc" = 1 ] && grep -q '^exit status 2$' "$tmp/out"; then rc=2; fi; }
 # A throwaway repo reads no global or system git config and has no hook of its own: HOME and XDG are the temp folder.
 # go's caches stay where they are, or the module cache would land (read-only) in the temp folder.
@@ -54,7 +48,7 @@ bundle() { # bundle <repo> <name> <middle>: plugins/<name>/1.0.0/plugin.wasm, wa
 push() { git -C "$tmp/$1" commit -q -m push; }
 leak() { # leak <repo>: hatch leak in the repo, the rest of the arguments as env, exit code in $rc, output in $tmp/out
   r="$1"; shift
-  ( cd "$tmp/$r" && env -u GRAGAS_NAMES_FILE "$@" $hatch leak --names-list-env GRAGAS_NAMES_FILE $cap ) > "$tmp/out" 2>&1 && rc=0 || rc=$?
+  ( cd "$tmp/$r" && env -u GRAGAS_NAMES_FILE "$@" ${hatch_cmd:-sh "$here/hatch.sh"} leak --names-list-env GRAGAS_NAMES_FILE $cap ) > "$tmp/out" 2>&1 && rc=0 || rc=$?
 }
 
 mkrepo control; bundle control alpha "made-up clean bytes"; push control

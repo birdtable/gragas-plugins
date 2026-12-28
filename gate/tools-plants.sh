@@ -15,7 +15,6 @@ trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 
 go_pin=$(sh "$here/gate/read-pins.sh" GOTOOLCHAIN)
-hatch_pin=$(sh "$here/gate/read-pins.sh" HATCH_PIN)
 goos="$(env GOTOOLCHAIN="$go_pin" go env GOOS)"
 platform="$goos/$(env GOTOOLCHAIN="$go_pin" go env GOARCH)"
 # The program is the archive's member tools.yaml names for the platform: zizmor.exe on windows, which hatch's refusal names.
@@ -27,8 +26,7 @@ red() { echo "tools-plants: $*" >&2; fail=1; }
 # fetch <name> <pins file>: zizmor into $tmp/<name>/bin by the pinned hatch; prints nothing, returns hatch's status.
 fetch() {
   mkdir -p "$tmp/$1"
-  env GOTOOLCHAIN="$go_pin" GOFLAGS=-mod=mod GOWORK=off GOPRIVATE=github.com/birdtable \
-    go run "github.com/birdtable/hatch/cmd/hatch@$hatch_pin" tools fetch -C "$tmp/$1" --pins "$2" --bin "$tmp/$1/bin" --platform "$platform" zizmor >"$tmp/$1/out" 2>&1
+  sh "$here/gate/hatch.sh" tools fetch -C "$tmp/$1" --pins "$2" --bin "$tmp/$1/bin" --platform "$platform" zizmor >"$tmp/$1/out" 2>&1
 }
 
 # off <key> <out file>: tools.yaml with the first digit of every <key> sum changed.

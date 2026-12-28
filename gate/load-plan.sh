@@ -8,8 +8,8 @@ loaders="ast-grep eslint golangci-lint tsc"
 
 plan() {
   paths=$(cat)
-  # The job's own files and the pins it runs with.
-  if printf '%s\n' "$paths" | grep -q -x -E 'gate/(load(-plan)?\.sh|pins\.conf)'; then
+  # The job's own files, the pins it runs with, and the hatch that fetches its ast-grep.
+  if printf '%s\n' "$paths" | grep -q -x -E 'gate/(load(-plan)?\.sh|pins\.conf|hatch\.sh|go-tool\.sh)|tools/hatch\.(mod|sum)'; then
     for n in $loaders; do echo "load $n"; done
   fi
   printf '%s\n' "$paths" | sed -n -E 's#^plugins/([a-z0-9-]+)/.+$#\1#p' | while IFS= read -r n; do
@@ -37,5 +37,7 @@ holds "nothing" '' ""
 holds "the job itself" 'gate/load.sh\n' "$all"
 holds "the plan itself" 'gate/load-plan.sh\n' "$all"
 holds "a pin moved" 'gate/pins.conf\n' "$all"
+holds "hatch's pin moved" 'tools/hatch.mod\n' "$all"
+holds "another tool's pin moved" 'tools/gitleaks.mod\n' ""
 [ "$bad" = 0 ] || exit 1
-echo "load-plan: 8 plants, each as wanted"
+echo "load-plan: 10 plants, each as wanted"

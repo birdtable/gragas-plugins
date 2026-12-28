@@ -42,6 +42,10 @@ func TestAWrongSumIsNotPlaced(t *testing.T) {
 			"gate/ci-prepare.sh": read("gate/ci-prepare.sh"),
 			"gate/read-pins.sh":  read("gate/read-pins.sh"),
 			"gate/pins.conf":     read("gate/pins.conf"),
+			"gate/hatch.sh":      read("gate/hatch.sh"),
+			"gate/go-tool.sh":    read("gate/go-tool.sh"),
+			"tools/hatch.mod":    read("tools/hatch.mod"),
+			"tools/hatch.sum":    read("tools/hatch.sum"),
 		})
 		err := placeForTests(root, "ast-grep")
 		placed, globErr := filepath.Glob(filepath.Join(root, ".tools", "bin", "ast-grep*"))
