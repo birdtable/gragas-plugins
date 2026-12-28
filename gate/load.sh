@@ -8,8 +8,7 @@
 # here and no other, and on the rows of its table rulebook/tools.jsonl hand_written_presets is true for every other
 # tool an active or trial rule binds, so that gragas asks no plugin for it, and false for every other row: a marked tool
 # no such rule binds, or a plugin serves, is a finding. A bound tool with no row ends the job, named. gragas reads the
-# whole book before any approval, and a finding ends the job there. The rule book's own lock is on contract 3, which the
-# pinned gragas does not open.
+# whole book before any approval, and a finding ends the job there.
 #
 # It APPROVES every plugin of that small book's lock, the ones it has just built, each by name, version and digest,
 # printed. So it runs on a GitHub-hosted runner alone, which
@@ -23,8 +22,9 @@ if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-ho
 fi
 : "${GO_PIN:?load: GO_PIN is not set (run through the Taskfile)}"
 : "${GRAGAS_PIN:?load: GRAGAS_PIN is not set (run through the Taskfile)}"
-# The one line to change for another head of the rule book.
-book_sha=5e144e2fe2e3a8706737ee7775fd8d3eeea7e706
+# The one line to change for another head of the rule book: a commit that holds the book's sources. A release
+# tag's own commit holds the built package alone, so for a release this is that commit's parent.
+book_sha=69a4fa3b3eb9aca21c1f6fc2feaf787cac9c8f26
 
 root=$(pwd -P)
 base=$(git merge-base origin/main HEAD)
@@ -75,7 +75,7 @@ fetch() {
 fetch "$w/src" https://github.com/birdtable/gragas "$GRAGAS_PIN"
 # The version given here and GRAGAS_PIN move together: it is the release tagged on the pinned commit, or the last one before it.
 env GOTOOLCHAIN="$GO_PIN" GOFLAGS=-mod=readonly GOWORK=off GOPRIVATE=github.com/birdtable CGO_ENABLED=1 go -C "$w/src" build -trimpath -buildvcs=true \
-  -ldflags "-X main.version=v0.8.2 -X main.commit=$GRAGAS_PIN" -o "$w/gragas" ./cmd/gragas
+  -ldflags "-X main.version=v0.10.0 -X main.commit=$GRAGAS_PIN" -o "$w/gragas" ./cmd/gragas
 fetch "$w/book" https://github.com/birdtable/rulebook "$book_sha"
 gragas="$w/gragas"
 git init -q "$w/added"
