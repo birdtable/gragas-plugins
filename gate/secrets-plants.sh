@@ -24,7 +24,7 @@
 #   - the push tier (task pre-push: secrets-push and leak), whose two members read one config each: a key only
 #     gate/leaks-plugins.toml finds is red in leak, a key only the private-key config finds is red in secrets-push, the
 #     other member green over each, and a clean commit is green. leak runs under a names list the plant makes;
-#   - in every case the output holds no address of the commit's author.
+#   - in every case the output holds no address of the commit's author, and no line that begins Author: or Email:.
 # The cases run at once, a few at a time, each in a repository of its own.
 # The members are the Taskfile's own, run by task with SECRETS_DIR named: no case holds a copy of their command
 # lines. The key is made here from random bytes, written only in the temporary folder, and gitleaks redacts it.
@@ -97,6 +97,8 @@ expect() {
 		[ "$rc" -eq 0 ] || fail "$1: $2 is red, want green: $out"
 	fi
 	if printf '%s\n' "$out" | grep -F -q -- "$GIT_AUTHOR_EMAIL"; then fail "$1: $2 prints the address of the commit's author"; fi
+	# task's prefixed output style, which a caller's TASK_OUTPUT can set, puts "[<member>] " before each line.
+	if printf '%s\n' "$out" | grep -E -q '(^|] )(Author|Email):'; then fail "$1: $2 prints a line that begins Author: or Email:"; fi
 }
 
 # A throwaway AWS access key id: AKIA and 16 random characters of base32.
