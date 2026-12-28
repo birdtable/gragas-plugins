@@ -29,6 +29,9 @@
       "github.com/rhysd/actionlint/cmd/actionlint@v1.7.12"
     ]
   },
+  "place": [
+    "actionlint.yaml"
+  ],
   "setting": {
     "file": "actionlint.yaml",
     "argv": [
