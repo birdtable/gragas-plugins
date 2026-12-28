@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -34,5 +35,64 @@ func TestACommentSignInATextHidesNothing(t *testing.T) {
 	// a division is not a regular expression, and a comment after it is one
 	if got := patterns(config("{ settings: { a: 1 / 2 /* files: [\"gone/**\"] */ } },\n" + later)); !slices.Equal(got, []string{"**/legacy/**"}) {
 		t.Errorf("after a division: %q", got)
+	}
+}
+
+// TestAnObjectIsReadWhereJavaScriptReadsIt: what follows each of these is code to JavaScript, so it is read.
+func TestAnObjectIsReadWhereJavaScriptReadsIt(t *testing.T) {
+	const later = `{ files: ["**/legacy/**"], rules: { "some-rule": "off" } }`
+	in := func(before string) string { return "export default [\n" + before + later + "\n];\n" }
+	for name, text := range map[string]string{
+		"a comment ended by CR":                  in("// a note\r"),
+		"a comment ended by U+2028":              in("// a note\u2028"),
+		"a comment ended by U+2029":              in("// a note\u2029"),
+		"a comment in a template":                in("{ a: `${ 1 // a note\u2028}` },\n"),
+		"a text holding U+2028":                  in("{ a: \"x\u2028/*\" },\n"),
+		"a quote in an expression after U+2028":  in("{ a: // a note\u2028/[\"']/ }, "),
+		"a quote in an expression after a blank": in("{ a: // a note\n\u00a0/[\"']/ }, "),
+		"a text carried over CR LF":              in("{ a: \"x\\\r\n/*\" },\n"),
+		"a first line with a comment sign":       "#!/*\n" + in(""),
+		"a first line with a backtick":           "#!`\n" + in(""),
+		"a whole CR LF file":                     strings.ReplaceAll("// a note\n"+in("/* b */\n"), "\n", "\r\n"),
+	} {
+		config := []wire.Config{{Path: "eslint.config.mjs", Data: &wire.Bytes{Data: []byte(text)}}}
+		if got := patterns(config); !slices.Equal(got, []string{"**/legacy/**"}) {
+			t.Errorf("%s: patterns %q", name, got)
+		}
+	}
+}
+
+// TestACommentOfACommonJSFileIsNamed: "<!--" and "-->" open a comment in one kind of file alone, so the config is named.
+func TestACommentOfACommonJSFileIsNamed(t *testing.T) {
+	named := func(text string) []string {
+		return unseen([]wire.Config{{Path: "eslint.config.cjs", Data: &wire.Bytes{Data: []byte(text)}}})
+	}
+	for text, want := range map[string]string{
+		"<!-- `\nmodule.exports = [];\n":    "<!--",
+		"module.exports = [];\n --> `\n":    "-->",
+		"module.exports = [];\u2028--> `\n": "-->",
+	} {
+		if got := named(text); !slices.Contains(got, want) {
+			t.Errorf("%q: %q does not name %q", text, got, want)
+		}
+	}
+	if got := named("module.exports = [{ a: \"<!--\" }]; // -->\n"); len(got) != 0 {
+		t.Errorf("in a text and a comment: %q", got)
+	}
+}
+
+// TestAConfigIsBareOnlyAsJavaScriptReadsIt: an object added after a comment's end is added.
+func TestAConfigIsBareOnlyAsJavaScriptReadsIt(t *testing.T) {
+	bareConfig := "import built from \"" + builtTarget + "\";\nexport default built;\n"
+	config := func(text string) []wire.Config {
+		return []wire.Config{{Path: "eslint.config.mjs", Data: &wire.Bytes{Data: []byte(text)}}}
+	}
+	for _, end := range []string{"\n", "\r", "\r\n", "\u2028", "\u2029"} {
+		if addsNothing(config(bareConfig + "// a note" + end + "built.push({ rules: {} });\n")) {
+			t.Errorf("%q: a config that adds an object is called bare", end)
+		}
+		if !addsNothing(config("// a note" + end + bareConfig)) {
+			t.Errorf("%q: a bare config under a comment is not called bare", end)
+		}
 	}
 }

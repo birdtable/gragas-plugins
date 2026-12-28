@@ -171,6 +171,19 @@ func underFiles(config []wire.Config) map[string]bool {
 	return out
 }
 
+// htmlComment is "<!--", and "-->" at a line's start. Each opens a comment in a CommonJS file and none in a module.
+var htmlComment = regexp.MustCompile(`<!--|(?:^|[` + lineEnds + `])[\t ]*-->`)
+
+// htmlComments names each of them that stands in a config's code: which kind of file it is in is not guessed.
+func htmlComments(text string) []string {
+	var out []string
+	code := overLexemes(text, func(s string) string { return strings.Repeat(" ", len(s)) })
+	for _, m := range htmlComment.FindAllString(code, -1) {
+		out = append(out, strings.TrimLeftFunc(m, isBlank))
+	}
+	return out
+}
+
 // unseen is what the config names a folder or a file by that no probe answers: a pattern that is not followed, files or
 // ignores that are built or imported, and a basePath, which moves the folder both are read from.
 func unseen(config []wire.Config) []string {
@@ -192,6 +205,7 @@ func unseen(config []wire.Config) []string {
 			out = append(out, "basePath")
 		}
 		out = append(out, unfollowedKeys(text)...)
+		out = append(out, htmlComments(text)...)
 		for _, at := range scopeAt.FindAllStringIndex(text, -1) {
 			name := "ignores"
 			if strings.HasPrefix(text[at[0]:], "files") {

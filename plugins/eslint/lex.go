@@ -3,10 +3,30 @@ package main
 import (
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
+// lineEnds is every sign JavaScript ends a line at, and so a comment to the line's end and a regular expression.
+// textEnds is those that end a text in quotes too: JavaScript lets a text hold the other two.
+const (
+	lineEnds = "\n\r\u2028\u2029"
+	textEnds = "\n\r"
+)
+
+// isBlank says whether JavaScript reads r as blank or as a line's end.
+func isBlank(r rune) bool { return r == '\ufeff' || r != 0x85 && unicode.IsSpace(r) }
+
+// blank is the length of the blank or line end that opens code, or 0.
+func blank(code string) int {
+	if r, n := utf8.DecodeRuneInString(code); isBlank(r) {
+		return n
+	}
+	return 0
+}
+
 // afterWord is a word that a regular expression can follow and a division cannot.
-var afterWord = regexp.MustCompile(`(?:^|[^.\w$])(?:await|case|delete|do|else|in|instanceof|new|of|return|throw|typeof|void|yield)\s*$`)
+var afterWord = regexp.MustCompile(`(?:^|[^.\w$])(?:await|case|delete|do|else|in|instanceof|new|of|return|throw|typeof|void|yield)$`)
 
 // lex.go tells a config's comments, texts and regular expressions from its code. A comment sign that stands in a text or
 // in a regular expression starts no comment.
@@ -15,8 +35,9 @@ var afterWord = regexp.MustCompile(`(?:^|[^.\w$])(?:await|case|delete|do|else|in
 // code before i that is neither blank nor in a comment, or 0 at the start: it says whether "/" can be a division.
 func lexeme(code string, i int, last byte) int {
 	switch rest := code[i:]; {
-	case strings.HasPrefix(rest, "//"):
-		if end := strings.IndexByte(rest, '\n'); end >= 0 {
+	// "#!" is a comment on the first line alone.
+	case strings.HasPrefix(rest, "//"), strings.HasPrefix(rest, "#!") && (i == 0 || code[:i] == "\ufeff"):
+		if end := strings.IndexAny(rest, lineEnds); end >= 0 {
 			return end
 		}
 		return len(rest)
@@ -25,9 +46,13 @@ func lexeme(code string, i int, last byte) int {
 			return end + 4
 		}
 	case rest[0] == '"' || rest[0] == '\'':
-		for j := 1; j < len(rest) && rest[j] != '\n'; j++ {
+		for j := 1; j < len(rest) && strings.IndexByte(textEnds, rest[j]) < 0; j++ {
 			switch rest[j] {
 			case '\\':
+				// A "\" carries the text over a line's end, and "\r\n" is one end.
+				if strings.HasPrefix(rest[j+1:], "\r\n") {
+					j++
+				}
 				j++
 			case rest[0]:
 				return j + 1
@@ -35,9 +60,12 @@ func lexeme(code string, i int, last byte) int {
 		}
 	case rest[0] == '`':
 		return templateLength(rest)
-	case rest[0] == '/' && (last == 0 || strings.IndexByte("(,=:[!&|?{};>", last) >= 0 || afterWord.MatchString(code[max(0, i-12):i])):
+	case rest[0] == '/' && (last == 0 || strings.IndexByte("(,=:[!&|?{};>", last) >= 0 || followsWord(code[:i])):
+		if end := strings.IndexAny(rest, lineEnds); end >= 0 {
+			rest = rest[:end]
+		}
 		class := false
-		for j := 1; j < len(rest) && rest[j] != '\n'; j++ {
+		for j := 1; j < len(rest); j++ {
 			switch c := rest[j]; {
 			case c == '\\':
 				j++
@@ -53,6 +81,12 @@ func lexeme(code string, i int, last byte) int {
 	return 0
 }
 
+// followsWord says whether code ends in a word of afterWord, whatever blank stands after it.
+func followsWord(code string) bool {
+	code = strings.TrimRightFunc(code, isBlank)
+	return afterWord.MatchString(code[max(0, len(code)-12):])
+}
+
 // templateLength is the length of the template text that opens code, with what its "${" hold, or 0 where it does not end.
 func templateLength(code string) int {
 	for i := 1; i < len(code); i++ {
@@ -65,10 +99,14 @@ func templateLength(code string) int {
 			depth, last := 0, byte('{')
 			for i += 2; i < len(code) && (depth > 0 || code[i] != '}'); i++ {
 				if n := lexeme(code, i, last); n > 0 {
-					if code[i] != '/' || n < 2 || (code[i+1] != '/' && code[i+1] != '*') {
+					if !comment(code[i : i+n]) {
 						last = code[i]
 					}
 					i += n - 1
+					continue
+				}
+				if skip := blank(code[i:]); skip > 0 {
+					i += skip - 1
 					continue
 				}
 				switch c := code[i]; c {
@@ -78,7 +116,6 @@ func templateLength(code string) int {
 				case '}':
 					depth--
 					last = c
-				case ' ', '\t', '\r', '\n':
 				default:
 					last = c
 				}
@@ -89,7 +126,9 @@ func templateLength(code string) int {
 }
 
 // comment says whether a lexeme is a comment.
-func comment(s string) bool { return strings.HasPrefix(s, "//") || strings.HasPrefix(s, "/*") }
+func comment(s string) bool {
+	return strings.HasPrefix(s, "//") || strings.HasPrefix(s, "/*") || strings.HasPrefix(s, "#!")
+}
 
 // overLexemes is code with each comment, text and regular expression replaced by what with returns for it.
 func overLexemes(code string, with func(string) string) string {
@@ -99,8 +138,10 @@ func overLexemes(code string, with func(string) string) string {
 	for i := 0; i < len(code); i++ {
 		n := lexeme(code, i, last)
 		if n == 0 {
-			if c := code[i]; c != ' ' && c != '\t' && c != '\r' && c != '\n' {
-				last = c
+			if skip := blank(code[i:]); skip > 0 {
+				i += skip - 1
+			} else {
+				last = code[i]
 			}
 			continue
 		}
