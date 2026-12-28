@@ -279,16 +279,18 @@ func TestAnErrorBelowAWarningHasItsRowFirst(t *testing.T) {
 }
 
 // TestALinterEveryUseOfWarnsIsAWarning: severity.default is error, so a linter no use holds as an error has its row too,
-// and nothing of its entry is said to be lost.
+// and nothing of its entry is said to be lost. A trial rule is not such a use: a warning fails a run of golangci-lint as
+// an error does, so the adapter names no warning level: the trial entry is written at the level it is bound at, and not_done
+// says it fails as an error (S53).
 func TestALinterEveryUseOfWarnsIsAWarning(t *testing.T) {
 	t.Parallel()
 	p, err := newPlugin(adapter)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, entry := range map[string]wire.PresetEntry{
+	for level, entry := range map[string]wire.PresetEntry{
 		"warning": {Key: "errcheck", Target: "source", Severity: "warning", Rules: []string{"a"}},
-		"trial":   {Key: "errcheck", Target: "source", Severity: "error", Trial: true, Rules: []string{"a"}},
+		"error":   {Key: "errcheck", Target: "source", Severity: "error", Trial: true, Rules: []string{"a"}},
 	} {
 		got, err := p.Build(wire.BuildRequest{
 			ToolVersion: "2.15.0",
@@ -298,8 +300,18 @@ func TestALinterEveryUseOfWarnsIsAWarning(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(got.Files[0].Text, `"severity": "warning"`) || len(got.NotDone) != 0 {
-			t.Errorf("%s: not done = %+v, built = %s", name, got.NotDone, got.Files[0].Text)
+		text, other := got.Files[0].Text, map[string]string{"warning": "error", "error": "warning"}[level]
+		// severity.default is error, so an error has no row of its own.
+		held := !strings.Contains(text, `"severity": "`+other+`"`)
+		if level == "warning" {
+			held = strings.Contains(text, `"severity": "warning"`)
+		}
+		said := len(got.NotDone) == 0
+		if level == "error" {
+			said = len(got.NotDone) == 1 && got.NotDone[0].What == "the warning level"
+		}
+		if !held || !said {
+			t.Errorf("%s: not done = %+v, built = %s", level, got.NotDone, text)
 		}
 	}
 }

@@ -5,7 +5,7 @@
   ],
   "kind": "tool",
   "name": "golangci-lint",
-  "version": "7.0.5",
+  "version": "8.0.0",
   "tool": "golangci-lint",
   "tool_versions": ">=2.15.0 <3.0.0",
   "targets": [
@@ -21,7 +21,7 @@
   ],
   "delivery": "place",
   "extends": false,
-  "warning": true,
+  "warning": false,
   "pair_trees": true,
   "config_loads_code": false,
   "code_configs": [],
