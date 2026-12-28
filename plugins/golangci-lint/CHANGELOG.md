@@ -1,8 +1,20 @@
 # Changelog of the golangci-lint plugin
 
+## 7.0.5
+
+Since 7.0.4. It is the only version the folder holds.
+
+**Changed**
+
+- The files of a module under a folder named `testdata` are left out of a run over named files, where its `go.mod` is
+  named: they are no longer "did not run". With every named file left out, the run still is. Any other module below the
+  root is as before.
+- A `go.mod` named at the root with `.go` files below it alone is no longer "did not run": the tool reads it from their
+  package.
+
 ## 7.0.4
 
-Since 7.0.3. It is the only version the folder holds.
+Since 7.0.3.
 
 **Changed**
 

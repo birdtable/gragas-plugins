@@ -73,9 +73,9 @@ func foldersOf(files []string) [][]string {
 // isGoMod is whether the file is a module's go.mod, which a linter reads where the tool lints the folder.
 func isGoMod(f string) bool { return path.Base(f) == "go.mod" }
 
-// loneGoMod is whether a go.mod at the root is named with no .go file beside it, which leaves nothing to name.
+// loneGoMod is whether a go.mod at the root is named with no .go file, which leaves nothing to lint.
 func loneGoMod(files []string) bool {
-	return slices.Contains(files, "go.mod") && !slices.ContainsFunc(files, func(f string) bool { return path.Dir(f) == "." && !isGoMod(f) })
+	return slices.Contains(files, rootMod) && !slices.ContainsFunc(files, func(f string) bool { return !isGoMod(f) })
 }
 
 // notGo is the first of the files that is neither a .go file nor a go.mod, or "".
@@ -208,11 +208,15 @@ func (p *plug) planRun(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if len(req.Fixtures) == 0 {
 		return p.Plugin.Plan(req)
 	}
+	req.Fixtures = ownFiles(req.Fixtures)
 	none := wire.PlanResponse{Steps: []wire.Step{}, Final: true}
-	if notGo(req.Fixtures) != "" || loneGoMod(req.Fixtures) {
+	// No files left is no run: the declarative plan of none is the whole project's.
+	if len(req.Fixtures) == 0 || notGo(req.Fixtures) != "" || loneGoMod(req.Fixtures) {
 		return none, nil
 	}
-	folders := foldersOf(req.Fixtures)
+	// The tool reads the root go.mod from any package of its module, so with no .go file beside it, it has no run of its
+	// own.
+	folders := slices.DeleteFunc(foldersOf(req.Fixtures), func(f []string) bool { return slices.Equal(f, []string{rootMod}) })
 	if len(folders) > readSteps {
 		return wire.PlanResponse{}, plugin.Refusedf("/fixtures", "%d folders, and one read lints at most %d, a run each", len(folders), readSteps)
 	}
@@ -258,11 +262,16 @@ func (p *plug) planRun(req wire.PlanRequest) (wire.PlanResponse, error) {
 // makes the whole answer "did not run": a failed run, with the tool's own error text, and, where files were named, a
 // folder with type errors alone, since the tool runs no other linter over code it cannot type-check.
 func (p *plug) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
+	if len(req.Fixtures) > 0 {
+		if req.Fixtures = ownFiles(req.Fixtures); len(req.Fixtures) == 0 {
+			return didNotRun(allTestdata), nil
+		}
+	}
 	if f := notGo(req.Fixtures); f != "" {
 		return didNotRun(fmt.Sprintf("%s: not a .go file, so golangci-lint cannot lint it by name", f)), nil
 	}
 	if loneGoMod(req.Fixtures) {
-		return didNotRun("go.mod: golangci-lint reads it only with a .go file beside it"), nil
+		return didNotRun("go.mod: golangci-lint reads it only with a .go file of its module"), nil
 	}
 	// Before the runs: a folder whose files the build leaves out fails in the tool's words, which name no file.
 	leftOut, missing := unread(req)

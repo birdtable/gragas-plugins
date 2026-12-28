@@ -30,7 +30,8 @@ error of the tool's own. The project's own rows count from the repository's root
 the root, wrong below it. A fixture run's folder is no repository, so it loads a copy of the file that sets `wd` and
 differs in nothing else. A `project.yml` that sets another mode
 is refused. In a `go.work` project, write a path with the module's folder. A project with no `go.mod` or `go.work` at
-its root is "did not run".
+its root is "did not run". Of the named files, those of a module under a folder named `testdata` are left out, as `go`
+leaves `testdata` out of `./...`.
 
 On Windows, start golangci-lint in a folder named in full. In one reached by its short (8.3) name, one with `~1` in
 it, git answers with the long name, the tool's files keep the short one, and a path the built file leaves out matches
