@@ -2,4 +2,3 @@
 # reads it. A harness bundle is NOT run through `gragas plugin test`, which reads a tool's manifest alone, so its
 # checks are lost for it: a name here takes a gate away. A line goes when `plugin test` reads a harness.
 claude-code places rule files and one hook line for Claude Code; its module is an empty main, so there is no operation to test
-claude-review places one review file for Claude Code Review; its module is an empty main, so there is no operation to test
