@@ -140,7 +140,7 @@ var projects = []project{
 		files: map[string]string{"zizmor.yml": "rules: {}\n"},
 	},
 	{
-		name: "actionlint", plugin: "actionlint", want: noReader, met: "one", missed: "two",
+		name: "actionlint", plugin: "actionlint", want: noReader, met: "syntax-check", missed: "expression",
 		files: map[string]string{".github/actionlint.yaml": "self-hosted-runner:\n  labels: []\n"},
 	},
 	{
