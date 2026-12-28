@@ -9,3 +9,5 @@ changie is judged, which every rule's `not_done` says.
 | `unreleasedDir` | a folder's name | `unreleasedDir` is that folder |
 
 An entry with no value is not done.
+
+A project with no changie config has every rule asked reported as missing.

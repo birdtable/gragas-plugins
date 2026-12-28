@@ -106,6 +106,12 @@ func (Changie) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 	if w.dir == "" {
 		return out, nil
 	}
+	// With no config of the project's there is nothing to compare, and every rule asked is missing.
+	if len(req.Own) == 0 {
+		for _, r := range slices.Sorted(maps.Keys(w.rules)) {
+			out.Missing = append(out.Missing, wire.MissingRule{Rule: r, Folders: w.rules[r]})
+		}
+	}
 	for _, f := range req.Own {
 		var doc yaml.Node
 		var c struct {

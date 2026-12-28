@@ -33,7 +33,13 @@ func cases() []kase {
 		{"3-compare", "compare", compare("unreleasedDir: unreleased\n")},
 		{"4-compare", "compare", compare("unreleasedDir: next\n")},
 		{"5-compare", "compare", compare("kinds: [")},
+		{"6-compare", "compare", noConfig(compare(""))},
 	}
+}
+
+func noConfig(r wire.CompareRequest) wire.CompareRequest {
+	r.Own = []wire.File{}
+	return r
 }
 
 type kase struct {

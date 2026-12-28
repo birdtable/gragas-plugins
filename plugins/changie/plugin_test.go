@@ -52,6 +52,20 @@ func TestAFileThatDoesNotReadIsUnread(t *testing.T) {
 	}
 }
 
+func TestNoConfigIsMissing(t *testing.T) {
+	got, err := Changie{}.Compare(wire.CompareRequest{Packages: packages(unreleased), Own: []wire.File{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := []string{}
+	for _, m := range got.Missing {
+		rules = append(rules, m.Rule)
+	}
+	if s, want := strings.Join(rules, " "), "supply.release.5"; s != want {
+		t.Errorf("missing %q, want %q", s, want)
+	}
+}
+
 func TestAnEntryWithNoValueIsNotDone(t *testing.T) {
 	got, err := Changie{}.Build(wire.BuildRequest{Packages: packages("")})
 	if err != nil {
