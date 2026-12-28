@@ -1,0 +1,40 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "jscpd",
+        "argv": [
+          "--config",
+          "{scratch}/gragas-jscpd.json",
+          "--max-size",
+          "100mb",
+          "--reporters",
+          "json",
+          "--output",
+          "{scratch}/gragas-jscpd-report",
+          "--absolute",
+          "--no-gitignore",
+          "--exit-code",
+          "0",
+          "--silent",
+          "{scratch}/a.ts",
+          "{scratch}/b.ts"
+        ],
+        "place": [
+          {
+            "path": "gragas-jscpd.json",
+            "data": {
+              "text": "{\n  \"minTokens\": 50,\n  \"minLines\": 5\n}\n"
+            }
+          }
+        ],
+        "collect": [
+          "gragas-jscpd-report/jscpd-report.json"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

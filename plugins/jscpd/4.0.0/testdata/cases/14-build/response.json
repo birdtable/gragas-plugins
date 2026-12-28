@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the key \"mode\" is not read by this plugin, and it may narrow what jscpd looks at",
+    "path": "/packages/0/entries/0/options"
+  }
+}

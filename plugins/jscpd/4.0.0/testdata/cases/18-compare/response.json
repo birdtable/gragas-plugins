@@ -1,0 +1,12 @@
+{
+  "ok": {
+    "lines": [],
+    "missing": [],
+    "unread": [
+      {
+        "file": ".jscpd.json",
+        "why": "it is not a JSON object: unexpected end of JSON input"
+      }
+    ]
+  }
+}

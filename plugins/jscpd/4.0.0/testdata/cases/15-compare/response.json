@@ -1,0 +1,28 @@
+{
+  "ok": {
+    "lines": [
+      {
+        "file": ".jscpd.json",
+        "line": 2,
+        "end_line": 2,
+        "rule": "code.copy.1",
+        "folders": [],
+        "verdict": "covered",
+        "ours": 50,
+        "theirs": 50
+      },
+      {
+        "file": ".jscpd.json",
+        "line": 3,
+        "end_line": 3,
+        "rule": "code.copy.1",
+        "folders": [],
+        "verdict": "covered",
+        "ours": 5,
+        "theirs": 5
+      }
+    ],
+    "missing": [],
+    "unread": []
+  }
+}

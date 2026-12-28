@@ -1,0 +1,34 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "compare",
+  "body": {
+    "tool_version": "5.4.4",
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "jscpd/duplicate-code",
+            "target": "source",
+            "severity": "error",
+            "options": {
+              "minLines": 5,
+              "minTokens": 50
+            },
+            "trial": false,
+            "rules": [
+              "code.copy.1"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "built": [],
+    "own": [],
+    "results": []
+  }
+}

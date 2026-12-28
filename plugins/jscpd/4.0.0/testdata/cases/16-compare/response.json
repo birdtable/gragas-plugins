@@ -1,0 +1,31 @@
+{
+  "ok": {
+    "lines": [
+      {
+        "file": ".jscpd.json",
+        "line": 2,
+        "end_line": 2,
+        "rule": "code.copy.1",
+        "folders": [],
+        "verdict": "weaker",
+        "ours": 50,
+        "theirs": 100,
+        "looser": true
+      },
+      {
+        "file": ".jscpd.json",
+        "line": 3,
+        "end_line": 3,
+        "rule": "code.copy.1",
+        "folders": [],
+        "verdict": "weaker",
+        "theirs": [
+          "**/*.gen.ts"
+        ],
+        "looser": true
+      }
+    ],
+    "missing": [],
+    "unread": []
+  }
+}

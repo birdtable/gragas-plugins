@@ -1,0 +1,38 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "jscpd.json",
+        "text": "{\n  \"minTokens\": 50,\n  \"minLines\": 5\n}\n",
+        "role": "built",
+        "folder": ""
+      },
+      {
+        "path": "shown.json",
+        "text": "{\n  \"report\": [\n    {\n      \"rule\": \"code.copy.1\",\n      \"level\": \"report\",\n      \"folders\": []\n    }\n  ],\n  \"shown\": []\n}\n",
+        "role": "shown",
+        "folder": ""
+      }
+    ],
+    "requires": [],
+    "lines": [],
+    "not_done": [
+      {
+        "rule": "code.copy.1",
+        "what": "leave-out-folder",
+        "folders": [
+          "packages/b"
+        ],
+        "why": "the built config cannot turn the check off for part of a run"
+      },
+      {
+        "rule": "code.copy.1",
+        "what": "level-report",
+        "folders": [
+          ""
+        ],
+        "why": "the built config cannot turn the check off for part of a run"
+      }
+    ]
+  }
+}

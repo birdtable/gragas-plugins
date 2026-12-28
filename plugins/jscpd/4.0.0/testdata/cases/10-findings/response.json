@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "jscpd did not exit 0: Error: path does not exist: a.ts",
+    "findings": []
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "jscpd.json",
+        "text": "{\n  \"minTokens\": 50,\n  \"minLines\": 5\n}\n",
+        "role": "built",
+        "folder": ""
+      }
+    ],
+    "requires": [],
+    "lines": [],
+    "not_done": [
+      {
+        "rule": "code.copy.1",
+        "what": "change",
+        "folders": [
+          "packages/a"
+        ],
+        "why": "jscpd has one config for a whole run"
+      }
+    ]
+  }
+}
