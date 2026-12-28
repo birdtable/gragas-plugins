@@ -312,6 +312,8 @@ func (c comparison) item(n *yaml.Node, path []string) {
 		}
 		had := valueAt(c.ours, path)
 		switch {
+		case c.newRule(path):
+			c.line(n, linter, wire.VerdictExtra, "", text(n), "")
 		case had == nil && (denies(at) || !c.held(linter)):
 			c.line(n, linter, wire.VerdictExtra, "", text(n), "")
 		case had == nil:
@@ -326,6 +328,17 @@ func (c comparison) item(n *yaml.Node, path []string) {
 			c.line(n, linter, "", "", text(n), "")
 		}
 	}
+}
+
+// newRule is whether path lies in a depguard rule under a name the rulebook's rules do not have. depguard judges a
+// file by every rule that matches it (OpenPeeDeeP/depguard v2.2.1, whichLists), so such a rule only forbids more. With no
+// rule of the rulebook's, depguard's default stands and a rule of the project's takes its place: that is not one.
+func (c comparison) newRule(path []string) bool {
+	if len(path) < 5 || strings.Join(path[:4], ".") != "linters.settings.depguard.rules" {
+		return false
+	}
+	rules := valueAt(c.ours, path[:4])
+	return rules != nil && valueAt(rules, path[4:5]) == nil
 }
 
 // denies is whether a row of the list at the folded path only forbids more.
@@ -412,6 +425,8 @@ func (c comparison) value(key, n *yaml.Node, path []string) {
 		c.line(key, "", "", "", now, "")
 	case linter == "":
 		c.line(key, "", wire.VerdictExtra, "", now, "")
+	case c.newRule(path):
+		c.line(key, linter, wire.VerdictExtra, "", now, "")
 	case had == nil && !c.held(linter):
 		c.line(key, linter, wire.VerdictExtra, "", now, "")
 	case had == nil:
