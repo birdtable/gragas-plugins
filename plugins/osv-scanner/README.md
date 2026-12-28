@@ -1,6 +1,6 @@
 # osv-scanner
 
-The osv-scanner plugin of plugin contract 3, for osv-scanner 2.7.1 and later 2.7 releases.
+The osv-scanner plugin, for osv-scanner 2.7.1 and later 2.7 releases.
 
 osv-scanner has no rules: a finding is an advisory a package matches, and the advisory set changes daily. So there is
 one entry, `vulnerability`, always on at severity error, and every finding is keyed by it. The entry's value lists
