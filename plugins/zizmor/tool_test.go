@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -16,7 +16,7 @@ import (
 // package's folder.
 const realTool = "../../.tools/bin/zizmor"
 
-func pinnedZizmor(t *testing.T) string {
+func pinnedZizmor(t *testing.T) *testkit.Binary {
 	t.Helper()
 	tool, err := exec.LookPath(realTool)
 	if err != nil {
@@ -28,21 +28,22 @@ func pinnedZizmor(t *testing.T) string {
 	if tool, err = filepath.Abs(tool); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.CommandContext(t.Context(), tool, "--version").CombinedOutput(); err != nil || !strings.HasPrefix(string(out), "zizmor 1.32.0") {
-		t.Fatalf("%s is not the pinned release (%v): %s", realTool, err, out)
+	z := testkit.Program(tool).Env(os.Environ()...)
+	if r := z.Run("--version"); r.Code != 0 || !strings.HasPrefix(r.Out(), "zizmor 1.32.0") {
+		t.Fatalf("%s is not the pinned release (exit %d): %s", realTool, r.Code, r.Out())
 	}
-	return tool
+	return z
 }
 
 // auditedBy plans a run over one workflow, runs the planned words with the real tool, and gives the plugin's
 // reading of what it printed: the audits it reports.
-func auditedBy(t *testing.T, tool, text string) []string {
+func auditedBy(t *testing.T, tool *testkit.Binary, text string) []string {
 	t.Helper()
 	return auditedWith(t, tool, wire.BuiltFile{}, text)
 }
 
 // auditedWith is auditedBy with a config the project names, when it has a path.
-func auditedWith(t *testing.T, tool string, config wire.BuiltFile, text string) []string {
+func auditedWith(t *testing.T, tool *testkit.Binary, config wire.BuiltFile, text string) []string {
 	t.Helper()
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -76,21 +77,12 @@ func auditedWith(t *testing.T, tool string, config wire.BuiltFile, text string) 
 	for i, a := range run.Argv {
 		args[i] = strings.ReplaceAll(a, "{scratch}", dir)
 	}
-	cmd := exec.CommandContext(t.Context(), tool, args...)
-	cmd.Dir = dir
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	stdout, err := cmd.Output()
-	exit := 0
-	if err != nil {
-		var ee *exec.ExitError
-		if !errors.As(err, &ee) {
-			t.Fatal(err)
-		}
-		exit = ee.ExitCode()
+	r := tool.Dir(dir).Run(args...)
+	if r.Code < 0 {
+		t.Fatal(r.Stderr)
 	}
 	cut := false
-	result := wire.Result{Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: stdout}, Stderr: &wire.Bytes{Data: []byte(stderr.String())}, Cut: &cut, Files: []wire.File{}}
+	result := wire.Result{Kind: wire.KindRun, Exit: &r.Code, Stdout: &wire.Bytes{Data: []byte(r.Stdout)}, Stderr: &wire.Bytes{Data: []byte(r.Stderr)}, Cut: &cut, Files: []wire.File{}}
 	g.Have = []wire.Result{result}
 	got, err := Zizmor{}.Findings(wire.FindingsRequest{Gathered: g, Fixtures: []string{workflow}})
 	if err != nil {

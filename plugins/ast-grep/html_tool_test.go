@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -29,20 +28,18 @@ func TestTheToolReadsHTMLForEachLanguageOfInHTML(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "other.py"), []byte("eval(\"1\")\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), tool, "scan", "--rule", "rules.yml", "--json=compact",
+	// A rule of severity warning exits 0, so another exit is the tool's own.
+	r := tool.Dir(dir).Run("scan", "--rule", "rules.yml", "--json=compact",
 		"css.html", "javascript.html", "typescript.html", "tsx.html", "other.py")
-	cmd.Dir = dir
-	// A rule of severity warning exits 0, so an error is the tool's own.
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("scan: %v\n%s", err, out)
+	if r.Code != 0 {
+		t.Fatalf("scan, exit %d:\n%s", r.Code, r.Out())
 	}
 	var matches []struct {
 		File   string `json:"file"`
 		RuleID string `json:"ruleId"`
 	}
-	if err := json.Unmarshal(out, &matches); err != nil {
-		t.Fatalf("%v\n%s", err, out)
+	if err := json.Unmarshal([]byte(r.Stdout), &matches); err != nil {
+		t.Fatalf("%v\n%s", err, r.Stdout)
 	}
 	got := map[string]bool{}
 	for _, m := range matches {

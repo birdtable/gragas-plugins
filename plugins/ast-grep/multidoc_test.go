@@ -1,16 +1,14 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
-	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -35,7 +33,7 @@ func repoRoot(t *testing.T) string {
 
 // pinnedAstGrep is the real ast-grep tools.yaml pins, placed in .tools/bin by `hatch tools fetch ast-grep`. Without it a
 // test skips, but on CI, where a skip would be a quiet green, it fails.
-func pinnedAstGrep(t *testing.T) string {
+func pinnedAstGrep(t *testing.T) *testkit.Binary {
 	t.Helper()
 	name := "ast-grep"
 	if runtime.GOOS == "windows" {
@@ -48,7 +46,7 @@ func pinnedAstGrep(t *testing.T) string {
 		}
 		t.Skipf("did not run: no %s (place it with: task go-tests, or hatch tools fetch -C . --platform %s/%s ast-grep)", path, runtime.GOOS, runtime.GOARCH)
 	}
-	return path
+	return testkit.Program(path).Env(os.Environ()...)
 }
 
 // projectRulesJSON is a rule file of the project's own, with one rule.
@@ -66,19 +64,13 @@ type match struct {
 // found an error-severity match, which the merged rules have.
 func scan(t *testing.T, dir string, args ...string) map[string]match {
 	t.Helper()
-	cmd := exec.Command(pinnedAstGrep(t), append([]string{"scan", "--json=compact"}, args...)...)
-	cmd.Dir = dir
-	var out, errb bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &errb
-	if err := cmd.Run(); err != nil {
-		var ee *exec.ExitError
-		if !errors.As(err, &ee) || ee.ExitCode() != 1 {
-			t.Fatalf("ast-grep did not run: %v\n%s", err, errb.String())
-		}
+	r := pinnedAstGrep(t).Dir(dir).Run(append([]string{"scan", "--json=compact"}, args...)...)
+	if r.Code != 0 && r.Code != 1 {
+		t.Fatalf("ast-grep did not run, exit %d:\n%s", r.Code, r.Stderr)
 	}
 	var ms []match
-	if err := json.Unmarshal(out.Bytes(), &ms); err != nil {
-		t.Fatalf("the report is not one JSON list: %v\n%s", err, out.String())
+	if err := json.Unmarshal([]byte(r.Stdout), &ms); err != nil {
+		t.Fatalf("the report is not one JSON list: %v\n%s", err, r.Stdout)
 	}
 	got := map[string]match{}
 	for _, m := range ms {
