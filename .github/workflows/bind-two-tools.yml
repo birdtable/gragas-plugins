@@ -1,0 +1,29 @@
+# A trial on the branch trial/bind-two-tools, which is never merged: gragas's rule new, bind and prove over a
+# throwaway checkout of the public rulebook, one job a tool. It approves plugins, so the script refuses any machine but
+# a GitHub-hosted runner. No secret, read access only.
+name: bind-two-tools
+on:
+  push:
+    branches: [trial/bind-two-tools]
+permissions:
+  contents: read
+jobs:
+  try:
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [eslint, ast-grep]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: a new rule, bound and proved
+        env:
+          TOOL: ${{ matrix.tool }}
+        run: bash .github/ci/trial/bind.sh "$TOOL"
