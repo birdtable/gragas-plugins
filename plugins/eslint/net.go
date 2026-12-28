@@ -25,8 +25,12 @@ const typeScriptFiles = "**/*.ts"
 // quietRules is each rule that such an object sets to anything but "error" or 2, by its key in the object's rules, with
 // what of those objects was not followed.
 func quietRules(config []wire.Config) map[string][]string {
+	return quietBeside(config, unseen(config))
+}
+
+// quietBeside is quietRules where what unseen says of the config is in hand.
+func quietBeside(config []wire.Config, whole []string) map[string][]string {
 	out := map[string][]string{}
-	whole := unseen(config)
 	for _, f := range config {
 		if f.Data == nil {
 			continue
@@ -184,8 +188,8 @@ func ownText(config []wire.Config) string {
 // withNotJudged adds notJudgedFor to the options of each entry that is on. It names the patterns that quietRules has
 // for the rule, where the project's own text names the rule too, and what differ has for the entry, unless the project
 // adds nothing to the built file: what the prints hold apart is then the release's, and otherwise the read can't tell.
-func withNotJudged(config []wire.Config, resp wire.EntriesResponse, differ map[string][]string) (wire.EntriesResponse, error) {
-	quiet, own, release := quietRules(config), ownText(config), addsNothing(config)
+func withNotJudged(config []wire.Config, whole []string, resp wire.EntriesResponse, differ map[string][]string) (wire.EntriesResponse, error) {
+	quiet, own, release := quietBeside(config, whole), ownText(config), addsNothing(config)
 	for n, entry := range resp.Entries {
 		rule := entry.Key
 		if base, _, ban := splitBan(rule); ban {

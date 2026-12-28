@@ -24,7 +24,7 @@ func TestTheLineBuildGivesBringsTheBuiltRules(t *testing.T) {
 	if err := os.MkdirAll(placed, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(placed, "eslint.config.mjs"), []byte(presetOfCase(t, "5.1.2", "19-preset")), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(placed, "eslint.config.mjs"), []byte(presetOfCase(t, "5.1.3", "19-preset")), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	config := func(text string) {

@@ -129,17 +129,37 @@ func folder(pattern string) string {
 	return p
 }
 
-// patterns is every text the config names under files, ignores and globalIgnores. One that is built or imported is not
-// among them.
-func patterns(config []wire.Config) []string {
-	var out []string
+// scanned is one config file as written has it, with where scopeAt finds its keys.
+type scanned struct {
+	text string
+	at   [][]int
+}
+
+// scan reads each file of the config that has a text.
+func scan(config []wire.Config) []scanned {
+	var out []scanned
 	for _, f := range config {
 		if f.Data == nil {
 			continue
 		}
 		text := written(f)
-		for _, at := range scopeAt.FindAllStringIndex(text, -1) {
-			for _, m := range quoted.FindAllStringSubmatch(listed(text[at[1]:]), -1) {
+		out = append(out, scanned{text: text, at: scopeAt.FindAllStringIndex(text, -1)})
+	}
+	return out
+}
+
+// patterns is every text the config names under files, ignores and globalIgnores. One that is built or imported is not
+// among them.
+func patterns(config []wire.Config) []string {
+	return patternsOf(scan(config))
+}
+
+// patternsOf is patterns of files already scanned.
+func patternsOf(files []scanned) []string {
+	var out []string
+	for _, f := range files {
+		for _, at := range f.at {
+			for _, m := range quoted.FindAllStringSubmatch(listed(f.text[at[1]:]), -1) {
 				out = append(out, m[1]+m[2]+m[3])
 			}
 		}
@@ -172,14 +192,11 @@ func followed(pattern string, ignored bool) bool {
 }
 
 // underFiles is the patterns a files key names.
-func underFiles(config []wire.Config) map[string]bool {
+func underFiles(config []scanned) map[string]bool {
 	out := map[string]bool{}
 	for _, f := range config {
-		if f.Data == nil {
-			continue
-		}
-		text := written(f)
-		for _, at := range scopeAt.FindAllStringIndex(text, -1) {
+		text := f.text
+		for _, at := range f.at {
 			if !strings.HasPrefix(text[at[0]:], "files") {
 				continue
 			}
@@ -204,25 +221,23 @@ func htmlComments(text string) []string {
 // ignores that are built or imported, and a basePath, which moves the folder both are read from.
 func unseen(config []wire.Config) []string {
 	stories := len(rootProbes(config)) > len(probes)
-	passes := presetPasses(config, stories)
-	files := underFiles(config)
-	out := slices.DeleteFunc(patterns(config), func(p string) bool {
+	texts := scan(config)
+	passes := presetPasses(texts, stories)
+	files := underFiles(texts)
+	out := slices.DeleteFunc(patternsOf(texts), func(p string) bool {
 		if ofPreset(p, stories) {
 			return passes[p]
 		}
 		return followed(p, !files[p])
 	})
-	for _, f := range config {
-		if f.Data == nil {
-			continue
-		}
-		text := written(f)
+	for _, f := range texts {
+		text := f.text
 		if basePath.MatchString(text) {
 			out = append(out, "basePath")
 		}
 		out = append(out, unfollowedKeys(text)...)
 		out = append(out, htmlComments(text)...)
-		for _, at := range scopeAt.FindAllStringIndex(text, -1) {
+		for _, at := range f.at {
 			name := "ignores"
 			if strings.HasPrefix(text[at[0]:], "files") {
 				name = "files"
@@ -312,9 +327,10 @@ func unbuilt(s string) string {
 	return s
 }
 
-// withNotLookedAt adds the entry that names the patterns the read does not follow, where the config has one.
-func withNotLookedAt(config []wire.Config, resp wire.EntriesResponse, left ...string) (wire.EntriesResponse, error) {
-	named := append(unseen(config), left...)
+// withNotLookedAt adds the entry that names the patterns the read does not follow, where the config has one. whole is
+// what unseen says of the config.
+func withNotLookedAt(whole []string, resp wire.EntriesResponse, left ...string) (wire.EntriesResponse, error) {
+	named := append(slices.Clone(whole), left...)
 	if len(named) == 0 {
 		return resp, nil
 	}
@@ -406,13 +422,12 @@ func refuseTooManyFolders(config []wire.Config) error {
 }
 
 // onIn is each rule that is on in the print at index at of have, or none for the word undefined; said is false there.
-func (e Eslint) onIn(req wire.EntriesRequest, at int) (on map[string]wire.Entry, said bool, err error) {
+func onIn(prints printsRead, at int) (on map[string]wire.Entry, said bool, err error) {
 	on = map[string]wire.Entry{}
-	if r := req.Have[at]; r.Exit != nil && *r.Exit == 0 && r.Stdout != nil && strings.TrimSpace(string(r.Stdout.Raw())) == "undefined" {
+	if r := prints.req.Have[at]; r.Exit != nil && *r.Exit == 0 && r.Stdout != nil && strings.TrimSpace(string(r.Stdout.Raw())) == "undefined" {
 		return on, false, nil
 	}
-	req.Have = req.Have[:at+1]
-	resp, err := e.printed(req)
+	resp, err := prints.at(at)
 	if err != nil {
 		return nil, false, err
 	}
@@ -462,13 +477,13 @@ func madeDir(dir string) bool {
 
 // ignoredWhole says whether the folder at index n of read's has no config printed for either probe, where the root has one
 // for each.
-func (e Eslint) ignoredWhole(req wire.EntriesRequest, runs []int, read reading, n int) (bool, error) {
+func ignoredWhole(prints printsRead, runs []int, read reading, n int) (bool, error) {
 	for kind := range probes {
-		_, rootSaid, err := e.onIn(req, runs[kind])
+		_, rootSaid, err := onIn(prints, runs[kind])
 		if err != nil {
 			return false, err
 		}
-		_, said, err := e.onIn(req, runs[len(read.root)+len(probes)*n+kind])
+		_, said, err := onIn(prints, runs[len(read.root)+len(probes)*n+kind])
 		if err != nil || !rootSaid || said {
 			return false, err
 		}
@@ -481,7 +496,7 @@ func (e Eslint) ignoredWhole(req wire.EntriesRequest, runs []int, read reading, 
 // them has it, and names under notFor too each of them where a probe has it not on. A folder the config ignores as a
 // whole is named by no rule's options: each rule that is on gets an exception for it. A folder whose print has a rule at
 // the root's strength and set otherwise is added to differ. runs are the indexes in have of the prints, the root's and then each folder's of read.
-func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, resp wire.EntriesResponse, differ map[string][]string) (wire.EntriesResponse, error) {
+func withScope(prints printsRead, runs []int, read reading, resp wire.EntriesResponse, differ map[string][]string) (wire.EntriesResponse, error) {
 	dirs := read.dirs
 	if len(dirs) == 0 {
 		return resp, nil
@@ -496,7 +511,7 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, res
 	// ignored are the folders the config ignores as a whole, a made one left out: that one is not told at all.
 	var ignored []string
 	for n, dir := range dirs {
-		whole, err := e.ignoredWhole(req, runs, read, n)
+		whole, err := ignoredWhole(prints, runs, read, n)
 		if err != nil {
 			return resp, err
 		}
@@ -505,13 +520,13 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, res
 		}
 	}
 	for kind := range probes {
-		root, said, err := e.onIn(req, runs[kind])
+		root, said, err := onIn(prints, runs[kind])
 		if err != nil {
 			return resp, err
 		}
 		rootSaid := said
 		for n, dir := range dirs {
-			on, said, err := e.onIn(req, runs[len(read.root)+len(probes)*n+kind])
+			on, said, err := onIn(prints, runs[len(read.root)+len(probes)*n+kind])
 			if err != nil {
 				return resp, err
 			}
@@ -554,11 +569,11 @@ func (e Eslint) withScope(req wire.EntriesRequest, runs []int, read reading, res
 	for n, dir := range dirs {
 		made := madeDir(dir)
 		for kind := range probes {
-			_, rootSaid, err := e.onIn(req, runs[kind])
+			_, rootSaid, err := onIn(prints, runs[kind])
 			if err != nil {
 				return resp, err
 			}
-			on, said, err := e.onIn(req, runs[len(read.root)+len(probes)*n+kind])
+			on, said, err := onIn(prints, runs[len(read.root)+len(probes)*n+kind])
 			if err != nil {
 				return resp, err
 			}

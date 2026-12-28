@@ -40,8 +40,12 @@ folder alone is named as not done.
 
 `compare` reads the project's own file against the entries. An audit of theirs that the file switches off, ignores a
 place for, ranks lower or lets more through by ref is weaker. A `config` of such an audit that the plugin cannot judge
-is not read. A `zizmor.yml` of the project's elsewhere is not read by the run, which names the built file. gragas does
-not compare a project's own file below `.github/`.
+is not read. The run names the built file, so it reads no other.
+
+Run without `--config`, zizmor takes one file of the project's own, the first of `.github/zizmor.yml`,
+`.github/zizmor.yaml`, `zizmor.yml` and `zizmor.yaml`. `gragas check` reports each of them the project keeps, whatever
+it sets, and `compare` is not given it: move its lines to `project.yml` and delete it. This needs gragas 0.8.1 or
+later.
 
 ## Setting zizmor up for gragas
 

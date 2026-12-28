@@ -4,8 +4,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-
-	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
 // The preset writes patterns that no probe answers whole: JSX's parser option, and storybook's files, whose probes are
@@ -165,14 +163,11 @@ func probedFor(pattern string, among []string, flat bool) bool {
 }
 
 // presetPasses is the preset's patterns that every place naming them leaves harmless.
-func presetPasses(config []wire.Config, stories bool) map[string]bool {
+func presetPasses(config []scanned, stories bool) map[string]bool {
 	passes := map[string]bool{}
 	for _, f := range config {
-		if f.Data == nil {
-			continue
-		}
-		text := written(f)
-		for _, at := range scopeAt.FindAllStringIndex(text, -1) {
+		text := f.text
+		for _, at := range f.at {
 			var among []string
 			list := listed(text[at[1]:])
 			flat := strings.Count(masked(list), "[") <= 1
