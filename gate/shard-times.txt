@@ -33,7 +33,7 @@ lychee/3.0.0 156
 markdownlint-cli2/4.0.0 166
 oasdiff/3.0.0 88
 osv-scanner/3.0.0 23
-prettier/3.0.1 146
+prettier/4.0.0 146
 spectral/3.0.0 262
 spectral/4.0.0 262
 squawk/3.0.0 124

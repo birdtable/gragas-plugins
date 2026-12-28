@@ -1,4 +1,4 @@
-// Command prettier is the Prettier plugin of plugin contract 3, written on the SDK's plugin package: the plugin reads
+// Command prettier is the Prettier plugin of plugin contract 4, written on the SDK's plugin package: the plugin reads
 // the config itself, so no config is run, and Prettier only checks. Built for wasip1 it is
 // plugins/prettier/<version>/plugin.wasm.
 package main

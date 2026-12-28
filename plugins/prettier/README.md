@@ -7,7 +7,8 @@ The Prettier plugin checks that TypeScript, JavaScript and JSON files are writte
 
 One config, at the project's root: `.prettierrc`, `.prettierrc.{json,yaml,yml,toml}` or the `prettier` object of
 `package.json`. A config that is code, a shared config (a string), a `package.yaml`, a second config and a config in a
-folder below are refused. The plugin reads the config and hands Prettier what it read, so Prettier runs no file of the
+folder below are refused. A `package.json` or `package.yaml` with no
+`prettier` key is no config. The plugin reads the config and hands Prettier what it read, so Prettier runs no file of the
 project.
 
 Served, at the top and in `overrides`: `arrowParens`, `bracketSameLine`, `bracketSpacing`,
@@ -22,6 +23,9 @@ did not happen.
 No config that passes writes a file or names code to run. The served options say how code is written, and a project's
 choice of them is no finding. Two of them leave something unlooked at, with no finding: `endOfLine: "auto"` the line
 ends, and `embeddedLanguageFormatting: "off"` the embedded code. `.editorconfig` is not read.
+
+The plugin has no `build` and no `compare`: its one entry says that files are formatted, and the options that say how
+are the project's own.
 
 ## What is checked
 
