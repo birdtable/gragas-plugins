@@ -24,8 +24,7 @@ No config that passes writes a file or names code to run. The served options say
 choice of them is no finding. Two of them leave something unlooked at, with no finding: `endOfLine: "auto"` the line
 ends, and `embeddedLanguageFormatting: "off"` the embedded code. `.editorconfig` is not read.
 
-The plugin has no `build` and no `compare`: its one entry says that files are formatted, and the options that say how
-are the project's own.
+The plugin has no `build` and no `compare`: its one entry says that files are formatted.
 
 ## What is checked
 
