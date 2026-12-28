@@ -3,7 +3,7 @@
   "needs": [],
   "kind": "tool",
   "name": "golangci-lint",
-  "version": "7.0.1",
+  "version": "7.0.2",
   "tool": "golangci-lint",
   "tool_versions": ">=2.15.0 <3.0.0",
   "targets": [
