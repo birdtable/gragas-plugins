@@ -30,10 +30,14 @@ const (
 // tool. Each path is the lower-cased segments joined by a dot.
 type folded map[string]kind
 
+// onRead is told the size of each config document reads. A test counts them.
+var onRead = func(int) {}
+
 // document is the root mapping of a config, or the reason it is not read: the text is no YAML or JSON, is not one
 // document, is not a mapping, or uses a form that makes one place stand for another (an anchor, an alias, a merge
 // key, a tag) or writes a key twice.
 func document(data []byte) (*yaml.Node, error) {
+	onRead(len(data))
 	var doc yaml.Node
 	d := yaml.NewDecoder(bytes.NewReader(data))
 	if err := d.Decode(&doc); err != nil && !errors.Is(err, io.EOF) {
@@ -216,19 +220,28 @@ func valueAt(m *yaml.Node, path []string) *yaml.Node {
 // yamlJSON is the YAML document data as compact JSON, held to what document takes, each mapping in the order it is
 // written. A key written twice is refused.
 func yamlJSON(data []byte) ([]byte, error) {
+	_, text, err := readJSON(data)
+	return text, err
+}
+
+// readJSON is yamlJSON with the root mapping as document would read it from that JSON, so it is not read again.
+func readJSON(data []byte) (*yaml.Node, []byte, error) {
 	root, err := document(data)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var b bytes.Buffer
 	if err := writeNode(&b, root); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return b.Bytes(), nil
+	return root, b.Bytes(), nil
 }
 
-// writeNode writes n as JSON. plain has held n to no alias, so each node is written once.
+// writeNode writes n as JSON, and leaves n as a read of that JSON would give it. plain has held n to no alias, so each
+// node is written once.
 func writeNode(b *bytes.Buffer, n *yaml.Node) error {
+	// The JSON is one line, and it has no comment.
+	n.Line, n.HeadComment, n.LineComment, n.FootComment = 1, "", "", ""
 	switch n.Kind {
 	case yaml.MappingNode:
 		b.WriteByte('{')
@@ -272,9 +285,32 @@ func writeScalar(b *bytes.Buffer, n *yaml.Node) error {
 	}
 	enc := json.NewEncoder(b)
 	enc.SetEscapeHTML(false)
+	from := b.Len()
 	if err := enc.Encode(v); err != nil {
 		return fmt.Errorf("%s", firstLine(err.Error()))
 	}
 	b.Truncate(b.Len() - 1)
+	asJSON(n, v, b.Bytes()[from:])
 	return nil
+}
+
+// asJSON makes the scalar n, whose value is v and whose JSON is written, the node a read of written gives.
+func asJSON(n *yaml.Node, v any, written []byte) {
+	n.Value, n.Style = string(written), 0
+	switch {
+	case v == nil:
+		n.Tag = "!!null"
+	case written[0] == '"':
+		// A time is written as a string.
+		var s string
+		if json.Unmarshal(written, &s) == nil {
+			n.Tag, n.Value, n.Style = "!!str", s, yaml.DoubleQuotedStyle
+		}
+	case written[0] == 't' || written[0] == 'f':
+		n.Tag = "!!bool"
+	case bytes.ContainsAny(written, ".eE"):
+		n.Tag = "!!float"
+	default:
+		n.Tag = "!!int"
+	}
 }

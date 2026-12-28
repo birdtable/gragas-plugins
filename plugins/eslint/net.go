@@ -152,12 +152,9 @@ func typedOtherwise(js, ts []wire.Entry, differ map[string][]string) error {
 	return nil
 }
 
-// commented is a comment of a config, and bare a config that takes the built file and adds nothing to it, its comments
-// gone: every setting ESLint prints for such a config is the built file's.
-var (
-	commented = regexp.MustCompile(`//[^\n]*|/\*(?s:.*?)\*/`)
-	bare      = regexp.MustCompile(`^\s*import\s+([\w$]+)\s+from\s+["']` + regexp.QuoteMeta(builtTarget) + `["'];?\s*export\s+default\s+(?:\[\s*\.\.\.([\w$]+)\s*,?\s*\]|([\w$]+))\s*;?\s*$`)
-)
+// bare is a config that takes the built file and adds nothing to it, read as written has it: every
+// setting ESLint prints for such a config is the built file's.
+var bare = regexp.MustCompile(`^\s*import\s+([\w$]+)\s+from\s+["']` + regexp.QuoteMeta(builtTarget) + `["'];?\s*export\s+default\s+(?:\[\s*\.\.\.([\w$]+)\s*,?\s*\]|([\w$]+))\s*;?\s*$`)
 
 // addsNothing says whether each of the project's own config files is bare.
 func addsNothing(config []wire.Config) bool {
@@ -165,7 +162,7 @@ func addsNothing(config []wire.Config) bool {
 		if f.Data == nil || f.Path == builtRead {
 			continue
 		}
-		m := bare.FindStringSubmatch(commented.ReplaceAllString(string(f.Data.Data), " "))
+		m := bare.FindStringSubmatch(written(f))
 		if m == nil || m[1] != m[2]+m[3] {
 			return false
 		}

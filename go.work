@@ -7,11 +7,15 @@ use (
 	./gate/taskfile
 	./gate/wasm
 	./gate/workflows
+	./plugins/actionlint
+	./plugins/agnix
 	./plugins/ast-grep
 	./plugins/claude-code
 	./plugins/eslint
 	./plugins/golangci-lint
 	./plugins/markdownlint-cli2
 	./plugins/stylelint
+	./plugins/syncpack
 	./plugins/tsc
+	./plugins/zizmor
 )

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "zizmor would not load the config: line 1: field other not found in type main.file",
+    "path": "/config/0/data"
+  }
+}

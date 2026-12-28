@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -68,6 +69,9 @@ func listed(text string) string {
 		case '"', '\'', '`':
 			for i++; i < len(text) && text[i] != c && text[i] != '\n'; i++ {
 				if text[i] == '\\' {
+					if strings.HasPrefix(text[i+1:], "\r\n") {
+						i++
+					}
 					i++
 				}
 			}
@@ -77,14 +81,30 @@ func listed(text string) string {
 }
 
 // written is a config's text with its comments blanked, byte for byte, so that no key and no bracket is read out of one
-// or hidden by one.
+// or hidden by one. Each blank of its code is spaces too, CR and LF apart, so a pattern's "\s" reads what JavaScript
+// reads as blank.
 func written(f wire.Config) string {
-	return overLexemes(f.Data.Text(), func(s string) string {
+	return overParts(f.Data.Text(), func(s string) string {
 		if comment(s) {
 			return strings.Repeat(" ", len(s))
 		}
 		return s
-	})
+	}, spaced)
+}
+
+// spaced is code with each blank but CR and LF written as spaces, as many as it has bytes.
+func spaced(code string) string {
+	var b strings.Builder
+	for i := 0; i < len(code); {
+		r, n := utf8.DecodeRuneInString(code[i:])
+		if isBlank(r) && r != '\n' && r != '\r' {
+			b.WriteString(strings.Repeat(" ", n))
+		} else {
+			b.WriteString(code[i : i+n])
+		}
+		i += n
+	}
+	return b.String()
 }
 
 // folder is the folder a pattern names: its text before the first glob sign, or "" for the root and for one that names
@@ -171,6 +191,15 @@ func underFiles(config []wire.Config) map[string]bool {
 	return out
 }
 
+// htmlComment opens a comment to the line's end in a CommonJS file and none in a module. "-->" does at a line's start
+// alone, which a comment's blanked lines do not show, so it is named wherever it stands in code.
+var htmlComment = regexp.MustCompile(`<!--|-->`)
+
+// htmlComments names each of them that stands in a config's code: which kind of file it is in is not guessed.
+func htmlComments(text string) []string {
+	return htmlComment.FindAllString(overLexemes(text, func(s string) string { return strings.Repeat(" ", len(s)) }), -1)
+}
+
 // unseen is what the config names a folder or a file by that no probe answers: a pattern that is not followed, files or
 // ignores that are built or imported, and a basePath, which moves the folder both are read from.
 func unseen(config []wire.Config) []string {
@@ -192,6 +221,7 @@ func unseen(config []wire.Config) []string {
 			out = append(out, "basePath")
 		}
 		out = append(out, unfollowedKeys(text)...)
+		out = append(out, htmlComments(text)...)
 		for _, at := range scopeAt.FindAllStringIndex(text, -1) {
 			name := "ignores"
 			if strings.HasPrefix(text[at[0]:], "files") {
@@ -270,10 +300,13 @@ func unfollowedKeys(text string) []string {
 	return out
 }
 
+// carried is a "\" before a line's end, which carries a text over it.
+var carried = regexp.MustCompile(`\\[` + lineEnds + `]`)
+
 // unbuilt takes a comment and a text that is written out out of a list, and leaves what is built: a template text with
-// a "$" or an escape, and a regular expression.
+// a "$" or an escape, a text carried over a line's end, and a regular expression.
 func unbuilt(s string) string {
-	if comment(s) || s[0] == '"' || s[0] == '\'' || s[0] == '`' && !strings.ContainsAny(s, "$\\") {
+	if comment(s) || (s[0] == '"' || s[0] == '\'') && !carried.MatchString(s) || s[0] == '`' && !strings.ContainsAny(s, "$\\") {
 		return ""
 	}
 	return s

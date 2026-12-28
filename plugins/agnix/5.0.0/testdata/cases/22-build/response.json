@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "two entries of AS-001 differ in one folder, and the config writes one line",
+    "path": "/packages/0/entries/1/key"
+  }
+}

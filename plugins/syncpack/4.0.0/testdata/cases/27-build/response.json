@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "syncpackrc.json",
+        "text": "{\n  \"strict\": true\n}\n",
+        "role": "built",
+        "folder": ""
+      }
+    ],
+    "requires": [],
+    "lines": [],
+    "not_done": []
+  }
+}
