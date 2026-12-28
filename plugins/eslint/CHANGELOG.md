@@ -1,5 +1,13 @@
 # Changelog of the eslint plugin
 
+## 5.1.2
+
+Since 5.1.1. It is the only version the folder holds.
+
+**Changed**
+
+- The manifest says what `compare` cannot name, a rule a project sets twice, and the try that showed it.
+
 ## 5.1.1
 
 Since 5.1.0. It is the only version the folder holds.
