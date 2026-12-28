@@ -78,7 +78,7 @@ func TestSharedPartsInSomeFiles(t *testing.T) {
 		{"a part left out in a folder, the other still on there", []wire.BuildEntry{part("a", a), part("b", b, "theme/**")}, left("r.b", "theme/old"),
 			[]string{"r.a/a: margin", "theme/** r.a/a: margin; r.b/b: color", "theme/old/** r.a/a: margin"}, nil},
 		{"a part of every file left out in a folder", []wire.BuildEntry{part("a", a), part("b", b, "theme/**")}, left("r.a", "legacy"),
-			[]string{"r.a/a: margin", "theme/** r.a/a: margin; r.b/b: color", "legacy/** -"}, []string{"r.b legacy"}},
+			[]string{"r.a/a: margin", "theme/** r.a/a: margin; r.b/b: color"}, []string{"r.a legacy"}},
 		{"one of two sets left out in a folder", []wire.BuildEntry{part("a", a, "theme/**"), part("b", b, "lib/**")}, left("r.b", "old"),
 			[]string{"theme/** r.a/a: margin", "lib/** r.b/b: color"}, []string{"r.a ", "r.b old"}},
 		{"two values of one property", []wire.BuildEntry{part("a", a), part("b", `{"margin":["y"]}`, "theme/**")}, nil,

@@ -118,6 +118,35 @@ type built struct {
 	missed *notDone
 }
 
+// live is the rules of an entry that run in folder, and whether the entry is there for any.
+func (b built) live(e wire.PresetEntry, folder string) ([]string, bool) {
+	live := slices.DeleteFunc(slices.Clone(e.Rules), func(rule string) bool { return without(b.req, rule, folder) })
+	return live, len(e.Rules) == 0 || len(live) > 0
+}
+
+// valued is an entry with the value the project gave it in folder.
+func (b built) valued(e wire.PresetEntry, live []string, folder string) wire.PresetEntry {
+	for _, c := range b.req.Changed {
+		if c.Key == e.Key && c.Target == e.Target && slices.Contains(live, c.Rule) && holds(c.Folders, folder) {
+			e.Value = c.Value
+		}
+	}
+	return e
+}
+
+// stands is a group as the project's decisions leave it in the package's folder. What is left out there is left out
+// below it too, so no later step needs those entries, and two sets are compared as they will be written.
+func (b built) stands(g group) group {
+	folder := b.req.Packages[b.pkg].Folder
+	out := group{files: g.files, exempt: g.exempt}
+	for i, e := range g.entries {
+		if live, there := b.live(e, folder); there {
+			out.entries, out.at = append(out.entries, b.valued(e, live, folder)), append(out.at, g.at[i])
+		}
+	}
+	return out
+}
+
 // in is the config of a group's entries as they hold in folder: without the rules left out there, with the values
 // changed and the levels set there. An entry two rules share stays while one of them needs it, and goes to warning where
 // every one that needs it does.
@@ -125,8 +154,8 @@ func (b built) in(g group, folder string) (map[string]any, error) {
 	var entries []wire.PresetEntry
 	var at []int
 	for i, e := range g.entries {
-		live := slices.DeleteFunc(slices.Clone(e.Rules), func(rule string) bool { return without(b.req, rule, folder) })
-		if len(e.Rules) > 0 && len(live) == 0 {
+		live, there := b.live(e, folder)
+		if !there {
 			continue
 		}
 		for _, rule := range e.Rules {
@@ -134,11 +163,7 @@ func (b built) in(g group, folder string) (map[string]any, error) {
 				b.missed.add([]string{rule}, whatLeft, b.named(folder), e.Key+" stays for another rule that needs it")
 			}
 		}
-		for _, c := range b.req.Changed {
-			if c.Key == e.Key && c.Target == e.Target && slices.Contains(live, c.Rule) && holds(c.Folders, folder) {
-				e.Value = c.Value
-			}
-		}
+		e = b.valued(e, live, folder)
 		quiet := slices.DeleteFunc(slices.Clone(live), func(rule string) bool { return !warned(b.req, rule, folder) })
 		// a part of a shared setting has no severity of its own
 		_, _, isPart := splitPart(e.Key)
@@ -259,6 +284,10 @@ func groups(pkg wire.BuildPackage) (group, []group) {
 func (b built) config() (map[string]any, error) {
 	pkg := b.req.Packages[b.pkg]
 	plain, scoped := groups(pkg)
+	plain = b.stands(plain)
+	for i := range scoped {
+		scoped[i] = b.stands(scoped[i])
+	}
 	config, err := b.in(plain, pkg.Folder)
 	if err != nil {
 		return nil, err
@@ -272,7 +301,7 @@ func (b built) config() (map[string]any, error) {
 		return out
 	}
 	b.overlapping(scoped)
-	for _, g := range scoped {
+	for i, g := range scoped {
 		here, err := b.in(b.joined(plain, g), pkg.Folder)
 		if err != nil {
 			return nil, err
@@ -288,24 +317,20 @@ func (b built) config() (map[string]any, error) {
 		// Stylelint's overrides have no exclusion, so the exempt files take a later object that puts back what holds in
 		// every file, and switches off the rest
 		if len(g.exempt) > 0 {
-			rules := map[string]any{}
-			for rule := range rulesOf(here) {
-				rules[rule] = rulesOf(config)[rule]
+			back, err := b.back(config, here, scoped, i)
+			if err != nil {
+				return nil, err
 			}
-			back := map[string]any{"files": globs(g.exempt), "rules": rules}
-			if here[directives] != nil {
-				back[directives] = false
-				if config[directives] != nil {
-					back[directives] = config[directives]
-				}
+			if back != nil {
+				back["files"] = globs(g.exempt)
+				overrides = append(overrides, back)
 			}
-			overrides = append(overrides, back)
 		}
 	}
 	below := decidedBelow(b.req, pkg.Folder)
 	// Of a scoped entry, a folder can only switch a rule off: a later override does that. Another value would need
 	// "these files within that folder", which Stylelint cannot name.
-	for _, g := range scoped {
+	for i, g := range scoped {
 		was, err := b.in(g, pkg.Folder)
 		if err != nil {
 			return nil, err
@@ -330,8 +355,18 @@ func (b built) config() (map[string]any, error) {
 				now, ok := rulesOf(here)[rule]
 				switch {
 				case !ok || now == nil && value != nil:
-					if rulesOf(every)[rule] == nil {
+					kept := rulesOf(every)[rule] != nil
+					if !kept {
+						if kept, err = b.held(scoped, i, rule, f); err != nil {
+							return nil, err
+						}
+					}
+					switch {
+					case !kept:
 						off[rule] = nil
+					// of a shared setting with parts, sharedIn says it
+					case !slices.Contains(parted(scoped...), rule):
+						b.stays(g, rule, f)
 					}
 				case !reflect.DeepEqual(now, value):
 					changed = true
@@ -351,6 +386,8 @@ func (b built) config() (map[string]any, error) {
 			}
 		}
 	}
+	// what holds in every file of each folder written so far
+	standing := map[string]map[string]any{pkg.Folder: config}
 	for _, f := range below {
 		here, err := b.in(plain, f)
 		if err != nil {
@@ -363,11 +400,15 @@ func (b built) config() (map[string]any, error) {
 				above = o
 			}
 		}
-		base, err := b.in(plain, above)
-		if err != nil {
+		base := standing[above]
+		if err := b.keep(base, here, plain, scoped, f); err != nil {
 			return nil, err
 		}
+		standing[f] = here
 		diff := differing(base, here)
+		if err := b.replaced(diff, scoped, f); err != nil {
+			return nil, err
+		}
 		if err := b.sharedIn(diff, here, scoped, above, f); err != nil {
 			return nil, err
 		}

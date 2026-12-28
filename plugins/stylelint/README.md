@@ -31,6 +31,9 @@ under another name, add the `extends` there instead, or carry its settings over:
   that extends it, and `build` writes them so.
 - A rule left out of some folders, or at report there, is switched off for them by an override. A rule at report is
   also listed in `stylelint.shown.json`, which Stylelint never loads.
+- Two sets of files can hold one key, each for another rule. An override cannot name the files of one without those of
+  the other, so the key is switched off only where no set holds it. Elsewhere it stays on, and the rule that wanted it
+  off is under `not_done`, as is a rule whose setting another set's override or a folder's takes the place of.
 - An override takes the place of the whole of a shared setting (below), so the override of some files holds the parts of
   every file too.
 - What cannot be said is named under `not_done`: another value within a folder for a rule that holds in some files
