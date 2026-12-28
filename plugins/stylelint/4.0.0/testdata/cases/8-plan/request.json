@@ -1,0 +1,21 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "18.2.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".stylelintrc.json",
+        "data": {
+          "text": "{\"extends\":[\"./.gragas/presets/stylelint/stylelint.config.mjs\"]}"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}

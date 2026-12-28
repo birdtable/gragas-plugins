@@ -1,4 +1,4 @@
-// Command stylelint is the Stylelint plugin of plugin contract 3: one entry for each rule of the printed config.
+// Command stylelint is the Stylelint plugin of plugin contract 4: one entry for each rule of the printed config.
 // Built for wasip1 it is plugins/stylelint/<version>/plugin.wasm.
 package main
 
