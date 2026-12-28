@@ -122,7 +122,7 @@ var projects = []project{
 		files: map[string]string{"cspell.json": `{"version":"0.2","language":"en"}` + "\n"},
 	},
 	{
-		name: "html-validate", plugin: "html-validate", want: refused, met: "no-inline-style", missed: "void-style",
+		name: "html-validate", plugin: "html-validate", want: noReader, met: "no-inline-style", missed: "void-style",
 		files: map[string]string{".htmlvalidate.json": `{"rules":{}}` + "\n"},
 	},
 	{
