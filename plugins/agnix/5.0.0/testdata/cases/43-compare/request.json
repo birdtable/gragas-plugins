@@ -1,0 +1,37 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "compare",
+  "body": {
+    "tool_version": "0.62.0",
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "CC-MEM-018",
+            "target": "prose",
+            "trial": false,
+            "rules": [
+              "agents.instructions.2"
+            ],
+            "severity": "error",
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "built": [],
+    "own": [
+      {
+        "path": "project.toml",
+        "data": {
+          "text": "exclude = [\"CLAUDE.md\"]\n"
+        }
+      }
+    ],
+    "results": []
+  }
+}

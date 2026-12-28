@@ -132,7 +132,7 @@ var projects = []project{
 		files: map[string]string{".vale.ini": "StylesPath = styles\n\n[*.md]\nBasedOnStyles = Vale\n"},
 	},
 	{
-		name: "agnix", plugin: "agnix", want: noReader, met: "one", missed: "two",
+		name: "agnix", plugin: "agnix", want: noReader, met: "AS-001", missed: "AGM-009",
 		files: map[string]string{".agnix.toml": "severity = \"Warning\"\n"},
 	},
 	{

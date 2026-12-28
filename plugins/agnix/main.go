@@ -1,4 +1,4 @@
-// Command agnix is the agnix plugin of plugin contract 3, written on the SDK's plugin package: agnix prints no list
+// Command agnix is the agnix plugin of plugin contract 4, written on the SDK's plugin package: agnix prints no list
 // of the rules a config runs, so the plugin holds the list of one release and reads the config itself. Built for
 // wasip1 it is plugins/agnix/<version>/plugin.wasm.
 package main
