@@ -31,11 +31,11 @@ it away from a file whose language it names. A `rules.yml` of more than 1 MiB is
 its bytes.
 
 `plugin.json` holds one delivery, `place`, and says that the tool extends an installed build too. The plugin's cases
-are in `5.0.0/testdata/cases/` (`go test -update` writes a
+are in `5.0.1/testdata/cases/` (`go test -update` writes a
 response from the plugin's own answer, to be read before it is committed). They hold plan, entries, findings (planted, clean, tool failure), build and compare, with a golden and a recording of the real tool; `merge_test.go`
 and `multidoc_test.go` hold the written file. The wasm is built with:
 
-    GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-buildid= -s -w" -o 5.0.0/plugin.wasm .
+    GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-buildid= -s -w" -o 5.0.1/plugin.wasm .
 
 and its sha256 is the `wasm` line of the manifest.
 

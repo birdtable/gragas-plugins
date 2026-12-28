@@ -3,7 +3,7 @@
   "needs": ["off-entries"],
   "kind": "tool",
   "name": "markdownlint-cli2",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "tool": "markdownlint-cli2",
   "tool_versions": ">=0.24.0 <0.24.1",
   "targets": ["source"],
@@ -54,5 +54,5 @@
     }
   ],
   "waive": {"comment": "<!-- markdownlint-disable-next-line {entry} --> <!-- gragas waiver {waiver} -->"},
-  "wasm": "sha256:3f4898bbdaf4e1e50c74ccd5b727e74eb865470a8ec3993ed1ccd0c49a714e07"
+  "wasm": "sha256:487ab7825c06edb8c6375465653b28ce300ba75c531890f842a224578b581d2f"
 }

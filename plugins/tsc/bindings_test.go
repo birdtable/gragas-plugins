@@ -19,7 +19,7 @@ func TestTheSavedBuild(t *testing.T) {
 	}
 	var req wire.BuildRequest
 	saved := func(name string, into any) {
-		data, err := os.ReadFile("5.0.0/testdata/bindings/" + name)
+		data, err := os.ReadFile("5.0.1/testdata/bindings/" + name)
 		if err != nil {
 			t.Fatal(err)
 		}

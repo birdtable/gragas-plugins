@@ -3,7 +3,7 @@
   "needs": ["off-entries"],
   "kind": "tool",
   "name": "actionlint",
-  "version": "6.0.0",
+  "version": "6.0.1",
   "config_loads_code": false,
   "code_configs": [],
   "tool": "actionlint",
@@ -63,5 +63,5 @@
       "path": ".tools/bin/actionlint"
     }
   ],
-  "wasm": "sha256:d654a8df51890832334ce03c229cf2cdd33ce87edd6130c8b2df509032a3f1d0"
+  "wasm": "sha256:915070ffb5c8ba3f8ed62b35ba3d70565e315e67f6b55b567960b27b714a4b27"
 }

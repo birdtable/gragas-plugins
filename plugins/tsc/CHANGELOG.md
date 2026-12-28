@@ -1,5 +1,11 @@
 # tsc
 
+## 5.0.1
+
+Since 5.0.0.
+
+- Built on gragas-plugin-sdk v0.16.0.
+
 ## 5.0.0
 
 Since 4.0.0.

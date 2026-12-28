@@ -5,7 +5,7 @@
   ],
   "kind": "tool",
   "name": "html-validate",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "tool": "html-validate",
   "tool_versions": ">=11.29.0 <12.0.0",
   "targets": [
@@ -63,5 +63,5 @@
   "waive": {
     "comment": "<!-- [html-validate-disable-next {entry} -- gragas waiver {waiver}] -->"
   },
-  "wasm": "sha256:7a75eeb95160babf8d16cb85d9d45c710aa42e2e382e3c6e71aff134fcbd390a"
+  "wasm": "sha256:dc9c79d1d6ec3fd8f9450efbda6f01bd0203260e736c69a76cbacaff4d096ab0"
 }

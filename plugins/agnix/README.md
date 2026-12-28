@@ -49,7 +49,7 @@ says where its lines belong.
 From the root of the repository:
 
 ```sh
-task wasm -- plugins/agnix "$PWD/plugins/agnix/5.0.1/plugin.wasm"
+task wasm -- plugins/agnix "$PWD/plugins/agnix/5.0.2/plugin.wasm"
 ```
 
-Then write the file's SHA-256 into `5.0.1/plugin.json`.
+Then write the file's SHA-256 into `5.0.2/plugin.json`.

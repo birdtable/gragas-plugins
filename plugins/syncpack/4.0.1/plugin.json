@@ -3,7 +3,7 @@
   "needs": [],
   "kind": "tool",
   "name": "syncpack",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "tool": "syncpack",
   "tool_versions": ">=15.3.3 <16.0.0",
   "targets": [
@@ -126,5 +126,5 @@
       "interpreter": "node"
     }
   ],
-  "wasm": "sha256:a1d2b5948befe7a246c558b5bee7a772894ad7a402c11499e440308a2add6d92"
+  "wasm": "sha256:5c32b8b262d8bda508ba095d0bf0f264efbbf8a70911b495ef952fdf9c518aaa"
 }

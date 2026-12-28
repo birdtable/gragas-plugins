@@ -5,7 +5,7 @@
   ],
   "kind": "tool",
   "name": "zizmor",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "tool": "zizmor",
   "tool_versions": ">=1.32.0 <1.33.0",
   "targets": [
@@ -97,5 +97,5 @@
       "path": ".tools/bin/zizmor"
     }
   ],
-  "wasm": "sha256:aa817ea798c3be0ed076b749ad2cc22073ed5a42d56daa6c4e8663e35df61303"
+  "wasm": "sha256:19e2b63dc3bd491338b7115b417814047b3907b21d0cf96faaaf693801626698"
 }
