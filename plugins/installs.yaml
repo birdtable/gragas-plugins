@@ -261,3 +261,10 @@ packages:
     clear: "2026-12-20"
     licence: ISC
     source: https://www.npmjs.com/package/knip/v/6.56.0
+  - plugin: jscpd
+    package: jscpd
+    version: 5.4.4
+    released: "2026-12-17"
+    clear: "2026-12-24"
+    licence: MIT
+    source: https://www.npmjs.com/package/jscpd/v/5.4.4

@@ -1,22 +1,25 @@
 # jscpd
 
-The jscpd plugin of plugin contract 3. It provides `plan`, `entries`, `findings` and `preset`, for the source
-target.
+The jscpd plugin of plugin contract 4. It provides `plan`, `entries`, `findings`, `build` and `compare`, for the
+source target and jscpd 5.4.
 
-One run reads every file it is handed. The two thresholds, `minTokens` and `minLines`, are the config's: the
-preset writes them from the rule book's options, and `entries` tells the project's, with jscpd's own 50 and 5
-where a file names none. A config key that may narrow what jscpd looks at (`ignore`, `format`, `path`, `mode`,
-`maxSize` and the like) is refused. The run names a config of its own that holds the two numbers alone, so
-nothing else of a file reaches it. Each clone is one error with the key `jscpd/duplicate-code`, at its first place.
+One run reads every file it is handed, since a clone is found across files of one run alone. The two thresholds,
+`minTokens` and `minLines`, are the config's. `entries` tells the project's, with jscpd's own 50 and 5 where a file
+names none. A config key that may narrow what jscpd looks at (`ignore`, `format`, `path`, `mode`, `maxSize` and the
+like) is refused. The run names a config of its own that holds the two numbers alone, so nothing else of a file
+reaches it. Each clone is one error with the key `jscpd/duplicate-code`, at its first place.
+
+`build` writes one `jscpd.json` for the whole project, with the root's numbers. What a folder asks otherwise is named
+under `not_done`, and so is what one config cannot carry. A project runs it with
+`jscpd --config .gragas/presets/jscpd/jscpd.json --exit-code=1 .`, since jscpd by itself exits 0 on a clone.
+
+`compare` reads the text of the project's own config: a higher number finds fewer clones and reads weaker, and so
+does a key that leaves files or clones unreported.
 
 `jscpd:ignore-start` and `jscpd:ignore-end` comments take a block out of the run. The plugin does not see them.
 
 ## Not proven
 
-No run of jscpd stands behind any of this: the flags and the report are read from the 5.4.4 release's documents and
-reporter source. There are no cases, no recordings and no built `plugin.wasm` yet. To be shown by a run:
-
-- the report's `name` is the absolute path with `--absolute`;
-- `--exit-code 0` gives exit 0 whether or not a clone is found, and a failed run does not;
-- a named config stops jscpd from reading the project's;
-- the launcher starts its platform binary under gragas's run.
+jscpd 5.4.4 has shown, run by hand, that the report names absolute paths, that `--exit-code 0` exits 0 on a clone,
+and that a named config shuts out the project's. Nothing shows yet that its launcher starts its platform binary under
+gragas's run. The recordings come from a hosted run.
