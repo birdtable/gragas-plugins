@@ -10,7 +10,9 @@
 #     the config, and so is the committed form in secrets (the config does not turn the scan off);
 #   - ignore: the change adds a .gitleaksignore and a key; red, naming the ignore file, staged and committed;
 #   - held: the base already holds a docs/gitleaks.toml and the change does not touch it; red, naming it, staged and
-#     committed (gate/secrets-refuse.sh reads the whole index; hatch secrets reads what a scanned commit touches);
+#     committed (gate/secrets-refuse.sh reads the whole index, and hatch secrets the whole tree);
+#   - upper: the change adds docs/GitLeaks.TOML and no key; red, naming it, staged and committed. hatch secrets reads the
+#     exact letters alone, so gate/secrets-refuse.sh is all that holds this one;
 #   - big: a key at the end of a file of 12 MB, past the size hatch leaves unread by default; red, staged and committed;
 #   - what a tree can do to hide a key, each red staged and committed and naming the file: a gitleaks:allow
 #     comment, a .gitattributes marking the file -diff, a key in a path holding gitleaks.toml, and a private key in
@@ -113,6 +115,7 @@ w_plant() { key k.txt; }
 w_clean() { echo "a clean file" > k.txt; }
 w_root_config() { put .gitleaks.toml 'title = "none"'; key k.txt; }
 w_ignore() { put .gitleaksignore 'k.txt:private-key:1'; key k.txt; }
+w_upper() { put docs/GitLeaks.TOML 'title = "none"'; }
 b_held() { put docs/gitleaks.toml 'title = "none"'; }
 w_held() { w_clean; }
 w_big() { yes "a clean line of text" | head -c 12000000 > big.txt; echo >> big.txt; key k.tmp; cat k.tmp >> big.txt; rm k.tmp; }
@@ -257,6 +260,7 @@ start big both big big.txt
 start root-config both root_config .gitleaks.toml
 start ignore both ignore .gitleaksignore
 start held both held docs/gitleaks.toml b_held
+start upper both upper docs/GitLeaks.TOML
 # What a tree can do to hide a key (planted by the review). akia is the control: a key with nothing hiding it.
 for c in akia:k.txt allow:k.txt attr:k.txt name:docs/gitleaks.toml name2:k.gitleaks.toml.txt bin:k.bin pdf:docs/k.pdf gosum:go.sum vendor:vendor/k.txt; do
 	start "${c%%:*}" both "${c%%:*}" "${c#*:}"
