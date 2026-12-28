@@ -132,15 +132,15 @@ var projects = []project{
 		files: map[string]string{".vale.ini": "StylesPath = styles\n\n[*.md]\nBasedOnStyles = Vale\n"},
 	},
 	{
-		name: "agnix", plugin: "agnix", want: noReader, met: "AS-001", missed: "AGM-009",
+		name: "agnix", plugin: "agnix", want: notReady, met: "AS-001", missed: "AGM-009",
 		files: map[string]string{".agnix.toml": "severity = \"Warning\"\n"},
 	},
 	{
-		name: "zizmor", plugin: "zizmor", want: noReader, met: "template-injection", missed: "artipacked",
+		name: "zizmor", plugin: "zizmor", want: notReady, met: "template-injection", missed: "artipacked",
 		files: map[string]string{"zizmor.yml": "rules: {}\n"},
 	},
 	{
-		name: "actionlint", plugin: "actionlint", want: noReader, met: "syntax-check", missed: "expression",
+		name: "actionlint", plugin: "actionlint", want: notReady, met: "syntax-check", missed: "expression",
 		files: map[string]string{".github/actionlint.yaml": "self-hosted-runner:\n  labels: []\n"},
 	},
 	{
