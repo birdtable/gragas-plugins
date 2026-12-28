@@ -1,5 +1,10 @@
 # Changelog of the golangci-lint plugin
 
+## 7.0.1
+
+Since 7.0.0. A build with a large `project.yml` reads it fewer times, and joining a long list costs about the same for
+each row. The built files are the same.
+
 ## 7.0.0
 
 Since 6.0.0. A major version: the manifest is of plugin contract 4. It is the only version the folder holds.

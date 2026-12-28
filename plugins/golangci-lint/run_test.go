@@ -184,7 +184,11 @@ func TestARunReportsEveryFinding(t *testing.T) {
 
 // TestAFixtureRunsCopyCountsFromTheRunsFolder holds the copy of the built file a fixture run is given to one line.
 func TestAFixtureRunsCopyCountsFromTheRunsFolder(t *testing.T) {
-	built, err := rootPaths([]byte(`{"version":"2"}`), builtPathMode)
+	root, err := document([]byte(`{"version":"2"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, err := rootPaths(root, builtPathMode)
 	if err != nil {
 		t.Fatal(err)
 	}
