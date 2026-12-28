@@ -1,1 +1,0 @@
-{"ok":{"findings":[{"key":"files","message":"Unused files: src/orphan.ts","path":"src/orphan.ts","severity":"error"}],"ran":true}}
