@@ -49,17 +49,6 @@ func inside(folder, glob string) string {
 	return strings.Repeat("../", strings.Count(folder, "/")+1) + glob
 }
 
-// outside is inside undone: a glob of the config in folder as it reads from the repository's root.
-func outside(folder, glob string) string {
-	if folder == "" || strings.HasPrefix(glob, "**/") {
-		return glob
-	}
-	if rest, ok := strings.CutPrefix(glob, strings.Repeat("../", strings.Count(folder, "/")+1)); ok {
-		return rest
-	}
-	return globbed(folder) + "/" + glob
-}
-
 // globbed is the folder as a glob of itself alone: a folder's name can hold what a glob reads as its own.
 func globbed(folder string) string {
 	var b strings.Builder

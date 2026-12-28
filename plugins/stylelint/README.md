@@ -48,8 +48,9 @@ taken as built only in the shape `build` writes: the mark's line, then `export d
 
 `entries` reads a built file with `overrides`, of the root or of a package below it. The print is of one `.css` file and
 holds only the overrides that file is among, so what holds in every file is read from the built file's own rules, and
-each override is an exception of the entries it sets: its `files`, said from the repository's root, and what holds
-there. An entry that only overrides set is off outside them. The exceptions stand in the file's order, so the later one
+each override is an exception of the entries it sets: its `files`, read from the folder of the config as the file has them,
+and what holds there. A glob that climbs out of that folder takes no file below it and is left out, with the exception
+where no glob is left. An entry that only overrides set is off outside them. The exceptions stand in the file's order, so the later one
 holds where two take a file. An entry with more than 1024 says only that it is set otherwise, at `overrides`.
 
 `plan` reads the built file of the root for a config that names it, so `entries` lists what it brings. A findings run is

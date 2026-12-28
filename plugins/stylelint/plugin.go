@@ -223,11 +223,7 @@ func (Stylelint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) 
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	folder := path.Dir(name)
-	if folder == "." {
-		folder = ""
-	}
-	out.Entries, err = excepted(folder, entries, overrides)
+	out.Entries, err = excepted(entries, overrides)
 	return out, err
 }
 

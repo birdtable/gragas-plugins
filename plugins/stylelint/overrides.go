@@ -63,14 +63,19 @@ func readEntries(rules map[string]json.RawMessage, directive json.RawMessage, de
 	return out, nil
 }
 
+// climbs reports whether a glob names a folder above the one it is read from.
+func climbs(glob string) bool {
+	return slices.Contains(strings.Split(glob, "/"), "..")
+}
+
 // mostExcepts is the most exceptions the contract lets an entry hold.
 const mostExcepts = 1024
 
 // excepted adds to each entry an override sets how it stands in that override's files, in the file's order. An override
 // takes the place of a rule's whole setting, so a part of it that the override does not hold is off there. An entry that
 // nothing sets for every file is off outside its exceptions.
-// The files are said from the repository's root, of which folder is the config's own.
-func excepted(folder string, every []wire.Entry, overrides []layer) ([]wire.Entry, error) {
+// An exception's files are read from the folder of the config, as the file has them.
+func excepted(every []wire.Entry, overrides []layer) ([]wire.Entry, error) {
 	if len(overrides) == 0 {
 		for i := range every {
 			every[i].Except = []wire.Except{}
@@ -103,16 +108,17 @@ func excepted(folder string, every []wire.Entry, overrides []layer) ([]wire.Entr
 				}
 			}
 		}
-		files := make([]string, len(o.Files))
-		for i, glob := range o.Files {
-			files[i] = outside(folder, glob)
-		}
+		// a glob that climbs out of the config's folder takes no file below it
+		files := slices.DeleteFunc(slices.Clone(o.Files), climbs)
 		for _, key := range slices.Sorted(maps.Keys(set)) {
 			e, ok := byKey[key]
 			if !ok {
 				e = add(wire.Entry{Key: key})
 			}
 			s := set[key]
+			if len(files) == 0 {
+				continue
+			}
 			e.Except = append(e.Except, wire.Except{Files: files, On: &s.On, Severity: s.Severity, Value: s.Value, Options: s.Options})
 		}
 	}

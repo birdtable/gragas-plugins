@@ -2,6 +2,7 @@ package npmcheck
 
 import (
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -40,6 +41,8 @@ func TestEachPackageReadsItsOwnBuiltFile(t *testing.T) {
 		req.Packages = append(req.Packages, wire.BuildPackage{Folder: folder, Tags: []string{}, Entries: []wire.BuildEntry{
 			entry("color-hex-length", p.length, []string{}),
 			entry("selector-max-id", p.ids, []string{p.files}),
+			// a folder of the package, from the repository's root as build takes it
+			entry("color-named", `"never"`, []string{path.Join(folder, "theme/**")}),
 		}})
 	}
 	var built wire.BuildResponse
@@ -85,6 +88,10 @@ func TestEachPackageReadsItsOwnBuiltFile(t *testing.T) {
 		e := got["selector-max-id"]
 		if e.On || len(e.Except) != 1 || !slices.Equal(e.Except[0].Files, []string{want.files}) || !*e.Except[0].On || !same(t, e.Except[0].Value, []byte(want.ids)) {
 			t.Errorf("%s: selector-max-id is %+v, want %s in %s alone", f.Path, e, want.ids, want.files)
+		}
+		// an exception's files count from the config's folder
+		if e := got["color-named"]; e.On || len(e.Except) != 1 || !slices.Equal(e.Except[0].Files, []string{"theme/**"}) {
+			t.Errorf("%s: color-named is %+v, want on in theme/** alone", f.Path, e)
 		}
 	}
 	if files != 2 {
