@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// Zizmor provides plan, entries, findings, preset and merge. It has no rank.
+// Zizmor provides plan, entries, findings, build and compare. It has no rank.
 type Zizmor struct{ plugin.Unsupported }
 
 const (
@@ -108,7 +108,7 @@ func (Zizmor) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	return wire.EntriesResponse{Entries: out}, nil
 }
 
-// shownAs is an entry's value and options: the policies Preset writes are read back as the any-ref list, and the
+// shownAs is an entry's value and options: the policies Build writes are read back as the any-ref list, and the
 // ignores and any other config are the value. With neither there is none, as in a preset's entry.
 func shownAs(id string, r rule) (value, options wire.Value, err error) {
 	config := r.Config
@@ -140,7 +140,7 @@ func shownAs(id string, r rule) (value, options wire.Value, err error) {
 	return value, options, nil
 }
 
-// anyRefOf is the list a policies map says when it is one Preset writes: everything by hash, and exact paths by ref.
+// anyRefOf is the list a policies map says when it is one Build writes: everything by hash, and exact paths by ref.
 func anyRefOf(config map[string]any) ([]string, bool) {
 	policies, ok := config["policies"].(map[string]any)
 	if !ok || policies["*"] != "hash-pin" {

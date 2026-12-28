@@ -38,11 +38,11 @@ func pinnedZizmor(t *testing.T) string {
 // reading of what it printed: the audits it reports.
 func auditedBy(t *testing.T, tool, text string) []string {
 	t.Helper()
-	return auditedWith(t, tool, wire.PresetFile{}, text)
+	return auditedWith(t, tool, wire.BuiltFile{}, text)
 }
 
 // auditedWith is auditedBy with a config the project names, when it has a path.
-func auditedWith(t *testing.T, tool string, config wire.PresetFile, text string) []string {
+func auditedWith(t *testing.T, tool string, config wire.BuiltFile, text string) []string {
 	t.Helper()
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -111,7 +111,7 @@ func auditedWith(t *testing.T, tool string, config wire.PresetFile, text string)
 // and a listed use is reported or an unlisted one passes.
 func TestThePresetsPolicies(t *testing.T) {
 	tool := pinnedZizmor(t)
-	res, err := Zizmor{}.Preset(pinEntry(`{"any-ref":["o/r/.github/workflows/w.yml","o/r/act"]}`))
+	res, err := Zizmor{}.Build(pinEntry(`{"any-ref":["o/r/.github/workflows/w.yml","o/r/act"]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestThePresetsPolicies(t *testing.T) {
 // TestThePresetWithNoList holds the strict form to the real tool.
 func TestThePresetWithNoList(t *testing.T) {
 	tool := pinnedZizmor(t)
-	res, err := Zizmor{}.Preset(pinEntry(""))
+	res, err := Zizmor{}.Build(pinEntry(""))
 	if err != nil {
 		t.Fatal(err)
 	}

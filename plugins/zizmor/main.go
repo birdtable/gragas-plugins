@@ -1,4 +1,4 @@
-// Command zizmor is the zizmor plugin of plugin contract 3, written on the SDK's plugin package: one entry for each
+// Command zizmor is the zizmor plugin of plugin contract 4, written on the SDK's plugin package: one entry for each
 // audit of the pinned release, its config's ignores as the entry's value. Built for wasip1 it is
 // plugins/zizmor/<version>/plugin.wasm.
 package main

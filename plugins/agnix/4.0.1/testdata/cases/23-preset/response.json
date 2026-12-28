@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "MD001 is no rule of agnix 0.62.0",
-    "path": "/entries/0/key"
-  }
-}

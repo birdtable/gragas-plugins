@@ -1,0 +1,12 @@
+{
+  "ok": {
+    "lines": [],
+    "missing": [],
+    "unread": [
+      {
+        "file": "project.toml",
+        "why": "exclude is set, and it takes files out of the check"
+      }
+    ]
+  }
+}

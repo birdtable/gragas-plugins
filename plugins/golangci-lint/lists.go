@@ -61,14 +61,28 @@ func join(preset, theirs, merged *yaml.Node, at []string) {
 		return
 	}
 	joined := slices.Clone(preset.Content)
+	// Each row's key is made once: making one decodes the row and encodes it. The first row of a key is the one found.
+	found := make(map[string]int, len(joined))
+	for i, j := range joined {
+		if k := key(j); !has(found, k) {
+			found[k] = i
+		}
+	}
 	for _, t := range theirs.Content {
-		if i := slices.IndexFunc(joined, func(j *yaml.Node) bool { return key(j) == key(t) }); i < 0 {
+		k := key(t)
+		if i, held := found[k]; !held {
+			found[k] = len(joined)
 			joined = append(joined, t)
 		} else if text(joined[i]) != text(t) {
 			joined[i] = t
 		}
 	}
 	merged.Content = joined
+}
+
+func has(m map[string]int, k string) bool {
+	_, ok := m[k]
+	return ok
 }
 
 // child is the value of the key written exactly so in the mapping m, nil for none.

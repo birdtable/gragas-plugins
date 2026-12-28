@@ -1,0 +1,19 @@
+{
+  "ok": {
+    "lines": [
+      {
+        "file": "project.toml",
+        "line": 2,
+        "end_line": 2,
+        "rule": "agents.instructions.2",
+        "folders": [
+          ""
+        ],
+        "verdict": "covered",
+        "theirs": "CC-MEM-018 = Error"
+      }
+    ],
+    "missing": [],
+    "unread": []
+  }
+}

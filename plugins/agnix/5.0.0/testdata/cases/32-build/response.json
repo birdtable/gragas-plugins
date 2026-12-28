@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "exclude is set, and it takes files out of the check",
+    "path": "/own/0"
+  }
+}
