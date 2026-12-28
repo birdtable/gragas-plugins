@@ -1,5 +1,16 @@
 # Changelog of the eslint plugin
 
+## 5.1.1
+
+Since 5.1.0. It is the only version the folder holds.
+
+**Changed**
+
+- A config read takes comments, quoted texts and blanks as JavaScript does: a line comment and a regular expression end
+  at LF, CR, U+2028 or U+2029, a quoted text at LF or CR, a `#!` first line is a comment, and a key is found whatever
+  blank stands before its colon.
+- A config read names `<!--` and `-->` in code, and a pattern carried over a line's end, as not followed.
+
 ## 5.1.0
 
 Since 5.0.1. It is the only version the folder holds.

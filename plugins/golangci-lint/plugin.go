@@ -83,7 +83,7 @@ func (p *plug) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	}
 	// The config is read in the engine's scratch folder, which is no repository, so the mode that counts from one is read
 	// on a copy that counts from the working folder. The linters printed are the same.
-	return plan, countFromHere(plan.Steps, req.Gathered, builtPathMode)
+	return plan, countFromHere(plan.Steps, 0, req.Gathered, builtPathMode)
 }
 
 // oldNames are golangci-lint 1's names of linters, each with its name now, as convertAlternativeNames and
