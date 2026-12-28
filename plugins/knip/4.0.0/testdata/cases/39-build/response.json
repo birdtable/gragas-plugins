@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config \"project.json\" has the key \"ignore\", which this plugin does not know to leave the checks as they are",
+    "path": "/own/0/data/text"
+  }
+}

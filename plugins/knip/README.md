@@ -1,17 +1,25 @@
 # knip
 
-The knip plugin, for knip 6.44.1 up to 7. knip cannot extend a config, so the plugin places `knip.json` and the setting
-is `knip --config <the placed file>`. The preset is strict JSON with no mark comment, and the project's own
-`project.json` is merged into it (objects key by key, the project winning, a list the project writes its own whole). It
-is held to the same allowlist as a config, and a note names each issue type the preset reports and the merged file turns
-off or lowers. A preset that would turn on a type knip cannot then report is refused: `devDependencies` or
-`optionalPeerDependencies` while `dependencies` is off, and `subpaths` before 6.45.0.
+The knip plugin, for knip 6.56.0 up to 7. knip cannot extend a config, so the plugin places `knip.json` in
+`.gragas/presets/knip` and the setting is `knip --config <the placed file>`.
 
-The preset sets every type knip reports by default and the rulebook does not bind to `off`, so no other type is
-reported; a bound `devDependencies` or `optionalPeerDependencies` therefore needs `dependencies` bound too.
+The built file is strict JSON with no mark comment. A project adds its own settings in `project.json` beside it, which
+is merged in (objects key by key, the project winning, a list the project writes its own whole) and held to the same
+allowlist as a config. The check shows the project's own `entry`, `project`, `paths` and `workspaces`, which say which
+files knip reads and are not judged. It compares the project's own `rules`, `include` and `exclude` with what the
+rulebook asks: a type turned off or lowered is a finding, named with its line, and so is a bound type the built file
+does not report.
+
+The built file sets every type knip reports by default and the rulebook does not bind to `off`, so no other type is
+reported. `devDependencies` and `optionalPeerDependencies` turn off with `dependencies` in knip, so `dependencies` is on
+where one of them is.
+
+knip has one set of rules for a whole run. An issue type on for one folder is on everywhere, and what a folder asks to
+be left out, lowered or narrowed to some files is listed as not done. knip gives an issue type no value, so a changed
+value is listed as not done too.
 
 An entry is one of knip's issue types, ranked `error` or `warn` by knip's `rules`. `nsExports`, `nsTypes` and `cycles`
-are off unless `include` names them. `subpaths` is in 6.45.0 and later.
+are off unless `include` names them.
 
 The config is read as JSON, from `knip.json` or `.knip.json`, and by an allowlist: `$schema`, `rules`, `include`,
 `exclude`, `entry`, `project`, `paths`, `includeEntryExports`, `includeSubpathExports`, `treatConfigHintsAsErrors`,
@@ -48,7 +56,7 @@ such a tag as a waiver.
 
 gragas starts no program below the project, so the knip in the project's own `node_modules` is not taken, also when a
 `tool-paths` line names it. Install knip in a folder of its own outside every project, at a version in the plugin's
-range (`>=6.44.1 <7.0.0`):
+range (`>=6.56.0 <7.0.0`):
 
 ```sh
 npm install --prefix /home/me/tools/knip knip@6.56.0
