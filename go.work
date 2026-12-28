@@ -21,5 +21,6 @@ use (
 	./plugins/stylelint
 	./plugins/syncpack
 	./plugins/tsc
+	./plugins/vale
 	./plugins/zizmor
 )

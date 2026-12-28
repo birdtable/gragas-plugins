@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "two entries of House.Must differ, and the preset writes one line",
-    "path": "/entries/1/key"
-  }
-}

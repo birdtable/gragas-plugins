@@ -1,4 +1,4 @@
-// Command vale is the Vale plugin of plugin contract 3, written on the SDK's plugin package: Vale prints no list of
+// Command vale is the Vale plugin of plugin contract 4, written on the SDK's plugin package: Vale prints no list of
 // the rules a config runs, so the plugin reads the config and the rule files of its styles itself. Built for wasip1
 // it is plugins/vale/<version>/plugin.wasm.
 package main

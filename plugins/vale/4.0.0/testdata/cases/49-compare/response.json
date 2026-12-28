@@ -1,0 +1,25 @@
+{
+  "ok": {
+    "lines": [],
+    "missing": [
+      {
+        "rule": "docs.voice.2",
+        "folders": [
+          ""
+        ]
+      },
+      {
+        "rule": "docs.voice.3",
+        "folders": [
+          ""
+        ]
+      }
+    ],
+    "unread": [
+      {
+        "file": ".vale.ini",
+        "why": "refused: line 2: TokenIgnores is set, and it takes text out of the check (at /config/0/data)"
+      }
+    ]
+  }
+}

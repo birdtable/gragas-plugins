@@ -1,0 +1,66 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "compare",
+  "body": {
+    "tool_version": "3.31.0",
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "Vale.Repetition",
+            "target": "prose",
+            "trial": false,
+            "rules": [
+              "docs.voice.1"
+            ],
+            "severity": "error",
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "Vale.Spelling",
+            "target": "prose",
+            "trial": false,
+            "rules": [
+              "docs.voice.2"
+            ],
+            "severity": "error",
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "House.Hedge",
+            "target": "prose",
+            "trial": false,
+            "rules": [
+              "docs.voice.3"
+            ],
+            "severity": "warning",
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "built": [
+      {
+        "path": "shared.vale.ini",
+        "data": {
+          "text": "[*.md]\nVale.Repetition = error\n"
+        }
+      }
+    ],
+    "own": [
+      {
+        "path": ".vale.ini",
+        "data": {
+          "text": "[*.md]\nTokenIgnores = x\n"
+        }
+      }
+    ],
+    "results": []
+  }
+}

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"flag"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -15,7 +16,9 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "3.0.1"
+const bundle = "4.0.0"
+
+var update = flag.Bool("update", false, "write the response of each testdata case; a person reads the diff")
 
 // answer is what the plugin says to one request: the same ServeIO the wasm module runs on its stdin and stdout.
 func answer(t *testing.T, request []byte) []byte {
@@ -56,8 +59,18 @@ func TestCases(t *testing.T) {
 	for _, d := range dirs {
 		t.Run(filepath.Base(d), func(t *testing.T) {
 			req := read(t, d, "request.json")
-			want := read(t, d, "response.json")
 			got := answer(t, req)
+			if *update {
+				var pretty bytes.Buffer
+				if err := json.Indent(&pretty, bytes.TrimSpace(got), "", "  "); err != nil {
+					t.Fatal(err)
+				}
+				pretty.WriteByte('\n')
+				if err := os.WriteFile(filepath.Join(d, "response.json"), pretty.Bytes(), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want := read(t, d, "response.json")
 			if !reflect.DeepEqual(decode(t, got), decode(t, want)) {
 				t.Fatalf("response differs\n got: %s\nwant: %s", got, want)
 			}
@@ -96,20 +109,58 @@ func TestManifest(t *testing.T) {
 	}
 }
 
-// TestPresetStyles: a preset with a rule of another style names StylesPath and writes a trial rule as a warning. No
-// golden holds it, as the read-back of a golden gets the preset's file and no styles folder beside it.
-func TestPresetStyles(t *testing.T) {
-	got, err := Vale{}.Preset(wire.PresetRequest{Mark: "Made by a test.", Entries: []wire.PresetEntry{
-		{Key: "House.Hedge", Target: "prose", Severity: wire.SeverityError, Trial: true},
-		{Key: "House.Must", Target: "prose", Severity: wire.SeverityError},
-		{Key: "Vale.Spelling", Target: "prose", Off: true},
-	}})
+func built(key string, severity wire.Severity, rules ...string) wire.BuildEntry {
+	return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "prose", Severity: severity, Rules: rules},
+		Files: []string{}, Exempt: []string{}}
+}
+
+// TestBuildStyles: a rule of another style names StylesPath, and a trial rule is written as a warning. No golden
+// holds it, as the read-back of a golden gets the built file and no styles folder beside it.
+func TestBuildStyles(t *testing.T) {
+	hedge := built("House.Hedge", wire.SeverityError)
+	hedge.Trial = true
+	off := built("Vale.Spelling", "")
+	off.Off = true
+	got, err := Vale{}.Build(wire.BuildRequest{Mark: "Made by a test.", Packages: []wire.BuildPackage{{Entries: []wire.BuildEntry{
+		hedge, built("House.Must", wire.SeverityError), off,
+	}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	const want = "# Made by a test.\nStylesPath = styles\n\n[*.md]\nHouse.Hedge = warning\nHouse.Must = error\nVale.Spelling = NO\n"
 	if len(got.Files) != 1 || got.Files[0].Text != want {
-		t.Errorf("preset wrote %+v, not %q", got.Files, want)
+		t.Errorf("built %+v, not %q", got.Files, want)
+	}
+}
+
+// TestOneConfig holds what one config for a run cannot carry out, and that a warned rule is written as one. Risk: a
+// project told a folder is left alone, or a rule warns, where Vale fails the run.
+func TestOneConfig(t *testing.T) {
+	req := wire.BuildRequest{
+		Packages: []wire.BuildPackage{
+			{Folder: "", Entries: []wire.BuildEntry{built("House.Must", wire.SeverityError, "kept", "soft"), built("House.Soft", wire.SeverityError, "warned")}},
+			{Folder: "docs", Entries: []wire.BuildEntry{}},
+		},
+		LeftOut: []wire.RuleLeftOut{{Rule: "kept", Folders: []string{"old"}, Until: "2027-01-01"}},
+		Level:   []wire.RuleLevel{{Rule: "soft", Level: wire.SetWarn}, {Rule: "warned", Level: wire.SetWarn}},
+	}
+	got, err := Vale{}.Build(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{"House.Must = error\n", "House.Soft = warning\n"} {
+		if !strings.Contains(got.Files[0].Text, w) {
+			t.Errorf("built %q, without %q", got.Files[0].Text, w)
+		}
+	}
+	missed := map[string]bool{}
+	for _, n := range got.NotDone {
+		missed[n.Rule+" "+n.What+" "+strings.Join(n.Folders, ",")] = true
+	}
+	for _, w := range []string{"soft level-warn ", "kept leave-out-folder old", "kept exempt docs", "warned exempt docs"} {
+		if !missed[w] {
+			t.Errorf("not_done %v does not hold %q", missed, w)
+		}
 	}
 }
 
