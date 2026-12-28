@@ -16,6 +16,7 @@ use (
 	./plugins/html-validate
 	./plugins/knip
 	./plugins/markdownlint-cli2
+	./plugins/squawk
 	./plugins/stylelint
 	./plugins/syncpack
 	./plugins/tsc

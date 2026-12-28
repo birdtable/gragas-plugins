@@ -112,7 +112,7 @@ func readConfig(config []wire.Config) (settings, error) {
 	return s, nil
 }
 
-// array is names as a TOML array, for the preset.
+// array is names as a TOML array, for the built file.
 func array(names []string) string {
 	q := make([]string, len(names))
 	for i, n := range names {
