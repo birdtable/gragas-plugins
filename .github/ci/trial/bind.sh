@@ -2,7 +2,8 @@
 # A trial on the branch trial/bind-two-tools, never merged: a new rule with its check and pair goes into a
 # throwaway checkout of the public rulebook's source with gragas rule new and gragas bind, and gragas prove judges
 # the pair. One tool a job. gragas is built from one commit of its public repository, and the book's plugins and
-# tools are those its source pins. No file is edited by hand.
+# tools are those its source pins. One line is edited by hand: the new
+# rule gets its source, which gragas rule promote asks for and no gragas command adds.
 #
 # APPROVES the plugins the book locks, so it refuses any machine but a GitHub-hosted runner, which is thrown away.
 # Nothing is pushed from the copy.
@@ -108,7 +109,7 @@ esac
 echo "$tool $version"
 # gragas asks git who is writing, and gg runs it with this home.
 printf '[user]\n\tname = trial\n\temail = trial@example.invalid\n' >"$home/.gitconfig"
-(umask 022 && printf "version: 1\nprograms:\n  git: %s\ntool-paths:\n  '%s':\n    %s@%s: '%s'\n" \
+(umask 022 && printf "version: 1\nsandbox: netblock\nprograms:\n  git: %s\ntool-paths:\n  '%s':\n    %s@%s: '%s'\n" \
   "$(command -v git)" "$book" "$tool" "$version" "$program" >"$home/.config/gragas/settings.yaml")
 
 # gg <gragas arguments>: gragas in the copy with an emptied environment. A limit ends gragas itself with SIGQUIT, at
@@ -193,6 +194,11 @@ fi
 
 words=(bind "$id" "$tool" "$entry" --rung 1 --run-point commit --bad "$bad" --good "$good" "${extra[@]}")
 shown "bind, plan" gg "${words[@]}"
+# Without --apply bind ends 6, nothing written; either way its entry came from the plugin, behind the block.
+if [ "$code" != 0 ] && [ "$code" != 6 ]; then
+  echo "VERDICT $tool: red, the plan of bind could not be made, ended $code"
+  exit 1
+fi
 shown "bind --apply" gg "${words[@]}" --apply
 bound=$code
 stamp "what bind wrote, no file edited by hand"
@@ -203,6 +209,23 @@ if [ "$bound" != 0 ]; then
   exit 1
 fi
 committed "bound"
+
+# gragas's refusal of a rule with no source says: add its source to the rule's line.
+file=$(grep -l -F "\"id\":\"$id\"" rulebook/*/*/rules/*.jsonl)
+awk -v id="\"id\":\"$id\"" 'index($0, id) { sub(/^\{/, "{\"sources\":[{\"ref\":\"eslint-docs\",\"backs\":\"statement\"}],") } 1' \
+  "$file" >"$work/rules.jsonl"
+cp "$work/rules.jsonl" "$file"
+decision=$(jq -r 'select(.decision_id | startswith("decide-promote-ts-")) | .decision_id' rulebook/decisions.jsonl | head -n 1)
+if [ -z "$decision" ]; then
+  echo "VERDICT $tool: red, the book holds no decision that moves a ts rule to trial"
+  exit 1
+fi
+shown "promote, on $decision" gg rule promote "$id" --decision "$decision" --apply
+if [ "$code" != 0 ]; then
+  echo "VERDICT $tool: red, rule promote ended $code"
+  exit 1
+fi
+committed "in trial"
 
 limit=75m
 shown "prove, the pair judged" gg prove "$id" --level isolated --apply
@@ -219,6 +242,22 @@ jq -c --arg p "$id#" --arg t "$tool" '.cells[] | select(.tool == $t and (.bindin
 if ! jq -e --arg p "$id#" --arg t "$tool" \
   '[.cells[] | select(.tool == $t and (.binding | startswith($p)))] | length > 0 and all(.result == "pass")' "$grid" >/dev/null; then
   echo "VERDICT $tool: red, the rule's cells do not all pass"
+  exit 1
+fi
+# Another rule's fail counts, unless the book holds that rule as proposed: then no tool config holds it.
+proposed=$(find rulebook -path '*/rules/*.jsonl' -exec cat {} + | jq -r 'select(.status == "proposed") | .id')
+other=0
+while read -r binding; do
+  if grep -q -x -F "${binding%%#*}" <<<"$proposed"; then
+    echo "fail of a proposed rule, not counted: ${binding%%#*}"
+  else
+    echo "FAIL of another rule: $binding"
+    other=1
+  fi
+done < <(jq -r --arg t "$tool" --arg p "$id#" \
+  '.cells[] | select(.tool == $t and .result == "fail" and (.binding | startswith($p) | not)) | .binding' "$grid")
+if [ "$other" != 0 ]; then
+  echo "VERDICT $tool: red, another rule's cell fails"
   exit 1
 fi
 if [ "$failed" != 0 ]; then
