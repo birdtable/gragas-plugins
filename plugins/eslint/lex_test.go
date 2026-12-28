@@ -46,13 +46,13 @@ func TestAnObjectIsReadWhereJavaScriptReadsIt(t *testing.T) {
 		"a comment ended by CR":                  in("// a note\r"),
 		"a comment ended by U+2028":              in("// a note\u2028"),
 		"a comment ended by U+2029":              in("// a note\u2029"),
-		"a comment in a template":                in("{ a: `${ 1 // a note\u2028}` },\n"),
+		"a comment in a template":                in("{ a: `${ 1 // a note\u2028}` }, "),
 		"a text holding U+2028":                  in("{ a: \"x\u2028/*\" },\n"),
 		"a quote in an expression after U+2028":  in("{ a: // a note\u2028/[\"']/ }, "),
-		"a quote in an expression after a blank": in("{ a: // a note\n\u00a0/[\"']/ }, "),
+		"a quote in an expression after a blank": in("{ a: // a note\n\u00a0/[/*]/ },\n") + "/* b */\n",
 		"a text carried over CR LF":              in("{ a: \"x\\\r\n/*\" },\n"),
 		"a first line with a comment sign":       "#!/*\n" + in(""),
-		"a first line with a backtick":           "#!`\n" + in(""),
+		"a first line with a backtick":           "#!`\n" + in("{ a: \"`/*\" },\n") + "/* b */\n",
 		"a whole CR LF file":                     strings.ReplaceAll("// a note\n"+in("/* b */\n"), "\n", "\r\n"),
 	} {
 		config := []wire.Config{{Path: "eslint.config.mjs", Data: &wire.Bytes{Data: []byte(text)}}}
