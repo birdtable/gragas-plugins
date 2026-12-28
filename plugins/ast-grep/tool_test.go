@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -73,5 +74,63 @@ func TestTheToolReadsEveryRecordedBuild(t *testing.T) {
 	}
 	if held == 0 {
 		t.Fatalf("no recorded build under %s, so the tool held nothing", bundle)
+	}
+}
+
+// TestAProjectReadsThePlacedFile: a made-up project whose sgconfig.yml names the placed folder in ruleDirs is red on
+// a bad example. Risk: a built file the project's own config does not read. Planted failure: the same project without
+// the line passes the bad example, so it is the line that makes the tool read the file.
+func TestAProjectReadsThePlacedFile(t *testing.T) {
+	tool := pinnedAstGrep(t)
+	b, err := os.ReadFile(filepath.Join(bundle, "testdata", "cases", "12-build", "response.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var resp struct {
+		Ok struct {
+			Files []struct{ Text, Role string }
+		}
+	}
+	if err := json.Unmarshal(b, &resp); err != nil {
+		t.Fatal(err)
+	}
+	built := ""
+	for _, f := range resp.Ok.Files {
+		if f.Role == string(wire.RoleBuilt) {
+			built = f.Text
+		}
+	}
+	if built == "" {
+		t.Fatal("case 12-build records no built file")
+	}
+	const line = "ruleDirs:\n  - .gragas/presets/ast-grep\n"
+	for name, c := range map[string]struct {
+		config, source string
+		red            bool
+	}{
+		"a bad example":                  {line, "eval(input);\n", true},
+		"a good example":                 {line, "JSON.parse(input);\n", false},
+		"a bad example without the line": {"ruleDirs: []\n", "eval(input);\n", false},
+	} {
+		dir := t.TempDir()
+		for path, text := range map[string]string{
+			".gragas/presets/ast-grep/rules.yml": built,
+			"sgconfig.yml":                       c.config,
+			"src/app.js":                         c.source,
+		} {
+			full := filepath.Join(dir, filepath.FromSlash(path))
+			if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(full, []byte(text), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		cmd := exec.CommandContext(t.Context(), tool, "scan")
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if red := err != nil; red != c.red || c.red && !strings.Contains(string(out), "no-eval") {
+			t.Errorf("%s: ast-grep ended %v, want red %v:\n%s", name, err, c.red, out)
+		}
 	}
 }

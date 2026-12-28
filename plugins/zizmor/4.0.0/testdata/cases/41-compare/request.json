@@ -1,0 +1,59 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "compare",
+  "body": {
+    "tool_version": "1.32.0",
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "template-injection",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "zizmor.template-injection"
+            ],
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "excessive-permissions",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "zizmor.excessive-permissions"
+            ],
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "unpinned-uses",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "zizmor.unpinned-uses"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "built": [
+      {
+        "path": "zizmor.yml",
+        "data": {
+          "text": "{\"rules\":{\"excessive-permissions\":{},\"template-injection\":{},\"unpinned-uses\":{\"config\":{\"policies\":{\"*\":\"hash-pin\"}}}}}\n"
+        }
+      }
+    ],
+    "own": [],
+    "results": []
+  }
+}

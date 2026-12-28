@@ -85,7 +85,7 @@ func TestAPathWithAColon(t *testing.T) {
 
 // TestManifestCodeConfigs: actionlint reads its config as data, so the manifest names no code config.
 func TestManifestCodeConfigs(t *testing.T) {
-	b, err := os.ReadFile("4.0.0/plugin.json")
+	b, err := os.ReadFile("5.0.0/plugin.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,12 +105,13 @@ func TestManifestCodeConfigs(t *testing.T) {
 }
 
 // TestShownSettings: the runner labels and the config variables change what two kinds report, so those two entries
-// show them. An empty list of variables allows none, which is not the same as no list.
+// show them. An empty list of variables allows none, which is not the same as no list. With nothing set an entry has no
+// value.
 func TestShownSettings(t *testing.T) {
 	for _, c := range []struct{ config, label, expression string }{
 		{"self-hosted-runner:\n  labels: [gpu]\nconfig-variables: [REGION]\n", `{"ignore":[],"labels":["gpu"]}`, `{"ignore":[],"config_variables":["REGION"]}`},
-		{"config-variables: []\n", `{"ignore":[]}`, `{"ignore":[],"config_variables":[]}`},
-		{"config-variables: null\n", `{"ignore":[]}`, `{"ignore":[]}`},
+		{"config-variables: []\n", "", `{"ignore":[],"config_variables":[]}`},
+		{"config-variables: null\n", "", ""},
 	} {
 		got, err := Actionlint{}.Entries(wire.EntriesRequest{Gathered: wire.Gathered{Scratch: "/s", Config: conf(c.config), Have: ran(0, "")}, Target: "source"})
 		if err != nil {
@@ -120,7 +121,7 @@ func TestShownSettings(t *testing.T) {
 		for _, e := range got.Entries {
 			values[e.Key] = string(e.Value)
 		}
-		if values["runner-label"] != c.label || values["expression"] != c.expression || values["glob"] != `{"ignore":[]}` {
+		if values["runner-label"] != c.label || values["expression"] != c.expression || values["glob"] != "" {
 			t.Errorf("%q: runner-label %s, expression %s, glob %s", c.config, values["runner-label"], values["expression"], values["glob"])
 		}
 	}

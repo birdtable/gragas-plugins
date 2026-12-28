@@ -18,7 +18,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// Actionlint provides plan, entries and findings. It has no rank and no preset.
+// Actionlint provides plan, entries, findings, build and compare. It has no rank.
 type Actionlint struct{ plugin.Unsupported }
 
 // kinds is every kind actionlint 1.7.12 reports, sorted.
@@ -76,12 +76,9 @@ func readConfig(config []wire.Config) (string, shown, error) {
 	if len(config) == 0 {
 		return "", shown{ignores: ignores}, nil
 	}
-	var f file
-	dec := yaml.NewDecoder(strings.NewReader(config[0].Data.Text()))
-	dec.KnownFields(true)
-	if err := dec.Decode(&f); err != nil && !errors.Is(err, io.EOF) {
-		line, _, _ := strings.Cut(err.Error(), "\n")
-		return "", shown{}, plugin.Refusedf("/config/0/data", "actionlint would not load the config: %s", line)
+	f, err := decodeConfig(config[0].Data.Text())
+	if err != nil {
+		return "", shown{}, plugin.Refusedf("/config/0/data", "actionlint would not load the config: %v", err)
 	}
 	for _, glob := range slices.Sorted(maps.Keys(f.Paths)) {
 		for _, p := range f.Paths[glob].Ignore {
@@ -89,6 +86,23 @@ func readConfig(config []wire.Config) (string, shown, error) {
 		}
 	}
 	return config[0].Path, shown{ignores, f.SelfHostedRunner.Labels, f.ConfigVariables}, nil
+}
+
+// decodeConfig reads a config as actionlint does: a key it does not know is refused, with the first line of why.
+func decodeConfig(text string) (file, error) {
+	var f file
+	dec := yaml.NewDecoder(strings.NewReader(text))
+	dec.KnownFields(true)
+	err := dec.Decode(&f)
+	var wrong *yaml.TypeError
+	switch {
+	case errors.As(err, &wrong) && len(wrong.Errors) > 0:
+		return f, errors.New(wrong.Errors[0])
+	case err != nil && !errors.Is(err, io.EOF):
+		line, _, _ := strings.Cut(err.Error(), "\n")
+		return f, errors.New(line)
+	}
+	return f, nil
 }
 
 // Plan is one round: actionlint with its two external programs off and the config named by path, over the fixtures,
@@ -162,11 +176,15 @@ func (Actionlint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error)
 		if k == "expression" && s.variables != nil {
 			v.Variables = &s.variables
 		}
-		value, err := json.Marshal(v)
-		if err != nil {
-			return wire.EntriesResponse{}, plugin.Bugf("the value of %s did not encode: %v", k, err)
+		e := wire.Entry{Key: k, On: !slices.Contains(external, k)}
+		// With nothing set the value is none, as in a preset entry.
+		if len(v.Ignore) > 0 || len(v.Labels) > 0 || v.Variables != nil {
+			value, err := json.Marshal(v)
+			if err != nil {
+				return wire.EntriesResponse{}, plugin.Bugf("the value of %s did not encode: %v", k, err)
+			}
+			e.Value = value
 		}
-		e := wire.Entry{Key: k, On: !slices.Contains(external, k), Value: value}
 		if e.On {
 			e.Severity = wire.SeverityError
 		}

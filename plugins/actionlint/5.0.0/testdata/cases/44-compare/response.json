@@ -1,0 +1,20 @@
+{
+  "ok": {
+    "lines": [
+      {
+        "file": "project.yml",
+        "line": 2,
+        "end_line": 2,
+        "rule": "supply.workflows.2",
+        "folders": [
+          ""
+        ],
+        "verdict": "weaker",
+        "theirs": "runner label * matches any name",
+        "looser": true
+      }
+    ],
+    "missing": [],
+    "unread": []
+  }
+}

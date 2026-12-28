@@ -5,17 +5,21 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"flag"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "4.0.1"
+var update = flag.Bool("update", false, "write the responses of the cases; a person reads the diff")
+
+const bundle = "5.0.0"
 
 // answer is what the plugin says to one request: the same ServeIO the wasm module runs on its stdin and stdout.
 func answer(t *testing.T, request []byte) []byte {
@@ -56,8 +60,19 @@ func TestCases(t *testing.T) {
 	for _, d := range dirs {
 		t.Run(filepath.Base(d), func(t *testing.T) {
 			req := read(t, d, "request.json")
-			want := read(t, d, "response.json")
 			got := answer(t, req)
+			if *update {
+				var pretty bytes.Buffer
+				if err := json.Indent(&pretty, bytes.TrimSpace(got), "", "  "); err != nil {
+					t.Fatal(err)
+				}
+				pretty.WriteByte('\n')
+				if err := os.WriteFile(filepath.Join(d, "response.json"), pretty.Bytes(), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want := read(t, d, "response.json")
 			if !reflect.DeepEqual(decode(t, got), decode(t, want)) {
 				t.Fatalf("response differs\n got: %s\nwant: %s", got, want)
 			}
@@ -107,7 +122,7 @@ func TestRules(t *testing.T) {
 }
 
 // TestWholeFolderRules: agnix runs these rules only when it walks a folder, and the plugin's run names files. They
-// read off, and a preset asked to turn one on is refused.
+// read off, and a build asked to turn one on is refused.
 func TestWholeFolderRules(t *testing.T) {
 	ids := []string{"AGM-008", "AGM-009", "AS-025", "VER-001", "XP-004", "XP-005", "XP-006"}
 	var res struct {
@@ -134,9 +149,8 @@ func TestWholeFolderRules(t *testing.T) {
 		if was, known := on[id]; !known || was {
 			t.Errorf("%s: listed %t, on %t; want listed and off", id, known, was)
 		}
-		entry := wire.PresetEntry{Key: id, Target: "prose", Severity: wire.SeverityError}
-		if _, err := p.Preset(wire.PresetRequest{ToolVersion: "0.62.0", Entries: []wire.PresetEntry{entry}}); err == nil {
-			t.Errorf("%s: the preset turns on a rule the run cannot report", id)
+		if _, err := p.Build(buildOf("", entryOf(id, wire.SeverityError))); err == nil {
+			t.Errorf("%s: the build turns on a rule the run cannot report", id)
 		}
 	}
 }
@@ -179,5 +193,51 @@ func TestPairFolder(t *testing.T) {
 		if res.Ran != ran {
 			t.Errorf("%s files checked: ran %t, want %t (%s)", checked, res.Ran, ran, res.Why)
 		}
+	}
+}
+
+func entryOf(id string, severity wire.Severity, rules ...string) wire.BuildEntry {
+	return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: id, Target: "prose", Severity: severity, Rules: rules}, Files: []string{}, Exempt: []string{}}
+}
+
+func buildOf(own string, entries ...wire.BuildEntry) wire.BuildRequest {
+	files := []wire.File{}
+	if own != "" {
+		files = []wire.File{{Path: "project.toml", Data: wire.Bytes{Data: []byte(own)}}}
+	}
+	return wire.BuildRequest{ToolVersion: "0.62.0", VersionFrom: wire.VersionManifest, Inputs: []wire.File{}, Places: map[string]wire.Value{},
+		Packages: []wire.BuildPackage{{Tags: []string{}, Entries: entries}}, Own: files, LeftOut: []wire.RuleLeftOut{},
+		Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}}
+}
+
+// The engine reports a config of the project's own where the manifest names the built file and the tool's usual names.
+func TestManifestNamesTheProjectsOwnConfig(t *testing.T) {
+	var m struct {
+		Setting struct{ Argv []string }  `json:"setting"`
+		Config  struct{ Files []string } `json:"config"`
+		Build   struct{ Own string }     `json:"build"`
+	}
+	if err := json.Unmarshal(read(t, bundle, "plugin.json"), &m); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(m.Config.Files, []string{".agnix.toml"}) || m.Build.Own != "project.toml" || !slices.Contains(m.Setting.Argv, "--config") {
+		t.Fatalf("config.files %q, build.own %q, setting.argv %q", m.Config.Files, m.Build.Own, m.Setting.Argv)
+	}
+}
+
+// One config has one level a rule: across folders the strictest is built, and in one folder two that differ are refused.
+func TestTwoEntriesOfOneRule(t *testing.T) {
+	one, other := entryOf("AS-001", wire.SeverityError), entryOf("AS-001", wire.SeverityWarning)
+	if _, err := (Agnix{}).Build(buildOf("", one, other)); err == nil {
+		t.Error("two levels in one folder are built")
+	}
+	req := buildOf("", one)
+	req.Packages = append(req.Packages, wire.BuildPackage{Folder: "sub", Tags: []string{}, Entries: []wire.BuildEntry{other}})
+	got, err := Agnix{}.Build(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got.Files[0].Text, `"AS-001" = "Error"`) {
+		t.Error("the strictest level of the folders is not built")
 	}
 }

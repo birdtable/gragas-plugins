@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "zizmor.yml",
+        "text": "{\"rules\":{\"template-injection\":{\"disable\":true},\"unpinned-uses\":{\"config\":{\"policies\":{\"*\":\"hash-pin\"}}}}}\n",
+        "role": "built",
+        "folder": ""
+      }
+    ],
+    "requires": [],
+    "lines": [],
+    "not_done": []
+  }
+}
