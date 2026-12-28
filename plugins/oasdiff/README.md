@@ -34,7 +34,7 @@ rule is on in every folder or in none: what a folder asks otherwise is named as 
 whose every asking is given a warning, is written as a warning. What is at report, or waits for a person, is written to
 `shown.json`.
 
-`gragas explain` and `gragas check` compare each line of a project's own `oasdiff-severity-levels.txt` with the rule
-book, and name an oasdiff config that sets anything as not read.
+`gragas check` names each config at the project's root that oasdiff takes by itself, and an oasdiff config that sets
+anything is named as not read. A severity levels file of the project's own is not compared with the rule book.
 
 `testdata/record.json` plans the recordings of oasdiff 1.45.0, which the record job writes on a hosted runner.

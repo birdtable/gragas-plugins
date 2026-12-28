@@ -8,7 +8,8 @@ project. It is built on gragas-plugin-sdk v0.16.0.
 - A rule is on in every folder or in none: what a folder asks otherwise is named as not done.
 - A rule given a warning is written as one.
 - What is at report, or waits for a person, is written to `shown.json`.
-- `gragas explain` and `gragas check` compare each line of the project's own severity levels file with the rule book.
+- A `.oasdiff.*` or `oasdiff.*` config at the project's root, which oasdiff takes by itself, is now a finding of
+  `gragas check`.
 
 ## 4.0.0
 
