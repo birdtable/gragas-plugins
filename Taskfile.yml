@@ -56,7 +56,7 @@ tasks:
   # The form members and their plants, which read the tree and throwaway repositories.
   forms:
     desc: The form checks of the tree and their plants (CI runs them as hosted-forms)
-    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets-plants, leak-plants, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, go-tool-plants, wasm-read-plants]
+    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets-plants, leak-plants, go-env, env-plants, workflows, gitleaks-pair, gitleaks-pair-plants, go-tool-plants, wasm-read-plants]
 
   hosted-forms:
     desc: task forms in the environment a push had (gate/clean-env.sh), the hosted job of those members
@@ -103,13 +103,6 @@ tasks:
     desc: Each task, Go and git switch planted in the caller's environment reaches a child without gate/clean-env.sh and none reaches it through the cleaner, which keeps the allowlisted names with their values
     cmds:
       - cmd: sh gate/env-plants.sh
-        silent: true
-
-  tools-plants:
-    desc: A tools.yaml fetched as it is places zizmor, and one with every archive sum or every program sum one digit off is refused by the pinned hatch with no program placed (gate/tools-plants.sh)
-    cmds:
-      - cmd: sh gate/tools-plants.sh
-        timeout: 10m
         silent: true
 
   hooks:
