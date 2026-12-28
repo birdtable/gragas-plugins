@@ -22,6 +22,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/birdtable/go-files/confine"
 )
 
 const root = "../../.."
@@ -676,7 +678,7 @@ func releaseBook(p project, tool, target, bundle, id string, manifest map[string
 	}
 	// The long name: on Windows the temp folder comes as a short (8.3) one, and
 	// the pin and the printed lines carry this path.
-	if top, err = filepath.EvalSymlinks(top); err != nil {
+	if top, err = confine.Final(top); err != nil {
 		return none, err
 	}
 	files := tables(p, tool, target)
@@ -860,7 +862,7 @@ func find(v any, key string) (map[string]any, bool) {
 func owned(t *testing.T) string {
 	t.Helper()
 	// The long name, where Windows gives a short (8.3) one: git answers with it.
-	dir, err := filepath.EvalSymlinks(t.TempDir())
+	dir, err := confine.Final(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

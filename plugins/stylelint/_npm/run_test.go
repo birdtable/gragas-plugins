@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -67,7 +68,7 @@ func TestAFindingsRunOfTheBuiltFile(t *testing.T) {
 	request.Body.Packages = []wire.BuildPackage{{Tags: []string{}, Entries: []wire.BuildEntry{entry("color-no-hex", "r.1"), entry("length-zero-no-unit", "r.2", "theme/**")}}}
 	var built wire.BuildResponse
 	call("build", request.Body, &built)
-	dir, err := filepath.EvalSymlinks(t.TempDir())
+	dir, err := confine.Final(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
