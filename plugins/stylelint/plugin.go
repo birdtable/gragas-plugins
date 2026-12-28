@@ -94,7 +94,8 @@ func (Stylelint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.For == wire.ForConfig {
 		read = func(config []wire.Config) (string, error) { return configAt(config, builtOrRoot) }
 		// gragas plans compare's print of the built files with all of them: the first, the root's, is printed.
-		if len(req.Config) > 0 && strings.HasPrefix(req.Config[0].Path, presetsDir+"/") {
+		notBuilt := func(one wire.Config) bool { return !strings.HasPrefix(one.Path, presetsDir+"/") }
+		if len(req.Config) > 0 && !slices.ContainsFunc(req.Config, notBuilt) {
 			req.Config = req.Config[:1]
 		}
 	}

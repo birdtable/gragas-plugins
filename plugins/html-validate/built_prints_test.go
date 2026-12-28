@@ -33,3 +33,15 @@ func TestThePlanPrintsTheBuiltFiles(t *testing.T) {
 		t.Fatalf("plan %+v", plan)
 	}
 }
+
+// TestAConfigBesideTheBuiltFilesIsRefused: a list that starts with a built file and holds a file that is none is not
+// cut to its first. Risk: the later file is dropped without a word.
+func TestAConfigBesideTheBuiltFilesIsRefused(t *testing.T) {
+	file := func(name string) wire.Config {
+		return wire.Config{Path: name, Data: &wire.Bytes{Data: []byte("export default {};\n")}}
+	}
+	_, err := HTMLValidate{}.Plan(wire.PlanRequest{Gathered: wire.Gathered{ToolVersion: "11.29.0", Config: []wire.Config{file(path.Join(presetsDir, ".htmlvalidate.mjs")), file("b.mjs")}}, For: wire.ForConfig, Target: "source"})
+	if err == nil {
+		t.Fatal("the list was planned")
+	}
+}

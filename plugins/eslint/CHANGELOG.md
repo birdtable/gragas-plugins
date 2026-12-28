@@ -1,5 +1,15 @@
 # Changelog of the eslint plugin
 
+## 5.2.0
+
+Since 5.1.3. It is the only version the folder holds.
+
+**Changed**
+
+- `compare` reads the prints of the folders that only the built file names.
+- The manifest needs `built-results`. `compare` judges the defaults ESLint fills in against its print of the built
+  file, once the SDK's request carries that print.
+
 ## 5.1.3
 
 Since 5.1.2. It is the only version the folder holds.
@@ -7,9 +17,6 @@ Since 5.1.2. It is the only version the folder holds.
 **Changed**
 
 - `entries` reads each of ESLint's prints once in a call.
-- `compare` reads the prints of the folders that only the built file names.
-- The manifest needs `built-results`. `compare` judges the defaults ESLint fills in against its print of the built
-  file, once the SDK's request carries that print.
 
 ## 5.1.2
 

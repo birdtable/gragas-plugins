@@ -1,5 +1,16 @@
 # Changelog of the stylelint plugin
 
+## 4.1.0
+
+Since 4.0.1.
+
+`compare` answers each entry of the plan against what Stylelint printed of the project's own config. A rule that an
+override switches off or sets otherwise is not "covered", and a config with `ignoreFiles` is not compared. The
+manifest says `compare` and needs `built-results`, without which gragas neither calls it nor sends it a print, and
+the plan prints the built files.
+
+`build` no longer names a rule under `not_done` for a folder where the config above switches it off.
+
 ## 4.0.1
 
 Since 4.0.0. `entries`, and the config read `plan` makes for it, take the built file of a package below the root at the
@@ -9,13 +20,6 @@ path `build` writes it, such as `apps/web/stylelint.config.mjs`. A run still tak
 exempt file's come back as exceptions of their entries, with files read from the config's folder. What gragas cannot
 read there is said as partial. The plugin needs the engine feature `entry-except`, and every entry says its exceptions,
 none as an empty list.
-
-`compare` answers each entry of the plan against what Stylelint printed of the project's own config. A rule that an
-override switches off or sets otherwise is not "covered", and a config with `ignoreFiles` is not compared. The
-manifest says `compare` and needs `built-results`, without which gragas neither calls it nor sends it a print, and
-the plan prints the built files.
-
-`build` no longer names a rule under `not_done` for a folder where the config above switches it off.
 
 ## 4.0.0
 
