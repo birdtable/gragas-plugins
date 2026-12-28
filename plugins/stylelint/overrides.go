@@ -153,6 +153,10 @@ func excepted(every []wire.Entry, overrides []layer) ([]wire.Entry, error) {
 				e.Except = append(e.Except, wire.Except{Partial: true, At: "overrides"})
 				continue
 			}
+			// an exception that says no options is read with the entry's own
+			if s.On && s.Options == nil && e.Options != nil {
+				s.Options = wire.Value("{}")
+			}
 			e.Except = append(e.Except, wire.Except{Files: said, On: &s.On, Severity: s.Severity, Value: s.Value, Options: s.Options})
 		}
 	}

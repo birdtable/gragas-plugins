@@ -8,7 +8,7 @@ packages could not be read back. A run still takes a config of the project root 
 
 `entries` reads a built file that has `overrides`, at the root and below it: a rule of some files, a folder's and an
 exempt file's come back as exceptions of their entries, with files
-read from the config's folder. 4.0.0 refused such a file. The plugin now needs the engine
+read from the config's folder. What gragas cannot read there is said as partial. 4.0.0 refused such a file. The plugin now needs the engine
 feature `entry-except`, and every entry says its exceptions, none as an empty list.
 
 ## 4.0.0

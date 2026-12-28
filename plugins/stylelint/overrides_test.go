@@ -103,3 +103,24 @@ func TestAGlobGragasCannotReadIsNotSentAsItStands(t *testing.T) {
 		}
 	}
 }
+
+// TestAnOverrideWithoutOptionsSaysNone: an exception that leaves its options out is read with the entry's own, so one
+// whose setting has none, under an entry that has some, says {}.
+func TestAnOverrideWithoutOptionsSaysNone(t *testing.T) {
+	text := "// mark\nexport default {\n" +
+		`"rules": {"color-no-hex": [true, {"severity": "error", "ignore": ["a"]}], "block-no-empty": [true, {"severity": "error"}]},` + "\n" +
+		`"overrides": [{"files": ["**/*.scss"], "rules": {"color-no-hex": [true, {"severity": "error"}], "block-no-empty": [true, {"severity": "warning"}]}}]` + "\n};\n"
+	got, err := Stylelint{}.Entries(wire.EntriesRequest{Gathered: gathered(conf(builtName, text), ran(0, `{"rules":{}}`, "", "")), Target: "source"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"color-no-hex": "{}", "block-no-empty": ""}
+	for _, e := range got.Entries {
+		if len(e.Except) != 1 || string(e.Except[0].Options) != want[e.Key] {
+			t.Errorf("%s: %+v, want options %q", e.Key, e.Except, want[e.Key])
+		}
+	}
+	if len(got.Entries) != len(want) {
+		t.Errorf("%d entries, want %d", len(got.Entries), len(want))
+	}
+}
