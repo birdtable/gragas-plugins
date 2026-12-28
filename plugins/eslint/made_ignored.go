@@ -20,11 +20,14 @@ var (
 	exportedAt = regexp.MustCompile(`\bexport\s+default\b|\bmodule\s*\.\s*exports\s*=`)
 	// listCall is a call that hands its objects to the list as they are.
 	listCall = regexp.MustCompile(`(?:\bdefineConfig|\btseslint\s*\.\s*config)\s*$`)
+	// onlyCall is such a call and nothing else.
+	onlyCall = regexp.MustCompile(`^(?:defineConfig|tseslint\s*\.\s*config)$`)
 	// ignoreSource is a helper that takes ignore patterns from a file, which can bring a part of a folder back.
 	ignoreSource = regexp.MustCompile(`(?i)ignorefile|gitignore|ignorepattern`)
 	// builtImport is the name a config gives the built file's list.
 	builtImport = regexp.MustCompile(`\bimport\s+([A-Za-z_$][A-Za-z0-9_$]*)\s+from\s*["']` + regexp.QuoteMeta(builtTarget) + `["']`)
 	spreadKey   = regexp.MustCompile(`^\s*\.\.\.`)
+	plainKey    = regexp.MustCompile(`^\s*(?:[A-Za-z_$][A-Za-z0-9_$]*|"[^"\\]*"|'[^'\\]*')\s*:`)
 	ownFiles    = regexp.MustCompile(`^\s*(?:files|"files"|'files')\s*:`)
 	extendsKey  = regexp.MustCompile(`^\s*(?:extends|"extends"|'extends')\s*:`)
 	objectKey   = regexp.MustCompile(`^\s*(?:ignores|name|"ignores"|"name"|'ignores'|'name')\s*:`)
@@ -83,7 +86,8 @@ func ignoredAsAWhole(config []wire.Config, name string) bool {
 	first := -1
 	for _, at := range quoted.FindAllStringSubmatchIndex(text, -1) {
 		s := text[at[0]+1 : at[1]-1]
-		if strings.HasPrefix(s, "!") {
+		// an escape can spell a negation
+		if strings.HasPrefix(s, "!") || strings.Contains(s, `\`) {
 			return false
 		}
 		if !mention.MatchString(s) {
@@ -132,15 +136,21 @@ func knownAfter(code, text string, at int) bool {
 	if open < export[1] {
 		return false
 	}
+	// anything else before the list may choose another one
+	call := code[open] == '('
+	if head := strings.TrimSpace(code[export[1]:open]); head != "" && !(call && onlyCall.MatchString(head)) {
+		return false
+	}
 	end := closing(code, open)
 	if end < 0 || strings.Trim(code[end+1:], "; \t\r\n") != "" {
 		return false
 	}
-	return knownItems(code, text, open, end, at)
+	return knownItems(code, text, open, end, at, call)
 }
 
-// knownItems is knownAfter for the items of the list, or of the call's arguments, between open and end.
-func knownItems(code, text string, open, end, at int) bool {
+// knownItems is knownAfter for the items of the list, or of the call's arguments, between open and end. A call reads
+// extends, where a global ignore gets no files of the object's, and a spread can bring one.
+func knownItems(code, text string, open, end, at int, call bool) bool {
 	rulebook := rulebookName(code, text)
 	for _, item := range commaSpans(code, open, end) {
 		from, to := item[0], item[1]
@@ -161,14 +171,21 @@ func knownItems(code, text string, open, end, at int) bool {
 			var spread, files bool
 			for _, key := range commaSpans(code, from, to-1) {
 				k := text[key[0]:key[1]]
-				spread = spread || spreadKey.MatchString(k) || extendsKey.MatchString(k)
-				files = files || ownFiles.MatchString(k)
+				switch {
+				case strings.TrimSpace(k) == "":
+				case spreadKey.MatchString(k):
+					spread = true
+				case !plainKey.MatchString(k) || extendsKey.MatchString(k):
+					return false
+				case ownFiles.MatchString(k):
+					files = true
+				}
 			}
-			if spread && !files {
+			if spread && (call || !files) {
 				return false
 			}
 		case whole && (code[inner] == '[' && inner == from || code[inner] == '(' && listCall.MatchString(code[:inner])):
-			if !knownItems(code, text, inner, to-1, at) {
+			if !knownItems(code, text, inner, to-1, at, call || code[inner] == '(') {
 				return false
 			}
 		case rulebook == "" || s != "..."+rulebook:

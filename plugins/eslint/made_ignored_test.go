@@ -39,6 +39,12 @@ func TestAMadeFolderIgnoredAsAWholeIsNotProbed(t *testing.T) {
 		{"an ignore file", `export default [includeIgnoreFile(path), {ignores: ["dist/**"]}]`, 4},
 		{"an object kept aside", `const made = {ignores: ["dist/**"]}; export default [{...made, files: ["a.js"]}]`, 4},
 		{"inside extends", `export default [{files: ["a.js"], extends: [{ignores: ["dist/**"]}]}]`, 4},
+		{"extends beside files", `export default defineConfig([{ignores: ["dist/**"]}, {files: ["**/*.js"], extends: [other]}])`, 4},
+		{"a spread beside files in a call", `export default defineConfig([{ignores: ["dist/**"]}, {files: ["a.js"], ...other}])`, 4},
+		{"a list chosen", `export default process.env.CI ? base : [{ignores: ["dist/**"]}]`, 4},
+		{"another list exported", `export default config; const made = [{ignores: ["dist/**"]}]`, 4},
+		{"a computed key after", `export default [{ignores: ["dist/**"]}, {["ignores"]: made}]`, 4},
+		{"an escaped negation", `export default [{ignores: ["dist/**"]}, {ignores: ["\x21dist/**"]}]`, 4},
 	} {
 		config := []wire.Config{{Path: "eslint.config.js", Data: &wire.Bytes{Data: []byte(c.config)}}}
 		if got := probed(config); len(got) != c.probes {
