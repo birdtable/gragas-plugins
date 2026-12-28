@@ -132,6 +132,11 @@ func comment(s string) bool {
 
 // overLexemes is code with each comment, text and regular expression replaced by what with returns for it.
 func overLexemes(code string, with func(string) string) string {
+	return overParts(code, with, func(s string) string { return s })
+}
+
+// overParts is overLexemes, with what stands between two of them replaced by what between returns for it.
+func overParts(code string, with, between func(string) string) string {
 	var b strings.Builder
 	var last byte
 	from := 0
@@ -146,7 +151,7 @@ func overLexemes(code string, with func(string) string) string {
 			continue
 		}
 		s := code[i : i+n]
-		b.WriteString(code[from:i])
+		b.WriteString(between(code[from:i]))
 		b.WriteString(with(s))
 		// after a text or a regular expression "/" divides, as its closing byte says
 		if !comment(s) {
@@ -155,6 +160,6 @@ func overLexemes(code string, with func(string) string) string {
 		from = i + n
 		i = from - 1
 	}
-	b.WriteString(code[from:])
+	b.WriteString(between(code[from:]))
 	return b.String()
 }

@@ -152,7 +152,7 @@ func typedOtherwise(js, ts []wire.Entry, differ map[string][]string) error {
 	return nil
 }
 
-// bare is a config that takes the built file and adds nothing to it, its comments gone and each blank a space: every
+// bare is a config that takes the built file and adds nothing to it, read as written has it: every
 // setting ESLint prints for such a config is the built file's.
 var bare = regexp.MustCompile(`^\s*import\s+([\w$]+)\s+from\s+["']` + regexp.QuoteMeta(builtTarget) + `["'];?\s*export\s+default\s+(?:\[\s*\.\.\.([\w$]+)\s*,?\s*\]|([\w$]+))\s*;?\s*$`)
 
@@ -162,12 +162,7 @@ func addsNothing(config []wire.Config) bool {
 		if f.Data == nil || f.Path == builtRead {
 			continue
 		}
-		m := bare.FindStringSubmatch(strings.Map(func(r rune) rune {
-			if isBlank(r) {
-				return ' '
-			}
-			return r
-		}, written(f)))
+		m := bare.FindStringSubmatch(written(f))
 		if m == nil || m[1] != m[2]+m[3] {
 			return false
 		}

@@ -68,9 +68,12 @@ func TestACommentOfACommonJSFileIsNamed(t *testing.T) {
 		return unseen([]wire.Config{{Path: "eslint.config.cjs", Data: &wire.Bytes{Data: []byte(text)}}})
 	}
 	for text, want := range map[string]string{
-		"<!-- `\nmodule.exports = [];\n":    "<!--",
-		"module.exports = [];\n --> `\n":    "-->",
-		"module.exports = [];\u2028--> `\n": "-->",
+		"<!-- `\nmodule.exports = [];\n":      "<!--",
+		"module.exports = [];\n --> `\n":      "-->",
+		"module.exports = [];\u2028--> `\n":   "-->",
+		"module.exports = [];\n\u00a0--> `\n": "-->",
+		"\ufeff--> `\nmodule.exports = [];\n": "-->",
+		"module.exports = [];/*\n*/--> `\n":   "-->",
 	} {
 		if got := named(text); !slices.Contains(got, want) {
 			t.Errorf("%q: %q does not name %q", text, got, want)
@@ -93,6 +96,31 @@ func TestAConfigIsBareOnlyAsJavaScriptReadsIt(t *testing.T) {
 		}
 		if !addsNothing(config("// a note" + end + bareConfig)) {
 			t.Errorf("%q: a bare config under a comment is not called bare", end)
+		}
+	}
+}
+
+// TestAKeyIsFoundWhateverBlankStandsBeforeItsColon: JavaScript's blanks are more than "\s" takes.
+func TestAKeyIsFoundWhateverBlankStandsBeforeItsColon(t *testing.T) {
+	for _, gap := range []string{"\u00a0", "\v", "// a note\u2028", "/* b */\u00a0"} {
+		config := []wire.Config{{Path: "eslint.config.mjs", Data: &wire.Bytes{Data: []byte("export default [\n{ files" + gap + ": [\"**/legacy/**\"], rules" + gap + ": { \"some-rule\": \"off\" } }\n];\n")}}}
+		if got := patterns(config); !slices.Equal(got, []string{"**/legacy/**"}) {
+			t.Errorf("%q: patterns %q", gap, got)
+		}
+		// quietRules names the rules of an object whose files the read does not follow, so these are built.
+		built := []wire.Config{{Path: "eslint.config.mjs", Data: &wire.Bytes{Data: []byte("export default [\n{ files" + gap + ": list, rules" + gap + ": { \"some-rule\": \"off\" } }\n];\n")}}}
+		if got := quietRules(built); len(got["some-rule"]) == 0 {
+			t.Errorf("%q: the rule that is off is not found: %v", gap, got)
+		}
+	}
+}
+
+// TestAPatternCarriedOverALinesEndIsNamed: JavaScript reads one text there, and the read does not follow it.
+func TestAPatternCarriedOverALinesEndIsNamed(t *testing.T) {
+	for _, end := range []string{"\n", "\r\n"} {
+		config := []wire.Config{{Path: "eslint.config.mjs", Data: &wire.Bytes{Data: []byte("export default [\n{ files: [\"**/leg\\" + end + "acy/**\"], rules: {} }\n];\n")}}}
+		if got := unseen(config); !slices.ContainsFunc(got, func(s string) bool { return strings.HasPrefix(s, "files: ") }) {
+			t.Errorf("%q: not named: %q", end, got)
 		}
 	}
 }
