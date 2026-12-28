@@ -57,7 +57,7 @@ func closure(config wire.Config, round int, have []wire.Result) ([]wire.Step, er
 					return err
 				}
 			case i < 0 && round > at:
-				return plugin.Refusedf(refusedAt, "the config file %q extends %q, and %q is not a tracked file", name, to, target)
+				return plugin.Refusedf(refusedAt, "the config file %q extends %q, and %q is not a tracked file: add it to git, then check again", name, to, target)
 			default:
 				for _, n := range names {
 					if _, held := found[n]; !held && !seen[n] {
