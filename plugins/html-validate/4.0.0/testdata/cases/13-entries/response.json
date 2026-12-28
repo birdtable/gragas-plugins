@@ -1,0 +1,23 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "no-inline-style",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "no-raw-characters",
+        "on": true,
+        "severity": "warning",
+        "options": {
+          "relaxed": true
+        }
+      },
+      {
+        "key": "void-style",
+        "on": false
+      }
+    ]
+  }
+}

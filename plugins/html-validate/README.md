@@ -9,7 +9,8 @@ The plugin for [html-validate](https://html-validate.org) 11, from 11.29.0.
 - `findings` reads the JSON formatter's report on standard output. With a project's config the run takes the config
   `--print-config` wrote, and does not check where that config is refused (see below). Before the check,
   `--dump-tokens` lists what html-validate reads of each file.
-- `preset` writes `.htmlvalidate.mjs`, which a project's config takes with `extends`. It says `root: true`.
+- `build` writes `.htmlvalidate.mjs` for each package under `.gragas/presets/html-validate/`, which the package's own
+  config takes with `extends`. See below.
 
 The configs read are `.htmlvalidate.json`, `.js`, `.mjs` and `.cjs`. A config may be JavaScript, so the manifest
 says `config_loads_code`.
@@ -21,10 +22,29 @@ Nor is one in a folder between that config and a checked file, so a rule it turn
 
 A file html-validate cannot parse (`parser-error`) ends the run as not run, naming the file.
 
+## What `build` writes
+
+The line stands in the package's `.htmlvalidate.json`, `.mjs`, `.cjs` or `.js`, the first of these that is there, and in
+a new `.htmlvalidate.json` where there is none. The rules of the project's own config win over the built file's. The
+root package's file says `root: true`.
+
+html-validate's config names no files and has no overrides. So these are not done, and are named under `not_done`:
+
+- A rule asked of some files, or exempting some, holds in every file of its package. Where two such sets set one key
+  differently, one setting is written (on over off, an error over a warning) and the other rule is named.
+- A decision of a folder below a package leaves that folder as the package.
+- A changed value: an html-validate rule has options and no value.
+- html-validate merges the configs of the folders above, so a package also holds a rule of the root that it does not
+  ask. Where the project left out, or put at report, every rule behind that key, the package's file switches it off.
+- With a flat `html-validate.config.*` in the project no line is added: html-validate then reads no `.htmlvalidate.*`.
+
+A findings run is given the config and its fixtures alone, so it refuses a config that extends a built file.
+`entries` reads it: the plan has the root's built file placed.
+
 ## Settings of the whole config
 
 `elements` other than `html5` alone, inline ones included, and `aria` change what rules report, so each rule that is on
-shows them in its options, as `configElements` and `configAria`. `preset` does not write them, and refuses an entry that holds one, by name.
+shows them in its options, as `configElements` and `configAria`. `build` does not write them, and refuses an entry that holds one, by name.
 `entries` and `findings` refuse elements from a file or package, `plugins`, `transform` and a top key it does not know.
 A check of a project's config prints it first and takes the printed config, so what it extends is held to the same.
 The project's config, and each one it extends by a path or a package, is loaded and walked first. One that holds a
@@ -53,7 +73,7 @@ html-validate 11.29.0 crashes on a disable comment where the rule is not loaded.
 - A flat `html-validate.config.*` file is refused, and so is a config over 1 MiB.
 - A config that imports a file by a relative or absolute path is refused.
 - A fixture is refused where html-validate would read its name as a pattern, or where it is named like a
-  `.htmlvalidate.*` config or ignore file. The key `__proto__` is refused anywhere in what `preset` writes.
+  `.htmlvalidate.*` config or ignore file. The key `__proto__` is refused anywhere in what `build` writes.
 - Each file is handed over as an absolute path pattern, so where the scratch folder's own path holds a glob character
   every run ends as not run, with "No files matching patterns".
 
