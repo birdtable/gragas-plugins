@@ -1,0 +1,287 @@
+run:
+  tests: true
+linters:
+  settings:
+    depguard:
+      rules:
+        journey-harness:
+          files:
+            - $test
+            - "!**/acceptance/**"
+          deny:
+            - pkg: github.com/rogpeppe/go-internal/testscript
+              desc: "tests.journeys.2: only the acceptance package and its sub-packages run the built binary"
+        cli-flags:
+          files:
+            - $all
+            - "!**/cmd/**"
+            - "!${base-path}/main.go"
+          deny:
+            - pkg: flag
+              desc: "cli.config.7: flags are parsed in cmd/ only"
+            - pkg: github.com/spf13/pflag
+              desc: "cli.config.7: flags are parsed in cmd/ only"
+            - pkg: github.com/spf13/cobra
+              desc: "cli.config.7: flags are parsed in cmd/ only"
+            - pkg: github.com/urfave/cli
+              desc: "cli.config.7: flags are parsed in cmd/ only"
+        owner-ui:
+          files:
+            - $all
+          deny:
+            - pkg: golang.org/x/term
+              desc: "arch.shared.7: terminal detection belongs to the shared UI module"
+            - pkg: github.com/mattn/go-isatty
+              desc: "arch.shared.7: terminal detection belongs to the shared UI module"
+            - pkg: github.com/fatih/color
+              desc: "cli.look.1: terminal styling belongs to the shared UI module"
+            - pkg: github.com/muesli/termenv
+              desc: "cli.look.1: terminal styling belongs to the shared UI module"
+        os-host:
+          files:
+            - $all
+          deny:
+            - pkg: golang.org/x/sys
+              desc: "arch.ports.24: an operating-system package belongs to the platform libraries, not to a product"
+            - pkg: github.com/gofrs/flock
+              desc: "arch.ports.24: an operating-system package belongs to the platform libraries, not to a product"
+            - pkg: github.com/shirou/gopsutil
+              desc: "arch.ports.24: an operating-system package belongs to the platform libraries, not to a product"
+        no-os-packages:
+          files:
+            - $all
+          deny:
+            - pkg: golang.org/x/sys
+              desc: "arch.ports.24: no golang.org/x/sys: go-proc and go-files name what a system differs in"
+        no-syscall:
+          files:
+            - $all
+            - "!$test"
+            - "!**/host/**"
+          deny:
+            - pkg: syscall
+              desc: "arch.ports.24: no syscall: the standard library, go-proc and go-files name what a system differs in"
+        no-di:
+          files:
+            - $all
+          deny:
+            - pkg: go.uber.org/fx
+              desc: "arch.ports.11: no dependency-injection framework"
+            - pkg: go.uber.org/dig
+              desc: "arch.ports.11: no dependency-injection framework"
+            - pkg: github.com/google/wire
+              desc: "arch.ports.11: no dependency-injection framework"
+            - pkg: github.com/samber/do
+              desc: "arch.ports.11: no dependency-injection framework"
+        no-assert:
+          files:
+            - $test
+          deny:
+            - pkg: github.com/stretchr/testify
+              desc: "go.style.5: a test uses the standard testing package only"
+            - pkg: gotest.tools
+              desc: "go.style.5: a test uses the standard testing package only"
+            - pkg: github.com/onsi/gomega
+              desc: "go.style.5: a test uses the standard testing package only"
+            - pkg: github.com/onsi/ginkgo
+              desc: "go.style.5: a test uses the standard testing package only"
+            - pkg: github.com/matryer/is
+              desc: "go.style.5: a test uses the standard testing package only"
+            - pkg: github.com/frankban/quicktest
+              desc: "go.style.5: a test uses the standard testing package only"
+        no-mocks:
+          files:
+            - $all
+          deny:
+            - pkg: github.com/golang/mock
+              desc: "tests.doubles.2: no mock library"
+            - pkg: go.uber.org/mock
+              desc: "tests.doubles.2: no mock library"
+            - pkg: github.com/stretchr/testify/mock
+              desc: "tests.doubles.2: no mock library"
+            - pkg: github.com/vektra/mockery
+              desc: "tests.doubles.2: no mock library"
+    dupl:
+      threshold: 60
+    errcheck:
+      check-type-assertions: true
+      check-blank: true
+    exhaustive:
+      default-signifies-exhaustive: true
+    forbidigo:
+      analyze-types: true
+      exclude-godoc-examples: false
+      forbid:
+        - pattern: ^httputil\.(ReverseProxy|NewSingleHostReverseProxy)$
+          pkg: ^net/http/httputil$
+          msg: "daemon.access.7: no pass-through proxy: name each request, with its address and request fixed in code"
+        - pattern: ^panic$
+          msg: "go.errors.3: panic is for programmer errors; outside main and tests it needs an allow-list entry"
+        - pattern: ^os\.Exit$
+          msg: "go.errors.4: only main exits"
+        - pattern: ^log\.(Fatal|Fatalf|Fatalln)$
+          msg: "go.errors.4: only main exits"
+        - pattern: ^context\.(Background|TODO)$
+          msg: "go.concurrency.1: take the context from the caller"
+        - pattern: ^os\.(Getenv|LookupEnv|Environ)$
+          msg: "cli.config.3: read the environment in the config package"
+        - pattern: ^os\.(UserConfigDir|UserCacheDir|UserHomeDir)$
+          msg: "cli.config.5: folders come from the paths helper"
+        - pattern: ^fmt\.(Print|Printf|Println)$
+          msg: "cli.errors.3: write through the injected writer or the terminal module"
+        - pattern: ^os\.(Stdout|Stderr)$
+          msg: "cli.errors.3: write through the injected writer or the terminal module"
+        - pattern: ^json\.(NewEncoder|Marshal|MarshalIndent)$
+          pkg: ^encoding/json$
+          msg: "cli.output.2: JSON output is written by the root command only"
+        - pattern: ^exec\.(Command|CommandContext)$
+          pkg: ^os/exec$
+          msg: "cli.process.1: a program starts through the runner, not exec.Command or exec.CommandContext"
+        - pattern: ^exec\.Cmd$
+          pkg: ^os/exec$
+          msg: "cli.process.1: a program starts through the runner, not exec.Command or exec.CommandContext"
+        - pattern: ^os\.StartProcess$
+          msg: "cli.process.1: start programs through the runner"
+        - pattern: ^syscall\.(ForkExec|Exec|StartProcess)$
+          msg: "cli.process.1: start programs through the runner"
+        - pattern: ^syscall\.\w+$
+          pkg: ^syscall$
+          msg: "arch.ports.24, go.concurrency.4: no syscall name: syscall.SIGTERM only as a value of signal.Notify, signal.NotifyContext or signal.Ignore; anything else through go-proc and go-files"
+        - pattern: ^runtime\.(GOOS|GOARCH)$
+          msg: "arch.ports.1, arch.ports.24: platform checks belong to the platform libraries"
+        - pattern: ^testing\.(T|B|F|TB)\.(Skip|Skipf|SkipNow)$
+          msg: "tests.admission.5: a skip needs an allow-list entry and a reason"
+        - pattern: ^os\.(Getuid|Geteuid|Getgid|Getegid|Getgroups|Chown|Lchown|Root\.Chown|Root\.Lchown)$
+          msg: "arch.ports.24: the meaning of an account's id and of a file's owner differs by system; ask the platform library that covers the need (go-files' trust, go-proc's peer)"
+    gocognit:
+      min-complexity: 20
+    gocritic:
+      disable-all: true
+      enabled-checks:
+        - commentedOutCode
+    gocyclo:
+      min-complexity: 30
+    gomoddirectives:
+      replace-local: false
+      replace-allow-list: []
+      toolchain-pattern: ^go1\.\d+\.\d+$
+    gosec:
+      config:
+        global:
+          nosec: true
+    govet:
+      enable:
+        - waitgroup
+    iface:
+      enable:
+        - identical
+        - unused
+        - opaque
+    interfacebloat:
+      max: 10
+    nolintlint:
+      allow-unused: false
+      require-explanation: true
+      require-specific: true
+    paralleltest:
+      ignore-missing: false
+      ignore-missing-subtests: false
+    revive:
+      rules:
+        - name: early-return
+        - name: indent-error-flow
+        - name: exported
+        - name: var-naming
+        - name: package-naming
+          arguments:
+            - check-extra-bad-name: true
+              user-defined-bad-names:
+                - helpers
+                - types
+                - models
+                - interfaces
+                - base
+                - other
+                - misc
+        - name: argument-limit
+          arguments:
+            - 6
+        - name: deep-exit
+        - name: datarace
+        - name: waitgroup-by-value
+        - name: forbidden-call-in-wg-go
+    sloglint:
+      no-global: all
+      static-msg: true
+      kv-only: true
+    thelper:
+      test:
+        begin: true
+        first: false
+        name: false
+      benchmark:
+        begin: true
+        first: false
+        name: false
+      tb:
+        begin: true
+        first: false
+        name: false
+      fuzz:
+        begin: true
+        first: false
+        name: false
+    staticcheck:
+      checks:
+        - all
+        - -ST1000
+        - -ST1016
+        - -ST1020
+        - -ST1021
+        - -ST1022
+  exclusions:
+    presets: []
+    generated: disable
+    rules:
+      - path: _test\.go$
+        linters:
+          - dupl
+          - errcheck
+          - exhaustive
+          - gocognit
+      - path: _test\.go$
+        linters:
+          - gosec
+        text: "G(101|104|115|122|301|302|304|306|703):"
+      - path: (^|/)cmd/|^main\.go$|_test\.go$
+        linters:
+          - forbidigo
+        text: "go\\.errors\\.[34]:"
+      - path: (^|/)cmd/[^/]+/main\.go$|^main\.go$|_test\.go$
+        linters:
+          - forbidigo
+        text: "go\\.concurrency\\.1:"
+      - path: (^|/)cmd/[^/]+/main\.go$|^main\.go$|(^|/)internal/config/[^/]+\.go$|_test\.go$
+        linters:
+          - forbidigo
+        text: "cli\\.config\\.3:"
+      - path: _test\.go$
+        linters:
+          - forbidigo
+        text: "cli\\.process\\.1: a program starts through the runner"
+      - linters:
+          - forbidigo
+        text: "arch\\.ports\\.24, go\\.concurrency\\.4: no syscall name"
+        source: ^\s*(return\s+|\w+(,\s*\w+)*\s*:?=\s*)?signal\.(Notify|NotifyContext|Ignore)\(((os\.\w+|context\.\w+\(\)|\w+(\(\))?),\s*)*syscall\.SIGTERM(,\s*(os\.\w+|\w+))*\)\s*(//.*)?$
+      - path: (^|/)cmd/[^/]+/main\.go$|^main\.go$
+        linters:
+          - forbidigo
+        text: "cli\\.errors\\.3:"
+      - path-except: (^|/)cmd/|(^|/)internal/cli/
+        linters:
+          - forbidigo
+        text: "cli\\.output\\.2:"
+      - path-except: _test\.go$
+        linters:
+          - forbidigo
+        text: "tests\\.admission\\.5:"

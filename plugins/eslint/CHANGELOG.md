@@ -4,6 +4,10 @@
 
 Since 5.1.1. It is the only version the folder holds.
 
+**Changed**
+
+- The manifest says what `compare` cannot name, a rule a project sets twice, and the try that showed it.
+
 **Fixed**
 
 - A config read starts no ESLint for `dist`, `coverage` or `.cache` where the config's own list ignores the
