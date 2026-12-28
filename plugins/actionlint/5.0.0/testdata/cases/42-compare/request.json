@@ -1,0 +1,37 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "compare",
+  "body": {
+    "tool_version": "1.7.12",
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "syntax-check",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "supply.workflows.2"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "built": [],
+    "own": [
+      {
+        "path": "project.yml",
+        "data": {
+          "text": "self-hosted-runner:\n  labels: [gpu]\nconfig-variables: [REGION]\npaths:\n  '**':\n    ignore: [unexpected]\n"
+        }
+      }
+    ],
+    "results": []
+  }
+}

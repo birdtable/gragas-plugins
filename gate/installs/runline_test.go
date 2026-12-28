@@ -54,7 +54,11 @@ var noLine = map[string]string{
 }
 
 // plain is every word a line may hold beside its first and its setting: a new one is a decision made here.
-var plain = []string{".", "git", "lint", "scan", "--check", "--noEmit", "--no-progress", "--offline", "--pre-commit", "--redact", "--staged"}
+var plain = []string{".", "git", "lint", "scan", "--check", "--noEmit", "--no-progress", "--offline", "--pre-commit", "--redact", "--staged",
+	"--strict-collection", // zizmor: a file it cannot read fails the run, and is not left out
+	"-shellcheck=",        // actionlint: starts no shellcheck it finds on the PATH
+	"-pyflakes=",          // actionlint: starts no pyflakes it finds on the PATH
+}
 
 // required is the words a line is refused without.
 var required = map[string][]string{
