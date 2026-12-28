@@ -136,7 +136,7 @@ var projects = []project{
 		files: map[string]string{".agnix.toml": "severity = \"Warning\"\n"},
 	},
 	{
-		name: "zizmor", plugin: "zizmor", want: noReader, met: "one", missed: "two",
+		name: "zizmor", plugin: "zizmor", want: noReader, met: "template-injection", missed: "artipacked",
 		files: map[string]string{"zizmor.yml": "rules: {}\n"},
 	},
 	{
