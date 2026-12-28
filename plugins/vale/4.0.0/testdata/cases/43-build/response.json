@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "Vale.Terms runs from a vocabulary, which is the project's and which the plugin does not write",
+    "path": "/packages/0/entries/0/key"
+  }
+}

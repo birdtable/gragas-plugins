@@ -1,0 +1,12 @@
+{
+  "ok": {
+    "lines": [],
+    "missing": [],
+    "unread": [
+      {
+        "file": "lychee.toml",
+        "why": "refused: preprocess is set, and it runs a command over each file, which is code (at /config/0/data)"
+      }
+    ]
+  }
+}

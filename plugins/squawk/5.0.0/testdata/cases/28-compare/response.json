@@ -1,0 +1,12 @@
+{
+  "ok": {
+    "lines": [],
+    "missing": [],
+    "unread": [
+      {
+        "file": ".squawk.toml",
+        "why": "refused: .squawk.toml names excluded_paths, and squawk skips a file they match without saying so: the plugin serves a config without them (at /config/0/data)"
+      }
+    ]
+  }
+}

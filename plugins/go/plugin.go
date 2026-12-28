@@ -15,7 +15,7 @@ import (
 	"golang.org/x/mod/module"
 )
 
-// GoVet provides plan and findings. It has no entries, rank or preset: the analyzers are code, not a config, so there
+// GoVet provides plan and findings. It has no entries, rank or build: the analyzers are code, not a config, so there
 // is nothing to place, nothing to extend and no entry to bind.
 type GoVet struct{ plugin.Unsupported }
 

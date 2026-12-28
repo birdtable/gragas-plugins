@@ -1,0 +1,43 @@
+{
+  "ok": {
+    "lines": [
+      {
+        "file": ".vale.ini",
+        "line": 5,
+        "end_line": 5,
+        "rule": "docs.voice.1",
+        "folders": [
+          ""
+        ],
+        "verdict": "weaker",
+        "ours": "error",
+        "theirs": "NO",
+        "looser": true
+      },
+      {
+        "file": ".vale.ini",
+        "line": 6,
+        "end_line": 6,
+        "rule": "docs.voice.3",
+        "folders": [
+          ""
+        ],
+        "verdict": "stricter",
+        "ours": "warning",
+        "theirs": "error",
+        "looser": false
+      },
+      {
+        "file": ".vale.ini",
+        "line": 7,
+        "end_line": 7,
+        "rule": "",
+        "folders": [],
+        "verdict": "extra",
+        "theirs": "YES"
+      }
+    ],
+    "missing": [],
+    "unread": []
+  }
+}

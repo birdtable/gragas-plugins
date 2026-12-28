@@ -1,5 +1,11 @@
 # Changelog of the html-validate plugin
 
+## 4.0.1
+
+Since 4.0.0.
+
+- Built on gragas-plugin-sdk v0.16.0.
+
 ## 4.0.0
 
 Since 3.0.2. Plugin contract 4: `build` takes the place of `preset`. It writes `.htmlvalidate.mjs` for each package

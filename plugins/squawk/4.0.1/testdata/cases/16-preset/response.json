@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "\"nope\" is no rule of squawk 2.75.0 that a config can set",
-    "path": "/entries/0/key"
-  }
-}

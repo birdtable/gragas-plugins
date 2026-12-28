@@ -1,0 +1,33 @@
+{
+  "contract": 4,
+  "needs": ["off-entries"],
+  "kind": "tool",
+  "name": "vale",
+  "version": "4.0.0",
+  "tool": "vale",
+  "tool_versions": ">=3.31.0 <3.32.0",
+  "targets": ["prose"],
+  "provides": ["plan", "entries", "findings", "build", "compare"],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": true,
+  "code_configs": [],
+  "wiring": {
+    "run_line": "vale --config .gragas/presets/vale/shared.vale.ini ."
+  },
+  "programs": [
+    {
+      "id": "vale",
+      "versions": ">=3.31.0 <3.32.0",
+      "version_argv": ["--version"],
+      "version_pattern": "vale version ([0-9]+\\.[0-9]+\\.[0-9]+)",
+      "path": ".tools/bin/vale"
+    }
+  ],
+  "build": {"names": ["shared.vale.ini", "shown.json"], "inputs": [], "mark": true},
+  "config": {"files": [".vale.ini", "_vale.ini", "vale.ini", ".config/vale.ini"]},
+  "place": ["shared.vale.ini"],
+  "setting": {"file": "shared.vale.ini", "argv": ["--config", "{file}"]},
+  "wasm": "sha256:d9ae576dfa5b6aeb10f247baa0a428504ce30bff40a1f508a4c5a4f9024e2b5a"
+}

@@ -3,7 +3,7 @@ module github.com/birdtable/gragas-plugins/plugins/squawk
 go 1.27.5
 
 require (
-	github.com/birdtable/gragas-plugin-sdk v0.11.0
+	github.com/birdtable/gragas-plugin-sdk v0.16.0
 	github.com/pelletier/go-toml/v2 v2.4.3
 )
 

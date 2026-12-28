@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"flag"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -14,7 +15,9 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
-const bundle = "4.0.0"
+const bundle = "5.0.0"
+
+var update = flag.Bool("update", false, "write the response of each testdata case; a person reads the diff")
 
 // answer is what the plugin says to one request: the same ServeIO the wasm module runs on its stdin and stdout.
 func answer(t *testing.T, request []byte) []byte {
@@ -55,8 +58,18 @@ func TestCases(t *testing.T) {
 	for _, d := range dirs {
 		t.Run(filepath.Base(d), func(t *testing.T) {
 			req := read(t, d, "request.json")
-			want := read(t, d, "response.json")
 			got := answer(t, req)
+			if *update {
+				var pretty bytes.Buffer
+				if err := json.Indent(&pretty, bytes.TrimSpace(got), "", "  "); err != nil {
+					t.Fatal(err)
+				}
+				pretty.WriteByte('\n')
+				if err := os.WriteFile(filepath.Join(d, "response.json"), pretty.Bytes(), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want := read(t, d, "response.json")
 			if !reflect.DeepEqual(decode(t, got), decode(t, want)) {
 				t.Fatalf("response differs\n got: %s\nwant: %s", got, want)
 			}
