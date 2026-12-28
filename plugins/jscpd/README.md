@@ -15,8 +15,7 @@ under `not_done`, and so is what one config cannot carry. A project runs it with
 
 `compare` reads the text of the project's own config, under either of jscpd's spellings of a key. A higher number
 finds fewer clones and reads weaker, a number left out counts as jscpd's own, and every key not known to hide
-nothing reads weaker. gragas hands the plugin the three files the manifest names, not the `jscpd` key of
-`package.json`.
+nothing reads weaker. A `jscpd` key in `package.json` is read where jscpd reads it.
 
 The run line is jscpd's own run, which skips a file over 1mb and what `.gitignore` names, where the plugin's run
 reads both.

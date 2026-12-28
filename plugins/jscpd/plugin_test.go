@@ -101,3 +101,18 @@ func TestCompareSaysAConfigThatIsNullOrGivesAKeyTwice(t *testing.T) {
 		}
 	}
 }
+
+// TestTheBuiltConfigUnderItsOwnName: a proof hands the built file over as jscpd.json, and a config of any other name is
+// refused.
+func TestTheBuiltConfigUnderItsOwnName(t *testing.T) {
+	t.Parallel()
+	handed := func(name string) []wire.Config {
+		return []wire.Config{{Path: name, Data: &wire.Bytes{Data: []byte(`{"minTokens":70,"minLines":7}`)}}}
+	}
+	if got, err := readConfig(handed("jscpd.json")); err != nil || got.MinTokens != 70 || got.MinLines != 7 {
+		t.Errorf("jscpd.json: %+v, %v", got, err)
+	}
+	if got, err := readConfig(handed("other.json")); err == nil {
+		t.Errorf("other.json: %+v, want a refusal", got)
+	}
+}

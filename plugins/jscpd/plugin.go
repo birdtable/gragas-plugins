@@ -52,7 +52,8 @@ var configs = []string{".jscpd.json", ".config/jscpd.json", ".config/.jscpd.json
 
 // harmless are the keys that change neither which files are read nor what counts as a clone. Every other key is
 // refused, never passed over.
-var harmless = []string{"$schema", "minTokens", "minLines", "reporters", "output", "silent"}
+// jscpd passes over the last seven without a word.
+var harmless = []string{"$schema", "minTokens", "minLines", "reporters", "output", "silent", "gitignore", "debug", "verbose", "config", "xslHref", "//", ""}
 
 // numbers reads the two thresholds of obj, each whole and above 0; a key in no allowed set is refused. A missing
 // threshold is left at what t holds.
@@ -80,9 +81,16 @@ func numbers(obj map[string]json.RawMessage, allowed []string, t *thresholds) er
 // for what it does not name. A file that cannot be read is an error, never no config.
 func readConfig(files []wire.Config) (thresholds, error) {
 	t := thresholds{defaultTokens, defaultLines}
-	// The built file, where a run is handed it, is the config the run named.
+	// The built file is the config the run named: at the place it is put, or under the name build gives it, which a
+	// proof hands it over by, as a config read alone is by its base name.
+	built := func(c wire.Config) bool { return c.Path == builtPath || c.Path == builtName }
+	for _, f := range files {
+		if !built(f) && !slices.Contains(configs, f.Path) {
+			return t, plugin.Refusedf("/body/config", "%s is no config of jscpd", f.Path)
+		}
+	}
 	names := configs
-	if i := slices.IndexFunc(files, func(c wire.Config) bool { return c.Path == builtPath }); i >= 0 {
+	if i := slices.IndexFunc(files, built); i >= 0 {
 		names = []string{files[i].Path}
 	}
 	for _, name := range names {

@@ -7,15 +7,6 @@
         "end_line": 1,
         "rule": "code.copy.1",
         "folders": [],
-        "verdict": "weaker",
-        "theirs": true
-      },
-      {
-        "file": "package.json",
-        "line": 1,
-        "end_line": 1,
-        "rule": "code.copy.1",
-        "folders": [],
         "verdict": "stricter",
         "ours": 5,
         "theirs": 3,
