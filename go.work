@@ -13,6 +13,7 @@ use (
 	./plugins/claude-code
 	./plugins/eslint
 	./plugins/golangci-lint
+	./plugins/html-validate
 	./plugins/markdownlint-cli2
 	./plugins/tsc
 	./plugins/zizmor

@@ -1,5 +1,20 @@
 # Changelog of the html-validate plugin
 
+## 4.0.0
+
+Since 3.0.2. Plugin contract 4: `build` takes the place of `preset`. It writes `.htmlvalidate.mjs` for each package
+under `.gragas/presets/html-validate/` and asks for one `extends` line in the package's own config. The root package's
+file says `root: true`.
+
+html-validate's config names no files, so what a rule asks of some files only holds in every file of the package, and a
+decision of a folder below a package does not reach that folder. Both are named under `not_done`. So is a rule the
+folder above holds that a package does not ask, since html-validate reads that folder's config too. A package's file
+switches off such a rule where the project left out, or put at report, every rule behind it for that package. A rule at report is also
+listed in `htmlvalidate.shown.json`.
+
+`plan` reads the root's built file for a config that names it, so `entries` can print such a config. A findings run
+is not given the file, and refuses such a config by name. `compare` is not provided.
+
 ## 3.0.2
 
 Update from 3.0.1. The manifest file is `plugin.json`. Nothing else changes.
