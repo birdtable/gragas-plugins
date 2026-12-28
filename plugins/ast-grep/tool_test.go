@@ -3,17 +3,17 @@ package main
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
 // readByAstGrep is what the real tool says of one rule file, scanned over an empty folder, so it matches nothing and
 // is red only on a file it refuses.
-func readByAstGrep(t *testing.T, tool, rules string) ([]byte, error) {
+func readByAstGrep(t *testing.T, tool *testkit.Binary, rules string) testkit.Result {
 	t.Helper()
 	dir := t.TempDir()
 	if err := os.Mkdir(filepath.Join(dir, "src"), 0o700); err != nil {
@@ -22,9 +22,7 @@ func readByAstGrep(t *testing.T, tool, rules string) ([]byte, error) {
 	if err := os.WriteFile(filepath.Join(dir, "rules.yml"), []byte(rules), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), tool, "scan", "--rule", "rules.yml", "src")
-	cmd.Dir = dir
-	return cmd.CombinedOutput()
+	return tool.Dir(dir).Env("PWD="+dir).Run("scan", "--rule", "rules.yml", "src")
 }
 
 // TestTheToolReadsEveryRecordedBuild gives the pinned ast-grep every rules.yml the cases record. Risk: a file the
@@ -36,8 +34,8 @@ func TestTheToolReadsEveryRecordedBuild(t *testing.T) {
 		"an unknown language": "id: a\nlanguage: NoSuchLanguage\nrule:\n  pattern: a\n",
 		"an empty rule":       "id: a\nlanguage: JavaScript\nrule: {}\n",
 	} {
-		if out, err := readByAstGrep(t, tool, rules); err == nil {
-			t.Fatalf("the tool accepts %s, so it holds nothing: %s", name, out)
+		if r := readByAstGrep(t, tool, rules); r.Code == 0 {
+			t.Fatalf("the tool accepts %s, so it holds nothing: %s", name, r.Out())
 		}
 	}
 	answers, err := filepath.Glob(filepath.Join(bundle, "testdata", "cases", "*-build", "response.json"))
@@ -67,8 +65,8 @@ func TestTheToolReadsEveryRecordedBuild(t *testing.T) {
 				continue
 			}
 			held++
-			if out, err := readByAstGrep(t, tool, f.Text); err != nil {
-				t.Errorf("%s: the tool refuses the built file: %v\n%s", answer, err, out)
+			if r := readByAstGrep(t, tool, f.Text); r.Code != 0 {
+				t.Errorf("%s: the tool refuses the built file, exit %d:\n%s", answer, r.Code, r.Out())
 			}
 		}
 	}
@@ -126,11 +124,9 @@ func TestAProjectReadsThePlacedFile(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		cmd := exec.CommandContext(t.Context(), tool, "scan")
-		cmd.Dir = dir
-		out, err := cmd.CombinedOutput()
-		if red := err != nil; red != c.red || c.red && !strings.Contains(string(out), "no-eval") {
-			t.Errorf("%s: ast-grep ended %v, want red %v:\n%s", name, err, c.red, out)
+		r := tool.Dir(dir).Env("PWD=" + dir).Run("scan")
+		if red := r.Code != 0; red != c.red || c.red && !strings.Contains(r.Out(), "no-eval") {
+			t.Errorf("%s: ast-grep ended %d, want red %v:\n%s", name, r.Code, c.red, r.Out())
 		}
 	}
 }

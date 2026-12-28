@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -22,8 +23,11 @@ folder="plugins/${2%%/*}/${2#*/v}"
 echo "release: plan: $2 at $(git rev-parse HEAD): bundle: sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 `
 
+// emptyLedger is the RELEASES of a throwaway repository: no tag recorded.
+const emptyLedger = "# the ledger\n"
+
 // tagsRepo is a throwaway repository with a bare origin of its own, this tree's release-tags.sh, the stub
-// plan, an empty ledger and one commit that holds files. Its git reads no setting of the caller's.
+// plan, an empty ledger and a commit that holds files. Its git reads no setting of the caller's.
 type tagsRepo struct {
 	dir string
 	env []string
@@ -31,44 +35,18 @@ type tagsRepo struct {
 
 func newTagsRepo(t *testing.T, files ...string) tagsRepo {
 	t.Helper()
-	r := tagsRepo{dir: t.TempDir()}
-	for _, v := range os.Environ() {
-		if !strings.HasPrefix(v, "GIT_") {
-			r.env = append(r.env, v)
-		}
-	}
-	r.env = append(r.env, "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
-	contents := map[string]string{releaseScript: read(t, releaseScript), "gate/release-verify.sh": read(t, "gate/release-verify.sh"), "gate/release.sh": planStub, releaseRecords: "# the ledger\n"}
+	contents := map[string]string{releaseScript: read(t, releaseScript), "gate/release-verify.sh": read(t, "gate/release-verify.sh"), "gate/release.sh": planStub, releaseRecords: emptyLedger}
 	for _, f := range files {
 		contents[f] = "{}\n"
 	}
-	for name, text := range contents {
-		p := filepath.Join(r.dir, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	origin := t.TempDir()
-	r.git(t, "init", "-q", "--bare", origin)
-	r.git(t, "init", "-q")
-	r.git(t, "remote", "add", "origin", origin)
-	r.git(t, "add", "-A")
-	r.git(t, "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "commit", "-q", "-m", "a tree")
-	return r
-}
-
-func (r tagsRepo) git(t *testing.T, args ...string) string {
-	t.Helper()
-	cmd := exec.Command("git", args...)
-	cmd.Dir, cmd.Env = r.dir, r.env
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
-	}
-	return string(out)
+	_, clone := gittest.Pair(t)
+	gittest.Write(t, clone, contents)
+	gittest.Commit(t, clone, "a tree")
+	// No identity is given: release-tags.sh sets the one its tags are made under.
+	env := slices.DeleteFunc(gittest.Git(t.TempDir()), func(kv string) bool {
+		return strings.HasPrefix(kv, "GIT_AUTHOR_") || strings.HasPrefix(kv, "GIT_COMMITTER_")
+	})
+	return tagsRepo{dir: clone, env: env}
 }
 
 // releaseTags runs release-tags.sh for the plugin and returns what it said, the tags the repository then
@@ -87,7 +65,13 @@ func (r tagsRepo) releaseTags(t *testing.T, plugin string) (said string, tags, l
 			ledger = append(ledger, tag)
 		}
 	}
-	return string(out), strings.Fields(r.git(t, "tag", "--list")), ledger, err
+	list := exec.Command(gittest.GitPath(t), "tag", "--list")
+	list.Dir, list.Env = r.dir, r.env
+	held, listErr := list.Output()
+	if listErr != nil {
+		t.Fatal(listErr)
+	}
+	return string(out), strings.Fields(string(held)), ledger, err
 }
 
 // TestTheReleaseTagsOnlyVersionFolders: a plugin's folder that is no version (no plugin.json, and a name
@@ -163,13 +147,13 @@ func TestTheReleaseTakesAList(t *testing.T) {
 	t.Parallel()
 	files := []string{"plugins/a-1/1.0.0/plugin.json", "plugins/b/2.0.0/plugin.json", "plugins/other/1.0.0/plugin.json"}
 	r := newTagsRepo(t, files...)
-	r.git(t, "push", "-q", "origin", "HEAD:refs/heads/main")
+	gittest.Push(t, r.dir, "origin", "HEAD:refs/heads/main")
 	said, tags, ledger, err := r.releaseTags(t, "b,a-1")
 	want := []string{"a-1/v1.0.0", "b/v2.0.0"}
 	if err != nil || !slices.Equal(tags, want) || !slices.Equal(ledger, want) {
 		t.Fatalf("a list of two: %v, tags %q, ledger %q, want %q in both\n%s", err, tags, ledger, want, said)
 	}
-	r.git(t, "checkout", "-q", releaseRecords)
+	gittest.Write(t, r.dir, map[string]string{releaseRecords: emptyLedger})
 	cmd := exec.Command("sh", "gate/release-verify.sh", "b,a-1")
 	cmd.Dir, cmd.Env = r.dir, r.env
 	if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "2 tags rebuilt") {
