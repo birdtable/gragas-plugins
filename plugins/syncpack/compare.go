@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -121,7 +122,7 @@ func weakens(data []byte, asked map[string]ask) ([]weak, map[string]json.RawMess
 	}
 	var out []weak
 	add := func(code, at, theirs string) { out = append(out, weak{code, at, theirs}) }
-	keys := sortedKeys(asked)
+	keys := slices.Sorted(maps.Keys(asked))
 	var strict bool
 	if raw, ok := root["strict"]; ok && json.Unmarshal(raw, &strict) == nil && !strict {
 		for _, code := range keys {
@@ -143,7 +144,7 @@ func weakens(data []byte, asked map[string]ask) ([]weak, map[string]json.RawMess
 	for _, group := range []string{"versionGroups", "semverGroups"} {
 		list, _ := groups(group, root[group])
 		for i, g := range list {
-			for _, key := range sortedKeys(g) {
+			for _, key := range slices.Sorted(maps.Keys(g)) {
 				at := fmt.Sprintf("%s.%d.%s", group, i, key)
 				v := strings.TrimSpace(string(g[key]))
 				for _, code := range keys {

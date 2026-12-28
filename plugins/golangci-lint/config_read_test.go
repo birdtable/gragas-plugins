@@ -1,9 +1,7 @@
 package main
 
 import (
-	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -15,16 +13,7 @@ import (
 // repository, and the built file counts its paths from one. Risk: the tool ends with nothing printed, and golangci-lint's
 // rules are checked in no project.
 func TestTheBuiltFilesConfigIsReadOutsideARepository(t *testing.T) {
-	tool, err := exec.LookPath(realTool)
-	if err != nil {
-		if os.Getenv("CI") == "true" {
-			t.Fatalf("CI has no %s, so no config was read: %v", realTool, err)
-		}
-		t.Skipf("did not run: no %s, so no config was read", realTool)
-	}
-	if tool, err = filepath.Abs(tool); err != nil {
-		t.Fatal(err)
-	}
+	tool := pinnedTool(t)
 	p, err := newPlugin(adapter)
 	if err != nil {
 		t.Fatal(err)
@@ -70,24 +59,16 @@ func TestTheBuiltFilesConfigIsReadOutsideARepository(t *testing.T) {
 			for _, a := range run.Argv {
 				argv = append(argv, strings.Replace(a, "{scratch}", dir, 1))
 			}
-			cmd := exec.CommandContext(t.Context(), tool, argv...)
-			cmd.Dir = dir
-			cmd.Env = append(os.Environ(), "GOWORK=off", "GOLANGCI_LINT_CACHE="+t.TempDir())
-			var stdout, stderr strings.Builder
-			cmd.Stdout, cmd.Stderr = &stdout, &stderr
-			exit := 0
-			var ended *exec.ExitError
-			if err := cmd.Run(); errors.As(err, &ended) {
-				exit = ended.ExitCode()
-			} else if err != nil {
-				t.Fatal(err)
+			r := tool.Dir(dir).Env("GOWORK=off", "GOLANGCI_LINT_CACHE="+t.TempDir()).Run(argv...)
+			if r.Code < 0 {
+				t.Fatal(r.Stderr)
 			}
 			out, err := p.Entries(wire.EntriesRequest{Gathered: wire.Gathered{Config: g.Config, Have: []wire.Result{{
-				Kind: wire.KindRun, Exit: &exit,
-				Stdout: &wire.Bytes{Data: []byte(stdout.String())}, Stderr: &wire.Bytes{Data: []byte(stderr.String())},
+				Kind: wire.KindRun, Exit: &r.Code,
+				Stdout: &wire.Bytes{Data: []byte(r.Stdout)}, Stderr: &wire.Bytes{Data: []byte(r.Stderr)},
 			}}}, Target: "source"})
 			if err != nil {
-				t.Fatalf("%v\n%s", err, stderr.String())
+				t.Fatalf("%v\n%s", err, r.Stderr)
 			}
 			for _, e := range out.Entries {
 				if e.Key == "errcheck" && e.On {
