@@ -665,7 +665,7 @@ func withOwn(base *yaml.Node, own []wire.File) (*yaml.Node, error) {
 		if bytes.ContainsAny(f.Data.Raw(), lineBreaks) {
 			return nil, plugin.Refusedf(at, "the file holds %s", lineBreakWhy)
 		}
-		over, err := yamlJSON(f.Data.Raw())
+		theirs, over, err := readJSON(f.Data.Raw())
 		if err != nil {
 			return nil, plugin.Refusedf(at, "%v", err)
 		}
@@ -679,10 +679,6 @@ func withOwn(base *yaml.Node, own []wire.File) (*yaml.Node, error) {
 		// An escaped one is in the JSON as written, and reading it as YAML below would fold it away.
 		if breaksLine(out) {
 			return nil, plugin.Refusedf(at, "the file holds %s", lineBreakWhy)
-		}
-		theirs, err := document(over)
-		if err != nil {
-			return nil, plugin.Refusedf(at, "%v", err)
 		}
 		merged, err := document(out)
 		if err != nil {
