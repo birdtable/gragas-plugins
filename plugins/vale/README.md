@@ -1,6 +1,6 @@
 # vale
 
-The Vale plugin, on plugin contract 4. It serves the `prose` target. A rule's key is Vale's `Check`, `Style.Rule`.
+The Vale plugin. It serves the `prose` target. A rule's key is Vale's `Check`, `Style.Rule`.
 
 ## What it reads of a config
 

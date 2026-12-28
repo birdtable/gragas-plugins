@@ -9,3 +9,5 @@ is built on gragas-plugin-sdk v0.16.0.
 - `gragas explain` and `gragas check` compare each rule line of the project's own Vale config with the rule book.
 - A rule given a warning is written as one.
 - What is at report, or waits for a person, is written to `shown.json`.
+- A `.vale.ini`, `_vale.ini`, `vale.ini` or `.config/vale.ini` at the project's root, which Vale takes by itself, is
+  now a finding of `gragas check`.
