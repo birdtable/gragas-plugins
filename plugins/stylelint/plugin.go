@@ -110,8 +110,11 @@ func (Stylelint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a stylesheet to check")
 	}
 	at, text := ownData(req.Config, name)
-	if err := overridden(name, text, at); err != nil {
-		return wire.PlanResponse{}, err
+	built := isBuilt(name, text)
+	if !built {
+		if err := overridden(name, text, at); err != nil {
+			return wire.PlanResponse{}, err
+		}
 	}
 	own := []string{name, reportName, probeName, wrapperName, printedName}
 	for i, f := range req.Fixtures {
@@ -125,6 +128,12 @@ func (Stylelint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		if strings.ContainsAny(f, "{}") {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q holds a brace, which no word of a command may hold", f)
 		}
+	}
+	if built {
+		if req.Round != 0 {
+			return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done", req.Round)
+		}
+		return checked(name, nil, req.Fixtures), nil
 	}
 	// The config is printed first, and round 1 checks with what was printed.
 	if req.Round == 0 {
@@ -318,6 +327,11 @@ func (Stylelint) Findings(req wire.FindingsRequest) (wire.FindingsResponse, erro
 // configHides says why the run is not to be taken, "" where the printed config holds the project's and was run.
 func configHides(req wire.FindingsRequest) string {
 	runs := runsOf(req.Have)
+	if name, err := configPath(req.Config); err == nil && name != "" && len(runs) == 1 {
+		if _, text := ownData(req.Config, name); isBuilt(name, text) {
+			return ""
+		}
+	}
 	if len(runs) == 0 {
 		return unchecked(nil, req.Config, req.Scratch)
 	}

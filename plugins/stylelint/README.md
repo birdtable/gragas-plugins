@@ -35,6 +35,10 @@ under another name, add the `extends` there instead, or carry its settings over:
   only, a warning level for one part of a shared setting, and a folder that leaves nothing of its own to write, which
   Stylelint then reads with the config above it.
 
+A findings run whose config is the built file itself runs Stylelint with that file, so its overrides apply. The file is
+taken as built only in the shape `build` writes: the mark's line, then `export default` of JSON with `rules`,
+`overrides` and `reportDescriptionlessDisables`. Any other config is printed first, as below.
+
 `plan` reads the built file of the root for a config that names it, so `entries` lists what it brings. A run does not
 place it, so a run of such a config ends as not run.
 

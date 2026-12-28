@@ -10,3 +10,6 @@ there too.
 
 `plan` reads the root's built file for a config that names it, so `entries` can print such a config. A run of it is
 not given the file, and ends as not run. `compare` is not provided.
+
+A findings run whose config is the built file runs Stylelint with that file, so a rule that holds in some files runs
+there.
