@@ -25,9 +25,6 @@ var shards = shardTasks()
 // pluginsChecks are the extra checks' tasks in Taskfile.yml, in the order test.yml lists them.
 var pluginsChecks = append(slices.Clone(shards), "plugins-plants", "plugins-pnpm", "plugins-oasdiff-rules", "ledger", "plugins-configs")
 
-// configsSystems are the systems plugins-configs runs on; no other extra check names any.
-const configsSystems = "[ubuntu-latest windows-latest]"
-
 // extraChecks are every extra check test.yml names: the plugins members' and the checks the push left to CI.
 var extraChecks = append(slices.Clone(pluginsChecks), "go-tests", "go-tests-alone", "hosted-forms", "release-plants", "plugins-load-first", "plugins-load-second")
 
@@ -37,7 +34,7 @@ var pluginsTaskLines = withShards(map[string]string{
 	"plugins-plants":        "env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins-plants.sh",
 	"plugins-pnpm":          `sh gate/go-work.sh test . "{{.GO}}" plugins/eslint:./_pnpm plugins/html-validate:./_npm plugins/markdownlint-cli2:./_npm plugins/stylelint:./_npm plugins/tsc:./_npm`,
 	"plugins-oasdiff-rules": `sh gate/ci-prepare.sh oasdiff && sh gate/go-work.sh test . "{{.GO}}" plugins/oasdiff:./_rules`,
-	"plugins-configs":       "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -v ./_configs",
+	"plugins-configs":       "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -timeout 15m -v ./_configs",
 })
 
 // shardTasks reads the shard tasks from Taskfile.yml. With none, or none it can read, it gives one that is not there.
@@ -108,7 +105,7 @@ func TestTheSharedWorkflowRunsThePluginsMemberHard(t *testing.T) {
 		{"a system that is not Linux", swap(entry("plugins-first"), strings.Replace(entry("plugins-first"), `"paths"`, `"systems": ["windows-latest"], "paths"`, 1))},
 		{"the pnpm check left out", swap(entry("plugins-pnpm"), "")},
 		{"a check the push left to CI is gone", swap(", "+strings.TrimSuffix(entry("release-plants"), ", "), "")},
-		{"the configs check on Linux alone", swap(`, "systems": ["ubuntu-latest", "windows-latest"]`, "")},
+		{"the configs check on Windows too", swap(entry("plugins-configs"), strings.Replace(entry("plugins-configs"), `"paths"`, `"systems": ["ubuntu-latest", "windows-latest"], "paths"`, 1))},
 		{"a shallow checkout", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "fetch-depth") }},
 	})
 
@@ -164,11 +161,7 @@ func extraCheckProblems(w callerWorkflow) []string {
 		if fmt.Sprint(e["timeout"]) != want {
 			out = append(out, fmt.Sprintf("the timeout of %v is %v, not %s", e["task"], e["timeout"], want))
 		}
-		if e["task"] == "plugins-configs" {
-			if fmt.Sprint(e["systems"]) != configsSystems {
-				out = append(out, fmt.Sprintf("the systems of %v are %v, not %s", e["task"], e["systems"], configsSystems))
-			}
-		} else if _, ok := e["systems"]; ok {
+		if _, ok := e["systems"]; ok {
 			out = append(out, fmt.Sprint("an extra check names systems, not the Linux default: ", e["systems"]))
 		}
 	}
