@@ -14,7 +14,7 @@ import (
 
 const (
 	program = "syncpack"
-	// presetName is the built config, the one the manifest places and its setting names. A placed file's
+	// presetName is the config the preset op writes, the one the manifest places and its setting names. A placed file's
 	// name cannot start with a dot.
 	presetName = "syncpackrc.json"
 	// manifestName is the file syncpack reads, and probe the one the plan places where no fixture is it.
@@ -119,7 +119,7 @@ func (Syncpack) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "syncpack did not load the config: %s", why)
 	}
 	// syncpack reports valid instances too, so a run that read the probe has its line.
-	// gragas plugin test reads a built file back without naming the run's folder, so the probe's own line is then the proof.
+	// gragas plugin test reads a preset back without naming the run's folder, so the probe's own line is then the proof.
 	read := func(in instance) bool {
 		if req.Scratch == "" {
 			return in.Dependency == "probe" && path.Base(slashed(in.Package)) == manifestName

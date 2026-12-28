@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "4.0.0"
+const bundle = "3.0.1"
 
 var update = flag.Bool("update", false, "write the testdata/cases this package makes; a reviewer reads the diff")
 
@@ -75,30 +75,24 @@ func cases() []kase {
 		return wire.FindingsRequest{Gathered: gathered(cfg, have), Fixtures: fx}
 	}
 	ok := ran(0, clean, "", false)
-	entry := func(key string, severity wire.Severity, rule string) wire.BuildEntry {
-		return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "source", Severity: severity, Rules: []string{rule}}, Files: []string{}, Exempt: []string{}}
+	entry := func(key string, severity wire.Severity) wire.PresetEntry {
+		return wire.PresetEntry{Key: key, Target: "source", Severity: severity, Rules: []string{"gates.shared.5"}}
 	}
-	bound := entry("DiffersToHighestOrLowestSemver", wire.SeverityError, "supply.install.9")
-	pkgs := func(entries ...wire.BuildEntry) []wire.BuildPackage {
-		return []wire.BuildPackage{{Folder: "", Tags: []string{}, Entries: entries}}
+	pr := func(entries ...wire.PresetEntry) wire.PresetRequest {
+		return wire.PresetRequest{ToolVersion: "15.5.0", Mark: "", Inputs: []wire.File{}, Entries: append([]wire.PresetEntry{}, entries...)}
 	}
-	file := func(name, text string) []wire.File {
-		return []wire.File{{Path: name, Data: wire.Bytes{Data: []byte(text)}}}
+	file := func(text string) []wire.File {
+		return []wire.File{{Path: presetName, Data: wire.Bytes{Data: []byte(text)}}}
 	}
-	mine := func(text string) []wire.File { return file("project.json", text) }
-	bu := func(own []wire.File, entries ...wire.BuildEntry) wire.BuildRequest {
-		return wire.BuildRequest{ToolVersion: "15.3.3", VersionFrom: "manifest", Inputs: []wire.File{}, Places: map[string]wire.Value{}, Packages: pkgs(entries...), Own: append([]wire.File{}, own...), LeftOut: []wire.RuleLeftOut{}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}, StandsAt: ".gragas/presets/syncpack"}
+	merge := func(project []wire.File) wire.MergeRequest {
+		return wire.MergeRequest{ToolVersion: "15.5.0", Preset: file("{}"), Project: project}
 	}
-	left := bu(nil, bound)
-	left.LeftOut = []wire.RuleLeftOut{{Rule: "supply.install.9", Folders: []string{}}}
-	co := func(built string, own []wire.File, entries ...wire.BuildEntry) wire.CompareRequest {
-		b := []wire.File{}
-		if built != "" {
-			b = file(".gragas/presets/syncpack/syncpackrc.json", built)
-		}
-		return wire.CompareRequest{ToolVersion: "15.3.3", Packages: pkgs(entries...), Built: b, Own: append([]wire.File{}, own...), Results: []wire.Result{}}
-	}
-	ignored := "{\n  \"versionGroups\": [\n    {\n      \"dependencies\": [\"react\"],\n      \"isIgnored\": true\n    }\n  ]\n}\n"
+	valued := entry("IsBanned", wire.SeverityError)
+	valued.Value = wire.Value(`1`)
+	optioned := entry("IsBanned", wire.SeverityError)
+	optioned.Options = wire.Value(`{"a":1}`)
+	off := entry("IsBanned", "")
+	off.Off = true
 	return []kase{
 		{"plan-config", "plan", pl(wire.ForConfig, gathered(cfg))},
 		{"plan-config-none", "plan", pl(wire.ForConfig, gathered(nil))},
@@ -124,19 +118,15 @@ func cases() []kase {
 		{"findings-outside", "findings", fi(ran(1, line("a", "packages/c/package.json", "IsBanned", "Fixable", "fix", "1.0.0", ""), "✗ Issues found\n", false))},
 		{"findings-unknown-code", "findings", fi(ran(1, line("a", "package.json", "IsGhost", "Fixable", "fix", "1.0.0", ""), "✗ Issues found\n", false))},
 		{"findings-not-a-report", "findings", fi(ran(1, "Usage: syncpack\n", "✗ Issues found\n", false))},
-		{"build", "build", bu(nil, bound)},
-		{"build-own", "build", bu(mine(`{"versionGroups":[{"dependencies":["react"],"pinVersion":"19.0.0"}]}`), bound)},
-		{"build-strict", "build", bu(nil, entry("RefuseToPinLocal", wire.SeverityError, "supply.install.9"))},
-		{"build-left-out", "build", left},
-		{"build-refused-key", "build", bu(nil, entry("IsLocalAndValid", wire.SeverityError, "supply.install.9"))},
-		{"build-refused-weakened", "build", bu(mine(ignored), bound)},
-		{"compare", "compare", co("{}\n", mine(`{"versionGroups":[{"dependencies":["react"],"pinVersion":"19.0.0"}]}`), bound)},
-		{"compare-weaker", "compare", co("{}\n", mine(ignored), bound)},
-		{"compare-weaker-warn", "compare", co("{}\n", mine(`{"versionGroups":[{"severity":{"DiffersToHighestOrLowestSemver":"warn"}}]}`), bound)},
-		{"compare-negated-source", "compare", co("{}\n", mine(`{"source":["package.json","!packages/a/package.json"]}`), bound)},
-		{"compare-source", "compare", co("{}\n", mine(own), bound)},
-		{"compare-missing", "compare", co(ignored, nil, bound)},
-		{"compare-unread", "compare", co("{}\n", mine(`{"skipPackages":["a"]}`), bound)},
+		{"preset", "preset", pr(entry("DiffersToLocal", wire.SeverityError), entry("IsBanned", wire.SeverityError))},
+		{"preset-refused-key", "preset", pr(entry("IsLocalAndValid", wire.SeverityError))},
+		{"preset-refused-severity", "preset", pr(entry("IsBanned", wire.SeverityWarning))},
+		{"preset-refused-off", "preset", pr(off)},
+		{"preset-refused-value", "preset", pr(valued)},
+		{"preset-refused-options", "preset", pr(optioned)},
+		{"merge", "merge", merge(file(`{"versionGroups":[{"dependencies":["react"],"pinVersion":"19.0.0"}]}`))},
+		{"merge-none", "merge", merge(nil)},
+		{"merge-refused", "merge", merge(file(`{"versionGroups":`))},
 		// The allowlist: one key the plugin does not know, then keys and values that weaken a check.
 		{"plan-refused-unknown-key", "plan", one(".syncpackrc.json", `{"skipPackages":["packages/a"]}`)},
 		{"plan-refused-ignored", "plan", one(".syncpackrc.json", `{"versionGroups":[{"dependencies":["react"],"isIgnored":true}]}`)},
@@ -146,6 +136,9 @@ func cases() []kase {
 		{"plan-refused-negated-source", "plan", one(".syncpackrc.json", `{"source":["package.json","!packages/a/package.json"]}`)},
 		{"entries-strict", "entries", en(gathered([]wire.Config{conf(".syncpackrc.json", `{"strict":true}`)}, ran(0, probed, "", false)))},
 		{"entries-raised", "entries", en(gathered([]wire.Config{conf(".syncpackrc.json", `{"versionGroups":[{"pinVersion":"1.0.0","severity":{"RefuseToPinLocal":"error"}}]}`)}, ran(0, probed, "", false)))},
+		{"preset-suspect", "preset", pr(entry("RefuseToPinLocal", wire.SeverityWarning))},
+		{"preset-refused-suspect", "preset", pr(entry("RefuseToPinLocal", wire.SeverityError))},
+		{"merge-weakened", "merge", merge(file(`{"versionGroups":[{"isIgnored":true}]}`))},
 		// A version group claims by name or everything: any other selector splits what is compared.
 		{"plan-refused-packages", "plan", one(".syncpackrc.json", `{"versionGroups":[{"packages":["a"]}]}`)},
 		{"plan-refused-dependency-types", "plan", one(".syncpackrc.json", `{"versionGroups":[{"dependencyTypes":["dev"]}]}`)},
@@ -160,7 +153,7 @@ func envelope(t *testing.T, k kase) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := json.MarshalIndent(wire.Request{Contract: 4, Features: []string{}, Op: k.op, Body: body}, "", "  ")
+	b, err := json.MarshalIndent(wire.Request{Contract: 3, Features: []string{}, Op: k.op, Body: body}, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +174,7 @@ func answer(t *testing.T, request []byte) []byte {
 }
 
 // TestCases serves each request this file makes and holds the plugin's answer to the response beside it: the planted
-// run, its clean control, each refusal and the build and compare of the bundle. -update writes them.
+// run, its clean control, each refusal and the preset and merge of the bundle. -update writes them.
 func TestCases(t *testing.T) {
 	for i, k := range cases() {
 		t.Run(k.name, func(t *testing.T) {

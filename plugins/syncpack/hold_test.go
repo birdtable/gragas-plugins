@@ -60,7 +60,18 @@ func TestNoRegistryEntry(t *testing.T) {
 	}
 }
 
-// A request that names no folder, as a read back does, is read by the probe's line and by nothing else.
+// A project file sent at another path than the merge's file is refused.
+func TestMergeRefusesAProjectFileAtAnotherPath(t *testing.T) {
+	file := func(path string) []wire.File {
+		return []wire.File{{Path: path, Data: wire.Bytes{Data: []byte(`{}`)}}}
+	}
+	_, err := Syncpack{}.Merge(wire.MergeRequest{ToolVersion: "15.5.0", Preset: file("syncpackrc.json"), Project: file("project.json")})
+	if err == nil || !strings.Contains(err.Error(), "not at project.json") {
+		t.Fatalf("want a refusal naming the path, got %v", err)
+	}
+}
+
+// A request that names no folder, as a preset read back does, is read by the probe's line and by nothing else.
 func TestEntriesWithNoFolderNeedTheProbesLine(t *testing.T) {
 	for stdout, ok := range map[string]bool{probed: true, clean: false} {
 		g := gathered(nil, ran(0, stdout, "", false))

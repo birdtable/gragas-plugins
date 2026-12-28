@@ -10,7 +10,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// configNames are the config files read: syncpack's JSON forms and the built file's own name, which the read-back hands in.
+// configNames are the config files read: syncpack's JSON forms and the preset's own name, which the read-back hands in.
 // Its other forms are code or YAML.
 var configNames = []string{".syncpackrc", ".syncpackrc.json", presetName}
 

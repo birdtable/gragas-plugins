@@ -1,0 +1,24 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "15.5.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".syncpackrc.json",
+        "data": {
+          "text": "{\"source\":[\"package.json\",\"packages/*/package.json\"]}"
+        }
+      }
+    ],
+    "have": [],
+    "for": "run",
+    "target": "source",
+    "round": 0,
+    "fixtures": [
+      ".SyncpackRC.json"
+    ]
+  }
+}

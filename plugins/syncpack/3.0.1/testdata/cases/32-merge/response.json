@@ -1,0 +1,11 @@
+{
+  "ok": {
+    "merged": true,
+    "files": [
+      {
+        "path": "syncpackrc.json",
+        "text": "{}\n"
+      }
+    ]
+  }
+}

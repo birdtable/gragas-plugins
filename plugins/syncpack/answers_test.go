@@ -24,8 +24,8 @@ func manifest(t *testing.T) map[string]any {
 	return m
 }
 
-// TestManifestAnswers holds what the manifest answers for syncpack: it cannot extend, so the file is built with the
-// project's own in it and placed, and every read of its config is sandboxed.
+// TestManifestAnswers holds what the manifest answers for syncpack: it cannot extend, so the preset is placed and
+// merged with the project's own file, and every read of its config is sandboxed.
 func TestManifestAnswers(t *testing.T) {
 	m := manifest(t)
 	var all []any
@@ -39,10 +39,10 @@ func TestManifestAnswers(t *testing.T) {
 		"extends":           false,
 		"tool_versions":     toolVersions,
 		"place":             []any{presetName},
+		"merge":             map[string]any{"project": "project.json", "file": presetName},
 		"setting":           map[string]any{"file": presetName, "argv": []any{"lint", "--config", "{file}"}},
-		"build":             map[string]any{"names": []any{shownName, presetName}, "inputs": []any{}, "mark": false, "own": "project.json", "readback": map[string]any{"defaults": all}},
-		"config":            map[string]any{"files": []any{".syncpackrc", ".syncpackrc.json"}, "beside": []any{".syncpackrc.yaml", ".syncpackrc.yml", ".syncpackrc.js", ".syncpackrc.ts", ".syncpackrc.mjs", ".syncpackrc.cjs", "syncpack.config.js", "syncpack.config.ts", "syncpack.config.mjs", "syncpack.config.cjs"}},
-		"provides":          []any{"plan", "entries", "findings", "build", "compare"},
+		"preset":            map[string]any{"path": presetName, "inputs": []any{}, "mark": false, "readback": map[string]any{"defaults": all}},
+		"provides":          []any{"plan", "entries", "findings", "preset", "merge"},
 	}
 	for key, w := range want {
 		if !reflect.DeepEqual(m[key], w) {

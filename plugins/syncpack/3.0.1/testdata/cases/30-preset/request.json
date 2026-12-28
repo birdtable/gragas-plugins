@@ -1,0 +1,23 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "preset",
+  "body": {
+    "tool_version": "15.5.0",
+    "inputs": [],
+    "entries": [
+      {
+        "key": "IsBanned",
+        "target": "source",
+        "severity": "error",
+        "options": {
+          "a": 1
+        },
+        "trial": false,
+        "rules": [
+          "gates.shared.5"
+        ]
+      }
+    ]
+  }
+}

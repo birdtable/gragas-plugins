@@ -1,0 +1,21 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "15.5.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".syncpackrc.json",
+        "data": {
+          "text": "{\"versionGroups\":[{\"severity\":{\"DiffersToHighestOrLowestSemver\":\"warn\"}}]}"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}

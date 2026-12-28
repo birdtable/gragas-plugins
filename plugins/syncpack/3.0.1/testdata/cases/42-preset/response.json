@@ -1,0 +1,10 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "syncpackrc.json",
+        "text": "{}\n"
+      }
+    ]
+  }
+}

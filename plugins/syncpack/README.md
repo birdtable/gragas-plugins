@@ -1,14 +1,9 @@
 # syncpack
 
-The syncpack plugin, for syncpack 15.3.3 up to 16. syncpack cannot extend a config, so gragas builds
-`.gragas/presets/syncpack/syncpackrc.json` and the setting is `syncpack lint --config <that file>`. The project's own
-lines stand in `project.json` beside it: they go into the built file (objects key by key, the project winning, a list
-the project writes its own whole) and are held to the same allowlist as a config, so a line that weakens a check
-builds nothing. `gragas check` names such a line in either file. It shows the project's `source`, which says which
-`package.json` files syncpack reads, and does not judge it. A config syncpack would take by itself (`.syncpackrc`,
-`.syncpackrc.json`) is named by check, to be moved into `project.json`. One run of syncpack reads the whole workspace,
-so there is one built file: what a rulebook or a decision asks of one folder alone, or asks to be off or lower, is
-listed as not done.
+The syncpack plugin, for syncpack 15.3.3 up to 16. syncpack cannot extend a config, so the plugin places
+`syncpackrc.json` and the setting is `syncpack lint --config <the placed file>`. The project's own `project.json` is
+merged into the preset (objects key by key, the project winning, a list the project writes its own whole), and is held
+to the same allowlist as a config.
 
 The `syncpack` package is a launcher: the binary comes from one of eight optional packages, `syncpack-linux-x64`,
 `syncpack-linux-x64-musl`, `syncpack-linux-arm64`, `syncpack-linux-arm64-musl`, `syncpack-darwin-x64`,
@@ -18,7 +13,7 @@ installed, a run did not happen.
 An entry is one of syncpack's status codes of an instance that is not valid. Each is on, at syncpack's own severity:
 the seven codes of a misconfiguration (`RefuseToPinLocal` and its kind) are `warning`, unless `strict` or a version
 group ranks them `error`, and every other code is `error`. `DiffersToNpmRegistry` is no entry, since only
-`syncpack update` reports it. The built file is `{}`, or sets `strict` where an entry asks a suspect code at `error`.
+`syncpack update` reports it. The preset is `{}`, and the preset op refuses an entry that is off or at another severity.
 
 The config is read as JSON, from `.syncpackrc`, `.syncpackrc.json` or `syncpackrc.json`, and by an allowlist. A key or
 value the plugin does not know to leave the checks as they are is refused by name: among them `packages`,

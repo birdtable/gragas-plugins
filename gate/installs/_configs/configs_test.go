@@ -156,7 +156,7 @@ var projects = []project{
 		files: map[string]string{".squawk.toml": "excluded_rules = []\n"},
 	},
 	{
-		name: "syncpack", plugin: "syncpack", want: refused, met: "DiffersToLocal", missed: "DiffersToPin",
+		name: "syncpack", plugin: "syncpack", want: noReader, met: "one", missed: "two",
 		files: map[string]string{".syncpackrc.json": `{"versionGroups":[]}` + "\n"},
 	},
 	{
