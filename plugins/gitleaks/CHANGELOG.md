@@ -1,5 +1,13 @@
 # Changelog of the gitleaks plugin
 
+## 6.0.0
+
+Since 5.0.0.
+
+- `build` and `compare` take the place of `preset`. The project's `.gitleaks.toml` extends the built file by
+  `[extend] path`, and the run line names no `--config`.
+- Built on gragas-plugin-sdk v0.16.0.
+
 ## 5.0.0
 
 Since 4.0.0. A major version: the manifest is plugin.json, where it was manifest.json. It is the only version the folder

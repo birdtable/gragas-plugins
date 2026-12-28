@@ -49,6 +49,13 @@ func TestConfig(t *testing.T) {
 	if _, err := readConfig(two); err == nil {
 		t.Error("a second config is not refused")
 	}
+	// A package file with no "prettier" key stands beside the config, at the root and below.
+	beside := append(conf("package.json", `{"name": "a"}`), conf("sub/package.json", `{"name": "b"}`)...)
+	beside = append(beside, conf("package.yaml", "name: a\n")...)
+	beside = append(beside, conf(".prettierrc", "semi: false\n")...)
+	if got, err := readConfig(beside); err != nil || got != "{\"semi\":false}\n" {
+		t.Errorf("package files beside the config: %q %v", got, err)
+	}
 }
 
 func plan(fixtures ...string) wire.PlanRequest {

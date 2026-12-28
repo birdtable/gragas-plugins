@@ -4,13 +4,24 @@ The dependency-cruiser plugin wraps the SDK's plan (see the ESLint plugin's READ
 config round cruises the plugin's own empty `probe.js` at the isolated level, and the entries are the forbidden rules of
 the rule set the JSON report says it used (`/summary/ruleSetUsed/forbidden`), keyed by name, with a rule's `to` as the
 value and its `from` as the options. The plan refuses a config that extends, imports or requires a file by a relative
-or absolute path, since it places only the config; an extends of a package is the tool's to resolve. It also
-refuses a config sent without its bytes, as one of more than 1 MiB is. The SDK's list
-placement writes bare names, and `forbidden` is a list of mappings, so the plugin writes each rule whole (`name`, `severity`,
-`from`, `to`) in place of its name, keeping the declarative preset's choice of entries and its notes. The preset refuses
-a rule with no `from` or no `to`, which dependency-cruiser does not load, and a `from` that holds `config.options`, as
-an entry read from a config with options does. Its cases are made against dependency-cruiser
-18.9.0, with the scratch folder written `/s`; case 1-entries is the tool's run over the file case 11-preset writes, the
+or absolute path, since it places only the config and the built file; an extends of the built file is read before the
+run, and an extends of a package is the tool's to resolve. It also refuses a config sent without its bytes, as one of
+more than 1 MiB is.
+
+`build` writes `.gragas/presets/dependency-cruiser/.dependency-cruiser.json`, whose `forbidden` holds each rule the root's
+entries turn on, whole (`name`, `severity`, `from`, `to`), a trial one and one set to warning at `warn`; one left out or
+set to report is not written. It adds the file to the `extends` of the project's config by a relative path. It names as
+not done a file or folder an entry leaves aside, a rule that only some folders set otherwise, and a changed value. It
+refuses a rule with no `from` or no `to`, which dependency-cruiser does not load, a `from` that holds `config.options`, as
+an entry read from a config with options does, and two bindings that state one rule name otherwise.
+
+`compare` reads the built file and the winning JSON config at the root, with the files it extends by a relative path. A
+lower severity than the entries want is weaker, a higher one stricter, a rule of the project's own extra, and one the
+built file does not hold missing. A config of code, an extends of a package and a rule whose `from` or `to` differ are
+listed as not compared.
+
+Its cases are made against dependency-cruiser
+18.9.0, with the scratch folder written `/s`; case 1-entries is the tool's run over the file case 11-build writes, the
 read-back of check C23.
 
 A rule's example may be a folder of modules, `good/` or `bad/`, for a rule that needs two of them to fire: the folder's
@@ -57,7 +68,7 @@ Installing this plugin does not make `gragas check` use it. check does not compa
 rules yet: when a rule binds dependency-cruiser, it prints
 `dependency-cruiser: no reader is held for this tool, so its rules were not checked`.
 
-- `gragas preset` writes `.dependency-cruiser.json` from the rulebook's bindings.
+- `gragas build` writes the file above from the rulebook's bindings.
 - `gragas prove --level sandboxed` runs the rules' example pairs, where this system has a sandbox; `--level isolated`
   runs them without one. With no `--level` it leaves the tool out and says so.
 - `gragas plugin record` records a run of the tool.

@@ -1,8 +1,8 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
+	"path"
 	"regexp"
 	"strings"
 
@@ -46,12 +46,38 @@ func refuseReachingConfig(config []wire.Config) error {
 			return plugin.Refusedf(at, "the config file %q reaches beyond its one file: it imports %q, and the plan places only the config", f.Path, m[1])
 		}
 		for _, e := range extendsList.FindAllStringSubmatch(text, -1) {
-			if m := local.FindStringSubmatch(e[1]); m != nil {
+			for _, m := range local.FindAllStringSubmatch(e[1], -1) {
+				// The built file is read and placed by the plan.
+				if namesBuilt(f.Path, m[1]) {
+					continue
+				}
 				return plugin.Refusedf(at, "the config file %q reaches beyond its one file: it extends %q, and the plan places only the config", f.Path, m[1])
 			}
 		}
 	}
 	return nil
+}
+
+// namesBuilt is whether a path, as the config at file writes it, is the built file.
+func namesBuilt(file, name string) bool {
+	return path.Join(path.Dir(file), name) == builtPath
+}
+
+// extendsBuilt is whether a config extends the built file.
+func extendsBuilt(config []wire.Config) bool {
+	for _, f := range config {
+		if f.Data == nil {
+			continue
+		}
+		for _, e := range extendsList.FindAllStringSubmatch(f.Data.Text(), -1) {
+			for _, m := range local.FindAllStringSubmatch(e[1], -1) {
+				if namesBuilt(f.Path, m[1]) {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // builtIn matches the builtInModules key, which is not supported.
@@ -163,25 +189,6 @@ func refuseUnsupportedOption(config []wire.Config) error {
 			if m[1] == "" {
 				return plugin.Refusedf(at, "the config file %q sets babelConfig, which is not supported: take the key out", f.Path)
 			}
-		}
-	}
-	return nil
-}
-
-// refuseRuleWithNoFrom refuses a preset entry with no options. A forbidden rule's from is its options, and
-// dependency-cruiser refuses a forbidden rule that has none (recorded at 18.9.0: "must have required property 'from'"),
-// so a preset written from it would be a config the tool does not load. An empty from ({}) is refused too: the preset
-// writes no options that hold no member. A rule over every module names them, as {"path": "."} does. Options
-// that carry config.options, as an entry read from a config does, are refused too: the preset writes options as the
-// rule's from, and that member is the config's, not the rule's.
-func refuseRuleWithNoFrom(entries []wire.PresetEntry) error {
-	for i, e := range entries {
-		if len(e.Options) == 0 || string(e.Options) == "null" || string(e.Options) == "{}" {
-			return plugin.Refusedf(fmt.Sprintf("/entries/%d/options", i), "the rule %q has no options: a dependency-cruiser rule's options are its from, the modules it applies to, and the tool refuses a forbidden rule with none", e.Key)
-		}
-		var from map[string]json.RawMessage
-		if json.Unmarshal(e.Options, &from) == nil && from[saidOptions] != nil {
-			return plugin.Refusedf(fmt.Sprintf("/entries/%d/options", i), "the rule %q has %s among its options: it says the options of the config the entry was read from, and is no part of the rule's from", e.Key, saidOptions)
 		}
 	}
 	return nil

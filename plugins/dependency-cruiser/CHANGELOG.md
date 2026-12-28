@@ -1,5 +1,12 @@
 # Changelog of the dependency-cruiser plugin
 
+## 5.0.0
+
+Since 4.0.0.
+
+- `build` and `compare` take the place of `preset`. The project's config extends the built file.
+- Built on gragas-plugin-sdk v0.16.0.
+
 ## 4.0.0
 
 Since 3.1.1. A major version: the manifest is plugin.json, where it was manifest.json. It is the only version the folder

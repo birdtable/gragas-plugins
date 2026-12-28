@@ -23,7 +23,7 @@ func TestAnEntrySaysWhatTheConfigLeavesOut(t *testing.T) {
 		}
 		return string(answer(t, []byte(`{"body":{"config":[],"have":[{"cut":false,"exit":0,"files":[],"kind":"run","round":0,`+
 			`"stderr":{"text":""},"stdout":{"text":`+string(report)+`},"step":0}],"scratch":"/s","target":"source",`+
-			`"tool_version":"18.9.0"},"contract":3,"features":[],"op":"entries"}`)))
+			`"tool_version":"18.9.0"},"contract":4,"features":[],"op":"entries"}`)))
 	}
 	if out := read(plain); strings.Contains(out, "config.options") {
 		t.Errorf("the defaults carry options: %s", out)
@@ -53,7 +53,7 @@ func TestAReadWithNoScratchFolderTakesTheConfigsFolder(t *testing.T) {
 		}
 		return string(answer(t, []byte(`{"body":{"config":[],"have":[{"cut":false,"exit":0,"files":[],"kind":"run","round":0,`+
 			`"stderr":{"text":""},"stdout":{"text":`+string(report)+`},"step":0}],"target":"source",`+
-			`"tool_version":"18.9.0"},"contract":3,"features":[],"op":"entries"}`)))
+			`"tool_version":"18.9.0"},"contract":4,"features":[],"op":"entries"}`)))
 	}
 	if out := read("/s"); strings.Contains(out, "config.options") || !strings.Contains(out, `"path":"."`) {
 		t.Errorf("the tool's own baseDir is said: %s", out)
@@ -71,7 +71,7 @@ func TestNoCacheAndNoHiddenOption(t *testing.T) {
 			t.Fatal(err)
 		}
 		return string(answer(t, []byte(`{"body":{"config":[{"data":{"text":`+string(text)+`},"path":".dependency-cruiser.json"}],`+
-			`"fixtures":["a.js"],"for":"`+on+`","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"18.9.0"},"contract":3,"features":[],"op":"plan"}`)))
+			`"fixtures":["a.js"],"for":"`+on+`","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"18.9.0"},"contract":4,"features":[],"op":"plan"}`)))
 	}
 	for _, on := range []string{"run", "config"} {
 		if out := plan(`{"forbidden":[],"options":{"cache":true}}`, on); !strings.Contains(out, `"--no-cache"`) {
@@ -137,7 +137,7 @@ func TestBabelConfigIsRefused(t *testing.T) {
 			t.Fatal(err)
 		}
 		return string(answer(t, []byte(`{"body":{"config":[{"data":{"text":`+string(text)+`},"path":"`+path+`"}],`+
-			`"fixtures":["a.js"],"for":"run","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"18.9.0"},"contract":3,"features":[],"op":"plan"}`)))
+			`"fixtures":["a.js"],"for":"run","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"18.9.0"},"contract":4,"features":[],"op":"plan"}`)))
 	}
 	for path, config := range map[string]string{
 		".dependency-cruiser.json":  `{"forbidden":[],"options":{"babelConfig":{"fileName":".babelrc"}}}`,

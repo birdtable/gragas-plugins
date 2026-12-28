@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"path"
 	"slices"
@@ -31,15 +32,23 @@ func readConfig(config []wire.Config) (string, error) {
 	if err := plugin.RefuseUnsafePaths(config); err != nil {
 		return "", err
 	}
-	if len(config) == 0 {
+	var found []int
+	for i, c := range config {
+		if configures(c) {
+			found = append(found, i)
+		}
+	}
+	if len(found) == 0 {
 		return "", nil
 	}
-	if len(config) > 1 {
-		return "", plugin.Refusedf("/config/1/path", "the plugin reads one Prettier config, and %s is a second beside %s", config[1].Path, config[0].Path)
+	c := config[found[0]]
+	if len(found) > 1 {
+		second := config[found[1]]
+		return "", plugin.Refusedf(fmt.Sprintf("/config/%d/path", found[1]), "the plugin reads one Prettier config, and %s is a second beside %s", second.Path, c.Path)
 	}
-	c := config[0]
+	at := fmt.Sprintf("/config/%d", found[0])
 	if path.Dir(c.Path) != "." {
-		return "", plugin.Refusedf("/config/0/path", "%s is below the project's root, and the plugin serves one config at the root", c.Path)
+		return "", plugin.Refusedf(at+"/path", "%s is below the project's root, and the plugin serves one config at the root", c.Path)
 	}
 	var unmarshal func([]byte, any) error
 	switch c.Path {
@@ -50,14 +59,14 @@ func readConfig(config []wire.Config) (string, error) {
 	case ".prettierrc.toml":
 		unmarshal = toml.Unmarshal
 	default:
-		return "", plugin.Refusedf("/config/0/path", "%s is not a config the plugin reads: it reads .prettierrc, .prettierrc.{json,yaml,yml,toml} and package.json, and never runs a config that is code", c.Path)
+		return "", plugin.Refusedf(at+"/path", "%s is not a config the plugin reads: it reads .prettierrc, .prettierrc.{json,yaml,yml,toml} and package.json, and never runs a config that is code", c.Path)
 	}
 	if c.Data == nil {
-		return "", plugin.Refusedf("/config/0/path", "%s came with no bytes (a file over 1 MiB), so the plugin cannot read it", c.Path)
+		return "", plugin.Refusedf(at+"/path", "%s came with no bytes (a file over 1 MiB), so the plugin cannot read it", c.Path)
 	}
 	var keys map[string]any
 	if err := unmarshal([]byte(c.Data.Text()), &keys); err != nil {
-		return "", plugin.Refusedf("/config/0/data", "%s is not a Prettier config: %v", c.Path, err)
+		return "", plugin.Refusedf(at+"/data", "%s is not a Prettier config: %v", c.Path, err)
 	}
 	if c.Path == "package.json" {
 		v, ok := keys["prettier"]
@@ -65,18 +74,18 @@ func readConfig(config []wire.Config) (string, error) {
 			return "", nil
 		}
 		if keys, ok = v.(map[string]any); !ok {
-			return "", plugin.Refusedf("/config/0/data", "the prettier key of %s is not an object: a shared config is a package's code, which the plugin does not load", c.Path)
+			return "", plugin.Refusedf(at+"/data", "the prettier key of %s is not an object: a shared config is a package's code, which the plugin does not load", c.Path)
 		}
 	}
 	delete(keys, "$schema")
 	for _, k := range slices.Sorted(maps.Keys(keys)) {
 		if k == "overrides" {
-			if err := overrides(c.Path, keys[k]); err != nil {
+			if err := overrides(at, c.Path, keys[k]); err != nil {
 				return "", err
 			}
 			continue
 		}
-		if err := option(c.Path, k, keys[k]); err != nil {
+		if err := option(at, c.Path, k, keys[k]); err != nil {
 			return "", err
 		}
 	}
@@ -85,26 +94,46 @@ func readConfig(config []wire.Config) (string, error) {
 	}
 	out, err := json.Marshal(keys)
 	if err != nil {
-		return "", plugin.Refusedf("/config/0/data", "%s is not a Prettier config: %v", c.Path, err)
+		return "", plugin.Refusedf(at+"/data", "%s is not a Prettier config: %v", c.Path, err)
 	}
 	return string(out) + "\n", nil
 }
 
-func option(file, key string, value any) error {
+// configures is whether c is a config of Prettier's. A package file with no "prettier" key is none: a Node project has
+// one whatever it formats with. One that cannot be read counts, and is refused.
+func configures(c wire.Config) bool {
+	var unmarshal func([]byte, any) error
+	switch path.Base(c.Path) {
+	case "package.json":
+		unmarshal = json.Unmarshal
+	case "package.yaml":
+		unmarshal = yaml.Unmarshal
+	default:
+		return true
+	}
+	var keys map[string]any
+	if c.Data == nil || unmarshal([]byte(c.Data.Text()), &keys) != nil {
+		return true
+	}
+	_, has := keys["prettier"]
+	return has
+}
+
+func option(at, file, key string, value any) error {
 	if !slices.Contains(served, key) {
-		return plugin.Refusedf("/config/0/data", "%s names %q, a key the plugin does not serve: it serves %s and overrides", file, key, strings.Join(served, ", "))
+		return plugin.Refusedf(at+"/data", "%s names %q, a key the plugin does not serve: it serves %s and overrides", file, key, strings.Join(served, ", "))
 	}
 	switch value.(type) {
 	case bool, string, int, int64, float64:
 		return nil
 	}
-	return plugin.Refusedf("/config/0/data", "%s: %s is not a plain value", file, key)
+	return plugin.Refusedf(at+"/data", "%s: %s is not a plain value", file, key)
 }
 
 // overrides holds each entry to files, excludeFiles and the served options.
-func overrides(file string, v any) error {
+func overrides(at, file string, v any) error {
 	bad := func() error {
-		return plugin.Refusedf("/config/0/data", "%s: overrides is a list of objects with files, excludeFiles and options", file)
+		return plugin.Refusedf(at+"/data", "%s: overrides is a list of objects with files, excludeFiles and options", file)
 	}
 	list, ok := v.([]any)
 	if !ok {
@@ -124,7 +153,7 @@ func overrides(file string, v any) error {
 					return bad()
 				}
 				for _, k := range slices.Sorted(maps.Keys(opts)) {
-					if err := option(file, k, opts[k]); err != nil {
+					if err := option(at, file, k, opts[k]); err != nil {
 						return err
 					}
 				}

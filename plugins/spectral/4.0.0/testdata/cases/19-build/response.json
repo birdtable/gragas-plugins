@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "spectral reports parser of its own, at its own severity, and the built ruleset cannot set it",
+    "path": "/packages/0/entries/0"
+  }
+}
