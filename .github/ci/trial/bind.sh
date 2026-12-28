@@ -99,9 +99,12 @@ git -C "$book" branch base
 } >"$home/.config/gragas/settings.yaml")
 
 # gg <gragas arguments>: gragas in the copy with an emptied environment.
+# A limit ends gragas itself with SIGQUIT, at which Go prints where every goroutine stands.
 gg() {
+  local run=("$gragas")
+  [ -z "${limit:-}" ] || run=(timeout --signal=QUIT --kill-after=30 "$limit" "$gragas")
   (cd "$book" && env -i HOME="$home" PATH="$PATH" GRAGAS_GIT="$(command -v git)" GRAGAS_BASE_REF=base \
-    COLUMNS=10000 "$gragas" "$@" </dev/null)
+    COLUMNS=10000 GOTRACEBACK=all "${run[@]}" "$@" </dev/null)
 }
 # shown <title> <command>...: the whole output and the exit code, kept in $work/last.out and in $code.
 shown() {
@@ -143,6 +146,7 @@ attempt() {
   shift 5
   local ext=
   if [ "$tool" = golangci-lint ]; then ext=.go; fi
+  ext=${one_file:-$ext}
   echo "################ $label"
   shown "$label: rule new" gg rule new --concern "$concern" --statement "$statement" --strength must --apply
   made=$code
@@ -173,14 +177,22 @@ attempt() {
       git -C "$book" diff --stat
     fi
     committed "$label: bound"
+    # The processes five seconds before the limit: whether a tool still runs, and whether it works or waits.
+    (sleep $((seconds - 5)) >/dev/null 2>&1 && echo "---------------- processes at $((seconds - 5)) s of $label" &&
+      ps -eo pid,ppid,stat,etime,time,args --forest) &
+    local watcher=$! began=$SECONDS
+    limit=$seconds
     shown "$label: prove, the pair judged" gg prove "$id" --level isolated --apply
     proved=$code
+    limit=
+    kill "$watcher" 2>/dev/null || true
+    echo "---------------- prove took $((SECONDS - began)) s of $seconds allowed, ended $proved (124: the limit)"
   fi
   committed "$label: done"
   summary+=("$label: $id: rule new $made, bind plan $planned, bind apply $bound, prove $proved")
 }
 
-attempt eslint eslint no-debugger ts.errors "Leave no debugger statement in the source."
+seconds=300
 attempt golangci-lint golangci-lint errcheck go.errors "Check the error of every call that returns one."
 # A rule of ast-grep's own has a body, and the rulebook's lines hold it as the binding's value.
 attempt "ast-grep, the entry alone" ast-grep trial-no-debugger ts.errors "Keep debugger out of the source."
@@ -190,6 +202,17 @@ git -C "$book" switch -q -c with-body approved
 attempt "ast-grep, the body in the rule's line" ast-grep trial-no-debugger ts.errors "Keep every debugger out of the source." \
   --option language=typescript --option 'message=No debugger.'
 body=
+
+# ESLint last, so that the others have a verdict whatever it does: the folder pair, then the smallest pair.
+seconds=240
+git -C "$book" switch -q -c eslint-folder approved
+attempt eslint eslint no-debugger ts.errors "Leave no debugger statement in the source."
+git -C "$book" switch -q -c eslint-one-file approved
+cp "$pairs/eslint/bad/src/stop.ts" "$pairs/eslint/bad.ts"
+cp "$pairs/eslint/good/src/stop.ts" "$pairs/eslint/good.ts"
+one_file=.ts
+attempt "eslint, one file a side" eslint no-debugger ts.errors "Leave no debugger statement in the source."
+one_file=
 
 echo "================ summary"
 printf '%s\n' "${summary[@]}"
