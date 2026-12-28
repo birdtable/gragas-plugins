@@ -170,6 +170,26 @@ func TestADepguardRuleOfTheProjectsOwnOnlyForbidsMore(t *testing.T) {
 	if len(gone.Missing) == 0 {
 		t.Errorf("the rulebook's rule gone: lines = %v, nothing missing", gone.Lines)
 	}
+	// settings.yml's rules stand beside the entries' in the built file, and no request holds them.
+	const settings = `{"linters":{"settings":{"depguard":{"rules":{"cli-flags":{"deny":[{"pkg":"flag","desc":"use cli"}]}}}}}}`
+	for name, own := range map[string]string{"settings.yml's name": rule("cli-flags"), "a new name beside it": rule("api")} {
+		packages := []wire.BuildPackage{{Entries: []wire.BuildEntry{{PresetEntry: wire.PresetEntry{
+			Key: "depguard", Target: "source", Severity: "error", Rules: []string{"depguard"}, Options: wire.Value(rulebooks)}}}}}
+		file := []wire.File{{Path: "project.yml", Data: wire.Bytes{Data: []byte(own)}}}
+		built, err := p.Build(wire.BuildRequest{ToolVersion: "2.15.0", Packages: packages, Own: file,
+			Inputs: []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte(settings)}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := p.Compare(wire.CompareRequest{Packages: packages, Own: file,
+			Built: []wire.File{{Path: asGragasGives, Data: wire.Bytes{Data: []byte(built.Files[0].Text)}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Unread) != 3 {
+			t.Errorf("%s: lines = %v, unread = %v", name, got.Lines, got.Unread)
+		}
+	}
 	// Where the entry gives no rule, the list comes from settings.yml, and whether a rule takes from it is not known.
 	bare, err := p.Compare(wire.CompareRequest{
 		Packages: []wire.BuildPackage{{Entries: []wire.BuildEntry{{PresetEntry: wire.PresetEntry{
@@ -180,7 +200,8 @@ func TestADepguardRuleOfTheProjectsOwnOnlyForbidsMore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(bare.Unread) == 0 {
-		t.Errorf("no rule of the rulebook's: lines = %v, nothing unread", bare.Lines)
+	// files, allow and list-mode are not judged; the deny row forbids more whatever the list.
+	if len(bare.Unread) != 3 || len(bare.Lines) != 1 || bare.Lines[0].Verdict != wire.VerdictExtra {
+		t.Errorf("no rule of the rulebook's: lines = %v, unread = %v", bare.Lines, bare.Unread)
 	}
 }

@@ -29,6 +29,8 @@ type comparison struct {
 	seen     map[string]bool
 	folders  []string
 	resp     *wire.CompareResponse
+	// added are the depguard rules that are the project's own (ownRules).
+	added map[string]bool
 }
 
 // entryValues are the settings the entries give each linter, joined as build joins them, and each linter's level.
@@ -81,15 +83,19 @@ func (p *plug) Compare(r wire.CompareRequest) (wire.CompareResponse, error) {
 	}
 	on := slices.Sorted(maps.Keys(rules))
 	var own []*yaml.Node
+	var read []wire.File
 	for _, f := range r.Own {
 		theirs, err := document(f.Data.Raw())
 		if err != nil {
 			resp.Unread = append(resp.Unread, wire.Unread{File: f.Path, Why: err.Error()})
 			continue
 		}
-		own = append(own, theirs)
+		own, read = append(own, theirs), append(read, f)
+	}
+	added := ownRules(built, ours, own)
+	for i, theirs := range own {
 		// Each own file is in force where it stands, so a line is twice only within its own.
-		c := comparison{ours: ours, file: f.Path, on: on, rules: rules, severity: severity, seen: map[string]bool{}, resp: &resp}
+		c := comparison{ours: ours, file: read[i].Path, on: on, rules: rules, severity: severity, seen: map[string]bool{}, resp: &resp, added: added}
 		c.walk(theirs, nil)
 	}
 	resp.Missing = append(resp.Missing, missingFrom(built, ours, own, r.Packages)...)
@@ -330,15 +336,82 @@ func (c comparison) item(n *yaml.Node, path []string) {
 	}
 }
 
-// newRule is whether path lies in a depguard rule under a name the rulebook's rules do not have. depguard judges a
-// file by every rule that matches it (OpenPeeDeeP/depguard v2.2.1, whichLists), so such a rule only forbids more. With no
-// rule of the rulebook's, depguard's default stands and a rule of the project's takes its place: that is not one.
+// newRule is whether path lies in a depguard rule that is the project's own. depguard judges a file by every rule that
+// matches it (OpenPeeDeeP/depguard v2.2.1, whichLists), so such a rule only forbids more.
 func (c comparison) newRule(path []string) bool {
-	if len(path) < 5 || strings.Join(path[:4], ".") != "linters.settings.depguard.rules" {
-		return false
+	return len(path) >= 5 && strings.Join(path[:4], ".") == depguardRules && c.added[path[4]]
+}
+
+const depguardRules = "linters.settings.depguard.rules"
+
+// ownRules are the names of the built file's depguard rules that are the project's own. settings.yml's rules are in no
+// request, and build joins them to the entries' name by name, so the built file is asked: a name is the project's own
+// where no entry has it, the built rule of it holds nothing the own files don't say, and every name the built file holds
+// is an entry's or an own file's. With no rule of the entries', none is: depguard's list may be settings.yml's alone.
+func ownRules(built, ours *yaml.Node, own []*yaml.Node) map[string]bool {
+	entries := depguardValues(ours)
+	if len(entries) == 0 {
+		return nil
 	}
-	rules := valueAt(c.ours, path[:4])
-	return rules != nil && valueAt(rules, path[4:5]) == nil
+	said := map[string]map[string]bool{}
+	for _, o := range own {
+		for name, values := range depguardValues(o) {
+			if said[name] == nil {
+				said[name] = map[string]bool{}
+			}
+			maps.Copy(said[name], values)
+		}
+	}
+	out := map[string]bool{}
+	for name, values := range depguardValues(built) {
+		if entries[name] != nil {
+			continue
+		}
+		if said[name] == nil {
+			return nil
+		}
+		out[name] = true
+		for v := range values {
+			if !said[name][v] {
+				delete(out, name)
+			}
+		}
+	}
+	return out
+}
+
+// depguardValues are what each depguard rule of a config holds, by the rule's folded name: each value and list row,
+// with the folded path it stands at.
+func depguardValues(doc *yaml.Node) map[string]map[string]bool {
+	out := map[string]map[string]bool{}
+	add := func(path []string, v *yaml.Node) {
+		if len(path) < 5 || strings.Join(path[:4], ".") != depguardRules {
+			return
+		}
+		if out[path[4]] == nil {
+			out[path[4]] = map[string]bool{}
+		}
+		out[path[4]][strings.Join(path[5:], ".")+"\x00"+text(v)] = true
+	}
+	var walk func(n *yaml.Node, path []string)
+	walk = func(n *yaml.Node, path []string) {
+		switch n.Kind {
+		case yaml.MappingNode:
+			for i := 0; i+1 < len(n.Content); i += 2 {
+				if segs, err := keySegments(n.Content[i].Value); err == nil {
+					walk(n.Content[i+1], append(slices.Clone(path), segs...))
+				}
+			}
+		case yaml.SequenceNode:
+			for _, item := range n.Content {
+				add(path, item)
+			}
+		default:
+			add(path, n)
+		}
+	}
+	walk(doc, nil)
+	return out
 }
 
 // denies is whether a row of the list at the folded path only forbids more.
