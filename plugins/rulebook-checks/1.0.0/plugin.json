@@ -1,0 +1,61 @@
+{
+  "contract": 4,
+  "needs": [
+    "off-entries"
+  ],
+  "kind": "tool",
+  "name": "rulebook-checks",
+  "version": "1.0.0",
+  "tool": "rulebook-checks",
+  "tool_versions": ">=3.0.0 <4.0.0",
+  "targets": [
+    "config"
+  ],
+  "provides": [
+    "plan",
+    "entries",
+    "build"
+  ],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": false,
+  "code_configs": [],
+  "build": {
+    "names": [
+      "checks.json",
+      "shown.json"
+    ],
+    "inputs": [],
+    "mark": false
+  },
+  "place": [
+    "checks.json"
+  ],
+  "setting": {
+    "file": "checks.json",
+    "argv": [
+      "--config",
+      "{file}"
+    ]
+  },
+  "wiring": {
+    "run_line": "node node_modules/{build}/checkers/rulebook-checks/run.mjs --config .gragas/presets/rulebook-checks/checks.json --table {table}"
+  },
+  "resolve_from": "node_modules",
+  "locate": {
+    "manifest": "package.json",
+    "name": "/name",
+    "version": "/version"
+  },
+  "programs": [
+    {
+      "id": "rulebook-checks",
+      "versions": ">=3.0.0 <4.0.0",
+      "version_argv": [
+        "--version"
+      ]
+    }
+  ],
+  "wasm": "sha256:b5732d5786b4e323111f2ce618ed006b3c87c968d14ddb58310a3be5ee964f0b"
+}

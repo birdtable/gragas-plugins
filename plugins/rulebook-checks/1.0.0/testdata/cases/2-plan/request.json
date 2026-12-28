@@ -1,0 +1,18 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "3.0.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".gragas/presets/rulebook-checks/checks.json"
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "config",
+    "round": 0
+  }
+}

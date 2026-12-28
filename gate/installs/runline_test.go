@@ -33,10 +33,12 @@ var starts = map[string]string{
 	"html-validate": "node_modules/.bin/html-validate",
 	"knip":          "node_modules/.bin/knip",
 	"prettier":      "node_modules/.bin/prettier",
-	"syncpack":      "node_modules/.bin/syncpack",
-	"tsc":           "node_modules/.bin/tsc",
-	"vale":          "vale",
-	"zizmor":        "zizmor",
+	// Its checkers are a script of the installed package, which node runs.
+	"rulebook-checks": "node",
+	"syncpack":        "node_modules/.bin/syncpack",
+	"tsc":             "node_modules/.bin/tsc",
+	"vale":            "vale",
+	"zizmor":          "zizmor",
 }
 
 // noLine is the plugins with no run line, each with why.
@@ -58,12 +60,15 @@ var plain = []string{".", "git", "lint", "scan", "--check", "--noEmit", "--no-pr
 	"--strict-collection", // zizmor: a file it cannot read fails the run, and is not left out
 	"-shellcheck=",        // actionlint: starts no shellcheck it finds on the PATH
 	"-pyflakes=",          // actionlint: starts no pyflakes it finds on the PATH
+	"node_modules/{build}/checkers/rulebook-checks/run.mjs", // rulebook-checks: the checkers of the installed package
+	"--table", "{table}", // rulebook-checks: the digest of the release's table of checks
 }
 
 // required is the words a line is refused without.
 var required = map[string][]string{
-	"gitleaks": {"--redact"},  // else a hook writes the secret it found to the terminal
-	"zizmor":   {"--offline"}, // else a token in the shell sends it to the network
+	"rulebook-checks": {"--table", "{table}"}, // without it the runner takes any table
+	"gitleaks":        {"--redact"},           // else a hook writes the secret it found to the terminal
+	"zizmor":          {"--offline"},          // else a token in the shell sends it to the network
 }
 
 type runLined struct {

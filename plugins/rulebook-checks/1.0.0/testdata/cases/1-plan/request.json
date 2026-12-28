@@ -1,0 +1,21 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "3.0.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".gragas/presets/rulebook-checks/checks.json",
+        "data": {
+          "text": "{\n  \"checks\": {\n    \"gate-steps/module-sums\": {\n      \"exempt\": [],\n      \"files\": [],\n      \"level\": \"error\",\n      \"rules\": [\n        \"gates.steps.1\"\n      ]\n    },\n    \"name-lists/write-list\": {\n      \"exempt\": [\n        \"testdata/**\"\n      ],\n      \"files\": [\n        \"services/**\"\n      ],\n      \"level\": \"warning\",\n      \"rules\": [\n        \"arch.measures.7\"\n      ]\n    }\n  }\n}\n"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "config",
+    "round": 0
+  }
+}

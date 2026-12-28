@@ -1,0 +1,72 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "3.0.0",
+    "version_from": "manifest",
+    "inputs": [],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "gate-steps/module-sums",
+            "target": "config",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "gates.steps.1"
+            ],
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "name-lists/write-list",
+            "target": "config",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "arch.measures.7"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      },
+      {
+        "folder": "web",
+        "tags": [],
+        "entries": [
+          {
+            "key": "name-lists/write-list",
+            "target": "config",
+            "off": true,
+            "trial": false,
+            "rules": [
+              "arch.measures.7"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [],
+    "left_out": [
+      {
+        "rule": "gates.steps.1",
+        "folders": [
+          "web"
+        ],
+        "until": "3000-01-01"
+      }
+    ],
+    "level": [],
+    "changed": [],
+    "shown": [],
+    "stands_at": ".gragas/presets/rulebook-checks"
+  }
+}

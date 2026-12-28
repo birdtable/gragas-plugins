@@ -1,0 +1,24 @@
+{
+  "checks": {
+    "gate-steps/module-sums": {
+      "exempt": [],
+      "files": [],
+      "level": "error",
+      "rules": [
+        "gates.steps.1"
+      ]
+    },
+    "name-lists/write-list": {
+      "exempt": [
+        "testdata/**"
+      ],
+      "files": [
+        "services/**"
+      ],
+      "level": "warning",
+      "rules": [
+        "arch.measures.7"
+      ]
+    }
+  }
+}

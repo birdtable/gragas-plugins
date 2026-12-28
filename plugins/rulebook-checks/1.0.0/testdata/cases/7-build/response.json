@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "an option may not be named \"level\"",
+    "path": "/packages/0/entries/0/options"
+  }
+}

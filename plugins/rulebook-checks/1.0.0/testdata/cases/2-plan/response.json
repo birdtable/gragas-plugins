@@ -1,0 +1,11 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "read",
+        "glob": ".gragas/presets/rulebook-checks/checks.json"
+      }
+    ],
+    "final": true
+  }
+}

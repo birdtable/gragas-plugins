@@ -20,6 +20,7 @@ use (
 	./plugins/markdownlint-cli2
 	./plugins/oasdiff
 	./plugins/osv-scanner
+	./plugins/rulebook-checks
 	./plugins/squawk
 	./plugins/stylelint
 	./plugins/syncpack

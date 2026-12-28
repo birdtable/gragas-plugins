@@ -1,0 +1,21 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "3.0.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": "../checks.json",
+        "data": {
+          "text": "{}"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "config",
+    "round": 0
+  }
+}
