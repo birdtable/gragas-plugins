@@ -36,12 +36,6 @@
       "{file}"
     ]
   },
-  "config": {
-    "files": [
-      ".github/actionlint.yaml",
-      ".github/actionlint.yml"
-    ]
-  },
   "build": {
     "names": [
       "actionlint.yaml"

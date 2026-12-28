@@ -16,7 +16,7 @@ one that matches any name, such as `*`, would silence `runner-label`, so it is n
 that kind's rules.
 
 A `.github/actionlint.yaml` or `.github/actionlint.yml` is a second config, which actionlint takes by itself. gragas
-says so by its name, and that its lines belong in `project.yml`.
+does not compare a project's own file below `.github/`. Its lines belong in `project.yml`.
 
 actionlint's config turns no kind off and sets no severity: a build asked for either says it is not done.
 

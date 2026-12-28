@@ -192,13 +192,13 @@ func manifest(t *testing.T) map[string]any {
 	return m
 }
 
-// TestManifestNamesTheProjectsOwnConfig: gragas tells a project that keeps a config actionlint takes by itself to move
-// its lines, by the manifest's setting, config and the build's own file.
+// TestManifestNamesTheProjectsOwnConfig holds the manifest's setting and the build's own file. It names no config
+// file: gragas takes no name below .github/, where actionlint's is.
 func TestManifestNamesTheProjectsOwnConfig(t *testing.T) {
 	m := manifest(t)
 	for member, want := range map[string]string{
 		"setting": `{"argv":["-config-file","{file}"],"file":"actionlint.yaml"}`,
-		"config":  `{"files":[".github/actionlint.yaml",".github/actionlint.yml"]}`,
+		"config":  `null`,
 		"build":   `{"inputs":[],"mark":false,"names":["actionlint.yaml"],"own":"project.yml","readback":{"defaults":["action","credentials","deprecated-commands","env-var","events","expression","glob","id","if-cond","job-needs","matrix","permissions","runner-label","shell-name","syntax-check","workflow-call"]}}`,
 	} {
 		got, err := json.Marshal(m[member])
