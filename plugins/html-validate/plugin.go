@@ -118,7 +118,12 @@ func (HTMLValidate) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err := source(req.Target); err != nil {
 		return wire.PlanResponse{}, err
 	}
-	name, err := configPath(req.Config)
+	read := configPath
+	if req.For == wire.ForConfig && len(req.Config) > 0 && strings.HasPrefix(req.Config[0].Path, presetsDir+"/") {
+		// gragas plans compare's print of the built files with all of them: the first, the root's, is printed.
+		req.Config, read = req.Config[:1], func(config []wire.Config) (string, error) { return configAt(config, builtOrRoot) }
+	}
+	name, err := read(req.Config)
 	if err != nil {
 		return wire.PlanResponse{}, err
 	}

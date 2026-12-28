@@ -1,7 +1,8 @@
 {
   "contract": 4,
   "needs": [
-    "off-entries"
+    "off-entries",
+    "built-results"
   ],
   "kind": "tool",
   "name": "html-validate",
@@ -15,7 +16,8 @@
     "plan",
     "entries",
     "findings",
-    "build"
+    "build",
+    "compare"
   ],
   "delivery": "extend",
   "extends": true,

@@ -116,6 +116,8 @@ type built struct {
 	req    wire.BuildRequest
 	pkg    int
 	missed *notDone
+	// off is each folder below the package that its config switches rules off in, and those rules
+	off map[string][]string
 }
 
 // live is the rules of an entry that run in folder, and whether the entry is there for any.
@@ -190,6 +192,22 @@ func (b built) in(g group, folder string) (map[string]any, error) {
 		b.missed.add([]string{d.Rule}, d.What, b.named(b.req.Packages[b.pkg].Folder), d.Why)
 	}
 	return config, nil
+}
+
+// readIn is the rules of the package that its config still reads in a folder below it.
+func (b built) readIn(folder string) []string {
+	var rules []string
+	for _, e := range b.req.Packages[b.pkg].Entries {
+		rule, _, _ := strings.Cut(e.Key, ":")
+		off := false
+		for f, there := range b.off {
+			off = off || under(folder, f) && slices.Contains(there, rule)
+		}
+		if !off {
+			rules = append(rules, e.Rules...)
+		}
+	}
+	return rules
 }
 
 // named is a folder as what is not done names it: none is the whole project.
@@ -373,6 +391,7 @@ func (b built) config() (map[string]any, error) {
 				}
 			}
 			if len(off) > 0 {
+				b.off[f] = append(b.off[f], slices.Collect(maps.Keys(off))...)
 				overrides = append(overrides, map[string]any{"files": []string{folderGlob(pkg.Folder, f)}, "rules": off})
 			}
 			if !changed {
@@ -503,11 +522,12 @@ func (Stylelint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		order[i] = i
 	}
 	slices.SortFunc(order, func(a, b int) int { return strings.Compare(req.Packages[a].Folder, req.Packages[b].Folder) })
-	// the folders written so far, and the rules of each: a folder's parents sort before it
-	wrote := map[string][]string{}
+	// the folders written so far, and the config of each: a folder's parents sort before it
+	wrote := map[string]built{}
 	for _, i := range order {
 		folder := req.Packages[i].Folder
-		config, err := built{req: req, pkg: i, missed: missed}.config()
+		b := built{req: req, pkg: i, missed: missed, off: map[string][]string{}}
+		config, err := b.config()
 		if err != nil {
 			return wire.BuildResponse{}, err
 		}
@@ -515,7 +535,7 @@ func (Stylelint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			// with no config of its own, the folder is read with the one above it
 			for _, above := range slices.Sorted(maps.Keys(wrote)) {
 				if under(folder, above) {
-					missed.add(wrote[above], "exempt", []string{folder}, "no rule of this folder's own is written, so Stylelint reads the config above it")
+					missed.add(wrote[above].readIn(folder), "exempt", []string{folder}, "no rule of this folder's own is written, so Stylelint reads the config above it")
 				}
 			}
 			continue
@@ -524,9 +544,7 @@ func (Stylelint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		if err != nil {
 			return wire.BuildResponse{}, err
 		}
-		for _, e := range req.Packages[i].Entries {
-			wrote[folder] = append(wrote[folder], e.Rules...)
-		}
+		wrote[folder] = b
 		out.Files = append(out.Files, wire.BuiltFile{Path: path.Join(folder, builtName), Text: text, Role: wire.RoleBuilt, Folder: folder})
 		out.Lines = append(out.Lines, wire.AddLine{Folder: folder, File: ownFile(req.Own, folder), At: "/extends", Form: wire.FormList, Target: target(folder)})
 	}

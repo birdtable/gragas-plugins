@@ -2,7 +2,8 @@
   "contract": 4,
   "needs": [
     "off-entries",
-    "entry-except"
+    "entry-except",
+    "built-results"
   ],
   "kind": "tool",
   "name": "eslint",

@@ -404,38 +404,25 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 	return netted(r, file, out)
 }
 
-// Compare holds what ESLint printed of the project's config, which is what the plugin's own plan for the config gave,
-// against each package's entries. A print holds effective values and no lines, so an answer names the config file with
-// line 0. With no print the config file is unread.
-func (e Eslint) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
-	out := wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}}
-	if len(req.Own) == 0 {
-		return out, nil
-	}
-	r := compareRequest{ToolVersion: req.ToolVersion, Packages: req.Packages, Own: req.Own[:1], Printed: map[string][]wire.Result{}}
-	for _, f := range req.Own {
-		data := f.Data
-		r.Config = append(r.Config, wire.Config{Path: f.Path, Data: &data})
-		if strings.HasPrefix(path.Base(f.Path), "eslint.config.") && !strings.HasPrefix(path.Base(r.Own[0].Path), "eslint.config.") {
-			r.Own = []wire.File{f}
-		}
+// printsBy is what the plan for config gave, by the folder of the file each print is of, or why the prints are not
+// all there. The plan prints one probe a step, in the order of the reading that Entries reads them by.
+func printsBy(config []wire.Config, results []wire.Result) (map[string][]wire.Result, string) {
+	var built []byte
+	reads := 0
+	if takesBuilt(config) {
+		built, reads = builtText(results), 1
 	}
 	var runs []wire.Result
-	for _, result := range req.Results {
+	for _, result := range results {
 		if result.Kind == wire.KindRun {
 			runs = append(runs, result)
 		}
 	}
-	// the plan prints one probe a step, in the order of probed
-	probes := probed(r.Config)
+	probes := readingOf(config, built, reads).issued
 	if len(runs) < len(probes) {
-		why := "no print of this config was handed over, and a config that is a program says nothing without one"
-		if len(runs) > 0 {
-			why = fmt.Sprintf("%d prints of this config were handed over and %d are asked for", len(runs), len(probes))
-		}
-		out.Unread = append(out.Unread, wire.Unread{File: r.Own[0].Path, Why: why})
-		return out, nil
+		return nil, fmt.Sprintf("%d were handed over and %d are asked for", len(runs), len(probes))
 	}
+	out := map[string][]wire.Result{}
 	for i, probe := range probes {
 		dir := path.Dir(probe)
 		if dir == "." {
@@ -445,7 +432,55 @@ func (e Eslint) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 		if p := runs[i]; p.Exit != nil && *p.Exit == 0 && p.Stdout != nil && strings.TrimSpace(string(p.Stdout.Raw())) == "undefined" {
 			continue
 		}
-		r.Printed[dir] = append(r.Printed[dir], runs[i])
+		out[dir] = append(out[dir], runs[i])
+	}
+	return out, ""
+}
+
+// Compare holds what ESLint printed of the project's config, which is what the plugin's own plan for the config gave,
+// against each package's entries. A print holds effective values and no lines, so an answer names the config file with
+// line 0. With no print the config file is unread.
+func (e Eslint) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
+	// The SDK's request has no built_results before its next release: then req.BuiltResults is passed here.
+	return e.compareOf(req, nil)
+}
+
+// compareOf is Compare with what the same plan gave for the files of built alone, so what ESLint prints of the placed
+// file with nothing of the project's: a rule's defaults are filled in there as in the project's print. With none, the
+// print is held against the entries alone.
+func (e Eslint) compareOf(req wire.CompareRequest, builtResults []wire.Result) (wire.CompareResponse, error) {
+	out := wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}}
+	if len(req.Own) == 0 {
+		return out, nil
+	}
+	r := compareRequest{ToolVersion: req.ToolVersion, Packages: req.Packages, Own: req.Own[:1]}
+	for _, f := range req.Own {
+		data := f.Data
+		r.Config = append(r.Config, wire.Config{Path: f.Path, Data: &data})
+		if strings.HasPrefix(path.Base(f.Path), "eslint.config.") && !strings.HasPrefix(path.Base(r.Own[0].Path), "eslint.config.") {
+			r.Own = []wire.File{f}
+		}
+	}
+	unread := func(why string) (wire.CompareResponse, error) {
+		out.Unread = append(out.Unread, wire.Unread{File: r.Own[0].Path, Why: why})
+		return out, nil
+	}
+	if !slices.ContainsFunc(req.Results, func(x wire.Result) bool { return x.Kind == wire.KindRun }) {
+		return unread("no print of this config was handed over, and a config that is a program says nothing without one")
+	}
+	var why string
+	if r.Printed, why = printsBy(r.Config, req.Results); why != "" {
+		return unread("prints of this config: " + why)
+	}
+	if len(builtResults) > 0 {
+		var of []wire.Config
+		for _, f := range req.Built {
+			data := f.Data
+			of = append(of, wire.Config{Path: f.Path, Data: &data})
+		}
+		if r.Placed, why = printsBy(of, builtResults); why != "" {
+			return unread("prints of the built file: " + why)
+		}
 	}
 	data, err := json.Marshal(e.compare(r))
 	if err != nil {

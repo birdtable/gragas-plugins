@@ -1,0 +1,328 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"maps"
+	"reflect"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+// Compare holds what Stylelint printed of the project's config, which is what the plugin's own plan for that config
+// gave, against each package's entries. A print holds what is in effect and no line of a file, so an answer names the
+// config file with line 0. What cannot be told is unread with the reason, never left out.
+func (s Stylelint) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
+	out := wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}}
+	if len(req.Own) == 0 {
+		return out, nil
+	}
+	own := req.Own[0]
+	unread := func(file, why string) {
+		out.Unread = append(out.Unread, wire.Unread{File: file, Why: why})
+	}
+	// the plan prints the first config alone
+	for _, other := range req.Own[1:] {
+		unread(other.Path, "Stylelint reads one config, and "+own.Path+" was compared")
+	}
+	if lastRun(req.Results) == nil {
+		unread(own.Path, "no print of this config was handed over")
+		return out, nil
+	}
+	data := own.Data
+	got, err := s.Entries(wire.EntriesRequest{Gathered: wire.Gathered{
+		ToolVersion: req.ToolVersion,
+		Config:      []wire.Config{{Path: own.Path, Data: &data}},
+		Have:        req.Results,
+	}, Target: "source"})
+	if err != nil {
+		unread(own.Path, err.Error())
+		return out, nil
+	}
+	// a run would end as not run on a file it left unread, and here there is no run
+	if leavesOut(req.Results) {
+		unread(own.Path, "the config sets ignoreFiles, and whether the files it names are checked is not compared")
+		return out, nil
+	}
+	have := map[string]wire.Entry{}
+	for _, e := range got.Entries {
+		have[e.Key] = e
+	}
+	for _, pkg := range req.Packages {
+		folders := []string{pkg.Folder}
+		asked := map[string]bool{}
+		// matched is the properties of a shared rule, written whole by the project, that stand for our parts.
+		matched := map[string]map[string]bool{}
+		for _, ours := range pkg.Entries {
+			asked[ours.Key] = true
+			if ours.Off {
+				continue
+			}
+			theirs, found := have[ours.Key], have[ours.Key].On
+			held := ours.Key
+			if rule, isPart := sets(ours.Key); isPart && !found {
+				held = rule
+				var properties []string
+				if theirs, properties = within(have[rule], ours.Value); len(properties) > 0 {
+					found = true
+					if matched[rule] == nil {
+						matched[rule] = map[string]bool{}
+					}
+					for _, p := range properties {
+						matched[rule][p] = true
+					}
+				}
+			}
+			if found && setOtherwise(have[held]) {
+				unread(own.Path, pkg.Folder+": an override sets "+held+" otherwise for some files, which is not compared")
+				continue
+			}
+			if !found {
+				if len(ours.Files) > 0 || len(ours.Exempt) > 0 {
+					unread(own.Path, pkg.Folder+": the config printed is for one file, and "+ours.Key+" does not hold in every file")
+					continue
+				}
+				for _, rule := range ours.Rules {
+					out.Missing = append(out.Missing, wire.MissingRule{Rule: rule, Folders: folders})
+				}
+				continue
+			}
+			side, known := stands(ours.PresetEntry, theirs)
+			if !known {
+				unread(own.Path, pkg.Folder+": the setting of "+ours.Key+" differs, and it is not known which is stricter")
+				continue
+			}
+			line := wire.CompareLine{File: own.Path, Folders: folders, Verdict: wire.VerdictCovered,
+				Ours: shown(ours.Severity, ours.Value, ours.Options), Theirs: shown(theirs.Severity, theirs.Value, theirs.Options)}
+			if side != 0 {
+				looser := side < 0
+				line.Looser, line.Verdict = &looser, wire.VerdictStricter
+				if looser {
+					line.Verdict = wire.VerdictWeaker
+				}
+			}
+			for _, rule := range ours.Rules {
+				line.Rule = rule
+				out.Lines = append(out.Lines, line)
+			}
+		}
+		for _, key := range slices.Sorted(maps.Keys(have)) {
+			theirs := have[key]
+			if !theirs.On || asked[key] {
+				continue
+			}
+			if held := matched[key]; len(held) > 0 {
+				var rest map[string]json.RawMessage
+				if json.Unmarshal(theirs.Value, &rest) != nil {
+					continue
+				}
+				maps.DeleteFunc(rest, func(p string, _ json.RawMessage) bool { return held[p] })
+				if len(rest) == 0 {
+					continue
+				}
+				theirs.Value, _ = json.Marshal(rest)
+			}
+			out.Lines = append(out.Lines, wire.CompareLine{File: own.Path, Folders: folders, Verdict: wire.VerdictExtra,
+				Theirs: shown(theirs.Severity, theirs.Value, theirs.Options)})
+		}
+	}
+	return out, nil
+}
+
+// leavesOut reports whether the printed config names files that Stylelint does not read.
+func leavesOut(have []wire.Result) bool {
+	var printed map[string]json.RawMessage
+	run := lastRun(have)
+	return run != nil && run.Stdout != nil && json.Unmarshal(run.Stdout.Raw(), &printed) == nil && printed["ignoreFiles"] != nil
+}
+
+// setOtherwise reports whether some files have the entry off, set otherwise, or in a way that is not read.
+func setOtherwise(e wire.Entry) bool {
+	return slices.ContainsFunc(e.Except, func(x wire.Except) bool {
+		return x.Partial || x.On == nil || !*x.On || x.Severity != e.Severity ||
+			!bytes.Equal(x.Value, e.Value) || !bytes.Equal(x.Options, e.Options)
+	})
+}
+
+// within is the shared rule as far as it speaks of the properties of our part, and those properties: none where the
+// rule is off or holds none of them.
+func within(whole wire.Entry, part wire.Value) (wire.Entry, []string) {
+	var ours, theirs map[string]json.RawMessage
+	if !whole.On || json.Unmarshal(part, &ours) != nil || json.Unmarshal(whole.Value, &theirs) != nil {
+		return wire.Entry{}, nil
+	}
+	held := map[string]json.RawMessage{}
+	for p := range ours {
+		if v, ok := theirs[p]; ok {
+			held[p] = v
+		}
+	}
+	if len(held) == 0 {
+		return wire.Entry{}, nil
+	}
+	whole.Value, _ = json.Marshal(held)
+	return whole, slices.Collect(maps.Keys(held))
+}
+
+// stands is where the project's entry stands against ours: below 0 it is looser in some way, above 0 stricter in some
+// way and looser in none, 0 the same. False is a difference with no direction.
+func stands(ours wire.PresetEntry, theirs wire.Entry) (int, bool) {
+	sides, unknown := []int{}, false
+	warns := ours.Trial || ours.Severity == wire.SeverityWarning
+	switch {
+	case warns && theirs.Severity != wire.SeverityWarning:
+		sides = append(sides, 1)
+	case !warns && theirs.Severity == wire.SeverityWarning:
+		sides = append(sides, -1)
+	}
+	rule, _, _ := strings.Cut(ours.Key, ":")
+	value := ours.Value
+	if len(value) == 0 {
+		value = wire.Value("true")
+	}
+	var a, b any
+	if json.Unmarshal(value, &a) != nil || json.Unmarshal(theirs.Value, &b) != nil {
+		unknown = true
+	} else if side, known := valueSide(rule, a, b); known {
+		sides = append(sides, side)
+	} else {
+		unknown = true
+	}
+	// An option may loosen or tighten a rule, and which is not known here.
+	unknown = unknown || !reflect.DeepEqual(judging(ours.Options), judging(theirs.Options))
+	switch {
+	case len(sides) > 0 && slices.Min(sides) < 0:
+		return -1, true
+	case unknown:
+		return 0, false
+	case len(sides) == 0:
+		return 0, true
+	}
+	return slices.Max(sides), true
+}
+
+// judging is the options that say what a rule reports: not its message, its link or whether it fixes.
+func judging(options wire.Value) map[string]any {
+	out := map[string]any{}
+	if len(options) > 0 && json.Unmarshal(options, &out) != nil {
+		return map[string]any{"": string(options)}
+	}
+	for _, name := range []string{"message", "url", "disableFix"} {
+		delete(out, name)
+	}
+	return out
+}
+
+// valueSide is the same of one rule's primary option. A direction is known of a limit, where a lower number is
+// stricter, and of a list of what is allowed or disallowed.
+func valueSide(rule string, ours, theirs any) (int, bool) {
+	if reflect.DeepEqual(ours, theirs) {
+		return 0, true
+	}
+	switch {
+	case strings.HasSuffix(rule, "-disallowed-list"):
+		return listSide(ours, theirs, 1)
+	case strings.HasSuffix(rule, "-allowed-list"):
+		return listSide(ours, theirs, -1)
+	}
+	a, aok := ours.(float64)
+	b, bok := theirs.(float64)
+	if !aok || !bok || !strings.HasPrefix(rule, "max-") && !strings.Contains(rule, "-max-") {
+		return 0, false
+	}
+	if b > a {
+		return -1, true
+	}
+	return 1, true
+}
+
+// listSide compares two lists, or two objects of a list by property. more is the side of a list that holds more: 1 where
+// each item is banned, -1 where each is allowed. A property that only one of them names is restricted only there.
+func listSide(ours, theirs any, more int) (int, bool) {
+	a, aok := ours.(map[string]any)
+	b, bok := theirs.(map[string]any)
+	if aok != bok {
+		return 0, false
+	}
+	sides, unknown := []int{}, false
+	if aok {
+		for p := range a {
+			if _, ok := b[p]; !ok {
+				sides = append(sides, -1)
+				continue
+			}
+			side, known := itemSide(a[p], b[p], more)
+			unknown = unknown || !known
+			if known {
+				sides = append(sides, side)
+			}
+		}
+		for p := range b {
+			if _, ok := a[p]; !ok {
+				sides = append(sides, 1)
+			}
+		}
+	} else {
+		return itemSide(ours, theirs, more)
+	}
+	switch {
+	case len(sides) > 0 && slices.Min(sides) < 0:
+		return -1, true
+	case unknown:
+		return 0, false
+	case len(sides) == 0:
+		return 0, true
+	}
+	return slices.Max(sides), true
+}
+
+// itemSide compares the items of two lists. A /regex/ among those only one holds may cover others, so it says nothing.
+func itemSide(ours, theirs any, more int) (int, bool) {
+	list := func(v any) []any {
+		if l, ok := v.([]any); ok {
+			return l
+		}
+		return []any{v}
+	}
+	only := func(a, b []any) (n int, pattern bool) {
+		for _, item := range a {
+			if !slices.ContainsFunc(b, func(o any) bool { return reflect.DeepEqual(item, o) }) {
+				s, text := item.(string)
+				pattern = pattern || !text || strings.HasPrefix(s, "/")
+				n++
+			}
+		}
+		return n, pattern
+	}
+	ourOnly, p := only(list(ours), list(theirs))
+	theirOnly, q := only(list(theirs), list(ours))
+	switch {
+	case p || q:
+		return 0, false
+	case ourOnly > 0 && theirOnly > 0:
+		return -1, true
+	case theirOnly > 0:
+		return more, true
+	case ourOnly > 0:
+		return -more, true
+	}
+	return 0, true
+}
+
+func shown(severity wire.Severity, value, options wire.Value) wire.Value {
+	out := map[string]any{}
+	if severity != "" {
+		out["severity"] = severity
+	}
+	if len(value) > 0 {
+		out["value"] = json.RawMessage(value)
+	}
+	if len(options) > 0 {
+		out["options"] = json.RawMessage(options)
+	}
+	// every member is JSON already
+	data, _ := json.Marshal(out)
+	return data
+}

@@ -1,0 +1,126 @@
+package main
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+func preset(key, value string, rules ...string) wire.BuildEntry {
+	e := wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "source", Severity: wire.SeverityError, Rules: rules}}
+	if value != "" {
+		e.Value = wire.Value(value)
+	}
+	return e
+}
+
+// TestCompare: each entry has an answer against what Stylelint printed of the project's config, and so does each rule
+// only the project sets. Risk: a project's weaker line reads as covered, or a line has no answer.
+func TestCompare(t *testing.T) {
+	list := "declaration-property-value-disallowed-list"
+	print := `{"rules":{"color-no-hex":[true],"block-no-empty":null,"max-nesting-depth":[3],` +
+		`"length-zero-no-unit":[true,{"severity":"warning"}],"number-max-precision":[2],"selector-class-pattern":["^a"],` +
+		`"` + list + `":[{"outline":["none","0"],"float":["left"],"color":["red"]},{"message":"m"}]}}`
+	entries := []wire.BuildEntry{
+		preset("color-no-hex", "", "covered"),
+		preset("block-no-empty", "", "off-there"),
+		preset("max-nesting-depth", "2", "looser-limit"),
+		preset("number-max-precision", "4", "stricter-limit"),
+		preset("length-zero-no-unit", "", "warns"),
+		preset("selector-class-pattern", `"^b"`, "no-direction"),
+		preset(list+":outline", `{"outline":["none"]}`, "more-banned"),
+		preset(list+":float", `{"float":["left","right"]}`, "less-banned"),
+		preset(list+":margin", `{"margin":["0"]}`, "property-gone"),
+	}
+	out, err := Stylelint{}.Compare(wire.CompareRequest{
+		ToolVersion: "18.2.0",
+		Packages:    []wire.BuildPackage{{Folder: "", Entries: entries}},
+		Own:         []wire.File{{Path: ".stylelintrc.json", Data: wire.Bytes{Data: []byte(`{"rules":{}}`)}}},
+		Results:     []wire.Result{ran(0, print, "", "")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, l := range out.Lines {
+		got = append(got, l.Rule+" "+string(l.Verdict))
+		if l.Line != 0 || l.File != ".stylelintrc.json" {
+			t.Errorf("%s: names %s:%d", l.Rule, l.File, l.Line)
+		}
+	}
+	for _, m := range out.Missing {
+		got = append(got, m.Rule+" missing")
+	}
+	for _, u := range out.Unread {
+		got = append(got, "unread "+u.Why)
+	}
+	want := []string{
+		"covered covered", "looser-limit weaker", "stricter-limit stricter", "warns weaker",
+		"more-banned stricter", "less-banned weaker", " extra",
+		"off-there missing", "property-gone missing",
+		"unread : the setting of selector-class-pattern differs, and it is not known which is stricter",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+// TestCompareSaysWhatItCouldNotRead: with no print, and with a second config, the file is named as unread.
+func TestCompareSaysWhatItCouldNotRead(t *testing.T) {
+	own := func(name string) wire.File { return wire.File{Path: name, Data: wire.Bytes{Data: []byte(rc)}} }
+	out, err := Stylelint{}.Compare(wire.CompareRequest{ToolVersion: "18.2.0", Own: []wire.File{own(".stylelintrc.json"), own("stylelint.config.js")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Unread) != 2 || len(out.Lines) != 0 || len(out.Missing) != 0 {
+		t.Errorf("got %+v", out)
+	}
+}
+
+// TestCompareCoversNothingSetOtherwise: a rule an override switches off or sets otherwise for some files is not
+// covered, and a config that leaves files out is not compared. Risk: a project's weaker line reads as covered.
+func TestCompareCoversNothingSetOtherwise(t *testing.T) {
+	// overrides are read of a file in the shape of the built one, so these rows take that shape
+	name := func(own string) string {
+		if strings.HasPrefix(own, "//") {
+			return builtName
+		}
+		return ".stylelintrc.json"
+	}
+	shaped := func(override string) string {
+		return "// mine\nexport default {\n  \"rules\": {\"color-no-hex\": [true]},\n  \"overrides\": [{\"files\": [\"old/**\"], \"rules\": {\"color-no-hex\": " + override + "}}]\n};\n"
+	}
+	compared := func(own, print string) wire.CompareResponse {
+		t.Helper()
+		out, err := Stylelint{}.Compare(wire.CompareRequest{
+			ToolVersion: "18.2.0",
+			Packages:    []wire.BuildPackage{{Folder: "", Entries: []wire.BuildEntry{preset("color-no-hex", "", "hex")}}},
+			Own:         []wire.File{{Path: name(own), Data: wire.Bytes{Data: []byte(own)}}},
+			Results:     []wire.Result{ran(0, print, "", "")},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	const print = `{"rules":{"color-no-hex":[true]}}`
+	for name, c := range map[string]struct{ own, print, why string }{
+		"off in an override":       {shaped("null"), print, "color-no-hex"},
+		"at report in an override": {shaped(`[true, {"severity": "warning"}]`), print, "color-no-hex"},
+		"files left out": {
+			`{"rules":{"color-no-hex":true},"ignoreFiles":["old/**"]}`,
+			`{"ignoreFiles":["old/**"],"rules":{"color-no-hex":[true]}}`, "ignoreFiles",
+		},
+	} {
+		out := compared(c.own, c.print)
+		if len(out.Lines) != 0 || len(out.Unread) != 1 || !strings.Contains(out.Unread[0].Why, c.why) {
+			t.Errorf("%s: lines %+v, unread %+v; want it unread, naming %s", name, out.Lines, out.Unread, c.why)
+		}
+	}
+	same := compared(shaped("[true]"), print)
+	if len(same.Unread) != 0 || len(same.Lines) != 1 || same.Lines[0].Verdict != wire.VerdictCovered {
+		t.Errorf("control: an override that keeps the setting: %+v", same)
+	}
+}

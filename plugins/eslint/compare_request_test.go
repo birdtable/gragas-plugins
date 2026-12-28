@@ -1,0 +1,86 @@
+package main
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+// planned is what gragas hands to compare for a config: every step of the plan's rounds answered, a read with the
+// built file and a run with the print of its probe.
+func planned(t *testing.T, path, config, built, rules string) []wire.Result {
+	t.Helper()
+	p, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	of := []wire.Config{{Path: path, Data: &wire.Bytes{Data: []byte(config)}}}
+	var have []wire.Result
+	for round := range rounds {
+		plan, err := p.Plan(wire.PlanRequest{Gathered: wire.Gathered{ToolVersion: "10.16.0", Config: of, Have: have}, For: wire.ForConfig, Target: "source", Round: round})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range plan.Steps {
+			if s.Read != nil {
+				have = append(have, wire.Result{Kind: wire.KindRead, Files: []wire.File{{Path: s.Read.Glob, Data: wire.Bytes{Data: []byte(built)}}}})
+				continue
+			}
+			zero := 0
+			have = append(have, wire.Result{Kind: wire.KindRun, Exit: &zero, Stdout: &wire.Bytes{Data: []byte(`{"rules":` + rules + `}`)}})
+		}
+		if plan.Final {
+			break
+		}
+	}
+	return have
+}
+
+// TestCompareReadsThePrintsOfTheBuiltFile: ESLint fills a rule's defaults in, so what the project's print holds beside
+// the rule book's entry is judged against what it prints of the built file alone. A folder that the built file names
+// and the project's config does not is read too. Risk: a project that changed nothing reads as unread.
+func TestCompareReadsThePrintsOfTheBuiltFile(t *testing.T) {
+	ofPackage := func(folder string) packageEntries {
+		return packageEntries{Folder: folder, Entries: []packageEntry{{PresetEntry: wire.PresetEntry{Key: "no-console", Target: "source", Severity: wire.SeverityError, Rules: []string{"logs"}}}}}
+	}
+	packages := []packageEntries{ofPackage("apps/web")}
+	built := builtOf(t, "", packages...)
+	config := "import preset from \"" + builtTarget + "\";\n\nexport default [...preset];\n"
+	const filled = `{"no-console":[2,{"allow":[]}]}`
+	req := wire.CompareRequest{
+		ToolVersion: "10.16.0",
+		Packages:    packages,
+		Built:       []wire.File{{Path: builtRead, Data: wire.Bytes{Data: []byte(built)}}},
+		Own:         []wire.File{{Path: builtPath, Data: wire.Bytes{Data: []byte(config)}}},
+		Results:     planned(t, builtPath, config, built, filled),
+	}
+	ofBuilt := planned(t, builtRead, built, built, filled)
+	for name, c := range map[string]struct {
+		built []wire.Result
+		want  []string
+	}{
+		"both prints":          {ofBuilt, []string{"logs covered"}},
+		"no print of built":    {nil, []string{"unread apps/web: the value of no-console cannot be compared"}},
+		"too few of the built": {ofBuilt[:1], []string{"unread prints of the built file: 1 were handed over and"}},
+	} {
+		out, err := buildPlugin(t).compareOf(req, c.built)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, l := range out.Lines {
+			got = append(got, l.Rule+" "+string(l.Verdict))
+		}
+		for _, m := range out.Missing {
+			got = append(got, m.Rule+" missing")
+		}
+		for _, u := range out.Unread {
+			got = append(got, "unread "+u.Why)
+		}
+		if !slices.EqualFunc(got, c.want, strings.HasPrefix) {
+			t.Errorf("%s: compare = %q, want %q", name, got, c.want)
+		}
+	}
+}
