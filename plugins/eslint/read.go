@@ -98,18 +98,15 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	}
 	runs = read.ordered(runs[len(runs)-asked:])
 	first, second := runs[0], runs[1]
-	js := req
-	js.Have = req.Have[:first+1]
-	out, err := e.printed(js)
+	prints := printsRead{e: e, req: req, read: map[int]wire.EntriesResponse{}}
+	out, err := prints.at(first)
 	if err != nil {
 		return out, err
 	}
 	ts := wire.EntriesResponse{}
 	// ESLint prints the word undefined, and exits 0, for a file no config object names: a project with no TypeScript.
 	if r := req.Have[second]; r.Exit == nil || *r.Exit != 0 || r.Stdout == nil || strings.TrimSpace(string(r.Stdout.Raw())) != "undefined" {
-		both := req
-		both.Have = req.Have[:second+1]
-		if ts, err = e.printed(both); err != nil {
+		if ts, err = prints.at(second); err != nil {
 			return ts, err
 		}
 	}
@@ -125,7 +122,7 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		return both, err
 	}
 	if len(read.root) > len(probes) {
-		if both, err = e.withStories(req, runs[len(probes):], both); err != nil {
+		if both, err = withStories(prints, runs[len(probes):], both); err != nil {
 			return both, err
 		}
 	}
@@ -133,7 +130,7 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err := typedOtherwise(out.Entries, ts.Entries, differ); err != nil {
 		return both, err
 	}
-	scoped, err := e.withScope(req, runs, read, both, differ)
+	scoped, err := withScope(prints, runs, read, both, differ)
 	if err != nil {
 		return scoped, err
 	}
@@ -141,10 +138,12 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if built != nil {
 		config = append(slices.Clone(config), wire.Config{Path: builtRead, Data: &wire.Bytes{Data: built}})
 	}
-	if scoped, err = withNotJudged(config, scoped, differ); err != nil {
+	// what no probe answers is read from the config once, for both entries that name it
+	whole := unseen(config)
+	if scoped, err = withNotJudged(config, whole, scoped, differ); err != nil {
 		return scoped, err
 	}
-	out, err = withNotLookedAt(config, scoped, read.left...)
+	out, err = withNotLookedAt(whole, scoped, read.left...)
 	if err != nil {
 		return out, err
 	}
@@ -155,6 +154,30 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		}
 	}
 	return out, nil
+}
+
+// printsRead is the prints of one entries call, each read once however often it is asked for: a print is a whole
+// ESLint config, and reading one takes longer than anything done with it.
+type printsRead struct {
+	e    Eslint
+	req  wire.EntriesRequest
+	read map[int]wire.EntriesResponse
+}
+
+// at is what printed answers for the print at index i of have. Its list of entries is the caller's own.
+func (p printsRead) at(i int) (wire.EntriesResponse, error) {
+	resp, ok := p.read[i]
+	if !ok {
+		upTo := p.req
+		upTo.Have = p.req.Have[:i+1]
+		var err error
+		if resp, err = p.e.printed(upTo); err != nil {
+			return resp, err
+		}
+		p.read[i] = resp
+	}
+	resp.Entries = slices.Clone(resp.Entries)
+	return resp, nil
 }
 
 // printed is the entries of the last print in have.

@@ -1,5 +1,13 @@
 # Changelog of the eslint plugin
 
+## 5.1.3
+
+Since 5.1.2. It is the only version the folder holds.
+
+**Changed**
+
+- `entries` reads each of ESLint's prints once, and the config's text fewer times: the same answer, in less time.
+
 ## 5.1.2
 
 Since 5.1.1. It is the only version the folder holds.

@@ -6,7 +6,7 @@
   ],
   "kind": "tool",
   "name": "eslint",
-  "version": "5.1.2",
+  "version": "5.1.3",
   "cannot": {
     "set-twice": "compare cannot name what a project sets twice. ESLint 10.16.0, a flat config of two objects, the first with no-var error and no-restricted-globals [error, name], the second with no-var warn and [error, event]: --print-config answered {\"no-var\":[1],\"no-restricted-globals\":[2,\"event\"]}, the first setting of each gone."
   },
