@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
 
@@ -36,8 +35,11 @@ func TestAnswers(t *testing.T) {
 		"21-findings": {`"ran":true`, `"key":"color-no-hex"`, `"path":"a.css"`, `"line":2`},
 		"22-findings": {`"ran":true,"findings":[]`},
 		"23-findings": {`"ran":false`, `bad config`},
-		"32-preset":   {`with two values`, `"path":"/entries/1/value"`},
-		"31-preset":   {`[r.1/named-color: /color$/; r.1/negative: margin]`, `\"block-no-empty\": null`, `\"severity\": \"warning\"`, `export default`},
+		"32-build":    {`with two values`, `"path":"/packages/0/entries/1/value"`},
+		"31-build":    {`[r.1/named-color: /color$/; r.1/negative: margin]`, `\"block-no-empty\": null`, `\"severity\": \"warning\"`, `export default`, `"target":"./.gragas/presets/stylelint/stylelint.config.mjs"`},
+		"33-build":    {`__proto__`},
+		"9-build":     {`"path":"apps/web/stylelint.config.mjs"`, `"target":"../../.gragas/presets/stylelint/apps/web/stylelint.config.mjs"`, `"path":"stylelint.shown.json"`, `legacy/**`, `theme/**`, `theme/old/**`},
+		"8-plan":      {`"kind":"read","glob":".gragas/presets/stylelint/stylelint.config.mjs"`},
 	} {
 		got := answered(t, name)
 		for _, w := range want {
@@ -82,7 +84,7 @@ func TestNotRun(t *testing.T) {
 	}
 }
 
-// TestRefusals holds the entries and the preset requests that are refused.
+// TestRefusals holds the entries and the build requests that are refused.
 func TestRefusals(t *testing.T) {
 	for name, printed := range map[string]string{"an unknown rule": `{"rules":{"x":[]}}`, "an unknown severity": `{"rules":{"x":[true,{"severity":"info"}]}}`} {
 		if _, err := (Stylelint{}).Entries(wire.EntriesRequest{Gathered: gathered(conf(".stylelintrc.json", rc), ran(0, printed, "", "")), Target: "source"}); err == nil {
@@ -101,10 +103,19 @@ func TestRefusals(t *testing.T) {
 		"a part with no name":              {Key: disallowed + ":", Target: "source", Rules: []string{"r.1"}, Value: wire.Value(`{"margin":["x"]}`)},
 		"a directive entry with a value":   {Key: directives, Target: "source", Value: wire.Value("true")},
 	} {
-		if _, err := (Stylelint{}).Preset(wire.PresetRequest{Entries: []wire.PresetEntry{e}}); err == nil {
+		if _, err := build(e); err == nil {
 			t.Errorf("%s is written", name)
 		}
 	}
+}
+
+// build is the build of one package with these entries.
+func build(entries ...wire.PresetEntry) (wire.BuildResponse, error) {
+	pkg := wire.BuildPackage{}
+	for _, e := range entries {
+		pkg.Entries = append(pkg.Entries, wire.BuildEntry{PresetEntry: e})
+	}
+	return Stylelint{}.Build(wire.BuildRequest{Packages: []wire.BuildPackage{pkg}})
 }
 
 const disallowed = "declaration-property-value-disallowed-list"
@@ -118,11 +129,7 @@ func TestParts(t *testing.T) {
 	off.Off = true
 	trial := part("new", `{"left":["0"]}`, "")
 	trial.Trial = true
-	preset := func(entries ...wire.PresetEntry) (wire.PresetResponse, error) {
-		return Stylelint{}.Preset(wire.PresetRequest{Entries: entries})
-	}
-
-	got, err := preset(part("a", `{"margin":["x"]}`, ""), part("b", `{"margin":["x"],"color":"red"}`, ""), off, trial)
+	got, err := build(part("a", `{"margin":["x"]}`, ""), part("b", `{"margin":["x"],"color":"red"}`, ""), off, trial)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,13 +139,13 @@ func TestParts(t *testing.T) {
 			t.Errorf("no %s in %s", want, text)
 		}
 	}
-	if strings.Contains(text, "top") || strings.Contains(text, "left") || len(got.Notes) != 2 {
-		t.Errorf("a part that is off or on trial is written, or has no note: %v\n%s", got.Notes, text)
+	if strings.Contains(text, "top") || strings.Contains(text, "left") || len(got.NotDone) != 1 {
+		t.Errorf("a part that is off or on trial is written, or the trial one is not said: %v\n%s", got.NotDone, text)
 	}
-	if got, err = preset(trial); err != nil || !strings.Contains(got.Files[0].Text, `"severity": "warning"`) {
+	if got, err = build(trial); err != nil || !strings.Contains(got.Files[0].Text, `"severity": "warning"`) {
 		t.Errorf("a part on trial alone: %v, %v", got.Files, err)
 	}
-	if got, err = preset(off); err != nil || !strings.Contains(got.Files[0].Text, `"`+disallowed+`": null`) {
+	if got, err = build(off); err != nil || !strings.Contains(got.Files[0].Text, `"`+disallowed+`": null`) {
 		t.Errorf("a part that is off alone: %v, %v", got.Files, err)
 	}
 
@@ -149,7 +156,7 @@ func TestParts(t *testing.T) {
 		"cannot be both":                 {part("a", `{"margin":["x"]}`, ""), whole},
 		"is set twice":                   {part("a", `{"margin":["x"]}`, ""), part("a", `{"color":["y"]}`, "")},
 	} {
-		if _, err := preset(entries...); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := build(entries...); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("want %q, got %v", want, err)
 		}
 	}
@@ -237,21 +244,15 @@ func TestHidden(t *testing.T) {
 			t.Errorf("an override that only gives a syntax, %s: %v", file, err)
 		}
 	}
-	// A rule's own name ends in the word. Quoted whole, it is not the key: in single quotes, and in the preset the
+	// A rule's own name ends in the word. Quoted whole, it is not the key: in single quotes, and in the file the
 	// plugin writes with that rule set.
-	var req wire.PresetRequest
-	if err := json.Unmarshal([]byte(`{"tool_version":"18.2.0","mark":"Generated.","inputs":[],"entries":[{"key":`+
-		`"declaration-block-no-shorthand-property-overrides","target":"source","severity":"error","value":true,`+
-		`"trial":false,"rules":["r.1"]}]}`), &req); err != nil {
-		t.Fatal(err)
-	}
-	preset, err := Stylelint{}.Preset(req)
-	if err != nil || len(preset.Files) != 1 || !strings.Contains(preset.Files[0].Text, `"declaration-block-no-shorthand-property-overrides"`) {
-		t.Fatalf("no preset with the rule: %v %+v", err, preset)
+	built, err := build(wire.PresetEntry{Key: "declaration-block-no-shorthand-property-overrides", Target: "source", Severity: wire.SeverityError, Value: wire.Value("true"), Rules: []string{"r.1"}})
+	if err != nil || len(built.Files) != 1 || !strings.Contains(built.Files[0].Text, `"declaration-block-no-shorthand-property-overrides"`) {
+		t.Fatalf("no built file with the rule: %v %+v", err, built)
 	}
 	for name, text := range map[string]string{
 		"single quotes": `export default {rules: {'declaration-block-no-shorthand-property-overrides': true}}`,
-		"the preset":    preset.Files[0].Text,
+		"the built one": built.Files[0].Text,
 	} {
 		if err := read("stylelint.config.mjs", text, plain); err != nil {
 			t.Errorf("a rule named in %s: %v", name, err)

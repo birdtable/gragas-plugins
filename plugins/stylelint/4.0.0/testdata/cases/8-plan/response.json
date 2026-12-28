@@ -1,0 +1,30 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "read",
+        "glob": ".gragas/presets/stylelint/stylelint.config.mjs"
+      },
+      {
+        "kind": "run",
+        "program": "stylelint",
+        "argv": [
+          "--print-config",
+          "{scratch}/gragas-probe.css",
+          "--config",
+          "{scratch}/.stylelintrc.json"
+        ],
+        "place": [
+          {
+            "path": "gragas-probe.css",
+            "data": {
+              "text": ""
+            }
+          }
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

@@ -14,7 +14,7 @@ import (
 )
 
 // Stylelint holds one setting for each of these rules: an object of properties and their values. Several rules of a
-// book each own a part of it, under a key with a name, "<rule>:<name>", whose value is that part. The preset merges the
+// book each own a part of it, under a key with a name, "<rule>:<name>", whose value is that part. Build merges the
 // parts and names them, with their rule ids, in the setting's one message, which a config read and a finding both
 // carry: "[id/name: property, property; id/name: property]".
 var sharedRules = map[string]string{
@@ -62,7 +62,7 @@ func readPart(i int, e wire.PresetEntry) (part, error) {
 	case len(e.Rules) == 0 || slices.ContainsFunc(e.Rules, func(r string) bool { return !ruleID.MatchString(r) }):
 		return p, refuse("rules", "the setting's message names the entry's rule, and the entry names none that can stand there")
 	case len(e.Options) > 0 && string(e.Options) != "null":
-		return p, refuse("options", "a named entry of %s holds its properties in value and takes no options: the setting is one, and its message is the preset's", rule)
+		return p, refuse("options", "a named entry of %s holds its properties in value and takes no options: the setting is one, and its message is build's", rule)
 	}
 	if json.Unmarshal(e.Value, &p.properties) != nil || len(p.properties) == 0 {
 		return p, refuse("value", "a named entry's value is an object of properties and their values")
@@ -82,11 +82,11 @@ func readPart(i int, e wire.PresetEntry) (part, error) {
 	return p, nil
 }
 
-// writeShared is the one setting of each shared rule with parts, nil where every part is off, and the notes of the
-// parts left out: those switched off, and those on trial beside one that is not, since a setting has one severity.
-func writeShared(byRule map[string][]part) (map[string]any, []string, error) {
+// writeShared is the one setting of each shared rule with parts, nil where every part is off, and what is not done: a
+// part on trial beside one that is not is left out, since a setting has one severity.
+func writeShared(byRule map[string][]part) (map[string]any, []wire.NotDone, error) {
 	out := map[string]any{}
-	var notes []string
+	var missed []wire.NotDone
 	for _, rule := range slices.Sorted(maps.Keys(byRule)) {
 		parts := byRule[rule]
 		slices.SortFunc(parts, func(a, b part) int { return strings.Compare(a.name, b.name) })
@@ -94,7 +94,6 @@ func writeShared(byRule map[string][]part) (map[string]any, []string, error) {
 		for _, p := range parts {
 			switch {
 			case p.entry.Off:
-				notes = append(notes, p.key+" is off and is not in "+rule)
 			case p.entry.Trial:
 				trial = append(trial, p)
 			default:
@@ -105,7 +104,9 @@ func writeShared(byRule map[string][]part) (map[string]any, []string, error) {
 		switch {
 		case len(on) > 0:
 			for _, p := range trial {
-				notes = append(notes, p.key+" is on trial and is not written: "+rule+" has one severity, and its other parts are enforced")
+				for _, id := range p.entry.Rules {
+					missed = append(missed, wire.NotDone{Rule: id, What: whatEntry, Folders: []string{}, Why: p.key + " is on trial and is not written: " + rule + " has one severity, and its other parts are enforced"})
+				}
 			}
 			if on[0].entry.Severity == wire.SeverityWarning {
 				severity = wire.SeverityWarning
@@ -141,7 +142,7 @@ func writeShared(byRule map[string][]part) (map[string]any, []string, error) {
 		}
 		out[rule] = []any{merged, map[string]any{"message": sharedRules[rule] + " [" + strings.Join(marks, "; ") + "]", "severity": severity}}
 	}
-	return out, notes, nil
+	return out, missed, nil
 }
 
 // owners is the properties each name of a mark's inside lists, false where it is not one this plugin writes.
