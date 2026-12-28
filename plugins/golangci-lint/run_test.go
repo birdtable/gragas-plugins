@@ -142,6 +142,39 @@ func TestAFileThatIsNotGoDidNotRun(t *testing.T) {
 	}
 }
 
+// TestAGoModIsLintedThroughItsFolder: the tool takes no go.mod by name, so its folder is what the run names, and a
+// finding there counts at the go.mod.
+func TestAGoModIsLintedThroughItsFolder(t *testing.T) {
+	for _, c := range []struct {
+		files []string
+		arg   string
+	}{{[]string{"a.go", "go.mod"}, "{scratch}/a.go"}, {[]string{"sub/go.mod", "sub/a.go"}, "{scratch}/sub"}} {
+		p, err := newTest(t).Plan(runRequest(c.files, 0))
+		if err != nil || len(p.Steps) != 2 {
+			t.Fatalf("%v: %+v %v", c.files, p, err)
+		}
+		argv := p.Steps[1].Run.Argv
+		if argv[len(argv)-1] != c.arg || slices.ContainsFunc(argv, func(a string) bool { return strings.HasSuffix(a, "go.mod") || strings.HasSuffix(a, "/.") }) {
+			t.Fatalf("%v: %v", c.files, argv)
+		}
+	}
+	lone, err := newTest(t).Plan(runRequest([]string{"go.mod"}, 0))
+	if err != nil || len(lone.Steps) != 0 || !lone.Final {
+		t.Fatalf("%+v %v", lone, err)
+	}
+	if r := findingsOf(t, []string{"go.mod"}); r.Ran || !strings.HasPrefix(r.Why, "go.mod: ") {
+		t.Fatalf("%+v", r)
+	}
+	files := []string{"a.go", "go.mod"}
+	red := findingsOf(t, files, ran(0, 1, "", [2]string{"gomoddirectives", "go.mod"}))
+	if !red.Ran || len(red.Findings) != 1 || red.Findings[0].Path != "go.mod" || red.Findings[0].Key != "gomoddirectives" {
+		t.Fatalf("%+v", red)
+	}
+	if clean := findingsOf(t, files, ran(0, 0, "")); !clean.Ran || len(clean.Findings) != 0 {
+		t.Fatalf("%+v", clean)
+	}
+}
+
 func TestAFailedRunSaysTheToolsOwnError(t *testing.T) {
 	stderr := "level=warning msg=\"[config_reader] a warning\"\n" +
 		"level=error msg=\"Running error: context loading failed: named files must be .go files: ./b/bad.mod\"\n"

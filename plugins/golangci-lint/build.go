@@ -197,6 +197,10 @@ func unread(req wire.FindingsRequest) (out, missing string) {
 		}
 	}
 	for _, f := range req.Fixtures {
+		// A go.mod has no build line, and the read takes .go files alone.
+		if isGoMod(f) {
+			continue
+		}
 		text, ok := texts[f]
 		if !ok {
 			missing = cmp.Or(missing, f+": its build lines were not read")
