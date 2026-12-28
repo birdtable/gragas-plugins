@@ -47,7 +47,7 @@ Each manifest answers how its tool is wired in, and `answers_test.go` of each pl
 | ast-grep | no | the install line and the suppression comment only (see below) |
 | gitleaks | no | the install line and the suppression comment only (see below) |
 | markdownlint-cli2 | no | places `shared.markdownlint.jsonc`; the setting is `--config <the placed file>`; a project's config may name it by `extends` |
-| cspell | no | places `shared.cspell.jsonc`; the setting is `--config <the placed file>`; a project's config may name it by `import` |
+| cspell | yes | places `shared.cspell.jsonc`; `"import": ["./<the placed file>"]` in the cspell config |
 | lychee | no | places `shared.lychee.toml`; the setting is `--config <the placed file>`; no install command and no suppression comment |
 | vale | no | places `shared.vale.ini`; the setting is `--config <the placed file>`; no install command and no suppression comment |
 | agnix | no | places `shared.agnix.toml`; the setting is `--config <the placed file>`; the suppression comment is `agnix-disable-next-line`; no install command |

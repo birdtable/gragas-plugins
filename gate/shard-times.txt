@@ -6,7 +6,7 @@ actionlint/3.0.0 20
 agnix/3.0.0 94
 ast-grep/5.0.0 34
 conftest/3.0.3 25
-cspell/3.0.1 146
+cspell/4.0.0 146
 dependency-cruiser/3.0.1 30
 dependency-cruiser/3.1.1 60
 eslint/3.0.0 68
