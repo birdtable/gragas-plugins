@@ -32,7 +32,7 @@ func readByTool(t *testing.T, tool *testkit.Binary, config string) testkit.Resul
 	if out, err := exec.CommandContext(t.Context(), "git", "init", "-q", dir).CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	return tool.Dir(dir).Run("linters", "--json", "-c", file)
+	return tool.Dir(dir).Env("PWD="+dir).Run("linters", "--json", "-c", file)
 }
 
 // TestTheToolReadsEveryRecordedPreset gives the pinned golangci-lint every preset the cases record. Risk: a preset
@@ -172,7 +172,8 @@ func TestAMergeKeyLeavesGovetOn(t *testing.T) {
 	}
 }
 
-// pinnedTool is the real tool, run in the environment the test has: a test that needs it fails in CI without it.
+// pinnedTool is the real tool, run in the environment the test has: a test that needs it fails in CI without it. Dir
+// sets no PWD, so a run in a folder gives it.
 func pinnedTool(t *testing.T) *testkit.Binary {
 	t.Helper()
 	tool, err := exec.LookPath(realTool)
@@ -204,7 +205,9 @@ func lint(t *testing.T, tool *testkit.Binary, laid, config, source string) (stri
 func runIn(t *testing.T, tool *testkit.Binary, dir, laid string) (string, int) {
 	t.Helper()
 	env := []string{"GOLANGCI_LINT_CACHE=" + t.TempDir(), "GOWORK=off"}
-	// The tool and go get the variables they need by name, and no more of the environment.
+	// The tool and go get the variables they need by name. Beside these, go-testkit's clean environment lets through
+	// the Go runtime's own knobs (GODEBUG, GORACE, GOTRACEBACK, GOCOVERDIR), what Windows needs to start a process
+	// and testkit's own variables, and no more.
 	for _, name := range []string{"PATH", "HOME", "GOROOT", "GOCACHE", "GOPATH", "SystemRoot", "TEMP", "LocalAppData"} {
 		if v, ok := os.LookupEnv(name); ok {
 			env = append(env, name+"="+v)

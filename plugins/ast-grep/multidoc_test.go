@@ -32,7 +32,7 @@ func repoRoot(t *testing.T) string {
 }
 
 // pinnedAstGrep is the real ast-grep tools.yaml pins, placed in .tools/bin by `hatch tools fetch ast-grep`. Without it a
-// test skips, but on CI, where a skip would be a quiet green, it fails.
+// test skips, but on CI, where a skip would be a quiet green, it fails. Dir sets no PWD, so a run in a folder gives it.
 func pinnedAstGrep(t *testing.T) *testkit.Binary {
 	t.Helper()
 	name := "ast-grep"
@@ -64,7 +64,7 @@ type match struct {
 // found an error-severity match, which the merged rules have.
 func scan(t *testing.T, dir string, args ...string) map[string]match {
 	t.Helper()
-	r := pinnedAstGrep(t).Dir(dir).Run(append([]string{"scan", "--json=compact"}, args...)...)
+	r := pinnedAstGrep(t).Dir(dir).Env("PWD=" + dir).Run(append([]string{"scan", "--json=compact"}, args...)...)
 	if r.Code != 0 && r.Code != 1 {
 		t.Fatalf("ast-grep did not run, exit %d:\n%s", r.Code, r.Stderr)
 	}

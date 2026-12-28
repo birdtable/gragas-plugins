@@ -22,7 +22,7 @@ func readByAstGrep(t *testing.T, tool *testkit.Binary, rules string) testkit.Res
 	if err := os.WriteFile(filepath.Join(dir, "rules.yml"), []byte(rules), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return tool.Dir(dir).Run("scan", "--rule", "rules.yml", "src")
+	return tool.Dir(dir).Env("PWD="+dir).Run("scan", "--rule", "rules.yml", "src")
 }
 
 // TestTheToolReadsEveryRecordedBuild gives the pinned ast-grep every rules.yml the cases record. Risk: a file the
@@ -124,7 +124,7 @@ func TestAProjectReadsThePlacedFile(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		r := tool.Dir(dir).Run("scan")
+		r := tool.Dir(dir).Env("PWD=" + dir).Run("scan")
 		if red := r.Code != 0; red != c.red || c.red && !strings.Contains(r.Out(), "no-eval") {
 			t.Errorf("%s: ast-grep ended %d, want red %v:\n%s", name, r.Code, c.red, r.Out())
 		}

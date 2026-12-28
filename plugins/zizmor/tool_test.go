@@ -28,6 +28,7 @@ func pinnedZizmor(t *testing.T) *testkit.Binary {
 	if tool, err = filepath.Abs(tool); err != nil {
 		t.Fatal(err)
 	}
+	// Dir sets no PWD, so a run in a folder gives it.
 	z := testkit.Program(tool).Env(os.Environ()...)
 	if r := z.Run("--version"); r.Code != 0 || !strings.HasPrefix(r.Out(), "zizmor 1.32.0") {
 		t.Fatalf("%s is not the pinned release (exit %d): %s", realTool, r.Code, r.Out())
@@ -77,7 +78,7 @@ func auditedWith(t *testing.T, tool *testkit.Binary, config wire.BuiltFile, text
 	for i, a := range run.Argv {
 		args[i] = strings.ReplaceAll(a, "{scratch}", dir)
 	}
-	r := tool.Dir(dir).Run(args...)
+	r := tool.Dir(dir).Env("PWD=" + dir).Run(args...)
 	if r.Code < 0 {
 		t.Fatal(r.Stderr)
 	}

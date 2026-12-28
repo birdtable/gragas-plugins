@@ -29,7 +29,7 @@ func TestTheToolReadsHTMLForEachLanguageOfInHTML(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A rule of severity warning exits 0, so another exit is the tool's own.
-	r := tool.Dir(dir).Run("scan", "--rule", "rules.yml", "--json=compact",
+	r := tool.Dir(dir).Env("PWD="+dir).Run("scan", "--rule", "rules.yml", "--json=compact",
 		"css.html", "javascript.html", "typescript.html", "tsx.html", "other.py")
 	if r.Code != 0 {
 		t.Fatalf("scan, exit %d:\n%s", r.Code, r.Out())
