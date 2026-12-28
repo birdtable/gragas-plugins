@@ -1,6 +1,8 @@
 package main
 
 import (
+	"path"
+	"slices"
 	"strings"
 	"testing"
 
@@ -331,5 +333,56 @@ func TestWritesAndOddRules(t *testing.T) {
 	odd := "overrides:\n  - files: a\n    rules:\n      color-no-hex: null\n      1: null\n"
 	if err := overridden(".stylelintrc.yaml", odd, "/c"); err == nil {
 		t.Error("rules with a key that is no string pass")
+	}
+}
+
+// TestBuiltBelowIsReadBack: a config read plans and reads every file build writes at the path build gives it, a
+// package's below the root too, which is how the built files are read back. Any other config below the root stays
+// refused, and a run takes none.
+func TestBuiltBelowIsReadBack(t *testing.T) {
+	entry := wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: "color-no-hex", Target: "source", Rules: []string{"r.1"}}}
+	req := wire.BuildRequest{}
+	for _, folder := range []string{"", "apps/web", "apps/api"} {
+		req.Packages = append(req.Packages, wire.BuildPackage{Folder: folder, Entries: []wire.BuildEntry{entry}})
+	}
+	built, err := Stylelint{}.Build(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan := func(config []wire.Config, use wire.For) (wire.PlanResponse, error) {
+		return Stylelint{}.Plan(wire.PlanRequest{Gathered: gathered(config), For: use, Target: "source", Fixtures: []string{sheet}})
+	}
+	entries := func(config []wire.Config) (wire.EntriesResponse, error) {
+		return Stylelint{}.Entries(wire.EntriesRequest{Gathered: gathered(config, ran(0, `{"rules":{"color-no-hex":[true]}}`, "", "")), Target: "source"})
+	}
+	read := []string{}
+	for _, f := range built.Files {
+		if f.Role != wire.RoleBuilt {
+			continue
+		}
+		read = append(read, f.Path)
+		got, err := plan(conf(f.Path, f.Text), wire.ForConfig)
+		probe := path.Join(path.Dir(f.Path), probeName)
+		argv := []string{"--print-config", "{scratch}/" + probe, "--config", "{scratch}/" + f.Path}
+		if err != nil || len(got.Steps) != 1 || !slices.Equal(got.Steps[0].Run.Argv, argv) || got.Steps[0].Run.Place[0].Path != probe {
+			t.Errorf("%s: the config read is %+v, %v", f.Path, got.Steps, err)
+		}
+		if got, err := entries(conf(f.Path, f.Text)); err != nil || len(got.Entries) != 1 {
+			t.Errorf("%s: entries %+v, %v", f.Path, got.Entries, err)
+		}
+	}
+	slices.Sort(read)
+	if want := []string{"apps/api/stylelint.config.mjs", "apps/web/stylelint.config.mjs", "stylelint.config.mjs"}; !slices.Equal(read, want) {
+		t.Errorf("build writes %q, want %q", read, want)
+	}
+	other := conf("apps/web/.stylelintrc.json", rc)
+	if _, err := entries(other); err == nil {
+		t.Error("entries takes a project's own config below the root")
+	}
+	if _, err := plan(other, wire.ForConfig); err == nil {
+		t.Error("a config read takes a project's own config below the root")
+	}
+	if _, err := plan(conf("apps/web/stylelint.config.mjs", "export default {}"), wire.ForRun); err == nil {
+		t.Error("a run takes a config below the root")
 	}
 }

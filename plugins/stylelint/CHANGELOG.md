@@ -1,5 +1,11 @@
 # Changelog of the stylelint plugin
 
+## 4.0.1
+
+Since 4.0.0. `entries`, and the config read `plan` makes for it, take the built file of a package below the root at the
+path `build` writes it, such as `apps/web/stylelint.config.mjs`. 4.0.0 refused it, so the built files of a book with
+packages could not be read back. A run still takes a config of the project root alone.
+
 ## 4.0.0
 
 Since 3.0.1. Plugin contract 4: `build` takes the place of `preset`. It writes `stylelint.config.mjs` for each package

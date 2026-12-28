@@ -42,6 +42,15 @@ var beyond = regexp.MustCompile(`(?:\bfrom|\bimport|\brequire)\s*\(?\s*["']((?:\
 // configPath is the path of the one config of the request, "" where it has none. A package.json beside it is placed
 // for Node's reading of the config's module type and is no config of Stylelint's here.
 func configPath(config []wire.Config) (string, error) {
+	return configAt(config, func(p string) bool { return slices.Contains(configNames, p) })
+}
+
+// builtOrRoot takes a config of the project root, and the file build writes at any depth: the built files are read
+// back each at its package's path.
+func builtOrRoot(p string) bool { return slices.Contains(configNames, p) || path.Base(p) == builtName }
+
+// configAt is configPath with the paths that are taken as a config.
+func configAt(config []wire.Config, takes func(string) bool) (string, error) {
 	if err := plugin.RefuseUnsafePaths(config); err != nil {
 		return "", err
 	}
@@ -51,7 +60,7 @@ func configPath(config []wire.Config) (string, error) {
 		switch {
 		case c.Path == "package.json":
 			continue
-		case !slices.Contains(configNames, c.Path):
+		case !takes(c.Path):
 			return "", plugin.Refusedf(at, "this plugin does not read %s as Stylelint's config", c.Path)
 		case name != "":
 			return "", plugin.Refusedf(at, "Stylelint reads one config, and %s is a second", c.Path)
@@ -80,7 +89,12 @@ func (Stylelint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err := source(req.Target); err != nil {
 		return wire.PlanResponse{}, err
 	}
-	name, err := configPath(req.Config)
+	// A config read is of a built file below the root too; a run takes the project's root config alone.
+	read := configPath
+	if req.For == wire.ForConfig {
+		read = func(config []wire.Config) (string, error) { return configAt(config, builtOrRoot) }
+	}
+	name, err := read(req.Config)
 	if err != nil {
 		return wire.PlanResponse{}, err
 	}
@@ -96,8 +110,10 @@ func (Stylelint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	}
 	if req.For == wire.ForConfig {
 		run := &wire.Run{Program: "stylelint", Level: wire.LevelIsolated}
-		run.Place = []wire.File{{Path: probeName, Data: wire.Bytes{Data: []byte{}}}}
-		run.Argv = []string{"--print-config", "{scratch}/" + probeName, "--config", "{scratch}/" + name}
+		// The probe lies beside the config, as a package's stylesheet does.
+		probe := path.Join(path.Dir(name), probeName)
+		run.Place = []wire.File{{Path: probe, Data: wire.Bytes{Data: []byte{}}}}
+		run.Argv = []string{"--print-config", "{scratch}/" + probe, "--config", "{scratch}/" + name}
 		steps := []wire.Step{{Run: run}}
 		// The print resolves extends, so a config that names the built file needs it beside it: gragas places what a
 		// read step found.
@@ -160,7 +176,7 @@ func (Stylelint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) 
 	if err := source(req.Target); err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	name, err := configPath(req.Config)
+	name, err := configAt(req.Config, builtOrRoot)
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}

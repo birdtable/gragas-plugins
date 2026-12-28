@@ -10,6 +10,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -85,7 +86,7 @@ type build struct {
 func project(t *testing.T, caseName string, line bool) string {
 	t.Helper()
 	var b build
-	read(t, filepath.Join("..", "4.0.0", "testdata", "cases", caseName, "response.json"), &b)
+	read(t, filepath.Join("..", "4.0.1", "testdata", "cases", caseName, "response.json"), &b)
 	dir := t.TempDir()
 	for _, f := range b.OK.Files {
 		write(t, filepath.Join(dir, ".gragas", "presets", "stylelint", f.Path), f.Text)
@@ -173,7 +174,7 @@ func TestAProjectReadsThePlacedFile(t *testing.T) {
 			Have []struct{ Stdout struct{ Text string } }
 		}
 	}
-	read(t, filepath.Join("..", "4.0.0", "testdata", "cases", "11-entries", "request.json"), &entries)
+	read(t, filepath.Join("..", "4.0.1", "testdata", "cases", "11-entries", "request.json"), &entries)
 	dir := project(t, "31-build", true)
 	write(t, filepath.Join(dir, "probe.css"), "")
 	code, stdout, out := run(t, dir, home, "node", bin, "--print-config", "probe.css", "--config", ".gragas/presets/stylelint/stylelint.config.mjs")
@@ -222,7 +223,7 @@ func readBack(t *testing.T, program, bin, home, folder, text string) []wire.Entr
 	exit, cut := 0, false
 	body, err := json.Marshal(wire.EntriesRequest{Target: "source", Gathered: wire.Gathered{
 		ToolVersion: recorded, Scratch: dir,
-		Config: []wire.Config{{Path: "stylelint.config.mjs", Data: &wire.Bytes{Data: []byte(text)}}},
+		Config: []wire.Config{{Path: path.Join(folder, "stylelint.config.mjs"), Data: &wire.Bytes{Data: []byte(text)}}},
 		Have:   []wire.Result{{Kind: wire.KindRun, Exit: &exit, Cut: &cut, Stdout: &wire.Bytes{Data: []byte(stdout)}, Stderr: &wire.Bytes{Data: []byte{}}, Files: []wire.File{}}},
 	}})
 	if err != nil {
@@ -263,9 +264,9 @@ func TestPlainBuildsReadBack(t *testing.T) {
 	var manifest struct {
 		Build struct{ Readback struct{ Defaults []string } }
 	}
-	read(t, filepath.Join("..", "4.0.0", "plugin.json"), &manifest)
+	read(t, filepath.Join("..", "4.0.1", "plugin.json"), &manifest)
 
-	cases, err := filepath.Glob(filepath.Join("..", "4.0.0", "testdata", "cases", "*-build"))
+	cases, err := filepath.Glob(filepath.Join("..", "4.0.1", "testdata", "cases", "*-build"))
 	if err != nil {
 		t.Fatal(err)
 	}
