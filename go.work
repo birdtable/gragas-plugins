@@ -28,5 +28,6 @@ use (
 	./plugins/syncpack
 	./plugins/tsc
 	./plugins/vale
+	./plugins/vitest
 	./plugins/zizmor
 )

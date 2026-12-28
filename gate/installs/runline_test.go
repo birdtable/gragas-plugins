@@ -53,6 +53,7 @@ var noLine = map[string]string{
 	"spectral":           "only the project knows its API files",
 	"squawk":             "only the project knows its migrations",
 	"stylelint":          "needs a glob, which the form cannot hold",
+	"vitest":             "its config is read, and no run of it is judged",
 }
 
 // plain is every word a line may hold beside its first and its setting: a new one is a decision made here.

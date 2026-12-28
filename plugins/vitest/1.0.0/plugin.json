@@ -1,0 +1,50 @@
+{
+  "contract": 4,
+  "needs": ["off-entries"],
+  "kind": "tool",
+  "name": "vitest",
+  "version": "1.0.0",
+  "config_loads_code": false,
+  "code_configs": [],
+  "tool": "vitest",
+  "tool_versions": ">=3.0.0 <6.0.0",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "build",
+    "compare"
+  ],
+  "delivery": "place",
+  "extends": false,
+  "warning": false,
+  "config": {
+    "files": ["vitest.config.ts", "vitest.config.mts", "vitest.config.cts", "vitest.config.js", "vitest.config.mjs", "vitest.config.cjs", "vite.config.ts", "vite.config.mts", "vite.config.cts", "vite.config.js", "vite.config.mjs", "vite.config.cjs", "vitest.workspace.ts", "vitest.workspace.mts", "vitest.workspace.cts", "vitest.workspace.js", "vitest.workspace.mjs", "vitest.workspace.cjs"]
+  },
+  "place": [
+    "vitest.yaml"
+  ],
+  "build": {
+    "names": [
+      "vitest.yaml"
+    ],
+    "inputs": [],
+    "mark": false
+  },
+  "locate": {
+    "manifest": "package.json",
+    "name": "/name",
+    "version": "/version"
+  },
+  "programs": [
+    {
+      "id": "vitest",
+      "versions": ">=3.0.0 <6.0.0",
+      "version_argv": ["--version"],
+      "manifest": "node_modules/vitest/package.json",
+      "script_at": "/vitest.mjs",
+      "interpreter": "node"
+    }
+  ],
+  "wasm": "sha256:5ce14e04655d7633d4fb806a675326a74144181f43d47d78e730a7b76c28b41f"
+}

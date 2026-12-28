@@ -1,0 +1,29 @@
+# vitest
+
+A Vitest config is a program, so this plugin places a reference file Vitest does not read,
+`.gragas/presets/vitest/vitest.yaml`, and `gragas check` reads the project's own config **as text** and compares it
+with the entries. Nothing of the project's is run. No run of Vitest is judged, which every rule's `not_done` says.
+
+| entry | value | what the config is held to | where the config does not name it |
+| --- | --- | --- | --- |
+| `passWithNoTests` | true or false | `test.passWithNoTests` | `false` |
+| `coverage.provider` | a provider's name | `test.coverage.provider` | `v8` |
+| `globals` | true or false | `test.globals` | `false` |
+
+The defaults are Vitest 5's. With another major version a setting the config does not name is unread.
+
+## What is read
+
+Judged only: a file of imports and one default export, which is an object literal or `defineConfig` of `vitest/config`
+or `vite` around one, with `test` a literal object in it and each setting a plain literal. Anything else is **unread**,
+which is not a pass: a spread, a computed key, a call, a condition, a name, `mergeConfig`, a function, a key that
+stands twice, another statement, `test.projects`, `test.workspace`, a workspace file, or a file past 256 KiB or 64
+levels of nesting.
+
+In a folder `vitest.config.*` goes before `vite.config.*`. Two configs of the name that counts are both unread. A
+project with no config has every rule asked reported as missing.
+
+## What is not seen
+
+A flag on the command, such as `--passWithNoTests` or `--coverage.provider`, a config passed with `--config` under
+another name, and what a plugin the config imports changes when Vitest runs.

@@ -1,0 +1,62 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "compare",
+  "body": {
+    "tool_version": "5.0.5",
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "passWithNoTests",
+            "target": "config",
+            "severity": "error",
+            "value": false,
+            "trial": false,
+            "rules": [
+              "tests.selection.8"
+            ],
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "coverage.provider",
+            "target": "config",
+            "severity": "error",
+            "value": "v8",
+            "trial": false,
+            "rules": [
+              "tests.measures.5"
+            ],
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "globals",
+            "target": "config",
+            "severity": "error",
+            "value": false,
+            "trial": false,
+            "rules": [
+              "tests.runners.13"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "built": [],
+    "own": [
+      {
+        "path": "vitest.config.ts",
+        "data": {
+          "text": "export default {}\n"
+        }
+      }
+    ],
+    "results": []
+  }
+}
