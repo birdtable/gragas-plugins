@@ -1,5 +1,13 @@
 # Changelog of the golangci-lint plugin
 
+## 7.0.2
+
+Since 7.0.1. It is the only version the folder holds.
+
+**Changed**
+
+- A run over fixtures in more than one folder gives each copy of the built file its own name.
+
 ## 7.0.1
 
 Since 7.0.0. A build with a large `project.yml` reads it fewer times, and joining a long list costs about the same for

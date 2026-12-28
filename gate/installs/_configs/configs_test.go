@@ -120,7 +120,7 @@ var projects = []project{
 		files: map[string]string{"cspell.json": `{"version":"0.2","language":"en"}` + "\n"},
 	},
 	{
-		name: "html-validate", plugin: "html-validate", want: refused, met: "no-inline-style", missed: "void-style",
+		name: "html-validate", plugin: "html-validate", want: noReader, met: "no-inline-style", missed: "void-style",
 		files: map[string]string{".htmlvalidate.json": `{"rules":{}}` + "\n"},
 	},
 	{
@@ -156,7 +156,7 @@ var projects = []project{
 		files: map[string]string{".squawk.toml": "excluded_rules = []\n"},
 	},
 	{
-		name: "syncpack", plugin: "syncpack", want: noReader, met: "one", missed: "two",
+		name: "syncpack", plugin: "syncpack", want: refused, met: "DiffersToLocal", missed: "DiffersToPin",
 		files: map[string]string{".syncpackrc.json": `{"versionGroups":[]}` + "\n"},
 	},
 	{
@@ -168,7 +168,7 @@ var projects = []project{
 		files: map[string]string{".prettierrc": "semi: true\n"},
 	},
 	{
-		name: "stylelint", plugin: "stylelint", want: noReader, met: "one", missed: "two",
+		name: "stylelint", plugin: "stylelint", want: noReader, met: "color-no-hex", missed: "block-no-empty",
 		files: map[string]string{".stylelintrc.json": `{"rules":{}}` + "\n"},
 	},
 	{

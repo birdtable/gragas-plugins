@@ -1,0 +1,19 @@
+{
+  "ok": {
+    "lines": [
+      {
+        "file": "project.json",
+        "line": 5,
+        "end_line": 5,
+        "rule": "supply.install.9",
+        "folders": [],
+        "verdict": "weaker",
+        "ours": "error",
+        "theirs": "isIgnored true",
+        "looser": true
+      }
+    ],
+    "missing": [],
+    "unread": []
+  }
+}

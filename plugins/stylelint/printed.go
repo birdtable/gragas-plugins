@@ -153,10 +153,15 @@ func checking(req wire.PlanRequest, name string) wire.PlanResponse {
 	} else if req.Round != 1 {
 		return none
 	}
-	run := &wire.Run{Program: "stylelint", Level: wire.LevelIsolated, Place: []wire.File{{Path: printedName, Data: wire.Bytes{Data: withoutMark(print.Stdout.Raw())}}}}
-	run.Argv = []string{"--formatter", "json", "--config", "{scratch}/" + printedName, "--output-file", "{scratch}/" + reportName}
+	return checked(printedName, []wire.File{{Path: printedName, Data: wire.Bytes{Data: withoutMark(print.Stdout.Raw())}}}, req.Fixtures)
+}
+
+// checked is the run of the fixtures with a config, placed first where it is not there yet.
+func checked(config string, place []wire.File, fixtures []string) wire.PlanResponse {
+	run := &wire.Run{Program: "stylelint", Level: wire.LevelIsolated, Place: place}
+	run.Argv = []string{"--formatter", "json", "--config", "{scratch}/" + config, "--output-file", "{scratch}/" + reportName}
 	run.Collect = []string{reportName}
-	for _, f := range req.Fixtures {
+	for _, f := range fixtures {
 		run.Argv = append(run.Argv, "{scratch}/"+f)
 	}
 	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}

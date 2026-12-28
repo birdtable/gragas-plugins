@@ -130,6 +130,15 @@ func pathModeIn(root *yaml.Node, modes []string) *yaml.Node {
 // fixtureConfig is the copy of the built file a fixture run is given.
 const fixtureConfig = "golangci.fixture.yml"
 
+// copyName is the name of the nth copy a folder's steps place. A step places a file only where none is, and the steps of
+// a read share one scratch folder, so no two copies of a plan have one name.
+func copyName(folder, n int) string {
+	if folder == 0 && n == 0 {
+		return fixtureConfig
+	}
+	return fmt.Sprintf("golangci.fixture-%d-%d.yml", folder, n)
+}
+
 // indented is a config someone may have written by hand, as indented JSON, which is YAML too: each scalar is decoded,
 // so `True` and a key with no value are written as JSON has them.
 func indented(root *yaml.Node) ([]byte, error) {
@@ -145,7 +154,9 @@ func indented(root *yaml.Node) ([]byte, error) {
 }
 
 // countFromHere gives each run that loads a config whose path mode is one of modes a copy of it with the run's own.
-func countFromHere(steps []wire.Step, g wire.Gathered, modes ...string) error {
+// folder is the steps' place among the plan's folders, over all its rounds.
+func countFromHere(steps []wire.Step, folder int, g wire.Gathered, modes ...string) error {
+	n := 0
 	for _, c := range g.Config {
 		data, ok := configData(g, c)
 		if !ok {
@@ -167,8 +178,10 @@ func countFromHere(steps []wire.Step, g wire.Gathered, modes ...string) error {
 		}
 		for _, s := range steps {
 			if i := slices.Index(s.Run.Argv, "{scratch}/"+c.Path); i >= 0 {
-				s.Run.Argv[i] = "{scratch}/" + fixtureConfig
-				s.Run.Place = append(s.Run.Place, wire.File{Path: fixtureConfig, Data: wire.Bytes{Data: text}})
+				name := copyName(folder, n)
+				n++
+				s.Run.Argv[i] = "{scratch}/" + name
+				s.Run.Place = append(s.Run.Place, wire.File{Path: name, Data: wire.Bytes{Data: text}})
 			}
 		}
 	}
@@ -203,7 +216,7 @@ func (p *plug) planRun(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.Round == 0 {
 		out.Steps = append(out.Steps, wire.Step{Read: &wire.Read{Glob: namedGlob}})
 	}
-	for _, files := range folders[from:to] {
+	for i, files := range folders[from:to] {
 		one := req
 		one.Round, one.Fixtures = 0, files
 		r, err := p.Plugin.Plan(one)
@@ -214,7 +227,7 @@ func (p *plug) planRun(req wire.PlanRequest) (wire.PlanResponse, error) {
 		if len(r.Steps) == 0 {
 			return none, nil
 		}
-		if err := countFromHere(r.Steps, req.Gathered, builtPathMode); err != nil {
+		if err := countFromHere(r.Steps, from+i, req.Gathered, builtPathMode); err != nil {
 			return wire.PlanResponse{}, err
 		}
 		out.Steps = append(out.Steps, r.Steps...)
