@@ -1,4 +1,4 @@
-// Command lychee is the lychee plugin of plugin contract 3, written on the SDK's plugin package: lychee prints no
+// Command lychee is the lychee plugin of plugin contract 4, written on the SDK's plugin package: lychee prints no
 // effective config, so the plugin reads its TOML config itself. Built for wasip1 it is
 // plugins/lychee/<version>/plugin.wasm.
 package main

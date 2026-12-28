@@ -1,0 +1,52 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "compare",
+  "body": {
+    "tool_version": "0.24.2",
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "offline",
+            "target": "source",
+            "trial": false,
+            "rules": [
+              "docs.links.1"
+            ],
+            "severity": "error",
+            "value": false,
+            "options": {
+              "cache": false,
+              "timeout": 20,
+              "exclude_path": [
+                "vendor"
+              ]
+            },
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "built": [
+      {
+        "path": "shared.lychee.toml",
+        "data": {
+          "text": "offline = true\ntimeout = 20\n"
+        }
+      }
+    ],
+    "own": [
+      {
+        "path": "lychee.toml",
+        "data": {
+          "text": "preprocess = { command = \"cat\" }\n"
+        }
+      }
+    ],
+    "results": []
+  }
+}

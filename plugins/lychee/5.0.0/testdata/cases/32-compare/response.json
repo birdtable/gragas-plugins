@@ -1,0 +1,40 @@
+{
+  "ok": {
+    "lines": [
+      {
+        "file": "lychee.toml",
+        "line": 1,
+        "end_line": 1,
+        "rule": "docs.links.1",
+        "folders": [],
+        "verdict": "covered",
+        "ours": false,
+        "theirs": false
+      },
+      {
+        "file": "lychee.toml",
+        "line": 2,
+        "end_line": 2,
+        "rule": "docs.links.1",
+        "folders": [],
+        "verdict": "weaker",
+        "theirs": [
+          "example\\.com"
+        ],
+        "looser": true
+      },
+      {
+        "file": "lychee.toml",
+        "line": 3,
+        "end_line": 3,
+        "rule": "docs.links.1",
+        "folders": [],
+        "verdict": "covered",
+        "ours": 20,
+        "theirs": 20
+      }
+    ],
+    "missing": [],
+    "unread": []
+  }
+}

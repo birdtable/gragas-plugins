@@ -15,6 +15,7 @@ use (
 	./plugins/golangci-lint
 	./plugins/html-validate
 	./plugins/knip
+	./plugins/lychee
 	./plugins/markdownlint-cli2
 	./plugins/squawk
 	./plugins/stylelint

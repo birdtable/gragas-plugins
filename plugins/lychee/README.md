@@ -5,7 +5,7 @@ network** unless a config says `offline = false`: the run adds `--offline`. An o
 the run is planned `isolated` also then.
 
 lychee prints no effective config, so the plugin reads the project's TOML config itself (`lychee.toml`, or a name
-that holds `lychee` and ends in `.toml`), laid over the preset when both are there. It reads keys by an
+that holds `lychee` and ends in `.toml`), laid over the built file when both are there. It reads keys by an
 allowlist: a key is carried in the entry, or is listed in `config.go` with why it cannot weaken the check, or is
 refused, and so is a key the plugin does not know. The refused ones are `preprocess`, `output`, `files_from`,
 `cookie_jar`, `exclude_file`, `archive`, `suggest`, `dump`, `dump_inputs` and `generate`. A config of this tool can run a command (`preprocess`), so the manifest says
@@ -17,7 +17,11 @@ and whose options are the settings that shape the check. A finding is one link t
 cannot compile is refused.
 
 lychee has no inline ignore comment, so the manifest names none: an exception is an `exclude` in the
-config. The preset op writes `shared.lychee.toml`, which `--config {file}` hands the tool.
+config. The plugin builds `shared.lychee.toml`, which `--config {file}` hands the tool.
+
+lychee has one config for a whole run, so the built file holds the entry of the root, or of the first folder where the
+root has none. What another folder asks otherwise, and a rule left out, warned or at report, is named as not done.
+The project's own `lychee.toml` is compared with that entry, key by key.
 
 lychee is one binary, and the manifest has no install command: see "Setting lychee up for gragas" below. lychee also reads
 `.lycheeignore` by itself and checks no link it matches, so one that is not empty is refused: the config is then
