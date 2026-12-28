@@ -261,3 +261,53 @@ func TestCompareTakesTheRootsRulesFromTheFile(t *testing.T) {
 		t.Errorf("lines %+v, missing %+v", out.Lines, out.Missing)
 	}
 }
+
+// TestCompareTheReadersOverrideInputs: what the file says of a rule outside an override is what is compared, with the
+// root's defaultSeverity, and an override's line stands against ours.
+func TestCompareTheReadersOverrideInputs(t *testing.T) {
+	ask := func(text, print string, entry wire.BuildEntry) wire.CompareResponse {
+		out, err := Stylelint{}.Compare(wire.CompareRequest{
+			ToolVersion: "18.2.0",
+			Packages:    []wire.BuildPackage{{Folder: "", Entries: []wire.BuildEntry{entry}}},
+			Own:         []wire.File{{Path: ".stylelintrc.json", Data: wire.Bytes{Data: []byte(text)}}},
+			Results:     []wire.Result{ran(0, print, "", "")},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	hex := preset("color-no-hex", "", "hex")
+	on := `{"rules":{"color-no-hex":[true]}}`
+	over := `"overrides":[{"files":["*.css"],"rules":{"color-no-hex":true}}]`
+	for _, root := range []string{
+		`"extends":[],"rules":{},`,
+		`"extends":"./x.json","rules":{"color-no-hex":null},`,
+		`"extends":["./x.json"],"rules":{"color-no-hex":[true,{"severity":"warning"}]},`,
+	} {
+		out := ask("{"+root+over+"}", on, hex)
+		if slices.ContainsFunc(out.Lines, func(l wire.CompareLine) bool { return l.Verdict == wire.VerdictCovered }) || len(out.Lines)+len(out.Unread)+len(out.Missing) == 0 {
+			t.Errorf("%s: lines %+v, unread %+v", root, out.Lines, out.Unread)
+		}
+	}
+	lines := func(rootLevel, overrideLevel string) []wire.CompareLine {
+		return ask(`{"rules":{"color-no-hex":[true,{"severity":"`+rootLevel+`"}]},"overrides":[{"files":["old/**"],"rules":{"color-no-hex":[true,{"severity":"`+overrideLevel+`"}]}}]}`, on, hex).Lines
+	}
+	for _, c := range []struct{ root, override string }{{"warning", "error"}, {"error", "warning"}} {
+		got := lines(c.root, c.override)
+		if len(got) != 1 || got[0].Verdict != wire.VerdictWeaker || slices.Equal(got[0].Folders, []string{"old"}) != (c.override == "warning") {
+			t.Errorf("root %s, override %s: %+v", c.root, c.override, got)
+		}
+	}
+	out := ask(`{"defaultSeverity":"warning","rules":{"color-no-hex":[true,{"severity":"error"}]},"overrides":[{"files":["old/**"],"rules":{"color-no-hex":true}}]}`,
+		`{"defaultSeverity":"warning","rules":{"color-no-hex":[true,{"severity":"error"}]}}`, hex)
+	if len(out.Lines) != 1 || out.Lines[0].Verdict != wire.VerdictWeaker || !slices.Equal(out.Lines[0].Folders, []string{"old"}) {
+		t.Errorf("defaultSeverity: %+v", out.Lines)
+	}
+	scoped := hex
+	scoped.Files = []string{"**/*.css"}
+	out = ask(`{"rules":{},"overrides":[{"files":["**/*.css"],"rules":{"color-no-hex":true}}]}`, on, scoped)
+	if len(out.Lines) != 0 || len(out.Unread) != 1 {
+		t.Errorf("probe on: lines %+v, unread %+v", out.Lines, out.Unread)
+	}
+}

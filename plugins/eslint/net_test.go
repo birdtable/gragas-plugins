@@ -333,3 +333,38 @@ func TestAWarningWhereOursWarnsIsTheSame(t *testing.T) {
 		t.Errorf("lines %+v, unseen %v", got.Lines, got.Unseen)
 	}
 }
+
+// TestCompareFollowsAClosedListOfKeys: each of these may leave the rule out somewhere no print shows.
+func TestCompareFollowsAClosedListOfKeys(t *testing.T) {
+	const quiet = `import quiet from "quiet-pkg";` + "\n"
+	const js = `import js from "@eslint/js";` + "\n"
+	const on = `rules: { "no-debugger": "error" }`
+	for _, text := range []string{
+		`export default [{ files: ["*.js", "*.ts"], ` + on + ` }];`,
+		`const some = ["**/*.js"]; export default [{ files: some, ` + on + ` }];`,
+		`const files = ["**/*.js"]; export default [{ files, ` + on + ` }];`,
+		`export default [{ files: pick(), ` + on + ` }];`,
+		`const files = ["**/*"], ignores = ["**/*.test.ts"]; export default [{ files, ignores, ` + on + ` }];`,
+		quiet + `export default [{ ` + on + ` }, { files: ["**/*.test.ts"], processor: quiet }];`,
+		`export default [{ files: ["**/*.test.ts"], processor: { postprocess: () => [] } }];`,
+		quiet + `export default [{ __proto__: quiet }];`,
+		quiet + `export default [{ languageOptions: { parser: quiet } }];`,
+		quiet + `function defineConfig(x) { return [...x, quiet]; } export default defineConfig([{ ` + on + ` }]);`,
+		js + quiet + `Object.assign(js.configs.recommended, quiet); export default [js.configs.recommended];`,
+		js + `const r = js.configs.recommended; r.files = ["a/**"]; export default [js.configs.recommended];`,
+		js + `js.configs["recommended"].rules = {}; export default [js.configs.recommended];`,
+	} {
+		if got := netOf(t, text+"\n").Unread; len(got) == 0 {
+			t.Errorf("not said: %s", text)
+		}
+	}
+	for _, text := range []string{
+		`export default [{ name: "mine", files: ["**/*.ts"], languageOptions: { sourceType: "module", parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } }, linterOptions: { reportUnusedDisableDirectives: "error" }, ` + on + ` }];`,
+		js + `export default [js.configs.recommended, { plugins: { js } }];`,
+		`import tseslint from "typescript-eslint";` + "\n" + `export default tseslint.config({ files: ["**/*.ts"], languageOptions: { parser: tseslint.parser } });`,
+	} {
+		if got := netOf(t, text+"\n").Unread; len(got) != 0 {
+			t.Errorf("%s: unread %v", text, got)
+		}
+	}
+}

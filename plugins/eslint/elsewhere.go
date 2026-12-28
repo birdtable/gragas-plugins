@@ -24,13 +24,12 @@ var (
 	// handsOn are the calls that give their arguments back as the config's list.
 	handsOn = map[string]string{"defineConfig": "eslint/config", "globalIgnores": "eslint/config", "tseslint.config": "typescript-eslint"}
 
-	nameAlone  = regexp.MustCompile(`^[A-Za-z_$][\w$]*$`)
-	callOf     = regexp.MustCompile(`^([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s*\(`)
-	exemptSet  = regexp.MustCompile(`^([A-Za-z_$][\w$]*)\s*\.\s*configs\s*\.\s*(?:recommended|all)$`)
-	setChanged = regexp.MustCompile(`\.\s*configs\s*\.\s*(?:recommended|all)\s*[.\[=]`)
-	required1  = regexp.MustCompile(`^require\s*\(\s*["']([^"'\n]+)["']\s*\)$`)
-	keyedBy    = regexp.MustCompile(`^(?:([A-Za-z_$][\w$]*)|"([^"\\\n]*)"|'([^'\\\n]*)')\s*:`)
-	atom       = regexp.MustCompile("^(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|`[^`$\\\\]*`|-?\\d+(?:\\.\\d+)?|true|false|null)$")
+	nameAlone = regexp.MustCompile(`^[A-Za-z_$][\w$]*$`)
+	callOf    = regexp.MustCompile(`^([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s*\(`)
+	exemptSet = regexp.MustCompile(`^([A-Za-z_$][\w$]*)\s*\.\s*configs\s*\.\s*(?:recommended|all)$`)
+	required1 = regexp.MustCompile(`^require\s*\(\s*["']([^"'\n]+)["']\s*\)$`)
+	keyedBy   = regexp.MustCompile(`^(?:([A-Za-z_$][\w$]*)|"([^"\\\n]*)"|'([^'\\\n]*)')\s*:`)
+	atom      = regexp.MustCompile("^(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|`[^`$\\\\]*`|-?\\d+(?:\\.\\d+)?|true|false|null)$")
 )
 
 // outside walks what a config exports and collects what it does not follow.
@@ -39,6 +38,9 @@ type outside struct {
 	from       map[string]string
 	local      map[string]int
 	found      []string
+	// sets counts the sets of @eslint/js taken whole, and plugged is the values of plugins.
+	sets    int
+	plugged string
 }
 
 // notFollowed is each expression of an ESLint config file's list that is not followed whole. Followed are: a list and
@@ -56,12 +58,10 @@ func notFollowed(config []wire.Config) []string {
 		o.names()
 		if root := exportRoot.FindStringIndex(o.code); root != nil {
 			o.element(root[1], o.end(root[1]))
+			o.setsUsedOtherwise()
 			// Only the first export is followed, so any other place that names it may change it.
 			if strings.HasPrefix(o.code[root[0]:], "module") && (len(moduleWord.FindAllString(o.code, -1)) > 1 || len(exportsWord.FindAllString(o.code, -1)) > 1) {
 				o.found = append(o.found, "module.exports, which is named more than once")
-			}
-			if setChanged.MatchString(o.code) {
-				o.found = append(o.found, "a set of @eslint/js that is changed or read in part")
 			}
 		} else {
 			o.found = append(o.found, "what the file exports")
@@ -212,13 +212,14 @@ func (o *outside) element(from, to int) {
 		return
 	}
 	if m := exemptSet.FindStringSubmatch(code); m != nil && o.from[m[1]] == "@eslint/js" {
+		o.sets++
 		return
 	}
 	if m := callOf.FindStringSubmatch(code); m != nil {
 		callee := strings.Join(strings.Fields(m[1]), "")
 		head := word.FindString(callee)
 		open := from + len(m[0]) - 1
-		if _, mine := o.local[head]; !mine && handsOn[callee] != "" && (o.from[head] == handsOn[callee] || o.from[head] == "") && closing(o.code, open) == to-1 {
+		if _, mine := o.local[head]; !mine && !o.declares(head) && handsOn[callee] != "" && (o.from[head] == handsOn[callee] || o.from[head] == "") && closing(o.code, open) == to-1 {
 			// globalIgnores is handed patterns, which ignoredBeside reads.
 			if callee == "globalIgnores" {
 				return
@@ -245,25 +246,74 @@ func (o *outside) element(from, to int) {
 	o.say(from, to)
 }
 
-// member reads one item of an object of the list: rules written out, and extends a list that is followed.
+// member reads one item of an object of the list. The keys followed are a closed list, each with what its value may
+// be; any other key, such as processor, and any other value is named.
 func (o *outside) member(from, to int) {
 	m := keyedBy.FindStringSubmatch(o.text[from:to])
 	if m == nil {
-		// A shorthand of another key sets no rule.
-		if code := o.code[from:to]; !nameAlone.MatchString(code) || code == "rules" || code == "extends" {
+		// A shorthand of a key that takes no rule from a file.
+		if code := o.code[from:to]; code != "name" && code != "plugins" {
 			o.say(from, to)
 		}
 		return
 	}
+	at, end := o.trim(from+len(m[0]), to)
+	followed := at < end
 	switch m[1] + m[2] + m[3] {
-	case "rules":
-		if at, end := o.trim(from+len(m[0]), to); at >= end || o.code[at] != '{' || !o.literal(at, end) {
-			o.say(from, to)
-		}
 	case "extends":
-		o.element(from+len(m[0]), to)
+		o.element(at, end)
+		return
+	case "plugins":
+		o.plugged += o.code[at:end]
+	case "name", "language", "basePath", "ignores", "linterOptions", "settings":
+		followed = followed && o.literal(at, end)
+	case "files":
+		// The probes lie beside the config, so a pattern with no folder says nothing of the folders below.
+		followed = followed && o.literal(at, end) && !slices.ContainsFunc(quotedText.FindAllString(o.text[at:end], -1), func(p string) bool { return !strings.Contains(p, "/") })
+	case "rules":
+		followed = followed && o.code[at] == '{' && o.literal(at, end)
+	case "languageOptions":
+		followed = followed && o.language(at, end)
+	default:
+		followed = false
+	}
+	if !followed {
+		o.say(from, to)
 	}
 }
+
+// language says whether a languageOptions object holds no parser but typescript-eslint's.
+func (o *outside) language(from, to int) bool {
+	items, ok := o.inside(from, to, '{')
+	return ok && !slices.ContainsFunc(items, func(i [2]int) bool {
+		m := keyedBy.FindStringSubmatch(o.text[i[0]:i[1]])
+		if m == nil {
+			return true
+		}
+		at, end := o.trim(i[0]+len(m[0]), i[1])
+		switch m[1] + m[2] + m[3] {
+		case "globals":
+			return false
+		case "ecmaVersion", "sourceType":
+			return !o.literal(at, end)
+		case "parserOptions":
+			return !o.literal(at, end) && !rootedAt.MatchString(o.code[at:end])
+		case "parser":
+			head := word.FindString(o.code[at:end])
+			return !parserOf.MatchString(o.code[at:end]) || o.from[head] != "typescript-eslint"
+		}
+		return true
+	})
+}
+
+var (
+	quotedText = regexp.MustCompile(`"[^"\n]*"|'[^'\n]*'|` + "`[^`\n]*`")
+	parserOf   = regexp.MustCompile(`^[A-Za-z_$][\w$]*\s*\.\s*parser$`)
+	// parserOptions that only say where the tsconfig lies.
+	rootedAt = regexp.MustCompile(`^\{\s*(?:(?:projectService|tsconfigRootDir|project)\s*:\s*(?:true|import\.meta\.dirname|__dirname|["'][^"'\n]*["'])\s*,?\s*)+\}$`)
+	// madeHere is a function or class the file declares.
+	madeHere = regexp.MustCompile(`\b(?:function|class)\b\s*\*?\s*([A-Za-z_$][\w$]*)`)
+)
 
 // literal says whether an expression is written out whole.
 func (o *outside) literal(from, to int) bool {
@@ -341,4 +391,28 @@ func ignoredBeside(config []wire.Config, whole []string) []string {
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
+}
+
+// declares says whether the file makes the name a function or class of its own.
+func (o *outside) declares(name string) bool {
+	return slices.ContainsFunc(madeHere.FindAllStringSubmatch(o.code, -1), func(m []string) bool { return m[1] == name })
+}
+
+// setsUsedOtherwise names @eslint/js where the file uses it beyond taking a set whole or registering it: what else is
+// done with it may change the set.
+func (o *outside) setsUsedOtherwise() {
+	uses, plugged := 0, 0
+	for name, from := range o.from {
+		if from == "@eslint/js" {
+			uses += o.mentions(name) - 1
+			for _, used := range word.FindAllString(o.plugged, -1) {
+				if used == name {
+					plugged++
+				}
+			}
+		}
+	}
+	if uses > o.sets+plugged && len(o.found) == 0 {
+		o.found = append(o.found, "a set of @eslint/js that is changed or used otherwise")
+	}
 }

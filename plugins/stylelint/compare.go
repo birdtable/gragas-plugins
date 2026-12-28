@@ -66,16 +66,42 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 		unread(own.Path, err.Error())
 		return out, nil, nil
 	}
+	// printed is what the print of one probe holds; silent are the rules an override sets where the file itself says
+	// nothing of them and takes from another, so what holds outside the override is not known.
+	var doc printed
+	if run := lastRun(req.Results); run.Stdout != nil {
+		// Entries read the same bytes above.
+		_ = json.Unmarshal(run.Stdout.Raw(), &doc)
+	}
+	silent := map[string]bool{}
 	if isWritten {
 		overrides = written
-		if root != nil {
-			// defaultSeverity is in the file where it is anywhere, since nothing is extended.
-			if got.Entries, err = readEntries(root.Rules, root.Directives, defaultSeverity(req.Results)); err != nil {
-				unread(own.Path, err.Error())
-				return out, nil, nil
-			}
+		stated, err := readEntries(root.Rules, root.Directives, doc.DefaultSeverity)
+		if err != nil {
+			unread(own.Path, err.Error())
+			return out, nil, nil
 		}
-		if got.Entries, err = excepted(got.Entries, written); err != nil {
+		if extends(data.Text()) {
+			for _, o := range written {
+				for rule := range o.Rules {
+					if _, says := root.Rules[rule]; !says {
+						silent[rule] = true
+					}
+				}
+			}
+			says := map[string]bool{}
+			for _, e := range stated {
+				rule, _, _ := strings.Cut(e.Key, ":")
+				says[rule] = true
+			}
+			got.Entries = append(slices.DeleteFunc(got.Entries, func(e wire.Entry) bool {
+				rule, _, _ := strings.Cut(e.Key, ":")
+				return says[rule] || silent[rule]
+			}), stated...)
+		} else {
+			got.Entries = stated
+		}
+		if got.Entries, err = excepted(got.Entries, written, doc.DefaultSeverity); err != nil {
 			unread(own.Path, err.Error())
 			return out, nil, nil
 		}
@@ -99,6 +125,10 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 		for _, ours := range pkg.Entries {
 			asked[ours.Key] = true
 			if ours.Off {
+				continue
+			}
+			if rule, _ := sets(ours.Key); silent[rule] || silent[ours.Key] {
+				notSeen(pkg.Folder + ": only an override sets " + rule + " in this file, and what holds elsewhere is not read")
 				continue
 			}
 			theirs, found := have[ours.Key], have[ours.Key].On
@@ -125,7 +155,7 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 					probe := path.Join(path.Dir(own.Path), probeName)
 					switch {
 					case !stated && !overrideSets(overrides, held) && !goesBeyond(own.Path, data.Text()):
-					case (pkg.Folder == "" || strings.HasPrefix(probe, pkg.Folder+"/")) && inScope(ours.Files, ours.Exempt, probe):
+					case (pkg.Folder == "" || strings.HasPrefix(probe, pkg.Folder+"/")) && inScope(ours.Files, ours.Exempt, probe) && !probeHolds(doc, ours.PresetEntry, held):
 						looser := true
 						for _, rule := range ours.Rules {
 							out.Lines = append(out.Lines, wire.CompareLine{File: own.Path, Rule: rule, Folders: folders, Verdict: wire.VerdictWeaker, Looser: &looser, Ours: shown(ours.Severity, ours.Value, ours.Options)})
@@ -150,24 +180,36 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 			for i, o := range overrides {
 				root := have[held]
 				root.Key = held
-				set, err := excepted([]wire.Entry{root}, everyRead([]layer{o}))
+				set, err := excepted([]wire.Entry{root}, everyRead([]layer{o}), doc.DefaultSeverity)
 				if err != nil {
 					unread(own.Path, err.Error())
 					return out, nil, nil
 				}
 				at := slices.IndexFunc(set, func(e wire.Entry) bool { return e.Key == held })
-				if at < 0 {
+				if at < 0 || !setOtherwise(set[at]) {
 					continue
 				}
-				otherwise, less := setOtherwise(set[at])
-				if !otherwise {
+				// an override that holds ours is no line, whatever the project's root holds
+				x := set[at].Except[0]
+				its := wire.Entry{Key: held, On: *x.On, Severity: x.Severity, Value: x.Value, Options: x.Options}
+				if held != ours.Key {
+					part, properties := within(its, ours.Value)
+					if len(properties) == 0 {
+						part.On = false
+					}
+					its = part
+				}
+				side, known := 0, false
+				if its.On {
+					side, known = stands(ours.PresetEntry, its)
+				}
+				if known && side == 0 {
 					continue
 				}
 				differs = true
-				x := set[at].Except[0]
 				there := line
 				there.Verdict, there.Theirs, there.Folders = wire.VerdictWeaker, shown(x.Severity, x.Value, x.Options), plainly(o.Files, pkg.Folder)
-				if less {
+				if !its.On || side < 0 {
 					looser := true
 					there.Looser = &looser
 				}
@@ -234,19 +276,30 @@ func notRead(e wire.Entry) bool {
 	return slices.ContainsFunc(e.Except, func(x wire.Except) bool { return x.Partial || x.On == nil })
 }
 
-// setOtherwise reports whether some files have the entry off or set otherwise, and whether one has it off or only
-// warning. An except that is not read says neither.
-func setOtherwise(e wire.Entry) (otherwise, less bool) {
-	for _, x := range e.Except {
-		if x.On == nil {
-			continue
-		}
-		off := !*x.On || x.Severity == wire.SeverityWarning && e.Severity != wire.SeverityWarning
-		less = less || off
-		otherwise = otherwise || off || x.Severity != e.Severity ||
-			!bytes.Equal(x.Value, e.Value) || !bytes.Equal(x.Options, e.Options)
+// setOtherwise reports whether some files have the entry off or set otherwise than the rest.
+func setOtherwise(e wire.Entry) bool {
+	return slices.ContainsFunc(e.Except, func(x wire.Except) bool {
+		return x.On != nil && (!*x.On || x.Severity != e.Severity || !bytes.Equal(x.Value, e.Value) || !bytes.Equal(x.Options, e.Options))
+	})
+}
+
+// probeHolds says whether the print of the probe has ours on and no lower than we do.
+func probeHolds(doc printed, ours wire.PresetEntry, held string) bool {
+	entries, err := readEntries(doc.Rules, doc.Directives, doc.DefaultSeverity)
+	at := slices.IndexFunc(entries, func(e wire.Entry) bool { return e.Key == held })
+	if err != nil || at < 0 {
+		return false
 	}
-	return otherwise, less
+	its := entries[at]
+	if held != ours.Key {
+		part, properties := within(its, ours.Value)
+		if len(properties) == 0 {
+			return false
+		}
+		its = part
+	}
+	side, known := stands(ours, its)
+	return its.On && known && side >= 0
 }
 
 // within is the shared rule as far as it speaks of the properties of our part, and those properties: none where the

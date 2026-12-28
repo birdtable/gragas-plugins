@@ -185,16 +185,13 @@ func writtenLayers(name, text string) (root *layer, overrides []layer, without s
 		}
 		overrides = append(overrides, o)
 	}
-	// The print holds what the overrides set for its probe, so what holds in every file is the file's own, unless the
-	// config takes from another, which only the print says.
-	if doc["extends"] == nil {
-		raw, err := json.Marshal(doc)
-		if err != nil || json.Unmarshal(raw, &root) != nil {
-			return nil, nil, "", false
-		}
-		for rule, setting := range root.Rules {
-			root.Rules[rule] = listedSetting(setting)
-		}
+	// The print holds what the overrides set for its probe, so what the file itself says of every file goes before it.
+	raw, err := json.Marshal(doc)
+	if err != nil || json.Unmarshal(raw, &root) != nil {
+		return nil, nil, "", false
+	}
+	for rule, setting := range root.Rules {
+		root.Rules[rule] = listedSetting(setting)
 	}
 	delete(doc, "overrides")
 	rest, err := json.Marshal(doc)
@@ -210,4 +207,10 @@ func listedSetting(setting json.RawMessage) json.RawMessage {
 		return setting
 	}
 	return json.RawMessage("[" + string(setting) + "]")
+}
+
+// extends says whether a JSON or YAML config takes from another.
+func extends(text string) bool {
+	doc, ok := readDoc(text)
+	return ok && doc["extends"] != nil
 }

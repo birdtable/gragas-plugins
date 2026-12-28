@@ -228,7 +228,7 @@ func (Stylelint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) 
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	out.Entries, err = excepted(entries, overrides)
+	out.Entries, err = excepted(entries, overrides, doc.DefaultSeverity)
 	return out, err
 }
 
