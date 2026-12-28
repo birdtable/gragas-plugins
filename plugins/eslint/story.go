@@ -32,16 +32,14 @@ func rootProbes(config []wire.Config) []string {
 
 // withStories puts the entries of storybook's rules from the prints of its own files in place of those of the plain
 // files: of a rule both story prints hold, the weaker. runs are the indexes in have of the prints of storyProbes.
-func (e Eslint) withStories(req wire.EntriesRequest, runs []int, resp wire.EntriesResponse) (wire.EntriesResponse, error) {
+func withStories(prints printsRead, runs []int, resp wire.EntriesResponse) (wire.EntriesResponse, error) {
 	byKey := map[string]wire.Entry{}
 	for n, probe := range storyProbes {
 		at := runs[n]
-		if r := req.Have[at]; r.Exit != nil && *r.Exit == 0 && r.Stdout != nil && strings.TrimSpace(string(r.Stdout.Raw())) == "undefined" {
+		if r := prints.req.Have[at]; r.Exit != nil && *r.Exit == 0 && r.Stdout != nil && strings.TrimSpace(string(r.Stdout.Raw())) == "undefined" {
 			continue
 		}
-		upTo := req
-		upTo.Have = req.Have[:at+1]
-		printed, err := e.printed(upTo)
+		printed, err := prints.at(at)
 		if err != nil {
 			return resp, err
 		}

@@ -2,13 +2,13 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -22,7 +22,7 @@ const (
 // readByTool is what the real tool says of one config: golangci-lint linters --json -c <file>, red on a file
 // it refuses. The file stands in a git repository of its own, as a project does: the built file counts its paths from the
 // repository's root.
-func readByTool(t *testing.T, tool, config string) ([]byte, error) {
+func readByTool(t *testing.T, tool *testkit.Binary, config string) testkit.Result {
 	t.Helper()
 	dir := t.TempDir()
 	file := filepath.Join(dir, ".golangci.yml")
@@ -32,9 +32,7 @@ func readByTool(t *testing.T, tool, config string) ([]byte, error) {
 	if out, err := exec.CommandContext(t.Context(), "git", "init", "-q", dir).CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	cmd := exec.CommandContext(t.Context(), tool, "linters", "--json", "-c", file)
-	cmd.Dir = dir
-	return cmd.CombinedOutput()
+	return tool.Dir(dir).Env("PWD="+dir).Run("linters", "--json", "-c", file)
 }
 
 // TestTheToolReadsEveryRecordedPreset gives the pinned golangci-lint every preset the cases record. Risk: a preset
@@ -42,25 +40,16 @@ func readByTool(t *testing.T, tool, config string) ([]byte, error) {
 // the tool is not there; in CI a missing tool is red. Planted failures: a config naming no real
 // linter, and severity rules with no default severity, are refused.
 func TestTheToolReadsEveryRecordedPreset(t *testing.T) {
-	tool, err := exec.LookPath(realTool)
-	if err != nil {
-		if os.Getenv("CI") == "true" {
-			t.Fatalf("CI has no %s, so no preset was held to the tool: %v", realTool, err)
-		}
-		t.Skipf("did not run: no %s, so no preset was held to the tool", realTool)
+	tool := pinnedTool(t)
+	if r := tool.Run("version"); r.Code != 0 || !strings.HasPrefix(r.Out(), realToolVersion) {
+		t.Fatalf("%s is not the pinned release (exit %d): %s", realTool, r.Code, r.Out())
 	}
-	if tool, err = filepath.Abs(tool); err != nil {
-		t.Fatal(err)
-	}
-	if out, err := exec.CommandContext(t.Context(), tool, "version").CombinedOutput(); err != nil || !strings.HasPrefix(string(out), realToolVersion) {
-		t.Fatalf("%s is not the pinned release (%v): %s", realTool, err, out)
-	}
-	if out, err := readByTool(t, tool, `{"version":"2","linters":{"enable":["nosuchlinter"]}}`); err == nil || !strings.Contains(string(out), "nosuchlinter") {
-		t.Fatalf("the tool does not refuse a linter that does not exist, so it holds nothing (%v): %s", err, out)
+	if r := readByTool(t, tool, `{"version":"2","linters":{"enable":["nosuchlinter"]}}`); r.Code == 0 || !strings.Contains(r.Out(), "nosuchlinter") {
+		t.Fatalf("the tool does not refuse a linter that does not exist, so it holds nothing (exit %d): %s", r.Code, r.Out())
 	}
 	// The fault that got through: severity rules and no default severity.
-	if out, err := readByTool(t, tool, `{"version":"2","linters":{"enable":["gocritic"]},"severity":{"rules":[{"linters":["gocritic"],"severity":"warning"}]}}`); err == nil || !strings.Contains(string(out), "no default severity defined") {
-		t.Fatalf("the tool does not refuse severity rules with no default severity (%v): %s", err, out)
+	if r := readByTool(t, tool, `{"version":"2","linters":{"enable":["gocritic"]},"severity":{"rules":[{"linters":["gocritic"],"severity":"warning"}]}}`); r.Code == 0 || !strings.Contains(r.Out(), "no default severity defined") {
+		t.Fatalf("the tool does not refuse severity rules with no default severity (exit %d): %s", r.Code, r.Out())
 	}
 	answers, err := filepath.Glob(filepath.Join(bundle, "testdata", "cases", "*-build", "response.json"))
 	if err != nil {
@@ -86,8 +75,8 @@ func TestTheToolReadsEveryRecordedPreset(t *testing.T) {
 		}
 		for _, f := range resp.Ok.Files {
 			held++
-			if out, err := readByTool(t, tool, f.Text); err != nil {
-				t.Errorf("%s: the tool refuses the preset: %v\n%s", answer, err, out)
+			if r := readByTool(t, tool, f.Text); r.Code != 0 {
+				t.Errorf("%s: the tool refuses the preset, exit %d:\n%s", answer, r.Code, r.Out())
 			}
 		}
 	}
@@ -183,8 +172,9 @@ func TestAMergeKeyLeavesGovetOn(t *testing.T) {
 	}
 }
 
-// pinnedTool is the real tool's path: a test that needs it fails in CI without it.
-func pinnedTool(t *testing.T) string {
+// pinnedTool is the real tool, run in the environment the test has: a test that needs it fails in CI without it. Dir
+// sets no PWD, so a run in a folder gives it.
+func pinnedTool(t *testing.T) *testkit.Binary {
 	t.Helper()
 	tool, err := exec.LookPath(realTool)
 	if err != nil {
@@ -196,11 +186,11 @@ func pinnedTool(t *testing.T) string {
 	if tool, err = filepath.Abs(tool); err != nil {
 		t.Fatal(err)
 	}
-	return tool
+	return testkit.Program(tool).Env(os.Environ()...)
 }
 
 // lint runs tool on one Go file with config laid at the name given, with a cache of its own.
-func lint(t *testing.T, tool, laid, config, source string) (string, int) {
+func lint(t *testing.T, tool *testkit.Binary, laid, config, source string) (string, int) {
 	t.Helper()
 	dir := t.TempDir()
 	for file, data := range map[string]string{laid: config, "go.mod": "module example.test/p\n\ngo 1.22\n", "a.go": source} {
@@ -212,21 +202,20 @@ func lint(t *testing.T, tool, laid, config, source string) (string, int) {
 }
 
 // runIn is golangci-lint run in dir, which holds the module and the config at the name given.
-func runIn(t *testing.T, tool, dir, laid string) (string, int) {
+func runIn(t *testing.T, tool *testkit.Binary, dir, laid string) (string, int) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), tool, "run", "-c", laid, "--show-stats=false")
-	cmd.Dir = dir
-	cmd.Env = []string{"GOLANGCI_LINT_CACHE=" + t.TempDir(), "GOWORK=off"}
-	// The tool and go get the variables they need by name, and no more of the environment.
+	env := []string{"GOLANGCI_LINT_CACHE=" + t.TempDir(), "GOWORK=off"}
+	// The tool and go get the variables they need by name. Beside these, go-testkit's clean environment lets through
+	// the Go runtime's own knobs (GODEBUG, GORACE, GOTRACEBACK, GOCOVERDIR), what Windows needs to start a process
+	// and testkit's own variables, and no more.
 	for _, name := range []string{"PATH", "HOME", "GOROOT", "GOCACHE", "GOPATH", "SystemRoot", "TEMP", "LocalAppData"} {
 		if v, ok := os.LookupEnv(name); ok {
-			cmd.Env = append(cmd.Env, name+"="+v)
+			env = append(env, name+"="+v)
 		}
 	}
-	out, err := cmd.CombinedOutput()
-	var exit *exec.ExitError
-	if err != nil && !errors.As(err, &exit) {
-		t.Fatal(err)
+	r := testkit.Program(tool.Path()).Dir(dir).Env(env...).Run("run", "-c", laid, "--show-stats=false")
+	if r.Code < 0 {
+		t.Fatal(r.Stderr)
 	}
-	return string(out), cmd.ProcessState.ExitCode()
+	return r.Out(), r.Code
 }

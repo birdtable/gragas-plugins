@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -60,7 +61,7 @@ func (s settings) severity(code string) wire.Severity {
 // allowed reads a config's keys against the allowlist: what the entries carry, or why the config is refused.
 func allowed(root map[string]json.RawMessage) (settings, string) {
 	s := settings{raised: map[string]bool{}}
-	for _, key := range sortedKeys(root) {
+	for _, key := range slices.Sorted(maps.Keys(root)) {
 		raw := root[key]
 		switch {
 		case key == "strict":
@@ -123,7 +124,7 @@ func (s *settings) versionGroups(raw json.RawMessage) string {
 	list, why := groups("versionGroups", raw)
 	for i, g := range list {
 		at := fmt.Sprintf("versionGroups[%d].", i)
-		for _, key := range sortedKeys(g) {
+		for _, key := range slices.Sorted(maps.Keys(g)) {
 			v := strings.TrimSpace(string(g[key]))
 			switch {
 			case key == "dependencies" || key == "label":
@@ -144,7 +145,7 @@ func (s *settings) versionGroups(raw json.RawMessage) string {
 				if json.Unmarshal(g[key], &codes) != nil {
 					return "has a " + at + key + " that is not a mapping of codes to severities"
 				}
-				for _, code := range sortedKeys(codes) {
+				for _, code := range slices.Sorted(maps.Keys(codes)) {
 					// error is carried in the entry; fix is syncpack's own for a code it can repair; warn is lower.
 					switch {
 					// The entry ranks the code for the whole run, so a suspect is raised only by a group that claims every
@@ -174,7 +175,7 @@ func semverGroups(raw json.RawMessage) string {
 	list, why := groups("semverGroups", raw)
 	for i, g := range list {
 		at := fmt.Sprintf("semverGroups[%d].", i)
-		for _, key := range sortedKeys(g) {
+		for _, key := range slices.Sorted(maps.Keys(g)) {
 			v := strings.TrimSpace(string(g[key]))
 			switch {
 			case slices.Contains(selectors, key) || key == "range":
@@ -187,13 +188,4 @@ func semverGroups(raw json.RawMessage) string {
 		}
 	}
 	return why
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	return keys
 }

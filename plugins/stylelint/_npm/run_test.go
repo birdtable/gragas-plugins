@@ -63,7 +63,7 @@ func TestAFindingsRunOfTheBuiltFile(t *testing.T) {
 			Files: append([]string{}, files...), Exempt: []string{}}
 	}
 	var request struct{ Body wire.BuildRequest }
-	read(t, filepath.Join("..", "4.0.0", "testdata", "cases", "31-build", "request.json"), &request)
+	read(t, filepath.Join("..", "4.0.1", "testdata", "cases", "31-build", "request.json"), &request)
 	request.Body.Packages = []wire.BuildPackage{{Tags: []string{}, Entries: []wire.BuildEntry{entry("color-no-hex", "r.1"), entry("length-zero-no-unit", "r.2", "theme/**")}}}
 	var built wire.BuildResponse
 	call("build", request.Body, &built)

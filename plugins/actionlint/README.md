@@ -15,8 +15,10 @@ message of any kind, so each one is a finding against every rule that an entry h
 one that matches any name, such as `*`, would silence `runner-label`, so it is not written and is a finding against
 that kind's rules.
 
-A `.github/actionlint.yaml` or `.github/actionlint.yml` is a second config, which actionlint takes by itself. gragas
-does not compare a project's own file below `.github/`. Its lines belong in `project.yml`.
+A `.github/actionlint.yaml` or `.github/actionlint.yml` is a second config, which actionlint takes by itself when it
+runs without `-config-file`, the first of the two that exists. `gragas check` reports each of them the project keeps,
+whatever it sets, and `compare` is not given it: move its lines to `project.yml` and delete it. This needs gragas 0.8.1
+or later.
 
 actionlint's config turns no kind off and sets no severity: a build asked for either says it is not done.
 

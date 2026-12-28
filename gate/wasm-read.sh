@@ -7,13 +7,7 @@
 # file that is not there, the member is red, never skipped. Run from the root of the tree to read.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
-if [ "$#" -gt 0 ]; then
-  hatch="$*"
-else
-  pin="$(cd "$here/.." && sh gate/read-pins.sh HATCH_PIN)"
-  gopin="$(cd "$here/.." && sh gate/read-pins.sh GOTOOLCHAIN)"
-  hatch="env GOTOOLCHAIN=$gopin GOFLAGS=-mod=mod GOWORK=off GOPRIVATE=github.com/birdtable go run github.com/birdtable/hatch/cmd/hatch@$pin"
-fi
+[ "$#" -gt 0 ] || set -- sh "$here/hatch.sh"
 case "${GRAGAS_NAMES_FILE:-}" in
   /*) ;;
   *) echo "wasm-read: GRAGAS_NAMES_FILE is unset or not an absolute path, so the names read cannot run: this member is red without it, never skipped" >&2; exit 1 ;;
@@ -83,6 +77,6 @@ done < "$tmp/list"
 tgit commit -q -m "every tracked plugin.wasm"
 GOMODCACHE="$(go env GOMODCACHE)" GOCACHE="$(go env GOCACHE)"
 export GOMODCACHE GOCACHE
-# No size cap on the secrets step: hatch's default, 10 MB, leaves a larger plugin.wasm unread by it and stays green.
+# No size cap on the secrets step: hatch's default, 10 MB, leaves a larger plugin.wasm unread by it and is red.
 echo "wasm-read: reading $n tracked plugin.wasm"
-( cd "$r" && env -u HATCH_HOOK_REFS HOME="$tmp" XDG_CONFIG_HOME="$tmp" $hatch leak --names-list-env GRAGAS_NAMES_FILE --max-target-megabytes 0 )
+( cd "$r" && env -u HATCH_HOOK_REFS HOME="$tmp" XDG_CONFIG_HOME="$tmp" "$@" leak --names-list-env GRAGAS_NAMES_FILE --max-target-megabytes 0 )

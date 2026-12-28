@@ -15,16 +15,7 @@ import (
 // built file's paths are counted from the folder the tool starts in, so what was left out below the root is reported.
 // Planted failure: the same file with wd as its path mode reports it.
 func TestThePathsHoldFromAModuleBelowTheRoot(t *testing.T) {
-	tool, err := exec.LookPath(realTool)
-	if err != nil {
-		if os.Getenv("CI") == "true" {
-			t.Fatalf("CI has no %s, so no built file was run: %v", realTool, err)
-		}
-		t.Skipf("did not run: no %s, so no built file was run", realTool)
-	}
-	if tool, err = filepath.Abs(tool); err != nil {
-		t.Fatal(err)
-	}
+	tool := pinnedTool(t)
 	p, err := newPlugin(adapter)
 	if err != nil {
 		t.Fatal(err)
@@ -72,12 +63,9 @@ func TestThePathsHoldFromAModuleBelowTheRoot(t *testing.T) {
 	const at = ".gragas/presets/golangci-lint/.golangci.yml"
 	lint := func(folder string) string {
 		t.Helper()
-		cmd := exec.CommandContext(t.Context(), tool, "run", "--allow-parallel-runners", "-c", filepath.Join(root, at), "./...")
-		cmd.Dir = filepath.Join(root, folder)
-		cmd.Env = append(os.Environ(), "GOWORK=off", "GOLANGCI_LINT_CACHE="+t.TempDir())
 		// Exit 1 is the tool's answer for a finding; what it says is what is held to.
-		out, _ := cmd.CombinedOutput()
-		return string(out)
+		return tool.Dir(filepath.Join(root, folder)).Env("GOWORK=off", "GOLANGCI_LINT_CACHE="+t.TempDir()).
+			Run("run", "--allow-parallel-runners", "-c", filepath.Join(root, at), "./...").Out()
 	}
 
 	// A run's folder is no repository: the built file cannot count from one, and a fixture run's copy can.

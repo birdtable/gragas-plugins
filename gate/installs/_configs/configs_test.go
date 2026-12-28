@@ -59,6 +59,8 @@ type project struct {
 	files  map[string]string
 	// met is a key the config meets and missed one it does not.
 	met, missed string
+	// after are files the project adds once its release is pinned.
+	after map[string]string
 }
 
 func golangci(name, file, text string, want outcome) project {
@@ -120,7 +122,7 @@ var projects = []project{
 		files: map[string]string{"cspell.json": `{"version":"0.2","language":"en"}` + "\n"},
 	},
 	{
-		name: "html-validate", plugin: "html-validate", want: noReader, met: "one", missed: "two",
+		name: "html-validate", plugin: "html-validate", want: noReader, met: "no-inline-style", missed: "void-style",
 		files: map[string]string{".htmlvalidate.json": `{"rules":{}}` + "\n"},
 	},
 	{
@@ -236,6 +238,117 @@ func TestCheckWithAnOrdinaryConfig(t *testing.T) {
 	slices.Sort(waiting)
 	waiting = slices.Compact(waiting)
 	t.Logf("not moved yet (plugin contract 3, not checked): %d: %s", len(waiting), strings.Join(waiting, " "))
+}
+
+// ownConfigs are projects that keep a config the tool takes by itself. Each file of named is a finding, whatever it
+// sets, and no file of quiet is one: the tool does not read it.
+var ownConfigs = []struct {
+	name, plugin string
+	met, missed  string
+	files        map[string]string
+	named, quiet []string
+}{
+	{
+		name: "zizmor, a must rule off below .github", plugin: "zizmor", met: "template-injection", missed: "artipacked",
+		files: map[string]string{".github/zizmor.yml": "rules:\n  template-injection:\n    disable: true\n"},
+		named: []string{".github/zizmor.yml"},
+	},
+	{
+		name: "zizmor, nothing of the rulebook's below .github", plugin: "zizmor", met: "template-injection", missed: "artipacked",
+		files: map[string]string{".github/zizmor.yaml": "rules: {}\n"},
+		named: []string{".github/zizmor.yaml"},
+	},
+	{
+		name: "zizmor, two below .github", plugin: "zizmor", met: "template-injection", missed: "artipacked",
+		files: map[string]string{
+			".github/zizmor.yml":  "rules:\n  template-injection:\n    disable: true\n",
+			".github/zizmor.yaml": "rules: {}\n",
+		},
+		named: []string{".github/zizmor.yml", ".github/zizmor.yaml"},
+	},
+	{
+		name: "zizmor, one below .github and one at the root", plugin: "zizmor", met: "template-injection", missed: "artipacked",
+		files: map[string]string{".github/zizmor.yml": "rules: {}\n", "zizmor.yml": "rules: {}\n"},
+		named: []string{".github/zizmor.yml", "zizmor.yml"},
+	},
+	{
+		name: "actionlint, a must rule off below .github", plugin: "actionlint", met: "syntax-check", missed: "expression",
+		files: map[string]string{".github/actionlint.yaml": "paths:\n  \"**/*.yml\":\n    ignore: [\".+\"]\n"},
+		named: []string{".github/actionlint.yaml"},
+	},
+	{
+		name: "actionlint, nothing of the rulebook's below .github", plugin: "actionlint", met: "syntax-check", missed: "expression",
+		files: map[string]string{".github/actionlint.yml": "self-hosted-runner:\n  labels: []\n"},
+		named: []string{".github/actionlint.yml"},
+	},
+	{
+		name: "actionlint, two below .github", plugin: "actionlint", met: "syntax-check", missed: "expression",
+		files: map[string]string{
+			".github/actionlint.yaml": "paths:\n  \"**/*.yml\":\n    ignore: [\".+\"]\n",
+			".github/actionlint.yml":  "self-hosted-runner:\n  labels: []\n",
+		},
+		named: []string{".github/actionlint.yaml", ".github/actionlint.yml"},
+	},
+	{
+		name: "actionlint, a root file it does not read", plugin: "actionlint", met: "syntax-check", missed: "expression",
+		files: map[string]string{".github/actionlint.yaml": "{}\n", "actionlint.yaml": "{}\n"},
+		named: []string{".github/actionlint.yaml"},
+		quiet: []string{"actionlint.yaml"},
+	},
+}
+
+// TestCheckReportsAConfigTheToolTakesByItself. Risk: a config below .github/ that switches a must rule off while check
+// is green.
+func TestCheckReportsAConfigTheToolTakesByItself(t *testing.T) {
+	onHostedRunner(t)
+	for _, c := range ownConfigs {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			p := project{name: c.name, plugin: c.plugin, want: notReady, met: c.met, missed: c.missed, after: c.files}
+			out := check(t, p, bundle(t, c.plugin))
+			fix := "move its lines to .gragas/presets/" + out.tool + "/project.yml and delete it"
+			for _, file := range c.named {
+				if !reported(out.findings, fix, file) {
+					t.Errorf("no finding for %s\n%s", file, out.text)
+				}
+			}
+			for _, file := range c.quiet {
+				if reported(out.findings, fix, file) {
+					t.Errorf("a finding for %s, which %s does not read\n%s", file, out.tool, out.text)
+				}
+			}
+		})
+	}
+}
+
+// reported says whether a finding with this fix names file itself, not one that only ends in its name.
+func reported(findings []string, fix, file string) bool {
+	named := regexp.MustCompile(`(^|[^/.\w-])` + regexp.QuoteMeta(file) + `($|[^\w])`)
+	return slices.ContainsFunc(findings, func(f string) bool { return strings.Contains(f, fix) && named.MatchString(f) })
+}
+
+// TestAFindingNamesItsFileAlone. Risk: a case that passes on another file's finding, or a quiet file that no finding
+// could turn red.
+func TestAFindingNamesItsFileAlone(t *testing.T) {
+	t.Parallel()
+	const fix = "delete it"
+	below := []string{`{"msg":"x takes .github/x.yml when it runs","fix":"delete it"}`}
+	root := []string{`{"msg":"x takes x.yml when it runs","fix":"delete it"}`}
+	for _, c := range []struct {
+		findings []string
+		file     string
+		want     bool
+	}{
+		{below, ".github/x.yml", true},
+		{below, "x.yml", false},
+		{root, "x.yml", true},
+		{root, ".github/x.yml", false},
+		{[]string{`{"msg":"x takes x.yml when it runs","fix":"keep it"}`}, "x.yml", false},
+	} {
+		if got := reported(c.findings, fix, c.file); got != c.want {
+			t.Errorf("reported(%q, %q) is %v, want %v", c.findings, c.file, got, c.want)
+		}
+	}
 }
 
 // moved says whether the plugin's bundle is on contract 4, the one the pinned gragas speaks. A bundle on 3 is not
@@ -451,6 +564,14 @@ func check(t *testing.T, p project, bundleDir string) result {
 		}
 		env = append(env, "GRAGAS_BASE_REF=base", "COLUMNS=10000")
 		pinRelease(t, dir, env, bin, made, p, tool, manifest)
+		if len(p.after) > 0 {
+			for name, text := range p.after {
+				write(t, filepath.Join(dir, filepath.FromSlash(name)), text)
+			}
+			run(t, dir, env, "git", "add", "-A")
+			run(t, dir, env, "git", "commit", "--quiet", "-m", "the project's own config")
+			run(t, dir, env, "git", "branch", "--force", "base")
+		}
 	} else {
 		// The project pins the book in its folder book, and gragas takes a
 		// plugin there alone: the project reads the plugins that folder holds.
