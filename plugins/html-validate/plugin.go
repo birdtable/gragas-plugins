@@ -14,7 +14,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// HTMLValidate provides plan, entries, findings and preset. It has no rank: a rule's options name no scale.
+// HTMLValidate provides plan, entries, findings and build. It has no rank: a rule's options name no scale.
 type HTMLValidate struct{ plugin.Unsupported }
 
 // configNames are the files of a project root html-validate reads a config from and this plugin takes. A flat config
@@ -22,9 +22,10 @@ type HTMLValidate struct{ plugin.Unsupported }
 var configNames = []string{".htmlvalidate.json", ".htmlvalidate.js", ".htmlvalidate.mjs", ".htmlvalidate.cjs"}
 
 const (
-	probeName  = "gragas-probe.html"
-	rootName   = "gragas-htmlvalidate.json"
-	presetName = ".htmlvalidate.mjs"
+	probeName = "gragas-probe.html"
+	rootName  = "gragas-htmlvalidate.json"
+	// builtName is the file build writes for a package.
+	builtName = ".htmlvalidate.mjs"
 )
 
 // rootConfig is the config every run names: it takes of, the project's own config or the recommended preset, and says
@@ -44,6 +45,15 @@ var beyond = regexp.MustCompile(`(?:\bfrom|\bimport|\brequire)\s*\(?\s*["']((?:\
 // configPath is the path of the one config of the request, "" where it has none. A package.json beside it is placed
 // for Node's reading of the config's module type and is no config of html-validate's.
 func configPath(config []wire.Config) (string, error) {
+	return configAt(config, func(p string) bool { return slices.Contains(configNames, p) })
+}
+
+// builtOrRoot takes a config of the project root, and the file build writes at any depth: the built files are read
+// back each at its package's path.
+func builtOrRoot(p string) bool { return slices.Contains(configNames, p) || path.Base(p) == builtName }
+
+// configAt is configPath with the paths that are taken as a config.
+func configAt(config []wire.Config, takes func(string) bool) (string, error) {
 	if err := plugin.RefuseUnsafePaths(config); err != nil {
 		return "", err
 	}
@@ -53,7 +63,7 @@ func configPath(config []wire.Config) (string, error) {
 		switch {
 		case c.Path == "package.json":
 			continue
-		case !slices.Contains(configNames, c.Path):
+		case !takes(c.Path):
 			return "", plugin.Refusedf(at, "this plugin does not read %s as html-validate's config", c.Path)
 		case name != "":
 			return "", plugin.Refusedf(at, "this plugin reads one config, and %s is a second", c.Path)
@@ -66,6 +76,32 @@ func configPath(config []wire.Config) (string, error) {
 		name = c.Path
 	}
 	return name, nil
+}
+
+// ownData is where the config name stands in the request, and its text.
+func ownData(config []wire.Config, name string) (string, string) {
+	i := slices.IndexFunc(config, func(c wire.Config) bool { return c.Path == name })
+	if i < 0 {
+		return "/config", ""
+	}
+	return fmt.Sprintf("/config/%d/data", i), config[i].Data.Text()
+}
+
+// namesBuilt reports whether a project's config extends a built file: of JSON by a text under `extends`, of JavaScript
+// by the folder anywhere in it, since the code is not run.
+func namesBuilt(config []wire.Config, name string) bool {
+	if name == "" {
+		return false
+	}
+	_, text := ownData(config, name)
+	if path.Ext(name) != ".json" {
+		return strings.Contains(text, presetsDir+"/")
+	}
+	var doc struct {
+		Extends []string `json:"extends"`
+	}
+	return json.Unmarshal([]byte(text), &doc) == nil &&
+		slices.ContainsFunc(doc.Extends, func(one string) bool { return strings.Contains(one, presetsDir+"/") })
 }
 
 func source(target wire.Target) error {
@@ -109,7 +145,18 @@ func (HTMLValidate) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	printing := &wire.Run{Program: "html-validate", Level: wire.LevelIsolated, Place: append(slices.Clone(place), wire.File{Path: probeName, Data: wire.Bytes{Data: []byte{}}})}
 	printing.Argv = []string{"--config", "{scratch}/" + rootName, "--print-config", "{scratch}/" + probeName}
 	if req.For == wire.ForConfig {
-		return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: printing}}}, nil
+		steps := []wire.Step{{Run: printing}}
+		// The print resolves extends, so a config that names the built file needs it beside it: gragas places what a
+		// read step found.
+		if namesBuilt(req.Config, name) {
+			steps = append([]wire.Step{{Read: &wire.Read{Glob: builtPath}}}, steps...)
+		}
+		return wire.PlanResponse{Final: true, Steps: steps}, nil
+	}
+	if namesBuilt(req.Config, name) {
+		at, _ := ownData(req.Config, name)
+		return wire.PlanResponse{}, plugin.Refusedf(at, "%s extends a file under %s/, and a findings run is given the config and its fixtures alone, "+
+			"so those rules are not there: check the project with html-validate itself", name, presetsDir)
 	}
 	if len(req.Fixtures) == 0 {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs an HTML file to check")
@@ -162,7 +209,7 @@ func (HTMLValidate) Entries(req wire.EntriesRequest) (wire.EntriesResponse, erro
 	if err := source(req.Target); err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	if _, err := configPath(req.Config); err != nil {
+	if _, err := configAt(req.Config, builtOrRoot); err != nil {
 		return wire.EntriesResponse{}, err
 	}
 	printed, err := printedConfig(req.Have, req.Scratch)
@@ -295,65 +342,6 @@ func (HTMLValidate) Findings(req wire.FindingsRequest) (wire.FindingsResponse, e
 		return notRun(shown.why), nil
 	}
 	return wire.FindingsResponse{Ran: true, Findings: sorted(append(out, shown.comments...))}, nil
-}
-
-// Preset writes .htmlvalidate.mjs: a rule off is "off", and a rule on is its severity, with its options where the
-// entry has them. html-validate's rules take no value beside them.
-func (HTMLValidate) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
-	if strings.ContainsAny(req.Mark, "\r\n\u2028\u2029") {
-		return wire.PresetResponse{}, plugin.Refusedf("/body/mark", "the mark is one line")
-	}
-	rules := map[string]any{}
-	for i, e := range req.Entries {
-		at := fmt.Sprintf("/entries/%d", i)
-		if err := source(e.Target); err != nil {
-			return wire.PresetResponse{}, err
-		}
-		if _, twice := rules[e.Key]; twice {
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "the rule %q is set twice", e.Key)
-		}
-		if e.Off {
-			rules[e.Key] = "off"
-			continue
-		}
-		if len(e.Value) > 0 {
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/value", "html-validate's rules take options and no value, and %s has one", e.Key)
-		}
-		severity := "error"
-		switch e.Severity {
-		case "", wire.SeverityError:
-		case wire.SeverityWarning:
-			severity = "warn"
-		default:
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/severity", "html-validate has no severity %q", e.Severity)
-		}
-		if err := ownOptions(e, at); err != nil {
-			return wire.PresetResponse{}, err
-		}
-		options := e.Options
-		var given any
-		if json.Unmarshal(options, &given) == nil && hasProto(given) {
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/options", noProto)
-		}
-		if len(options) == 0 {
-			rules[e.Key] = severity
-		} else {
-			rules[e.Key] = []any{severity, options}
-		}
-	}
-	// root stops html-validate taking a config from a folder above the project's.
-	body, err := json.MarshalIndent(map[string]any{"root": true, "rules": rules}, "", "  ")
-	if err != nil {
-		return wire.PresetResponse{}, plugin.Refusedf("/entries", "an entry's options are no JSON: %v", err)
-	}
-	if err := refuseProto(body); err != nil {
-		return wire.PresetResponse{}, err
-	}
-	head := ""
-	if req.Mark != "" {
-		head = "// " + req.Mark + "\n"
-	}
-	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: head + "export default " + string(body) + ";\n"}}}, nil
 }
 
 const noProto = "no key may be __proto__: the written JavaScript would read it as the object's prototype"
