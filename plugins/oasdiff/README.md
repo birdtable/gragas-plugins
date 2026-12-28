@@ -28,7 +28,13 @@ and variables that serve `--open`, which a run never passes.
 
 The plugin knows the rules of 1.45.0 and does not ask the binary.
 
-The preset writes the severity levels file, and gives `none` to every error and warning rule that nothing binds, so no
-other rule runs. It holds no mark, because oasdiff reads no comment in it.
+The plugin builds one severity levels file from the entries of every folder, and gives `none` to every error and
+warning rule that nothing asks for, so no other rule runs. It holds no mark, because oasdiff reads no comment in it. A
+rule is on in every folder or in none: what a folder asks otherwise is named as not done. A trial rule, and a rule
+whose every asking is given a warning, is written as a warning. What is at report, or waits for a person, is written to
+`shown.json`.
+
+`gragas explain` and `gragas check` compare each line of a project's own `oasdiff-severity-levels.txt` with the rule
+book, and name an oasdiff config that sets anything as not read.
 
 `testdata/record.json` plans the recordings of oasdiff 1.45.0, which the record job writes on a hosted runner.

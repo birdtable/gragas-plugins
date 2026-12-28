@@ -1,0 +1,30 @@
+{
+  "contract": 4,
+  "needs": ["off-entries"],
+  "kind": "tool",
+  "name": "oasdiff",
+  "version": "5.0.0",
+  "tool": "oasdiff",
+  "tool_versions": ">=1.45.0 <1.45.1",
+  "targets": ["api-spec"],
+  "provides": ["plan", "entries", "findings", "build", "compare"],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": false,
+  "code_configs": [],
+  "wiring": {"install": ["go", "install", "github.com/oasdiff/oasdiff@v1.45.0"]},
+  "programs": [
+    {
+      "id": "oasdiff",
+      "versions": ">=1.45.0 <1.45.1",
+      "version_argv": ["--version"],
+      "path": ".tools/bin/oasdiff"
+    }
+  ],
+  "build": {"names": ["oasdiff-severity-levels.txt", "shown.json"], "inputs": [], "mark": false},
+  "config": {"files": ["oasdiff-severity-levels.txt", ".oasdiff.yaml", ".oasdiff.yml", ".oasdiff.json", "oasdiff.yaml", "oasdiff.yml", "oasdiff.json"]},
+  "place": ["oasdiff-severity-levels.txt"],
+  "setting": {"file": "oasdiff-severity-levels.txt", "argv": ["--severity-levels", "{file}"]},
+  "wasm": "sha256:a84112cecf164516aa94f7a20beede826ebb0a4bdea8f1bb9ba6da5fabf591e7"
+}

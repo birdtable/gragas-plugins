@@ -1,0 +1,55 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "compare",
+  "body": {
+    "tool_version": "1.45.0",
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "response-optional-property-removed",
+            "target": "api-spec",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "r"
+            ],
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "response-success-status-removed",
+            "target": "api-spec",
+            "severity": "warning",
+            "trial": false,
+            "rules": [
+              "r"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "built": [
+      {
+        "path": "oasdiff-severity-levels.txt",
+        "data": {
+          "text": "endpoint-added err\n"
+        }
+      }
+    ],
+    "own": [
+      {
+        "path": ".oasdiff.yaml",
+        "data": {
+          "text": "err-ignore: ignore.txt\n"
+        }
+      }
+    ],
+    "results": []
+  }
+}

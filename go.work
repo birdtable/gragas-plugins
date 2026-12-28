@@ -17,6 +17,7 @@ use (
 	./plugins/knip
 	./plugins/lychee
 	./plugins/markdownlint-cli2
+	./plugins/oasdiff
 	./plugins/squawk
 	./plugins/stylelint
 	./plugins/syncpack
