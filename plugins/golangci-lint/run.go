@@ -73,9 +73,13 @@ func foldersOf(files []string) [][]string {
 // isGoMod is whether the file is a module's go.mod, which a linter reads where the tool lints the folder.
 func isGoMod(f string) bool { return path.Base(f) == "go.mod" }
 
-// loneGoMod is whether a go.mod at the root is named with no .go file, which leaves nothing to lint.
+// loneGoMod is whether a go.mod at the root is named with no .go file of its module, which leaves nothing to lint. A
+// file below another named go.mod is that module's.
 func loneGoMod(files []string) bool {
-	return slices.Contains(files, rootMod) && !slices.ContainsFunc(files, func(f string) bool { return !isGoMod(f) })
+	ofAnother := func(f string) bool {
+		return slices.ContainsFunc(files, func(m string) bool { return m != rootMod && isGoMod(m) && strings.HasPrefix(f, path.Dir(m)+"/") })
+	}
+	return slices.Contains(files, rootMod) && !slices.ContainsFunc(files, func(f string) bool { return !isGoMod(f) && !ofAnother(f) })
 }
 
 // notGo is the first of the files that is neither a .go file nor a go.mod, or "".

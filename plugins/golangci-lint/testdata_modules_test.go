@@ -58,6 +58,18 @@ func TestAnotherModuleIsLintedAsBefore(t *testing.T) {
 	}
 }
 
+// A .go file of another module is none of the root's, so the root go.mod beside it alone is named with nothing that
+// reads it.
+func TestAnotherModulesFileDoesNotReadTheRootGoMod(t *testing.T) {
+	files := []string{"go.mod", "libs/x/go.mod", "libs/x/x.go"}
+	if got := namedArgs(t, files); len(got) != 0 {
+		t.Fatal(got)
+	}
+	if r := findingsOf(t, files); r.Ran || !strings.HasPrefix(r.Why, "go.mod: ") {
+		t.Fatalf("%+v", r)
+	}
+}
+
 // With every named file left out there is no run, and never a clean answer: an empty list of files would lint the whole
 // project.
 func TestEveryFileLeftOutDidNotRun(t *testing.T) {

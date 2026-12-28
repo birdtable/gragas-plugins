@@ -6,11 +6,11 @@ Since 7.0.4. It is the only version the folder holds.
 
 **Changed**
 
-- The files of a module under a folder named `testdata` are left out of a run over named files, where its `go.mod` is
-  named: they are no longer "did not run". With every named file left out, the run still is. Any other module below the
-  root is as before.
-- A `go.mod` named at the root with `.go` files below it alone is no longer "did not run": the tool reads it from their
-  package.
+- A run over named files leaves out the files of a module under a folder named `testdata`, where its `go.mod` is
+  named, and judges the rest. With every named file left out it is "did not run". The files of any other module below
+  the root are linted from the root, where the tool fails them unless a `go.work` holds their module.
+- A `go.mod` named at the root with `.go` files of its module below it alone is judged: the tool reads it from their
+  package. With `.go` files of another module alone it is "did not run".
 
 ## 7.0.4
 
