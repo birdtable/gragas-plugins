@@ -227,7 +227,23 @@ if [ "$code" != 0 ]; then
 fi
 committed "in trial"
 
-limit=75m
+# gragas prove runs every case of a tool when one rule is named. So this copy, thrown away with the job, is cut down
+# after the bind and the promote: the other rules lose their bindings of this tool, and prove judges the new rule's.
+stamp "the copy cut down: the other rules' bindings of $tool taken out"
+cut=0
+while read -r f; do
+  jq -c --arg id "$id" --arg t "$tool" 'if .id != $id and any(.bindings[]?; .tool == $t)
+    then .bindings |= map(select(.tool != $t)) | if .bindings == [] then del(.bindings) else . end
+    else . end' "$f" >"$work/rules.jsonl"
+  if ! cmp -s "$work/rules.jsonl" "$f"; then
+    cp "$work/rules.jsonl" "$f"
+    cut=$((cut + 1))
+  fi
+done < <(find rulebook -path '*/rules/*.jsonl')
+echo "files cut: $cut"
+committed "cut down for prove"
+
+limit=20m
 shown "prove, the pair judged" gg prove "$id" --level isolated --apply
 limit=
 proved=$code
