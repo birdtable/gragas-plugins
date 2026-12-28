@@ -12,7 +12,8 @@
 #     alone, extending nothing), because gitleaks appends the default config's global allow-list (.bin, .pdf, images,
 #     fonts, go.sum, go.work, vendor/, any gitleaks.toml path) to every config that extends the defaults.
 # --max-target-megabytes 0 is no size cap: hatch's own default, 10, leaves a larger file unread and is red.
-# gitleaks is built from tools/gitleaks.mod and its sum (gate/go-tool.sh), as hatch leak builds it. On a finding gitleaks
+# gitleaks is built from tools/gitleaks.mod and its sum (gate/go-tool.sh), as hatch leak builds it, and gate/gitleaks-pair.sh
+# holds both to GITLEAKS_PIN. On a finding gitleaks
 # prints the commit's Author and Email; those two lines are a person's, not a finding's, and are dropped.
 set -eu
 mode="${1:?usage: sh gate/secrets.sh <staged|range|push> <folder> <config> <private-key config>}"

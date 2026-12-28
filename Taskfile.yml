@@ -56,7 +56,7 @@ tasks:
   # The form members and their plants, which read the tree and throwaway repositories.
   forms:
     desc: The form checks of the tree and their plants (CI runs them as hosted-forms)
-    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets-plants, leak-plants, go-env, env-plants, tools-plants, workflows, go-tool-plants, wasm-read-plants]
+    deps: [pins, no-python, gragas-state, no-replace, no-replace-plants, go-work-exact, secrets-plants, leak-plants, go-env, env-plants, tools-plants, workflows, gitleaks-pair, gitleaks-pair-plants, go-tool-plants, wasm-read-plants]
 
   hosted-forms:
     desc: task forms in the environment a push had (gate/clean-env.sh), the hosted job of those members
@@ -78,6 +78,18 @@ tasks:
     desc: "What the pinned go would build with is go's default, in the environment and in the caller's go env file (go env -w): a GOFLAGS, GOEXPERIMENT, GOWASM or GOFIPS140 is refused by name, and so is a GOVERSION off the pin"
     cmds:
       - cmd: env GO_PIN={{.GO_PIN}} sh gate/go-env.sh
+        silent: true
+
+  gitleaks-pair:
+    desc: gate/pins.conf's GITLEAKS_PIN and tools/gitleaks.mod are one gitleaks version, tools/gitleaks.sum holds it, and tools/gitleaks.mod holds no replace (gate/gitleaks-pair.sh) - the secrets members build the gitleaks of this tree's tools/gitleaks.mod, and hatch leak the base ref's
+    cmds:
+      - cmd: sh gate/gitleaks-pair.sh
+        silent: true
+
+  gitleaks-pair-plants:
+    desc: The pair is green; a pin that moved alone, a mod that moved alone, a mod with no gitleaks, a sum without the version, a replace and a missing mod are each red with their own line (gate/gitleaks-pair-plants.sh)
+    cmds:
+      - cmd: sh gate/gitleaks-pair-plants.sh
         silent: true
 
   go-tool-plants:
@@ -135,7 +147,7 @@ tasks:
         silent: true
 
   pins:
-    desc: gate/pins.conf is comments, blanks and the three pins (Go, the runner, gragas), each once in its form, and no other line; GRAGAS_PIN as a tag or a short commit is red (gate/pins-plants.sh)
+    desc: gate/pins.conf is comments, blanks and the four pins (Go, the runner, gitleaks, gragas), each once in its form, and no other line; GRAGAS_PIN as a tag or a short commit is red (gate/pins-plants.sh)
     cmds:
       - cmd: sh gate/read-pins.sh
         silent: true
