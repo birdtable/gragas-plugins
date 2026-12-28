@@ -2,8 +2,8 @@
 
 ## 5.0.0
 
-Since 4.0.0. A major version: the plugin builds `shared.lychee.toml` from the entries of every folder of the project,
-and compares the project's own `lychee.toml` with them. It is built on gragas-plugin-sdk v0.16.0.
+Since 4.0.0. A major version: the plugin builds `shared.lychee.toml` from the entries of every folder of the project.
+It is built on gragas-plugin-sdk v0.16.0.
 
 - lychee has one config for a whole run, so the built file holds the entry of the root, or of the first folder where
   the root has none. What another folder asks otherwise is named as not done.

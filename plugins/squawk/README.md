@@ -20,8 +20,8 @@ A bare `-- squawk-ignore` or `-- squawk-ignore-file`, with no rule name, ignores
 The waiver comment cannot work for `syntax-error` or `unused-ignore`, which no comment can name.
 
 Squawk has one config for a whole run and no warning level: a rule is on in every folder or in none, and every
-violation fails the run. What an entry or the project asks beyond that is named as not done. The project's own config
-is compared with the entries by its two lists.
+violation fails the run. What an entry or the project asks beyond that is named as not done. `gragas explain` and
+`gragas check` read the project's own config for the keys a rule of the rule book binds.
 
 ## Setting Squawk up for gragas
 

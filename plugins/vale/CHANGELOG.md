@@ -6,7 +6,7 @@ Since 3.0.1. A major version: the plugin builds `shared.vale.ini` from the entri
 is built on gragas-plugin-sdk v0.16.0.
 
 - A rule is on in every folder or in none: what a folder asks otherwise is named as not done.
-- `gragas explain` and `gragas check` compare each rule line of the project's own Vale config with the rule book.
+- `gragas explain` and `gragas check` read the project's own Vale config for the keys a rule of the rule book binds.
 - A rule given a warning is written as one.
 - What is at report, or waits for a person, is written to `shown.json`.
 - A `.vale.ini`, `_vale.ini`, `vale.ini` or `.config/vale.ini` at the project's root, which Vale takes by itself, is

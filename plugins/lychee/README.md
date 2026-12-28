@@ -21,7 +21,7 @@ config. The plugin builds `shared.lychee.toml`, which `--config {file}` hands th
 
 lychee has one config for a whole run, so the built file holds the entry of the root, or of the first folder where the
 root has none. What another folder asks otherwise, and a rule left out, warned or at report, is named as not done.
-The project's own `lychee.toml` is compared with that entry, key by key.
+`gragas explain` and `gragas check` read the project's own `lychee.toml` for the keys a rule of the rule book binds.
 
 lychee is one binary, and the manifest has no install command: see "Setting lychee up for gragas" below. lychee also reads
 `.lycheeignore` by itself and checks no link it matches, so one that is not empty is refused: the config is then

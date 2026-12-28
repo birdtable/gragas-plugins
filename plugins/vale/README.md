@@ -10,8 +10,8 @@ One of `.vale.ini`, `_vale.ini`, `vale.ini`, `.config/vale.ini` or `shared.vale.
 - one section, `[*]`, `[*.md]` or `[*.{md,markdown}]`: `BasedOnStyles`, and a line `Style.Rule = YES`, `NO`,
   `suggestion`, `warning` or `error` for each rule it sets.
 
-`gragas explain` and `gragas check` compare each rule line of a project's own config with the rule book. They read no
-style, so a rule that `BasedOnStyles` alone turns on has no line to compare.
+`gragas explain` and `gragas check` read a project's own config for the keys a rule of the rule book binds. They read no
+style, so a rule that `BasedOnStyles` alone turns on has no line in it.
 
 Everything else is refused, because it would take text out of the check (`BlockIgnores`, `TokenIgnores`,
 `IgnoredScopes` and the like), run a program over the files (`Transform`, script rules), fetch styles the plugin has
