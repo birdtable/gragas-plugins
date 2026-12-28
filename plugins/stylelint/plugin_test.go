@@ -252,7 +252,7 @@ func TestHidden(t *testing.T) {
 	}
 	for name, text := range map[string]string{
 		"single quotes": `export default {rules: {'declaration-block-no-shorthand-property-overrides': true}}`,
-		"the built one":    built.Files[0].Text,
+		"the built one": built.Files[0].Text,
 	} {
 		if err := read("stylelint.config.mjs", text, plain); err != nil {
 			t.Errorf("a rule named in %s: %v", name, err)
