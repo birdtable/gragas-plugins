@@ -68,6 +68,35 @@ func climbs(glob string) bool {
 	return slices.Contains(strings.Split(glob, "/"), "..")
 }
 
+// readable is the globs as gragas reads them, which take no backslash, bracket or brace. A backslash before a character
+// that is plain there is dropped; a glob that needs one, or holds a bracket or a brace, cannot be said.
+func readable(globs []string) ([]string, bool) {
+	out := make([]string, len(globs))
+	for i, glob := range globs {
+		var b strings.Builder
+		escaped := false
+		for _, c := range glob {
+			switch {
+			case escaped && !strings.ContainsRune("()!+@|", c), !escaped && strings.ContainsRune("[]{}", c):
+				return nil, false
+			case !escaped && c == '\\':
+				escaped = true
+				continue
+			}
+			escaped = false
+			b.WriteRune(c)
+		}
+		if escaped {
+			return nil, false
+		}
+		out[i] = b.String()
+	}
+	return out, true
+}
+
+// mostFiles is the most globs the contract lets an exception name.
+const mostFiles = 1024
+
 // mostExcepts is the most exceptions the contract lets an entry hold.
 const mostExcepts = 1024
 
@@ -110,6 +139,7 @@ func excepted(every []wire.Entry, overrides []layer) ([]wire.Entry, error) {
 		}
 		// a glob that climbs out of the config's folder takes no file below it
 		files := slices.DeleteFunc(slices.Clone(o.Files), climbs)
+		said, sayable := readable(files)
 		for _, key := range slices.Sorted(maps.Keys(set)) {
 			e, ok := byKey[key]
 			if !ok {
@@ -119,7 +149,11 @@ func excepted(every []wire.Entry, overrides []layer) ([]wire.Entry, error) {
 			if len(files) == 0 {
 				continue
 			}
-			e.Except = append(e.Except, wire.Except{Files: files, On: &s.On, Severity: s.Severity, Value: s.Value, Options: s.Options})
+			if !sayable || len(said) > mostFiles {
+				e.Except = append(e.Except, wire.Except{Partial: true, At: "overrides"})
+				continue
+			}
+			e.Except = append(e.Except, wire.Except{Files: said, On: &s.On, Severity: s.Severity, Value: s.Value, Options: s.Options})
 		}
 	}
 	out := []wire.Entry{}

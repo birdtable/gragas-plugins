@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -66,5 +67,39 @@ func TestExceptionsCountFromTheConfigsFolder(t *testing.T) {
 	}
 	if keys := len(got); keys != 3 {
 		t.Errorf("%d entries, want 3", keys)
+	}
+}
+
+// TestAGlobGragasCannotReadIsNotSentAsItStands: gragas takes no backslash, bracket or brace in a glob, and refuses the
+// whole answer for one. A folder's escaped plain character is said plain; any other such glob makes its exception partial.
+func TestAGlobGragasCannotReadIsNotSentAsItStands(t *testing.T) {
+	left := func(folder string) []wire.Except {
+		t.Helper()
+		got := readBuilt(t, wire.BuildRequest{Packages: []wire.BuildPackage{{Entries: []wire.BuildEntry{scoped("color-no-hex", "true")}}},
+			LeftOut: []wire.RuleLeftOut{{Rule: "r.1", Folders: []string{folder}}}})
+		return got[""]["color-no-hex"].Except
+	}
+	off := false
+	partial := []wire.Except{{Partial: true, At: "overrides"}}
+	for folder, want := range map[string][]wire.Except{
+		"app/(shop)":  {{Files: []string{"app/(shop)/**"}, On: &off}},
+		"app/@a+b!|c": {{Files: []string{"app/@a+b!|c/**"}, On: &off}},
+		"app/[id]":    partial,
+		"app/{a}":     partial,
+		"app/a*":      partial,
+	} {
+		if got := left(folder); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: %+v, want %+v", folder, got, want)
+		}
+	}
+	for n, want := range map[int]bool{1024: false, 1025: true} {
+		files := []string{}
+		for i := range n {
+			files = append(files, fmt.Sprintf("a%d/**", i))
+		}
+		e := readBuilt(t, wire.BuildRequest{Packages: []wire.BuildPackage{{Entries: []wire.BuildEntry{scoped("color-no-hex", "true", files...)}}}})[""]["color-no-hex"]
+		if len(e.Except) != 1 || e.Except[0].Partial != want {
+			t.Errorf("%d globs: partial %v, want %v", n, len(e.Except) == 1 && e.Except[0].Partial, want)
+		}
 	}
 }
