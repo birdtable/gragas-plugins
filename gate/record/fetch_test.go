@@ -34,8 +34,6 @@ func aWrongSumIsNotPlaced(t *testing.T, read func(string) string, pins, tool str
 	if at < 0 {
 		t.Fatalf("tools.yaml has no %s row", tool)
 	}
-	// What hatch says of an archive and of a program off its pin. The program is the archive's own member, .exe on windows.
-	who := map[string]string{"archive": "the archive", "sha256": regexp.QuoteMeta(tool) + `(\.exe)?`}
 	for name, key := range map[string]string{"the control": "", "a wrong archive sum": "archive", "a wrong program sum": "sha256"} {
 		rows := pins
 		if key != "" {
@@ -71,10 +69,55 @@ func aWrongSumIsNotPlaced(t *testing.T, read func(string) string, pins, tool str
 			t.Errorf("%s: got %v %v, want a refusal and nothing placed", name, err, placed)
 		}
 		if key != "" {
-			said := regexp.MustCompile(`refused https://[^ ]+: ` + who[key] + ` has sha256 ([0-9a-f]{64}), and the pin is ([0-9a-f]{64})`).FindStringSubmatch(out)
-			if said == nil || said[2] != firstDigitOff(said[1]) {
+			found, pin, ok := sumRefused(out, tool, key)
+			if !ok || pin != firstDigitOff(found) {
 				t.Errorf("%s: red, but not with hatch's refusal of a sum one digit off its pin: %s", name, out)
 			}
+		}
+	}
+}
+
+// sumRefused reads hatch's refusal of a sum off its pin: the sum it found and the pin, each 64 hex digits, or not ok.
+// key is the pin's name in the tool's row: archive, or sha256 for the program, the archive's own member, .exe on windows.
+func sumRefused(out, tool, key string) (found, pin string, ok bool) {
+	who := "the archive"
+	if key == "sha256" {
+		who = regexp.QuoteMeta(tool) + `(?:\.exe)?`
+	}
+	sentence := regexp.MustCompile(`refused https://[^ ]+: ` + who + ` has sha256 (?P<found>[0-9a-f]{64}), and the pin is (?P<pin>[0-9a-f]{64})\b`)
+	said := sentence.FindStringSubmatch(out)
+	if said == nil {
+		return "", "", false
+	}
+	return said[sentence.SubexpIndex("found")], said[sentence.SubexpIndex("pin")], true
+}
+
+// TestHatchsRefusalOfASumIsRead: the sentences are hatch v0.31.0's own, as a run printed them on Linux and on Windows, so
+// the reading is held on every system and with no download.
+func TestHatchsRefusalOfASumIsRead(t *testing.T) {
+	const (
+		archive    = "hatch tools fetch: ast-grep: refused https://github.com/ast-grep/ast-grep/releases/download/0.51.0/app-x86_64-unknown-linux-gnu.zip: the archive has sha256 a7eead5552d3a8daad70f5d50d935da44bd0c138e946b5b0a96b1d38169fa639, and the pin is 07eead5552d3a8daad70f5d50d935da44bd0c138e946b5b0a96b1d38169fa639\n"
+		program    = "hatch tools fetch: ast-grep: refused https://github.com/ast-grep/ast-grep/releases/download/0.51.0/app-x86_64-unknown-linux-gnu.zip: ast-grep has sha256 99b5aeab1f47536789482b4517595b759de910f7f1f1d1f80c752824e894e38e, and the pin is 09b5aeab1f47536789482b4517595b759de910f7f1f1d1f80c752824e894e38e\n"
+		programExe = "hatch tools fetch: ast-grep: refused https://github.com/ast-grep/ast-grep/releases/download/0.51.0/app-x86_64-pc-windows-msvc.zip: ast-grep.exe has sha256 8ac5d5e90484e727c6ca53114c77c93b26e63a42bf9db07efda5008a5a4165a3, and the pin is 0ac5d5e90484e727c6ca53114c77c93b26e63a42bf9db07efda5008a5a4165a3\n"
+		zizmor     = "hatch tools fetch: zizmor: refused https://github.com/zizmorcore/zizmor/releases/download/v1.32.0/zizmor-x86_64-pc-windows-msvc.zip: the archive has sha256 d284a16e09d9df4ce2c000357e7b59bd531be093bea5718a1ce225b449b59d49, and the pin is 0284a16e09d9df4ce2c000357e7b59bd531be093bea5718a1ce225b449b59d49\n"
+		zizmorExe  = "hatch tools fetch: zizmor: refused https://github.com/zizmorcore/zizmor/releases/download/v1.32.0/zizmor-x86_64-pc-windows-msvc.zip: zizmor.exe has sha256 7e15e89277a8d051589476a6c3333067541dc469ddc59535545bd458d0fc6d82, and the pin is 0e15e89277a8d051589476a6c3333067541dc469ddc59535545bd458d0fc6d82\n"
+	)
+	for name, c := range map[string]struct{ out, tool, key, found, pin string }{
+		"an archive":                    {archive, "ast-grep", "archive", "a7eead5552d3a8daad70f5d50d935da44bd0c138e946b5b0a96b1d38169fa639", "07eead5552d3a8daad70f5d50d935da44bd0c138e946b5b0a96b1d38169fa639"},
+		"a program":                     {program, "ast-grep", "sha256", "99b5aeab1f47536789482b4517595b759de910f7f1f1d1f80c752824e894e38e", "09b5aeab1f47536789482b4517595b759de910f7f1f1d1f80c752824e894e38e"},
+		"a program on windows":          {programExe, "ast-grep", "sha256", "8ac5d5e90484e727c6ca53114c77c93b26e63a42bf9db07efda5008a5a4165a3", "0ac5d5e90484e727c6ca53114c77c93b26e63a42bf9db07efda5008a5a4165a3"},
+		"zizmor's archive":              {zizmor, "zizmor", "archive", "d284a16e09d9df4ce2c000357e7b59bd531be093bea5718a1ce225b449b59d49", "0284a16e09d9df4ce2c000357e7b59bd531be093bea5718a1ce225b449b59d49"},
+		"zizmor's program on windows":   {zizmorExe, "zizmor", "sha256", "7e15e89277a8d051589476a6c3333067541dc469ddc59535545bd458d0fc6d82", "0e15e89277a8d051589476a6c3333067541dc469ddc59535545bd458d0fc6d82"},
+		"another tool's program":        {program, "zizmor", "sha256", "", ""},
+		"an archive, read as a program": {archive, "ast-grep", "sha256", "", ""},
+		"a program, read as an archive": {program, "ast-grep", "archive", "", ""},
+		"a found sum too short":         {strings.Replace(program, "has sha256 9", "has sha256 ", 1), "ast-grep", "sha256", "", ""},
+		"a pin too short":               {strings.Replace(program, "the pin is 0", "the pin is ", 1), "ast-grep", "sha256", "", ""},
+		"nothing printed":               {"", "ast-grep", "sha256", "", ""},
+	} {
+		found, pin, ok := sumRefused(c.out, c.tool, c.key)
+		if found != c.found || pin != c.pin || ok != (c.found != "") {
+			t.Errorf("%s: got %q, %q and %v, want %q and %q", name, found, pin, ok, c.found, c.pin)
 		}
 	}
 }
