@@ -39,8 +39,10 @@ A findings run whose config is the built file itself runs Stylelint with that fi
 taken as built only in the shape `build` writes: the mark's line, then `export default` of JSON with `rules`,
 `overrides` and `reportDescriptionlessDisables`. Any other config is printed first, as below.
 
-`plan` reads the built file of the root for a config that names it, so `entries` lists what it brings. A run does not
-place it, so a run of such a config ends as not run.
+`plan` reads the built file of the root for a config that names it, so `entries` lists what it brings. A findings run is
+given the config and its fixtures alone, so it refuses a config that extends a file under `.gragas/presets/stylelint/`,
+by name: run it with the built file as the config, or check the project with Stylelint itself. The project's own
+Stylelint runs read the line as usual.
 
 ## One setting, several rules of a book
 

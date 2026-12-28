@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"regexp"
 	"slices"
+	"strings"
 )
 
 // A findings run may be given the built file itself as its config. That file is plain data this plugin wrote, so
@@ -39,4 +40,24 @@ func only(object map[string]any, keys ...string) bool {
 		}
 	}
 	return true
+}
+
+// namesBuilt reports whether a project's config extends a built file: of JSON or YAML by a text under `extends`, of
+// JavaScript by the folder anywhere in it, since the code is not run.
+func namesBuilt(name, text string) bool {
+	if javascript(name) {
+		return strings.Contains(text, presetsDir+"/")
+	}
+	doc, ok := readDoc(text)
+	if !ok {
+		return false
+	}
+	under, isList := doc["extends"].([]any)
+	if !isList {
+		under = []any{doc["extends"]}
+	}
+	return slices.ContainsFunc(under, func(one any) bool {
+		target, ok := one.(string)
+		return ok && strings.Contains(target, presetsDir+"/")
+	})
 }

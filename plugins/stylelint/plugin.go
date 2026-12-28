@@ -112,6 +112,10 @@ func (Stylelint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	at, text := ownData(req.Config, name)
 	built := isBuilt(name, text)
 	if !built {
+		if namesBuilt(name, text) {
+			return wire.PlanResponse{}, plugin.Refusedf(at, "%s extends a file under %s/, and a findings run is given the config and its fixtures alone, "+
+				"so those rules are not there: run it with the built file as the config, or check the project with Stylelint itself", name, presetsDir)
+		}
 		if err := overridden(name, text, at); err != nil {
 			return wire.PlanResponse{}, err
 		}

@@ -8,8 +8,8 @@ some files, a folder that leaves a rule out and a rule at report are overrides o
 named under `not_done`. A part of a shared setting that is on trial beside an enforced one is left out, and is named
 there too.
 
-`plan` reads the root's built file for a config that names it, so `entries` can print such a config. A run of it is
-not given the file, and ends as not run. `compare` is not provided.
+`plan` reads the root's built file for a config that names it, so `entries` can print such a config. A findings run
+is not given the file, and refuses such a config by name. `compare` is not provided.
 
 A findings run whose config is the built file runs Stylelint with that file, so a rule that holds in some files runs
 there.

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -48,4 +49,55 @@ func TestRunOfAChangedBuiltFile(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "overrides") {
 		t.Fatalf("err = %v", err)
 	}
+}
+
+// withLine is a project's own config that took build's line.
+const withLine = `{"extends":["./` + builtPath + `"]}`
+
+// TestRunRefusesTheLine: a findings run is given the config and its fixtures, so a config that names a built file has
+// nothing to load there. It is refused by name, and says what to do.
+func TestRunRefusesTheLine(t *testing.T) {
+	for _, c := range []struct{ file, text string }{
+		{".stylelintrc.json", withLine},
+		{".stylelintrc.yaml", "extends: ./" + builtPath + "\n"},
+		{".stylelintrc.json", `{"extends":"../../.gragas/presets/stylelint/apps/web/stylelint.config.mjs"}`},
+		{".stylelintrc.mjs", `export default { extends: ["./` + builtPath + `"] };`},
+	} {
+		_, err := Stylelint{}.Plan(wire.PlanRequest{Gathered: wire.Gathered{Config: conf(c.file, c.text)}, For: wire.ForRun, Target: "source", Fixtures: []string{"a.css"}})
+		var refused *wire.Error
+		if !errors.As(err, &refused) || refused.Code != wire.CodeRefused || refused.Path != "/config/0/data" {
+			t.Errorf("%s %s: err = %v, want refused at the config", c.file, c.text, err)
+			continue
+		}
+		for _, part := range []string{c.file, presetsDir, "a findings run", "Stylelint itself"} {
+			if !strings.Contains(refused.Message, part) {
+				t.Errorf("%s: %q does not say %q", c.file, refused.Message, part)
+			}
+		}
+	}
+}
+
+// TestAProjectWithTheLine: the config that took the line is still planned and read for its entries, which is what check
+// asks, and build answers for a project that already holds it, which is what preset --apply asks.
+func TestAProjectWithTheLine(t *testing.T) {
+	config := conf(".stylelintrc.json", withLine)
+	t.Run("check", func(t *testing.T) {
+		plan, err := Stylelint{}.Plan(wire.PlanRequest{Gathered: wire.Gathered{Config: config}, For: wire.ForConfig, Target: "source"})
+		if err != nil || len(plan.Steps) != 2 || plan.Steps[0].Read == nil || plan.Steps[0].Read.Glob != builtPath || plan.Steps[1].Run == nil {
+			t.Fatalf("plan = %+v, %v", plan, err)
+		}
+		read := wire.Result{Kind: wire.KindRead, Files: []wire.File{{Path: builtPath, Data: wire.Bytes{Data: []byte(builtConfig(t))}}}}
+		got, err := Stylelint{}.Entries(wire.EntriesRequest{Target: "source", Gathered: gathered(config, read, ran(0, printedPreset, "", ""))})
+		if err != nil || !slices.ContainsFunc(got.Entries, func(e wire.Entry) bool { return e.Key == "color-no-hex" && e.On }) {
+			t.Fatalf("entries = %+v, %v", got, err)
+		}
+	})
+	t.Run("preset --apply", func(t *testing.T) {
+		built, err := Stylelint{}.Build(wire.BuildRequest{ToolVersion: "18.2.0", Own: []wire.File{{Path: ".stylelintrc.json", Data: wire.Bytes{Data: []byte(withLine)}}},
+			Packages: []wire.BuildPackage{{Entries: []wire.BuildEntry{{PresetEntry: wire.PresetEntry{Key: "color-no-hex", Target: "source", Severity: wire.SeverityError, Rules: []string{"r.1"}}}}}}})
+		want := wire.AddLine{File: ".stylelintrc.json", At: "/extends", Form: wire.FormList, Target: "./" + builtPath}
+		if err != nil || len(built.Lines) != 1 || built.Lines[0] != want {
+			t.Fatalf("build = %+v, %v", built, err)
+		}
+	})
 }
