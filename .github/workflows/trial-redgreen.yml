@@ -1,0 +1,87 @@
+# A trial run, not to be merged: TestCheckReportsAConfigTheToolTakesByItself at two commits of this branch's
+# history. It must be red in every row at the first, before the manifests name the configs below .github/, and
+# green in every row at the second. A skipped row, or a row that did not run, fails the job.
+name: trial-redgreen
+on:
+  push:
+    branches: [trial/zizmor-actionlint-redgreen]
+permissions:
+  contents: read
+jobs:
+  rows:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: red
+            sha: e88544474ddafa16f476d7defd64f8086d5c54a7
+            want: FAIL
+          - name: green
+            sha: c9672f28936ee4552a0ce3fb57df04f6115aa46c
+            want: PASS
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - name: prepare
+        run: sh gate/ci-prepare.sh
+      - name: run the test and judge its rows
+        env:
+          WANT: ${{ matrix.want }}
+        run: |
+          test=TestCheckReportsAConfigTheToolTakesByItself
+          log="$RUNNER_TEMP/rows.log"
+          pin=$(sh gate/read-pins.sh GOTOOLCHAIN)
+          status=0
+          env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable GOTOOLCHAIN="$pin" \
+            go -C gate/installs test -count=1 -v -run "^$test\$" ./_configs >"$log" 2>&1 || status=$?
+          cat "$log"
+          echo "go test ended $status; rows:"
+          grep -E -- "--- (PASS|FAIL|SKIP): $test/" "$log" || true
+          bad=0
+          while IFS= read -r row; do
+            if ! grep -qF -- "--- $WANT: $test/$row (" "$log"; then
+              echo "::error::row $row is not $WANT"
+              bad=1
+            fi
+          done <<'ROWS'
+          zizmor,_a_must_rule_off_below_.github
+          zizmor,_nothing_of_the_rulebook's_below_.github
+          zizmor,_two_below_.github
+          zizmor,_one_below_.github_and_one_at_the_root
+          actionlint,_a_must_rule_off_below_.github
+          actionlint,_nothing_of_the_rulebook's_below_.github
+          actionlint,_two_below_.github
+          actionlint,_a_root_file_it_does_not_read
+          ROWS
+          ran=$(grep -cE -- "--- (PASS|FAIL|SKIP): $test/" "$log" || true)
+          if [ "$ran" -ne 8 ]; then
+            echo "::error::$ran rows ran, want 8"
+            bad=1
+          fi
+          if grep -qE -- '--- SKIP:' "$log"; then
+            echo "::error::a row was skipped"
+            bad=1
+          fi
+          if [ "$WANT" = PASS ] && [ "$status" -ne 0 ]; then
+            echo "::error::go test failed"
+            bad=1
+          fi
+          if [ "$WANT" = FAIL ]; then
+            # red for the planted reason, not for a setup that broke
+            missing=$(grep -cF 'no finding for .github/' "$log" || true)
+            if [ "$status" -eq 0 ] || [ "$missing" -lt 8 ]; then
+              echo "::error::go test ended $status with $missing findings missing below .github/, want a failure and 8 or more"
+              bad=1
+            fi
+          fi
+          exit "$bad"
