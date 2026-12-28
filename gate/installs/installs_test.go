@@ -13,12 +13,12 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
 
+	"github.com/Masterminds/semver/v3"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -36,9 +36,9 @@ var floating = []string{}
 // peer check for the whole install, so it is held to this list and refused anywhere else: a released bundle stays on it,
 // and a new entry is a change to this gate file, which gate review reads.
 var peerWaived = map[string]string{
-	// The eslint entries end when eslint-plugin-react declares eslint 10 in its peer range: the live job's
+	// The eslint entries end when eslint-plugin-react's peer range admits the eslint we install: the live job's
 	// TestTheEslintPeerWaiverHasNotEnded (peerwaiver_live_test.go, build tag live) reads the registry and is red from that release on.
-	"plugins/eslint/5.1.3/plugin.json": "eslint-plugin-react 7.37.5 declares no eslint 10 (its peer range stops at ^9.7) and has no later release; ends when one declares eslint 10",
+	"plugins/eslint/5.1.3/plugin.json": "eslint-plugin-react 7.37.5 does not admit the eslint we install (its peer range stops at ^9.7) and has no later release; ends when one's range admits it",
 	"plugins/eslint/adapter.yaml":      "the adapter embedded in eslint 5.1.3, which installs what that bundle installs; ends with the manifest's",
 }
 
@@ -247,15 +247,7 @@ func words(where, name string, install []string, table []row, used map[int]bool,
 
 // newer says whether bundle folder a is a later version than b, each three numbers.
 func newer(a, b string) bool {
-	pa, pb := bundleDir.FindStringSubmatch(a), bundleDir.FindStringSubmatch(b)
-	for i := 1; i <= 3; i++ {
-		x, _ := strconv.Atoi(pa[i])
-		y, _ := strconv.Atoi(pb[i])
-		if x != y {
-			return x > y
-		}
-	}
-	return false
+	return semver.MustParse(a).GreaterThan(semver.MustParse(b))
 }
 
 // check says what is wrong with the install words of the tree fsys: each bundle's, each adapter's, and the rows and
