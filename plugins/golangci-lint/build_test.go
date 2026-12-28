@@ -142,19 +142,19 @@ func TestARuleThatStaysReportedIsSaid(t *testing.T) {
 // TestTheProjectsOwnFileCannotBringACustomLinter: the built file would load its code.
 func TestTheProjectsOwnFileCannotBringACustomLinter(t *testing.T) {
 	t.Parallel()
-	for _, own := range []string{
+	for _, lines := range []string{
 		"linters:\n  settings:\n    custom:\n      mine:\n        type: module\n",
 		"linters.settings.custom.mine.type: module\n",
 		"Linters:\n  Settings:\n    Custom:\n      mine: {}\n",
 		"linters:\n  settings:\n    custom: mine\n",
 	} {
-		_, err := withOwn([]byte("{\"version\": \"2\"}\n"), []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(own)}}})
+		_, err := own(t, []byte("{\"version\": \"2\"}\n"), []byte(lines))
 		if err == nil || !strings.Contains(err.Error(), "custom") {
-			t.Errorf("%q: err = %v, want a refusal that names the custom linter", own, err)
+			t.Errorf("%q: err = %v, want a refusal that names the custom linter", lines, err)
 		}
 	}
 	// an empty mapping names none
-	if _, err := withOwn([]byte("{\"version\": \"2\"}\n"), []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte("linters:\n  settings:\n    custom: {}\n")}}}); err != nil {
+	if _, err := own(t, []byte("{\"version\": \"2\"}\n"), []byte("linters:\n  settings:\n    custom: {}\n")); err != nil {
 		t.Errorf("an empty custom: %v", err)
 	}
 }

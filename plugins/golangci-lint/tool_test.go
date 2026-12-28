@@ -139,7 +139,11 @@ func TestAWholeNumberReachesReviveThroughTheCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := runRequest([]string{"pairs/a/bad.go"}, 0)
-	built, err := rootPaths([]byte(r.Files[0].Text), builtPathMode)
+	root, err := document([]byte(r.Files[0].Text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, err := rootPaths(root, builtPathMode)
 	if err != nil {
 		t.Fatal(err)
 	}
