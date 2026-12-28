@@ -113,8 +113,20 @@ func (h HTMLValidate) compared(req wire.CompareRequest) (out wire.CompareRespons
 			}
 		}
 	}
+	keys, ownPlugin := notFollowed(own.Path, own.Data.Text())
+	for _, key := range keys {
+		unseen = append(unseen, wire.Unread{File: own.Path, Why: "the config holds " + key + ", which is not followed, so some file may be checked otherwise"})
+	}
 	if len(unseen) > 0 {
 		out.Lines = slices.DeleteFunc(out.Lines, func(l wire.CompareLine) bool { return l.Verdict == wire.VerdictCovered })
+	}
+	// A plugin of the project's own may stand in for any plugin's rules; a core rule is not its to change.
+	if ownPlugin {
+		prefixed := func(rule string) bool { return strings.Contains(rule, "/") }
+		if slices.ContainsFunc(out.Lines, func(l wire.CompareLine) bool { return prefixed(l.Rule) }) {
+			unseen = append(unseen, wire.Unread{File: own.Path, Why: "the config loads a plugin from a file of its own, so a plugin's rule may not be the one ours names"})
+			out.Lines = slices.DeleteFunc(out.Lines, func(l wire.CompareLine) bool { return l.Verdict == wire.VerdictCovered && prefixed(l.Rule) })
+		}
 	}
 	return out, unseen, nil
 }

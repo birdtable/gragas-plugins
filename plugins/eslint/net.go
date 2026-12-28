@@ -164,11 +164,17 @@ func netted(r compareRequest, file string, out compareResponse) compareResponse 
 		}
 		out.Unseen = append(out.Unseen, unreadFile{File: file, Why: "under " + dir + " no config is printed for some files, so what holds for them is not compared"})
 	}
-	for _, expression := range notFollowed(r.Config) {
+	expressions, unsure := notFollowed(r.Config)
+	for _, expression := range expressions {
 		out.Unseen = append(out.Unseen, unreadFile{File: file, Why: "the config holds " + expression + ", which is not followed, so it may switch a rule off for some files"})
 	}
 	if len(out.Unseen) > 0 {
 		out.Lines = slices.DeleteFunc(out.Lines, func(l comparedLine) bool { return l.Verdict == verdictCovered })
+	}
+	// A prefix that is registered otherwise says nothing of the rules of other prefixes, nor of the core's.
+	for _, prefix := range prefixesOfOurs(r, unsure) {
+		out.Unseen = append(out.Unseen, unreadFile{File: file, Why: "the config registers " + prefix + " from something other than the package of that name, so its rules may not be the ones ours names"})
+		out.Lines = slices.DeleteFunc(out.Lines, func(l comparedLine) bool { return l.Verdict == verdictCovered && prefixOf(l.Rule) == prefix })
 	}
 	quiet := quietBeside(r.Config, whole)
 	values, looser := quietValues(r.Config, whole), map[string]*bool{}
@@ -313,4 +319,29 @@ func membersOf(entry wire.Entry) (map[string]json.RawMessage, error) {
 		out[keptOptions] = json.RawMessage(entry.Options)
 	}
 	return out, nil
+}
+
+// prefixOf is the plugin's prefix of a rule's name, none for a core rule.
+func prefixOf(rule string) string {
+	at := strings.LastIndex(rule, "/")
+	if at < 0 {
+		return ""
+	}
+	return rule[:at]
+}
+
+// prefixesOfOurs is each prefix of a rule of the entries that unsure holds; "*" there is every prefix.
+func prefixesOfOurs(r compareRequest, unsure []string) []string {
+	var out []string
+	for _, pkg := range r.Packages {
+		for _, ours := range pkg.Entries {
+			for _, rule := range ours.Rules {
+				if p := prefixOf(rule); p != "" && (slices.Contains(unsure, p) || slices.Contains(unsure, "*")) {
+					out = append(out, p)
+				}
+			}
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }

@@ -38,23 +38,25 @@ type outside struct {
 	from       map[string]string
 	local      map[string]int
 	found      []string
-	// sets counts the sets of @eslint/js taken whole, and plugged is the values of plugins.
-	sets    int
-	plugged string
+	// sets counts the sets of @eslint/js taken whole. regs is each name a plugins object registers under a prefix, bare
+	// how often a name stands there, and unsure the prefixes registered otherwise; "*" is every prefix.
+	sets   int
+	regs   [][2]string
+	bare   map[string]int
+	unsure []string
 }
 
 // notFollowed is each expression of an ESLint config file's list that is not followed whole. Followed are: a list and
 // an object literal with plain keys, a local that is one and is named nowhere else, the placed file, @eslint/js
 // 10.0.1's recommended and all, which name no files and switch nothing off, and defineConfig, tseslint.config and
 // globalIgnores around those.
-func notFollowed(config []wire.Config) []string {
-	var found []string
+func notFollowed(config []wire.Config) (found, unsure []string) {
 	for _, f := range config {
 		if f.Data == nil || !strings.HasPrefix(path.Base(f.Path), "eslint.config.") {
 			continue
 		}
 		text := plainKeys(written(f))
-		o := outside{text: text, code: masked(text), from: map[string]string{}, local: map[string]int{}}
+		o := outside{text: text, code: masked(text), from: map[string]string{}, local: map[string]int{}, bare: map[string]int{}}
 		o.names()
 		if root := exportRoot.FindStringIndex(o.code); root != nil {
 			o.element(root[1], o.end(root[1]))
@@ -67,9 +69,11 @@ func notFollowed(config []wire.Config) []string {
 			o.found = append(o.found, "what the file exports")
 		}
 		found = append(found, o.found...)
+		unsure = append(unsure, o.unsurePrefixes()...)
 	}
 	slices.Sort(found)
-	return slices.Compact(found)
+	slices.Sort(unsure)
+	return slices.Compact(found), slices.Compact(unsure)
 }
 
 func (o *outside) names() {
@@ -219,7 +223,7 @@ func (o *outside) element(from, to int) {
 		callee := strings.Join(strings.Fields(m[1]), "")
 		head := word.FindString(callee)
 		open := from + len(m[0]) - 1
-		if _, mine := o.local[head]; !mine && !o.declares(head) && handsOn[callee] != "" && (o.from[head] == handsOn[callee] || o.from[head] == "") && closing(o.code, open) == to-1 {
+		if handsOn[callee] != "" && o.from[head] == handsOn[callee] && closing(o.code, open) == to-1 {
 			// globalIgnores is handed patterns, which ignoredBeside reads.
 			if callee == "globalIgnores" {
 				return
@@ -252,7 +256,9 @@ func (o *outside) member(from, to int) {
 	m := keyedBy.FindStringSubmatch(o.text[from:to])
 	if m == nil {
 		// A shorthand of a key that takes no rule from a file.
-		if code := o.code[from:to]; code != "name" && code != "plugins" {
+		if code := o.code[from:to]; code == "plugins" {
+			o.unsure = append(o.unsure, "*")
+		} else if code != "name" {
 			o.say(from, to)
 		}
 		return
@@ -264,7 +270,7 @@ func (o *outside) member(from, to int) {
 		o.element(at, end)
 		return
 	case "plugins":
-		o.plugged += o.code[at:end]
+		o.registered(at, end)
 	case "name", "language", "basePath", "ignores", "linterOptions", "settings":
 		followed = followed && o.literal(at, end)
 	case "files":
@@ -311,8 +317,6 @@ var (
 	parserOf   = regexp.MustCompile(`^[A-Za-z_$][\w$]*\s*\.\s*parser$`)
 	// parserOptions that only say where the tsconfig lies.
 	rootedAt = regexp.MustCompile(`^\{\s*(?:(?:projectService|tsconfigRootDir|project)\s*:\s*(?:true|import\.meta\.dirname|__dirname|["'][^"'\n]*["'])\s*,?\s*)+\}$`)
-	// madeHere is a function or class the file declares.
-	madeHere = regexp.MustCompile(`\b(?:function|class)\b\s*\*?\s*([A-Za-z_$][\w$]*)`)
 )
 
 // literal says whether an expression is written out whole.
@@ -393,26 +397,83 @@ func ignoredBeside(config []wire.Config, whole []string) []string {
 	return slices.Compact(out)
 }
 
-// declares says whether the file makes the name a function or class of its own.
-func (o *outside) declares(name string) bool {
-	return slices.ContainsFunc(madeHere.FindAllStringSubmatch(o.code, -1), func(m []string) bool { return m[1] == name })
+// registered reads a plugins value: each prefix and the name it is registered from.
+func (o *outside) registered(from, to int) {
+	items, ok := o.inside(from, to, '{')
+	if !ok {
+		o.unsure = append(o.unsure, "*")
+		return
+	}
+	for _, item := range items {
+		prefix, at := o.code[item[0]:item[1]], item[0]
+		if m := keyedBy.FindStringSubmatch(o.text[item[0]:item[1]]); m != nil {
+			prefix = m[1] + m[2] + m[3]
+			at, _ = o.trim(item[0]+len(m[0]), item[1])
+		} else if !nameAlone.MatchString(prefix) {
+			o.unsure = append(o.unsure, "*")
+			continue
+		}
+		value := o.code[at:item[1]]
+		switch m := required1.FindStringSubmatch(o.text[at:item[1]]); {
+		case nameAlone.MatchString(value):
+			o.bare[value]++
+			o.regs = append(o.regs, [2]string{prefix, value})
+		case m != nil && m[1] == packageOf(prefix):
+		case prefix == "@typescript-eslint" && typedPlugin.MatchString(value) && o.from[word.FindString(value)] == "typescript-eslint":
+		default:
+			o.unsure = append(o.unsure, prefix)
+		}
+	}
+}
+
+var typedPlugin = regexp.MustCompile(`^[A-Za-z_$][\w$]*\s*\.\s*plugin$`)
+
+// packageOf is the package ESLint's naming gives a plugin of this prefix.
+func packageOf(prefix string) string {
+	scope, name, scoped := strings.Cut(prefix, "/")
+	switch {
+	case scoped:
+		return scope + "/eslint-plugin-" + name
+	case strings.HasPrefix(prefix, "@"):
+		return prefix + "/eslint-plugin"
+	}
+	return "eslint-plugin-" + prefix
+}
+
+// unsurePrefixes is each prefix whose rules may not be the ones of the package of that name. A plugin is that package's
+// where it is imported from it and named nowhere but where it is registered.
+func (o *outside) unsurePrefixes() []string {
+	for _, r := range o.regs {
+		prefix, name := r[0], r[1]
+		if o.from[name] != packageOf(prefix) || o.uses(name) != 1+o.bare[name] {
+			o.unsure = append(o.unsure, prefix)
+		}
+	}
+	return o.unsure
+}
+
+// uses is how often a name stands in the config's code, a member of another object and a key apart.
+func (o *outside) uses(name string) int {
+	n := o.mentions(name)
+	for _, at := range word.FindAllStringIndex(o.code, -1) {
+		before, after := strings.TrimRight(o.code[:at[0]], " \t\r\n"), strings.TrimLeft(o.code[at[1]:], " \t\r\n")
+		if o.code[at[0]:at[1]] == name && strings.HasPrefix(after, ":") && (strings.HasSuffix(before, "{") || strings.HasSuffix(before, ",")) {
+			n--
+		}
+	}
+	return n
 }
 
 // setsUsedOtherwise names @eslint/js where the file uses it beyond taking a set whole or registering it: what else is
 // done with it may change the set.
 func (o *outside) setsUsedOtherwise() {
-	uses, plugged := 0, 0
+	uses := 0
 	for name, from := range o.from {
 		if from == "@eslint/js" {
-			uses += o.mentions(name) - 1
-			for _, used := range word.FindAllString(o.plugged, -1) {
-				if used == name {
-					plugged++
-				}
-			}
+			uses += o.uses(name) - 1 - o.bare[name]
 		}
 	}
-	if uses > o.sets+plugged && len(o.found) == 0 {
+	if uses > o.sets && len(o.found) == 0 {
 		o.found = append(o.found, "a set of @eslint/js that is changed or used otherwise")
 	}
 }

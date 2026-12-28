@@ -311,3 +311,30 @@ func TestCompareTheReadersOverrideInputs(t *testing.T) {
 		t.Errorf("probe on: lines %+v, unread %+v", out.Lines, out.Unread)
 	}
 }
+
+// TestCompareFollowsAClosedListOfKeys: a key or value that is not listed is said.
+func TestCompareFollowsAClosedListOfKeys(t *testing.T) {
+	for name, texts := range map[string][]string{
+		".stylelintrc.json": {`{"processors":["p"]}`, `{"quiet":true}`, `{"customSyntax":"./mine.js"}`, `{"overrides":[{"files":["a/**"],"processor":"p"}]}`},
+		"stylelint.config.js": {`module.exports = { ...base };`, `const rules = {}; module.exports = { rules };`, `module.exports = { rules: pick() };`,
+			`module.exports = { customSyntax: require("postcss-scss") };`},
+	} {
+		for _, text := range texts {
+			if keys, _ := notFollowed(name, text); len(keys) == 0 {
+				t.Errorf("not said: %s", text)
+			}
+		}
+	}
+	for name, text := range map[string]string{
+		".stylelintrc.yaml":   "rules:\n  color-no-hex: true\noverrides:\n  - files: old/**\n    customSyntax: postcss-scss\n",
+		".stylelintrc.json":   `{"$schema":"x","defaultSeverity":"warning","plugins":["stylelint-order"],"ignoreDisables":true}`,
+		"stylelint.config.js": "// mine\nmodule.exports = {\n  /* all */ extends: ['./.gragas/presets/stylelint/x.json'],\n  rules: { 'color-no-hex': true, },\n};\n",
+	} {
+		if keys, own := notFollowed(name, text); len(keys) != 0 || own {
+			t.Errorf("%s: %v %v", text, keys, own)
+		}
+	}
+	if _, own := notFollowed(".stylelintrc.json", `{"plugins":["./mine.js"]}`); !own {
+		t.Error("a plugin of the project's own is not said")
+	}
+}

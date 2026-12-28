@@ -140,7 +140,7 @@ func TestCompareSaysIgnoredFilesAndQuotedKeys(t *testing.T) {
 		on + `{ ignores: ["dist/**"] }`,
 		on + `globalIgnores([".gragas/presets/**", "**/node_modules/**"])`,
 	} {
-		if got := netOf(t, "export default [\n"+list+"\n];\n").Unread; len(got) != 0 {
+		if got := netOf(t, `import { globalIgnores } from "eslint/config";`+"\nexport default [\n"+list+"\n];\n").Unread; len(got) != 0 {
 			t.Errorf("%s: unread %v", list, got)
 		}
 	}
@@ -366,5 +366,37 @@ func TestCompareFollowsAClosedListOfKeys(t *testing.T) {
 		if got := netOf(t, text+"\n").Unread; len(got) != 0 {
 			t.Errorf("%s: unread %v", text, got)
 		}
+	}
+}
+
+// TestCompareTakesAPluginByItsPackagesName: a stand-in registered under a plugin's prefix costs that prefix's rules alone.
+func TestCompareTakesAPluginByItsPackagesName(t *testing.T) {
+	ask := func(text string) []string {
+		var files []string
+		unsure := []string{}
+		files, unsure = notFollowed([]wire.Config{{Path: "eslint.config.mjs", Data: &wire.Bytes{Data: []byte(text)}}})
+		if len(files) != 0 {
+			t.Errorf("%s: not followed %v", text, files)
+		}
+		return unsure
+	}
+	for text, want := range map[string]string{
+		`import react from "eslint-plugin-react"; export default [{ plugins: { react } }];`:                                           "",
+		`import react from "eslint-plugin-react"; export default [{ plugins: { react: react } }];`:                                    "",
+		`import x from "@s/eslint-plugin"; import y from "@s/eslint-plugin-y"; export default [{ plugins: { "@s": x, "@s/y": y } }];`: "",
+		`import tseslint from "typescript-eslint"; export default [{ plugins: { "@typescript-eslint": tseslint.plugin } }];`:          "",
+		`import react from "eslint-plugin-other"; export default [{ plugins: { react } }];`:                                           "react",
+		`const react = { rules: {} }; export default [{ plugins: { react } }];`:                                                       "react",
+		`export default [{ plugins: { react: make() } }];`:                                                                            "react",
+		`import react from "eslint-plugin-react"; react.rules = {}; export default [{ plugins: { react } }];`:                         "react",
+		`import all from "x"; export default [{ plugins: all }];`:                                                                     "*",
+	} {
+		if got := strings.Join(ask(text), " "); got != want {
+			t.Errorf("%s: unsure %q, want %q", text, got, want)
+		}
+	}
+	r := compareRequest{Packages: []wire.BuildPackage{{Entries: []wire.BuildEntry{{Rules: []string{"no-debugger", "react/x", "vue/y"}}}}}}
+	if got := prefixesOfOurs(r, []string{"react"}); !slices.Equal(got, []string{"react"}) {
+		t.Errorf("prefixes %v", got)
 	}
 }
