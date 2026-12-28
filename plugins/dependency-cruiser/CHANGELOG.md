@@ -7,7 +7,8 @@ Since 4.0.0.
 - `build` and `compare` take the place of `preset`. The project's config extends the built file.
 - Built on gragas-plugin-sdk v0.17.0.
 - A check that passed may now fail or say "not judged": `compare` reads the project's config. A config with
-  `options.exclude` or `options.includeOnly`, and a JavaScript config, are always "not judged".
+  option off its default that can change what a check finds (`exclude`, `includeOnly`, `focus`, `maxDepth`,
+  `moduleSystems` and any other, but for a `doNotFollow` of `node_modules`), and a JavaScript config, are "not judged".
 
 ## 4.0.0
 

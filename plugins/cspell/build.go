@@ -72,15 +72,15 @@ func (Cspell) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		}
 	}
 	for _, l := range req.Level {
-		switch {
-		case l.Level == wire.SetReport:
+		switch l.Level {
+		case wire.SetReport:
 			report = append(report, l)
 			if everywhere(l.Folders) {
 				left = append(left, l.Rule)
 			} else {
 				missed.add([]string{l.Rule}, "the report level", l.Folders, oneConfig)
 			}
-		case l.Level == wire.SetWarn:
+		case wire.SetWarn:
 			missed.add([]string{l.Rule}, whatWarn, l.Folders, "cspell fails a run on every word it reports")
 		}
 	}

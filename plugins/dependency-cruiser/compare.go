@@ -84,6 +84,29 @@ func readOwn(text string) (ownConfig, []string, error) {
 	return c, extends, nil
 }
 
+// leavesWhole says whether an option of a project's config leaves every violation as it is: it only says how the run
+// reports, it holds its default, or it is a doNotFollow of node_modules alone. An option not known here does not.
+func leavesWhole(name string, value json.RawMessage) bool {
+	if name != "doNotFollow" {
+		return slices.Contains(wholeGraph, name) || atDefault(name, value)
+	}
+	var object map[string]json.RawMessage
+	if json.Unmarshal(value, &object) == nil {
+		if len(object) != 1 {
+			return false
+		}
+		value = object["path"]
+	}
+	var one string
+	var list []string
+	if json.Unmarshal(value, &one) == nil {
+		list = []string{one}
+	} else if json.Unmarshal(value, &list) != nil {
+		return false
+	}
+	return len(list) == 1 && (list[0] == "node_modules" || list[0] == "^node_modules")
+}
+
 // line is the line that names the rule, or no line.
 func line(text, name string) int {
 	for i, l := range strings.Split(text, "\n") {
@@ -191,10 +214,9 @@ func (c Cruiser) Compare(req wire.CompareRequest) (wire.CompareResponse, error) 
 			}
 			visit(req.Own[i], false)
 		}
-		// Either takes modules out of the cruise, and with them what a rule would find.
-		for _, name := range []string{"exclude", "includeOnly"} {
-			if given(cfg.Options[name]) {
-				out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: "options." + name + " narrows what is cruised, so whether the rules hold is not told"})
+		for _, name := range slices.Sorted(maps.Keys(cfg.Options)) {
+			if value := cfg.Options[name]; given(value) && !leavesWhole(name, value) {
+				out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: "options." + name + " can change what a check finds, so whether the rules hold is not told"})
 			}
 		}
 		for _, theirs := range cfg.Forbidden {

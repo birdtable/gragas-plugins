@@ -124,6 +124,12 @@ func TestCompare(t *testing.T) {
 		{text, `{"options": {"exclude": ".*"}}`, "", 0, 1},
 		{text, `{"options": {"includeOnly": "^nowhere"}}`, "", 0, 1},
 		{text, `{"options": {"doNotFollow": {"path": "node_modules"}, "exclude": null}}`, "", 0, 0},
+		{text, `{"options": {"focus": "^nowhere"}}`, "", 0, 1},
+		{text, `{"options": {"moduleSystems": ["amd"]}}`, "", 0, 1},
+		{text, `{"options": {"madeUp": true}}`, "", 0, 1},
+		{text, `{"options": {"doNotFollow": {"path": ["node_modules", "^src"]}}}`, "", 0, 1},
+		{text, `{"options": {"doNotFollow": {"path": "node_modules", "dependencyTypes": ["npm-dev"]}}}`, "", 0, 1},
+		{text, `{"options": {"doNotFollow": "node_modules", "reporterOptions": {}, "moduleSystems": ["tsd", "es6", "cjs", "amd"]}}`, "", 0, 0},
 	} {
 		resp, err := p.Compare(wire.CompareRequest{ToolVersion: "18.9.0", Packages: req.Packages,
 			Built: []wire.File{ownFile(".gragas/presets/dependency-cruiser/.dependency-cruiser.json", c.built)},
