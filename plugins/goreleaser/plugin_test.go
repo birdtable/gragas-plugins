@@ -44,6 +44,9 @@ func TestCompare(t *testing.T) {
 		"no files":              {"archives:\n  - formats: [zip]\n", "2 supply.licences.6"},
 		"one archive lacks one": {"archives:\n  - files: [LICENSE, NOTICE]\n  - files: [LICENSE]\n", "3 supply.licences.6"},
 		"a bare binary":         {"archives:\n  - formats: [binary]\n    files: [LICENSE, NOTICE]\n", "2 supply.licences.6"},
+		"a binary for one os":   {"archives:\n  - files: [LICENSE, NOTICE]\n    format_overrides:\n      - goos: windows\n        formats: [binary]\n", "4 supply.licences.6"},
+		"binary, the old key":   {"archives:\n  - files: [LICENSE, NOTICE]\n    format_overrides:\n      - goos: windows\n        format: binary\n", "4 supply.licences.6"},
+		"a zip for one os":      {"archives:\n  - files: [LICENSE, NOTICE]\n    format_overrides:\n      - goos: windows\n        formats: zip\n", ""},
 		"a meta archive":        {"archives:\n  - meta: true\n  - files: [LICENSE, NOTICE]\n", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -66,6 +69,20 @@ func TestAFileThatDoesNotReadIsUnread(t *testing.T) {
 	got, err := Goreleaser{}.Compare(wire.CompareRequest{Packages: packages(both), Own: own("archives: {")})
 	if err != nil || len(got.Unread) != 1 || len(got.Lines) != 0 {
 		t.Fatalf("%v %+v", err, got)
+	}
+}
+
+func TestNoConfigIsMissing(t *testing.T) {
+	got, err := Goreleaser{}.Compare(wire.CompareRequest{Packages: packages(both), Own: []wire.File{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := []string{}
+	for _, m := range got.Missing {
+		rules = append(rules, m.Rule)
+	}
+	if s, want := strings.Join(rules, " "), "supply.licences.6 supply.release.5"; s != want {
+		t.Errorf("missing %q, want %q", s, want)
 	}
 }
 

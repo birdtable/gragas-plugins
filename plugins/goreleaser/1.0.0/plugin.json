@@ -41,5 +41,5 @@
       "path": ".tools/bin/goreleaser"
     }
   ],
-  "wasm": "sha256:18f4a95e6df6be6b0111663ab6134bcc19973d468ce1c06ef6248a567692a842"
+  "wasm": "sha256:f24d746eefa302909c0387ba712696f494c5b4c61d01e3e38a9939210823e691"
 }

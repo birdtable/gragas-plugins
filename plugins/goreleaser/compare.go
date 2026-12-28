@@ -25,13 +25,24 @@ type archive struct {
 	Formats any    `yaml:"formats"`
 	Files   []any  `yaml:"files"`
 	Meta    bool   `yaml:"meta"`
+	// Overrides give one platform another format than the archive's.
+	Overrides []override `yaml:"format_overrides"`
+}
+
+type override struct {
+	Goos    string `yaml:"goos"`
+	Format  string `yaml:"format"`
+	Formats any    `yaml:"formats"`
 }
 
 // binaryOnly reports an archive that is the bare binary, which holds no other file.
-func (a archive) binaryOnly() bool {
-	switch f := a.Formats.(type) {
+func (a archive) binaryOnly() bool { return isBinary(a.Format, a.Formats) }
+
+// isBinary reports that one of the formats is binary: formats, or format where formats is not set.
+func isBinary(format string, formats any) bool {
+	switch f := formats.(type) {
 	case nil:
-		return a.Format == "binary"
+		return format == "binary"
 	case string:
 		return f == "binary"
 	case []any:
@@ -71,6 +82,22 @@ func (Goreleaser) Compare(req wire.CompareRequest) (wire.CompareResponse, error)
 		return wire.CompareResponse{}, err
 	}
 	files := slices.Sorted(maps.Keys(w.files))
+	// With no config of the project's there is nothing to compare, and every rule asked is missing.
+	if len(req.Own) == 0 {
+		asked := bindings{}
+		for _, by := range []bindings{w.filesBy, w.changelogBy} {
+			for r, folders := range by {
+				for _, folder := range folders {
+					if !slices.Contains(asked[r], folder) {
+						asked[r] = append(asked[r], folder)
+					}
+				}
+			}
+		}
+		for _, r := range slices.Sorted(maps.Keys(asked)) {
+			out.Missing = append(out.Missing, wire.MissingRule{Rule: r, Folders: asked[r]})
+		}
+	}
 	for _, f := range req.Own {
 		var c config
 		var doc yaml.Node
@@ -100,18 +127,33 @@ func (Goreleaser) Compare(req wire.CompareRequest) (wire.CompareResponse, error)
 				archives = []archive{{}}
 			}
 			for i, a := range archives {
-				missing := a.lacks(files)
-				if a.Meta || len(missing) == 0 {
+				if a.Meta {
 					continue
 				}
 				line := 1
 				if key != nil {
 					line = key.Line
 				}
+				var entry *yaml.Node
 				if list != nil && list.Kind == yaml.SequenceNode && i < len(list.Content) {
-					line = list.Content[i].Line
+					entry = list.Content[i]
+					line = entry.Line
 				}
-				weaker(line, files, "an archive without "+strings.Join(missing, " and "), w.filesBy)
+				if missing := a.lacks(files); len(missing) > 0 {
+					weaker(line, files, "an archive without "+strings.Join(missing, " and "), w.filesBy)
+				}
+				// A platform that ships as the bare binary ships none of the files.
+				_, overrides := at(entry, "format_overrides")
+				for j, o := range a.Overrides {
+					if a.binaryOnly() || !isBinary(o.Format, o.Formats) {
+						continue
+					}
+					own := line
+					if overrides != nil && overrides.Kind == yaml.SequenceNode && j < len(overrides.Content) {
+						own = overrides.Content[j].Line
+					}
+					weaker(own, files, "a bare binary for "+o.Goos+", without "+strings.Join(files, " and "), w.filesBy)
+				}
 			}
 		}
 		if w.disable != nil {

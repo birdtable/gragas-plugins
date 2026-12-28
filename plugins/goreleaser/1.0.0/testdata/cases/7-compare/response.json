@@ -1,0 +1,20 @@
+{
+  "ok": {
+    "lines": [],
+    "missing": [
+      {
+        "rule": "supply.licences.6",
+        "folders": [
+          ""
+        ]
+      },
+      {
+        "rule": "supply.release.5",
+        "folders": [
+          ""
+        ]
+      }
+    ],
+    "unread": []
+  }
+}
