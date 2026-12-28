@@ -1,7 +1,7 @@
 #!/bin/sh
 # The set-up the shared Go workflow runs before every job that runs this repository's tests (the `prepare`
 # setting of test.yml's call, on each system it tests), and the Taskfile's test tasks. A plugin's tool_test.go
-# runs the real tool, so its pinned release is placed in .tools/bin first, by the hatch of gate/pins.conf from
+# runs the real tool, so its pinned release is placed in .tools/bin first, by the hatch of tools/hatch.mod from
 # the tools.yaml row of the plugin's name: by the sha256 of the archive and of the program. A missing program
 # is a red test, never a skip.
 #   sh gate/ci-prepare.sh [<tool>...]      from the repository's root
@@ -22,6 +22,5 @@ if [ "$#" -eq 0 ]; then
 	# hatch given no name would take every row.
 	[ "$#" -gt 0 ] || exit 0
 fi
-pin=$(sh gate/read-pins.sh HATCH_PIN)
 platform="$(go env GOOS)/$(go env GOARCH)"
-env GOWORK=off GOFLAGS=-mod=mod GOPRIVATE=github.com/birdtable go run "github.com/birdtable/hatch/cmd/hatch@$pin" tools fetch -C . --pins tools.yaml --bin .tools/bin --platform "$platform" "$@"
+sh gate/hatch.sh tools fetch -C . --pins tools.yaml --bin .tools/bin --platform "$platform" "$@"

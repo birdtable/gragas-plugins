@@ -18,15 +18,13 @@ here="$(cd "$(dirname "$0")" && pwd)"
 if [ "$#" -gt 0 ]; then
   hatch="$*"
 else
-  pin="$(sh "$here/read-pins.sh" HATCH_PIN)"
-  gopin="$(sh "$here/read-pins.sh" GOTOOLCHAIN)"
-  hatch="env GOTOOLCHAIN=$gopin GOFLAGS=-mod=mod GOWORK=off GOPRIVATE=github.com/birdtable go run github.com/birdtable/hatch/cmd/hatch@$pin"
+  hatch="sh $here/hatch.sh"
 fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 fail() { echo "leak-plants: $*" >&2; exit 1; }
-# go run reports its program's exit 2 as its own exit 1 and a line "exit status 2": read both as exit 2.
+# A HATCH_COMMAND that is a go run reports its program's exit 2 as its own exit 1 and a line "exit status 2": read both as exit 2.
 usage_code() { if [ "$rc" = 1 ] && grep -q '^exit status 2$' "$tmp/out"; then rc=2; fi; }
 # A throwaway repo reads no global or system git config and has no hook of its own: HOME and XDG are the temp folder.
 # go's caches stay where they are, or the module cache would land (read-only) in the temp folder.
