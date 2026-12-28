@@ -138,7 +138,7 @@ func knownAfter(code, text string, at int) bool {
 	}
 	// anything else before the list may choose another one
 	call := code[open] == '('
-	if head := strings.TrimSpace(code[export[1]:open]); head != "" && !(call && onlyCall.MatchString(head)) {
+	if head := strings.TrimSpace(code[export[1]:open]); head != "" && (!call || !onlyCall.MatchString(head)) {
 		return false
 	}
 	end := closing(code, open)
