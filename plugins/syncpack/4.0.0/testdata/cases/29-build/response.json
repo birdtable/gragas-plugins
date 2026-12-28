@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "\"IsLocalAndValid\" is no status code of syncpack",
+    "path": "/packages/0/entries/0/key"
+  }
+}

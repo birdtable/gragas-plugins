@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config \"project.json\" has versionGroups[0].isIgnored set to true, which holds fewer instances than the default does",
+    "path": "/own/0/data/text"
+  }
+}

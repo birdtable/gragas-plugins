@@ -1,0 +1,12 @@
+{
+  "ok": {
+    "lines": [],
+    "missing": [],
+    "unread": [
+      {
+        "file": "project.json",
+        "why": "refused: the config \"project.json\" has the key \"skipPackages\", which this plugin does not know to leave the checks as they are (at /own)"
+      }
+    ]
+  }
+}
