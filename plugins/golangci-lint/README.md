@@ -30,7 +30,8 @@ error of the tool's own. The project's own rows count from the repository's root
 the root, wrong below it. A fixture run's folder is no repository, so it loads a copy of the file that sets `wd` and
 differs in nothing else. A `project.yml` that sets another mode
 is refused. In a `go.work` project, write a path with the module's folder. A project with no `go.mod` or `go.work` at
-its root is "did not run".
+its root is "did not run". Of the named files, those of a module under a folder named `testdata` are left out, as `go`
+leaves `testdata` out of `./...`; gragas runs the tool with `go.work` off, so none holds them.
 
 On Windows, start golangci-lint in a folder named in full. In one reached by its short (8.3) name, one with `~1` in
 it, git answers with the long name, the tool's files keep the short one, and a path the built file leaves out matches
@@ -137,7 +138,7 @@ fixed from the report, and `run.modules-download-mode` other than `readonly` or 
 golangci-lint takes named files of one folder only, and only `.go` files, so the plan runs it once a folder
 (`run.go`): sixteen steps a round, three rounds, the first of them a read of the named files, so at most 47 folders and
 256 files, and more are refused. A named `go.mod` is taken too, since `gomoddirectives` reads it: below the root its
-folder is linted, and at the root the `.go` files named beside it are.
+folder is linted, and at the root it is read from the package of a named `.go` file of its module.
 
 The tool does not read a file its build leaves out, and says nothing of it. So a run is "did not run", with the file's
 name, unless the file's name and build lines put it in the build (`build.go`). A tag of `run.build-tags` counts as set
@@ -146,6 +147,6 @@ name that turns on them is "did not run" too.
 A file with `//go:build go1.22` is such a file, though most Go versions build it. The findings answer
 holds one
 `ran` for all the runs. It is false where a named file is neither `.go` nor a `go.mod`, where a `go.mod` at the root is
-named with no `.go` file beside it, where a run failed (the answer then says the tool's own error text), and where a folder has `typecheck` findings alone, since the tool runs no other linter over code it
+named with no `.go` file of its module, where a run failed (the answer then says the tool's own error text), and where a folder has `typecheck` findings alone, since the tool runs no other linter over code it
 cannot type-check. A run over the whole project names no file and is one run. A finding at a path that is no file of the
 project, outside it or its root, keeps the tool's message and has no path, line or column.

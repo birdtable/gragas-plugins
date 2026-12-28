@@ -5,7 +5,7 @@
   ],
   "kind": "tool",
   "name": "golangci-lint",
-  "version": "7.0.4",
+  "version": "7.0.5",
   "tool": "golangci-lint",
   "tool_versions": ">=2.15.0 <3.0.0",
   "targets": [
@@ -362,5 +362,5 @@
     ],
     "directive": "nolint"
   },
-  "wasm": "sha256:9e74f704e921f4f181d269346ec12623d8b3767fb560017b5b4a28a43dc37a0e"
+  "wasm": "sha256:a8ee109d902f1306a29f0f3afd4b0c3adf9bc3b40d20ff1a9cb5c78145be13b7"
 }
