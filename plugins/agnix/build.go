@@ -127,6 +127,7 @@ func joined(packages []wire.BuildPackage, left []wire.RuleLeftOut, level []wire.
 	type use struct {
 		id, folder, level string
 		live, gone        []string
+		warned            []string
 		exempt            bool
 	}
 	out := map[string]asked{}
@@ -152,7 +153,6 @@ func joined(packages []wire.BuildPackage, left []wire.RuleLeftOut, level []wire.
 			}
 			asks[e.Key] = line
 			u := use{id: e.Key, folder: pkg.Folder, exempt: len(e.Exempt) > 0}
-			warned := 0
 			for _, rule := range e.Rules {
 				if slices.ContainsFunc(left, func(d wire.RuleLeftOut) bool { return d.Rule == rule && in(d.Folders) }) {
 					u.gone = append(u.gone, rule)
@@ -160,14 +160,14 @@ func joined(packages []wire.BuildPackage, left []wire.RuleLeftOut, level []wire.
 				}
 				u.live = append(u.live, rule)
 				if slices.ContainsFunc(level, func(l wire.RuleLevel) bool { return l.Rule == rule && l.Level == wire.SetWarn && in(l.Folders) }) {
-					warned++
+					u.warned = append(u.warned, rule)
 				}
 			}
 			a := out[e.Key]
 			a.rules = slices.Compact(slices.Sorted(slices.Values(append(a.rules, e.Rules...))))
 			if !e.Off && (len(e.Rules) == 0 || len(u.live) > 0) {
 				u.level = levelError
-				if e.Trial || e.Severity == wire.SeverityWarning || warned > 0 && warned == len(u.live) {
+				if e.Trial || e.Severity == wire.SeverityWarning || len(u.warned) > 0 && len(u.warned) == len(u.live) {
 					u.level = levelWarning
 				}
 				if a.level != levelError {
@@ -194,6 +194,10 @@ func joined(packages []wire.BuildPackage, left []wire.RuleLeftOut, level []wire.
 		no(u.gone, "leave-out", "agnix has one config here, and "+u.id+" stays on for another folder or rule")
 		if u.level == levelWarning && out[u.id].level == levelError {
 			no(u.live, "level", u.id+" has one level, and another folder keeps it an error")
+		}
+		// An entry that is an error here has a live rule that keeps it one, so a warned rule beside that one gets none.
+		if u.level == levelError {
+			no(u.warned, "level", u.id+" has one level, and another rule keeps it an error")
 		}
 		if u.exempt {
 			no(u.live, "exempt", "agnix's config exempts no files of one rule")
