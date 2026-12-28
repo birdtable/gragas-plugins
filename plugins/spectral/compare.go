@@ -12,7 +12,10 @@ import (
 )
 
 // ownNames are the rulesets compare takes of the project's, the first that is there.
-var ownNames = []string{".spectral.yaml", ".spectral.yml", ".spectral.json", ".spectral.js", ".spectral.mjs"}
+var ownNames = []string{
+	".spectral.yaml", ".spectral.yml", ".spectral.json", ".spectral.js", ".spectral.mjs",
+	"spectral.yaml", "spectral.yml", "spectral.json", "spectral.js", "spectral.mjs",
+}
 
 // entriesByKey is the entries by key, the root's where it states one, each with every rule that needs it.
 func entriesByKey(packages []wire.BuildPackage) map[string]wire.PresetEntry {

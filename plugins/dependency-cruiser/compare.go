@@ -56,6 +56,7 @@ func foldersOf(packages []wire.BuildPackage, name string) []string {
 type ownConfig struct {
 	Extends   json.RawMessage              `json:"extends"`
 	Forbidden []map[string]json.RawMessage `json:"forbidden"`
+	Options   map[string]json.RawMessage   `json:"options"`
 }
 
 func readOwn(text string) (ownConfig, []string, error) {
@@ -145,7 +146,7 @@ func (c Cruiser) Compare(req wire.CompareRequest) (wire.CompareResponse, error) 
 	out := wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}}
 	wants := asked(req.Packages)
 
-	given := map[string]bool{}
+	held := map[string]bool{}
 	for _, f := range req.Built {
 		if path.Base(f.Path) != presetName {
 			continue
@@ -154,13 +155,13 @@ func (c Cruiser) Compare(req wire.CompareRequest) (wire.CompareResponse, error) 
 			for _, r := range built.Forbidden {
 				var name string
 				if json.Unmarshal(r["name"], &name) == nil {
-					given[name] = true
+					held[name] = true
 				}
 			}
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(wants)) {
-		if !given[name] {
+		if !held[name] {
 			for _, r := range wants[name].rules {
 				out.Missing = append(out.Missing, wire.MissingRule{Rule: r, Folders: foldersOf(req.Packages, name)})
 			}
@@ -189,6 +190,12 @@ func (c Cruiser) Compare(req wire.CompareRequest) (wire.CompareResponse, error) 
 				continue
 			}
 			visit(req.Own[i], false)
+		}
+		// Either takes modules out of the cruise, and with them what a rule would find.
+		for _, name := range []string{"exclude", "includeOnly"} {
+			if given(cfg.Options[name]) {
+				out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: "options." + name + " narrows what is cruised, so whether the rules hold is not told"})
+			}
 		}
 		for _, theirs := range cfg.Forbidden {
 			var name string

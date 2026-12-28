@@ -101,8 +101,8 @@ func TestBuildLevels(t *testing.T) {
 	}
 }
 
-// TestCompare: a lower severity is weaker, a rule of the project's own is extra, another from is not compared, and a
-// rule the built file does not hold is missing.
+// TestCompare: a lower severity is weaker, a rule of the project's own is extra, another from is not compared, an option
+// that narrows what is cruised is not judged, and a rule the built file does not hold is missing.
 func TestCompare(t *testing.T) {
 	p, err := New()
 	if err != nil {
@@ -121,6 +121,9 @@ func TestCompare(t *testing.T) {
 		{text, `{"forbidden": [{"name": "no-circular", "from": {"path": "^lib"}}]}`, "", 0, 1},
 		{`// m` + "\n" + `{"forbidden": []}`, `{}`, "", 1, 0},
 		{text, `{"extends": "dependency-cruiser/configs/recommended"}`, "", 0, 1},
+		{text, `{"options": {"exclude": ".*"}}`, "", 0, 1},
+		{text, `{"options": {"includeOnly": "^nowhere"}}`, "", 0, 1},
+		{text, `{"options": {"doNotFollow": {"path": "node_modules"}, "exclude": null}}`, "", 0, 0},
 	} {
 		resp, err := p.Compare(wire.CompareRequest{ToolVersion: "18.9.0", Packages: req.Packages,
 			Built: []wire.File{ownFile(".gragas/presets/dependency-cruiser/.dependency-cruiser.json", c.built)},
