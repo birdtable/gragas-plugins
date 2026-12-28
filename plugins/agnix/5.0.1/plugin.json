@@ -3,7 +3,7 @@
   "needs": ["off-entries", "pair-trees"],
   "kind": "tool",
   "name": "agnix",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "tool": "agnix",
   "tool_versions": ">=0.62.0 <0.62.1",
   "targets": ["prose"],
