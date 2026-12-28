@@ -6,7 +6,7 @@
   ],
   "kind": "tool",
   "name": "eslint",
-  "version": "5.1.2",
+  "version": "5.1.3",
   "cannot": {
     "set-twice": "compare cannot name what a project sets twice. ESLint 10.16.0, a flat config of two objects, the first with no-var error and no-restricted-globals [error, name], the second with no-var warn and [error, event]: --print-config answered {\"no-var\":[1],\"no-restricted-globals\":[2,\"event\"]}, the first setting of each gone."
   },
@@ -157,5 +157,5 @@
   "waive": {
     "comment": "// eslint-disable-next-line {entry} -- gragas waiver {waiver}"
   },
-  "wasm": "sha256:ee029d0ad4c79696b93d8632e867766ad4c15140cd1cda6b8b94d34cd7e995fa"
+  "wasm": "sha256:78a4e2469ad25213a9a1b22d52907b1232d4f6ad1bd4f5be3f4f7aff784b443d"
 }
