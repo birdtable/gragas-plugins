@@ -10,7 +10,9 @@
 #     the config, and so is the committed form in secrets (the config does not turn the scan off);
 #   - ignore: the change adds a .gitleaksignore and a key; red, naming the ignore file, staged and committed;
 #   - held: the base already holds a docs/gitleaks.toml and the change does not touch it; red, naming it, staged and
-#     committed (gate/secrets-refuse.sh reads the whole index; hatch secrets reads what a scanned commit touches);
+#     committed (gate/secrets-refuse.sh reads the whole index, and hatch secrets the whole tree);
+#   - upper: the change adds docs/GitLeaks.TOML and no key; red, naming it, staged and committed. hatch secrets reads the
+#     exact letters alone, so gate/secrets-refuse.sh is all that holds this one;
 #   - big: a key at the end of a file of 12 MB, past the size hatch leaves unread by default; red, staged and committed;
 #   - what a tree can do to hide a key, each red staged and committed and naming the file: a gitleaks:allow
 #     comment, a .gitattributes marking the file -diff, a key in a path holding gitleaks.toml, and a private key in
@@ -22,7 +24,7 @@
 #   - the push tier (task pre-push: secrets-push and leak), whose two members read one config each: a key only
 #     gate/leaks-plugins.toml finds is red in leak, a key only the private-key config finds is red in secrets-push, the
 #     other member green over each, and a clean commit is green. leak runs under a names list the plant makes;
-#   - in every case the output holds no address of the commit's author.
+#   - in every case the output holds no address of the commit's author, and no line that begins Author: or Email:.
 # The cases run at once, a few at a time, each in a repository of its own.
 # The members are the Taskfile's own, run by task with SECRETS_DIR named: no case holds a copy of their command
 # lines. The key is made here from random bytes, written only in the temporary folder, and gitleaks redacts it.
@@ -95,6 +97,8 @@ expect() {
 		[ "$rc" -eq 0 ] || fail "$1: $2 is red, want green: $out"
 	fi
 	if printf '%s\n' "$out" | grep -F -q -- "$GIT_AUTHOR_EMAIL"; then fail "$1: $2 prints the address of the commit's author"; fi
+	# task's prefixed output style, which a caller's TASK_OUTPUT can set, puts "[<member>] " before each line.
+	if printf '%s\n' "$out" | grep -E -q '(^|] )(Author|Email):'; then fail "$1: $2 prints a line that begins Author: or Email:"; fi
 }
 
 # A throwaway AWS access key id: AKIA and 16 random characters of base32.
@@ -113,6 +117,7 @@ w_plant() { key k.txt; }
 w_clean() { echo "a clean file" > k.txt; }
 w_root_config() { put .gitleaks.toml 'title = "none"'; key k.txt; }
 w_ignore() { put .gitleaksignore 'k.txt:private-key:1'; key k.txt; }
+w_upper() { put docs/GitLeaks.TOML 'title = "none"'; }
 b_held() { put docs/gitleaks.toml 'title = "none"'; }
 w_held() { w_clean; }
 w_big() { yes "a clean line of text" | head -c 12000000 > big.txt; echo >> big.txt; key k.tmp; cat k.tmp >> big.txt; rm k.tmp; }
@@ -257,6 +262,7 @@ start big both big big.txt
 start root-config both root_config .gitleaks.toml
 start ignore both ignore .gitleaksignore
 start held both held docs/gitleaks.toml b_held
+start upper both upper docs/GitLeaks.TOML
 # What a tree can do to hide a key (planted by the review). akia is the control: a key with nothing hiding it.
 for c in akia:k.txt allow:k.txt attr:k.txt name:docs/gitleaks.toml name2:k.gitleaks.toml.txt bin:k.bin pdf:docs/k.pdf gosum:go.sum vendor:vendor/k.txt; do
 	start "${c%%:*}" both "${c%%:*}" "${c#*:}"
