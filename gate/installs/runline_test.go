@@ -42,6 +42,7 @@ var starts = map[string]string{
 // noLine is the plugins with no run line, each with why.
 var noLine = map[string]string{
 	"claude-code":        "a harness, not a linter",
+	"claude-review":      "a harness, not a linter",
 	"conftest":           "only the project knows its inputs",
 	"dependency-cruiser": "only the project knows its source folders",
 	"lychee":             "asks the network",

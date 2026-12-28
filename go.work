@@ -11,6 +11,7 @@ use (
 	./plugins/agnix
 	./plugins/ast-grep
 	./plugins/claude-code
+	./plugins/claude-review
 	./plugins/eslint
 	./plugins/golangci-lint
 	./plugins/html-validate
