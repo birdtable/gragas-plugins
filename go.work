@@ -12,6 +12,7 @@ use (
 	./plugins/ast-grep
 	./plugins/claude-code
 	./plugins/eslint
+	./plugins/go
 	./plugins/golangci-lint
 	./plugins/html-validate
 	./plugins/knip

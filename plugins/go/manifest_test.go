@@ -10,7 +10,7 @@ import (
 )
 
 // bundle is the folder of the bundle this source builds, plugins/go/<bundle>/.
-const bundle = "4.0.0"
+const bundle = "5.0.0"
 
 func manifest(t *testing.T) map[string]any {
 	t.Helper()
