@@ -19,7 +19,7 @@ import (
 
 var update = flag.Bool("update", false, "write the responses of the cases; a person reads the diff")
 
-const bundle = "5.0.0"
+const bundle = "5.0.1"
 
 // answer is what the plugin says to one request: the same ServeIO the wasm module runs on its stdin and stdout.
 func answer(t *testing.T, request []byte) []byte {
@@ -239,5 +239,27 @@ func TestTwoEntriesOfOneRule(t *testing.T) {
 	}
 	if !strings.Contains(got.Files[0].Text, `"AS-001" = "Error"`) {
 		t.Error("the strictest level of the folders is not built")
+	}
+}
+
+func TestAWarnedRuleBesideOneThatKeepsItsKeyAnErrorIsNotDone(t *testing.T) {
+	req := buildOf("", entryOf("AS-001", wire.SeverityError))
+	req.Packages[0].Entries[0].Rules = []string{"one", "other"}
+	req.Level = []wire.RuleLevel{{Rule: "other", Level: wire.SetWarn}}
+	got, err := Agnix{}.Build(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got.Files[0].Text, `"AS-001" = "Error"`) {
+		t.Error("the key is not kept an error")
+	}
+	want := []wire.NotDone{{Rule: "other", What: "level", Folders: []string{""}, Why: "AS-001 has one level, and another rule keeps it an error"}}
+	if !reflect.DeepEqual(got.NotDone, want) {
+		t.Errorf("not_done = %+v, want %+v", got.NotDone, want)
+	}
+	// An entry that is a warning already is what the project asked for.
+	req.Packages[0].Entries[0].Severity = wire.SeverityWarning
+	if got, err = (Agnix{}).Build(req); err != nil || len(got.NotDone) != 0 {
+		t.Errorf("a warning entry: %+v %v", got.NotDone, err)
 	}
 }
