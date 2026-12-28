@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "knip has no options for an issue type, and the plugin writes none of files",
+    "path": "/entries/0/options"
+  }
+}

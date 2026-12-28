@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "jsonmerge: project at \"/rules\": jsontext: unexpected EOF within \"/rules\" after offset 9",
+    "path": "/project/0"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "knip turns devDependencies off with dependencies, so it cannot report devDependencies while dependencies is off",
+    "path": "/entries/1/key"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "findings",
+  "body": {
+    "tool_version": "6.56.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": "knip.json",
+        "data": {
+          "text": "{\"entry\":[\"src/index.ts\"],\"project\":[\"src/**/*.ts\"]}"
+        }
+      }
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 1,
+        "stdout": {
+          "text": "{\"issues\":[{\"file\":\"src/used.ts\",\"duplicates\":[[{\"name\":\"a\",\"line\":4,\"col\":14},{\"name\":\"b\",\"line\":5,\"col\":14}]]}]}"
+        },
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": []
+      }
+    ],
+    "fixtures": [
+      "package.json",
+      "src/index.ts",
+      "src/used.ts",
+      "src/orphan.ts"
+    ]
+  }
+}

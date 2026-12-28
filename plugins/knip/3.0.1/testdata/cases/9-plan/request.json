@@ -1,0 +1,27 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "6.56.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": "knip.json",
+        "data": {
+          "text": "{\"entry\":[\"src/index.ts\"],\"project\":[\"src/**/*.ts\"]}"
+        }
+      },
+      {
+        "path": ".knip.json",
+        "data": {
+          "text": "{\"entry\":[\"src/index.ts\"],\"project\":[\"src/**/*.ts\"]}"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}

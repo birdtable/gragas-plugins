@@ -1,0 +1,10 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "knip.json",
+        "text": "{\n  \"include\": [\n    \"binaries\",\n    \"catalog\",\n    \"catalogReferences\",\n    \"cycles\",\n    \"dependencies\",\n    \"devDependencies\",\n    \"duplicates\",\n    \"enumMembers\",\n    \"exports\",\n    \"files\",\n    \"namespaceMembers\",\n    \"nsExports\",\n    \"optionalPeerDependencies\",\n    \"subpaths\",\n    \"types\",\n    \"unlisted\",\n    \"unresolved\"\n  ],\n  \"rules\": {\n    \"binaries\": \"off\",\n    \"catalog\": \"off\",\n    \"catalogReferences\": \"off\",\n    \"cycles\": \"error\",\n    \"dependencies\": \"off\",\n    \"devDependencies\": \"off\",\n    \"duplicates\": \"off\",\n    \"enumMembers\": \"off\",\n    \"exports\": \"off\",\n    \"files\": \"off\",\n    \"namespaceMembers\": \"off\",\n    \"nsExports\": \"warn\",\n    \"optionalPeerDependencies\": \"off\",\n    \"subpaths\": \"off\",\n    \"types\": \"off\",\n    \"unlisted\": \"off\",\n    \"unresolved\": \"off\"\n  }\n}\n"
+      }
+    ]
+  }
+}

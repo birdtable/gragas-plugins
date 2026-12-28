@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "4.0.0"
+const bundle = "3.0.1"
 
 var update = flag.Bool("update", false, "write the testdata/cases this package makes; a reviewer reads the diff")
 
@@ -70,37 +70,23 @@ func cases() []kase {
 		return wire.FindingsRequest{Gathered: gathered(cfg, have), Fixtures: fx}
 	}
 	ok := ran(0, clean, "", false)
-	entry := func(key, rule string, severity wire.Severity) wire.BuildEntry {
-		return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "source", Severity: severity, Rules: []string{rule}}, Files: []string{}, Exempt: []string{}}
+	entry := func(key string, severity wire.Severity) wire.PresetEntry {
+		return wire.PresetEntry{Key: key, Target: "source", Severity: severity, Rules: []string{"code.deadcode.1"}}
 	}
-	// bound is what the rulebook asks of knip.
-	bound := []wire.BuildEntry{
-		entry("binaries", "supply.install.8", wire.SeverityError),
-		entry("dependencies", "code.deadcode.1", wire.SeverityError),
-		entry("devDependencies", "code.deadcode.1", wire.SeverityError),
-		entry("unlisted", "supply.install.8", wire.SeverityError),
+	pr := func(entries ...wire.PresetEntry) wire.PresetRequest {
+		return wire.PresetRequest{ToolVersion: "6.56.0", Mark: "", Inputs: []wire.File{}, Entries: append([]wire.PresetEntry{}, entries...)}
 	}
-	root := func(entries ...wire.BuildEntry) []wire.BuildPackage {
-		return []wire.BuildPackage{{Folder: "", Tags: []string{}, Entries: append([]wire.BuildEntry{}, entries...)}}
+	file := func(text string) []wire.File {
+		return []wire.File{{Path: "knip.json", Data: wire.Bytes{Data: []byte(text)}}}
 	}
-	file := func(path, text string) []wire.File {
-		return []wire.File{{Path: path, Data: wire.Bytes{Data: []byte(text)}}}
+	merge := func(preset string, project []wire.File) wire.MergeRequest {
+		return wire.MergeRequest{ToolVersion: "6.56.0", Preset: file(preset), Project: project}
 	}
-	bd := func(packages []wire.BuildPackage, own []wire.File) wire.BuildRequest {
-		return wire.BuildRequest{ToolVersion: "6.56.0", VersionFrom: wire.VersionManifest, Inputs: []wire.File{}, Places: map[string]wire.Value{},
-			Packages: packages, Own: append([]wire.File{}, own...), LeftOut: []wire.RuleLeftOut{}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}}
-	}
-	const placed = `{"rules":{"binaries":"error","dependencies":"error","devDependencies":"error","unlisted":"error"}}`
-	cm := func(built, own []wire.File) wire.CompareRequest {
-		return wire.CompareRequest{ToolVersion: "6.56.0", Packages: root(bound...), Built: append([]wire.File{}, built...), Own: append([]wire.File{}, own...), Results: []wire.Result{}}
-	}
-	built := file(".gragas/presets/knip/knip.json", placed)
-	left := bd(root(bound...), nil)
-	left.LeftOut = []wire.RuleLeftOut{{Rule: "code.deadcode.1", Folders: []string{}, Until: "2027-01-31"}}
-	left.Level = []wire.RuleLevel{{Rule: "supply.install.8", Level: wire.SetWarn, Folders: []string{}}}
-	folders := append(root(bound...), wire.BuildPackage{Folder: "web", Tags: []string{}, Entries: []wire.BuildEntry{entry("exports", "code.deadcode.1", wire.SeverityError)}})
-	valued := entry("files", "code.deadcode.1", wire.SeverityError)
+	const shipped = `{"rules":{"exports":"error","files":"error","types":"warn"}}`
+	valued := entry("files", wire.SeverityError)
 	valued.Value = wire.Value(`1`)
+	optioned := entry("files", wire.SeverityError)
+	optioned.Options = wire.Value(`{"a":1}`)
 	return []kase{
 		{"plan-config", "plan", pl(wire.ForConfig, gathered(cfg))},
 		{"plan-config-none", "plan", pl(wire.ForConfig, gathered(nil))},
@@ -132,23 +118,19 @@ func cases() []kase {
 		{"findings-outside", "findings", fi(ran(1, `{"issues":[{"file":"src/elsewhere.ts","files":[{"name":"src/elsewhere.ts"}]}]}`, "", false))},
 		{"findings-unknown-type", "findings", fi(ran(1, `{"issues":[{"file":"src/index.ts","ghosts":[{"name":"x"}]}]}`, "", false))},
 		{"findings-duplicates", "findings", fi(ran(1, `{"issues":[{"file":"src/used.ts","duplicates":[[{"name":"a","line":4,"col":14},{"name":"b","line":5,"col":14}]]}]}`, "", false))},
-		{"build", "build", bd(root(bound...), nil)},
-		{"build-own", "build", bd(root(bound...), file("project.json", own))},
-		{"build-cycles", "build", bd(root(entry("cycles", "code.deadcode.1", wire.SeverityError), entry("nsExports", "code.deadcode.1", wire.SeverityWarning)), nil)},
-		{"build-dev-alone", "build", bd(root(entry("devDependencies", "code.deadcode.1", wire.SeverityError)), nil)},
-		{"build-left-out", "build", left},
-		{"build-folders", "build", bd(folders, nil)},
-		{"build-refused-key", "build", bd(root(entry("export", "code.deadcode.1", wire.SeverityError)), nil)},
-		{"build-refused-severity", "build", bd(root(entry("files", "code.deadcode.1", wire.SeverityInfo)), nil)},
-		{"build-refused-value", "build", bd(root(valued), nil)},
-		{"build-refused-own", "build", bd(root(bound...), file("project.json", `{"ignore":["dist/**"]}`))},
-		// A right project holds, a weaker value is a finding, and a missing config says so.
-		{"compare", "compare", cm(built, file("project.json", own))},
-		{"compare-weaker", "compare", cm(built, file("project.json", "{\n  \"rules\": {\n    \"unlisted\": \"warn\",\n    \"dependencies\": \"off\",\n    \"files\": \"error\"\n  },\n  \"exclude\": [\"binaries\"]\n}\n"))},
-		{"compare-include", "compare", cm(built, file("project.json", `{"include":["files"]}`))},
-		{"compare-missing", "compare", cm(nil, nil)},
-		{"compare-workspaces", "compare", cm(built, file("project.json", "{\n  \"paths\": {\"@/*\": [\"src/*\"]},\n  \"workspaces\": {\"web\": {\"project\": [\"src/**/*.ts\"]}}\n}\n"))},
-		{"compare-unread", "compare", cm(built, file("project.json", `{"ignoreDependencies":["left-pad"]}`))},
+		{"preset", "preset", pr(entry("exports", wire.SeverityError), entry("files", wire.SeverityError), entry("types", wire.SeverityWarning))},
+		{"preset-cycles", "preset", pr(entry("cycles", wire.SeverityError), entry("nsExports", wire.SeverityWarning))},
+		{"preset-refused-key", "preset", pr(entry("export", wire.SeverityError))},
+		{"preset-refused-severity", "preset", pr(entry("files", wire.SeverityInfo))},
+		{"preset-refused-value", "preset", pr(valued)},
+		{"preset-refused-options", "preset", pr(optioned)},
+		{"merge", "merge", merge(shipped, file(`{"entry":["src/main.tsx"],"project":["src/**"]}`))},
+		{"merge-none", "merge", merge(shipped, nil)},
+		{"merge-weakened", "merge", merge(shipped, file(`{"rules":{"exports":"off","types":"error"},"exclude":["files"]}`))},
+		{"merge-refused", "merge", merge(shipped, file(`{"rules":`))},
+		{"preset-cycles-subpaths", "preset", pr(entry("cycles", wire.SeverityError), entry("subpaths", wire.SeverityError))},
+		{"preset-refused-dev-without-dependencies", "preset", pr(wire.PresetEntry{Key: "dependencies", Target: "source", Off: true, Rules: []string{"code.deadcode.1"}}, entry("devDependencies", wire.SeverityError))},
+		{"merge-include", "merge", merge(shipped, file(`{"include":["files"]}`))},
 		// The allowlist: one key the plugin does not know, then keys and patterns that weaken a check.
 		{"plan-refused-unknown-key", "plan", one("knip.json", `{"skipFiles":["src/**"]}`)},
 		{"plan-refused-ignore", "plan", one("knip.json", `{"ignoreDependencies":["left-pad"]}`)},
@@ -157,6 +139,7 @@ func cases() []kase {
 		{"plan-refused-backslash", "plan", one("knip.json", `{"entry":["..\\other\\index.ts"]}`)},
 		{"plan-refused-suppressions", "plan", pl(wire.ForRun, gathered(cfg), "web/.Knip-Suppressions.json")},
 		{"findings-suppressed", "findings", fi(ran(0, `{"issues":[],"suppressed":[{"file":"src/used.ts","exports":[{"name":"spare","line":2,"col":14}]}]}`, "", false))},
+		{"merge-refused-ignore", "merge", merge(shipped, file(`{"ignore":["dist/**"]}`))},
 		// The second round of a config read: the run beside the project's package.json, or beside a probe where it has none.
 		{"plan-config-beside", "plan", second(manifestRead(`{"name":"a","version":"1.0.0"}`))},
 		{"plan-config-probe", "plan", second(manifestRead())},
@@ -171,7 +154,7 @@ func envelope(t *testing.T, k kase) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := json.MarshalIndent(wire.Request{Contract: 4, Features: []string{}, Op: k.op, Body: body}, "", "  ")
+	b, err := json.MarshalIndent(wire.Request{Contract: 3, Features: []string{}, Op: k.op, Body: body}, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +175,7 @@ func answer(t *testing.T, request []byte) []byte {
 }
 
 // TestCases serves each request this file makes and holds the plugin's answer to the response beside it: the planted
-// run, its clean control, each refusal and the build and compare of the bundle. -update writes them.
+// run, its clean control, each refusal and the preset and merge of the bundle. -update writes them.
 func TestCases(t *testing.T) {
 	for i, k := range cases() {
 		t.Run(k.name, func(t *testing.T) {

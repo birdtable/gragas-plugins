@@ -172,7 +172,7 @@ var projects = []project{
 		files: map[string]string{".stylelintrc.json": `{"rules":{}}` + "\n"},
 	},
 	{
-		name: "knip", plugin: "knip", want: refused, met: "dependencies", missed: "files",
+		name: "knip", plugin: "knip", want: noReader, met: "one", missed: "two",
 		files: map[string]string{"knip.json": `{"entry":["index.js"]}` + "\n"},
 	},
 }

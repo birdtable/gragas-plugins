@@ -36,6 +36,21 @@ func TestPackageJSONKnipMemberIsRefused(t *testing.T) {
 	}
 }
 
+// subpaths is an issue type from 6.45.0 on, so an older release has no such entry.
+func TestEntriesLeaveSubpathsOutBefore645(t *testing.T) {
+	for version, want := range map[string]bool{"6.44.1": false, "6.56.0": true} {
+		g := gathered([]wire.Config{conf("knip.json", own)}, ran(0, clean, "", false))
+		g.ToolVersion = version
+		got, err := Knip{}.Entries(wire.EntriesRequest{Gathered: g, Target: "source"})
+		if err != nil {
+			t.Fatalf("%s: %v", version, err)
+		}
+		if has := slices.ContainsFunc(got.Entries, func(e wire.Entry) bool { return e.Key == "subpaths" }); has != want {
+			t.Errorf("%s: a subpaths entry is %v, want %v", version, has, want)
+		}
+	}
+}
+
 // manifestRead is what the read of package.json gathered: the project's tracked file, or no file.
 func manifestRead(text ...string) wire.Result {
 	files := []wire.File{}

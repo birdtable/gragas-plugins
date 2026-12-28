@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "\"export\" is no issue type of knip",
+    "path": "/entries/0/key"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "6.56.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": "knip.json",
+        "data": {
+          "text": "{\"preprocessor\":\"./scripts/drop.js\"}"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}

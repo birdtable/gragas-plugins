@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "knip ranks an issue type error or warn, not \"info\"",
-    "path": "/packages/0/entries/0/severity"
-  }
-}

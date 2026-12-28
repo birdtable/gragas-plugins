@@ -24,7 +24,8 @@ func manifest(t *testing.T) map[string]any {
 	return m
 }
 
-// TestManifestAnswers holds what the manifest answers for knip: it cannot extend, so the built file is placed, with the project's own file, and its config and the config files it loads are code.
+// TestManifestAnswers holds what the manifest answers for knip: it cannot extend, so the preset is placed and merged
+// with the project's own file, and its config and the config files it loads are code.
 func TestManifestAnswers(t *testing.T) {
 	m := manifest(t)
 	want := map[string]any{
@@ -33,8 +34,9 @@ func TestManifestAnswers(t *testing.T) {
 		"extends":           false,
 		"tool_versions":     toolVersions,
 		"place":             []any{presetName},
+		"merge":             map[string]any{"project": "project.json", "file": presetName},
 		"setting":           map[string]any{"file": presetName, "argv": []any{"--config", "{file}"}},
-		"provides":          []any{"plan", "entries", "findings", "build", "compare"},
+		"provides":          []any{"plan", "entries", "findings", "preset", "merge"},
 	}
 	for key, w := range want {
 		if !reflect.DeepEqual(m[key], w) {
@@ -43,11 +45,11 @@ func TestManifestAnswers(t *testing.T) {
 	}
 }
 
-// TestNoReadbackDefaults holds that the manifest lists no key as on by itself: the built file turns every unbound type off.
+// TestNoReadbackDefaults holds that the manifest lists no key as on by itself: the preset turns every unbound type off.
 func TestNoReadbackDefaults(t *testing.T) {
-	readback := manifest(t)["build"].(map[string]any)["readback"].(map[string]any)
-	if got, said := readback["defaults"]; said {
-		t.Errorf("plugin.json build.readback.defaults is %v, want none", got)
+	preset := manifest(t)["preset"].(map[string]any)
+	if got, said := preset["readback"]; said {
+		t.Errorf("plugin.json preset.readback is %v, want none", got)
 	}
 }
 

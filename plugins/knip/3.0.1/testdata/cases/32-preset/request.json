@@ -1,0 +1,20 @@
+{
+  "contract": 3,
+  "features": [],
+  "op": "preset",
+  "body": {
+    "tool_version": "6.56.0",
+    "inputs": [],
+    "entries": [
+      {
+        "key": "export",
+        "target": "source",
+        "severity": "error",
+        "trial": false,
+        "rules": [
+          "code.deadcode.1"
+        ]
+      }
+    ]
+  }
+}

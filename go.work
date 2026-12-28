@@ -13,7 +13,6 @@ use (
 	./plugins/claude-code
 	./plugins/eslint
 	./plugins/golangci-lint
-	./plugins/knip
 	./plugins/markdownlint-cli2
 	./plugins/syncpack
 	./plugins/tsc
