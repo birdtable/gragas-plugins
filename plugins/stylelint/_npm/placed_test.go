@@ -180,17 +180,8 @@ func TestAProjectReadsThePlacedFile(t *testing.T) {
 	if code != 0 || len(entries.Body.Have) != 1 {
 		t.Fatalf("--print-config exited %d:\n%s", code, out)
 	}
-	var got, want map[string]any
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("no printed config: %v\n%s", err, out)
-	}
-	if err := json.Unmarshal([]byte(entries.Body.Have[0].Stdout.Text), &want); err != nil {
-		t.Fatal(err)
-	}
-	for _, key := range []string{"rules", "reportDescriptionlessDisables"} {
-		if !reflect.DeepEqual(got[key], want[key]) {
-			t.Errorf("%s of the print is %v, and case 11-entries holds %v", key, got[key], want[key])
-		}
+	if stdout != entries.Body.Have[0].Stdout.Text {
+		t.Errorf("the print is\n%s\nand case 11-entries holds\n%s", stdout, entries.Body.Have[0].Stdout.Text)
 	}
 }
 

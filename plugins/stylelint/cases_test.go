@@ -53,8 +53,59 @@ const (
 	rc      = `{"rules":{"color-no-hex":true}}`
 	sheet   = "a.css"
 	printdd = `{"rules":{"block-no-empty":null,"color-no-hex":[true],"declaration-property-value-disallowed-list":[{"outline":["none"]},{"severity":"warning","message":"m"}]}}`
-	// printedPreset is what Stylelint 18.2.0 prints of the file 31-build writes (_npm holds it to the real print), and named is its report of a sheet with the planted lines, the source path replaced.
-	printedPreset = `{"reportDescriptionlessDisables":[true,{"severity":"error"}],"rules":{"block-no-empty":null,"color-no-hex":[true,{"severity":"error"}],"declaration-property-value-allowed-list":[{"z-index":["1"]},{"message":"Not allowed \"%s: %s\" [r.1/stacking: z-index]","severity":"warning"}],"declaration-property-value-disallowed-list":[{"/color$/":["red"],"margin":["/^-/"]},{"message":"Disallowed \"%s: %s\" [r.1/named-color: /color$/; r.1/negative: margin]","severity":"error"}],"length-zero-no-unit":[true,{"ignore":["custom-properties"],"severity":"warning"}]}}`
+	// printedPreset is what Stylelint 18.2.0 prints of the file 31-build writes, byte for byte (_npm holds it to the real
+	// print), and named is its report of a sheet with the planted lines, the source path replaced.
+	printedPreset = `{
+  "reportDescriptionlessDisables": [
+    true,
+    {
+      "severity": "error"
+    }
+  ],
+  "rules": {
+    "block-no-empty": null,
+    "color-no-hex": [
+      true,
+      {
+        "severity": "error"
+      }
+    ],
+    "declaration-property-value-allowed-list": [
+      {
+        "z-index": [
+          "1"
+        ]
+      },
+      {
+        "message": "Not allowed \"%s: %s\" [r.1/stacking: z-index]",
+        "severity": "warning"
+      }
+    ],
+    "declaration-property-value-disallowed-list": [
+      {
+        "/color$/": [
+          "red"
+        ],
+        "margin": [
+          "/^-/"
+        ]
+      },
+      {
+        "message": "Disallowed \"%s: %s\" [r.1/named-color: /color$/; r.1/negative: margin]",
+        "severity": "error"
+      }
+    ],
+    "length-zero-no-unit": [
+      true,
+      {
+        "ignore": [
+          "custom-properties"
+        ],
+        "severity": "warning"
+      }
+    ]
+  }
+}`
 	named         = `[{"source":"/scratch/a.css","deprecations":[],"invalidOptionWarnings":[],"parseErrors":[],"errored":true,"warnings":[{"line":2,"column":33,"endLine":2,"endColumn":34,"rule":"declaration-property-value-allowed-list","severity":"warning","text":"Not allowed \"z-index: 9\" [r.1/stacking: z-index] (declaration-property-value-allowed-list)"},{"line":1,"column":13,"endLine":1,"endColumn":17,"rule":"declaration-property-value-disallowed-list","severity":"error","text":"Disallowed \"margin: -1px\" [r.1/named-color: /color$/; r.1/negative: margin] (declaration-property-value-disallowed-list)"},{"line":2,"column":19,"endLine":2,"endColumn":22,"rule":"declaration-property-value-disallowed-list","severity":"error","text":"Disallowed \"border-color: red\" [r.1/named-color: /color$/; r.1/negative: margin] (declaration-property-value-disallowed-list)"},{"line":3,"column":1,"endLine":3,"endColumn":23,"rule":"--report-descriptionless-disables","severity":"error","text":"Disable for \"all\" is missing a description"}]}]`
 	planted       = `[{"source":"/scratch/a.css","invalidOptionWarnings":[],"warnings":[{"line":2,"column":10,"rule":"color-no-hex","severity":"error","text":"t"}]}]`
 	unparsed      = `[{"source":"/scratch/a.css","invalidOptionWarnings":[],"parseErrors":[{"line":1,"column":1,"rule":"selector-max-id","severity":"error","text":"Cannot parse selector (parseError)","stylelintType":"parseError"}],"warnings":[]}]`
