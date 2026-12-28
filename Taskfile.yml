@@ -177,7 +177,7 @@ tasks:
         silent: true
 
   no-replace-plants:
-    desc: A replace in go.mod, go.work, a nested go.mod, tools/actionlint.mod and tools/gitleaks.mod is red naming its file, and clean files are green (gate/no-replace-plants.sh)
+    desc: A replace in go.mod, go.work, a nested go.mod, tools/actionlint.mod, tools/gitleaks.mod and tools/hatch.mod is red naming its file, and clean files are green (gate/no-replace-plants.sh)
     cmds:
       - cmd: sh gate/no-replace-plants.sh
         silent: true

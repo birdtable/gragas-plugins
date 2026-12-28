@@ -15,11 +15,7 @@
 # Run from the gate's root.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
-if [ "$#" -gt 0 ]; then
-  hatch="$*"
-else
-  hatch="sh $here/hatch.sh"
-fi
+hatch_cmd="$*"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
@@ -52,7 +48,7 @@ bundle() { # bundle <repo> <name> <middle>: plugins/<name>/1.0.0/plugin.wasm, wa
 push() { git -C "$tmp/$1" commit -q -m push; }
 leak() { # leak <repo>: hatch leak in the repo, the rest of the arguments as env, exit code in $rc, output in $tmp/out
   r="$1"; shift
-  ( cd "$tmp/$r" && env -u GRAGAS_NAMES_FILE "$@" $hatch leak --names-list-env GRAGAS_NAMES_FILE $cap ) > "$tmp/out" 2>&1 && rc=0 || rc=$?
+  ( cd "$tmp/$r" && env -u GRAGAS_NAMES_FILE "$@" ${hatch_cmd:-sh "$here/hatch.sh"} leak --names-list-env GRAGAS_NAMES_FILE $cap ) > "$tmp/out" 2>&1 && rc=0 || rc=$?
 }
 
 mkrepo control; bundle control alpha "made-up clean bytes"; push control
