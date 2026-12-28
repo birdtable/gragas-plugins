@@ -99,3 +99,17 @@ func TestAProjectFileWithAnAliasIsRefused(t *testing.T) {
 }
 
 func asWire(err error, we **wire.Error) bool { return errors.As(err, we) }
+
+// TestTwoOfAProjectsOwnFilesAreRefused: the lines are one file, so no built file is laid over twice.
+func TestTwoOfAProjectsOwnFilesAreRefused(t *testing.T) {
+	two := []wire.File{file(mergeFile, []byte("run:\n  tests: true\n")), file(mergeFile, []byte("run:\n  tests: false\n"))}
+	root, err := document(mergeInput(t, "preset.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = withOwn(root, two)
+	var we *wire.Error
+	if err == nil || !asWire(err, &we) || we.Path != "/own/1" {
+		t.Fatalf("want a refusal at /own/1, got %v", err)
+	}
+}
