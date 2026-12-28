@@ -39,7 +39,8 @@ html-validate's config names no files and has no overrides. So these are not don
 - With a flat `html-validate.config.*` in the project no line is added: html-validate then reads no `.htmlvalidate.*`.
 
 A findings run is given the config and its fixtures alone, so it refuses a config that extends a built file.
-`entries` reads it: the plan has the root's built file placed.
+`entries` reads the root's config and the root package's built file alone: the plan has that file placed, and the config
+and built file of a package below the root are not read.
 
 ## Settings of the whole config
 

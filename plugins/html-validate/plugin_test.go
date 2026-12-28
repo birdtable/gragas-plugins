@@ -35,6 +35,7 @@ func TestAnswers(t *testing.T) {
 		"24-findings": {`"ran":true`, `"key":"html-validate-disable"`, `"line":1,"column":1,"severity":"warning"`},
 		"25-findings": {`"ran":false`, `did not read a.html: an .htmlvalidateignore`},
 		"13-entries":  {`"key":"no-inline-style","on":true,"severity":"error"`},
+		"39-build":    {`{"rule":"r.two","what":"leaving out","folders":["apps/web"]`, `{"rule":"r.three","what":"leaving out","folders":["apps/web"]`, `{"rule":"r.seven","what":"leaving out","folders":["apps/web"]`, `{"rule":"r.six","what":"leaving out","folders":["apps/web/deep"]`},
 		"31-build":    {`\"void-style\": \"off\"`, `\"warn\"`, `export default`, `"at":"/extends","form":"list"`},
 	} {
 		got := answered(t, name)
@@ -42,6 +43,21 @@ func TestAnswers(t *testing.T) {
 			if !strings.Contains(got, w) {
 				t.Errorf("%s: %s is not in %s", name, w, got)
 			}
+		}
+	}
+}
+
+// TestKeyStaysOn: a key that another rule still needs is never switched off in a package below.
+func TestKeyStaysOn(t *testing.T) {
+	for _, name := range []string{"38-build", "39-build"} {
+		got := answered(t, name)
+		for _, key := range []string{"no-dup-id", "void-style", "no-trailing-whitespace"} {
+			if strings.Contains(got, `\"`+key+`\": \"off\"`) {
+				t.Errorf("%s: %s is switched off: %s", name, key, got)
+			}
+		}
+		if name == "39-build" && strings.Contains(got, `\"no-inline-style\": \"off\"`) {
+			t.Errorf("%s: no-inline-style is switched off: %s", name, got)
 		}
 	}
 }

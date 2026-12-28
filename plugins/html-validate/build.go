@@ -245,10 +245,20 @@ func joined(entries []wire.BuildEntry, folder string, missed *notDone) wire.Buil
 	return out
 }
 
-// held is a key as html-validate holds it in a package: its setting, and the rules that asked for it.
+// held is a key as html-validate holds it in a package: its setting, and every rule behind it.
 type held struct {
 	setting any
 	rules   []string
+}
+
+// union is a with what b holds besides.
+func union(a, b []string) []string {
+	for _, one := range b {
+		if !slices.Contains(a, one) {
+			a = append(a, one)
+		}
+	}
+	return a
 }
 
 // packageRules is the rules of the config of one package.
@@ -281,9 +291,26 @@ func packageRules(req wire.BuildRequest, pkg wire.BuildPackage, missed *notDone)
 		if err != nil {
 			return nil, err
 		}
-		rules[key] = held{setting, e.Rules}
+		var behind []string
+		for _, one := range byKey[key] {
+			if !one.Off {
+				behind = union(behind, one.Rules)
+			}
+		}
+		rules[key] = held{setting, behind}
 	}
 	return rules, nil
+}
+
+// keptOn is the rules behind a key that a package sets on over the folders above, which hold it on too. A rule of
+// theirs that a decision takes out of the package cannot go, and is named.
+func keptOn(req wire.BuildRequest, key string, mine, above []string, folder string, missed *notDone) []string {
+	for _, rule := range above {
+		if what := removed(req, rule, folder); what != "" {
+			missed.add([]string{rule}, what, named(folder), key+" stays on for another rule that needs it")
+		}
+	}
+	return union(mine, above)
 }
 
 // inherit is a key the folders above hold and a package does not ask. Where decisions take every rule of it out of the
@@ -440,7 +467,13 @@ func (HTMLValidate) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			maps.Copy(here, effective[above])
 		}
 		for _, key := range slices.Sorted(maps.Keys(here)) {
-			if _, asked := mine[key]; asked || here[key].setting == "off" {
+			if here[key].setting == "off" {
+				continue
+			}
+			if one, asked := mine[key]; asked {
+				if one.setting != "off" {
+					mine[key] = held{one.setting, keptOn(req, key, one.rules, here[key].rules, pkg.Folder, missed)}
+				}
 				continue
 			}
 			inherit(req, key, here[key].rules, pkg.Folder, mine, missed)
