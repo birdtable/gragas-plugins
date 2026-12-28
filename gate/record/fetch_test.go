@@ -16,6 +16,7 @@ func TestAWrongSumIsNotPlaced(t *testing.T) {
 	if os.Getenv("CI") != "true" {
 		t.Skip("did not run: it fetches a release, so it runs on CI alone")
 	}
+	t.Setenv("HATCH_BREAK", "1")
 	read := func(name string) string {
 		b, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(name)))
 		if err != nil {
