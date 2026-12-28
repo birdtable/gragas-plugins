@@ -87,7 +87,7 @@ func cases() []kase {
 	}
 	mine := func(text string) []wire.File { return file("project.json", text) }
 	bu := func(own []wire.File, entries ...wire.BuildEntry) wire.BuildRequest {
-		return wire.BuildRequest{ToolVersion: "15.3.3", VersionFrom: "manifest", Inputs: []wire.File{}, Places: map[string]wire.Value{}, Packages: pkgs(entries...), Own: append([]wire.File{}, own...), LeftOut: []wire.RuleLeftOut{}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}, StandsAt: ".gragas/presets/syncpack"}
+		return wire.BuildRequest{ToolVersion: "15.5.0", VersionFrom: "manifest", Inputs: []wire.File{}, Places: map[string]wire.Value{}, Packages: pkgs(entries...), Own: append([]wire.File{}, own...), LeftOut: []wire.RuleLeftOut{}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}, StandsAt: ".gragas/presets/syncpack"}
 	}
 	left := bu(nil, bound)
 	left.LeftOut = []wire.RuleLeftOut{{Rule: "supply.install.9", Folders: []string{}}}

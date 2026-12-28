@@ -3,7 +3,7 @@
   "features": [],
   "op": "build",
   "body": {
-    "tool_version": "15.3.3",
+    "tool_version": "15.5.0",
     "version_from": "manifest",
     "inputs": [],
     "places": {},
