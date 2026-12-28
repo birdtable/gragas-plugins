@@ -10,8 +10,8 @@ import (
 
 // TestAWrongSumIsNotPlaced: a release program is placed by the sha256 of its archive and of its program, so a row
 // with either wrong is red in hatch's own words, which a network error is not, and places nothing. ast-grep is a
-// zip, which a plugin's tests run, and zizmor a tar.gz, which the workflows check runs. It fetches the real
-// releases, so it runs on CI alone.
+// zip, which a plugin's tests run, and zizmor a tar.gz (a zip on windows), which the workflows check runs. It
+// fetches the real releases, so it runs on CI alone.
 func TestAWrongSumIsNotPlaced(t *testing.T) {
 	if os.Getenv("CI") != "true" {
 		t.Skip("did not run: it fetches a release, so it runs on CI alone")
@@ -40,8 +40,11 @@ func aWrongSumIsNotPlaced(t *testing.T, read func(string) string, pins, tool str
 		rows := pins
 		if key != "" {
 			// Every platform's, so the plant holds on whichever system runs it.
-			sum := regexp.MustCompile(`(` + key + `: )[0-9a-f]{64}`)
-			rows = pins[:at] + sum.ReplaceAllString(pins[at:], "${1}"+strings.Repeat("0", 64))
+			sum := regexp.MustCompile(key + `: [0-9a-f]{64}`)
+			rows = pins[:at] + sum.ReplaceAllStringFunc(pins[at:], func(pin string) string {
+				digits := len(key + ": ")
+				return pin[:digits] + firstDigitOff(pin[digits:])
+			})
 			if rows == pins {
 				t.Fatalf("%s: nothing was planted", name)
 			}
@@ -67,8 +70,19 @@ func aWrongSumIsNotPlaced(t *testing.T, read func(string) string, pins, tool str
 		if key != "" && (err == nil || len(placed) != 0) {
 			t.Errorf("%s: got %v %v, want a refusal and nothing placed", name, err, placed)
 		}
-		if key != "" && !regexp.MustCompile(`refused https://[^ ]+: `+who[key]+` has sha256 [0-9a-f]{64}, and the pin is 0{64}`).MatchString(out) {
-			t.Errorf("%s: red, but not with hatch's refusal of a sum off its pin: %s", name, out)
+		if key != "" {
+			said := regexp.MustCompile(`refused https://[^ ]+: ` + who[key] + ` has sha256 ([0-9a-f]{64}), and the pin is ([0-9a-f]{64})`).FindStringSubmatch(out)
+			if said == nil || said[2] != firstDigitOff(said[1]) {
+				t.Errorf("%s: red, but not with hatch's refusal of a sum one digit off its pin: %s", name, out)
+			}
 		}
 	}
+}
+
+// firstDigitOff is the sum with its first digit changed and the rest as it was, so a hatch that skips the first digit is caught.
+func firstDigitOff(sum string) string {
+	if sum[0] == '0' {
+		return "1" + sum[1:]
+	}
+	return "0" + sum[1:]
 }
