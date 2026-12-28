@@ -126,3 +126,69 @@ func ownData(config []wire.Config, name string) (string, string) {
 	i := slices.IndexFunc(config, func(c wire.Config) bool { return c.Path == name })
 	return fmt.Sprintf("/config/%d/data", i), config[i].Data.Text()
 }
+
+// writtenLayers is what the overrides of a JSON or YAML config set, and the config without them. It answers where
+// overridden refuses such a config for its rules alone, so that compare can say how those stand.
+func writtenLayers(name, text string) (overrides []layer, without string, ok bool) {
+	if javascript(name) {
+		return nil, "", false
+	}
+	doc, ok := readDoc(text)
+	list, listed := doc["overrides"].([]any)
+	if !ok || !listed {
+		return nil, "", false
+	}
+	for _, one := range list {
+		override, ok := one.(map[string]any)
+		if !ok {
+			return nil, "", false
+		}
+		o := layer{Rules: map[string]json.RawMessage{}}
+		for key, value := range override {
+			switch key {
+			case "files":
+				switch files := value.(type) {
+				case string:
+					o.Files = []string{files}
+				case []any:
+					for _, f := range files {
+						glob, ok := f.(string)
+						if !ok {
+							return nil, "", false
+						}
+						o.Files = append(o.Files, glob)
+					}
+				}
+			case "rules":
+				rules, ok := value.(map[string]any)
+				if !ok {
+					return nil, "", false
+				}
+				for rule, setting := range rules {
+					// A print writes each setting as null or a list, and a config may leave the list out.
+					if _, list := setting.([]any); !list && setting != nil {
+						setting = []any{setting}
+					}
+					raw, err := json.Marshal(setting)
+					if err != nil {
+						return nil, "", false
+					}
+					o.Rules[rule] = raw
+				}
+			case "customSyntax", "name", "plugins":
+			default:
+				return nil, "", false
+			}
+		}
+		if len(o.Files) == 0 {
+			return nil, "", false
+		}
+		overrides = append(overrides, o)
+	}
+	delete(doc, "overrides")
+	rest, err := json.Marshal(doc)
+	if err != nil {
+		return nil, "", false
+	}
+	return overrides, string(rest), true
+}

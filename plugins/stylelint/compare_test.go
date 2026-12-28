@@ -198,3 +198,48 @@ func TestCompareSaysAKnownDifferenceAsALine(t *testing.T) {
 		}
 	}
 }
+
+// TestCompareKeepsAKnownDifferenceBesideWhatIsNotRead: a rule known to be off is a line, beside a glob that is not
+// read and in the overrides of a JSON or YAML config too.
+func TestCompareKeepsAKnownDifferenceBesideWhatIsNotRead(t *testing.T) {
+	shaped := func(root string, overrides ...string) string {
+		return "// mine\nexport default {\n  \"rules\": {\"color-no-hex\": " + root + "},\n  \"overrides\": [" + strings.Join(overrides, ", ") + "]\n};\n"
+	}
+	over := func(glob, rule string) string {
+		return `{"files": ["` + glob + `"], "rules": {"color-no-hex": ` + rule + `}}`
+	}
+	const on, warn = `{"rules":{"color-no-hex":[true]}}`, `{"rules":{"color-no-hex":[true,{"severity":"warning"}]}}`
+	const want = `hex weaker true [""]`
+	for _, c := range []struct {
+		name, file, own, print string
+		unread                 int
+	}{
+		{"off beside a brace", builtName, shaped("[true]", over("old/**", "null"), over("new/{a,b}.css", "[true]")), on, 1},
+		{"off beside a class", builtName, shaped("[true]", over("old/**", "null"), over("new/[!a].css", "[true]")), on, 1},
+		{"off under a brace", builtName, shaped("[true]", over("new/{a,b}.css", "null")), on, 1},
+		{"a warning repeated", builtName, shaped(`[true, {"severity": "warning"}]`, over("**/*.{css,scss}", `[true, {"severity": "warning"}]`)), warn, 1},
+		{"off in JSON", ".stylelintrc.json", `{"rules":{"color-no-hex":true},"overrides":[{"files":["old/**"],"rules":{"color-no-hex":null}}]}`, on, 0},
+		{"off in YAML", ".stylelintrc.yaml", "rules:\n  color-no-hex: true\noverrides:\n  - files: old/**\n    rules:\n      color-no-hex: null\n", on, 0},
+	} {
+		out, err := Stylelint{}.Compare(wire.CompareRequest{
+			ToolVersion: "18.2.0",
+			Packages:    []wire.BuildPackage{{Folder: "", Entries: []wire.BuildEntry{preset("color-no-hex", "", "hex")}}},
+			Own:         []wire.File{{Path: c.file, Data: wire.Bytes{Data: []byte(c.own)}}},
+			Results:     []wire.Result{ran(0, c.print, "", "")},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, l := range out.Lines {
+			looser := "?"
+			if l.Looser != nil {
+				looser = fmt.Sprint(*l.Looser)
+			}
+			got = append(got, fmt.Sprintf("%s %s %s %q", l.Rule, l.Verdict, looser, l.Folders))
+		}
+		if strings.Join(got, "; ") != want || len(out.Unread) != c.unread {
+			t.Errorf("%s: lines %q, unread %+v", c.name, got, out.Unread)
+		}
+	}
+}

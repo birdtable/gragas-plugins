@@ -13,13 +13,16 @@ import (
 // rule off for some files, which no print shows, so compare calls nothing beside it covered.
 
 var (
-	exportRoot = regexp.MustCompile(`\bexport\s+default\b|\bmodule\s*\.\s*exports\s*=`)
-	imports    = regexp.MustCompile(`\bimport\s+([A-Za-z_$][\w$]*)?\s*,?\s*(\{[^{}]*\}|\*\s*as\s+[A-Za-z_$][\w$]*)?\s*from\s*["']([^"'\n]+)["']`)
-	required   = regexp.MustCompile(`\b(?:const|let|var)\s+([A-Za-z_$][\w$]*|\{[^{}]*\})\s*=\s*require\(\s*["']([^"'\n]+)["']\s*\)`)
-	declared   = regexp.MustCompile(`\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*`)
-	chainHead  = regexp.MustCompile(`^[A-Za-z_$][\w$]*`)
-	chainStep  = regexp.MustCompile(`^\s*\??\.\s*[A-Za-z_$][\w$]*`)
-	statement  = regexp.MustCompile(`;|\n\s*(?:const|let|var|export|import|module)\b`)
+	// moduleWord and exportsWord are the two words of a CommonJS export.
+	moduleWord  = regexp.MustCompile(`\bmodule\b`)
+	exportsWord = regexp.MustCompile(`\bexports\b`)
+	exportRoot  = regexp.MustCompile(`\bexport\s+default\b|\bmodule\s*\.\s*exports\s*=`)
+	imports     = regexp.MustCompile(`\bimport\s+([A-Za-z_$][\w$]*)?\s*,?\s*(\{[^{}]*\}|\*\s*as\s+[A-Za-z_$][\w$]*)?\s*from\s*["']([^"'\n]+)["']`)
+	required    = regexp.MustCompile(`\b(?:const|let|var)\s+([A-Za-z_$][\w$]*|\{[^{}]*\})\s*=\s*require\(\s*["']([^"'\n]+)["']\s*\)`)
+	declared    = regexp.MustCompile(`\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*`)
+	chainHead   = regexp.MustCompile(`^[A-Za-z_$][\w$]*`)
+	chainStep   = regexp.MustCompile(`^\s*\??\.\s*[A-Za-z_$][\w$]*`)
+	statement   = regexp.MustCompile(`;|\n\s*(?:const|let|var|export|import|module)\b`)
 	// handsOn are the calls that give their arguments back as the config's list.
 	handsOn = map[string]string{"defineConfig": "eslint/config", "globalIgnores": "eslint/config", "tseslint.config": "typescript-eslint"}
 )
@@ -46,6 +49,10 @@ func takenWhole(config []wire.Config) []string {
 		o.names()
 		if root := exportRoot.FindStringIndex(o.code); root != nil {
 			o.value(root[1], o.end(root[1]))
+			// Only the first export is followed, so any other place that names it may change it.
+			if strings.HasPrefix(o.code[root[0]:], "module") && (len(moduleWord.FindAllString(o.code, -1)) > 1 || len(exportsWord.FindAllString(o.code, -1)) > 1) {
+				o.found = append(o.found, "module.exports is named more than once")
+			}
 		} else {
 			o.found = append(o.found, "what the file exports cannot be followed")
 		}
@@ -242,7 +249,8 @@ func (o *outside) chain(from, to int) {
 	case name == "undefined" || name == "null" || name == "false" || name == "true":
 	case ok:
 		// Its declaration and this use: any other use could change it.
-		if at != to || o.mentions(name) > 2 {
+		// A member's value is not followed: an object can hold another's under any name.
+		if at != to || full != name || o.mentions(name) > 2 {
 			o.found = append(o.found, name+" is changed or read in part after it is made")
 		}
 		if !o.seen[name] {
@@ -306,6 +314,14 @@ func ignoredBeside(config []wire.Config, whole []string) []string {
 				if p := m[1] + m[2] + m[3]; slices.Contains(whole, p) {
 					out = append(out, p)
 				}
+			}
+		}
+	}
+	// A basePath moves what ignores names, so no probe shows what is off there.
+	if slices.Contains(whole, "basePath") {
+		for _, f := range scan(config) {
+			if slices.ContainsFunc(f.at, func(at []int) bool { return !strings.HasPrefix(f.text[at[0]:], "files") }) {
+				out = append(out, "basePath")
 			}
 		}
 	}

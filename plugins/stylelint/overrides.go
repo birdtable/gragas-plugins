@@ -170,3 +170,16 @@ func excepted(every []wire.Entry, overrides []layer) ([]wire.Entry, error) {
 	}
 	return out, nil
 }
+
+// everyRead is the overrides with each glob that cannot be said replaced, so that what is known to be set for some
+// files is read as that, whichever files they are.
+func everyRead(overrides []layer) []layer {
+	out := slices.Clone(overrides)
+	for i, o := range out {
+		files := slices.DeleteFunc(slices.Clone(o.Files), climbs)
+		if _, ok := readable(files); !ok || len(files) > mostFiles {
+			out[i].Files = []string{"unread"}
+		}
+	}
+	return out
+}

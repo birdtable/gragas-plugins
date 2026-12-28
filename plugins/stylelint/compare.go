@@ -44,14 +44,43 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 		return out, nil, nil
 	}
 	data := own.Data
+	read := data
+	written, without, isWritten := writtenLayers(own.Path, data.Text())
+	if isWritten {
+		read = wire.Bytes{Data: []byte(without)}
+	}
 	got, err := s.Entries(wire.EntriesRequest{Gathered: wire.Gathered{
 		ToolVersion: req.ToolVersion,
-		Config:      []wire.Config{{Path: own.Path, Data: &data}},
+		Config:      []wire.Config{{Path: own.Path, Data: &read}},
 		Have:        req.Results,
 	}, Target: "source"})
 	if err != nil {
 		unread(own.Path, err.Error())
 		return out, nil, nil
+	}
+	_, overrides, err := builtLayers(own.Path, data.Text())
+	if err != nil {
+		unread(own.Path, err.Error())
+		return out, nil, nil
+	}
+	if isWritten {
+		overrides = written
+		if got.Entries, err = excepted(got.Entries, written); err != nil {
+			unread(own.Path, err.Error())
+			return out, nil, nil
+		}
+	}
+	// stated is what is set for some files, said whether or not their globs are read.
+	stated := map[string]wire.Entry{}
+	if len(overrides) > 0 {
+		every, err := excepted(slices.Clone(got.Entries), everyRead(overrides))
+		if err != nil {
+			unread(own.Path, err.Error())
+			return out, nil, nil
+		}
+		for _, e := range every {
+			stated[e.Key] = e
+		}
 	}
 	if leavesOut(req.Results) {
 		notSeen("the config sets ignoreFiles, and whether the files it names are checked is not compared")
@@ -90,7 +119,6 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 			}
 			if found && notRead(have[held]) {
 				notSeen(pkg.Folder + ": an override sets " + held + " for some files in a way that is not read")
-				continue
 			}
 			if !found {
 				if len(ours.Files) > 0 || len(ours.Exempt) > 0 {
@@ -105,7 +133,11 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 			side, known := stands(ours.PresetEntry, theirs)
 			line := wire.CompareLine{File: own.Path, Folders: folders, Verdict: wire.VerdictCovered,
 				Ours: shown(ours.Severity, ours.Value, ours.Options), Theirs: shown(theirs.Severity, theirs.Value, theirs.Options)}
-			switch otherwise, less := setOtherwise(have[held]); {
+			some := have[held]
+			if e, ok := stated[held]; ok {
+				some = e
+			}
+			switch otherwise, less := setOtherwise(some); {
 			case otherwise:
 				// Some files hold another setting: a difference, looser where one has the rule off or lower.
 				line.Verdict = wire.VerdictWeaker
@@ -166,9 +198,12 @@ func notRead(e wire.Entry) bool {
 }
 
 // setOtherwise reports whether some files have the entry off or set otherwise, and whether one has it off or only
-// warning. It is asked of an entry whose every except is read.
+// warning. An except that is not read says neither.
 func setOtherwise(e wire.Entry) (otherwise, less bool) {
 	for _, x := range e.Except {
+		if x.On == nil {
+			continue
+		}
 		off := !*x.On || x.Severity == wire.SeverityWarning && e.Severity != wire.SeverityWarning
 		less = less || off
 		otherwise = otherwise || off || x.Severity != e.Severity ||

@@ -11,7 +11,7 @@ import (
 )
 
 // TestARuleThatIsOffForSomeFilesIsNotJudged: no probe answers what such a pattern names, so the rule gets a line that
-// names it and gives no looser.
+// names it as weaker.
 func TestARuleThatIsOffForSomeFilesIsNotJudged(t *testing.T) {
 	p, err := declarative.New(adapter)
 	if err != nil {
@@ -30,7 +30,7 @@ func TestARuleThatIsOffForSomeFilesIsNotJudged(t *testing.T) {
 			Printed:     map[string][]wire.Result{"": {printed}},
 		})
 		for _, line := range got.Lines {
-			if line.Rule == "debug" && line.Verdict != verdictCovered && line.Looser == nil {
+			if line.Rule == "debug" && line.Verdict == verdictWeaker {
 				return false
 			}
 		}
@@ -253,6 +253,70 @@ func TestCompareCoversNothingBesideWhatItDoesNotSee(t *testing.T) {
 		got := printedIn(t, "export default [{ rules: { \"no-debugger\": \"error\" } }, "+object+"];\n", map[string]string{"": on})
 		if len(got.Lines) != 0 || len(got.Unread) != 0 || len(got.Unseen) == 0 {
 			t.Errorf("%s: lines %q, unread %v, unseen %v", object, linesOf(got.Lines), got.Unread, got.Unseen)
+		}
+	}
+}
+
+// TestTheReadersInputsAreNotCovered: each sets a rule off where no print shows it.
+func TestTheReadersInputsAreNotCovered(t *testing.T) {
+	p, err := declarative.New(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := Eslint{p}
+	exit := 0
+	printed := wire.Result{Kind: wire.KindRun, Exit: &exit, Files: []wire.File{}, Stdout: &wire.Bytes{Data: []byte(`{"rules":{"no-debugger":[2]}}`)}}
+	ban := packageEntry{PresetEntry: wire.PresetEntry{Key: "no-debugger", Target: "source", Severity: wire.SeverityError, Rules: []string{"debug"}}}
+	compare := func(name, text string) compareResponse {
+		return e.compare(compareRequest{
+			ToolVersion: "10.16.0",
+			Packages:    []packageEntries{{Folder: "", Entries: []packageEntry{ban}}},
+			Config:      []wire.Config{{Path: name, Data: &wire.Bytes{Data: []byte(text)}}},
+			Own:         []wire.File{{Path: name}},
+			Printed:     map[string][]wire.Result{"": {printed}},
+		})
+	}
+	covered := func(got compareResponse) bool {
+		return slices.ContainsFunc(got.Lines, func(l comparedLine) bool { return l.Rule == "debug" && l.Verdict == verdictCovered })
+	}
+	const on = "import quiet from \"quiet-pkg\";\nconst on = { rules: { \"no-debugger\": \"error\" } };\n"
+	const cjs = "const quiet = require(\"quiet-pkg\");\nconst on = { rules: { \"no-debugger\": \"error\" } };\nmodule.exports = [on];\n"
+	for name, text := range map[string]string{
+		"a member":          on + "const shared = { base: quiet };\nexport default [on, shared.base];\n",
+		"a short member":    on + "const shared = { quiet };\nexport default [on, shared.quiet];\n",
+		"a member's spread": on + "const shared = { base: [quiet] };\nexport default [on, ...shared.base];\n",
+		"a push":            cjs + "module.exports.push(quiet);\n",
+		"an index":          cjs + "module.exports[1] = quiet;\n",
+		"a second export":   cjs + "if (process.env.CI) module.exports = quiet;\n",
+	} {
+		file := "eslint.config.mjs"
+		if strings.HasPrefix(text, "const quiet = require") {
+			file = "eslint.config.cjs"
+		}
+		if got := compare(file, text); covered(got) {
+			t.Errorf("%s: covered, and unseen %v", name, got.Unseen)
+		}
+	}
+	for _, ignores := range []string{`["**"]`, `["**/*.js"]`} {
+		got := compare("eslint.config.mjs", on+"export default [on, { basePath: \"src/legacy\", ignores: "+ignores+" }];\n")
+		if covered(got) || len(got.Unseen) == 0 {
+			t.Errorf("basePath with ignores %s: %v, %v", ignores, got.Lines, got.Unseen)
+		}
+	}
+	for _, object := range []string{
+		`{ files: ["**/*.test.ts"], rules: { "no-debugger": "off" } }`,
+		`{ files: ["**/*.test.ts"], rules: { "no-debugger": ["warn"] } }`,
+		`{ basePath: "src/legacy", rules: { "no-debugger": 0 } }`,
+	} {
+		got := compare("eslint.config.mjs", on+"export default [on, "+object+"];\n")
+		var lines []comparedLine
+		for _, l := range got.Lines {
+			if l.Rule == "debug" {
+				lines = append(lines, l)
+			}
+		}
+		if len(lines) != 1 || lines[0].Verdict != verdictWeaker || lines[0].Looser == nil || !*lines[0].Looser {
+			t.Errorf("%s: want one weaker line that is looser, got %+v", object, lines)
 		}
 	}
 }

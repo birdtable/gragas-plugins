@@ -31,7 +31,7 @@ func quietRules(config []wire.Config) map[string][]string {
 // quietBeside is quietRules where what unseen says of the config is in hand.
 func quietBeside(config []wire.Config, whole []string) map[string][]string {
 	out := map[string][]string{}
-	unfollowed(config, whole, func(object, code, _ string, named []string) { quietIn(object, code, named, out) })
+	unfollowed(config, whole, func(object, code, _ string, named []string) { quietIn(object, code, named, out, nil) })
 	return out
 }
 
@@ -92,8 +92,33 @@ func withoutObjects(object, code string) string {
 	return string(out)
 }
 
-// quietIn adds to out each rule that a written out rules object within object sets below error.
-func quietIn(object, code string, named []string, out map[string][]string) {
+// offValue and warnValue are a rule's value that switches it off or sets it to warn.
+var (
+	offValue  = regexp.MustCompile(`^\[?\s*(?:"off"|'off'|0)\s*(?:[,\]]|$)`)
+	warnValue = regexp.MustCompile(`^\[?\s*(?:"warn"|'warn'|1)\s*(?:[,\]]|$)`)
+)
+
+// quietValues is each value that such an object sets a rule to below error, by the rule's key.
+func quietValues(config []wire.Config, whole []string) map[string][]string {
+	out := map[string][]string{}
+	unfollowed(config, whole, func(object, code, _ string, named []string) { quietIn(object, code, named, map[string][]string{}, out) })
+	return out
+}
+
+// looserThan says whether one of values is known to hold less than severity: nil where none is.
+func looserThan(severity wire.Severity, values []string) *bool {
+	if !slices.ContainsFunc(values, func(v string) bool {
+		return offValue.MatchString(v) || severity == wire.SeverityError && warnValue.MatchString(v)
+	}) {
+		return nil
+	}
+	looser := true
+	return &looser
+}
+
+// quietIn adds to out each rule that a written out rules object within object sets below error, and to values,
+// where it is given, what each is set to.
+func quietIn(object, code string, named []string, out, values map[string][]string) {
 	for _, open := range rulesAt.FindAllStringIndex(object, -1) {
 		end := closing(code, open[1]-1)
 		if end < 0 {
@@ -111,6 +136,9 @@ func quietIn(object, code string, named []string, out map[string][]string) {
 				if ok && !atError.MatchString(strings.TrimSpace(value)) {
 					rule := strings.Trim(strings.TrimSpace(key), "\"'`")
 					out[rule] = append(out[rule], named...)
+					if values != nil {
+						values[rule] = append(values[rule], strings.TrimSpace(value))
+					}
 				}
 				start = i + 1
 			}
@@ -142,6 +170,7 @@ func netted(r compareRequest, file string, out compareResponse) compareResponse 
 		out.Lines = slices.DeleteFunc(out.Lines, func(l comparedLine) bool { return l.Verdict == verdictCovered })
 	}
 	quiet := quietBeside(r.Config, whole)
+	values, looser := quietValues(r.Config, whole), map[string]*bool{}
 	folders := map[string][]string{}
 	for _, pkg := range r.Packages {
 		for _, ours := range pkg.Entries {
@@ -153,19 +182,24 @@ func netted(r compareRequest, file string, out compareResponse) compareResponse 
 				continue
 			}
 			for _, rule := range ours.Rules {
+				if l := looserThan(ours.Severity, values[key]); l != nil {
+					looser[rule] = l
+				}
 				if !slices.Contains(folders[rule], pkg.Folder) {
 					folders[rule] = append(folders[rule], pkg.Folder)
 				}
 			}
 		}
 	}
+	// A rule that is off or set otherwise somewhere is not covered.
+	out.Lines = slices.DeleteFunc(out.Lines, func(l comparedLine) bool { return l.Verdict == verdictCovered && folders[l.Rule] != nil })
 	for _, line := range out.Lines {
 		if line.Verdict == verdictWeaker {
 			delete(folders, line.Rule)
 		}
 	}
 	for _, rule := range slices.Sorted(maps.Keys(folders)) {
-		out.Lines = append(out.Lines, comparedLine{File: file, Rule: rule, Folders: folders[rule], Verdict: verdictStricter})
+		out.Lines = append(out.Lines, comparedLine{File: file, Rule: rule, Folders: folders[rule], Verdict: verdictWeaker, Looser: looser[rule]})
 	}
 	return out
 }
