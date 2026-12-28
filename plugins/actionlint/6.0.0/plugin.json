@@ -3,7 +3,7 @@
   "needs": ["off-entries"],
   "kind": "tool",
   "name": "actionlint",
-  "version": "5.0.0",
+  "version": "6.0.0",
   "config_loads_code": false,
   "code_configs": [],
   "tool": "actionlint",
@@ -28,6 +28,9 @@
       "install",
       "github.com/rhysd/actionlint/cmd/actionlint@v1.7.12"
     ]
+  },
+  "config": {
+    "files": [".github/actionlint.yaml", ".github/actionlint.yml"]
   },
   "place": [
     "actionlint.yaml"
