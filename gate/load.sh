@@ -218,11 +218,14 @@ load_golangci_lint() (
   cd "$w/book"
   printf "tool-paths:\n  '%s':\n    golangci-lint@2.15.0: '%s'\n" "$PWD" "$p/bin/golangci-lint" >>"$GRAGAS_CONFIG"
   d=rulebook/pairs/go.layout.3/1
+  # TRIAL: the pair in the form the rulebook's next release has it: a folder a side, no toolchain line, ledger.go beside.
+  rm "$d/good.mod" "$d/bad.mod"
   mkdir "$d/good" "$d/bad"
-  mv "$d/good.mod" "$d/good/go.mod"
-  mv "$d/bad.mod" "$d/bad/go.mod"
-  printf 'package ledger\n' >"$d/good/a.go"
-  printf 'package ledger\n' >"$d/bad/a.go"
+  printf 'module example.com/ledger\n\ngo 1.27.4\n' >"$d/good/go.mod"
+  printf 'module example.com/ledger\n\ngo 1.27.4\n\nreplace example.com/other => ../other\n' >"$d/bad/go.mod"
+  printf '// Package ledger keeps accounts.\npackage ledger\n' >"$d/good/ledger.go"
+  cp "$d/good/ledger.go" "$d/bad/ledger.go"
+  git hash-object "$d/bad/go.mod" "$d/bad/ledger.go" "$d/good/go.mod" "$d/good/ledger.go"
   goroot=$(GOTOOLCHAIN="$GO_PIN" go env GOROOT)
   # TRIAL: gragas leaves out of a run's PATH a folder another account can write, so go's whole tree goes into a
   # folder only this account writes. The lines show who may write the folders, and the image's own go.
