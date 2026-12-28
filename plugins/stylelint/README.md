@@ -46,13 +46,23 @@ A findings run whose config is the built file itself runs Stylelint with that fi
 taken as built only in the shape `build` writes: the mark's line, then `export default` of JSON with `rules`,
 `overrides` and `reportDescriptionlessDisables`. Any other config is printed first, as below.
 
+`entries` reads a built file with `overrides`, of the root or of a package below it. The print is of one `.css` file and
+holds only the overrides that file is among, so what holds in every file is read from the built file's own rules, and
+each override is an exception of the entries it sets: its `files`, read from the folder of the config as the file has
+them, and what holds there. A glob that climbs out of that folder takes no file below it and is left out, with the
+exception where no glob is left. gragas reads no backslash, bracket or brace in a glob: a folder such as `app/(shop)` is
+said without its backslashes, and an exception whose glob needs one of those, or with more than 1024 globs, says only
+that the entry is set otherwise, at `overrides`. An entry that only overrides set is off outside them. The exceptions
+stand in the file's order. Where an entry has options and an override's setting has none, that exception says `{}`. An
+entry with more than 1024 says only that it is set otherwise, at `overrides`.
+
 `plan` reads the built file of the root for a config that names it, so `entries` lists what it brings. A findings run is
 given the config and its fixtures alone, so it refuses a config that extends a file under `.gragas/presets/stylelint/`,
 by name: run it with the built file as the config, or check the project with Stylelint itself. The project's own
 Stylelint runs read the line as usual.
 
 The line in a package's folder names `.gragas/presets/stylelint/<folder>/`, which `plan` does not read, so `entries`
-cannot print that package's config and fails.
+cannot print that package's config and fails. The package's built file itself is read.
 
 ## One setting, several rules of a book
 
@@ -77,14 +87,14 @@ own properties, and it names its rule ids.
 - A function in a named package's secondary options is dropped without a name.
 - A JavaScript config is walked once, as the object its file gives when it is loaded; a config that gives Stylelint
   another afterwards is not caught, and its files are then checked with the printed config.
-- An override of the project's config that sets or switches off a rule is refused, naming the rule. `entries` takes one
+- An override of a config that is not a built file and that sets or switches off a rule is refused, naming the rule. `entries` takes one
   that only gives a `customSyntax`. A JavaScript config is read as text: wherever the word `overrides` stands in it, a
   comment too, what follows must be a list written in place, whose objects give `files`, `name` and `customSyntax` as
   literal text, or the config is refused. A whole quoted name that ends in `-overrides`, as a rule's may, is not that
   word.
 - A run ends as not run where an object under `extends` has `overrides` of its own, and `entries` refuses such a JSON
   or YAML config.
-- An entry is the rule as it applies to one `.css` file: what a package or an imported config under `extends` overrides
+- Of a config that is not a built file, an entry is the rule as it applies to one `.css` file: what a package or an imported config under `extends` overrides
   for other files is in no entry.
 - A config that names a package in `extends` is checked only when the package resolves in the run, and up to 16
   files; else it ends as not run. The config is then printed for each file too, and a print

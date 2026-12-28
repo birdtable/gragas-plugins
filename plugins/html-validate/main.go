@@ -1,4 +1,4 @@
-// Command html-validate is the html-validate plugin of plugin contract 3: one entry for each rule of the printed
+// Command html-validate is the html-validate plugin of plugin contract 4: one entry for each rule of the printed
 // config. Built for wasip1 it is plugins/html-validate/<version>/plugin.wasm.
 package main
 

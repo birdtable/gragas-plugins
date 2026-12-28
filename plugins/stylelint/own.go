@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -17,7 +18,7 @@ var builtShape = regexp.MustCompile(`^// [^\r\n\x{2028}\x{2029}]*\nexport defaul
 // isBuilt reports whether the config is a built file, of the keys build writes and no other.
 func isBuilt(name, text string) bool {
 	m := builtShape.FindStringSubmatch(text)
-	if name != builtName || m == nil {
+	if path.Base(name) != builtName || m == nil {
 		return false
 	}
 	var config map[string]any
