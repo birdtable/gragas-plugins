@@ -10,4 +10,4 @@ changie is judged, which every rule's `not_done` says.
 
 An entry with no value is not done.
 
-A project with no changie config has every rule asked reported as missing.
+Asked with no config, the plugin reports every rule asked as missing.

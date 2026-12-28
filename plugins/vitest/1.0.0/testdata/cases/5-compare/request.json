@@ -3,7 +3,7 @@
   "features": [],
   "op": "compare",
   "body": {
-    "tool_version": "5.0.5",
+    "tool_version": "3.0.0",
     "packages": [
       {
         "folder": "",

@@ -137,7 +137,7 @@ func parse(tokens []token, depth int) value {
 		m := body[i:j]
 		i = j + 1
 		switch {
-		case len(m) >= 3 && (m[0].kind == word || m[0].kind == str) && m[1].is(":") && !strings.Contains(m[0].text, `\`):
+		case len(m) >= 3 && (m[0].kind == word || m[0].kind == str) && m[1].is(":") && !strings.Contains(m[0].text, `\`) && m[0].text != "__proto__":
 			v.members[m[0].text] = append(v.members[m[0].text], parse(m[2:], depth+1))
 		case len(m) == 1 && m[0].kind == word:
 			v.members[m[0].text] = append(v.members[m[0].text], value{line: m[0].line, tokens: m})

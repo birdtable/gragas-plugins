@@ -21,10 +21,8 @@ const (
 	globalsKey  = "globals"
 )
 
-// defaults are what Vitest takes for a setting a config does not name, true for the major version defaultsMajor.
+// defaults are what Vitest takes for a setting a config does not name, the same in 3, 4 and 5.
 var defaults = map[string]any{passKey: false, providerKey: "v8", globalsKey: false}
-
-const defaultsMajor = "5."
 
 // builtName is the reference file Build writes.
 const builtName = "vitest.yaml"

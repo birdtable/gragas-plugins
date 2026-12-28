@@ -10,18 +10,18 @@ with the entries. Nothing of the project's is run. No run of Vitest is judged, w
 | `coverage.provider` | a provider's name | `test.coverage.provider` | `v8` |
 | `globals` | true or false | `test.globals` | `false` |
 
-The defaults are Vitest 5's. With another major version a setting the config does not name is unread.
+The defaults are the same in Vitest 3, 4 and 5.
 
 ## What is read
 
 Judged only: a file of imports and one default export, which is an object literal or `defineConfig` of `vitest/config`
 or `vite` around one, with `test` a literal object in it and each setting a plain literal. Anything else is **unread**,
 which is not a pass: a spread, a computed key, a call, a condition, a name, `mergeConfig`, a function, a key that
-stands twice, another statement, `test.projects`, `test.workspace`, a workspace file, or a file past 256 KiB or 64
+stands twice, another statement, `test.projects`, `test.workspace`, a workspace or projects file, or a file past 256 KiB or 64
 levels of nesting.
 
-In a folder `vitest.config.*` goes before `vite.config.*`. Two configs of the name that counts are both unread. A
-project with no config has every rule asked reported as missing.
+In a folder `vitest.config.*` goes before `vite.config.*`. Two configs of the name that counts are both unread.
+Asked with no config, the plugin reports every rule asked as missing.
 
 ## What is not seen
 

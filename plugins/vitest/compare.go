@@ -56,7 +56,7 @@ func counted(own []wire.File) (files []wire.File, unread []wire.Unread) {
 	for _, f := range own {
 		dir, name := path.Split(f.Path)
 		stem := strings.TrimSuffix(name, path.Ext(name))
-		if stem == "vitest.workspace" {
+		if stem == "vitest.workspace" || stem == "vitest.projects" {
 			unread = append(unread, wire.Unread{File: f.Path, Why: "a workspace file sets settings of its own, which are not read"})
 			continue
 		}
@@ -122,7 +122,7 @@ func (Vitest) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 		}
 		var why []string
 		for _, key := range slices.Sorted(maps.Keys(w)) {
-			theirs, line, err := at(root, test, key, req.ToolVersion)
+			theirs, line, err := at(root, test, key)
 			if err != nil {
 				why = append(why, err.Error())
 				continue
@@ -146,8 +146,8 @@ func (Vitest) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 }
 
 // at is what a config gives a setting of its test object, and the line that says so. A setting it does not name is
-// Vitest's default, for the version the default is true of.
-func at(root value, test *value, key, version string) (any, int, error) {
+// Vitest's default.
+func at(root value, test *value, key string) (any, int, error) {
 	line := root.line
 	if test != nil {
 		line = test.line
@@ -159,9 +159,6 @@ func at(root value, test *value, key, version string) (any, int, error) {
 			theirs, err := literal(*v)
 			return theirs, v.line, err
 		}
-	}
-	if !strings.HasPrefix(version, defaultsMajor) {
-		return nil, 0, fmt.Errorf("line %d: test.%s is not set, and the default of Vitest %s is not known", line, key, version)
 	}
 	return defaults[key], line, nil
 }

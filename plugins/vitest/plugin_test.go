@@ -90,6 +90,9 @@ func TestUnread(t *testing.T) {
 		"mergeConfig":            "import { mergeConfig } from 'vite'\nexport default mergeConfig(a, {})\n",
 		"a function":             "import { defineConfig } from 'vite'\nexport default defineConfig(() => ({}))\n",
 		"test by name":           "export default { test: shared }\n",
+		"a slash after !":        wrap("a: x! / 1, globals: true, b: 2 / 1,"),
+		"__proto__ at the top":   "export default { __proto__: { test: { globals: true } } }\n",
+		"__proto__ in test":      wrap("'__proto__': { globals: true },"),
 		"a key twice":            wrap("globals: false, globals: true,"),
 		"test twice":             "export default { test: {}, test: { globals: true } }\n",
 		"projects":               wrap("projects: ['a'],"),
@@ -114,10 +117,12 @@ func TestUnread(t *testing.T) {
 	}
 }
 
-func TestAnAbsentSettingOfAnotherVersionIsUnread(t *testing.T) {
-	lines, unread := compare(t, "4.1.0", own("vitest.config.ts", "export default {}\n"))
-	if lines != "" || len(unread) != 1 {
-		t.Errorf("got %q %q", lines, unread)
+// TestTheDefaultsHoldOverTheRange: gragas hands compare the lowest version the manifest serves.
+func TestTheDefaultsHoldOverTheRange(t *testing.T) {
+	for _, version := range []string{"3.0.0", "4.1.0", "5.0.5"} {
+		if lines, unread := compare(t, version, own("vitest.config.ts", "export default {}\n")); lines != "" || len(unread) != 0 {
+			t.Errorf("%s: got %q %q", version, lines, unread)
+		}
 	}
 }
 
@@ -134,6 +139,7 @@ func TestWhichFileCounts(t *testing.T) {
 		"each folder":        {[]string{"a/vitest.config.ts", fine, "vitest.config.ts", weak}, "1 tests.runners.13", 0},
 		"two of one name":    {[]string{"vitest.config.js", fine, "vitest.config.ts", weak}, "", 2},
 		"a workspace file":   {[]string{"vitest.workspace.ts", fine}, "", 1},
+		"a projects file":    {[]string{"vitest.projects.json", "[]"}, "", 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			lines, unread := compare(t, "5.0.5", own(c.files...))

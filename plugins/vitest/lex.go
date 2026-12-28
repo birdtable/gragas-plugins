@@ -182,7 +182,7 @@ func (l *lexer) template(depth int) error {
 func (l *lexer) regex() error {
 	if len(l.tokens) > 0 {
 		last := l.tokens[len(l.tokens)-1]
-		if last.kind != punct || !strings.Contains(":[,(=!&|?", last.text) {
+		if last.kind != punct || !strings.Contains(":[,(=&|?", last.text) {
 			return errors.New("a slash the plugin cannot tell apart")
 		}
 	}

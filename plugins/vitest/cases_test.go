@@ -25,7 +25,7 @@ func cases() []kase {
 			Packages: packages(values), Own: []wire.File{}, LeftOut: []wire.RuleLeftOut{}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}}
 	}
 	compare := func(files ...string) wire.CompareRequest {
-		return wire.CompareRequest{ToolVersion: "5.0.5", Packages: packages(all), Built: []wire.File{}, Own: own(files...), Results: []wire.Result{}}
+		return wire.CompareRequest{ToolVersion: "3.0.0", Packages: packages(all), Built: []wire.File{}, Own: own(files...), Results: []wire.Result{}}
 	}
 	return []kase{
 		{"1-build", "build", build(all)},
