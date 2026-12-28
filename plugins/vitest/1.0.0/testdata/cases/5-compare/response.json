@@ -2,7 +2,8 @@
   "ok": {
     "lines": [],
     "missing": [],
-    "unread": [
+    "unread": [],
+    "unseen": [
       {
         "file": "vitest.config.ts",
         "why": "line 4: a spread, a computed key or a member that is not read"

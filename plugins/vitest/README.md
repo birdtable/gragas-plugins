@@ -15,12 +15,15 @@ The defaults are the same in Vitest 3, 4 and 5.
 ## What is read
 
 Judged only: a file of imports and one default export, which is an object literal or `defineConfig` of `vitest/config`
-or `vite` around one, with `test` a literal object in it and each setting a plain literal. Anything else is **unread**,
-which is not a pass: a spread, a computed key, a call, a condition, a name, `mergeConfig`, a function, a key that
-stands twice, another statement, `test.projects`, `test.workspace`, a workspace or projects file, or a file past 256 KiB or 64
-levels of nesting.
+or `vite` around one, with `test` a literal object in it and each setting a plain literal. Anything else is
+**unseen**: a spread, a computed key, a call, a condition, a name, `mergeConfig`, a function, a key that stands twice,
+another statement, `test.projects`, `test.workspace`, or a workspace or projects file. gragas says so and ends no run
+for it, and what was seen is still held.
 
-In a folder `vitest.config.*` goes before `vite.config.*`. Two configs of the name that counts are both unread.
+A file that could not be read is **unread**, which is not a pass: past 256 KiB or 64 levels of nesting, or text the
+plugin cannot split, such as an unended string or a slash it cannot tell apart.
+
+In a folder `vitest.config.*` goes before `vite.config.*`. Two configs of the name that counts are both unseen.
 Asked with no config, the plugin reports every rule asked as missing.
 
 ## What is not seen

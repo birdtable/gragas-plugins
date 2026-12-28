@@ -50,14 +50,14 @@ func literal(v value) (any, error) {
 }
 
 // counted are the files of own that Vitest reads: in a folder, vitest.config.* goes before vite.config.*. More than
-// one of the kind that counts, and a workspace file, are unread.
-func counted(own []wire.File) (files []wire.File, unread []wire.Unread) {
+// one of the kind that counts, and a workspace file, are unseen.
+func counted(own []wire.File) (files []wire.File, unseen []wire.Unread) {
 	folders := map[string]map[string][]wire.File{}
 	for _, f := range own {
 		dir, name := path.Split(f.Path)
 		stem := strings.TrimSuffix(name, path.Ext(name))
 		if stem == "vitest.workspace" || stem == "vitest.projects" {
-			unread = append(unread, wire.Unread{File: f.Path, Why: "a workspace file sets settings of its own, which are not read"})
+			unseen = append(unseen, wire.Unread{File: f.Path, Why: "a workspace file sets settings of its own, which are not read"})
 			continue
 		}
 		if folders[dir] == nil {
@@ -75,15 +75,15 @@ func counted(own []wire.File) (files []wire.File, unread []wire.Unread) {
 			continue
 		}
 		for _, f := range same {
-			unread = append(unread, wire.Unread{File: f.Path, Why: "more than one config of this name in the folder, and which one Vitest takes is not read"})
+			unseen = append(unseen, wire.Unread{File: f.Path, Why: "more than one config of this name in the folder, and which one Vitest takes is not read"})
 		}
 	}
-	return files, unread
+	return files, unseen
 }
 
 // Compare reads each config that counts as text, running nothing, and holds its settings to the entries.
 func (Vitest) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
-	out := wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}}
+	out := wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}, Unseen: []wire.Unread{}}
 	w, _, err := read(req.Packages)
 	if err != nil {
 		return wire.CompareResponse{}, err
@@ -99,8 +99,8 @@ func (Vitest) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 		}
 		return out, nil
 	}
-	files, unread := counted(req.Own)
-	out.Unread = append(out.Unread, unread...)
+	files, unseen := counted(req.Own)
+	out.Unseen = append(out.Unseen, unseen...)
 	for _, f := range files {
 		root, err := config(string(f.Data.Raw()))
 		var test *value
@@ -117,7 +117,12 @@ func (Vitest) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 			}
 		}
 		if err != nil {
-			out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: err.Error()})
+			said := wire.Unread{File: f.Path, Why: err.Error()}
+			if errors.As(err, &refused{}) {
+				out.Unread = append(out.Unread, said)
+			} else {
+				out.Unseen = append(out.Unseen, said)
+			}
 			continue
 		}
 		var why []string
@@ -139,7 +144,7 @@ func (Vitest) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 			}
 		}
 		if len(why) > 0 {
-			out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: strings.Join(why, "; ")})
+			out.Unseen = append(out.Unseen, wire.Unread{File: f.Path, Why: strings.Join(why, "; ")})
 		}
 	}
 	return out, nil

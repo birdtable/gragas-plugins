@@ -1,6 +1,6 @@
 {
   "contract": 4,
-  "needs": ["off-entries"],
+  "needs": ["compare-unseen", "off-entries"],
   "kind": "tool",
   "name": "changie",
   "version": "1.0.0",

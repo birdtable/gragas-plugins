@@ -36,7 +36,7 @@ func own(files ...string) []wire.File {
 	return out
 }
 
-func compare(t *testing.T, version string, files []wire.File) (lines string, unread []string) {
+func compare(t *testing.T, version string, files []wire.File) (lines string, unread, unseen []string) {
 	t.Helper()
 	got, err := Vitest{}.Compare(wire.CompareRequest{ToolVersion: version, Packages: packages(all), Own: files})
 	if err != nil {
@@ -49,7 +49,10 @@ func compare(t *testing.T, version string, files []wire.File) (lines string, unr
 	for _, u := range got.Unread {
 		unread = append(unread, u.File+": "+u.Why)
 	}
-	return strings.Join(found, "; "), unread
+	for _, u := range got.Unseen {
+		unseen = append(unseen, u.File+": "+u.Why)
+	}
+	return strings.Join(found, "; "), unread, unseen
 }
 
 // wrap is a config whose test object holds body, which starts on line 4.
@@ -70,58 +73,82 @@ func TestCompare(t *testing.T) {
 		"a template":           {wrap("name: `}${ {a: '`'}.a }`, globals: true,"), "4 tests.runners.13"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			lines, unread := compare(t, "5.0.5", own("vitest.config.ts", c.text))
-			if lines != c.want || len(unread) != 0 {
-				t.Errorf("got %q %q, want %q", lines, unread, c.want)
+			lines, unread, unseen := compare(t, "5.0.5", own("vitest.config.ts", c.text))
+			if lines != c.want || len(unread)+len(unseen) != 0 {
+				t.Errorf("got %q %q %q, want %q", lines, unread, unseen, c.want)
 			}
 		})
 	}
 }
 
-// TestUnread: what is not the narrow form is never a pass.
+// TestUnseen: what is read but can't be seen whole is never a pass, and ends no run
+func TestUnseen(t *testing.T) {
+	for name, text := range map[string]string{
+		"a spread beside":      wrap("passWithNoTests: false, ...base,"),
+		"a spread at the top":  "export default { test: {}, ...base }\n",
+		"a computed key":       wrap("[key]: true,"),
+		"a call":               wrap("passWithNoTests: yes(),"),
+		"a condition":          wrap("passWithNoTests: ci ? false : true,"),
+		"a name":               wrap("globals,"),
+		"mergeConfig":          "import { mergeConfig } from 'vite'\nexport default mergeConfig(a, {})\n",
+		"a function":           "import { defineConfig } from 'vite'\nexport default defineConfig(() => ({}))\n",
+		"test by name":         "export default { test: shared }\n",
+		"__proto__ at the top": "export default { __proto__: { test: { globals: true } } }\n",
+		"__proto__ in test":    wrap("'__proto__': { globals: true },"),
+		"a key twice":          wrap("globals: false, globals: true,"),
+		"test twice":           "export default { test: {}, test: { globals: true } }\n",
+		"projects":             wrap("projects: ['a'],"),
+		"another statement":    "const x = 1\nexport default {}\n",
+		"a changed export":     "export default {} as const\n",
+		"two objects":          "import { defineConfig } from 'vite'\nexport default defineConfig({}, {})\n",
+		"another defineConfig": "import { defineConfig } from './mine'\nexport default defineConfig({})\n",
+		"a renamed import":     "import { x as defineConfig } from 'vite'\nexport default defineConfig({})\n",
+		"commonjs":             "module.exports = {}\n",
+		"a method":             wrap("globals() { return true },"),
+		"test.workspace":       wrap("workspace: 'w',"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			lines, unread, unseen := compare(t, "5.0.5", own("vitest.config.ts", text))
+			if lines != "" || len(unread) != 0 || len(unseen) != 1 {
+				t.Errorf("got %q %q %q, want the file unseen", lines, unread, unseen)
+			}
+		})
+	}
+}
+
+// TestUnread: a file that could not be read
 func TestUnread(t *testing.T) {
 	for name, text := range map[string]string{
-		"a spread beside":        wrap("passWithNoTests: false, ...base,"),
-		"a spread at the top":    "export default { test: {}, ...base }\n",
-		"a computed key":         wrap("[key]: true,"),
-		"a call":                 wrap("passWithNoTests: yes(),"),
-		"a condition":            wrap("passWithNoTests: ci ? false : true,"),
-		"a name":                 wrap("globals,"),
-		"mergeConfig":            "import { mergeConfig } from 'vite'\nexport default mergeConfig(a, {})\n",
-		"a function":             "import { defineConfig } from 'vite'\nexport default defineConfig(() => ({}))\n",
-		"test by name":           "export default { test: shared }\n",
 		"a slash after !":        wrap("a: x! / 1, globals: true, b: 2 / 1,"),
-		"__proto__ at the top":   "export default { __proto__: { test: { globals: true } } }\n",
-		"__proto__ in test":      wrap("'__proto__': { globals: true },"),
-		"a key twice":            wrap("globals: false, globals: true,"),
-		"test twice":             "export default { test: {}, test: { globals: true } }\n",
-		"projects":               wrap("projects: ['a'],"),
-		"another statement":      "const x = 1\nexport default {}\n",
-		"a changed export":       "export default {} as const\n",
-		"two objects":            "import { defineConfig } from 'vite'\nexport default defineConfig({}, {})\n",
-		"another defineConfig":   "import { defineConfig } from './mine'\nexport default defineConfig({})\n",
-		"a renamed import":       "import { x as defineConfig } from 'vite'\nexport default defineConfig({})\n",
-		"commonjs":               "module.exports = {}\n",
 		"an escaped key":         "export default { te\\u0073t: {} }\n",
-		"a method":               wrap("globals() { return true },"),
 		"a comment left open":    "export default {} /*",
 		"a file past the size":   "export default {}\n//" + strings.Repeat("a", maxSize),
 		"nesting past the limit": "export default { a: " + strings.Repeat("[", maxDepth+1) + strings.Repeat("]", maxDepth+1) + " }\n",
+		"a bracket left open":    "export default { a: [ }\n",
 	} {
 		t.Run(name, func(t *testing.T) {
-			lines, unread := compare(t, "5.0.5", own("vitest.config.ts", text))
-			if lines != "" || len(unread) != 1 {
-				t.Errorf("got %q %q, want the file unread", lines, unread)
+			lines, unread, unseen := compare(t, "5.0.5", own("vitest.config.ts", text))
+			if lines != "" || len(unread) != 1 || len(unseen) != 0 {
+				t.Errorf("got %q %q %q, want the file unread", lines, unread, unseen)
 			}
 		})
+	}
+}
+
+// TestAWeakerLineBesideUnseen: what was seen is still held.
+func TestAWeakerLineBesideUnseen(t *testing.T) {
+	lines, unread, unseen := compare(t, "5.0.5", own("vitest.config.ts", wrap("passWithNoTests: true, globals: yes,")))
+	if lines != "4 tests.selection.8" || len(unread) != 0 || len(unseen) != 1 {
+		t.Errorf("got %q %q %q", lines, unread, unseen)
 	}
 }
 
 // TestTheDefaultsHoldOverTheRange: gragas hands compare the lowest version the manifest serves.
 func TestTheDefaultsHoldOverTheRange(t *testing.T) {
 	for _, version := range []string{"3.0.0", "4.1.0", "5.0.5"} {
-		if lines, unread := compare(t, version, own("vitest.config.ts", "export default {}\n")); lines != "" || len(unread) != 0 {
-			t.Errorf("%s: got %q %q", version, lines, unread)
+		lines, unread, unseen := compare(t, version, own("vitest.config.ts", "export default {}\n"))
+		if lines != "" || len(unread)+len(unseen) != 0 {
+			t.Errorf("%s: got %q %q %q", version, lines, unread, unseen)
 		}
 	}
 }
@@ -132,7 +159,7 @@ func TestWhichFileCounts(t *testing.T) {
 	for name, c := range map[string]struct {
 		files  []string
 		lines  string
-		unread int
+		unseen int
 	}{
 		"vitest before vite": {[]string{"vite.config.ts", weak, "vitest.config.ts", fine}, "", 0},
 		"vite alone":         {[]string{"vite.config.ts", weak}, "1 tests.runners.13", 0},
@@ -142,9 +169,9 @@ func TestWhichFileCounts(t *testing.T) {
 		"a projects file":    {[]string{"vitest.projects.json", "[]"}, "", 1},
 	} {
 		t.Run(name, func(t *testing.T) {
-			lines, unread := compare(t, "5.0.5", own(c.files...))
-			if lines != c.lines || len(unread) != c.unread {
-				t.Errorf("got %q %q", lines, unread)
+			lines, unread, unseen := compare(t, "5.0.5", own(c.files...))
+			if lines != c.lines || len(unread) != 0 || len(unseen) != c.unseen {
+				t.Errorf("got %q %q %q", lines, unread, unseen)
 			}
 		})
 	}

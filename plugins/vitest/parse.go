@@ -18,12 +18,16 @@ type value struct {
 
 func (v value) object() bool { return v.members != nil }
 
+// refused is a file that could not be read: past the limits of lex.go, or text that does not split into tokens or
+// pair its brackets. Every other error of config is a file that was read and holds what can't be seen whole.
+type refused struct{ error }
+
 // config is the object the file's one default export gives. A file is read only where it holds nothing but imports
 // and that export: an object literal, or defineConfig of vitest or vite around one.
 func config(src string) (value, error) {
 	tokens, err := lex(src)
 	if err != nil {
-		return value{}, err
+		return value{}, refused{err}
 	}
 	var found *value
 	define := false
@@ -65,7 +69,7 @@ func config(src string) (value, error) {
 			}
 			end, err := closing(tokens, j)
 			if err != nil {
-				return fail(tokens[j].line, err.Error())
+				return value{}, refused{fmt.Errorf("line %d: %w", tokens[j].line, err)}
 			}
 			v := parse(tokens[j:end+1], 0)
 			found = &v

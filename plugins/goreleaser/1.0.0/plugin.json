@@ -1,6 +1,6 @@
 {
   "contract": 4,
-  "needs": ["off-entries"],
+  "needs": ["compare-unseen", "off-entries"],
   "kind": "tool",
   "name": "goreleaser",
   "version": "1.0.0",
