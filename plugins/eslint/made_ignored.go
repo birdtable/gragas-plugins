@@ -22,7 +22,12 @@ var (
 	listCall = regexp.MustCompile(`(?:\bdefineConfig|\btseslint\s*\.\s*config)\s*$`)
 	// ignoreSource is a helper that takes ignore patterns from a file, which can bring a part of a folder back.
 	ignoreSource = regexp.MustCompile(`(?i)ignorefile|gitignore|ignorepattern`)
-	objectKey    = regexp.MustCompile(`^\s*(?:ignores|name|"ignores"|"name"|'ignores'|'name')\s*:`)
+	// builtImport is the name a config gives the built file's list.
+	builtImport = regexp.MustCompile(`\bimport\s+([A-Za-z_$][A-Za-z0-9_$]*)\s+from\s*["']` + regexp.QuoteMeta(builtTarget) + `["']`)
+	spreadKey   = regexp.MustCompile(`^\s*\.\.\.`)
+	ownFiles    = regexp.MustCompile(`^\s*(?:files|"files"|'files')\s*:`)
+	extendsKey  = regexp.MustCompile(`^\s*(?:extends|"extends"|'extends')\s*:`)
+	objectKey   = regexp.MustCompile(`^\s*(?:ignores|name|"ignores"|"name"|'ignores'|'name')\s*:`)
 )
 
 // probedFolders is folders, without each made folder that the config ignores as a whole.
@@ -46,6 +51,8 @@ func ignoredAsAWhole(config []wire.Config, name string) bool {
 	}
 	// global are the spans of the lists of patterns of the global ignores
 	var global [][2]int
+	// opens is where each global ignore starts
+	var opens []int
 	for _, at := range scopeAt.FindAllStringIndex(text, -1) {
 		if strings.HasPrefix(text[at[0]:], "files") {
 			continue
@@ -61,18 +68,19 @@ func ignoredAsAWhole(config []wire.Config, name string) bool {
 		}
 		if strings.HasPrefix(text[at[0]:], "globalIgnores") {
 			if inList(code, at[0]) {
-				global = append(global, [2]int{at[1], at[1] + len(list)})
+				global, opens = append(global, [2]int{at[1], at[1] + len(list)}), append(opens, at[0])
 			}
 			continue
 		}
 		from, to, ok := enclosing(code, at[0])
 		if ok && inList(code, from) && onlyIgnores(code, text, from, to) {
-			global = append(global, [2]int{at[1], at[1] + len(list)})
+			global, opens = append(global, [2]int{at[1], at[1] + len(list)}), append(opens, from)
 		}
 	}
 	mention := regexp.MustCompile(`(?:^|[/!{,(|])` + regexp.QuoteMeta(name) + `(?:$|[/},)|])`)
 	whole := regexp.MustCompile(`^(?:\./)?(?:\*\*/)?` + regexp.QuoteMeta(name) + `(?:/(?:\*\*)?)?$`)
-	found := false
+	// first is the first global ignore that names the folder: in a flat list a later pattern wins
+	first := -1
 	for _, at := range quoted.FindAllStringSubmatchIndex(text, -1) {
 		s := text[at[0]+1 : at[1]-1]
 		if strings.HasPrefix(s, "!") {
@@ -81,13 +89,15 @@ func ignoredAsAWhole(config []wire.Config, name string) bool {
 		if !mention.MatchString(s) {
 			continue
 		}
-		in := slices.ContainsFunc(global, func(g [2]int) bool { return g[0] <= at[0] && at[1] <= g[1] })
-		if !in || !whole.MatchString(s) {
+		in := slices.IndexFunc(global, func(g [2]int) bool { return g[0] <= at[0] && at[1] <= g[1] })
+		if in < 0 || !whole.MatchString(s) {
 			return false
 		}
-		found = true
+		if first < 0 {
+			first = opens[in]
+		}
 	}
-	return found
+	return first >= 0 && knownAfter(code, text, first)
 }
 
 // inList says whether what stands at at is an item of the config's own list: after the export, inside nothing but
@@ -112,6 +122,94 @@ func inList(code string, at int) bool {
 	return !slices.ContainsFunc(open, func(i int) bool {
 		return code[i] == '{' || code[i] == '(' && !listCall.MatchString(code[:i])
 	})
+}
+
+// knownAfter says whether nothing after at in the exported list can bring a part of an ignored folder back unseen. A
+// negated pattern that is written out is refused before, so what is left is what the config takes from elsewhere.
+func knownAfter(code, text string, at int) bool {
+	export := exportedAt.FindStringIndex(code)
+	open := export[1] + strings.IndexAny(code[export[1]:], "{[(")
+	if open < export[1] {
+		return false
+	}
+	end := closing(code, open)
+	if end < 0 || strings.Trim(code[end+1:], "; \t\r\n") != "" {
+		return false
+	}
+	return knownItems(code, text, open, end, at)
+}
+
+// knownItems is knownAfter for the items of the list, or of the call's arguments, between open and end.
+func knownItems(code, text string, open, end, at int) bool {
+	rulebook := rulebookName(code, text)
+	for _, item := range items(code, open, end) {
+		from, to := item[0], item[1]
+		from += len(code[from:to]) - len(strings.TrimLeft(code[from:to], " \t\r\n"))
+		to = from + len(strings.TrimRight(code[from:to], " \t\r\n"))
+		if from == to || to <= at || strings.HasPrefix(code[from:to], "globalIgnores") {
+			continue
+		}
+		s := code[from:to]
+		inner := from + strings.IndexAny(s+"{", "{[(")
+		whole := inner < to && closing(code, inner) == to-1
+		switch {
+		case whole && code[inner] == '{' && inner == from:
+			// the ignores object itself, and any object before it in the same item
+			if from <= at {
+				continue
+			}
+			var spread, files bool
+			for _, key := range items(code, from, to-1) {
+				k := text[key[0]:key[1]]
+				spread = spread || spreadKey.MatchString(k) || extendsKey.MatchString(k)
+				files = files || ownFiles.MatchString(k)
+			}
+			if spread && !files {
+				return false
+			}
+		case whole && (code[inner] == '[' && inner == from || code[inner] == '(' && listCall.MatchString(code[:inner])):
+			if !knownItems(code, text, inner, to-1, at) {
+				return false
+			}
+		case rulebook == "" || s != "..."+rulebook:
+			return false
+		}
+	}
+	return true
+}
+
+// items are the spans between the commas of the brackets that open at open and close at end.
+func items(code string, open, end int) [][2]int {
+	var out [][2]int
+	depth, start := 0, open+1
+	for i := open + 1; i <= end; i++ {
+		switch c := code[i]; {
+		case i < end && strings.IndexByte("{[(", c) >= 0:
+			depth++
+		case i < end && strings.IndexByte("}])", c) >= 0:
+			depth--
+		case depth == 0 && (i == end || c == ','):
+			out = append(out, [2]int{start, i})
+			start = i + 1
+		}
+	}
+	return out
+}
+
+// rulebookName is the name of the built file's list, where the config only imports, spreads and searches it: any other
+// use could change it.
+func rulebookName(code, text string) string {
+	m := builtImport.FindStringSubmatch(text)
+	if m == nil {
+		return ""
+	}
+	name := regexp.QuoteMeta(m[1])
+	all := regexp.MustCompile(`(?:^|[^A-Za-z0-9_$])` + name + `(?:$|[^A-Za-z0-9_$])`)
+	known := regexp.MustCompile(`(?:\bimport\s+` + name + `\s|\.\.\.` + name + `\s*[,\])]|(?:^|[^A-Za-z0-9_$.])` + name + `\.findLast\()`)
+	if len(all.FindAllString(code, -1)) != len(known.FindAllString(code, -1)) {
+		return ""
+	}
+	return m[1]
 }
 
 // onlyIgnores says whether the object between from and to holds ignores and at most a name, each written as a key.

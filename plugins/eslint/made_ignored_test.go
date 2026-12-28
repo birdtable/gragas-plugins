@@ -9,11 +9,18 @@ import (
 
 func TestAMadeFolderIgnoredAsAWholeIsNotProbed(t *testing.T) {
 	const whole = `{ignores: ["**/dist/**", "**/coverage/**", "**/.cache/**", "**/.sst/**", "**/cdk.out/**", "**/*.gen.ts"]}`
+	const built = "import rulebook from \"./.gragas/presets/eslint/eslint.config.mjs\";\n"
 	for _, c := range []struct {
 		name, config string
 		probes       int
 	}{
-		{"the documented config", "const tests = [\"**/*.test.ts\"];\nexport default [\n" + whole + ",\n...rulebook,\n{files: tests, rules: {}},\n];", 6},
+		{"the documented config", built + "const tests = [\"**/*.test.ts\"];\nexport default [\n" + whole + ",\n...rulebook,\n{files: tests, ...off},\n];", 6},
+		{"a spread after", built + `export default [{ignores: ["dist/**"]}, ...other]`, 4},
+		{"a spread before", `export default [...other, {ignores: ["dist/**"]}]`, 2},
+		{"the rulebook changed", built + `rulebook.push(other); export default [{ignores: ["dist/**"]}, ...rulebook]`, 4},
+		{"a name after", `export default [{ignores: ["dist/**"]}, other]`, 4},
+		{"an object spread after", `export default [{ignores: ["dist/**"]}, {...other}]`, 4},
+		{"a longer list after", `export default [{ignores: ["dist/**"]}].concat(other)`, 4},
 		{"a name and other shapes", `export default defineConfig([{name: "made", ignores: ["dist", "coverage/", "./.cache/**"]}])`, 2},
 		{"globalIgnores", `export default defineConfig([globalIgnores(["dist/**"])])`, 2},
 		{"brought back", `export default [{ignores: ["dist/**"]}, {ignores: ["!dist/keep.js"]}]`, 4},
