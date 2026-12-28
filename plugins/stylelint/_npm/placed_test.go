@@ -311,6 +311,16 @@ func TestPlainBuildsReadBack(t *testing.T) {
 					continue
 				}
 				e, ok := got[want.Key]
+				// an entry of some files is off elsewhere, and reads as asked in the exception of its files
+				if ok && len(want.Files) > 0 {
+					i := slices.IndexFunc(e.Except, func(x wire.Except) bool { return slices.Equal(x.Files, want.Files) })
+					if e.On || i < 0 {
+						t.Errorf("%s: %s of %q is read as %+v", name, want.Key, want.Files, e)
+						continue
+					}
+					x := e.Except[i]
+					e = wire.Entry{Key: e.Key, On: *x.On, Severity: x.Severity, Value: x.Value, Options: x.Options}
+				}
 				// an entry on with no value is written true
 				valued := same(t, e.Value, want.Value) || len(want.Value) == 0 && string(e.Value) == "true"
 				switch {
