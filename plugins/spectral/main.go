@@ -1,4 +1,4 @@
-// Command spectral is the Spectral plugin of plugin contract 3, written on the SDK's plugin package: spectral prints no
+// Command spectral is the Spectral plugin of plugin contract 4, written on the SDK's plugin package: spectral prints no
 // effective ruleset and no list of its rules. Built for wasip1 it is plugins/spectral/<version>/plugin.wasm.
 package main
 
