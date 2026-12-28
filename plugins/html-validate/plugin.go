@@ -45,6 +45,15 @@ var beyond = regexp.MustCompile(`(?:\bfrom|\bimport|\brequire)\s*\(?\s*["']((?:\
 // configPath is the path of the one config of the request, "" where it has none. A package.json beside it is placed
 // for Node's reading of the config's module type and is no config of html-validate's.
 func configPath(config []wire.Config) (string, error) {
+	return configAt(config, func(p string) bool { return slices.Contains(configNames, p) })
+}
+
+// builtOrRoot takes a config of the project root, and the file build writes at any depth: the built files are read
+// back each at its package's path.
+func builtOrRoot(p string) bool { return slices.Contains(configNames, p) || path.Base(p) == builtName }
+
+// configAt is configPath with the paths that are taken as a config.
+func configAt(config []wire.Config, takes func(string) bool) (string, error) {
 	if err := plugin.RefuseUnsafePaths(config); err != nil {
 		return "", err
 	}
@@ -54,7 +63,7 @@ func configPath(config []wire.Config) (string, error) {
 		switch {
 		case c.Path == "package.json":
 			continue
-		case !slices.Contains(configNames, c.Path):
+		case !takes(c.Path):
 			return "", plugin.Refusedf(at, "this plugin does not read %s as html-validate's config", c.Path)
 		case name != "":
 			return "", plugin.Refusedf(at, "this plugin reads one config, and %s is a second", c.Path)
@@ -200,7 +209,7 @@ func (HTMLValidate) Entries(req wire.EntriesRequest) (wire.EntriesResponse, erro
 	if err := source(req.Target); err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	if _, err := configPath(req.Config); err != nil {
+	if _, err := configAt(req.Config, builtOrRoot); err != nil {
 		return wire.EntriesResponse{}, err
 	}
 	printed, err := printedConfig(req.Have, req.Scratch)

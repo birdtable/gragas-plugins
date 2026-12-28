@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -220,5 +222,40 @@ func TestPlanOfBuilt(t *testing.T) {
 		if _, err := (HTMLValidate{}).Plan(req); err == nil || !strings.Contains(err.Error(), presetsDir) {
 			t.Errorf("%s: a findings run takes it: %v", name, err)
 		}
+	}
+}
+
+// TestEntriesOfBuiltBelow: entries reads every file build writes at the path build gives it, a package's below the root
+// too, which is how the built files are read back. Any other config below the root stays refused, and a plan takes none.
+func TestEntriesOfBuiltBelow(t *testing.T) {
+	var built struct {
+		OK wire.BuildResponse
+	}
+	if err := json.Unmarshal([]byte(answered(t, "37-build")), &built); err != nil {
+		t.Fatal(err)
+	}
+	entries := func(config []wire.Config) error {
+		_, err := HTMLValidate{}.Entries(wire.EntriesRequest{Gathered: gathered(config, ran(0, printdd, "")), Target: "source"})
+		return err
+	}
+	read := []string{}
+	for _, f := range built.OK.Files {
+		if f.Role != wire.RoleBuilt {
+			continue
+		}
+		read = append(read, f.Path)
+		if err := entries(conf(f.Path, f.Text)); err != nil {
+			t.Errorf("%s: %v", f.Path, err)
+		}
+	}
+	if want := []string{".htmlvalidate.mjs", "apps/api/.htmlvalidate.mjs", "apps/web/.htmlvalidate.mjs"}; !slices.Equal(read, want) {
+		t.Fatalf("case 37-build writes %q, want %q", read, want)
+	}
+	if err := entries(conf("apps/web/.htmlvalidate.json", rc)); err == nil {
+		t.Error("a project's config below the root is read")
+	}
+	req := wire.PlanRequest{Gathered: gathered(conf("apps/web/.htmlvalidate.mjs", "export default {}")), For: wire.ForRun, Target: "source", Fixtures: []string{page}}
+	if _, err := (HTMLValidate{}).Plan(req); err == nil {
+		t.Error("a run takes a config below the root")
 	}
 }

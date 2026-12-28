@@ -10,6 +10,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -51,24 +52,24 @@ func (b *both) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func write(t *testing.T, path, text string) {
+func write(t *testing.T, file, text string) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+	if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func read(t *testing.T, path string, into any) {
+func read(t *testing.T, file string, into any) {
 	t.Helper()
-	b, err := os.ReadFile(path)
+	b, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := json.Unmarshal(b, into); err != nil {
-		t.Fatalf("%s: %v", path, err)
+		t.Fatalf("%s: %v", file, err)
 	}
 }
 
@@ -226,7 +227,7 @@ func readBack(t *testing.T, program, bin, home, folder, text string) []wire.Entr
 	exit, cut := 0, false
 	body, err := json.Marshal(wire.EntriesRequest{Target: "source", Gathered: wire.Gathered{
 		ToolVersion: recorded, Scratch: dir,
-		Config: []wire.Config{{Path: ".htmlvalidate.mjs", Data: &wire.Bytes{Data: []byte(text)}}},
+		Config: []wire.Config{{Path: path.Join(folder, ".htmlvalidate.mjs"), Data: &wire.Bytes{Data: []byte(text)}}},
 		Have:   []wire.Result{{Kind: wire.KindRun, Exit: &exit, Cut: &cut, Stdout: &wire.Bytes{Data: []byte(stdout)}, Stderr: &wire.Bytes{Data: []byte{}}, Files: []wire.File{}}},
 	}})
 	if err != nil {
