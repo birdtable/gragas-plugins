@@ -182,6 +182,52 @@ func TestARunReportsEveryFinding(t *testing.T) {
 	}
 }
 
+// TestEveryCopyOfAPlanHasItsOwnName: gragas places a file only where none is, and every step of a read is in one scratch
+// folder, so two steps that place one name stop the read. Each step loads the copy it places, in every round.
+func TestEveryCopyOfAPlanHasItsOwnName(t *testing.T) {
+	const built = `{"version":"2","run":{"relative-path-mode":"gitroot"}}`
+	p := newTest(t)
+	for _, c := range []struct {
+		folders, rounds int
+		configs         []string
+	}{{1, 1, []string{".golangci.yml"}}, {2, 1, []string{".golangci.yml"}}, {16, 2, []string{".golangci.yml"}},
+		{2, 1, []string{"a.yml", "b.yml"}}} {
+		placed := map[string]bool{}
+		runs := 0
+		for round := range c.rounds {
+			req := runRequest(folderFiles(c.folders), round)
+			req.Config = nil
+			for _, at := range c.configs {
+				req.Config = append(req.Config, cfg(at, built))
+			}
+			r, err := p.Plan(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, s := range r.Steps {
+				if s.Run == nil {
+					continue
+				}
+				runs++
+				if len(s.Run.Place) != 1 {
+					t.Fatalf("%d folders, %v: a step places %v", c.folders, c.configs, s.Run.Place)
+				}
+				name := s.Run.Place[0].Path
+				if placed[name] {
+					t.Errorf("%d folders, %v: %s is placed twice", c.folders, c.configs, name)
+				}
+				placed[name] = true
+				if !slices.Contains(s.Run.Argv, "{scratch}/"+name) {
+					t.Errorf("%d folders, %v: the step places %s and does not load it: %q", c.folders, c.configs, name, s.Run.Argv)
+				}
+			}
+		}
+		if runs != c.folders || !placed[fixtureConfig] {
+			t.Errorf("%d folders, %v: %d runs, placed %v", c.folders, c.configs, runs, placed)
+		}
+	}
+}
+
 // TestAFixtureRunsCopyCountsFromTheRunsFolder holds the copy of the built file a fixture run is given to one line.
 func TestAFixtureRunsCopyCountsFromTheRunsFolder(t *testing.T) {
 	root, err := document([]byte(`{"version":"2"}`))
