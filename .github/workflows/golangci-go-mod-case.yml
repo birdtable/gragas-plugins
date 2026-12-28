@@ -1,0 +1,23 @@
+# A trial on the branch trial/golangci-704-case, which is never merged: the load job of the golangci-lint plugin,
+# with one gragas prove over a go.mod example added to gate/load.sh. It approves plugins, so it runs on a
+# GitHub-hosted runner alone. No secret.
+name: golangci-go-mod-case
+on:
+  push:
+    branches: [trial/golangci-704-case]
+permissions:
+  contents: read
+jobs:
+  case:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - run: go run github.com/go-task/task/v3/cmd/task@v3.54.0 plugins-load-first

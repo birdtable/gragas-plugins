@@ -543,7 +543,7 @@ tasks:
       - cmd: '{{.TOOLS_FETCH}} ast-grep'
         timeout: 1m
       - cmd: env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/load.sh ast-grep golangci-lint
-        timeout: 6m
+        timeout: 45m
 
   plugins-load-second:
     desc: "What plugins-load-first does, for eslint and tsc"

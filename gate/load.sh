@@ -90,6 +90,9 @@ for name in $names; do
   # A released bundle carries its bytes; one that is not released is built from this change's source.
   if ! grep -q -E "^$name/v$version " RELEASES; then
     env GO_PIN="$GO_PIN" sh gate/build-wasm.sh "plugins/$name" "$bundle/plugin.wasm"
+    # TRIAL: the copy's manifest states the module just built.
+    jq --arg d "sha256:$(sha256sum "$bundle/plugin.wasm" | cut -d' ' -f1)" '.wasm = $d' "$bundle/plugin.json" >"$w/plugin.json"
+    cp "$w/plugin.json" "$bundle/plugin.json"
   fi
   (cd "$w/added" && "$gragas" plugin add "$bundle" --apply)
   # A released version is the bytes its release states, or nothing here is approved.
@@ -221,6 +224,22 @@ load_golangci_lint() (
   [ "$code" = 1 ] && jq -e '.Issues | length > 0' "$p/out.json" >/dev/null || fail "golangci-lint: the planted faults are not reported (exit $code)"
   code=0; GOTOOLCHAIN="$GO_PIN" "$p/bin/golangci-lint" run --config "$p/broken.yml" ./... >"$p/broken.log" 2>&1 || code=$?
   [ "$code" != 0 ] && grep -q -F 'nosuchlinter' "$p/broken.log" || fail "golangci-lint: the broken copy loads"
+  # TRIAL, never merged: the plugin's module over a go.mod example with a .go file beside it, a second example in
+  # the same run, by gragas prove with the real tool.
+  cd "$w/book"
+  printf "tool-paths:\n  '%s':\n    golangci-lint@2.15.0: '%s'\n" "$PWD" "$p/bin/golangci-lint" >>"$GRAGAS_CONFIG"
+  d=rulebook/pairs/go.layout.3/1
+  mkdir "$d/good" "$d/bad"
+  mv "$d/good.mod" "$d/good/go.mod"
+  mv "$d/bad.mod" "$d/bad/go.mod"
+  printf 'package ledger\n' >"$d/good/a.go"
+  printf 'package ledger\n' >"$d/bad/a.go"
+  goroot=$(GOTOOLCHAIN="$GO_PIN" go env GOROOT)
+  code=0; PATH="$goroot/bin:$PATH" GOTOOLCHAIN=local GOWORK=off "$gragas" prove go.layout.3 --level isolated --apply || code=$?
+  echo "gragas prove: exit $code"
+  jq -r '.cells[] | select(.tool == "golangci-lint") | "\(.binding) \(.tool_version) \(.result) \(.reason // "")"' rulebook/proof/grid.json
+  # A pass is the tool red on the bad side and quiet on the good one; anything else ends the job red.
+  jq -e '[.cells[] | select(.tool == "golangci-lint" and (.binding | startswith("go.layout.3#")))] | length > 0 and all(.result == "pass")' rulebook/proof/grid.json >/dev/null || fail "golangci-lint: the pair of go.layout.3 does not pass"
 )
 
 load_tsc() (
