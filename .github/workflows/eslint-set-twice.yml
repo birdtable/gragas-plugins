@@ -1,0 +1,29 @@
+# A trial on the branch trial/eslint-set-twice, which is never merged: what `eslint --print-config` shows of a rule
+# that a flat config sets twice. No secret, read access only, no checkout.
+name: eslint-set-twice
+on:
+  push:
+    branches: [trial/eslint-set-twice]
+permissions: {}
+jobs:
+  print-config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: a rule set twice, then its printed config
+        run: |
+          set -eu
+          mkdir try && cd try
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund --ignore-scripts eslint@10.16.0 >/dev/null
+          cat > eslint.config.mjs <<'CONFIG'
+          export default [
+            { rules: { "no-var": "error", "no-restricted-globals": ["error", "name"] } },
+            { rules: { "no-var": "warn", "no-restricted-globals": ["error", "event"] } },
+          ];
+          CONFIG
+          : > a.js
+          cat eslint.config.mjs
+          node --version
+          npx --no-install eslint --version
+          npx --no-install eslint --print-config a.js | jq -c .rules
