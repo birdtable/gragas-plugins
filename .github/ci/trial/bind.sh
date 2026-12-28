@@ -229,6 +229,7 @@ committed "in trial"
 
 # gragas prove runs every case of a tool when one rule is named. So this copy, thrown away with the job, is cut down
 # after the bind and the promote: the other rules lose their bindings of this tool, and prove judges the new rule's.
+shown "validate, before the cut" gg validate
 stamp "the copy cut down: the other rules' bindings of $tool taken out"
 cut=0
 while read -r f; do
@@ -242,6 +243,11 @@ while read -r f; do
 done < <(find rulebook -path '*/rules/*.jsonl')
 echo "files cut: $cut"
 committed "cut down for prove"
+shown "validate, the cut copy" gg validate
+if [ "$code" != 0 ]; then
+  echo "VERDICT $tool: red, the cut copy does not validate, ended $code"
+  exit 1
+fi
 
 limit=20m
 shown "prove, the pair judged" gg prove "$id" --level isolated --apply
