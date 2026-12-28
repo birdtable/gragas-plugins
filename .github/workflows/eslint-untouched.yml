@@ -1,0 +1,26 @@
+# A trial on the branch trial/eslint-untouched, which is never merged: one test, which runs the real ESLint over the
+# eslint plugin's built file in a project with nothing of its own. No secret, read access to the contents only.
+name: eslint-untouched
+on:
+  push:
+    branches: [trial/eslint-untouched]
+permissions: {}
+jobs:
+  untouched:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - name: an untouched project is covered in every rule
+        working-directory: plugins/eslint/_pnpm
+        run: |
+          node --version
+          go test -count=1 -v -run '^TestAnUntouchedProjectIsCoveredInEveryRule$' .
