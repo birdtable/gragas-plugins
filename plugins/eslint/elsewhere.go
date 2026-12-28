@@ -236,10 +236,13 @@ func (o *outside) chain(from, to int) {
 	switch start, ok := o.local[name]; {
 	case o.from[name] != "":
 		o.take(name, strings.TrimPrefix(full, name), call || strings.TrimSpace(o.code[at:to]) != "")
+	// Something that was not followed comes after the name: a condition, a call.
+	case at != to:
+		o.found = append(o.found, "an expression that cannot be followed")
 	case name == "undefined" || name == "null" || name == "false" || name == "true":
 	case ok:
-		changed := regexp.MustCompile(`(?:^|[^\w$.])` + regexp.QuoteMeta(name) + `\s*(?:\.\s*(?:push|unshift|splice)\b|\[[^\]]*\]\s*=[^=])`)
-		if at != to || changed.MatchString(o.code) {
+		// Its declaration and this use: any other use could change it.
+		if at != to || o.mentions(name) > 2 {
 			o.found = append(o.found, name+" is changed or read in part after it is made")
 		}
 		if !o.seen[name] {
@@ -247,9 +250,25 @@ func (o *outside) chain(from, to int) {
 			o.value(start, o.end(start))
 		}
 	// A name that stands once is declared nowhere.
-	case len(regexp.MustCompile(`(?:^|[^\w$.])`+regexp.QuoteMeta(name)+`(?:$|[^\w$])`).FindAllString(o.code, -1)) > 1:
+	case o.mentions(name) > 1:
 		o.found = append(o.found, name+" is made in a way that cannot be followed")
 	}
+}
+
+// word is a name in code.
+var word = regexp.MustCompile(`[A-Za-z_$][\w$]*`)
+
+// mentions is how often a name stands in the config's code, a member of another object apart.
+func (o *outside) mentions(name string) int {
+	n := 0
+	for _, at := range word.FindAllStringIndex(o.code, -1) {
+		before := o.code[:at[0]]
+		member := strings.HasSuffix(before, ".") && !strings.HasSuffix(before, "...")
+		if o.code[at[0]:at[1]] == name && !member {
+			n++
+		}
+	}
+	return n
 }
 
 // take notes a whole object that comes under an imported name. more says that something follows the name's members.

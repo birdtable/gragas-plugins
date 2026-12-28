@@ -11,11 +11,20 @@ import (
 
 // Compare holds what html-validate printed of the project's config, which is what the plugin's own plan for that config
 // gave, against each package's entries. A print holds what is in effect and no line of a file, so an answer names the
-// config file with line 0. What cannot be told is unread with the reason, never left out.
+// config file with line 0. A known difference is a line. What cannot be told is said with the reason, never left out.
 func (h HTMLValidate) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
-	out := wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}}
+	out, unseen, err := h.compared(req)
+	// TODO: unseen is handed over as itself once the SDK has that member.
+	out.Unread = append(out.Unread, unseen...)
+	return out, err
+}
+
+// compared is Compare with what was read and cannot be seen whole apart: it ends no check, and no rule reads covered
+// beside it.
+func (h HTMLValidate) compared(req wire.CompareRequest) (out wire.CompareResponse, unseen []wire.Unread, err error) {
+	out = wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}}
 	if len(req.Own) == 0 {
-		return out, nil
+		return out, nil, nil
 	}
 	own := req.Own[0]
 	unread := func(file, why string) {
@@ -27,7 +36,7 @@ func (h HTMLValidate) Compare(req wire.CompareRequest) (wire.CompareResponse, er
 	}
 	if lastRun(req.Results) == nil {
 		unread(own.Path, "no print of this config was handed over")
-		return out, nil
+		return out, nil, nil
 	}
 	data := own.Data
 	got, err := h.Entries(wire.EntriesRequest{Gathered: wire.Gathered{
@@ -37,7 +46,7 @@ func (h HTMLValidate) Compare(req wire.CompareRequest) (wire.CompareResponse, er
 	}, Target: "source"})
 	if err != nil {
 		unread(own.Path, err.Error())
-		return out, nil
+		return out, nil, nil
 	}
 	have := map[string]wire.Entry{}
 	for _, e := range got.Entries {
@@ -54,7 +63,7 @@ func (h HTMLValidate) Compare(req wire.CompareRequest) (wire.CompareResponse, er
 			theirs := have[ours.Key]
 			if !theirs.On {
 				if len(ours.Files) > 0 || len(ours.Exempt) > 0 {
-					unread(own.Path, pkg.Folder+": the config printed is for one file, and "+ours.Key+" does not hold in every file")
+					unseen = append(unseen, wire.Unread{File: own.Path, Why: pkg.Folder + ": the config printed is for one file, and " + ours.Key + " does not hold in every file"})
 					continue
 				}
 				for _, rule := range ours.Rules {
@@ -66,15 +75,14 @@ func (h HTMLValidate) Compare(req wire.CompareRequest) (wire.CompareResponse, er
 			looser := !warns && theirs.Severity == wire.SeverityWarning
 			// An option may loosen or tighten a rule, and which is not known here.
 			same := reflect.DeepEqual(decoded(ours.Options), decoded(theirs.Options))
-			if !same && !looser {
-				unread(own.Path, pkg.Folder+": the setting of "+ours.Key+" differs, and it is not known which is stricter")
-				continue
-			}
 			line := wire.CompareLine{File: own.Path, Folders: folders, Verdict: wire.VerdictCovered,
 				Ours: shownEntry(ours.Severity, ours.Options), Theirs: shownEntry(theirs.Severity, theirs.Options)}
 			switch {
 			case looser:
 				line.Looser, line.Verdict = &looser, wire.VerdictWeaker
+			case !same:
+				// A difference with no direction.
+				line.Verdict = wire.VerdictWeaker
 			case warns && theirs.Severity != wire.SeverityWarning:
 				stricter := false
 				line.Looser, line.Verdict = &stricter, wire.VerdictStricter
@@ -91,7 +99,10 @@ func (h HTMLValidate) Compare(req wire.CompareRequest) (wire.CompareResponse, er
 			}
 		}
 	}
-	return out, nil
+	if len(unseen) > 0 {
+		out.Lines = slices.DeleteFunc(out.Lines, func(l wire.CompareLine) bool { return l.Verdict == wire.VerdictCovered })
+	}
+	return out, unseen, nil
 }
 
 // decoded is a setting's options, an empty object where it has none.

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -78,7 +80,7 @@ func TestCompareSaysAnObjectItCannotRead(t *testing.T) {
 			ToolVersion: "10.16.0",
 			Config:      []wire.Config{{Path: "eslint.config.mjs", Data: &wire.Bytes{Data: []byte("export default [\n  " + object + ",\n];\n")}}},
 			Own:         []wire.File{{Path: "eslint.config.mjs"}},
-		}).Unread)
+		}).handed().Unread)
 	}
 	const files = `files: ["**/*.test.ts"], `
 	for _, object := range []string{
@@ -115,7 +117,7 @@ func netOf(t *testing.T, text string) compareResponse {
 		ToolVersion: "10.16.0",
 		Config:      []wire.Config{{Path: "eslint.config.mjs", Data: &wire.Bytes{Data: []byte(text)}}},
 		Own:         []wire.File{{Path: "eslint.config.mjs"}},
-	})
+	}).handed()
 }
 
 func TestCompareSaysIgnoredFilesAndQuotedKeys(t *testing.T) {
@@ -159,6 +161,16 @@ func TestCompareCoversNothingBesideAPackagesObject(t *testing.T) {
 		js + `export default [js.configs.other];`,
 		`const quiet = require("quiet-pkg"); module.exports = [quiet];`,
 		`module.exports = require("quiet-pkg");`,
+		quiet + `export default [process.env.CI && quiet];`,
+		quiet + `export default [process.env.CI ? quiet : {}];`,
+		quiet + `export default [...(process.env.CI ? quiet : [])];`,
+		quiet + `export default [Object.assign({}, quiet)];`,
+		quiet + `export default [structuredClone(quiet)];`,
+		quiet + `export default [...Array.from(quiet)];`,
+		quiet + `const cfg = {}; cfg.rules = quiet; export default [cfg];`,
+		quiet + `const cfg = [{}]; cfg[0].rules = quiet; export default [...cfg];`,
+		`const cfg = { rules: {} }; cfg.rules["no-debugger"] = "off"; export default [cfg];`,
+		quiet + `const cfg = {}; Object.assign(cfg, quiet); export default [cfg];`,
 	} {
 		got := netOf(t, text+"\n").Unread
 		if len(got) != 1 || !strings.Contains(got[0].Why, "switches a rule off for some files") {
@@ -174,6 +186,73 @@ func TestCompareCoversNothingBesideAPackagesObject(t *testing.T) {
 	} {
 		if got := netOf(t, text+"\n").Unread; len(got) != 0 {
 			t.Errorf("%s: unread %v", text, got)
+		}
+	}
+}
+
+// linesOf is compare's lines as words: the rule, its verdict, whether looser and its folders.
+func linesOf(lines []comparedLine) []string {
+	var out []string
+	for _, l := range lines {
+		looser := "?"
+		if l.Looser != nil {
+			looser = fmt.Sprint(*l.Looser)
+		}
+		out = append(out, fmt.Sprintf("%s %s %s %q", l.Rule, l.Verdict, looser, l.Folders))
+	}
+	return out
+}
+
+// printedIn is compare of a config with a print of the root and of each folder given, each the same for both probes.
+func printedIn(t *testing.T, config string, rules map[string]string) compareResponse {
+	t.Helper()
+	p, err := declarative.New(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	printed := map[string][]wire.Result{}
+	for dir, r := range rules {
+		zero := 0
+		run := wire.Result{Kind: wire.KindRun, Exit: &zero, Stdout: &wire.Bytes{Data: []byte(`{"rules":` + r + `}`)}}
+		printed[dir] = []wire.Result{run, run}
+	}
+	return Eslint{p}.compare(compareRequest{
+		ToolVersion: "10.16.0",
+		Config:      []wire.Config{{Path: "eslint.config.mjs", Data: &wire.Bytes{Data: []byte(config)}}},
+		Own:         []wire.File{{Path: "eslint.config.mjs"}},
+		Packages:    []packageEntries{{Entries: []packageEntry{{PresetEntry: wire.PresetEntry{Key: "no-debugger", Target: "source", Severity: wire.SeverityError, Rules: []string{"dbg"}}}}}},
+		Printed:     printed,
+	})
+}
+
+// TestCompareSaysAKnownDifferenceAsALine: a rule off under a folder is a line with the rule and the folder, and beside
+// a package's object that line stands with the unseen row.
+func TestCompareSaysAKnownDifferenceAsALine(t *testing.T) {
+	const on, off = `{"no-debugger":[2]}`, `{"no-debugger":[0]}`
+	config := "export default [{ rules: { \"no-debugger\": \"error\" } }, { files: [\"src/**\"], rules: { \"no-debugger\": \"off\" } }];\n"
+	for _, c := range []struct {
+		config string
+		beside int
+	}{{config, 0}, {`import quiet from "quiet-pkg";` + "\n" + strings.Replace(config, "}];", "}, quiet];", 1), 1}} {
+		got := printedIn(t, c.config, map[string]string{"": on, "src": off})
+		if want := []string{`dbg weaker true ["src"]`}; !slices.Equal(linesOf(got.Lines), want) || len(got.Unread) != 0 || len(got.Unseen) != c.beside {
+			t.Errorf("lines %q, unread %v, unseen %v", linesOf(got.Lines), got.Unread, got.Unseen)
+		}
+	}
+}
+
+// TestCompareCoversNothingBesideWhatItDoesNotSee: hidden rules, ignored files and an ignored folder each take
+// "covered" away.
+func TestCompareCoversNothingBesideWhatItDoesNotSee(t *testing.T) {
+	const on = `{"no-debugger":[2]}`
+	for _, object := range []string{
+		`{ ignores: ["**/*.test.ts"] }`,
+		`{ ignores: ["src/legacy/**"] }`,
+		`{ files: ["**/*.test.ts"], rules: quiet }`,
+	} {
+		got := printedIn(t, "export default [{ rules: { \"no-debugger\": \"error\" } }, "+object+"];\n", map[string]string{"": on})
+		if len(got.Lines) != 0 || len(got.Unread) != 0 || len(got.Unseen) == 0 {
+			t.Errorf("%s: lines %q, unread %v, unseen %v", object, linesOf(got.Lines), got.Unread, got.Unseen)
 		}
 	}
 }

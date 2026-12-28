@@ -39,6 +39,8 @@ type compareRequest struct {
 	// Placed is the same of our own placed file alone, which holds the rule book's entries and nothing of the
 	// project's: ESLint fills in a rule's defaults there as it does in the project's.
 	Placed map[string][]wire.Result
+	// Half is the folders of Printed where one probe has no print.
+	Half []string
 }
 
 type comparedLine struct {
@@ -67,6 +69,14 @@ type compareResponse struct {
 	Lines   []comparedLine `json:"lines"`
 	Missing []missingRule  `json:"missing"`
 	Unread  []unreadFile   `json:"unread"`
+	// Unseen is what was read and cannot be seen whole. It ends no check, and no rule reads covered beside it.
+	Unseen []unreadFile `json:"-"`
+}
+
+// handed is the answer as the SDK takes it. TODO: Unseen is handed over as itself once the SDK has that member.
+func (c compareResponse) handed() compareResponse {
+	c.Unread = append(c.Unread, c.Unseen...)
+	return c
 }
 
 // inEffect is what a folder's prints hold of each key: the entry of the two read as one first, which says whether it
@@ -273,6 +283,9 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 		unread := func(why string) {
 			out.Unread = append(out.Unread, unreadFile{File: file, Why: pkg.Folder + ": " + why})
 		}
+		unseen := func(why string) {
+			out.Unseen = append(out.Unseen, unreadFile{File: file, Why: pkg.Folder + ": " + why})
+		}
 		prints := r.Printed[pkg.Folder]
 		if len(prints) == 0 {
 			unread("no config was printed")
@@ -299,8 +312,8 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 					unread(err.Error())
 				}
 			}
-			if below[dir] == nil {
-				unread("the config names " + dir + ", and what is in effect there was not read")
+			if below[dir] == nil && len(r.Printed[dir]) == 0 {
+				unseen("the config names " + dir + ", and what is in effect there was not read")
 			}
 		}
 		asked := map[string]bool{}
@@ -334,35 +347,49 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 			}
 			if len(found) == 0 || !found[0].On {
 				if len(ours.Files) > 0 || len(ours.Exempt) > 0 {
-					unread("the config printed is for one file, and " + ours.Key + " does not hold in every file")
+					unseen("the config printed is for one file, and " + ours.Key + " does not hold in every file")
 					continue
 				}
 				missing()
 				continue
 			}
 			theirs, side, known := loosest(want, found)
+			say := func(line comparedLine) {
+				line.File, line.Ours = file, shownEntry(ours.Severity, ours.Value, ours.Options)
+				for _, rule := range ours.Rules {
+					line.Rule = rule
+					out.Lines = append(out.Lines, line)
+				}
+			}
+			line := comparedLine{Folders: folders, Verdict: verdictCovered, Theirs: shownEntry(theirs.Severity, theirs.Value, theirs.Options)}
 			if !known {
-				unread("the value of " + ours.Key + " cannot be compared")
+				// A difference with no direction.
+				line.Verdict = verdictWeaker
+				say(line)
 				continue
 			}
-			// Never covered where a folder the config names holds less.
-			loose := ""
+			// Never covered where a folder the config names holds less, or holds what cannot be compared.
+			var less, unlike []string
 			for _, dir := range slices.Sorted(maps.Keys(below)) {
 				if below[dir] == nil || side < 0 {
 					continue
 				}
 				there := below[dir][ours.Key]
 				if len(there) == 0 || !there[0].On {
-					loose = dir
-				} else if _, at, ok := loosest(want, there); at < 0 || !ok {
-					loose = dir
+					less = append(less, dir)
+				} else if _, at, ok := loosest(want, there); at < 0 {
+					less = append(less, dir)
+				} else if !ok {
+					unlike = append(unlike, dir)
 				}
 			}
-			if loose != "" {
-				unread(ours.Key + " is not the same under " + loose + ", which the config names")
-				continue
+			looser := true
+			if len(less) > 0 {
+				say(comparedLine{Folders: less, Verdict: verdictWeaker, Looser: &looser})
 			}
-			line := comparedLine{File: file, Folders: folders, Verdict: verdictCovered, Ours: shownEntry(ours.Severity, ours.Value, ours.Options), Theirs: shownEntry(theirs.Severity, theirs.Value, theirs.Options)}
+			if len(unlike) > 0 {
+				say(comparedLine{Folders: unlike, Verdict: verdictWeaker})
+			}
 			if side != 0 {
 				looser := side < 0
 				line.Looser = &looser
@@ -370,11 +397,10 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 				if looser {
 					line.Verdict = verdictWeaker
 				}
+			} else if len(less)+len(unlike) > 0 {
+				continue
 			}
-			for _, rule := range ours.Rules {
-				line.Rule = rule
-				out.Lines = append(out.Lines, line)
-			}
+			say(line)
 		}
 		for _, key := range slices.Sorted(maps.Keys(have)) {
 			theirs := have[key][0]
@@ -405,8 +431,9 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 }
 
 // printsBy is what the plan for config gave, by the folder of the file each print is of, or why the prints are not
-// all there. The plan prints one probe a step, in the order of the reading that Entries reads them by.
-func printsBy(config []wire.Config, results []wire.Result) (map[string][]wire.Result, string) {
+// all there. The plan prints one probe a step, in the order of the reading that Entries reads them by. half is each
+// folder where one probe has a print and another none: the one that has would speak for both.
+func printsBy(config []wire.Config, results []wire.Result) (out map[string][]wire.Result, half []string, why string) {
 	var built []byte
 	reads := 0
 	if takesBuilt(config) {
@@ -420,9 +447,10 @@ func printsBy(config []wire.Config, results []wire.Result) (map[string][]wire.Re
 	}
 	probes := readingOf(config, built, reads).issued
 	if len(runs) < len(probes) {
-		return nil, fmt.Sprintf("%d were handed over and %d are asked for", len(runs), len(probes))
+		return nil, nil, fmt.Sprintf("%d were handed over and %d are asked for", len(runs), len(probes))
 	}
-	out := map[string][]wire.Result{}
+	out = map[string][]wire.Result{}
+	none := map[string]bool{}
 	for i, probe := range probes {
 		dir := path.Dir(probe)
 		if dir == "." {
@@ -430,11 +458,17 @@ func printsBy(config []wire.Config, results []wire.Result) (map[string][]wire.Re
 		}
 		// ESLint prints the word undefined, and exits 0, for a file no config object names
 		if p := runs[i]; p.Exit != nil && *p.Exit == 0 && p.Stdout != nil && strings.TrimSpace(string(p.Stdout.Raw())) == "undefined" {
+			none[dir] = true
 			continue
 		}
 		out[dir] = append(out[dir], runs[i])
 	}
-	return out, ""
+	for _, dir := range slices.Sorted(maps.Keys(none)) {
+		if len(out[dir]) > 0 {
+			half = append(half, dir)
+		}
+	}
+	return out, half, ""
 }
 
 // Compare holds what ESLint printed of the project's config, which is what the plugin's own plan for the config gave,
@@ -469,7 +503,7 @@ func (e Eslint) compareOf(req wire.CompareRequest, builtResults []wire.Result) (
 		return unread("no print of this config was handed over, and a config that is a program says nothing without one")
 	}
 	var why string
-	if r.Printed, why = printsBy(r.Config, req.Results); why != "" {
+	if r.Printed, r.Half, why = printsBy(r.Config, req.Results); why != "" {
 		return unread("prints of this config: " + why)
 	}
 	if len(builtResults) > 0 {
@@ -478,11 +512,11 @@ func (e Eslint) compareOf(req wire.CompareRequest, builtResults []wire.Result) (
 			data := f.Data
 			of = append(of, wire.Config{Path: f.Path, Data: &data})
 		}
-		if r.Placed, why = printsBy(of, builtResults); why != "" {
+		if r.Placed, _, why = printsBy(of, builtResults); why != "" {
 			return unread("prints of the built file: " + why)
 		}
 	}
-	data, err := json.Marshal(e.compare(r))
+	data, err := json.Marshal(e.compare(r).handed())
 	if err != nil {
 		return out, err
 	}

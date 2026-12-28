@@ -124,13 +124,21 @@ func quietIn(object, code string, named []string, out map[string][]string) {
 func netted(r compareRequest, file string, out compareResponse) compareResponse {
 	whole := unseen(r.Config)
 	for _, pattern := range hiddenBeside(r.Config, whole) {
-		out.Unread = append(out.Unread, unreadFile{File: file, Why: "the config names " + pattern + ", which no print answers, and what is set there is not written out"})
+		out.Unseen = append(out.Unseen, unreadFile{File: file, Why: "the config names " + pattern + ", which no print answers, and what is set there is not written out"})
 	}
 	for _, pattern := range ignoredBeside(r.Config, whole) {
-		out.Unread = append(out.Unread, unreadFile{File: file, Why: "the config ignores " + pattern + ", and no print shows what is off there"})
+		out.Unseen = append(out.Unseen, unreadFile{File: file, Why: "the config ignores " + pattern + ", and no print shows what is off there"})
+	}
+	for _, dir := range r.Half {
+		if dir == "" {
+			dir = "the root"
+		}
+		out.Unseen = append(out.Unseen, unreadFile{File: file, Why: "under " + dir + " no config is printed for some files, so what holds for them is not compared"})
 	}
 	if taken := takenWhole(r.Config); len(taken) > 0 {
-		out.Unread = append(out.Unread, unreadFile{File: file, Why: strings.Join(taken, "; ") + ": gragas cannot see whether any of this switches a rule off for some files"})
+		out.Unseen = append(out.Unseen, unreadFile{File: file, Why: strings.Join(taken, "; ") + ": gragas cannot see whether any of this switches a rule off for some files"})
+	}
+	if len(out.Unseen) > 0 {
 		out.Lines = slices.DeleteFunc(out.Lines, func(l comparedLine) bool { return l.Verdict == verdictCovered })
 	}
 	quiet := quietBeside(r.Config, whole)

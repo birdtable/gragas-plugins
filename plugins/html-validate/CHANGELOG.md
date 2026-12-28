@@ -6,7 +6,8 @@ Since 4.0.0.
 
 - Built on gragas-plugin-sdk v0.17.0.
 - `compare` answers each entry of the plan against what html-validate printed of the project's own config. A setting
-  whose direction is not known is unread.
+  whose direction is not known is a weaker line. Beside a rule that the one file printed does not show, no rule reads
+  "covered".
 - The manifest says `compare` and needs `built-results`, without which gragas neither calls it nor sends it a print,
   and the plan prints the built files.
 

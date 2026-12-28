@@ -62,7 +62,7 @@ func TestCompareReadsThePrintsOfTheBuiltFile(t *testing.T) {
 		want  []string
 	}{
 		"both prints":          {ofBuilt, []string{"logs covered"}},
-		"no print of built":    {nil, []string{"unread apps/web: the value of no-console cannot be compared"}},
+		"no print of built":    {nil, []string{"logs weaker"}},
 		"too few of the built": {ofBuilt[:1], []string{"unread prints of the built file: 1 were handed over and"}},
 	} {
 		out, err := buildPlugin(t).compareOf(req, c.built)
@@ -107,6 +107,31 @@ func TestCompareSaysAWeakerRuleBesideAPackagesObject(t *testing.T) {
 		}
 		if !slices.Equal(got, want) || len(out.Unread) != 1 || !strings.Contains(out.Unread[0].Why, "quiet comes from quiet-pkg") {
 			t.Errorf("%s: lines %v, unread %v", printed, got, out.Unread)
+		}
+	}
+}
+
+// TestCompareSaysFilesOfOneKindThatAreIgnored: ESLint prints undefined for the probe of an ignored file, and the other
+// probe of the folder must not speak for it.
+func TestCompareSaysFilesOfOneKindThatAreIgnored(t *testing.T) {
+	packages := []packageEntries{{Folder: "", Entries: []packageEntry{{PresetEntry: wire.PresetEntry{Key: "no-console", Target: "source", Severity: wire.SeverityError, Rules: []string{"logs"}}}}}}
+	built := builtOf(t, "", packages...)
+	for _, object := range []string{`{ ignores: ["**/*.js"] }`, `{ ignores: ["**/*.ts"] }`, `globalIgnores(["**/*.js"])`, `{ ignores: ["src/**/*.js"] }`} {
+		config := "export default [{ rules: { \"no-console\": \"error\" } }, " + object + "];\n"
+		results := planned(t, builtPath, config, built, `{"no-console":[2]}`)
+		i := slices.IndexFunc(results, func(r wire.Result) bool { return r.Kind == wire.KindRun })
+		results[i].Stdout = &wire.Bytes{Data: []byte("undefined\n")}
+		out, err := buildPlugin(t).compareOf(wire.CompareRequest{
+			ToolVersion: "10.16.0",
+			Packages:    packages,
+			Own:         []wire.File{{Path: builtPath, Data: wire.Bytes{Data: []byte(config)}}},
+			Results:     results,
+		}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(out.Lines) != 0 || !slices.ContainsFunc(out.Unread, func(u wire.Unread) bool { return strings.Contains(u.Why, "no config is printed for some files") }) {
+			t.Errorf("%s: lines %v, unread %v", object, out.Lines, out.Unread)
 		}
 	}
 }

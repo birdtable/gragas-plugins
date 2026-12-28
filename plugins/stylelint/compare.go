@@ -13,15 +13,27 @@ import (
 
 // Compare holds what Stylelint printed of the project's config, which is what the plugin's own plan for that config
 // gave, against each package's entries. A print holds what is in effect and no line of a file, so an answer names the
-// config file with line 0. What cannot be told is unread with the reason, never left out.
+// config file with line 0. A known difference is a line. What cannot be told is said with the reason, never left out.
 func (s Stylelint) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
-	out := wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}}
+	out, unseen, err := s.compared(req)
+	// TODO: unseen is handed over as itself once the SDK has that member.
+	out.Unread = append(out.Unread, unseen...)
+	return out, err
+}
+
+// compared is Compare with what was read and cannot be seen whole apart: it ends no check, and no rule reads covered
+// beside it.
+func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, unseen []wire.Unread, err error) {
+	out = wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}}
 	if len(req.Own) == 0 {
-		return out, nil
+		return out, nil, nil
 	}
 	own := req.Own[0]
 	unread := func(file, why string) {
 		out.Unread = append(out.Unread, wire.Unread{File: file, Why: why})
+	}
+	notSeen := func(why string) {
+		unseen = append(unseen, wire.Unread{File: own.Path, Why: why})
 	}
 	// the plan prints the first config alone
 	for _, other := range req.Own[1:] {
@@ -29,7 +41,7 @@ func (s Stylelint) Compare(req wire.CompareRequest) (wire.CompareResponse, error
 	}
 	if lastRun(req.Results) == nil {
 		unread(own.Path, "no print of this config was handed over")
-		return out, nil
+		return out, nil, nil
 	}
 	data := own.Data
 	got, err := s.Entries(wire.EntriesRequest{Gathered: wire.Gathered{
@@ -39,16 +51,13 @@ func (s Stylelint) Compare(req wire.CompareRequest) (wire.CompareResponse, error
 	}, Target: "source"})
 	if err != nil {
 		unread(own.Path, err.Error())
-		return out, nil
+		return out, nil, nil
 	}
-	// a run would end as not run on a file it left unread, and here there is no run
 	if leavesOut(req.Results) {
-		unread(own.Path, "the config sets ignoreFiles, and whether the files it names are checked is not compared")
-		return out, nil
+		notSeen("the config sets ignoreFiles, and whether the files it names are checked is not compared")
 	}
 	if goesBeyond(own.Path, data.Text()) {
-		unread(own.Path, "the config takes from a package or a file beside it, whose overrides are not compared")
-		return out, nil
+		notSeen("the config takes from a package or a file beside it, whose overrides are not compared")
 	}
 	have := map[string]wire.Entry{}
 	for _, e := range got.Entries {
@@ -79,13 +88,13 @@ func (s Stylelint) Compare(req wire.CompareRequest) (wire.CompareResponse, error
 					}
 				}
 			}
-			if found && setOtherwise(have[held]) {
-				unread(own.Path, pkg.Folder+": an override sets "+held+" otherwise for some files, which is not compared")
+			if found && notRead(have[held]) {
+				notSeen(pkg.Folder + ": an override sets " + held + " for some files in a way that is not read")
 				continue
 			}
 			if !found {
 				if len(ours.Files) > 0 || len(ours.Exempt) > 0 {
-					unread(own.Path, pkg.Folder+": the config printed is for one file, and "+ours.Key+" does not hold in every file")
+					notSeen(pkg.Folder + ": the config printed is for one file, and " + ours.Key + " does not hold in every file")
 					continue
 				}
 				for _, rule := range ours.Rules {
@@ -94,13 +103,19 @@ func (s Stylelint) Compare(req wire.CompareRequest) (wire.CompareResponse, error
 				continue
 			}
 			side, known := stands(ours.PresetEntry, theirs)
-			if !known {
-				unread(own.Path, pkg.Folder+": the setting of "+ours.Key+" differs, and it is not known which is stricter")
-				continue
-			}
 			line := wire.CompareLine{File: own.Path, Folders: folders, Verdict: wire.VerdictCovered,
 				Ours: shown(ours.Severity, ours.Value, ours.Options), Theirs: shown(theirs.Severity, theirs.Value, theirs.Options)}
-			if side != 0 {
+			switch otherwise, less := setOtherwise(have[held]); {
+			case otherwise:
+				// Some files hold another setting: a difference, looser where one has the rule off or lower.
+				line.Verdict = wire.VerdictWeaker
+				if less || side < 0 {
+					looser := true
+					line.Looser = &looser
+				}
+			case !known:
+				line.Verdict = wire.VerdictWeaker
+			case side != 0:
 				looser := side < 0
 				line.Looser, line.Verdict = &looser, wire.VerdictStricter
 				if looser {
@@ -132,7 +147,10 @@ func (s Stylelint) Compare(req wire.CompareRequest) (wire.CompareResponse, error
 				Theirs: shown(theirs.Severity, theirs.Value, theirs.Options)})
 		}
 	}
-	return out, nil
+	if len(unseen) > 0 {
+		out.Lines = slices.DeleteFunc(out.Lines, func(l wire.CompareLine) bool { return l.Verdict == wire.VerdictCovered })
+	}
+	return out, unseen, nil
 }
 
 // leavesOut reports whether the printed config names files that Stylelint does not read.
@@ -142,12 +160,21 @@ func leavesOut(have []wire.Result) bool {
 	return run != nil && run.Stdout != nil && json.Unmarshal(run.Stdout.Raw(), &printed) == nil && printed["ignoreFiles"] != nil
 }
 
-// setOtherwise reports whether some files have the entry off, set otherwise, or in a way that is not read.
-func setOtherwise(e wire.Entry) bool {
-	return slices.ContainsFunc(e.Except, func(x wire.Except) bool {
-		return x.Partial || x.On == nil || !*x.On || x.Severity != e.Severity ||
+// notRead reports whether some files set the entry in a way that is not read.
+func notRead(e wire.Entry) bool {
+	return slices.ContainsFunc(e.Except, func(x wire.Except) bool { return x.Partial || x.On == nil })
+}
+
+// setOtherwise reports whether some files have the entry off or set otherwise, and whether one has it off or only
+// warning. It is asked of an entry whose every except is read.
+func setOtherwise(e wire.Entry) (otherwise, less bool) {
+	for _, x := range e.Except {
+		off := !*x.On || x.Severity == wire.SeverityWarning && e.Severity != wire.SeverityWarning
+		less = less || off
+		otherwise = otherwise || off || x.Severity != e.Severity ||
 			!bytes.Equal(x.Value, e.Value) || !bytes.Equal(x.Options, e.Options)
-	})
+	}
+	return otherwise, less
 }
 
 // within is the shared rule as far as it speaks of the properties of our part, and those properties: none where the

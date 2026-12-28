@@ -7,8 +7,9 @@ Since 5.1.3. It is the only version the folder holds.
 **Changed**
 
 - `compare` reads the prints of the folders that only the built file names.
-- `compare` says as unread a pattern no print answers whose object takes its rules from elsewhere, and ignored files.
-- `compare` covers nothing in a config that takes a whole object from a package, and says which.
+- A known difference is a line that names the rule and its folders, also where no direction is known.
+- `compare` says what it cannot see whole: a pattern no print answers, ignored files, files no config is printed for,
+  and an object taken from a package or made in a way that cannot be followed. It covers nothing beside one.
 - The manifest needs `built-results`. `compare` judges the defaults ESLint fills in against its print of the built
   file, once the SDK's request carries that print.
 

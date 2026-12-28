@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -58,9 +59,8 @@ func TestCompare(t *testing.T) {
 	}
 	want := []string{
 		"covered covered", "looser-limit weaker", "stricter-limit stricter", "warns weaker",
-		"more-banned stricter", "less-banned weaker", " extra",
+		"no-direction weaker", "more-banned stricter", "less-banned weaker", " extra",
 		"off-there missing", "property-gone missing",
-		"unread : the setting of selector-class-pattern differs, and it is not known which is stricter",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
@@ -106,18 +106,18 @@ func TestCompareCoversNothingSetOtherwise(t *testing.T) {
 		return out
 	}
 	const print = `{"rules":{"color-no-hex":[true]}}`
-	for name, c := range map[string]struct{ own, print, why string }{
-		"off in an override":       {shaped("null"), print, "color-no-hex"},
-		"at report in an override": {shaped(`[true, {"severity": "warning"}]`), print, "color-no-hex"},
-		"files left out": {
-			`{"rules":{"color-no-hex":true},"ignoreFiles":["old/**"]}`,
-			`{"ignoreFiles":["old/**"],"rules":{"color-no-hex":[true]}}`, "ignoreFiles",
-		},
+	for name, own := range map[string]string{
+		"off in an override":       shaped("null"),
+		"at report in an override": shaped(`[true, {"severity": "warning"}]`),
 	} {
-		out := compared(c.own, c.print)
-		if len(out.Lines) != 0 || len(out.Unread) != 1 || !strings.Contains(out.Unread[0].Why, c.why) {
-			t.Errorf("%s: lines %+v, unread %+v; want it unread, naming %s", name, out.Lines, out.Unread, c.why)
+		out := compared(own, print)
+		if len(out.Lines) != 1 || out.Lines[0].Verdict != wire.VerdictWeaker || out.Lines[0].Looser == nil || !*out.Lines[0].Looser || len(out.Unread) != 0 {
+			t.Errorf("%s: lines %+v, unread %+v; want a weaker line", name, out.Lines, out.Unread)
 		}
+	}
+	left := compared(`{"rules":{"color-no-hex":true},"ignoreFiles":["old/**"]}`, `{"ignoreFiles":["old/**"],"rules":{"color-no-hex":[true]}}`)
+	if len(left.Lines) != 0 || len(left.Unread) != 1 || !strings.Contains(left.Unread[0].Why, "ignoreFiles") {
+		t.Errorf("files left out: %+v", left)
 	}
 	same := compared(shaped("[true]"), print)
 	if len(same.Unread) != 0 || len(same.Lines) != 1 || same.Lines[0].Verdict != wire.VerdictCovered {
@@ -152,6 +152,49 @@ func TestCompareCoversNothingBehindTheConfig(t *testing.T) {
 		}
 		if covered := len(out.Lines) == 1 && len(out.Unread) == 0; covered != c.covered || !c.covered && len(out.Unread) == 0 {
 			t.Errorf("%s: lines %+v, unread %+v; want covered %v", c.own, out.Lines, out.Unread, c.covered)
+		}
+	}
+}
+
+// TestCompareSaysAKnownDifferenceAsALine: an override that switches a must rule off is a line naming the rule, beside
+// a package too, where the unseen row stands with it. A difference with no direction is a line with none.
+func TestCompareSaysAKnownDifferenceAsALine(t *testing.T) {
+	shaped := func(rule string) string {
+		return "// mine\nexport default {\n  \"rules\": {\"color-no-hex\": [true]},\n  \"overrides\": [{\"files\": [\"old/**\"], \"rules\": {\"color-no-hex\": " + rule + "}}]\n};\n"
+	}
+	for _, c := range []struct {
+		name, own, print, want string
+		unread                 int
+	}{
+		{"off", shaped("null"), `{"rules":{"color-no-hex":[true]}}`, `hex weaker true [""]`, 0},
+		{"off beside files left out", shaped("null"), `{"ignoreFiles":["vendor/**"],"rules":{"color-no-hex":[true]}}`, `hex weaker true [""]`, 1},
+		{"weaker beside a package", `{"extends":["shared"]}`, `{"rules":{"color-no-hex":[true,{"severity":"warning"}]}}`, `hex weaker true [""]`, 1},
+		{"covered beside a package", `{"extends":["shared"]}`, `{"rules":{"color-no-hex":[true]}}`, ``, 1},
+		{"no direction", `{"rules":{}}`, `{"rules":{"color-no-hex":["long"]}}`, `hex weaker ? [""]`, 0},
+	} {
+		name := ".stylelintrc.json"
+		if strings.HasPrefix(c.own, "//") {
+			name = builtName
+		}
+		out, err := Stylelint{}.Compare(wire.CompareRequest{
+			ToolVersion: "18.2.0",
+			Packages:    []wire.BuildPackage{{Folder: "", Entries: []wire.BuildEntry{preset("color-no-hex", "", "hex")}}},
+			Own:         []wire.File{{Path: name, Data: wire.Bytes{Data: []byte(c.own)}}},
+			Results:     []wire.Result{ran(0, c.print, "", "")},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, l := range out.Lines {
+			looser := "?"
+			if l.Looser != nil {
+				looser = fmt.Sprint(*l.Looser)
+			}
+			got = append(got, fmt.Sprintf("%s %s %s %q", l.Rule, l.Verdict, looser, l.Folders))
+		}
+		if strings.Join(got, "; ") != c.want || len(out.Unread) != c.unread {
+			t.Errorf("%s: lines %q, unread %+v", c.name, got, out.Unread)
 		}
 	}
 }

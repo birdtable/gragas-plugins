@@ -46,10 +46,7 @@ func TestCompare(t *testing.T) {
 	for _, u := range out.Unread {
 		got = append(got, "unread "+u.Why)
 	}
-	want := []string{
-		"covered covered", "warns weaker", " extra", "off-there missing",
-		"unread : the setting of attr-case differs, and it is not known which is stricter",
-	}
+	want := []string{"covered covered", "warns weaker", "no-direction weaker", " extra", "off-there missing"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
@@ -64,5 +61,45 @@ func TestCompareSaysWhatItCouldNotRead(t *testing.T) {
 	}
 	if len(out.Unread) != 2 || len(out.Lines) != 0 || len(out.Missing) != 0 {
 		t.Errorf("got %+v", out)
+	}
+}
+
+// TestCompareSaysAKnownDifferenceAsALine: a setting that differs is a line, and no rule reads covered beside what was
+// not seen whole. Risk: a difference ends as unread, or a weaker config reads as covered.
+func TestCompareSaysAKnownDifferenceAsALine(t *testing.T) {
+	tests := preset("void-style", "", "tests")
+	tests.Files = []string{"test/**"}
+	for _, c := range []struct {
+		name    string
+		entries []wire.BuildEntry
+		want    []string
+		unread  int
+	}{
+		{"no direction", []wire.BuildEntry{preset("attr-case", `{"style":"lower"}`, "case")}, []string{"case weaker ?"}, 0},
+		{"beside what one file does not show", []wire.BuildEntry{preset("no-inline-style", "", "covered"), preset("attr-case", `{"style":"lower"}`, "case"), tests}, []string{"case weaker ?"}, 1},
+	} {
+		out, err := HTMLValidate{}.Compare(wire.CompareRequest{
+			ToolVersion: "11.29.0",
+			Packages:    []wire.BuildPackage{{Folder: "", Entries: c.entries}},
+			Own:         []wire.File{{Path: ".htmlvalidate.json", Data: wire.Bytes{Data: []byte(`{"rules":{}}`)}}},
+			Results:     []wire.Result{ran(0, `{"rules":{"no-inline-style":"error","attr-case":["error",{"style":"upper"}]}}`, "")},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, l := range out.Lines {
+			if l.Verdict == wire.VerdictExtra {
+				continue
+			}
+			looser := "true"
+			if l.Looser == nil {
+				looser = "?"
+			}
+			got = append(got, l.Rule+" "+string(l.Verdict)+" "+looser)
+		}
+		if !slices.Equal(got, c.want) || len(out.Unread) != c.unread {
+			t.Errorf("%s: lines %q, unread %+v", c.name, got, out.Unread)
+		}
 	}
 }

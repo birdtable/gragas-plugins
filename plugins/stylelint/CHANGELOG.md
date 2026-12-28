@@ -4,10 +4,10 @@
 
 Since 4.0.1.
 
-`compare` answers each entry of the plan against what Stylelint printed of the project's own config. A rule that an
-override switches off or sets otherwise is not "covered", and a config with `ignoreFiles`, or one that takes from a
-package or a file beside it other than the built one, is not compared. The
-manifest says `compare` and needs `built-results`, without which gragas neither calls it nor sends it a print, and
+`compare` answers each entry of the plan against what Stylelint printed of the project's own config. A known
+difference is a line, so a rule that an override switches off or sets otherwise reads weaker. Beside a config with
+`ignoreFiles`, or one that takes from a package or a file beside it other than the built one, no rule reads "covered".
+The manifest says `compare` and needs `built-results`, without which gragas neither calls it nor sends it a print, and
 the plan prints the built files.
 
 `build` no longer names a rule under `not_done` for a folder where the config above switches it off.
