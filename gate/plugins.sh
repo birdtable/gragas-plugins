@@ -238,7 +238,7 @@ judge() {
         echo "plugins: $ref: plugin test passed"
         return 0
       fi
-      echo "plugins: $ref: plugin test: no check failed, and a check was not run or not asked (not ready, as the pinned gragas ends it)"
+      echo "plugins: $ref: plugin test: no check failed, and a check that applies did not run (not ready, as the pinned gragas ends it)"
       [ "$released" = 0 ] || return 0
       if ! base="$(base_commit)"; then
         echo "plugins: $ref: not ready, and whether the version folder is new is not known: red, not a pass" >&2; bad=1

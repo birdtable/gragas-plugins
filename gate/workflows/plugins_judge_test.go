@@ -35,7 +35,20 @@ func TestANewVersionThatIsNotReadyIsRed(t *testing.T) {
 		}
 		funcs += fn + "\n"
 	}
-	root, tmp := t.TempDir(), t.TempDir()
+	tmp := t.TempDir()
+	// The path git gives back, which base_commit holds the root to.
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// No GIT_ variable of the caller's: with GIT_DIR, git -C would work on the caller's repository.
+	var env []string
+	for _, v := range os.Environ() {
+		if !strings.HasPrefix(v, "GIT_") {
+			env = append(env, v)
+		}
+	}
+	env = append(env, "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
 	write := func(path, data string) {
 		t.Helper()
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -52,6 +65,7 @@ func TestANewVersionThatIsNotReadyIsRed(t *testing.T) {
 		{"update-ref", "refs/remotes/origin/main", "HEAD"},
 	} {
 		git := exec.Command("git", append([]string{"-C", root}, argv...)...)
+		git.Env = env
 		if out, err := git.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v\n%s", argv, err, out)
 		}
