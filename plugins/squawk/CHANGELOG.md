@@ -3,7 +3,7 @@
 ## 5.0.0
 
 Since 4.0.1. A major version: the plugin builds `squawk.toml` from the entries of every folder of the project. It
-is built on gragas-plugin-sdk v0.16.0.
+is built on gragas-plugin-sdk v0.17.0.
 
 - Squawk has one config for a whole run and no warning level. What a folder or a level asks beyond that is named as
   not done.

@@ -3,7 +3,7 @@
 ## 4.0.0
 
 Since 3.0.1. A major version: the plugin builds `shared.vale.ini` from the entries of every folder of the project. It
-is built on gragas-plugin-sdk v0.16.0.
+is built on gragas-plugin-sdk v0.17.0.
 
 - A rule is on in every folder or in none: what a folder asks otherwise is named as not done.
 - `gragas explain` and `gragas check` read the project's own Vale config for the keys a rule of the rule book binds.

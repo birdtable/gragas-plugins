@@ -6,7 +6,7 @@ Since 5.0.0.
 
 - `build` and `compare` take the place of `preset`. The project's `.gitleaks.toml` extends the built file by
   `[extend] path`, and the run line names no `--config`.
-- Built on gragas-plugin-sdk v0.16.0.
+- Built on gragas-plugin-sdk v0.17.0.
 
 ## 5.0.0
 

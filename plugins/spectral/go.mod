@@ -3,7 +3,7 @@ module github.com/birdtable/gragas-plugins/plugins/spectral
 go 1.27.5
 
 require (
-	github.com/birdtable/gragas-plugin-sdk v0.16.0
+	github.com/birdtable/gragas-plugin-sdk v0.17.0
 	go.yaml.in/yaml/v3 v3.0.6
 )
 

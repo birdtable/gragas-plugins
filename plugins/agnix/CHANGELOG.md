@@ -4,7 +4,7 @@
 
 Since 5.0.1.
 
-- Built on gragas-plugin-sdk v0.16.0.
+- Built on gragas-plugin-sdk v0.17.0.
 
 ## 5.0.1
 

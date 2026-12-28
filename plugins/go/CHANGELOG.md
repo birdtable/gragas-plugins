@@ -2,7 +2,7 @@
 
 ## 5.0.0
 
-Since 4.0.0. A major version: the plugin is built on gragas-plugin-sdk v0.16.0, and a gragas that reads only the
+Since 4.0.0. A major version: the plugin is built on gragas-plugin-sdk v0.17.0, and a gragas that reads only the
 plugins before it does not load this one. It does what 4.0.0 did.
 
 ## 4.0.0

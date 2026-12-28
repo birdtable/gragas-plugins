@@ -13,4 +13,4 @@ Since 3.0.1. It is the only version the folder holds.
   does not judge them.
 - knip has one set of rules for a whole run, so what differs by folder is listed as not done, and so is a changed value.
 - The tool's floor is knip 6.56.0.
-- Built on gragas-plugin-sdk v0.16.0.
+- Built on gragas-plugin-sdk v0.17.0.
