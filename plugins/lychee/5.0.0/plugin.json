@@ -22,9 +22,9 @@
       "path": ".tools/bin/lychee"
     }
   ],
-  "build": {"names": ["shared.lychee.toml", "shown.json"], "inputs": [], "mark": true},
+  "build": {"own": "project.toml", "names": ["shared.lychee.toml", "shown.json"], "inputs": [], "mark": true},
   "config": {"files": ["lychee.toml"]},
   "place": ["shared.lychee.toml"],
   "setting": {"file": "shared.lychee.toml", "argv": ["--config", "{file}"]},
-  "wasm": "sha256:1311104ae72a9bfda83f0e60bf86da24986219dcb32922eaebc708c3f00bb0c1"
+  "wasm": "sha256:a5e872711ef35ab39e859ef89c97483d3ce98f7d8d8b2f16da5ce71cb727a0b5"
 }

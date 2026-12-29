@@ -207,6 +207,10 @@ func notDone(req wire.BuildRequest, all []asked, held *asked) []wire.NotDone {
 // Build writes shared.lychee.toml, the mark in its first line, and apart from it what is at report or waits for a
 // person.
 func (Lychee) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
+	// gragas sends the file build.own names. To build without it would drop the project's lines and say nothing.
+	if len(req.Own) > 0 {
+		return wire.BuildResponse{}, plugin.Refusedf("/own/0", "the plugin takes no lines of a project's own yet: delete project.toml")
+	}
 	out := wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}}
 	all, err := entries(req.Packages)
 	if err != nil {

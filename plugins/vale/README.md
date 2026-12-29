@@ -56,3 +56,5 @@ task wasm -- plugins/vale "$PWD/plugins/vale/4.0.0/plugin.wasm"
 ```
 
 Then write the file's SHA-256 into `4.0.0/plugin.json`.
+
+A project's own lines are not taken yet: with `.gragas/presets/vale/project.ini` there, the build is refused.

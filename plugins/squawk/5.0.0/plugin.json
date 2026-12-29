@@ -26,10 +26,10 @@
       "interpreter": "node"
     }
   ],
-  "build": {"names": ["squawk.toml", "shown.json"], "inputs": [], "mark": true, "readback": {"severity": false, "defaults": ["syntax-error", "unused-ignore"]}},
+  "build": {"own": "project.toml", "names": ["squawk.toml", "shown.json"], "inputs": [], "mark": true, "readback": {"severity": false, "defaults": ["syntax-error", "unused-ignore"]}},
   "place": ["squawk.toml"],
   "setting": {"file": "squawk.toml", "argv": ["--config", "{file}"]},
   "waive": {"comment": "-- squawk-ignore {entry} -- gragas waiver {waiver}"},
   "config": {"files": [".squawk.toml"]},
-  "wasm": "sha256:06b3fef7b8cc8d93db3990ecfa161fb4f503d63f449ffe2ceab8d6955c907e8b"
+  "wasm": "sha256:1bdda92e0354835f7bb9cdba467ce20b45e8fc8095c6048a718e2b29c986ee9f"
 }

@@ -145,6 +145,10 @@ func (g *gathering) level(folder, rule string, severity wire.Severity) {
 
 // Build writes squawk.toml, and apart from it what is at report or waits for a person.
 func (Squawk) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
+	// gragas sends the file build.own names. To build without it would drop the project's lines and say nothing.
+	if len(req.Own) > 0 {
+		return wire.BuildResponse{}, plugin.Refusedf("/own/0", "the plugin takes no lines of a project's own yet: delete project.toml")
+	}
 	g := &gathering{
 		req:  req,
 		out:  wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}},
