@@ -16,8 +16,8 @@ import (
 type Oasdiff struct{ plugin.Unsupported }
 
 const (
-	program    = "oasdiff"
-	target     = "api-spec"
+	program = "oasdiff"
+	target  = "api-spec"
 
 	// The files the plugin places. The run always names its config, so oasdiff never looks one up.
 	baseName     = "oasdiff-base.yaml"
