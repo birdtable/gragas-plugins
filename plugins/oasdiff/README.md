@@ -38,3 +38,5 @@ whose every asking is given a warning, is written as a warning. What is at repor
 anything is named as not read. A severity levels file of the project's own is not compared with the rule book.
 
 `testdata/record.json` plans the recordings of oasdiff 1.45.0, which the record job writes on a hosted runner.
+
+A project's own lines are not taken yet: with `.gragas/presets/oasdiff/project.txt` there, the build is refused.

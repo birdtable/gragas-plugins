@@ -3,7 +3,7 @@
   "features": [],
   "op": "plan",
   "body": {
-    "tool_version": "3.0.0",
+    "tool_version": "8.0.0",
     "scratch": "/scratch",
     "config": [
       {

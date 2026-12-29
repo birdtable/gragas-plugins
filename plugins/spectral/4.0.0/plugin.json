@@ -27,6 +27,7 @@
     }
   ],
   "build": {
+    "own": "project.yaml",
     "names": ["spectral.yaml", "shown.json"],
     "inputs": [],
     "mark": true,
@@ -37,5 +38,5 @@
   "place": ["spectral.yaml"],
   "setting": {"file": "spectral.yaml", "argv": ["--ruleset", "{file}"]},
   "config": {"files": [".spectral.yaml", ".spectral.yml", ".spectral.json", ".spectral.js", ".spectral.mjs", "spectral.yaml", "spectral.yml", "spectral.json", "spectral.js", "spectral.mjs"]},
-  "wasm": "sha256:c56e25cc96a6f9ad949ca4dd04e25527b4d8cef3744c4c379b7f833f0493055a"
+  "wasm": "sha256:be8c8db3b48a77b42fef82a4239e1793be163ec4f202a2786d0c4a3ff8ad3860"
 }

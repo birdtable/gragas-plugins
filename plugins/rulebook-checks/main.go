@@ -12,7 +12,7 @@ import (
 
 // toolVersions is plugin.json's tool_versions: a request for a tool version outside it answers unsupported (check
 // C16). A test holds it to the manifest's.
-const toolVersions = ">=3.0.0 <4.0.0"
+const toolVersions = ">=7.0.0 <9.0.0"
 
 // New is the plugin, refusing a tool version outside toolVersions.
 func New() (plugin.Plugin, error) {

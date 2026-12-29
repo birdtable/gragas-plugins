@@ -57,6 +57,10 @@ func (n *notDone) add(rule, what, why string, folders []string) {
 // repository, so a folder's entry is held by its globs, and where they cannot say a thing the file checks more, not
 // less, and names it.
 func (Checks) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
+	// gragas sends the file build.own names. To build without it would drop the project's lines and say nothing.
+	if len(req.Own) > 0 {
+		return wire.BuildResponse{}, plugin.Refusedf("/own/0", "the plugin takes no lines of a project's own yet: delete project.json")
+	}
 	missed := notDone{}
 	items := map[string][]item{}
 	named := map[string]bool{}

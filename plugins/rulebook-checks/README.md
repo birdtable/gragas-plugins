@@ -1,6 +1,6 @@
 # rulebook-checks
 
-The plugin for the checkers of the `rulebook-checks` package, 3.0.0 up to 4. gragas starts none of them: CI does, with
+The plugin for the checkers of the `rulebook-checks` package, 7.0.0 up to 9. gragas starts none of them: CI does, with
 the run line `gragas init` prints. The plugin builds `.gragas/presets/rulebook-checks/checks.json` from the rulebook's
 bindings and reads its entries back, so `gragas check` sees a check that was taken out or lowered.
 
@@ -18,3 +18,6 @@ With every check off, no `checks.json` is built.
 
 The config is read by the runner's form: one member `checks`, and in each entry the four members above. A file of
 another form is named and not read. The globs themselves are the runner's to judge.
+
+A project's own lines are not taken yet: with `.gragas/presets/rulebook-checks/project.json` there, the build is
+refused.

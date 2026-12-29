@@ -157,6 +157,10 @@ func (g *gathering) level(folder string, e wire.BuildEntry, live []string) strin
 
 // Build writes the severity levels file, and apart from it what is at report or waits for a person.
 func (Oasdiff) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
+	// gragas sends the file build.own names. To build without it would drop the project's lines and say nothing.
+	if len(req.Own) > 0 {
+		return wire.BuildResponse{}, plugin.Refusedf("/own/0", "the plugin takes no lines of a project's own yet: delete project.txt")
+	}
 	g := &gathering{
 		req:    req,
 		res:    wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}},

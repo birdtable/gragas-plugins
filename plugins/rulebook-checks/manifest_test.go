@@ -34,7 +34,7 @@ func TestManifestAnswers(t *testing.T) {
 		"delivery":      "place",
 		"place":         []any{configName},
 		"setting":       map[string]any{"file": configName, "argv": []any{"--config", "{file}"}},
-		"build":         map[string]any{"names": []any{configName, shownName}, "inputs": []any{}, "mark": false},
+		"build":         map[string]any{"own": "project.json", "names": []any{configName, shownName}, "inputs": []any{}, "mark": false},
 		"wiring":        map[string]any{"run_line": "node node_modules/{build}/checkers/rulebook-checks/run.mjs --config " + placed + " --table {table}"},
 		"resolve_from":  "node_modules",
 	} {

@@ -27,7 +27,7 @@ type kase struct {
 // recorded is the checks.json of testdata/recordings.
 func recorded(t *testing.T) []byte {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(bundle, "testdata", "recordings", "3.0.0", configName))
+	data, err := os.ReadFile(filepath.Join(bundle, "testdata", "recordings", "8.0.0", configName))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func recorded(t *testing.T) []byte {
 }
 
 func gathered(config []wire.Config, have ...wire.Result) wire.Gathered {
-	return wire.Gathered{ToolVersion: "3.0.0", Scratch: "/scratch", Config: append([]wire.Config{}, config...), Have: append([]wire.Result{}, have...)}
+	return wire.Gathered{ToolVersion: "8.0.0", Scratch: "/scratch", Config: append([]wire.Config{}, config...), Have: append([]wire.Result{}, have...)}
 }
 
 func conf(path, text string) wire.Config {
@@ -51,7 +51,7 @@ func pkg(folder string, entries ...wire.BuildEntry) wire.BuildPackage {
 }
 
 func build(packages ...wire.BuildPackage) wire.BuildRequest {
-	return wire.BuildRequest{ToolVersion: "3.0.0", VersionFrom: "manifest", Inputs: []wire.File{}, Places: map[string]wire.Value{}, Packages: packages, Own: []wire.File{}, LeftOut: []wire.RuleLeftOut{}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}, StandsAt: ".gragas/presets/rulebook-checks"}
+	return wire.BuildRequest{ToolVersion: "8.0.0", VersionFrom: "manifest", Inputs: []wire.File{}, Places: map[string]wire.Value{}, Packages: packages, Own: []wire.File{}, LeftOut: []wire.RuleLeftOut{}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}, StandsAt: ".gragas/presets/rulebook-checks"}
 }
 
 func cases(t *testing.T) []kase {
