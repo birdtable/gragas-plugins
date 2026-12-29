@@ -57,4 +57,4 @@ task wasm -- plugins/vale "$PWD/plugins/vale/4.0.0/plugin.wasm"
 
 Then write the file's SHA-256 into `4.0.0/plugin.json`.
 
-A project's own lines are not taken yet: with `.gragas/presets/vale/project.ini` there, the build is refused.
+A project's own lines are not taken yet: with `.gragas/presets/vale/project.ini` there, the build is refused. `gragas check` says to move the lines of a config of the project's own there; they can't be moved there yet. With gragas's hook line, vale does not read the project's own config.
