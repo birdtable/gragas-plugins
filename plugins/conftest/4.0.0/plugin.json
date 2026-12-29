@@ -33,7 +33,7 @@
       "path": ".tools/bin/conftest"
     }
   ],
-  "wasm": "sha256:e0661447b1e7df4ecf2482c504066b44e35064ce1b73d01b76209d32d22317f0",
+  "wasm": "sha256:598534017be09b50305d9c10486ce23682a48b974739a35b1021de6f3c3d6bc2",
   "wiring": {
     "install": [
       "go",
