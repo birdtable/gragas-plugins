@@ -93,4 +93,4 @@ To name it for every project, write the `spectral@6.17.1` line in the tools file
 Keep `sandbox: netblock` in the settings file: gragas runs Spectral only behind that block.
 gragas's `docs/settings.md`, "A node tool", says more.
 
-A project's own lines are not taken yet: with `.gragas/presets/spectral/project.yaml` there, the build is refused.
+A project's own lines are not taken yet: with `.gragas/presets/spectral/project.yaml` there, the build is refused. `gragas check` says to move the lines of a config of the project's own there; they can't be moved there yet.

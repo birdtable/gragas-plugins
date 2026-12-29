@@ -39,4 +39,4 @@ anything is named as not read. A severity levels file of the project's own is no
 
 `testdata/record.json` plans the recordings of oasdiff 1.45.0, which the record job writes on a hosted runner.
 
-A project's own lines are not taken yet: with `.gragas/presets/oasdiff/project.txt` there, the build is refused.
+A project's own lines are not taken yet: with `.gragas/presets/oasdiff/project.txt` there, the build is refused. `gragas check` says to move the lines of a config of the project's own there; they can't be moved there yet.

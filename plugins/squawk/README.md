@@ -46,4 +46,4 @@ To name it for every project, write the `squawk@2.75.0` line in the tools file i
 Set `sandbox: netblock` in the same file: gragas reads this plugin's config only behind that block.
 gragas's `docs/settings.md`, "A node tool", says more.
 
-A project's own lines are not taken yet: with `.gragas/presets/squawk/project.toml` there, the build is refused.
+A project's own lines are not taken yet: with `.gragas/presets/squawk/project.toml` there, the build is refused. `gragas check` says to move the lines of a config of the project's own there; they can't be moved there yet.
