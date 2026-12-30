@@ -67,6 +67,7 @@
     "mark": false,
     "own": "project.json",
     "readback": {
+      "scope": "repository",
       "severity": true
     }
   },

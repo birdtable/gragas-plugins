@@ -162,6 +162,8 @@ func cases() []kase {
 		{"plan-config-probe", "plan", second(manifestRead())},
 		{"plan-config-refused-member", "plan", second(manifestRead(weakening))},
 		{"plan-config-refused-not-object", "plan", second(manifestRead("[]"))},
+		// A run beside the file two folders build, so C23 reads that golden back.
+		{"entries-read-back", "entries", en(gathered([]wire.Config{conf("knip.json", "{\n  \"rules\": {\n    \"binaries\": \"error\",\n    \"catalog\": \"off\",\n    \"catalogReferences\": \"off\",\n    \"dependencies\": \"error\",\n    \"devDependencies\": \"error\",\n    \"duplicates\": \"off\",\n    \"enumMembers\": \"off\",\n    \"exports\": \"error\",\n    \"files\": \"off\",\n    \"namespaceMembers\": \"off\",\n    \"optionalPeerDependencies\": \"off\",\n    \"subpaths\": \"off\",\n    \"types\": \"off\",\n    \"unlisted\": \"error\",\n    \"unresolved\": \"off\"\n  }\n}\n")}, ok))},
 	}
 }
 
