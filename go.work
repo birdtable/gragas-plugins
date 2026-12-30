@@ -12,6 +12,7 @@ use (
 	./plugins/ast-grep
 	./plugins/changie
 	./plugins/claude-code
+	./plugins/claude-review
 	./plugins/commitlint
 	./plugins/eslint
 	./plugins/go
