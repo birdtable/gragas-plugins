@@ -75,19 +75,6 @@ func cutLast(s string) (string, int, bool) {
 	return s[:i], n, true
 }
 
-// isMajor is whether s is a major version path element: v2, v10.
-func isMajor(s string) bool {
-	if len(s) < 2 || s[0] != 'v' {
-		return false
-	}
-	for _, c := range s[1:] {
-		if c < '0' || c > '9' {
-			return false
-		}
-	}
-	return true
-}
-
 // within is whether a decision of folders holds for the whole of folder: no folder is everywhere, and one above or the
 // folder itself holds it.
 func within(folders []string, folder string) bool {

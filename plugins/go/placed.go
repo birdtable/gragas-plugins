@@ -39,7 +39,9 @@ var word = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*$`)
 // checked, and -vettool or -toolexec replaces what runs.
 var vetFlags = strings.Fields("C V a asan asmflags buildmode buildvcs c compiler cover covermode coverpkg diff fix flags " +
 	"gccgoflags gcflags installsuffix json ldflags linkshared mod modcacherw modfile msan n overlay p pgo pkgdir race " +
-	"tags toolexec trimpath v vettool work x")
+	"tags toolexec trimpath v vettool work x " +
+	// what neither lists: the analyzers' build takes these two and does nothing, and go has these build flags
+	"all source debug-actiongraph debug-runtime-trace debug-trace")
 
 // analyzerName is why name is no analyzer the plan can switch on.
 func analyzerName(name string) error {
@@ -120,6 +122,9 @@ func parsePlaced(text string) (analyzers, error) {
 				var value string
 				if err := str(dec, &value); err != nil {
 					return err
+				}
+				if value == "" {
+					return fmt.Errorf("the flag %s is empty", full)
 				}
 				a.Flags[full] = value
 				return nil

@@ -64,7 +64,7 @@ func TestPlanAsksGoToolForTheBuild(t *testing.T) {
 		t.Fatalf("round 1 first runs %s %v at %s, placing %d files; want %s, as the vet", list.Program, list.Argv, list.Level, len(list.Place), want)
 	}
 	run := got.Steps[1].Run
-	if want := "go tool -modfile=tools/go.mod -n vetlint"; run.Program+" "+strings.Join(run.Argv, " ") != want || len(run.Place) != 2 {
+	if want := "go tool -modfile=tools/go.mod -n example.test/analyzers/cmd/vetlint"; run.Program+" "+strings.Join(run.Argv, " ") != want || len(run.Place) != 2 {
 		t.Fatalf("round 1 runs %s %v, placing %d files; want %s and two", run.Program, run.Argv, len(run.Place), want)
 	}
 }
@@ -80,21 +80,26 @@ func TestPlanRunsGoVetWithTheBuild(t *testing.T) {
 	}
 }
 
-// TestToolName: the name is the last element of the one tool line, less a major version; none or several is refused.
+// TestToolName: go tool is asked for the one tool line by its whole path, never by a last element, which Go's own tools
+// answer to first; none, several, and a path that reads as one of Go's own are refused.
 func TestToolName(t *testing.T) {
 	for in, want := range map[string]string{
-		mod: "vetlint",
-		"tool (\n\texample.test/a/cmd/one // c\n)\n": "one",
-		"tool example.test/lint/v2\n":                "lint",
+		mod: "example.test/analyzers/cmd/vetlint",
+		"tool (\n\texample.test/a/cmd/vet // c\n)\n": "example.test/a/cmd/vet",
+		"tool example.test/lint/v2\n":                "example.test/lint/v2",
+		"tool example.test\n":                        "example.test",
 	} {
 		if got, err := toolName(in, ""); err != nil || got != want {
 			t.Errorf("toolName(%q) = %q, %v; want %q", in, got, err, want)
 		}
 	}
-	for _, in := range []string{"module x\n", "tool a/x\ntool a/y\n", "tool (\n\ta/x\n\ta/y\n)\n"} {
+	for _, in := range []string{"module x\n", "tool a/x\ntool a/y\n", "tool (\n\ta/x\n\ta/y\n)\n", "tool vet\n"} {
 		if got, err := toolName(in, ""); err == nil {
 			t.Errorf("toolName(%q) = %q, want a refusal", in, got)
 		}
+	}
+	if got, err := toolName("tool vet\n", "vet"); err == nil {
+		t.Errorf("a named build of one word: %q, want a refusal", got)
 	}
 }
 
@@ -275,7 +280,7 @@ func TestGoSumOfAnyOtherShapeIsRefused(t *testing.T) {
 // TestToolLineIsReadAsGoReadsIt: x/mod/modfile reads the go.mod, so a quoted path is the path and a go.mod that is not one
 // is refused.
 func TestToolLineIsReadAsGoReadsIt(t *testing.T) {
-	if got, err := toolName("module x\n\ntool \"example.test/a/cmd/quoted\"\n", ""); err != nil || got != "quoted" {
+	if got, err := toolName("module x\n\ntool \"example.test/a/cmd/quoted\"\n", ""); err != nil || got != "example.test/a/cmd/quoted" {
 		t.Errorf("quoted tool line: %q, %v", got, err)
 	}
 	if got, err := toolName("module x\ntool (\n", ""); err == nil {

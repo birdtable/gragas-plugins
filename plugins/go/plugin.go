@@ -29,12 +29,12 @@ const (
 // Plan is three rounds, all for a run:
 //
 //	0: read the project's tools/go.mod, tools/go.sum and placed go-analyzers.json
-//	1: `go list` over ./..., the files go analyses, then `go tool -modfile=tools/go.mod -n <name>`, the path of the
+//	1: `go list` over ./..., the files go analyses, then `go tool -modfile=tools/go.mod -n <tool line>`, the path of the
 //	   installed build, with the two files placed
 //	2: `go vet -json -vettool=<that path> <analyzers and flags> ./...` over the fixtures
 //
-// The build is the tool line go-analyzers.json names, by its whole path; with none named, it is the one `tool` line of
-// tools/go.mod, by the last element of its path. A go.mod with no line, without the named one, or with several and none
+// The build is the tool line go-analyzers.json names; with none named, it is the one `tool` line of tools/go.mod. Both
+// are asked for by their whole path. A go.mod with no line, without the named one, or with several and none
 // named, is refused: the plugin runs one build and will not guess which. go vet gets -<name>=true for each analyzer in
 // on, so no other of the build runs.
 func (GoVet) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
@@ -123,43 +123,39 @@ func modules(have []wire.Result) ([]wire.File, string) {
 	return files, mod
 }
 
-// toolName is what `go tool` is asked for: build, a tool line's whole path, or else the name it knows the one tool line
-// of a go.mod by: the last element of its path, less a major
-// version element (github.com/x/analyzers/v2/cmd/lint is lint; a path ending in /v2 is the element before it). The
-// file is read by x/mod/modfile, as go reads it, so a quoted path, a block and a comment are what go makes of them.
+// toolName is what `go tool` is asked for: the whole path of a tool line, of build or else of the one tool line. go
+// looks among its own tools first, so a path's last element could run Go's vet in place of the project's: a path that
+// holds no slash and no dot could be one of those, and is refused. The file is read by x/mod/modfile, as go reads it,
+// so a quoted path, a block and a comment are what go makes of them.
 func toolName(mod, build string) (string, error) {
 	f, err := modfile.Parse(modPath, []byte(mod), nil)
 	if err != nil {
 		return "", fmt.Errorf("%s is not a go.mod: %s", modPath, firstLine(err.Error()))
 	}
-	if build != "" {
-		if slices.ContainsFunc(f.Tool, func(t *modfile.Tool) bool { return t.Path == build }) {
-			return build, nil
+	name := build
+	switch {
+	case build != "":
+		if !slices.ContainsFunc(f.Tool, func(t *modfile.Tool) bool { return t.Path == build }) {
+			return "", fmt.Errorf("%s has no tool line %q, which %s names as the build", modPath, build, placedAt)
 		}
-		return "", fmt.Errorf("%s has no tool line %q, which %s names as the build", modPath, build, placedAt)
-	}
-	switch len(f.Tool) {
-	case 0:
+	case len(f.Tool) == 0:
 		return "", fmt.Errorf("%s has no tool line: `go get -tool` has not installed the analyzers", modPath)
-	case 1:
-		p := f.Tool[0].Path
-		if err := module.CheckImportPath(p); err != nil {
-			return "", fmt.Errorf("the tool line %q is not an import path: %s", p, firstLine(err.Error()))
+	case len(f.Tool) == 1:
+		name = f.Tool[0].Path
+	default:
+		paths := make([]string, len(f.Tool))
+		for i, t := range f.Tool {
+			paths[i] = t.Path
 		}
-		name := path.Base(p)
-		if isMajor(name) {
-			name = path.Base(path.Dir(p))
-		}
-		if name == "" || name == "." || name == "/" {
-			return "", fmt.Errorf("the tool line %q names no tool", p)
-		}
-		return name, nil
+		return "", fmt.Errorf("%s has %d tool lines (%s): the plugin runs one build, so an entry's options name it", modPath, len(paths), strings.Join(paths, ", "))
 	}
-	paths := make([]string, len(f.Tool))
-	for i, t := range f.Tool {
-		paths[i] = t.Path
+	if err := module.CheckImportPath(name); err != nil {
+		return "", fmt.Errorf("the tool line %q is not an import path: %s", name, firstLine(err.Error()))
 	}
-	return "", fmt.Errorf("%s has %d tool lines (%s): the plugin runs one build, so an entry's options name it", modPath, len(paths), strings.Join(paths, ", "))
+	if !strings.ContainsAny(name, "/.") {
+		return "", fmt.Errorf("the tool line %q may be one of Go's own tools", name)
+	}
+	return name, nil
 }
 
 // checkSum reads tools/go.sum as go does: each line is a module path, a version and an `h1:` hash, three fields, the

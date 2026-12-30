@@ -32,7 +32,7 @@
           "tool",
           "-modfile=tools/go.mod",
           "-n",
-          "vetlint"
+          "example.test/analyzers/cmd/vetlint"
         ],
         "place": [
           {
