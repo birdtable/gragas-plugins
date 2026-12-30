@@ -14,6 +14,18 @@ lists it as not done: a level or a rule left out for some rules of a check only,
 another folder has checked, and a project's own value for a rule, which no check has a setting for. Two folders that
 give one check different options build nothing.
 
+Four options are the runner's: it takes them out of an entry before the check is given the rest, and the build holds
+each to its form, so that a wrong one is refused here and does not end the run of every check.
+
+| Option | Form |
+|---|---|
+| `places` | at most 64 names, each a text, a list of 1 to 128 texts, or 1 to 128 groups of such lists |
+| `made` | at most 64 names, each one path inside the project, a folder's ending in `/` |
+| `made_by` | one text: how the made files come to be; nothing runs it |
+| `one` | a list of 1 to 64 names of places that are one tracked path |
+
+Two packages with different values give one check different options, so they build nothing too.
+
 With every check off, no `checks.json` is built.
 
 The config is read by the runner's form: one member `checks`, and in each entry the four members above. A file of

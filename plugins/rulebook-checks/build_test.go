@@ -171,7 +171,6 @@ func TestBuildRefuses(t *testing.T) {
 		"a severity":      {build(pkg("", with(func(e *wire.BuildEntry) { e.Severity = "" }))), "/packages/0/entries/0/severity"},
 		"not an object":   {build(pkg("", options(`[1]`))), "/packages/0/entries/0/options"},
 		"a member's name": {build(pkg("", options(`{"files":[]}`))), "/packages/0/entries/0/options"},
-		"not yet run":     {build(pkg("", options(`{"places":{}}`))), "/packages/0/entries/0/options"},
 		"two option sets": {build(pkg("", options(`{"n":1}`)), pkg("web", options(`{"n":2}`))), "/packages/1/entries/0/options"},
 	}
 	for name, c := range cases {
