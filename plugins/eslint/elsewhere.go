@@ -38,6 +38,8 @@ type outside struct {
 	from       map[string]string
 	local      map[string]int
 	found      []string
+	// dir is the config file's folder, from the project's.
+	dir string
 	// sets counts the sets of @eslint/js taken whole. regs is each name a plugins object registers under a prefix, bare
 	// how often a name stands there, and unsure the prefixes registered otherwise; "*" is every prefix.
 	sets   int
@@ -56,7 +58,7 @@ func notFollowed(config []wire.Config) (found, unsure []string) {
 			continue
 		}
 		text := plainKeys(written(f))
-		o := outside{text: text, code: masked(text), from: map[string]string{}, local: map[string]int{}, bare: map[string]int{}}
+		o := outside{dir: path.Dir(f.Path), text: text, code: masked(text), from: map[string]string{}, local: map[string]int{}, bare: map[string]int{}}
 		o.names()
 		if root := exportRoot.FindStringIndex(o.code); root != nil {
 			o.element(root[1], o.end(root[1]))
@@ -180,8 +182,14 @@ func (o *outside) say(from, to int) {
 	o.found = append(o.found, said)
 }
 
-func placed(from string) bool {
-	return strings.Contains(from, strings.TrimSuffix(placedFiles, "**"))
+// placed says whether file, a path from the project's folder, is one gragas places.
+func placed(file string) bool {
+	return strings.HasPrefix(file, strings.TrimSuffix(placedFiles, "**"))
+}
+
+// placedFrom says whether what the config imports as from is a placed file of this project.
+func (o *outside) placedFrom(from string) bool {
+	return (strings.HasPrefix(from, "./") || strings.HasPrefix(from, "../")) && placed(path.Join(o.dir, from))
 }
 
 // element reads an expression that stands where an object of the list, or a list of them, does.
@@ -193,7 +201,7 @@ func (o *outside) element(from, to int) {
 	code := o.code[from:to]
 	if strings.HasPrefix(code, "...") {
 		at, _ := o.trim(from+3, to)
-		if at < to && (o.code[at] == '[' || nameAlone.MatchString(o.code[at:to]) && placed(o.from[o.code[at:to]])) {
+		if at < to && (o.code[at] == '[' || nameAlone.MatchString(o.code[at:to]) && o.placedFrom(o.from[o.code[at:to]])) {
 			o.element(at, to)
 		} else {
 			o.say(from, to)
@@ -212,7 +220,7 @@ func (o *outside) element(from, to int) {
 		}
 		return
 	}
-	if m := required1.FindStringSubmatch(o.text[from:to]); m != nil && placed(m[1]) {
+	if m := required1.FindStringSubmatch(o.text[from:to]); m != nil && o.placedFrom(m[1]) {
 		return
 	}
 	if m := exemptSet.FindStringSubmatch(code); m != nil && o.from[m[1]] == "@eslint/js" {
@@ -236,7 +244,7 @@ func (o *outside) element(from, to int) {
 	}
 	// A name stands twice: where it is made and here.
 	if nameAlone.MatchString(code) && o.mentions(code) == 2 {
-		if placed(o.from[code]) {
+		if o.placedFrom(o.from[code]) {
 			return
 		}
 		if start, ok := o.local[code]; ok {
@@ -271,11 +279,13 @@ func (o *outside) member(from, to int) {
 		return
 	case "plugins":
 		o.registered(at, end)
-	case "name", "language", "basePath", "ignores", "linterOptions", "settings":
+	case "language":
+		followed = followed && ownLanguage.MatchString(o.text[at:end])
+	case "name", "basePath", "ignores", "linterOptions", "settings":
 		followed = followed && o.literal(at, end)
 	case "files":
-		// The probes lie beside the config, so a pattern with no folder says nothing of the folders below.
-		followed = followed && o.literal(at, end) && !slices.ContainsFunc(quotedText.FindAllString(o.text[at:end], -1), func(p string) bool { return !strings.Contains(p, "/") })
+		// A probe may match a pattern that leaves other files out, and what is set there would read covered.
+		followed = followed && o.literal(at, end) && !slices.ContainsFunc(quotedText.FindAllString(o.text[at:end], -1), func(p string) bool { return !followedFiles(p[1 : len(p)-1]) })
 	case "rules":
 		followed = followed && o.code[at] == '{' && o.literal(at, end)
 	case "languageOptions":
@@ -286,6 +296,16 @@ func (o *outside) member(from, to int) {
 	if !followed {
 		o.say(from, to)
 	}
+}
+
+// followedFiles says whether a files pattern takes every file of an extension or of a folder, or matches no probe:
+// one for a name with a second ending, as *.test.ts is, which only storybook's probes have among them.
+func followedFiles(pattern string) bool {
+	if everyFile.MatchString(pattern) {
+		return true
+	}
+	m := secondEnding.FindStringSubmatch(pattern)
+	return m != nil && m[1] != ".stories"
 }
 
 // language says whether a languageOptions object holds no parser but typescript-eslint's.
@@ -313,8 +333,12 @@ func (o *outside) language(from, to int) bool {
 }
 
 var (
-	quotedText = regexp.MustCompile(`"[^"\n]*"|'[^'\n]*'|` + "`[^`\n]*`")
-	parserOf   = regexp.MustCompile(`^[A-Za-z_$][\w$]*\s*\.\s*parser$`)
+	everyFile    = regexp.MustCompile(`^(?:\.?[\w@-][\w@.-]*/)*\*\*(?:/\*(?:\.(?:\w+|\{\w+(?:,\w+)*\}))?)?$`)
+	secondEnding = regexp.MustCompile(`^(?:\.?[\w@-][\w@.-]*/|\*\*/)*\*((?:\.[\w-]+)+)\.(?:\w+|\{\w+(?:,\w+)*\})$`)
+	// ownLanguage is JavaScript's own, ESLint's default and @eslint/js's.
+	ownLanguage = regexp.MustCompile(`^(?:"(?:@|js)/js"|'(?:@|js)/js')$`)
+	quotedText  = regexp.MustCompile(`"[^"\n]*"|'[^'\n]*'|` + "`[^`\n]*`")
+	parserOf    = regexp.MustCompile(`^[A-Za-z_$][\w$]*\s*\.\s*parser$`)
 	// parserOptions that only say where the tsconfig lies.
 	rootedAt = regexp.MustCompile(`^\{\s*(?:(?:projectService|tsconfigRootDir|project)\s*:\s*(?:true|import\.meta\.dirname|__dirname|["'][^"'\n]*["'])\s*,?\s*)+\}$`)
 )

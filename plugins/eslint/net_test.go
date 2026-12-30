@@ -400,3 +400,59 @@ func TestCompareTakesAPluginByItsPackagesName(t *testing.T) {
 		t.Errorf("prefixes %v", got)
 	}
 }
+
+// TestCompareFollowsAFilesPatternOnlyWhereItTakesEveryFile: the probes may match a pattern that leaves other files out,
+// and a rule set there alone would read covered. A pattern is followed where it takes every file of an extension or of
+// a folder, or matches no probe.
+func TestCompareFollowsAFilesPatternOnlyWhereItTakesEveryFile(t *testing.T) {
+	unread := func(files string) int {
+		return len(netOf(t, "export default [\n  { files: "+files+`, rules: { "no-debugger": "error" } },`+"\n];\n").Unread)
+	}
+	for _, files := range []string{
+		`["**/!(*.test).{js,ts}"]`,
+		`["**/[!_]*.js", "**/[!_]*.ts"]`,
+		`["**/p*.js", "**/p*.ts"]`,
+		`["./*.js", "./*.ts"]`,
+		`["./probe.js", "./probe.ts"]`,
+		`["{*.js,*.ts,x/y}"]`,
+		`["**/*.stories.ts"]`,
+		`["src/*.js"]`,
+	} {
+		if unread(files) == 0 {
+			t.Errorf("not said to be unread: %s", files)
+		}
+	}
+	for _, files := range []string{
+		`["**/*.js"]`, `["**/*.{js,ts}"]`, `["**"]`, `["**/*"]`, `["src/**"]`, `[".github/**/*.js"]`, `["src/**/*.js"]`,
+		`["**/*.test.ts"]`, `["**/*.gen.{js,ts}"]`,
+	} {
+		if unread(files) != 0 {
+			t.Errorf("said to be unread: %s", files)
+		}
+	}
+}
+
+// TestCompareTakesThePlacedFileByItsWholePath: another project's placed file is not ours, and ESLint's own languages
+// are the only ones followed.
+func TestCompareTakesThePlacedFileByItsWholePath(t *testing.T) {
+	for _, text := range []string{
+		`import built from "../other/.gragas/presets/eslint/eslint.config.mjs"; export default [...built];`,
+		`import built from "./vendor/.gragas/presets/eslint/eslint.config.mjs"; export default [...built];`,
+		`import built from "pkg/.gragas/presets/eslint/eslint.config.mjs"; export default built;`,
+		`module.exports = require("./vendor/.gragas/presets/eslint/eslint.config.mjs");`,
+		`export default [{ language: "json/json" }];`,
+	} {
+		if len(netOf(t, text+"\n").Unread) == 0 {
+			t.Errorf("not said to be unread: %s", text)
+		}
+	}
+	for _, text := range []string{
+		`import built from "./.gragas/presets/eslint/eslint.config.mjs"; export default built;`,
+		`export default [{ language: "@/js" }];`,
+		`import js from "@eslint/js"; export default [{ plugins: { js }, language: "js/js" }];`,
+	} {
+		if got := netOf(t, text+"\n").Unread; len(got) != 0 {
+			t.Errorf("%s: unread %v", text, got)
+		}
+	}
+}
