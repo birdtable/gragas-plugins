@@ -1,0 +1,1 @@
+{"extends":[],"formatter":"@commitlint/format","plugins":{},"rules":{"body-empty":[2,"never"],"header-max-length":[1,"always",50],"type-enum":[0]},"helpUrl":"https://github.com/conventional-changelog/commitlint/#what-is-commitlint","prompt":{}}

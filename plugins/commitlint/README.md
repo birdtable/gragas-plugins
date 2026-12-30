@@ -29,13 +29,12 @@ The commitlint plugin of plugin contract 4. It provides `plan`, `entries`, `find
 
 ## Not proven
 
-The cases show what the plugin answers. commitlint itself has not run for it: there are no recordings yet.
+The recordings are of commitlint 21.3.0 under gragas's run, with a JSON config of three rules: the printed `rules`,
+the placed formatter taken by its full path, and the report and exit of a message with errors and of a clean one.
 To be shown by a run:
 
-- the printed `rules`, with `extends` resolved in them, and `ignores` where a config sets it;
+- `extends` resolved in the printed `rules`, and `ignores` where a config sets it;
 - what is printed where the project has no config;
 - that commitlint's search for a config ends at the scratch folder: with none in the project, one planted above the
   scratch folder and one in the home folder are not read;
-- which config files gragas hands to `plan`, and that a shared config is found from `--cwd`;
-- that `--format` takes the placed file by its full path;
-- the launcher starts under gragas's run on the Node it needs (22.12 or later).
+- which config files gragas hands to `plan`, and that a shared config is found from `--cwd`.
