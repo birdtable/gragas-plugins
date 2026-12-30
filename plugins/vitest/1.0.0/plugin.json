@@ -43,7 +43,7 @@
       "versions": ">=3.0.0 <6.0.0",
       "version_argv": ["--version"],
       "manifest": "node_modules/vitest/package.json",
-      "script_at": "/vitest.mjs",
+      "script_at": "/bin/vitest",
       "interpreter": "node"
     }
   ],
