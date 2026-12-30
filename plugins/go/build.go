@@ -144,13 +144,19 @@ func (b *building) take(folder string, e wire.BuildEntry) error {
 	live := b.live(folder, e)
 	if live {
 		b.on[e.Key] = true
-		b.build = b.all.Build
+		if o.Build != "" {
+			b.build = o.Build
+		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(o.Flags)) {
 		if !word.MatchString(name) {
 			return fmt.Errorf("%q is no flag's name", name)
 		}
 		value, err := flagValue(o.Flags[name])
+		// An analyzer takes an empty flag as nothing to check, and go vet then ends clean.
+		if err == nil && value == "" {
+			err = errors.New("an empty value: a flag that is not wanted is left out")
+		}
 		if err != nil {
 			return fmt.Errorf("the flag %s: %w", name, err)
 		}

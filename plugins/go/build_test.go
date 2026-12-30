@@ -132,6 +132,8 @@ func TestBuildRefusesWhatItCannotHandOn(t *testing.T) {
 		"a comma":       {entry("doubles", `{"flags": {"allow": ["a,b"]}}`, "a.2"), "no comma"},
 		"an object":     {entry("doubles", `{"flags": {"allow": {"a": "b"}}}`, "a.2"), "a value is"},
 		"an empty flag": {entry("doubles", `{"flags": {"allow": null}}`, "a.2"), "a value is"},
+		"an empty text": {entry("doubles", `{"flags": {"deny": ""}}`, "a.2"), "the flag deny: an empty value"},
+		"an empty list": {entry("doubles", `{"flags": {"deny": []}}`, "a.2"), "the flag deny: an empty value"},
 		"two builds":    {entry("doubles", `{"build": "example.test/other/x"}`, "a.2"), "one build runs"},
 		"two words":     {entry("doubles", `{"flags": {"allow": "other"}}`, "a.2"), "another entry says"},
 		"a go vet flag": {entry("toolexec", "", "a.2"), "is a flag of go vet"},
@@ -142,6 +144,19 @@ func TestBuildRefusesWhatItCannotHandOn(t *testing.T) {
 		_, err := GoVet{}.Build(wire.BuildRequest{Packages: []wire.BuildPackage{pack("", first, c.e)}})
 		if err == nil || !strings.Contains(err.Error(), c.says) || !strings.Contains(err.Error(), c.e.Key) {
 			t.Errorf("%s: %v, want %q", name, err, c.says)
+		}
+	}
+}
+
+// TestBuildNamesTheBuildOfAnEntryThatIsOn: an entry that is off names none, in whichever order the entries come.
+func TestBuildNamesTheBuildOfAnEntryThatIsOn(t *testing.T) {
+	off := entry("aa", `{"build": "example.test/a/cmd/one"}`, "a.1")
+	off.Off = true
+	on := entry("bb", "", "a.2")
+	for name, entries := range map[string][]wire.BuildEntry{"off first": {off, on}, "on first": {on, off}} {
+		got, err := GoVet{}.Build(wire.BuildRequest{Packages: []wire.BuildPackage{pack("", entries...)}})
+		if err != nil || len(got.Files) != 1 || strings.Contains(got.Files[0].Text, "example.test/a/cmd/one") {
+			t.Errorf("%s: %+v, %v", name, got.Files, err)
 		}
 	}
 }

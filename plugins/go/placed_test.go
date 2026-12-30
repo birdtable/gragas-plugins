@@ -33,6 +33,7 @@ func TestThePlacedFileIsReadByOneStrictRule(t *testing.T) {
 		`{"on": ["aa"], "flags": {"b.c": "1"}}`:               "is not in on",
 		`{"on": ["aa"], "flags": {"aa.b": null}}`:             "a string is wanted",
 		`{"on": ["aa"], "flags": {"aa.b": 1}}`:                "a string is wanted",
+		`{"on": ["aa"], "flags": {"aa.b": ""}}`:               "is empty",
 		`{"on": ["aa"], "flags": {"aa.b": "1"`:                "unexpected end of JSON",
 		`{"on": ["aa"], "flags": {}} }`:                       "more than one value",
 		`{"build": "-x", "on": ["aa"], "flags": {}}`:          "not an import path",
@@ -52,7 +53,7 @@ func TestThePlacedFileIsReadByOneStrictRule(t *testing.T) {
 
 // TestEveryFlagOfGoVetIsNoAnalyzer: go vet takes -<name>=true as its own, so -n=true runs nothing and ends green.
 func TestEveryFlagOfGoVetIsNoAnalyzer(t *testing.T) {
-	for _, name := range strings.Fields("C V a asan asmflags buildmode buildvcs c compiler cover covermode coverpkg diff fix flags gccgoflags gcflags installsuffix json ldflags linkshared mod modcacherw modfile msan n overlay p pgo pkgdir race tags toolexec trimpath v vettool work x") {
+	for _, name := range strings.Fields("C V a asan asmflags buildmode buildvcs c compiler cover covermode coverpkg diff fix flags gccgoflags gcflags installsuffix json ldflags linkshared mod modcacherw modfile msan n overlay p pgo pkgdir race tags toolexec trimpath v vettool work x all source debug-actiongraph debug-runtime-trace debug-trace") {
 		if _, err := parsePlaced(`{"on": ["` + name + `"], "flags": {}}`); err == nil || !strings.Contains(err.Error(), "is a flag of go vet") {
 			t.Errorf("%s: %v", name, err)
 		}
