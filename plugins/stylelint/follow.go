@@ -24,7 +24,10 @@ func notFollowed(name, text string) (keys []string, ownPlugin bool) {
 			switch {
 			case key == "rules" && value.Kind == yaml.MappingNode:
 			case key == "name" || key == "files" && inside:
-			case key == "customSyntax" && every(value, func(s string) bool { return slices.Contains(syntaxes, s) }):
+			case key == "customSyntax" && every(value, func(s string) bool {
+				// postcss-html and postcss-styled-syntax read a style sheet as something else and find nothing in it.
+				return slices.Contains(sheetSyntaxes, s) || slices.Contains(hostSyntaxes, s) && inside && noSheet(pairs(object)["files"])
+			}):
 			case key == "plugins" && every(value, func(string) bool { return true }):
 				all, _ := texts(value)
 				ownPlugin = ownPlugin || slices.ContainsFunc(all, local)
@@ -48,12 +51,23 @@ func notFollowed(name, text string) (keys []string, ownPlugin bool) {
 }
 
 var (
-	syntaxes = []string{"postcss-html", "postcss-less", "postcss-scss", "postcss-styled-syntax"}
+	// sheetSyntaxes read style sheets; hostSyntaxes read the styles inside files of another language.
+	sheetSyntaxes = []string{"postcss-less", "postcss-scss"}
+	hostSyntaxes  = []string{"postcss-html", "postcss-styled-syntax"}
+	// hostPattern is a files pattern that names only files of another language.
+	hostPattern = regexp.MustCompile(`^[^!]*\.(?:` + hostExtension + `|\{` + hostExtension + `(?:,` + hostExtension + `)*\})$`)
 	// reporting keys change what is reported about disable comments, or name files that are not read, which is said
 	// from the print.
 	reporting = []string{"$schema", "allowEmptyInput", "cache", "configurationComment", "ignoreDisables", "ignoreFiles",
 		"reportDescriptionlessDisables", "reportInvalidScopeDisables", "reportNeedlessDisables", "reportUnscopedDisables"}
 )
+
+const hostExtension = `(?:astro|cjs|cts|htm|html|js|jsx|markdown|md|mjs|mts|php|svelte|svg|ts|tsx|vue|xml)`
+
+// noSheet says whether an override's files name no style sheet.
+func noSheet(files *yaml.Node) bool {
+	return files != nil && every(files, hostPattern.MatchString)
+}
 
 // writtenOut is a config as one object written out whole: JSON, YAML, or a JavaScript module that exports an object of
 // literals, which YAML reads too. It answers nothing where there is more to it than that.

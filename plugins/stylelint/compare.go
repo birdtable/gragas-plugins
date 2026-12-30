@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"maps"
 	"path"
@@ -128,7 +129,7 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 				continue
 			}
 			if rule, _ := sets(ours.Key); silent[rule] || silent[ours.Key] {
-				notSeen(pkg.Folder + ": only an override sets " + rule + " in this file, and what holds elsewhere is not read")
+				notSeen(pkg.Folder + ": only an override sets " + cmp.Or(rule, ours.Key) + " in this file, and what holds elsewhere is not read")
 				continue
 			}
 			theirs, found := have[ours.Key], have[ours.Key].On
@@ -209,9 +210,12 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 				differs = true
 				there := line
 				there.Verdict, there.Theirs, there.Folders = wire.VerdictWeaker, shown(x.Severity, x.Value, x.Options), plainly(o.Files, pkg.Folder)
-				if !its.On || side < 0 {
-					looser := true
+				if !its.On || side != 0 {
+					looser := !its.On || side < 0
 					there.Looser = &looser
+					if !looser {
+						there.Verdict = wire.VerdictStricter
+					}
 				}
 				if i < len(lines) {
 					there.Line = lines[i]

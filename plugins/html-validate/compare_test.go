@@ -135,8 +135,10 @@ func TestCompareOfARuleForSomeFiles(t *testing.T) {
 // TestCompareFollowsAClosedListOfKeys: a key or value that is not listed is said.
 func TestCompareFollowsAClosedListOfKeys(t *testing.T) {
 	for name, texts := range map[string][]string{
-		".htmlvalidate.json": {`{"extends":["html-validate-pkg"]}`, `{"elements":["./mine.js"]}`, `{"transform":{".*":"./mine.js"}}`, `{"other":1}`},
-		".htmlvalidate.js":   {`module.exports = { ...base };`, `module.exports = make();`, `module.exports = { rules };`},
+		".htmlvalidate.json": {`{"extends":["html-validate-pkg"]}`, `{"elements":["./mine.js"]}`, `{"elements":[]}`,
+			`{"extends":["./vendor/.gragas/presets/html-validate/x.mjs"]}`, `{"extends":"../other/.gragas/presets/html-validate/x.mjs"}`,
+			`{"elements":["pkg/.gragas/presets/html-validate/x.json"]}`, `{"transform":{".*":"./mine.js"}}`, `{"other":1}`},
+		".htmlvalidate.js": {`module.exports = { ...base };`, `module.exports = make();`, `module.exports = { rules };`},
 	} {
 		for _, text := range texts {
 			if keys, _ := notFollowed(name, text); len(keys) == 0 {
@@ -151,5 +153,13 @@ func TestCompareFollowsAClosedListOfKeys(t *testing.T) {
 		if keys, own := notFollowed(name, text); len(keys) != 0 || own {
 			t.Errorf("%s: %v %v", text, keys, own)
 		}
+	}
+}
+
+// TestCompareFindsThePlacedFileFromTheConfigsFolder: a config below the project's folder climbs to it.
+func TestCompareFindsThePlacedFileFromTheConfigsFolder(t *testing.T) {
+	text := `{"extends":["../.gragas/presets/html-validate/x.mjs"]}`
+	if keys, _ := notFollowed("web/.htmlvalidate.json", text); len(keys) != 0 {
+		t.Errorf("%v", keys)
 	}
 }

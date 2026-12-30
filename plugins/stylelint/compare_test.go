@@ -315,7 +315,10 @@ func TestCompareTheReadersOverrideInputs(t *testing.T) {
 // TestCompareFollowsAClosedListOfKeys: a key or value that is not listed is said.
 func TestCompareFollowsAClosedListOfKeys(t *testing.T) {
 	for name, texts := range map[string][]string{
-		".stylelintrc.json": {`{"processors":["p"]}`, `{"quiet":true}`, `{"customSyntax":"./mine.js"}`, `{"overrides":[{"files":["a/**"],"processor":"p"}]}`},
+		".stylelintrc.json": {`{"processors":["p"]}`, `{"quiet":true}`, `{"customSyntax":"./mine.js"}`, `{"overrides":[{"files":["a/**"],"processor":"p"}]}`,
+			`{"customSyntax":"postcss-html","rules":{"color-no-hex":true}}`, `{"customSyntax":"postcss-styled-syntax"}`,
+			`{"overrides":[{"files":["**/*.css"],"customSyntax":"postcss-html"}]}`, `{"overrides":[{"files":["**/*.{vue,scss}"],"customSyntax":"postcss-html"}]}`,
+			`{"overrides":[{"files":["*.vue","src/**"],"customSyntax":"postcss-styled-syntax"}]}`, `{"overrides":[{"files":"!**/*.css","customSyntax":"postcss-html"}]}`},
 		"stylelint.config.js": {`module.exports = { ...base };`, `const rules = {}; module.exports = { rules };`, `module.exports = { rules: pick() };`,
 			`module.exports = { customSyntax: require("postcss-scss") };`},
 	} {
@@ -328,6 +331,7 @@ func TestCompareFollowsAClosedListOfKeys(t *testing.T) {
 	for name, text := range map[string]string{
 		".stylelintrc.yaml":   "rules:\n  color-no-hex: true\noverrides:\n  - files: old/**\n    customSyntax: postcss-scss\n",
 		".stylelintrc.json":   `{"$schema":"x","defaultSeverity":"warning","plugins":["stylelint-order"],"ignoreDisables":true}`,
+		".stylelintrc":        `{"customSyntax":"postcss-less","overrides":[{"files":["*.vue","**/*.{html,svelte}"],"customSyntax":"postcss-html"},{"files":"src/**/*.tsx","customSyntax":"postcss-styled-syntax"}]}`,
 		"stylelint.config.js": "// mine\nmodule.exports = {\n  /* all */ extends: ['./.gragas/presets/stylelint/x.json'],\n  rules: { 'color-no-hex': true, },\n};\n",
 	} {
 		if keys, own := notFollowed(name, text); len(keys) != 0 || own {
@@ -336,5 +340,57 @@ func TestCompareFollowsAClosedListOfKeys(t *testing.T) {
 	}
 	if _, own := notFollowed(".stylelintrc.json", `{"plugins":["./mine.js"]}`); !own {
 		t.Error("a plugin of the project's own is not said")
+	}
+}
+
+// TestCompareWhatAnOverrideAlonePutsHigher: an override above a warning of ours is stricter, and a rule only an
+// override sets is named.
+func TestCompareWhatAnOverrideAlonePutsHigher(t *testing.T) {
+	ask := func(text string, entry wire.BuildEntry) wire.CompareResponse {
+		out, err := Stylelint{}.Compare(wire.CompareRequest{
+			ToolVersion: "18.2.0",
+			Packages:    []wire.BuildPackage{{Folder: "", Entries: []wire.BuildEntry{entry}}},
+			Own:         []wire.File{{Path: ".stylelintrc.json", Data: wire.Bytes{Data: []byte(text)}}},
+			Results:     []wire.Result{ran(0, `{"rules":{"color-no-hex":[true,{"severity":"warning"}]}}`, "", "")},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	hex := preset("color-no-hex", "", "hex")
+	hex.Severity = wire.SeverityWarning
+	out := ask(`{"rules":{"color-no-hex":[true,{"severity":"warning"}]},"overrides":[{"files":["old/**"],"rules":{"color-no-hex":[true,{"severity":"error"}]}}]}`, hex)
+	if len(out.Lines) != 1 || out.Lines[0].Verdict != wire.VerdictStricter || out.Lines[0].Looser == nil || *out.Lines[0].Looser {
+		t.Errorf("lines %+v", out.Lines)
+	}
+	out = ask(`{"extends":"./x.json","rules":{},"overrides":[{"files":["old/**"],"rules":{"color-no-hex":true}}]}`, hex)
+	said := slices.ContainsFunc(out.Unread, func(u wire.Unread) bool { return strings.Contains(u.Why, "only an override sets color-no-hex in") })
+	if !said {
+		t.Errorf("unread %+v", out.Unread)
+	}
+}
+
+// TestCompareTakesThePlacedFileByItsWholePath: another project's placed file is not ours.
+func TestCompareTakesThePlacedFileByItsWholePath(t *testing.T) {
+	const placed = ".gragas/presets/stylelint/x.json"
+	for name, text := range map[string]string{
+		".stylelintrc.json":   `{"extends":["./vendor/` + placed + `"]}`,
+		".stylelintrc":        `{"extends":"../other/` + placed + `"}`,
+		".stylelintrc.yml":    "extends: pkg/" + placed + "\n",
+		"stylelint.config.js": `module.exports = { extends: ["./vendor/` + placed + `"] };`,
+	} {
+		if !goesBeyond(name, text) {
+			t.Errorf("not said: %s", text)
+		}
+	}
+	for name, text := range map[string]string{
+		".stylelintrc.json":       `{"extends":["./` + placed + `","` + placed + `"]}`,
+		"web/.stylelintrc.json":   `{"extends":"../` + placed + `"}`,
+		"web/stylelint.config.js": `module.exports = { extends: ["../` + placed + `"] };`,
+	} {
+		if goesBeyond(name, text) {
+			t.Errorf("said: %s", text)
+		}
 	}
 }

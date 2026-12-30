@@ -22,9 +22,11 @@ func notFollowed(name, text string) (keys []string, ownPlugin bool) {
 		switch {
 		case key == "$schema", key == "root", key == "rules" && value.Kind == yaml.MappingNode:
 		case key == "extends" && every(value, func(s string) bool {
-			return strings.HasPrefix(s, "html-validate:") || strings.Contains(s, presetsDir+"/")
+			return strings.HasPrefix(s, "html-validate:") || placedFrom(name, s)
 		}):
-		case key == "elements" && every(value, func(s string) bool { return s == "html5" || strings.Contains(s, presetsDir+"/") }):
+		// an empty list takes every element away
+		case key == "elements" && !(value.Kind == yaml.SequenceNode && len(value.Content) == 0) &&
+			every(value, func(s string) bool { return s == "html5" || placedFrom(name, s) }):
 		case key == "plugins" && every(value, func(string) bool { return true }):
 			all, _ := texts(value)
 			ownPlugin = ownPlugin || slices.ContainsFunc(all, local)
@@ -35,6 +37,12 @@ func notFollowed(name, text string) (keys []string, ownPlugin bool) {
 	}
 	slices.Sort(keys)
 	return keys, ownPlugin
+}
+
+// placedFrom says whether what the config named name takes as from is a placed file of this project: its whole path
+// from the project's folder, so another project's is not.
+func placedFrom(name, from string) bool {
+	return strings.HasPrefix(from, ".") && strings.HasPrefix(path.Join(path.Dir(name), from), presetsDir+"/")
 }
 
 // transforms says whether each transform is one of html-validate's own packages.
