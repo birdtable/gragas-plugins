@@ -25,6 +25,7 @@
     "goreleaser.yaml"
   ],
   "build": {
+    "own": "project.yaml",
     "names": [
       "goreleaser.yaml"
     ],

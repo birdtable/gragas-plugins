@@ -104,6 +104,10 @@ func asked(w map[string]*setting) map[string][]string {
 
 // Build writes the reference file. It judges no run, which each rule's not_done says.
 func (Vitest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
+	// gragas sends the file build.own names. To build without it would drop the project's lines and say nothing.
+	if len(req.Own) > 0 {
+		return wire.BuildResponse{}, plugin.Refusedf("/own/0", "the plugin takes no lines of a project's own yet: delete project.yaml")
+	}
 	w, notDone, err := read(req.Packages)
 	if err != nil {
 		return wire.BuildResponse{}, err

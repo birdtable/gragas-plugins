@@ -16,3 +16,5 @@ can answer either way, so it is weaker than any value.
 An override in `format_overrides` that makes one platform a bare binary is weaker, since that download holds no
 other file. Asked with no config, the plugin reports every rule asked as
 missing.
+
+A project's own lines are not taken yet: with `.gragas/presets/goreleaser/project.yaml` there, the build is refused.

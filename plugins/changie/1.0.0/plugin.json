@@ -25,6 +25,7 @@
     "changie.yaml"
   ],
   "build": {
+    "own": "project.yaml",
     "names": [
       "changie.yaml"
     ],

@@ -32,3 +32,5 @@ Asked with no config, the plugin reports every rule asked as missing.
 
 A flag on the command, such as `--passWithNoTests` or `--coverage.provider`, a config passed with `--config` under
 another name, and what a plugin the config imports changes when Vitest runs.
+
+A project's own lines are not taken yet: with `.gragas/presets/vitest/project.yaml` there, the build is refused.

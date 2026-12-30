@@ -11,3 +11,5 @@ changie is judged, which every rule's `not_done` says.
 An entry with no value is not done.
 
 Asked with no config, the plugin reports every rule asked as missing.
+
+A project's own lines are not taken yet: with `.gragas/presets/changie/project.yaml` there, the build is refused.

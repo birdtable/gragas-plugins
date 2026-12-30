@@ -13,7 +13,7 @@
   "warning": false,
   "config_loads_code": false,
   "code_configs": [],
-  "build": {"names": ["jscpd.json", "shown.json"], "inputs": [], "mark": false},
+  "build": {"own": "project.json", "names": ["jscpd.json", "shown.json"], "inputs": [], "mark": false},
   "config": {"files": [".jscpd.json", ".config/jscpd.json", ".config/.jscpd.json"]},
   "place": ["jscpd.json"],
   "setting": {"file": "jscpd.json", "argv": ["--config", "{file}"]},

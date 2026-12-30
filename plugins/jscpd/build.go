@@ -189,7 +189,7 @@ func notDone(req wire.BuildRequest, held *asked) []wire.NotDone {
 func (Jscpd) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	out := wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}}
 	if len(req.Own) > 0 {
-		return out, plugin.Refusedf("/own/0", "the built config takes no lines of the project's own")
+		return out, plugin.Refusedf("/own/0", "the built config takes no lines of the project's own: delete project.json")
 	}
 	all, err := entries(req.Packages)
 	if err != nil {

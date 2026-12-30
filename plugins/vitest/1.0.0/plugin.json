@@ -25,6 +25,7 @@
     "vitest.yaml"
   ],
   "build": {
+    "own": "project.yaml",
     "names": [
       "vitest.yaml"
     ],
