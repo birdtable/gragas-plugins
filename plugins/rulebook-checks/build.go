@@ -13,8 +13,8 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// reserved are option names a preset entry may not set: the entry's own members, and what the runner refuses.
-var reserved = []string{"rules", "level", "files", "exempt", "today", "made", "made_by", "one", "places"}
+// reserved are option names a preset entry may not set: the entry's own members, and the day, which is the run's own.
+var reserved = []string{"rules", "level", "files", "exempt", "today"}
 
 // rank orders the levels, the strictest highest.
 var rank = map[wire.Severity]int{wire.SeverityInfo: 1, wire.SeverityWarning: 2, wire.SeverityError: 3}
@@ -158,6 +158,11 @@ func optionsOf(at string, v wire.Value) (string, error) {
 	for _, name := range slices.Sorted(maps.Keys(m)) {
 		if slices.Contains(reserved, name) {
 			return "", plugin.Refusedf(at+"/options", "an option may not be named %q", name)
+		}
+		if fault, ok := forms[name]; ok {
+			if why := fault(m[name]); why != "" {
+				return "", plugin.Refusedf(at+"/options", "the option %q: %s", name, why)
+			}
 		}
 	}
 	if len(m) == 0 {
