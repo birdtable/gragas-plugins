@@ -142,3 +142,11 @@ func TestCases(t *testing.T) {
 		}
 	}
 }
+
+// A case may not hold a path that leaves the project (C7), so the refusal is held here.
+func TestAPlanRefusesAConfigPathThatLeavesTheProject(t *testing.T) {
+	_, err := Checks{}.Plan(wire.PlanRequest{Gathered: gathered([]wire.Config{conf("../checks.json", string(recorded(t)))}), For: wire.ForConfig, Target: "config"})
+	if err == nil {
+		t.Fatal("a config path that leaves the project was planned over")
+	}
+}

@@ -78,7 +78,7 @@ func read(found map[string]wire.Entry, at, path string, data []byte) error {
 		Checks map[string]map[string]jsontext.Value `json:"checks"`
 	}
 	if err := json.Unmarshal(data, &file, json.RejectUnknownMembers(true)); err != nil {
-		return plugin.Unreadablef(at, "%s is not a checks config: %v", path, err)
+		return plugin.Unreadablef(at, "%s is not a checks config: it holds a checks mapping and no other member", path)
 	}
 	if len(file.Checks) == 0 {
 		return plugin.Unreadablef(at, "%s holds no check", path)

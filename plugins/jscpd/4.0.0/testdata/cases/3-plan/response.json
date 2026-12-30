@@ -2,6 +2,6 @@
   "error": {
     "code": "refused",
     "message": "the fixture \"../a.ts\" is not a plain relative path inside the project",
-    "path": "/body/fixtures/0"
+    "path": "/fixtures/0"
   }
 }

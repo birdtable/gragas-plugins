@@ -131,7 +131,8 @@ var projects = []project{
 		files: map[string]string{".markdownlint-cli2.jsonc": `{"config":{"MD013":false}}` + "\n"},
 	},
 	{
-		name: "cspell", plugin: "cspell", want: noReader, met: "one", missed: "two",
+		name: "cspell", plugin: "cspell", want: noReader, bound: []binding{{key: "language", value: `"en"`}},
+		met: "one", missed: "two",
 		files: map[string]string{"cspell.json": `{"version":"0.2","language":"en"}` + "\n"},
 	},
 	{
@@ -139,7 +140,7 @@ var projects = []project{
 		files: map[string]string{".htmlvalidate.json": `{"rules":{}}` + "\n"},
 	},
 	{
-		name: "lychee", plugin: "lychee", want: noReader, bound: []binding{{key: "offline"}},
+		name: "lychee", plugin: "lychee", want: noReader, bound: []binding{{key: "offline", value: "true"}},
 		met: "one", missed: "two",
 		files: map[string]string{"lychee.toml": "offline = true\n"},
 	},
@@ -192,8 +193,8 @@ var projects = []project{
 		files: map[string]string{".stylelintrc.json": `{"rules":{}}` + "\n"},
 	},
 	{
-		name: "commitlint", plugin: "commitlint", want: refused, met: "body-empty", missed: "subject-empty",
-		bound: []binding{{key: "body-empty", value: `["never"]`}, {key: "subject-empty", value: `["never"]`}},
+		name: "commitlint", plugin: "commitlint", want: refused, met: "body-empty", missed: "body-empty",
+		bound: []binding{{key: "body-empty", value: `["never"]`}},
 		files: map[string]string{"commitlint.config.js": "export default {};\n"},
 	},
 	{
@@ -845,7 +846,7 @@ func releaseBook(p project, tool, target, bundle, id string, manifest map[string
 // line goes into a CI file, so nothing is asked of the project that it lacks.
 func pinRelease(t *testing.T, dir string, env []string, bin string, made release, p project, tool string, manifest map[string]any) {
 	t.Helper()
-	words := []string{"init", "--kind", "project", "--rulebook", "example", "--from", made.from, "--version", made.version, "--parts", "go"}
+	words := []string{"init", "--kind", "project", "--rulebook", "example", "--from", made.from, "--version", made.version, "--tags", "part:go"}
 	// Without --apply nothing is written, and the plan ends not ready.
 	plan, _ := try(dir, env, bin, words...)
 	line := regexp.MustCompile(`plugin approve --from \S+ --version \S+ --content-hash (t2:[0-9a-f]{64})(?: --digest (sha256:[0-9a-f]{64}))?`).

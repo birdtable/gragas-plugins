@@ -2,6 +2,6 @@
   "error": {
     "code": "refused",
     "message": "the file \"../message.txt\" is not a plain relative path inside the project",
-    "path": "/body/fixtures/0"
+    "path": "/fixtures/0"
   }
 }

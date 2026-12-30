@@ -87,7 +87,12 @@ func readConfig(files []wire.Config) (thresholds, error) {
 	built := func(c wire.Config) bool { return c.Path == builtPath || c.Path == builtName }
 	for i, f := range files {
 		if !built(f) && !slices.Contains(configs, f.Path) {
-			return t, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "%s is no config of jscpd", f.Path)
+			return t, plugin.Unreadablef(fmt.Sprintf("/config/%d/path", i), "%s is no config of jscpd", f.Path)
+		}
+	}
+	for i, f := range files {
+		if f.Data == nil {
+			return t, plugin.Unreadablef(fmt.Sprintf("/config/%d", i), "%s came with no bytes, so the config is not read", f.Path)
 		}
 	}
 	names := configs
@@ -95,7 +100,7 @@ func readConfig(files []wire.Config) (thresholds, error) {
 		names = []string{files[i].Path}
 	}
 	for _, name := range names {
-		at := slices.IndexFunc(files, func(c wire.Config) bool { return c.Path == name && c.Data != nil })
+		at := slices.IndexFunc(files, func(c wire.Config) bool { return c.Path == name })
 		if at < 0 {
 			continue
 		}
@@ -144,10 +149,10 @@ func (Jscpd) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		return wire.PlanResponse{Final: true, Steps: []wire.Step{}}, nil
 	}
 	if len(req.Fixtures) == 0 {
-		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a file to read")
+		return wire.PlanResponse{}, plugin.Refusedf("/fixtures", "a run needs a file to read")
 	}
 	if len(req.Fixtures) > maxFiles {
-		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "%d files are more than the %d one jscpd run is handed", len(req.Fixtures), maxFiles)
+		return wire.PlanResponse{}, plugin.Refusedf("/fixtures", "%d files are more than the %d one jscpd run is handed", len(req.Fixtures), maxFiles)
 	}
 	argv := []string{
 		"--config", "{scratch}/" + ownConfig,
@@ -155,7 +160,7 @@ func (Jscpd) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		"--reporters", "json", "--output", "{scratch}/" + reportDir, "--absolute", "--no-gitignore", "--exit-code", "0", "--silent",
 	}
 	for i, f := range req.Fixtures {
-		at := fmt.Sprintf("/body/fixtures/%d", i)
+		at := fmt.Sprintf("/fixtures/%d", i)
 		switch {
 		case plugin.RefuseUnsafePath(0, f) != nil:
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is not a plain relative path inside the project", f)
@@ -204,7 +209,7 @@ func (Jscpd) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 		}
 	}
 	if run == nil {
-		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
+		return wire.FindingsResponse{}, plugin.Unreadablef("/have", "no run in what was gathered")
 	}
 	if run.Exit == nil || *run.Exit != 0 {
 		why := "jscpd did not exit 0"

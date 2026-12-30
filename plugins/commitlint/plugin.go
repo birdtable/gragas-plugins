@@ -128,12 +128,12 @@ func elsewhere(name string, data []byte) string {
 // placed are the config files as a run places them. One with no bytes, one at a path that leaves the project, and
 // one that needs another file are refused: a config that is not read is never taken for no config.
 func placed(config []wire.Config, refuse func(string, string, ...any) error) ([]wire.File, error) {
-	if err := plugin.RefuseUnsafePaths(config); err != nil {
-		return nil, refuse("/config", "%v", err)
-	}
 	files := []wire.File{}
 	for i, c := range config {
 		at := fmt.Sprintf("/config/%d", i)
+		if err := plugin.RefuseUnsafePaths([]wire.Config{c}); err != nil {
+			return nil, refuse(at+"/path", "%v", err)
+		}
 		if c.Data == nil {
 			return nil, refuse(at, "%s came with no bytes, so the config is not read", c.Path)
 		}
@@ -183,7 +183,7 @@ func (Commitlint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		return wire.PlanResponse{Final: true, Steps: steps}, nil
 	}
 	if built {
-		return wire.PlanResponse{}, plugin.Refusedf("/body/config", "the config extends a file under %s/, and a findings run is given the config and its messages alone, "+
+		return wire.PlanResponse{}, plugin.Refusedf("/config", "the config extends a file under %s/, and a findings run is given the config and its messages alone, "+
 			"so those rules are not there: run it with the built file as the config, or check the project with commitlint itself", presetsDir)
 	}
 	return messages(req, files)
@@ -194,10 +194,10 @@ func printConfig(config []wire.File) *wire.Run { return commitlint(config, nil, 
 // messages is the plan of a run over the commit message files.
 func messages(req wire.PlanRequest, files []wire.File) (wire.PlanResponse, error) {
 	if len(req.Fixtures) == 0 {
-		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a commit message to check")
+		return wire.PlanResponse{}, plugin.Refusedf("/fixtures", "a run needs a commit message to check")
 	}
 	for i, f := range req.Fixtures {
-		at := fmt.Sprintf("/body/fixtures/%d", i)
+		at := fmt.Sprintf("/fixtures/%d", i)
 		if plugin.RefuseUnsafePath(0, f) != nil || strings.ContainsAny(f, `*?[]{}\`) {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the file %q is not a plain relative path inside the project", f)
 		}
@@ -207,7 +207,7 @@ func messages(req wire.PlanRequest, files []wire.File) (wire.PlanResponse, error
 	}
 	for i, c := range files {
 		if strings.EqualFold(c.Path, formatterName) {
-			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/body/config/%d", i), "the config %q has the name of a file the run uses", c.Path)
+			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/config/%d", i), "the config %q has the name of a file the run uses", c.Path)
 		}
 	}
 	steps := []wire.Step{}

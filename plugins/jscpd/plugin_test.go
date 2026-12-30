@@ -116,3 +116,11 @@ func TestTheBuiltConfigUnderItsOwnName(t *testing.T) {
 		t.Errorf("other.json: %+v, want a refusal", got)
 	}
 }
+
+// A config that came with no bytes is never taken for no config.
+func TestAConfigWithNoBytesIsRefused(t *testing.T) {
+	t.Parallel()
+	if got, err := readConfig([]wire.Config{{Path: ".jscpd.json"}}); err == nil {
+		t.Errorf("read as %+v", got)
+	}
+}
