@@ -103,7 +103,7 @@ func TestPlan(t *testing.T) {
 	}{
 		"each is read":    {wire.ForConfig, 0, []string{"vitest.config.ts", "export default {}\n", "a/vite.config.ts", "const a = 1\n"}, "vitest.config.ts a/vite.config.ts"},
 		"no config":       {wire.ForConfig, 0, nil, ""},
-		"a built file":    {wire.ForConfig, 0, []string{"vitest.yaml", header + "{}\n"}, "vitest.yaml"},
+		"a built file":    {wire.ForConfig, 0, []string{"vitest.yaml", header + "{}\n"}, ""},
 		"no built file":   {wire.ForConfig, 0, []string{"vitest.yaml", "a: 1\n"}, "refused /config/0/data"},
 		"not split":       {wire.ForConfig, 0, []string{"vitest.config.ts", "export default {}\n", "vite.config.ts", "'\n"}, "refused /config/1/data"},
 		"an unsafe path":  {wire.ForConfig, 0, []string{"../vitest.config.ts", "export default {}\n"}, "refused /config/0/path"},

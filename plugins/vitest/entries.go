@@ -31,6 +31,10 @@ func (Vitest) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 			if err := readable(c.Path, string(c.Data.Raw())); err != nil {
 				return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/config/%d/data", i), "%v", err)
 			}
+			// a read of the built file would give the project's file of that name in its place
+			if path.Base(c.Path) == builtName {
+				continue
+			}
 		}
 		steps = append(steps, wire.Step{Read: &wire.Read{Glob: c.Path}})
 	}
