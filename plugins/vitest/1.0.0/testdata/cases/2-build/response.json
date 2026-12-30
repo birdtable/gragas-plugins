@@ -3,8 +3,8 @@
     "files": [
       {
         "path": "vitest.yaml",
-        "text": "# Vitest does not read this. It holds what the rules ask of the project's own config, which gragas\n# reads as text and compares with it.\n{\"test.passWithNoTests\":false}\n",
-        "role": "shown",
+        "text": "# Vitest does not read this. It holds what the rules ask of the project's own config, which gragas\n# reads as text and compares with it.\n{\"test.coverage.provider\":\"istanbul\"}\n",
+        "role": "built",
         "folder": ""
       }
     ],
@@ -12,15 +12,7 @@
     "lines": [],
     "not_done": [
       {
-        "rule": "tests.runners.13",
-        "what": "value",
-        "folders": [
-          ""
-        ],
-        "why": "the entry globals has no value, so nothing is compared"
-      },
-      {
-        "rule": "tests.selection.8",
+        "rule": "tests.measures.5",
         "what": "run",
         "folders": [
           ""

@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// Vitest provides build and compare.
+// Vitest provides build, compare, plan and entries.
 type Vitest struct{ plugin.Unsupported }
 
 // The entries, each a setting of the config's test object.
@@ -24,7 +24,7 @@ const (
 // defaults are what Vitest takes for a setting a config does not name, the same in 3, 4 and 5.
 var defaults = map[string]any{passKey: false, providerKey: "v8", globalsKey: false}
 
-// builtName is the reference file Build answers.
+// builtName is the reference file Build answers, under .gragas in the project.
 const builtName = "vitest.yaml"
 
 const header = "# Vitest does not read this. It holds what the rules ask of the project's own config, which gragas\n" +
@@ -65,13 +65,12 @@ func read(packages []wire.BuildPackage) (w map[string]*setting, blank []wire.Not
 			}
 			var v any
 			err := json.Unmarshal(e.Value, &v)
-			_, isBool := v.(bool)
-			name, _ := v.(string)
-			if e.Key == providerKey && (err != nil || name == "") {
-				return nil, nil, plugin.Refusedf(at+"/value", "%s takes a provider's name", e.Key)
-			}
-			if e.Key != providerKey && (err != nil || !isBool) {
-				return nil, nil, plugin.Refusedf(at+"/value", "%s takes true or false", e.Key)
+			if err != nil || !fits(e.Key, v) {
+				what := "true or false"
+				if e.Key == providerKey {
+					what = "a provider's name"
+				}
+				return nil, nil, plugin.Refusedf(at+"/value", "%s takes %s", e.Key, what)
 			}
 			s := w[e.Key]
 			if s == nil {
@@ -102,8 +101,8 @@ func asked(w map[string]*setting) map[string][]string {
 	return out
 }
 
-// Build answers the reference file, which gragas shows and writes nowhere. It judges no run, which each rule's not_done
-// says.
+// Build answers the reference file, which gragas writes under .gragas and Vitest never reads. It judges no run, which
+// each rule's not_done says.
 func (Vitest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	w, notDone, err := read(req.Packages)
 	if err != nil {
@@ -127,6 +126,6 @@ func (Vitest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	if notDone == nil {
 		notDone = []wire.NotDone{}
 	}
-	return wire.BuildResponse{Files: []wire.BuiltFile{{Path: builtName, Text: header + string(text) + "\n", Role: wire.RoleShown}},
+	return wire.BuildResponse{Files: []wire.BuiltFile{{Path: builtName, Text: header + string(text) + "\n", Role: wire.RoleBuilt}},
 		Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: notDone}, nil
 }

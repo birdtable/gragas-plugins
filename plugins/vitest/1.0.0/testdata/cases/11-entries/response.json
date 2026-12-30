@@ -1,0 +1,11 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "passWithNoTests",
+        "on": true,
+        "value": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "line 1: a bracket that does not close",
+    "path": "/config/0/data"
+  }
+}

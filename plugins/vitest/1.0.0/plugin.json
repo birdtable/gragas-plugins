@@ -13,7 +13,9 @@
   ],
   "provides": [
     "build",
-    "compare"
+    "compare",
+    "plan",
+    "entries"
   ],
   "delivery": "none",
   "extends": false,
@@ -26,7 +28,8 @@
       "vitest.yaml"
     ],
     "inputs": [],
-    "mark": false
+    "mark": false,
+    "readback": {"severity": false}
   },
   "programs": [
     {

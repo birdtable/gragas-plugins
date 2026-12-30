@@ -27,14 +27,31 @@ func cases() []kase {
 	compare := func(files ...string) wire.CompareRequest {
 		return wire.CompareRequest{ToolVersion: "3.0.0", Packages: packages(all), Built: []wire.File{}, Own: own(files...), Results: []wire.Result{}}
 	}
+	config := func(name, text string) []wire.Config {
+		return []wire.Config{{Path: name, Data: &wire.Bytes{Data: []byte(text)}}}
+	}
+	plan := func(text string) wire.PlanRequest {
+		return wire.PlanRequest{ToolVersion: "5.0.5", Config: config("vitest.config.ts", text), Have: []wire.Result{}, For: wire.ForConfig, Target: "source", Fixtures: []string{}}
+	}
+	entries := func(config []wire.Config, have ...wire.Result) wire.EntriesRequest {
+		if config == nil {
+			config = []wire.Config{}
+		}
+		return wire.EntriesRequest{ToolVersion: "5.0.5", Config: config, Have: append([]wire.Result{}, have...), Target: "source"}
+	}
 	return []kase{
 		{"1-build", "build", build(all)},
-		{"2-build", "build", build(map[string]string{globalsKey: "", passKey: "false"})},
+		{"2-build", "build", build(map[string]string{providerKey: `"istanbul"`})},
 		{"3-compare", "compare", compare("vitest.config.ts", "export default {}\n")},
 		{"4-compare", "compare", compare("vitest.config.ts", wrap("passWithNoTests: true, coverage: { provider: 'istanbul' },"))},
 		{"5-compare", "compare", compare("vitest.config.ts", wrap("...base,"))},
 		{"6-compare", "compare", compare()},
 		{"7-build", "build", build(map[string]string{passKey: "1"})},
+		{"8-plan", "plan", plan("export default {}\n")},
+		{"9-plan", "plan", plan("export default {\n")},
+		{"10-entries", "entries", entries(nil, recorded())},
+		{"11-entries", "entries", entries(config("vitest.yaml", header+"{\"test.passWithNoTests\":false}\n"))},
+		{"12-entries", "entries", entries(config("vitest.config.ts", wrap("...base,")))},
 	}
 }
 
@@ -67,6 +84,17 @@ func answer(t *testing.T, request []byte) []byte {
 		t.Fatalf("ServeIO %d", code)
 	}
 	return out.Bytes()
+}
+
+// recording is the project's config the entries case 10 was read over, as testdata/recordings holds it.
+const recording = "testdata/recordings/5.0.5/0-0.files"
+
+func recorded() wire.Result {
+	b, err := os.ReadFile(filepath.Join(bundle, recording, "vitest.config.ts"))
+	if err != nil {
+		panic(err)
+	}
+	return wire.Result{Kind: wire.KindRead, Files: own("vitest.config.ts", string(b))}
 }
 
 // TestCases holds the committed cases to the requests this file makes and the plugin's answers to them; -update

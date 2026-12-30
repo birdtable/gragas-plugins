@@ -1,8 +1,12 @@
 # vitest
 
-A Vitest config is a program, so this plugin writes no file into the project: it shows a reference file,
-`vitest.yaml`, and `gragas check` reads the project's own config **as text** and compares it
-with the entries. Nothing of the project's is run. No run of Vitest is judged, which every rule's `not_done` says.
+A Vitest config is a program, so gragas writes no config Vitest reads: it writes a reference file,
+`.gragas/presets/vitest/vitest.yaml`, which Vitest never reads, and `gragas check` reads the project's own config
+**as text** and compares it with the entries. Nothing of the project's is run. No run of Vitest is judged, which every
+rule's `not_done` says.
+
+A `.ts` or `.js` config is read at the sandboxed level, as for ESLint and tsc. Without `"sandbox": "netblock"` in the
+settings, the row of `check` says so.
 
 | entry | value | what the config is held to | where the config does not name it |
 | --- | --- | --- | --- |
@@ -21,6 +25,9 @@ another statement, `test.projects`, `test.workspace`, or a workspace or projects
 for it, and what was seen is still held. A setting written after a spread or a computed key is seen, and so is the
 last of a key written twice. Beside `test.projects` or `test.workspace`, `passWithNoTests` and `coverage.provider` are
 held, which no project can set, and `globals` is not.
+
+Where a setting's value can't be known, `check` also says it could not read the config's entries, with the reason,
+and guesses none.
 
 A file that could not be read is **unread**, which is not a pass: past 256 KiB or 64 levels of nesting, or text the
 plugin cannot split, such as an unended string or a slash it cannot tell apart.

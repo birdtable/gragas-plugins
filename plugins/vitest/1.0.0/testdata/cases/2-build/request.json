@@ -13,24 +13,13 @@
         "tags": [],
         "entries": [
           {
-            "key": "passWithNoTests",
+            "key": "coverage.provider",
             "target": "config",
             "severity": "error",
-            "value": false,
+            "value": "istanbul",
             "trial": false,
             "rules": [
-              "tests.selection.8"
-            ],
-            "files": [],
-            "exempt": []
-          },
-          {
-            "key": "globals",
-            "target": "config",
-            "severity": "error",
-            "trial": false,
-            "rules": [
-              "tests.runners.13"
+              "tests.measures.5"
             ],
             "files": [],
             "exempt": []

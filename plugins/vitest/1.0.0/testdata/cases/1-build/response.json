@@ -4,7 +4,7 @@
       {
         "path": "vitest.yaml",
         "text": "# Vitest does not read this. It holds what the rules ask of the project's own config, which gragas\n# reads as text and compares with it.\n{\"test.coverage.provider\":\"v8\",\"test.globals\":false,\"test.passWithNoTests\":false}\n",
-        "role": "shown",
+        "role": "built",
         "folder": ""
       }
     ],

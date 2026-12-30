@@ -1,0 +1,21 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "coverage.provider",
+        "on": true,
+        "value": "istanbul"
+      },
+      {
+        "key": "globals",
+        "on": true,
+        "value": false
+      },
+      {
+        "key": "passWithNoTests",
+        "on": true,
+        "value": true
+      }
+    ]
+  }
+}
