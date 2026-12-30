@@ -13,8 +13,8 @@ Since 5.1.3. It is the only version the folder holds.
 - The manifest needs `built-results`. `compare` judges the defaults ESLint fills in against its print of the built
   file.
 - What `compare` cannot see whole is an `unseen` row, and a weaker line carries the project's whole value: each
-  file kind's where the two differ, and each written value with its object's `files`, `ignores`
-  and `basePath`.
+  file kind's where the two differ, and each written value with the `files`, `ignores` and
+  `basePath` of every object around it.
 
 ## 5.1.3
 

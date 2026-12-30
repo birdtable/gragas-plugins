@@ -486,7 +486,7 @@ func TestCompareGivesTheirsOnEveryWeakerLine(t *testing.T) {
 	// a rule switched off for some files that no print is of: the values as they are written
 	config = "export default [{ rules: { \"no-debugger\": \"error\" } }, { files: [\"**/*.test.ts\"], rules: { \"no-debugger\": \"off\" } }];\n"
 	got = theirs(printedIn(t, config, map[string]string{"": on}))
-	want = []string{`[""] {"written":[{"files":"files: [\"**/*.test.ts\"]","value":"\"off\""}]}`}
+	want = []string{`[""] {"written":[{"value":"\"off\"","where":["files: [\"**/*.test.ts\"]"]}]}`}
 	if !slices.Equal(got, want) {
 		t.Errorf("written values: %q, want %q", got, want)
 	}
@@ -579,6 +579,10 @@ func TestCompareChangesTheirsWhenLoosenedFurther(t *testing.T) {
 	banned := func(level string) string {
 		return `{"no-restricted-syntax":[` + level + `,{"selector":"WithStatement","message":"no with"}]}`
 	}
+	const marked = `{"no-restricted-syntax":[2,{"selector":"WithStatement","message":"[dbg/with] no with"}]}`
+	extended := func(files, inner string) string {
+		return `export default [{ rules: {} }, { files: [` + files + `], extends: [{ ` + inner + `rules: { "no-debugger": "off" } }] }];` + "\n"
+	}
 	for name, c := range map[string]struct {
 		severity       wire.Severity
 		key, value     string
@@ -611,6 +615,12 @@ func TestCompareChangesTheirsWhenLoosenedFurther(t *testing.T) {
 			first: map[string]at{"": both(on)}, further: map[string]at{"": both(on)}},
 		"two objects swapped": {key: "no-debugger", folders: root, before: twice(`"off"`, `"warn"`), after: twice(`"warn"`, `"off"`),
 			first: map[string]at{"": both(on)}, further: map[string]at{"": both(on)}},
+		"an ignores inside extends taken out": {key: "no-debugger", folders: root, before: extended(`"**/*.bench.ts"`, `ignores: ["apps/a/**"], `),
+			after: extended(`"**/*.bench.ts"`, ""), first: map[string]at{"": both(on)}, further: map[string]at{"": both(on)}},
+		"the files around extends wider": {key: "no-debugger", folders: root, before: extended(`"apps/a/**"`, `files: ["**/*.bench.ts"], `),
+			after: extended(`"**/*.ts"`, `files: ["**/*.bench.ts"], `), first: map[string]at{"": both(on)}, further: map[string]at{"": both(on)}},
+		"a folder's ban without our mark beside ours": {key: "no-restricted-syntax:with", options: ban, folders: root, before: a, after: a,
+			first: map[string]at{"": both(marked), "a": both(banned("2"))}, further: map[string]at{"": both(marked), "a": both(banned("0"))}},
 		"a ban without our mark": {key: "no-restricted-syntax:with", value: "", options: ban, folders: root, before: plain, after: plain,
 			first: map[string]at{"": {banned("1"), banned("2")}}, further: map[string]at{"": both(banned("1"))}},
 	} {

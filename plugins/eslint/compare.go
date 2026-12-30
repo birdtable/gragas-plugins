@@ -463,7 +463,7 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 			// thereIn is what a folder holds of ours, a ban without our mark under its plain rule as in the package.
 			thereIn := func(dir string) []wire.Entry {
 				rule, _, ban := splitBan(ours.Key)
-				if !ban || len(below[dir][ours.Key]) > 0 || len(have[ours.Key]) > 0 {
+				if !ban || len(below[dir][ours.Key]) > 0 {
 					return below[dir][ours.Key]
 				}
 				held, _ := beside(want, rule, below[dir][rule], r.Printed[dir])

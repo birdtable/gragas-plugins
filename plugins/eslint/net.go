@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"regexp"
 	"slices"
@@ -31,26 +32,51 @@ func quietRules(config []wire.Config) map[string][]string {
 // quietBeside is quietRules where what unseen says of the config is in hand.
 func quietBeside(config []wire.Config, whole []string) map[string][]string {
 	out := map[string][]string{}
-	unfollowed(config, whole, func(object, code, _ string, named []string) { quietIn(object, code, named, out, nil) })
+	unfollowed(config, whole, func(text, code string, from, to int, named []string) {
+		quietIn(text[from:to], code[from:to], func(_ int, rule, _ string) { out[rule] = append(out[rule], named...) })
+	})
 	return out
 }
 
 // quietObjects is, by the rule's key and in the config's order, each value such an object sets it to below error,
-// with what the object says of its files, as written: the last object wins, and each of those members moves where.
-func quietObjects(config []wire.Config, whole []string) map[string][]map[string]string {
-	out := map[string][]map[string]string{}
-	unfollowed(config, whole, func(object, code, _ string, named []string) {
-		values := map[string][]string{}
-		quietIn(object, code, named, map[string][]string{}, values)
-		scope := whereOf(object, code)
-		for rule, set := range values {
-			for _, value := range set {
-				one := map[string]string{"value": value}
-				maps.Copy(one, scope)
-				out[rule] = append(out[rule], one)
+// with what every object around its rules says of its files, as written and from the outermost in: the last object
+// wins, each of those members moves where, and extends splits them over two objects.
+func quietObjects(config []wire.Config, whole []string) map[string][]map[string]any {
+	out, taken := map[string][]map[string]any{}, map[string]bool{}
+	unfollowed(config, whole, func(text, code string, from, to int, named []string) {
+		quietIn(text[from:to], code[from:to], func(at int, rule, value string) {
+			// One rules object is met again from each object around it that names something.
+			here := fmt.Sprint(len(text), text[:from+at], rule, value)
+			if taken[here] {
+				return
+			}
+			taken[here] = true
+			one := map[string]any{"value": value}
+			if where := around(text, code, from+at); len(where) > 0 {
+				one["where"] = where
+			}
+			out[rule] = append(out[rule], one)
+		})
+	})
+	return out
+}
+
+// around is each such member of every object that holds at, from the outermost in.
+func around(text, code string, at int) []string {
+	var out []string
+	for from := range at {
+		if code[from] != '{' {
+			continue
+		}
+		if end := closing(code, from); end > at {
+			scope := whereOf(text[from:end+1], code[from:end+1])
+			for _, name := range []string{"basePath", "files", "ignores"} {
+				if member := scope[name]; member != "" {
+					out = append(out, member)
+				}
 			}
 		}
-	})
+	}
 	return out
 }
 
@@ -81,8 +107,8 @@ func whereOf(object, code string) map[string]string {
 // hiddenBeside is each pattern unseen names whose object may set a rule that is not written out in it.
 func hiddenBeside(config []wire.Config, whole []string) []string {
 	var out []string
-	unfollowed(config, whole, func(_, code, top string, named []string) {
-		if hidesRules(code, top) {
+	unfollowed(config, whole, func(_, code string, from, to int, named []string) {
+		if hidesRules(code[from:to], withoutObjects(code[from:to], code[from:to])) {
 			out = append(out, named...)
 		}
 	})
@@ -90,9 +116,9 @@ func hiddenBeside(config []wire.Config, whole []string) []string {
 	return slices.Compact(out)
 }
 
-// unfollowed gives each object that itself names something unseen says of the config: its text, its masked text, that
-// with what the objects inside it hold blanked, and what it names.
-func unfollowed(config []wire.Config, whole []string, each func(object, code, top string, named []string)) {
+// unfollowed gives each object that itself names something unseen says of the config: its file's text and masked text,
+// where it stands in them, and what it names.
+func unfollowed(config []wire.Config, whole []string, each func(text, code string, from, to int, named []string)) {
 	for _, f := range config {
 		if f.Data == nil {
 			continue
@@ -111,7 +137,7 @@ func unfollowed(config []wire.Config, whole []string, each func(object, code, to
 			alone := []wire.Config{{Path: f.Path, Data: &wire.Bytes{Data: []byte(withoutObjects(object, code[from:end+1]))}}}
 			named := slices.DeleteFunc(unseen(alone), func(s string) bool { return !slices.Contains(whole, s) })
 			if len(named) > 0 {
-				each(object, code[from:end+1], withoutObjects(code[from:end+1], code[from:end+1]), named)
+				each(text, code, from, end+1, named)
 			}
 		}
 	}
@@ -145,7 +171,9 @@ var (
 // quietValues is each value that such an object sets a rule to below error, by the rule's key.
 func quietValues(config []wire.Config, whole []string) map[string][]string {
 	out := map[string][]string{}
-	unfollowed(config, whole, func(object, code, _ string, named []string) { quietIn(object, code, named, map[string][]string{}, out) })
+	unfollowed(config, whole, func(text, code string, from, to int, named []string) {
+		quietIn(text[from:to], code[from:to], func(_ int, rule, value string) { out[rule] = append(out[rule], value) })
+	})
 	return out
 }
 
@@ -160,9 +188,9 @@ func looserThan(severity wire.Severity, values []string) *bool {
 	return &looser
 }
 
-// quietIn adds to out each rule that a written out rules object within object sets below error, and to values,
-// where it is given, what each is set to.
-func quietIn(object, code string, named []string, out, values map[string][]string) {
+// quietIn gives each rule that a written out rules object within object sets below error, what it is set to, and where
+// in object those rules open.
+func quietIn(object, code string, each func(at int, rule, value string)) {
 	for _, open := range rulesAt.FindAllStringIndex(object, -1) {
 		end := closing(code, open[1]-1)
 		if end < 0 {
@@ -179,10 +207,7 @@ func quietIn(object, code string, named []string, out, values map[string][]strin
 				key, value, ok := strings.Cut(strings.TrimSpace(object[start:i]), ":")
 				if ok && !atError.MatchString(strings.TrimSpace(value)) {
 					rule := strings.Trim(strings.TrimSpace(key), "\"'`")
-					out[rule] = append(out[rule], named...)
-					if values != nil {
-						values[rule] = append(values[rule], strings.TrimSpace(value))
-					}
+					each(open[1]-1, rule, strings.TrimSpace(value))
 				}
 				start = i + 1
 			}
@@ -222,7 +247,7 @@ func netted(r compareRequest, file string, out compareResponse) compareResponse 
 	quiet := quietBeside(r.Config, whole)
 	values, looser := quietValues(r.Config, whole), map[string]*bool{}
 	objects := quietObjects(r.Config, whole)
-	folders, written, taken := map[string][]string{}, map[string][]map[string]string{}, map[string]bool{}
+	folders, written, taken := map[string][]string{}, map[string][]map[string]any{}, map[string]bool{}
 	for _, pkg := range r.Packages {
 		for _, ours := range pkg.Entries {
 			key := ours.Key
