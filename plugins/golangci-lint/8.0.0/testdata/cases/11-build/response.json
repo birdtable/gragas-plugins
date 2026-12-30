@@ -10,6 +10,13 @@
     ],
     "requires": [],
     "lines": [],
-    "not_done": []
+    "not_done": [
+      {
+        "rule": "go.err.2",
+        "what": "the warning level",
+        "folders": [],
+        "why": "golangci-lint source gocritic: trial: this tool has no warning level, so it fails as an error here"
+      }
+    ]
   }
 }
