@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -19,6 +20,14 @@ import (
 const (
 	builtName = "shared.vale.ini"
 	shownName = "shown.json"
+	// ownName is the file of a project's own lines, the manifest's build.own.
+	ownName = "project.ini"
+)
+
+// The one section of the built file, and its styles folder where the project names none.
+const (
+	builtSection = "*.md"
+	builtStyles  = "styles"
 )
 
 // markGenerated is the mark when the request names none.
@@ -167,10 +176,6 @@ func (g *gathering) line(folder string, e wire.BuildEntry, live []string) string
 
 // Build writes shared.vale.ini, the mark in its first line, and apart from it what is at report or waits for a person.
 func (Vale) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
-	// gragas sends the file build.own names. To build without it would drop the project's lines and say nothing.
-	if len(req.Own) > 0 {
-		return wire.BuildResponse{}, plugin.Refusedf("/own/0", "the plugin takes no lines of a project's own yet: delete project.ini")
-	}
 	g := &gathering{
 		req:   req,
 		res:   wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}},
@@ -210,7 +215,11 @@ func (Vale) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	for _, c := range req.Changed {
 		g.miss(c.Rule, "change", "a Vale rule's definition is its style's file", c.Folders...)
 	}
-	text, err := g.write()
+	own, err := ownSettings(req.Own)
+	if err != nil {
+		return wire.BuildResponse{}, err
+	}
+	text, err := g.write(own)
 	if err != nil {
 		return wire.BuildResponse{}, err
 	}
@@ -221,8 +230,31 @@ func (Vale) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	return g.res, nil
 }
 
-// write is the built file: the mark, StylesPath where a rule of another style is named, and the lines.
-func (g *gathering) write() (string, error) {
+// ownSettings reads the project's own lines by the allowlist a config is read by, as lines of the built file: its
+// paths are from the root, and its section is the built one.
+func ownSettings(own []wire.File) (settings, error) {
+	s := settings{name: builtName, checks: map[string]check{}}
+	if len(own) > 1 {
+		return s, plugin.Refusedf("/own/1", "the plugin reads one file of the project's own lines, %s", ownName)
+	}
+	for _, f := range own {
+		if err := s.parse(f.Data.Text()); err != nil {
+			var no *wire.Error
+			if errors.As(err, &no) {
+				return s, plugin.Refusedf("/own/0", "%s: %s", f.Path, no.Message)
+			}
+			return s, err
+		}
+	}
+	if s.section != "" && s.section != builtSection {
+		return s, plugin.Refusedf("/own/0", "the built file has the one section [%s], and the project's lines are of [%s]", builtSection, s.section)
+	}
+	return s, nil
+}
+
+// write is the built file: the mark, StylesPath where a style other than Vale's own is named, and the lines, the
+// project's own over the rulebook's.
+func (g *gathering) write(own settings) (string, error) {
 	mark := g.req.Mark
 	if mark == "" {
 		mark = markGenerated
@@ -237,12 +269,28 @@ func (g *gathering) write() (string, error) {
 			lines[key] = lineOff
 		}
 	}
+	for key, c := range own.checks {
+		lines[key] = c.theirs()
+	}
 	var b strings.Builder
 	b.WriteString("# " + mark + "\n")
-	if slices.ContainsFunc(slices.Collect(maps.Keys(lines)), func(k string) bool { return !strings.HasPrefix(k, builtin+".") }) {
-		b.WriteString("StylesPath = styles\n")
+	styles := own.styles
+	if styles == "" && (own.needsStyles() || slices.ContainsFunc(slices.Collect(maps.Keys(lines)), func(k string) bool { return !strings.HasPrefix(k, builtin+".") })) {
+		styles = builtStyles
 	}
-	b.WriteString("\n[*.md]\n")
+	if styles != "" {
+		b.WriteString("StylesPath = " + styles + "\n")
+	}
+	if len(own.vocab) > 0 {
+		b.WriteString("Vocab = " + strings.Join(own.vocab, ", ") + "\n")
+	}
+	if own.minAlert != "" {
+		b.WriteString("MinAlertLevel = " + own.minAlert + "\n")
+	}
+	b.WriteString("\n[" + builtSection + "]\n")
+	if len(own.based) > 0 {
+		b.WriteString("BasedOnStyles = " + strings.Join(own.based, ", ") + "\n")
+	}
 	for _, key := range slices.Sorted(maps.Keys(lines)) {
 		b.WriteString(key + " = " + lines[key] + "\n")
 	}

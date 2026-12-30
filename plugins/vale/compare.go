@@ -73,7 +73,15 @@ func (Vale) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 	held := asks(req.Packages)
 	weakened := map[string]bool{}
 	for _, f := range req.Own {
-		s, err := readConfig([]wire.Config{{Path: f.Path, Data: &f.Data}})
+		var s settings
+		var err error
+		// The project's own lines are no config of Vale's by name, and are read as lines of the built file.
+		lines := path.Base(f.Path) == ownName
+		if lines {
+			s, err = ownSettings([]wire.File{f})
+		} else {
+			s, err = readConfig([]wire.Config{{Path: f.Path, Data: &f.Data}})
+		}
 		if err != nil {
 			out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: err.Error()})
 			continue
@@ -82,6 +90,9 @@ func (Vale) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 			if hold(&out, f.Path, lineOf(f.Data.Text(), key), held[key], s.checks[key]) {
 				weakened[key] = true
 			}
+		}
+		if lines {
+			holdFiles(&out, f, held, s)
 		}
 	}
 
@@ -144,6 +155,31 @@ func hold(out *wire.CompareResponse, file string, line int, a *asked, c check) b
 		out.Lines = append(out.Lines, l)
 	}
 	return l.Verdict == wire.VerdictWeaker
+}
+
+// holdFiles adds what the own lines weaken by the files they name: the words of a vocabulary pass every rule, and
+// another styles folder gives a rule of a style another definition.
+func holdFiles(out *wire.CompareResponse, f wire.File, held map[string]*asked, s settings) {
+	add := func(name, value string, reached func(key string) bool) {
+		theirs, _ := json.Marshal(value)
+		at, yes := lineOf(f.Data.Text(), name), true
+		for _, key := range slices.Sorted(maps.Keys(held)) {
+			a := held[key]
+			if a.line == lineOff || !reached(key) {
+				continue
+			}
+			for _, rule := range a.rules {
+				out.Lines = append(out.Lines, wire.CompareLine{File: f.Path, Line: at, EndLine: at, Rule: rule,
+					Folders: a.folders, Theirs: theirs, Verdict: wire.VerdictWeaker, Looser: &yes})
+			}
+		}
+	}
+	if len(s.vocab) > 0 {
+		add("Vocab", strings.Join(s.vocab, ", "), func(string) bool { return true })
+	}
+	if s.styles != "" && s.styles != builtStyles {
+		add("StylesPath", s.styles, func(key string) bool { return !strings.HasPrefix(key, builtin+".") })
+	}
 }
 
 // lineOf is the line that sets the key, or 1.

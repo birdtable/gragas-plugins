@@ -61,6 +61,8 @@ type settings struct {
 	section string
 	based   []string
 	checks  map[string]check
+	// minAlert is MinAlertLevel as written.
+	minAlert string
 }
 
 // readConfig reads the request's config: none, or one file.
@@ -149,6 +151,7 @@ func (s *settings) set(n int, section, key, value string) error {
 		}
 		s.styles = joined
 	case section == "" && key == "MinAlertLevel":
+		s.minAlert = value
 	case section == "" && key == "Vocab":
 		for _, v := range list(value) {
 			if v == none {

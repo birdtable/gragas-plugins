@@ -57,4 +57,11 @@ task wasm -- plugins/vale "$PWD/plugins/vale/4.0.0/plugin.wasm"
 
 Then write the file's SHA-256 into `4.0.0/plugin.json`.
 
-A project's own lines are not taken yet: with `.gragas/presets/vale/project.ini` there, the build is refused. `gragas check` says to move the lines of a config of the project's own there; they can't be moved there yet. With gragas's hook line, vale does not read the project's own config.
+## A project's own lines
+
+`.gragas/presets/vale/project.ini` holds lines of a Vale config, and is held to what a config is held to. Its section is
+`[*.md]`, the built file's, and its value wins over the rulebook's key by key. `StylesPath` is read from the project's
+root. `gragas check` names what its lines weaken: a rule's line that reports less, a `Vocab`, whose words pass every
+rule, and a `StylesPath` other than `styles` for the rules of a style.
+
+With gragas's hook line, vale does not read the project's own config.
