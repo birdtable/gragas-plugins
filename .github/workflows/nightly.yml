@@ -35,8 +35,12 @@ jobs:
       prepare: gate/ci-prepare.sh
       # The gate's tests read the history: the secrets range and the ledger.
       fetch-depth: 0
-      # Windows comes with the default os-pr; macOS is the night's added system.
+      # Named here, so that the night's Windows test legs hang on no default of go-nightly.
+      os-pr: '["ubuntu-latest", "windows-latest"]'
+      # macOS is the night's added system.
       os-extra: '["macos-latest"]'
+      # The static checks and plugins-configs on Windows. A pull request runs both on Linux alone.
+      extra-checks: '[{"task": "static-windows", "timeout": 15, "systems": ["windows-latest"]}, {"task": "plugins-configs", "timeout": 20, "systems": ["windows-latest"]}]'
       race: legs
   nightly-verdict:
     if: always()
@@ -59,6 +63,8 @@ jobs:
     steps:
       - uses: birdtable/ci/actions/nightly-report@main
         with:
+          # A dispatch on a branch reports in its own summary: the standing issue is main's night alone.
+          mode: ${{ github.ref == 'refs/heads/main' && 'issue' || 'summary' }}
           result: ${{ needs.nightly.result }}
           moved: ${{ needs.nightly.outputs.moved }}
           vuln: ${{ needs.nightly.outputs.vuln }}
