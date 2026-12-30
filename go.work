@@ -14,7 +14,11 @@ use (
 	./plugins/claude-code
 	./plugins/claude-review
 	./plugins/commitlint
+	./plugins/conftest
+	./plugins/cspell
+	./plugins/dependency-cruiser
 	./plugins/eslint
+	./plugins/gitleaks
 	./plugins/go
 	./plugins/golangci-lint
 	./plugins/goreleaser
@@ -25,7 +29,9 @@ use (
 	./plugins/markdownlint-cli2
 	./plugins/oasdiff
 	./plugins/osv-scanner
+	./plugins/prettier
 	./plugins/rulebook-checks
+	./plugins/spectral
 	./plugins/squawk
 	./plugins/stylelint
 	./plugins/syncpack
