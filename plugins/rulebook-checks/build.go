@@ -165,6 +165,9 @@ func optionsOf(at string, v wire.Value) (string, error) {
 			}
 		}
 	}
+	if why := unplaced(m); why != "" {
+		return "", plugin.Refusedf(at+"/options", "the option %q: %s", "one", why)
+	}
 	if len(m) == 0 {
 		return "", nil
 	}

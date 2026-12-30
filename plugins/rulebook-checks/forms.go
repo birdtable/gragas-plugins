@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"unicode"
@@ -30,17 +32,18 @@ func placesFault(v jsontext.Value) string {
 	if !ok || len(places) > mostNames {
 		return "it is an object of at most 64 names"
 	}
-	for _, place := range places {
+	for _, name := range slices.Sorted(maps.Keys(places)) {
+		place := places[name]
 		if isText(place) || isTexts(place, mostItems) {
 			continue
 		}
 		groups, ok := object(place)
 		if !ok || len(groups) == 0 || len(groups) > mostItems {
-			return "each place is a text, a list of texts, or such a list for each group"
+			return fmt.Sprintf("the place %q: it is a text, a list of texts, or such a list for each group", name)
 		}
-		for _, group := range groups {
-			if !isTexts(group, mostItems) {
-				return "each group is a list of 1 to 128 texts"
+		for _, group := range slices.Sorted(maps.Keys(groups)) {
+			if !isTexts(groups[group], mostItems) {
+				return fmt.Sprintf("the place %q: its group %q is a list of 1 to 128 texts", name, group)
 			}
 		}
 	}
@@ -53,10 +56,10 @@ func madeFault(v jsontext.Value) string {
 	if !ok || len(made) > mostNames {
 		return "it is an object of at most 64 names"
 	}
-	for _, value := range made {
+	for _, name := range slices.Sorted(maps.Keys(made)) {
 		var path string
-		if json.Unmarshal(value, &path) != nil || !inProject(strings.TrimSuffix(path, "/")) {
-			return "each is a path inside the project, a folder's ending in /"
+		if json.Unmarshal(made[name], &path) != nil || !inProject(strings.TrimSuffix(path, "/")) {
+			return fmt.Sprintf("%q: it is a path inside the project, a folder's ending in /", name)
 		}
 	}
 	return ""
@@ -82,6 +85,22 @@ func madeByFault(v jsontext.Value) string {
 func oneFault(v jsontext.Value) string {
 	if !isTexts(v, mostNames) {
 		return "it is a list of 1 to 64 place names"
+	}
+	return ""
+}
+
+// unplaced is why one names what places does not hold, "" where each of its names is a place: nothing would hold such a
+// name to one path. Both are of their forms here.
+func unplaced(options map[string]jsontext.Value) string {
+	var names []string
+	if v, ok := options["one"]; !ok || json.Unmarshal(v, &names) != nil {
+		return ""
+	}
+	places, _ := object(options["places"])
+	for _, name := range names {
+		if _, ok := places[name]; !ok {
+			return fmt.Sprintf("%q is no name of places", name)
+		}
 	}
 	return ""
 }

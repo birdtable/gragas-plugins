@@ -36,7 +36,7 @@ func TestTheRunnersOwnOptionsAreWritten(t *testing.T) {
 		"places: as many groups as may be":  `{"places":{"set":` + named(128, `["a"]`) + `}}`,
 		"made: a file and a folder":         `{"made":{"report":"out/report.json","scans":"out/scans/"}}`,
 		"made_by":                           `{"made_by":"the report, from the tools' own JSON"}`,
-		"one":                               `{"one":["record"]}`,
+		"one":                               `{"one":["record"],"places":{"record":"docs/record.md"}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			files, _ := built(t, build(pkg("", optioned(options))))
@@ -105,6 +105,27 @@ func TestTheRunnersOwnOptionsAreHeldToTheirForm(t *testing.T) {
 				t.Errorf("%q does not name %q", refused.Message, c.name)
 			}
 		})
+	}
+}
+
+// TestAWrongOptionNamesWhatIsWrong: the place at fault by its name, the first by name of two, and a name of one that
+// places does not hold, so that no name is held to one path by nothing.
+func TestAWrongOptionNamesWhatIsWrong(t *testing.T) {
+	for options, says := range map[string]string{
+		`{"places":{"b":1,"a":{}}}`:                     `"a"`,
+		`{"places":{"d":{"g":"x"},"c":""}}`:             `"c"`,
+		`{"made":{"f":"/x","e":"../y"}}`:                `"e"`,
+		`{"one":["recrod"],"places":{"record":"a.md"}}`: `"recrod"`,
+		`{"one":["record"]}`:                            `"record"`,
+	} {
+		for range 20 {
+			_, err := Checks{}.Build(build(pkg("", optioned(options))))
+			var refused *wire.Error
+			if !errors.As(err, &refused) || !strings.Contains(refused.Message, says) {
+				t.Errorf("%s: answered %v, want %s named", options, err, says)
+				break
+			}
+		}
 	}
 }
 
