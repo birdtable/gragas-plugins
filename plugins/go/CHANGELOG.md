@@ -5,6 +5,11 @@
 Since 4.0.0.
 
 - Built on gragas-plugin-sdk at commit 8f9dd672.
+- The plugin builds `go-analyzers.json`, the analyzers that are on and their flags, and the plan runs those alone.
+  What `go vet` cannot do is named as not done. The delivery is `place`, where it was `none`.
+- The run line is the analyzers' own command with `--config`, where it was `go vet -vettool`.
+- The install line names the analyzers' command, `.../go-analyzers/v3/cmd/go-analyzers`. It named the module's root,
+  which holds no command, so the tool line it wrote could not be run.
 
 ## 4.0.0
 

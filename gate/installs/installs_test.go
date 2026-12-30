@@ -98,8 +98,9 @@ func adapterInstallOf(b []byte) ([]string, error) {
 	return nil, nil
 }
 
-// analyzers is the one module `go get -tool` may name: the rulebook's own, at the release the project pins.
-const analyzers = "github.com/birdtable/rulebook/checkers/go-analyzers/v3@v{version}"
+// analyzers is the one package `go get -tool` may name: the command of the rulebook's own analyzers, at the release the
+// project pins.
+const analyzers = "github.com/birdtable/rulebook/checkers/go-analyzers/v3/cmd/go-analyzers@v{version}"
 
 // released reads RELEASES: the first field of each line that is not a comment or a blank, <name>/v<version>.
 func released(fsys fs.FS) (map[string]bool, error) {

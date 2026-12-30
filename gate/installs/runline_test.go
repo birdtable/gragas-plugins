@@ -15,9 +15,9 @@ import (
 
 const presets = ".gragas/presets/"
 
-// vetLine is held letter for letter. The space after -vettool matters: where the $( ) gives nothing, go takes ./...
-// for the tool and fails, while "-vettool=" with nothing after it is go's own vet, green without the analyzers.
-const vetLine = "go vet -vettool $(go tool -modfile=tools/go.mod -n go-analyzers) ./..."
+// vetLine is held letter for letter: the analyzers' own command, which fails where the project has no tool line for
+// it, given the placed file, which says the analyzers that run and their flags.
+const vetLine = "go tool -modfile=tools/go.mod go-analyzers --config .gragas/presets/go/go-analyzers.json ./..."
 
 // starts is each line's first word: a tool a package manager installs is named at its place in the project, and any
 // other by its name alone.
@@ -196,7 +196,8 @@ func TestEachBadRunLineIsRefused(t *testing.T) {
 		{"jscpd", "", "node_modules/.bin/jscpd ."},
 		{"zizmor", "", "zizmor ."},
 		{"go", "", "go vet ./..."},
-		{"go", "", "go vet -vettool=$(go tool -modfile=tools/go.mod -n go-analyzers) ./..."},
+		{"go", "", "go vet -vettool $(go tool -modfile=tools/go.mod -n go-analyzers) ./..."},
+		{"go", "", "go tool -modfile=tools/go.mod go-analyzers ./..."},
 		{"go", "", "go run example.com/x@latest ./..."},
 		{"lychee", "", "lychee ."},
 		{"a-new-plugin", "", ""},
