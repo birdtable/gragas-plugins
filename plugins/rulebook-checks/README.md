@@ -19,5 +19,7 @@ With every check off, no `checks.json` is built.
 The config is read by the runner's form: one member `checks`, and in each entry the four members above. A file of
 another form is named and not read. The globs themselves are the runner's to judge.
 
-A project's own lines are not taken yet: with `.gragas/presets/rulebook-checks/project.json` there, the build is
-refused.
+A project has no lines of its own here: with `.gragas/presets/rulebook-checks/project.json` there, the build is refused.
+Where a project keeps what a check reads is a place: the release declares it and `.gragas/pin.json` names it. What a
+project leaves out is a line of `skip` there, with its folders and its reason. `level`, `files` and `exempt` are the
+rulebook's, so that no line gets past what the runner asks of a skip.
