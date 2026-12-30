@@ -1,11 +1,12 @@
 {
   "contract": 4,
   "needs": [
-    "off-entries"
+    "off-entries",
+    "judges"
   ],
   "kind": "tool",
   "name": "zizmor",
-  "version": "5.0.1",
+  "version": "5.1.0",
   "tool": "zizmor",
   "tool_versions": ">=1.32.0 <1.33.0",
   "targets": [
@@ -67,6 +68,14 @@
     }
   },
   "wiring": {
+    "judges": [
+      ".github/workflows/*.yml",
+      ".github/workflows/*.yaml",
+      "**/action.yml",
+      "**/action.yaml",
+      ".github/dependabot.yml",
+      ".github/dependabot.yaml"
+    ],
     "run_line": "zizmor --offline --strict-collection --config .gragas/presets/zizmor/zizmor.yml ."
   },
   "config": {

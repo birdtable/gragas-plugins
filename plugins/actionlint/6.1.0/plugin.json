@@ -1,9 +1,9 @@
 {
   "contract": 4,
-  "needs": ["off-entries"],
+  "needs": ["off-entries", "judges"],
   "kind": "tool",
   "name": "actionlint",
-  "version": "6.0.1",
+  "version": "6.1.0",
   "config_loads_code": false,
   "code_configs": [],
   "tool": "actionlint",
@@ -22,6 +22,10 @@
   "extends": false,
   "warning": true,
   "wiring": {
+    "judges": [
+      ".github/workflows/**/*.yml",
+      ".github/workflows/**/*.yaml"
+    ],
     "run_line": "actionlint -shellcheck= -pyflakes= -config-file .gragas/presets/actionlint/actionlint.yaml",
     "install": [
       "go",
