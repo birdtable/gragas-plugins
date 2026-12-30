@@ -93,6 +93,17 @@ func TestBuildKeepsAValueBelowARuleAsWritten(t *testing.T) {
 	}
 }
 
+// A key left empty, its lines commented out, is no line: it takes nothing from the rulebook.
+func TestBuildReadsAnEmptyKeyAsNoLine(t *testing.T) {
+	res, err := (Spectral{}).Build(wire.BuildRequest{Packages: two(), Own: []wire.File{ownLinesOf("rules:\n  # info-contact: off\n")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rules, err := parse(res.Files[0].Text); err != nil || !rules["house-contact"].on || !rules["info-contact"].on {
+		t.Errorf("the rulebook's rules are gone: %v %s", err, res.Files[0].Text)
+	}
+}
+
 func TestBuildSwitchesADefinedRuleOff(t *testing.T) {
 	res, err := (Spectral{}).Build(wire.BuildRequest{Packages: two(), Own: []wire.File{ownLinesOf("rules:\n  house-contact: false\n")}})
 	if err != nil {

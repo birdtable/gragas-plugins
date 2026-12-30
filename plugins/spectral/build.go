@@ -251,6 +251,10 @@ func withOwn(doc map[string]any, own []wire.File) (map[string]any, error) {
 func laid(doc, theirs map[string]any) (map[string]any, error) {
 	out := maps.Clone(doc)
 	for k, v := range theirs {
+		// A key left empty, its lines commented out, says nothing.
+		if v == nil {
+			continue
+		}
 		rules, ok := v.(map[string]any)
 		if k != "rules" || !ok {
 			out[k] = v

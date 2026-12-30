@@ -101,5 +101,5 @@ gragas's `docs/settings.md`, "A node tool", says more.
 
 `.gragas/presets/spectral/project.yaml` is a ruleset laid over the built one, and is held to what a ruleset of the
 project's is held to. Its value wins over the rulebook's key by key, rule by rule, and a list it writes is its own whole.
-A severity alone over a rule the rulebook defines changes that rule's severity. `gragas check` names a rule it lowers or
+A key left empty is no line. A severity alone over a rule the rulebook defines changes that rule's severity. `gragas check` names a rule it lowers or
 switches off, and a definition it changes in what it matches, as weaker.
