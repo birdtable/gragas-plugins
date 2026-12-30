@@ -1,6 +1,6 @@
 {"tool":"zizmor","version":"1.32.0","calls":[
-  {"op":"entries","config":["zizmor.yml"],"folder":"28-entries"},
-  {"op":"findings","config":["zizmor.yml"],"folder":"28-entries","fixtures":[".github/workflows/planted.yml"]},
+  {"op":"entries","case":28,"config":["zizmor.yml"],"folder":"28-entries"},
+  {"op":"findings","case":29,"config":["zizmor.yml"],"folder":"28-entries","fixtures":[".github/workflows/planted.yml"]},
   {"op":"entries","config":["zizmor.yml"],"case":44,"folder":"31-build"},
   {"op":"entries","config":["zizmor.yml"],"case":45,"folder":"34-build"}
 ]}
