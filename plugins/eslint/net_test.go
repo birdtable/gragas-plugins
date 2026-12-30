@@ -704,4 +704,39 @@ func TestCompareCoversABanWhereItsScopeHoldsIt(t *testing.T) {
 	if len(got.Missing) != 0 || !coveredIn(got, "with", "") || !coveredIn(got, "in", "") {
 		t.Errorf("a ban for TypeScript alone beside one for all: missing %+v, lines %q", got.Missing, linesOf(got.Lines))
 	}
+	const low = `{"no-restricted-syntax":[1,{"selector":"WithStatement","message":"[dbg/with] no with"}]}`
+	const bare = `{"no-restricted-syntax":[2,{"selector":"WithStatement","message":"no with"}]}`
+	const folders = "export default [{ rules: {} }, { files: [\"a/**\"], rules: {} }];\n"
+	weakerIn := func(got compareResponse, folder string) string {
+		var out []string
+		for _, l := range got.Lines {
+			if l.Verdict == verdictWeaker && slices.Contains(l.Folders, folder) {
+				out = append(out, jsonOf(l.Theirs.(map[string]any)))
+			}
+		}
+		return strings.Join(out, " ")
+	}
+	for name, printed := range map[string][]wire.Result{
+		"warn marked for JavaScript": {ran(low), ran(bare)},
+		"warn marked for TypeScript": {ran(bare), ran(low)},
+	} {
+		got := compared(plain, []packageEntry{all}, map[string][]wire.Result{"": printed})
+		if coveredIn(got, "with", "") || weakerIn(got, "") == "" {
+			t.Errorf("%s: missing %+v, lines %q", name, got.Missing, linesOf(got.Lines))
+		}
+		below := func(there []wire.Result) string {
+			return weakerIn(compared(folders, []packageEntry{all}, map[string][]wire.Result{"": {ran(marked), ran(marked)}, "a": there}), "a")
+		}
+		taken := []wire.Result{ran(low), ran(other)}
+		if string(printed[0].Stdout.Data) == `{"rules":`+bare+`}` {
+			taken = []wire.Result{ran(other), ran(low)}
+		}
+		if was, is := below(printed), below(taken); was == "" || was == is {
+			t.Errorf("%s in a folder: %q, then without the unmarked ban %q", name, was, is)
+		}
+	}
+	got = compared(plain, []packageEntry{all}, map[string][]wire.Result{"": {ran(marked), ran(bare)}})
+	if !coveredIn(got, "with", "") || len(got.Missing) != 0 {
+		t.Errorf("at error both, one unmarked: missing %+v, lines %q", got.Missing, linesOf(got.Lines))
+	}
 }

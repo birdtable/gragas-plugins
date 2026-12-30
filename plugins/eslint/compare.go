@@ -108,31 +108,47 @@ func (e Eslint) inEffect(r compareRequest, prints []wire.Result, folder string, 
 		perPrint = read[1:]
 	}
 	for _, ours := range entries {
-		heldInScope(byKey, perPrint, folder, ours)
+		heldInScope(byKey, perPrint, prints, folder, ours)
 	}
 	return byKey, nil
 }
 
-// heldInScope holds a ban to the probed files of its own scope: it is held where each of them holds it, since another list
-// of its rule takes it from a file, and a print of a file outside that scope neither takes it away nor brings it back.
-func heldInScope(byKey map[string][]wire.Entry, perPrint []wire.EntriesResponse, folder string, ours packageEntry) {
-	if _, _, ban := splitBan(ours.Key); !ban || len(byKey[ours.Key]) == 0 {
+// heldInScope holds a ban to the probed files of its own scope: it is held where each of them holds it, since another
+// list of its rule takes it from a file, and a print of a file outside that scope neither takes it away nor brings it
+// back. A print that holds it without our mark holds it under the plain rule, at that print's own level.
+func heldInScope(byKey map[string][]wire.Entry, perPrint []wire.EntriesResponse, prints []wire.Result, folder string, ours packageEntry) {
+	rule, _, ban := splitBan(ours.Key)
+	if !ban || len(byKey[ours.Key]) == 0 {
 		return
 	}
+	// like is our ban as the print that marks it states it, which an unmarked one is compared as.
+	like := ours.PresetEntry
+	like.Value, like.Options = byKey[ours.Key][0].Value, byKey[ours.Key][0].Options
 	var in []wire.Entry
+	unmarked := false
 	for i, one := range perPrint {
 		if !inScope(ours.Files, ours.Exempt, path.Join(folder, probes[i])) {
 			continue
 		}
-		at := slices.IndexFunc(one.Entries, func(e wire.Entry) bool { return e.Key == ours.Key && e.On })
-		if at < 0 {
+		on := func(key string) func(wire.Entry) bool {
+			return func(e wire.Entry) bool { return e.Key == key && e.On }
+		}
+		if at := slices.IndexFunc(one.Entries, on(ours.Key)); at >= 0 {
+			in = append(in, one.Entries[at])
+			continue
+		}
+		var held []wire.Entry
+		if at := slices.IndexFunc(one.Entries, on(rule)); at >= 0 {
+			held, _ = beside(like, rule, []wire.Entry{one.Entries[at]}, prints[i:i+1])
+		}
+		if len(held) == 0 {
 			delete(byKey, ours.Key)
 			return
 		}
-		in = append(in, one.Entries[at])
+		in, unmarked = append(in, held[0]), true
 	}
-	// Where a print lies outside the scope, what the two read as one is not this ban's.
-	if len(in) > 0 && len(in) < len(perPrint) {
+	// Where a print lies outside the scope, or holds it without the mark, what the two read as one is not this ban's.
+	if len(in) > 0 && (unmarked || len(in) < len(perPrint)) {
 		byKey[ours.Key] = in
 	}
 }
@@ -162,35 +178,29 @@ func (e Eslint) kinds(r compareRequest, prints []wire.Result) []map[string]wire.
 
 // byKind is theirs, and where the two kinds' prints hold a rule of ours differently, what each holds: the one value
 // would stay the same while the other print's is loosened. A rule read from the TypeScript print alone has one. A ban
-// the project wrote without our mark stands under its plain rule's key, as beside reads it from each print.
+// that a print holds without our mark stands there under its plain rule's key, as beside reads it from that print.
 func byKind(want wire.PresetEntry, kinds []map[string]wire.Entry, prints []wire.Result, theirs map[string]any) map[string]any {
 	if kinds == nil {
 		return theirs
 	}
-	key := want.Key
-	rule, _, unmarked := splitBan(key)
-	for _, byKey := range kinds {
-		if _, marked := byKey[key]; marked {
-			unmarked = false
-		}
+	rule, _, ban := splitBan(want.Key)
+	name := want.Key
+	if ban {
+		name = rule
 	}
-	if unmarked {
-		key = rule
-	}
-	if typed, err := readsTyped(key); err != nil || typed || typeScriptAlone(key) {
+	if typed, err := readsTyped(name); err != nil || typed || typeScriptAlone(name) {
 		return theirs
 	}
 	var shown []map[string]any
 	var as []string
 	for i, byKey := range kinds {
 		one := shownEntry("off", nil, nil)
-		entry, ok := byKey[key]
-		if ok && unmarked {
-			var held []wire.Entry
-			if held, _ = beside(want, rule, []wire.Entry{entry}, prints[i:i+1]); len(held) > 0 {
+		entry, ok := byKey[want.Key]
+		if plain, has := byKey[rule]; !ok && ban && has {
+			held, _ := beside(want, rule, []wire.Entry{plain}, prints[i:i+1])
+			if ok = len(held) > 0; ok {
 				entry = held[0]
 			}
-			ok = len(held) > 0
 		}
 		if ok && entry.On {
 			entry = read(want, entry)
