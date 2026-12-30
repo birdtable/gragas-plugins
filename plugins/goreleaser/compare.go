@@ -51,9 +51,10 @@ func isBinary(format string, formats any) bool {
 }
 
 // lacks are the wanted files the archive does not hold. With no files of its own an archive takes GoReleaser's
-// defaults, which are LICENSE, README and CHANGELOG, in any ending. unread is its first pattern with a `**` or a
-// `{`, which GoReleaser's globs take and path.Match does not: with one, a file that looks missing may be held.
-func (a archive) lacks(files []string) (missing []string, unread string) {
+// defaults, which are LICENSE, README and CHANGELOG, in any ending. A pattern with a `**` or a `{` is one GoReleaser's
+// globs take and path.Match does not: a file that one could hold is in unsure and not in missing, and unread is the
+// first such pattern.
+func (a archive) lacks(files []string) (missing, unsure []string, unread string) {
 	srcs := []string{"LICENSE*", "README*", "CHANGELOG*"}
 	if len(a.Files) > 0 {
 		srcs = nil
@@ -71,11 +72,33 @@ func (a archive) lacks(files []string) (missing []string, unread string) {
 	missing = slices.DeleteFunc(slices.Clone(files), func(name string) bool {
 		return !a.binaryOnly() && slices.ContainsFunc(srcs, func(src string) bool { return matches(src, name) })
 	})
-	i := slices.IndexFunc(srcs, func(src string) bool { return strings.Contains(src, "**") || strings.Contains(src, "{") })
-	if i >= 0 && !a.binaryOnly() && len(missing) > 0 {
-		unread = srcs[i]
+	if a.binaryOnly() {
+		return missing, nil, ""
 	}
-	return missing, unread
+	missing = slices.DeleteFunc(missing, func(name string) bool {
+		i := slices.IndexFunc(srcs, func(src string) bool { return couldHold(src, name) })
+		if i < 0 {
+			return false
+		}
+		unsure = append(unsure, name)
+		if unread == "" {
+			unread = srcs[i]
+		}
+		return true
+	})
+	return missing, unsure, unread
+}
+
+// couldHold reports a pattern this plugin does not read whose plain beginning is a beginning of name.
+func couldHold(src, name string) bool {
+	if !strings.Contains(src, "**") && !strings.Contains(src, "{") {
+		return false
+	}
+	src = strings.TrimPrefix(src, "./")
+	if i := strings.IndexAny(src, "*?[{\\"); i >= 0 {
+		src = src[:i]
+	}
+	return strings.HasPrefix(name, src)
 }
 
 // Compare holds each archive of the project's own config to the files the entries ask, and changelog.disable to the
@@ -144,10 +167,12 @@ func (Goreleaser) Compare(req wire.CompareRequest) (wire.CompareResponse, error)
 					entry = list.Content[i]
 					line = entry.Line
 				}
-				if missing, pattern := a.lacks(files); pattern != "" {
+				missing, unsure, pattern := a.lacks(files)
+				if len(unsure) > 0 {
 					out.Unseen = append(out.Unseen, wire.Unread{File: f.Path, Why: fmt.Sprintf("line %d: this plugin does not read the pattern %q, "+
-						"so whether the archive holds %s is not told", line, pattern, strings.Join(missing, " and "))})
-				} else if len(missing) > 0 {
+						"so whether the archive holds %s is not told", line, pattern, strings.Join(unsure, " and "))})
+				}
+				if len(missing) > 0 {
 					weaker(line, files, "an archive without "+strings.Join(missing, " and "), w.filesBy)
 				}
 				// A platform that ships as the bare binary ships none of the files.
@@ -174,11 +199,16 @@ func (Goreleaser) Compare(req wire.CompareRequest) (wire.CompareResponse, error)
 			if key, _ := at(changelog, "disable"); key != nil {
 				line = key.Line
 			}
-			// A string is a template, which can answer either way.
-			if _, template := theirs.(string); template {
-				out.Unseen = append(out.Unseen, wire.Unread{File: f.Path, Why: fmt.Sprintf("line %d: changelog.disable is a string, which is "+
-					"a template and can answer either way", line)})
-			} else if theirs != any(*w.disable) {
+			// GoReleaser takes a string as a template, and reads what it makes as true where it says "true".
+			value := theirs
+			s, isString := theirs.(string)
+			if isString {
+				value = strings.ToLower(strings.TrimSpace(s)) == "true"
+			}
+			if strings.Contains(s, "{{") {
+				out.Unseen = append(out.Unseen, wire.Unread{File: f.Path, Why: fmt.Sprintf("line %d: changelog.disable is a template, "+
+					"which can answer either way", line)})
+			} else if value != any(*w.disable) {
 				weaker(line, *w.disable, theirs, w.changelogBy)
 			}
 		}

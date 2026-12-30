@@ -76,12 +76,15 @@ func TestCompareSaysWhatItCannotSee(t *testing.T) {
 		lines  int
 	}{
 		"a template":               {archives + "changelog:\n  disable: '{{ .Env.X }}'\n", 1, 0},
-		"a string that says true":  {archives + "changelog:\n  disable: 'true'\n", 1, 0},
+		"a string that says true":  {archives + "changelog:\n  disable: 'true'\n", 0, 1},
+		"a string that says false": {archives + "changelog:\n  disable: 'false'\n", 0, 0},
 		"any file at any depth":    {"archives:\n  - files: ['**/*']\n", 1, 0},
 		"a choice of names":        {"archives:\n  - files: ['{LICENSE,NOTICE}']\n", 1, 0},
+		"one could be held":        {"archives:\n  - files: ['./NOTICE{,.md}']\n", 1, 1},
+		"a folder holds none":      {"archives:\n  - files: [README.md, 'docs/**']\n", 0, 1},
 		"held beside a pattern":    {"archives:\n  - files: [LICENSE, NOTICE, 'docs/**']\n", 0, 0},
 		"a binary holds none":      {"archives:\n  - formats: [binary]\n    files: ['**/*']\n", 0, 1},
-		"a pattern path.Match reads": {"archives:\n  - files: [LICENSE]\n", 0, 1},
+		"a file left out":          {"archives:\n  - files: [LICENSE]\n", 0, 1},
 	} {
 		got, err := Goreleaser{}.Compare(wire.CompareRequest{Packages: packages(both), Own: own(c.text)})
 		if err != nil {
