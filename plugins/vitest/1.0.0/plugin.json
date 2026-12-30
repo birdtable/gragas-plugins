@@ -15,27 +15,18 @@
     "build",
     "compare"
   ],
-  "delivery": "place",
+  "delivery": "none",
   "extends": false,
   "warning": false,
   "config": {
     "files": ["vitest.config.ts", "vitest.config.mts", "vitest.config.cts", "vitest.config.js", "vitest.config.mjs", "vitest.config.cjs", "vite.config.ts", "vite.config.mts", "vite.config.cts", "vite.config.js", "vite.config.mjs", "vite.config.cjs", "vitest.workspace.ts", "vitest.workspace.mts", "vitest.workspace.cts", "vitest.workspace.js", "vitest.workspace.mjs", "vitest.workspace.cjs", "vitest.workspace.json", "vitest.projects.ts", "vitest.projects.mts", "vitest.projects.cts", "vitest.projects.js", "vitest.projects.mjs", "vitest.projects.cjs", "vitest.projects.json"]
   },
-  "place": [
-    "vitest.yaml"
-  ],
   "build": {
-    "own": "project.yaml",
     "names": [
       "vitest.yaml"
     ],
     "inputs": [],
     "mark": false
-  },
-  "locate": {
-    "manifest": "package.json",
-    "name": "/name",
-    "version": "/version"
   },
   "programs": [
     {

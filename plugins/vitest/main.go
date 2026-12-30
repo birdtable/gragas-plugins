@@ -1,4 +1,4 @@
-// Command vitest is the Vitest plugin of plugin contract 4. A Vitest config is a program, so the plugin builds a
+// Command vitest is the Vitest plugin of plugin contract 4. A Vitest config is a program, so the plugin shows a
 // reference file Vitest does not read, and reads the project's own config as text, running nothing. Built for wasip1
 // it is plugins/vitest/<version>/plugin.wasm.
 package main

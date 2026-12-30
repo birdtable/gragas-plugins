@@ -34,6 +34,7 @@ func cases() []kase {
 		{"4-compare", "compare", compare("unreleasedDir: next\n")},
 		{"5-compare", "compare", compare("kinds: [")},
 		{"6-compare", "compare", noConfig(compare(""))},
+		{"7-build", "build", build("1")},
 	}
 }
 

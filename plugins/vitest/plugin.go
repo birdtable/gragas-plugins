@@ -24,10 +24,10 @@ const (
 // defaults are what Vitest takes for a setting a config does not name, the same in 3, 4 and 5.
 var defaults = map[string]any{passKey: false, providerKey: "v8", globalsKey: false}
 
-// builtName is the reference file Build writes.
+// builtName is the reference file Build answers.
 const builtName = "vitest.yaml"
 
-const header = "# Vitest does not read this file. It holds what the rules ask of the project's own config, which gragas\n" +
+const header = "# Vitest does not read this. It holds what the rules ask of the project's own config, which gragas\n" +
 	"# reads as text and compares with it.\n"
 
 // setting is the value an entry asks, and the rules that ask it, each with the folders it holds in.
@@ -102,12 +102,9 @@ func asked(w map[string]*setting) map[string][]string {
 	return out
 }
 
-// Build writes the reference file. It judges no run, which each rule's not_done says.
+// Build answers the reference file, which gragas shows and writes nowhere. It judges no run, which each rule's not_done
+// says.
 func (Vitest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
-	// gragas sends the file build.own names. To build without it would drop the project's lines and say nothing.
-	if len(req.Own) > 0 {
-		return wire.BuildResponse{}, plugin.Refusedf("/own/0", "the plugin takes no lines of a project's own yet: delete project.yaml")
-	}
 	w, notDone, err := read(req.Packages)
 	if err != nil {
 		return wire.BuildResponse{}, err
@@ -130,6 +127,6 @@ func (Vitest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	if notDone == nil {
 		notDone = []wire.NotDone{}
 	}
-	return wire.BuildResponse{Files: []wire.BuiltFile{{Path: builtName, Text: header + string(text) + "\n", Role: wire.RoleBuilt}},
+	return wire.BuildResponse{Files: []wire.BuiltFile{{Path: builtName, Text: header + string(text) + "\n", Role: wire.RoleShown}},
 		Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: notDone}, nil
 }

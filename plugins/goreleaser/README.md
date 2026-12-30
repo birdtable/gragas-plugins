@@ -1,7 +1,7 @@
 # goreleaser
 
-GoReleaser can include no other file, so this plugin places a reference file GoReleaser does not read,
-`.gragas/presets/goreleaser/goreleaser.yaml`, and `gragas check` compares the project's own config with the entries. No
+GoReleaser can include no other file, so this plugin writes no file into the project: it shows a reference file,
+`goreleaser.yaml`, and `gragas check` compares the project's own config with the entries. No
 run of GoReleaser is judged, which every rule's `not_done` says.
 
 | entry | value | what the project's config is held to |
@@ -18,5 +18,3 @@ What cannot be told is an `unseen` row, neither weaker nor held.
 An override in `format_overrides` that makes one platform a bare binary is weaker, since that download holds no
 other file. Asked with no config, the plugin reports every rule asked as
 missing.
-
-A project's own lines are not taken yet: with `.gragas/presets/goreleaser/project.yaml` there, the build is refused.

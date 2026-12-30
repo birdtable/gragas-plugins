@@ -35,6 +35,7 @@ func cases() []kase {
 		{"5-compare", "compare", compare("archives: {")},
 		{"6-compare", "compare", compare("archives:\n  - files: [LICENSE, NOTICE]\n    format_overrides:\n      - goos: windows\n        formats: [binary]\n")},
 		{"7-compare", "compare", noConfig(compare(""))},
+		{"8-build", "build", build(map[string]string{changelogKey: "1"})},
 	}
 }
 

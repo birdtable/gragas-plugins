@@ -1,5 +1,5 @@
 // Command changie is the changie plugin of plugin contract 4. A changie config can include no other file, so the
-// plugin builds a reference file changie does not read, and compares the project's own config with the entry. Built
+// plugin shows a reference file changie does not read, and compares the project's own config with the entry. Built
 // for wasip1 it is plugins/changie/<version>/plugin.wasm.
 package main
 

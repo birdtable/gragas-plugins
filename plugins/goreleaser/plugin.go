@@ -21,10 +21,10 @@ const (
 	changelogKey = "changelog.disable"
 )
 
-// builtName is the reference file Build writes.
+// builtName is the reference file Build answers.
 const builtName = "goreleaser.yaml"
 
-const header = "# GoReleaser does not read this file. It holds what the rules ask of the project's own config, which\n" +
+const header = "# GoReleaser does not read this. It holds what the rules ask of the project's own config, which\n" +
 	"# gragas compares with it.\n"
 
 // wanted is what the entries that are on ask: the files each archive holds and the value of changelog.disable, each
@@ -92,12 +92,9 @@ func read(packages []wire.BuildPackage) (w wanted, blank []wire.NotDone, err err
 	return w, blank, nil
 }
 
-// Build writes the reference file. It judges no run, which each rule's not_done says.
+// Build answers the reference file, which gragas shows and writes nowhere. It judges no run, which each rule's not_done
+// says.
 func (Goreleaser) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
-	// gragas sends the file build.own names. To build without it would drop the project's lines and say nothing.
-	if len(req.Own) > 0 {
-		return wire.BuildResponse{}, plugin.Refusedf("/own/0", "the plugin takes no lines of a project's own yet: delete project.yaml")
-	}
 	w, notDone, err := read(req.Packages)
 	if err != nil {
 		return wire.BuildResponse{}, err
@@ -134,7 +131,7 @@ func (Goreleaser) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	if notDone == nil {
 		notDone = []wire.NotDone{}
 	}
-	return wire.BuildResponse{Files: []wire.BuiltFile{{Path: builtName, Text: header + string(text) + "\n", Role: wire.RoleBuilt}},
+	return wire.BuildResponse{Files: []wire.BuiltFile{{Path: builtName, Text: header + string(text) + "\n", Role: wire.RoleShown}},
 		Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: notDone}, nil
 }
 

@@ -3,8 +3,8 @@
     "files": [
       {
         "path": "goreleaser.yaml",
-        "text": "# GoReleaser does not read this file. It holds what the rules ask of the project's own config, which\n# gragas compares with it.\n{\"archive_files\":[\"LICENSE\",\"NOTICE\"],\"changelog\":{\"disable\":false}}\n",
-        "role": "built",
+        "text": "# GoReleaser does not read this. It holds what the rules ask of the project's own config, which\n# gragas compares with it.\n{\"archive_files\":[\"LICENSE\",\"NOTICE\"],\"changelog\":{\"disable\":false}}\n",
+        "role": "shown",
         "folder": ""
       }
     ],

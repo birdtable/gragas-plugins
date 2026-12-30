@@ -3,8 +3,8 @@
     "files": [
       {
         "path": "changie.yaml",
-        "text": "# changie does not read this file. It holds what the rules ask of the project's own config, which gragas\n# compares with it.\n{}\n",
-        "role": "built",
+        "text": "# changie does not read this. It holds what the rules ask of the project's own config, which gragas\n# compares with it.\n{}\n",
+        "role": "shown",
         "folder": ""
       }
     ],

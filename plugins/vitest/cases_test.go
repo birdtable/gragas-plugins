@@ -34,6 +34,7 @@ func cases() []kase {
 		{"4-compare", "compare", compare("vitest.config.ts", wrap("passWithNoTests: true, coverage: { provider: 'istanbul' },"))},
 		{"5-compare", "compare", compare("vitest.config.ts", wrap("...base,"))},
 		{"6-compare", "compare", compare()},
+		{"7-build", "build", build(map[string]string{passKey: "1"})},
 	}
 }
 

@@ -1,7 +1,7 @@
 # vitest
 
-A Vitest config is a program, so this plugin places a reference file Vitest does not read,
-`.gragas/presets/vitest/vitest.yaml`, and `gragas check` reads the project's own config **as text** and compares it
+A Vitest config is a program, so this plugin writes no file into the project: it shows a reference file,
+`vitest.yaml`, and `gragas check` reads the project's own config **as text** and compares it
 with the entries. Nothing of the project's is run. No run of Vitest is judged, which every rule's `not_done` says.
 
 | entry | value | what the config is held to | where the config does not name it |
@@ -32,5 +32,3 @@ Asked with no config, the plugin reports every rule asked as missing.
 
 A flag on the command, such as `--passWithNoTests` or `--coverage.provider`, a config passed with `--config` under
 another name, and what a plugin the config imports changes when Vitest runs.
-
-A project's own lines are not taken yet: with `.gragas/presets/vitest/project.yaml` there, the build is refused.

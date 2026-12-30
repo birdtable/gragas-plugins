@@ -15,17 +15,13 @@
     "build",
     "compare"
   ],
-  "delivery": "place",
+  "delivery": "none",
   "extends": false,
   "warning": false,
   "config": {
     "files": [".changie.yaml", ".changie.yml"]
   },
-  "place": [
-    "changie.yaml"
-  ],
   "build": {
-    "own": "project.yaml",
     "names": [
       "changie.yaml"
     ],

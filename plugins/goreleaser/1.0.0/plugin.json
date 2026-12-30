@@ -15,17 +15,13 @@
     "build",
     "compare"
   ],
-  "delivery": "place",
+  "delivery": "none",
   "extends": false,
   "warning": false,
   "config": {
     "files": [".config/goreleaser.yml", ".config/goreleaser.yaml", ".goreleaser.yml", ".goreleaser.yaml", "goreleaser.yml", "goreleaser.yaml"]
   },
-  "place": [
-    "goreleaser.yaml"
-  ],
   "build": {
-    "own": "project.yaml",
     "names": [
       "goreleaser.yaml"
     ],

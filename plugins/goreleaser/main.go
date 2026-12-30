@@ -1,5 +1,5 @@
 // Command goreleaser is the goreleaser plugin of plugin contract 4. GoReleaser can include no other file, so the
-// plugin builds a reference file GoReleaser does not read, and compares the project's own config with the entries.
+// plugin shows a reference file GoReleaser does not read, and compares the project's own config with the entries.
 // Built for wasip1 it is plugins/goreleaser/<version>/plugin.wasm.
 package main
 
