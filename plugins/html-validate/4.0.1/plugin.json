@@ -23,6 +23,10 @@
   "delivery": "extend",
   "extends": true,
   "warning": true,
+  "config": {
+    "files": [".htmlvalidate.json", ".htmlvalidate.mjs", ".htmlvalidate.cjs", ".htmlvalidate.js"],
+    "beside": ["html-validate.config.mjs", "html-validate.config.cjs", "html-validate.config.js", "html-validate.config.mts", "html-validate.config.cts", "html-validate.config.ts"]
+  },
   "config_loads_code": true,
   "code_configs": [
     "package.json"

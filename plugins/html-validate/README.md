@@ -12,7 +12,10 @@ The plugin for [html-validate](https://html-validate.org) 11, from 11.29.0.
 - `build` writes `.htmlvalidate.mjs` for each package under `.gragas/presets/html-validate/`, which the package's own
   config takes with `extends`. See below.
 
-The configs read are `.htmlvalidate.json`, `.js`, `.mjs` and `.cjs`. A config may be JavaScript, so the manifest
+The configs read, and compared by `check`, are `.htmlvalidate.json`, `.mjs`, `.cjs` and `.js`, in html-validate's order
+(`findConfigurationFiles` in `src/config/loaders/file-system.ts` of v11.29.0). Its flat configs,
+`html-validate.config.{mjs,cjs,js,mts,cts,ts}` (`src/flat-config/find-flat-config-file.nodejs.ts`), are another format
+and are left out: with one there, `check` compares nothing and says so. A config may be JavaScript, so the manifest
 says `config_loads_code`.
 
 The config is printed from one of the plugin's own, which says `root: true` and extends the project's config, or
