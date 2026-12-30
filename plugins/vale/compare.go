@@ -180,6 +180,10 @@ func holdFiles(out *wire.CompareResponse, f wire.File, held map[string]*asked, s
 	if s.styles != "" && s.styles != builtStyles {
 		add("StylesPath", s.styles, func(key string) bool { return !strings.HasPrefix(key, builtin+".") })
 	}
+	// Vale does not run a rule under this level, and the project's own run of it passes none over the file's.
+	if s.minAlert == lineError {
+		add("MinAlertLevel", s.minAlert, func(key string) bool { return held[key].line == lineWarning })
+	}
 }
 
 // lineOf is the line that sets the key, or 1.

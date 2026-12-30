@@ -62,6 +62,7 @@ Then write the file's SHA-256 into `4.0.0/plugin.json`.
 `.gragas/presets/vale/project.ini` holds lines of a Vale config, and is held to what a config is held to. Its section is
 `[*.md]`, the built file's, and its value wins over the rulebook's key by key. `StylesPath` is read from the project's
 root. `gragas check` names what its lines weaken: a rule's line that reports less, a `Vocab`, whose words pass every
-rule, and a `StylesPath` other than `styles` for the rules of a style.
+rule, a `StylesPath` other than `styles` for the rules of a style, and `MinAlertLevel = error` for each rule asked at warning,
+which Vale then does not run.
 
 With gragas's hook line, vale does not read the project's own config.

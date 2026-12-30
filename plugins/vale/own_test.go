@@ -100,6 +100,27 @@ func TestCompareNamesWhatAnOwnLineWeakens(t *testing.T) {
 	}
 }
 
+// Vale does not run a rule under the config's lowest level, and the project's own run of it passes none.
+func TestCompareNamesALevelThatSilencesAWarning(t *testing.T) {
+	packages := two()
+	packages[0].Entries[1].Severity = wire.SeverityWarning
+	for level, want := range map[string]int{"error": 1, "warning": 0, "suggestion": 0} {
+		out, err := (Vale{}).Compare(wire.CompareRequest{Packages: packages, Own: []wire.File{ownLinesOf("MinAlertLevel = " + level + "\n")}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := 0
+		for _, l := range out.Lines {
+			if l.Verdict == wire.VerdictWeaker && l.Rule == packages[0].Entries[1].Rules[0] && l.Line == 1 {
+				got++
+			}
+		}
+		if got != want {
+			t.Errorf("MinAlertLevel = %s: %+v, want %d weaker", level, out.Lines, want)
+		}
+	}
+}
+
 func TestTheOwnFileIsTheManifests(t *testing.T) {
 	data, err := os.ReadFile("4.0.0/plugin.json")
 	if err != nil {
