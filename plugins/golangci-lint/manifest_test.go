@@ -70,7 +70,7 @@ func TestManifestIsTheSchemasShape(t *testing.T) {
 		// The pinned gragas knows code_configs, config and counted; the SDK's schema does not yet. These exceptions
 		// stay until go.mod requires an SDK version whose schema has the keys, and go in the change that requires it.
 		// The SDK's schema is of contract 3, so build is one of them too.
-		if _, ok := schema.Properties[k]; !ok && k != "code_configs" && k != "config" && k != "counted" && k != "build" {
+		if _, ok := schema.Properties[k]; !ok && k != "code_configs" && k != "config" && k != "counted" && k != "build" && k != "members_add" {
 			t.Errorf("plugin.json has the key %s, which the manifest schema does not know", k)
 		}
 	}
@@ -112,5 +112,31 @@ func TestAGrantWithCacheVarsIsFound(t *testing.T) {
 	}
 	if got := cacheVarGrants(map[string]any{"programs": []any{map[string]any{"id": "a"}}}); len(got) != 0 {
 		t.Errorf("got %v, want none", got)
+	}
+}
+
+// TestDepguardsRulesAreJoinedMemberByMember: depguard judges a file by every rule that matches it, so a member of
+// its rules only adds refusals, and the manifest says so with the feature that holds it. Risk: two packages that
+// each add a rule are a conflict.
+func TestDepguardsRulesAreJoinedMemberByMember(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Needs      []string `json:"needs"`
+		MembersAdd []struct {
+			Key     string   `json:"key"`
+			Options []string `json:"options"`
+		} `json:"members_add"`
+	}
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.MembersAdd) != 1 || m.MembersAdd[0].Key != "depguard" || !slices.Equal(m.MembersAdd[0].Options, []string{"rules"}) {
+		t.Errorf("members_add = %+v, want depguard's rules", m.MembersAdd)
+	}
+	if !slices.Contains(m.Needs, "members-add") {
+		t.Errorf("needs = %v, without members-add", m.Needs)
 	}
 }

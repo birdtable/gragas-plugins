@@ -1,6 +1,7 @@
 {
   "contract": 4,
   "needs": [
+    "members-add",
     "pair-trees"
   ],
   "kind": "tool",
@@ -23,6 +24,14 @@
   "extends": false,
   "warning": false,
   "pair_trees": true,
+  "members_add": [
+    {
+      "key": "depguard",
+      "options": [
+        "rules"
+      ]
+    }
+  ],
   "config_loads_code": false,
   "code_configs": [],
   "cannot": {
