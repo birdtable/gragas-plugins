@@ -55,7 +55,7 @@ var (
 	sheetSyntaxes = []string{"postcss-less", "postcss-scss"}
 	hostSyntaxes  = []string{"postcss-html", "postcss-styled-syntax"}
 	// hostPattern is a files pattern that names only files of another language.
-	hostPattern = regexp.MustCompile(`^[^!]*\.(?:` + hostExtension + `|\{` + hostExtension + `(?:,` + hostExtension + `)*\})$`)
+	hostPattern = regexp.MustCompile(`^[^!|]*\.(?:` + hostExtension + `|\{` + hostExtension + `(?:,` + hostExtension + `)*\})$`)
 	// reporting keys change what is reported about disable comments, or name files that are not read, which is said
 	// from the print.
 	reporting = []string{"$schema", "allowEmptyInput", "cache", "configurationComment", "ignoreDisables", "ignoreFiles",

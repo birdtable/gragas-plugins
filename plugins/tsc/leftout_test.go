@@ -47,3 +47,21 @@ func TestARuleLeftOut(t *testing.T) {
 		t.Errorf("left out in a folder: %+v", r)
 	}
 }
+
+// TestAlwaysStrictLeftOutIsNotSetFalse: TypeScript 6 takes alwaysStrict false as deprecated, so no built file says it.
+func TestAlwaysStrictLeftOutIsNotSetFalse(t *testing.T) {
+	p, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: "alwaysStrict", Target: "source", Severity: wire.SeverityError, Value: wire.Value(`true`), Rules: []string{"r"}}, Files: []string{}, Exempt: []string{}}
+	r, err := p.Build(wire.BuildRequest{ToolVersion: "6.0.3", VersionFrom: wire.VersionManifest, Mark: "# m", Inputs: []wire.File{}, Places: map[string]wire.Value{},
+		Packages: []wire.BuildPackage{{Tags: []string{}, Entries: []wire.BuildEntry{e}}}, Own: []wire.File{},
+		LeftOut: []wire.RuleLeftOut{{Rule: "r", Folders: []string{}}}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.ContainsFunc(r.Files, func(f wire.BuiltFile) bool { return strings.Contains(f.Text, `"alwaysStrict": false`) }) || len(r.NotDone) != 1 {
+		t.Errorf("files %+v, not done %+v", r.Files, r.NotDone)
+	}
+}

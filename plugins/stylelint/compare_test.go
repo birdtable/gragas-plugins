@@ -318,7 +318,8 @@ func TestCompareFollowsAClosedListOfKeys(t *testing.T) {
 		".stylelintrc.json": {`{"processors":["p"]}`, `{"quiet":true}`, `{"customSyntax":"./mine.js"}`, `{"overrides":[{"files":["a/**"],"processor":"p"}]}`,
 			`{"customSyntax":"postcss-html","rules":{"color-no-hex":true}}`, `{"customSyntax":"postcss-styled-syntax"}`,
 			`{"overrides":[{"files":["**/*.css"],"customSyntax":"postcss-html"}]}`, `{"overrides":[{"files":["**/*.{vue,scss}"],"customSyntax":"postcss-html"}]}`,
-			`{"overrides":[{"files":["*.vue","src/**"],"customSyntax":"postcss-styled-syntax"}]}`, `{"overrides":[{"files":"!**/*.css","customSyntax":"postcss-html"}]}`},
+			`{"overrides":[{"files":["*.vue","src/**"],"customSyntax":"postcss-styled-syntax"}]}`, `{"overrides":[{"files":"!**/*.css","customSyntax":"postcss-html"}]}`,
+			`{"overrides":[{"files":"src/**/*.css|src/**/*.tsx","customSyntax":"postcss-styled-syntax"}]}`},
 		"stylelint.config.js": {`module.exports = { ...base };`, `const rules = {}; module.exports = { rules };`, `module.exports = { rules: pick() };`,
 			`module.exports = { customSyntax: require("postcss-scss") };`},
 	} {
