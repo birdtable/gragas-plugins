@@ -267,7 +267,7 @@ tasks:
         timeout: 30m
 
   leak-plants:
-    desc: hatch leak on throwaway repos with a made-up word on a test names list - a clean bundle is green; a bundle with the word, one dirty bundle of two, a key in a bundle of 12 MB, the setting unset and a names file that is not there are each red (gate/leak-plants.sh)
+    desc: hatch leak on throwaway repos with a made-up word on a test names list - a clean bundle is green; a bundle with the word, one dirty bundle of two, a key in a bundle of 12 MB, the setting unset, a names file that is not there and each form of a home path with an account name are each red (gate/leak-plants.sh)
     cmds:
       - cmd: sh gate/leak-plants.sh
         silent: true
