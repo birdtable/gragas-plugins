@@ -26,7 +26,8 @@ reads both.
 ## Not proven
 
 jscpd 5.4.4 has shown, run by hand, that the report names absolute paths, that `--exit-code 0` exits 0 on a clone,
-and that a named config shuts out the project's. Nothing shows yet that its launcher starts its platform binary under
-gragas's run. The recordings come from a hosted run.
+and that a named config shuts out the project's. The recordings, made by gragas on a hosted Linux runner, show that
+its launcher starts its platform binary under gragas's run, that a clone of two files is reported and that the run
+exits 0. No run on another system stands behind it.
 
 A project's own lines are not taken yet: with `.gragas/presets/jscpd/project.json` there, the build is refused.

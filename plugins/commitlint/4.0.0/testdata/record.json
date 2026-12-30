@@ -1,0 +1,8 @@
+{
+  "tool": "commitlint",
+  "version": "21.3.0",
+  "calls": [
+    {"op": "entries", "config": [".commitlintrc.json"], "case": 30},
+    {"op": "findings", "config": [".commitlintrc.json"], "fixtures": ["messages/no-body.txt", "messages/with-body.txt"], "case": 31}
+  ]
+}
