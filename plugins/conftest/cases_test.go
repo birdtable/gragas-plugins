@@ -271,7 +271,9 @@ func TestManifestAnswers(t *testing.T) {
 	if want := []any{"config"}; !reflect.DeepEqual(m["targets"], want) {
 		t.Errorf("targets %v, want %v", m["targets"], want)
 	}
-	if want := map[string]any{"files": []any{configFile}}; !reflect.DeepEqual(m["config"], want) {
+	// gragas holds a reader of conftest too: unless the two name the same files and both read the project's, check
+	// drops the tool's rules.
+	if want := map[string]any{"files": []any{configFile}, "project": true}; !reflect.DeepEqual(m["config"], want) {
 		t.Errorf("config %v, want %v", m["config"], want)
 	}
 }

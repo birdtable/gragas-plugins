@@ -39,6 +39,8 @@ const (
 	refused
 	// noReader: check has no reader of the tool, whatever its config says.
 	noReader
+	// noRelease: check reads the tool from a file of the release, and the small book's holds none.
+	noRelease
 	// noFile: the tool takes no config file, so there is nothing to read.
 	noFile
 	// notReady: the tool is not on this machine, so check reads nothing of it.
@@ -47,10 +49,11 @@ const (
 
 // reasons is what the not-checked row of an outcome says.
 var reasons = map[outcome]string{
-	refused:  "the sandbox setting is not netblock",
-	noReader: "no reader is held for this tool",
-	noFile:   "it takes no config file, so there is nothing to compare them with",
-	notReady: "is not ready on this machine",
+	refused:   "the sandbox setting is not netblock",
+	noReader:  "no reader is held for this tool",
+	noRelease: "the release holds no file",
+	noFile:    "it takes no config file, so there is nothing to compare them with",
+	notReady:  "is not ready on this machine",
 }
 
 type project struct {
@@ -64,7 +67,13 @@ type project struct {
 	met, missed string
 	// after are files the project adds once its release is pinned.
 	after map[string]string
+	// bound are the entries of the small book, for a plugin that builds no preset of a made-up key. Without them the
+	// book binds met and missed.
+	bound []binding
 }
+
+// binding is an entry of the small book: its key, and its value and options as JSON.
+type binding struct{ key, value, options string }
 
 func golangci(name, file, text string, want outcome) project {
 	return project{
@@ -110,7 +119,8 @@ var projects = []project{
 		files: map[string]string{"conftest.toml": "policy = \"policy\"\n"},
 	},
 	{
-		name: "dependency-cruiser", plugin: "dependency-cruiser", want: noReader, met: "one", missed: "two",
+		name: "dependency-cruiser", plugin: "dependency-cruiser", want: noReader, bound: []binding{{key: "no-circular", value: `{"circular": true}`, options: `{"path": "^src"}`}},
+		met: "one", missed: "two",
 		files: map[string]string{".dependency-cruiser.json": `{"forbidden":[]}` + "\n"},
 	},
 	{
@@ -129,11 +139,13 @@ var projects = []project{
 		files: map[string]string{".htmlvalidate.json": `{"rules":{}}` + "\n"},
 	},
 	{
-		name: "lychee", plugin: "lychee", want: noReader, met: "one", missed: "two",
+		name: "lychee", plugin: "lychee", want: noReader, bound: []binding{{key: "offline"}},
+		met: "one", missed: "two",
 		files: map[string]string{"lychee.toml": "offline = true\n"},
 	},
 	{
-		name: "vale", plugin: "vale", want: noReader, met: "one", missed: "two",
+		name: "vale", plugin: "vale", want: noReader, bound: []binding{{key: "Vale.Repetition"}, {key: "Vale.Spelling"}},
+		met: "one", missed: "two",
 		files: map[string]string{".vale.ini": "StylesPath = styles\n\n[*.md]\nBasedOnStyles = Vale\n"},
 	},
 	{
@@ -153,11 +165,13 @@ var projects = []project{
 		files: map[string]string{"osv-scanner.toml": "IgnoredVulns = []\n"},
 	},
 	{
-		name: "spectral", plugin: "spectral", want: noReader, met: "one", missed: "two",
+		name: "spectral", plugin: "spectral", want: noReader, bound: []binding{{key: "operation-description"}, {key: "info-contact"}},
+		met: "one", missed: "two",
 		files: map[string]string{".spectral.yaml": "extends: spectral:oas\n"},
 	},
 	{
-		name: "squawk", plugin: "squawk", want: noReader, met: "one", missed: "two",
+		name: "squawk", plugin: "squawk", want: noReader, bound: []binding{{key: "require-lock-timeout"}, {key: "require-statement-timeout"}},
+		met: "one", missed: "two",
 		files: map[string]string{".squawk.toml": "excluded_rules = []\n"},
 	},
 	{
@@ -165,16 +179,30 @@ var projects = []project{
 		files: map[string]string{".syncpackrc.json": `{"versionGroups":[]}` + "\n"},
 	},
 	{
-		name: "oasdiff", plugin: "oasdiff", want: noReader, met: "one", missed: "two",
+		name: "oasdiff", plugin: "oasdiff", want: noReader, bound: []binding{{key: "response-optional-property-removed"}, {key: "api-path-removed-without-deprecation"}},
+		met: "one", missed: "two",
 		files: map[string]string{"oasdiff-severity-levels.txt": "api-removed-without-deprecation err\n"},
 	},
 	{
-		name: "prettier", plugin: "prettier", want: noReader, met: "one", missed: "two",
+		name: "prettier", plugin: "prettier", want: noRelease, met: "one", missed: "two",
 		files: map[string]string{".prettierrc": "semi: true\n"},
 	},
 	{
 		name: "stylelint", plugin: "stylelint", want: noReader, met: "color-no-hex", missed: "block-no-empty",
 		files: map[string]string{".stylelintrc.json": `{"rules":{}}` + "\n"},
+	},
+	{
+		name: "commitlint", plugin: "commitlint", want: refused, met: "body-empty", missed: "subject-empty",
+		bound: []binding{{key: "body-empty", value: `["never"]`}, {key: "subject-empty", value: `["never"]`}},
+		files: map[string]string{"commitlint.config.js": "export default {};\n"},
+	},
+	{
+		name: "jscpd", plugin: "jscpd", want: noReader, met: "jscpd/duplicate-code", missed: "jscpd/duplicate-code",
+		bound: []binding{{key: "jscpd/duplicate-code", options: `{"minLines": 5, "minTokens": 50}`}},
+		files: map[string]string{".jscpd.json": "{}\n"},
+	},
+	{
+		name: "rulebook-checks", plugin: "rulebook-checks", want: noFile, met: "gate-steps/module-sums", missed: "name-lists/write-list",
 	},
 	{
 		name: "knip", plugin: "knip", want: refused, met: "dependencies", missed: "files",
@@ -195,6 +223,9 @@ func TestEveryPluginHasAProject(t *testing.T) {
 	}
 	for _, p := range projects {
 		held = append(held, p.plugin)
+	}
+	for _, c := range referenced {
+		held = append(held, c.plugin)
 	}
 	// A harness takes no tool's config, so it has no project here.
 	for _, m := range manifests {
@@ -247,6 +278,54 @@ func TestCheckWithAnOrdinaryConfig(t *testing.T) {
 	slices.Sort(waiting)
 	waiting = slices.Compact(waiting)
 	t.Logf("not moved yet (plugin contract 3, not checked): %d: %s", len(waiting), strings.Join(waiting, " "))
+}
+
+// referenced are the plugins that write no file into the project: check compares the project's own config with what
+// the release gives. good meets it, weak does not.
+var referenced = []struct {
+	plugin, file, good, weak string
+	bound                    binding
+}{
+	{
+		plugin: "changie", file: ".changie.yaml", bound: binding{key: "unreleasedDir", value: `"unreleased"`},
+		good: "unreleasedDir: unreleased\n", weak: "unreleasedDir: next\n",
+	},
+	{
+		plugin: "vitest", file: "vitest.config.ts", bound: binding{key: "passWithNoTests", value: "false"},
+		good: "import { defineConfig } from 'vitest/config'\nexport default defineConfig({ test: { passWithNoTests: false } })\n", weak: "import { defineConfig } from 'vitest/config'\nexport default defineConfig({ test: { passWithNoTests: true } })\n",
+	},
+	{
+		plugin: "goreleaser", file: ".goreleaser.yaml", bound: binding{key: "archives", value: `["LICENSE", "NOTICE"]`},
+		good: "archives:\n  - files: [LICENSE, NOTICE]\n", weak: "archives:\n  - files: [LICENSE]\n",
+	},
+}
+
+// TestCheckComparesAReferenceConfig. Risk: a plugin that writes no file and whose rules check then drops, so a config
+// weaker than the release's passes.
+func TestCheckComparesAReferenceConfig(t *testing.T) {
+	onHostedRunner(t)
+	for _, c := range referenced {
+		for _, config := range []struct {
+			name, text string
+			weaker     bool
+		}{{"meets it", c.good, false}, {"is weaker", c.weak, true}} {
+			t.Run(c.plugin+" "+config.name, func(t *testing.T) {
+				t.Parallel()
+				p := project{
+					name: c.plugin, plugin: c.plugin, met: config.name, bound: []binding{c.bound},
+					after: map[string]string{c.file: config.text},
+				}
+				out := check(t, p, bundle(t, c.plugin))
+				if row := out.notChecked[out.tool]; strings.Contains(row, "one of the two has to go") {
+					t.Errorf("the rules of %s were dropped: %s\n%s", out.tool, row, out.text)
+				}
+				found := slices.ContainsFunc(out.findings, func(f string) bool { return strings.Contains(f, c.file) })
+				if found != config.weaker {
+					t.Errorf("a finding on %s is %v, want %v\n%s", c.file, found, config.weaker, out.text)
+				}
+			})
+		}
+	}
 }
 
 // ownConfigs are projects that keep a config the tool takes by itself. Each file of named is a finding, whatever it
@@ -671,7 +750,7 @@ type release struct{ from, version string }
 var releases sync.Map
 
 func released(p project, tool, target, bundle, id string, manifest map[string]any) (release, error) {
-	once, _ := releases.LoadOrStore(bundle+" "+p.met+" "+p.missed, sync.OnceValues(func() (release, error) {
+	once, _ := releases.LoadOrStore(fmt.Sprint(bundle, p.met, p.missed, p.bound), sync.OnceValues(func() (release, error) {
 		return releaseBook(p, tool, target, bundle, id, manifest)
 	}))
 	return once.(func() (release, error))()
@@ -897,8 +976,19 @@ func book(p project, tool, target string) map[string]string {
 // tables is the small book, kept as tables.
 func tables(p project, tool, target string) map[string]string {
 	rules := ""
-	for i, key := range []string{p.met, p.missed} {
-		rules += fmt.Sprintf(`{"id":"go.errors.%d","statement":"Hold the key.","strength":"must","status":"active","origin":"authored","files":["**/*.go"],"tags":["go","go.errors","lang"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":%q,"target":%q,"entry":%q,"severity":"error","rung":0,"run_point":"push"}]}`+"\n", i+1, tool, target, key)
+	bound := p.bound
+	if bound == nil {
+		bound = []binding{{key: p.met}, {key: p.missed}}
+	}
+	for i, b := range bound {
+		more := ""
+		if b.value != "" {
+			more += `,"value":` + b.value
+		}
+		if b.options != "" {
+			more += `,"options":` + b.options
+		}
+		rules += fmt.Sprintf(`{"id":"go.errors.%d","statement":"Hold the key.","strength":"must","status":"active","origin":"authored","files":["**/*.go"],"tags":["go","go.errors","lang"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":%q,"target":%q,"entry":%q,"severity":"error","rung":0,"run_point":"push"%s}]}`+"\n", i+1, tool, target, b.key, more)
 	}
 	return map[string]string{
 		"rulebook/rulebook.json": `{
@@ -1015,7 +1105,7 @@ func install(name string, argv []string) (string, error) {
 
 // engine is the version the pinned gragas is built as: the release tagged on
 // the pinned commit.
-const engine = "0.12.0"
+const engine = "0.13.0"
 
 var pinned = sync.OnceValues(func() (string, error) {
 	data, err := os.ReadFile(filepath.Join(root, "gate", "pins.conf"))

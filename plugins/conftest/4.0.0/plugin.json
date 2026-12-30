@@ -21,7 +21,8 @@
   "config": {
     "files": [
       "conftest.toml"
-    ]
+    ],
+    "project": true
   },
   "programs": [
     {

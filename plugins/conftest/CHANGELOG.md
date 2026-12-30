@@ -4,7 +4,7 @@
 
 Since 3.0.4.
 
-- The manifest names `conftest.toml` as the tool's config file.
+- The manifest names `conftest.toml` as the tool's config file, and says the plugin reads the project's files.
 
 ## 3.0.4
 
