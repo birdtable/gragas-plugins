@@ -11,7 +11,8 @@ import (
 
 // compare holds included_rules and excluded_rules of the project's own file to the entries, and says which rule the
 // built file does not give squawk. It reads the text alone. squawk has one config for a whole run, so an own file is
-// held to the entries of every package.
+// held to the entries of every package. In ownName, which the build merges into the built file, a list is the whole
+// list, so a list of included rules that lacks an asked one turns it off.
 
 // ask is one squawk rule the entries ask for: the rules that ask and the folders.
 type ask struct {
@@ -99,6 +100,8 @@ func hold(out *wire.CompareResponse, file, text string, asked map[string]ask, s 
 			line, verdict, theirs = lineOf(text, "excluded_rules", key), wire.VerdictWeaker, "off"
 		case s.included[key]:
 			line, verdict, theirs = lineOf(text, "included_rules", key), wire.VerdictCovered, "error"
+		case s.writesIncluded && path.Base(file) == ownName && slices.Contains(optInRules, key):
+			line, verdict, theirs = lineOf(text, "included_rules", key), wire.VerdictWeaker, "off"
 		default:
 			continue
 		}
