@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -29,29 +30,52 @@ func manifest(t *testing.T) map[string]any {
 // repository, tagged with its release, so the module's path ends in it.
 const rulebookMajor = 3
 
-// TestInstallAnswer holds the install line the manifest prints: `go get -tool` of the analyzers' module at the pin's
-// version, into tools/go.mod, and no other word. Risk: an install that names a version the pin does not, or that runs `go install` (a binary outside
+// TestInstallAnswer holds the install line the manifest prints: `go get -tool` of the analyzers' command, the one
+// package main of their module, at the pin's version, into tools/go.mod, and no other word. Risk: an install that names a version the pin does not, or that runs `go install` (a binary outside
 // the project's tools/go.mod, which the plan reads).
 func TestInstallAnswer(t *testing.T) {
 	wiring, _ := manifest(t)["wiring"].(map[string]any)
 	want := []any{"go", "get", "-modfile=tools/go.mod", "-tool",
-		fmt.Sprintf("github.com/birdtable/rulebook/checkers/go-analyzers/v%d@v{version}", rulebookMajor)}
+		fmt.Sprintf("github.com/birdtable/rulebook/checkers/go-analyzers/v%d/cmd/go-analyzers@v{version}", rulebookMajor)}
 	if !reflect.DeepEqual(wiring["install"], want) {
 		t.Fatalf("plugin.json install is %v, want %v", wiring["install"], want)
 	}
 }
 
-// TestNothingToPlaceNothingToExtend holds the delivery answer: the analyzers are code, so the delivery is "none" and the
-// manifest extends nothing, places nothing and names no setting.
-func TestNothingToPlaceNothingToExtend(t *testing.T) {
+// TestOneFileIsPlacedAndNothingExtended: the analyzers are code, so nothing is extended, and the one file placed is
+// what runs and with what flags. Risk: the plan reads a file at another place than the engine puts it.
+func TestOneFileIsPlacedAndNothingExtended(t *testing.T) {
 	m := manifest(t)
-	if m["delivery"] != "none" || m["extends"] != false {
-		t.Errorf("delivery is %v and extends %v, want none and false", m["delivery"], m["extends"])
+	if m["delivery"] != "place" || m["extends"] != false {
+		t.Errorf("delivery is %v and extends %v, want place and false", m["delivery"], m["extends"])
 	}
-	for _, k := range []string{"place", "setting", "preset", "resolve_from", "locate", "merge"} {
+	if provides, _ := m["provides"].([]any); !slices.Contains(provides, any("build")) {
+		t.Errorf("provides %v, want build among them", provides)
+	}
+	if !reflect.DeepEqual(m["place"], []any{placed}) || placedAt != fmt.Sprintf(".gragas/presets/%s/%s", m["tool"], placed) {
+		t.Errorf("places %v of tool %v; the plan reads %s", m["place"], m["tool"], placedAt)
+	}
+	want := map[string]any{"own": "project.json", "names": []any{placed, shownName}, "inputs": []any{}, "mark": false}
+	if !reflect.DeepEqual(m["build"], want) {
+		t.Errorf("build is %v, want %v", m["build"], want)
+	}
+	for _, k := range []string{"resolve_from", "locate", "merge"} {
 		if _, ok := m[k]; ok {
-			t.Errorf("plugin.json holds %s: the analyzers have nothing to place", k)
+			t.Errorf("plugin.json holds %s: there is nothing to extend", k)
 		}
+	}
+}
+
+// TestTheProjectRunsWithThePlacedFile: the run line and the setting hand the analyzers the placed file. Risk: a project
+// runs every analyzer of the build, with no flag.
+func TestTheProjectRunsWithThePlacedFile(t *testing.T) {
+	m := manifest(t)
+	wiring, _ := m["wiring"].(map[string]any)
+	if want := "go tool -modfile=tools/go.mod go-analyzers --config " + placedAt + " ./..."; wiring["run_line"] != want {
+		t.Errorf("run_line is %v, want %s", wiring["run_line"], want)
+	}
+	if want := (map[string]any{"file": placed, "argv": []any{"--config", "{file}"}}); !reflect.DeepEqual(m["setting"], want) {
+		t.Errorf("setting is %v, want %v", m["setting"], want)
 	}
 }
 

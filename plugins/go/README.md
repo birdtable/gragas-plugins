@@ -1,14 +1,44 @@
 # go
 
-The Go analyzers plugin, named for its tool: `go vet -vettool=<the installed build>`. The manifest's delivery is `none`:
-the analyzers are code, so there is nothing to place and nothing to extend, and the manifest names no analyzers module,
-because that is the project's choice. The project's `tools/go.mod` holds it as a `tool` line, which `go get -tool`
-writes, and the plugin reads that one line with `golang.org/x/mod/modfile` (the module path checked with
-`x/mod/module`) and `tools/go.sum` as three fields a line, refusing any other shape.
+The Go analyzers plugin, named for its tool. The manifest names no analyzers module, because that is the project's
+choice: the project's `tools/go.mod` holds it as a `tool` line, which `go get -tool` writes, and the plugin reads that
+one line with `golang.org/x/mod/modfile` (the module path checked with `x/mod/module`) and `tools/go.sum` as three
+fields a line, refusing any other shape.
 
-The plan has three rounds: read the two files; ask `go list` for the files go analyses and
-`go tool -modfile=tools/go.mod -n <name>` for the installed build; then run `go vet -json -vettool=<that path> ./...`. The install needs the `go` line of `tools/go.mod` at 1.24 or later,
-which `go get -tool` raises it to, and the tool range is `>=1.24.0 <2.0.0` for the same reason.
+## What is built
+
+The delivery is `place`. The build writes `go-analyzers.json`, one file for the repository, at
+`.gragas/presets/go/go-analyzers.json`:
+
+```json
+{"build": "example.com/x/cmd/analyzers", "on": ["errwrap"], "flags": {"errwrap.strict": "true"}}
+```
+
+`on` is the key of each entry that is on in some folder, and `flags` are the flags of those entries, each named
+`<analyzer>.<flag>`. `build`, absent where no entry names one, is the tool line that runs. An entry's options may hold
+`build` and `flags`, and no other key; an entry takes no value. An analyzer whose name is a flag of `go vet` is refused,
+since the plan could not switch it on.
+
+With no analyzer on there is no `go-analyzers.json`, and the build writes `shown.json`, which no run reads. It also
+holds what is at report and what the project's changes show.
+
+go vet has one run, with no level and no glob, so the build names as not done what asks for either: a rule at warn or on
+trial fails like any other; an analyzer stays on where another rule or folder has it on; a rule's file globs and
+exemptions do not narrow it; and a change of a value has nothing to change. The plugin takes no lines of a project's
+own: with `.gragas/presets/go/project.json` there, the build is refused.
+
+## The run
+
+The plan has three rounds: read `tools/go.mod`, `tools/go.sum` and the placed file; ask `go list` for the files go
+analyses and `go tool -modfile=tools/go.mod -n <name>` for the installed build; then run
+`go vet -json -vettool=<that path> <analyzers and flags> ./...`, with `-<name>=true` for each analyzer in `on`, so no
+other of the build runs. A project with no placed file, or with one that does not read, is refused. The install needs
+the `go` line of `tools/go.mod` at 1.24 or later, which `go get -tool` raises it to, and the tool range is
+`>=1.24.0 <2.0.0` for the same reason.
+
+The run line for a hook or CI is
+`go tool -modfile=tools/go.mod go-analyzers --config .gragas/presets/go/go-analyzers.json ./...`. It needs a release of
+the analyzers whose command takes `--config`.
 
 The plugin imports `golang.org/x/mod` (BSD-3-Clause, see `NOTICES`) and copies nothing from gragas. The fixture
 analyzers in `5.0.0/testdata/analyzers` are used by the tests only.
@@ -31,12 +61,6 @@ The install line names birdtable's analyzers, so a rulebook with analyzers of it
 
 ## What works today
 
-Installing this plugin does not make `gragas check` use it. go vet takes no config file, so check compares nothing
-for it: when a rule binds go, it says
-`go rules were not checked: it takes no config file, so there is nothing to compare them with; the flags it is run with are not read`.
-A gragas up to v0.2.0 says instead that no reader is held for this tool.
-
 - `gragas plugin record --op findings` records a run of the tool.
-- The plugin builds nothing. `gragas preset` refuses a rulebook whose rules bind go, since nothing writes one,
-  unless the rulebook lists the tool under `hand_written_presets`, which it may only while no installed plugin serves
-  the tool. `gragas prove` never starts the plugin.
+- `gragas check` does not yet compare the placed file for go: when a rule binds go, it says the go rules were not
+  checked.
