@@ -499,15 +499,6 @@ func shown(severity wire.Severity, value, options wire.Value) wire.Value {
 	return data
 }
 
-// defaultSeverity is the printed config's.
-func defaultSeverity(have []wire.Result) string {
-	var doc printed
-	if run := lastRun(have); run != nil && run.Stdout != nil && json.Unmarshal(run.Stdout.Raw(), &doc) == nil {
-		return doc.DefaultSeverity
-	}
-	return ""
-}
-
 // plainPattern is a pattern that names a folder plainly, as old/** does.
 var plainPattern = regexp.MustCompile(`^(?:\./)?([^*?{}\[\]!()]+)/\*\*(?:/\*(?:\.\w+)?)?$`)
 

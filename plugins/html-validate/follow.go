@@ -25,7 +25,7 @@ func notFollowed(name, text string) (keys []string, ownPlugin bool) {
 			return strings.HasPrefix(s, "html-validate:") || placedFrom(name, s)
 		}):
 		// an empty list takes every element away
-		case key == "elements" && !(value.Kind == yaml.SequenceNode && len(value.Content) == 0) &&
+		case key == "elements" && (value.Kind != yaml.SequenceNode || len(value.Content) > 0) &&
 			every(value, func(s string) bool { return s == "html5" || placedFrom(name, s) }):
 		case key == "plugins" && every(value, func(string) bool { return true }):
 			all, _ := texts(value)
