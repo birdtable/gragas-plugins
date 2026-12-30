@@ -1,0 +1,71 @@
+{
+  "duplicates": [
+    {
+      "firstFile": {
+        "end": 9,
+        "endLoc": {
+          "column": 1,
+          "line": 9,
+          "position": 171
+        },
+        "name": "/scratch/src/a.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "export function total(items) {\n  let total = 0;\n  for (const item of items) {\n    if (item.price > 0) {\n      total += item.price * item.count;\n    }\n  }\n  return total;\n}",
+      "isNew": false,
+      "kind": "exact",
+      "lines": 9,
+      "secondFile": {
+        "end": 9,
+        "endLoc": {
+          "column": 1,
+          "line": 9,
+          "position": 171
+        },
+        "name": "/scratch/src/b.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 45
+    }
+  ],
+  "statistics": {
+    "detectionDate": "2026-12-30T08:45:57.295Z",
+    "formats": {
+      "typescript": {
+        "clones": 1,
+        "duplicatedLines": 9,
+        "duplicatedTokens": 45,
+        "lines": 18,
+        "newClones": 0,
+        "newDuplicatedLines": 0,
+        "percentage": 50.0,
+        "percentageTokens": 50.0,
+        "sources": 2,
+        "tokens": 90
+      }
+    },
+    "total": {
+      "clones": 1,
+      "duplicatedLines": 9,
+      "duplicatedTokens": 45,
+      "lines": 18,
+      "newClones": 0,
+      "newDuplicatedLines": 0,
+      "percentage": 50.0,
+      "percentageTokens": 50.0,
+      "sources": 2,
+      "tokens": 90
+    }
+  }
+}
