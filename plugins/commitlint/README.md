@@ -5,6 +5,8 @@ The commitlint plugin of plugin contract 4. It provides `plan`, `entries`, `find
 - **The config** is any form commitlint itself reads: a script, JSON, YAML or a `commitlint` key in `package.json`
   or `package.yaml`. commitlint resolves it (`--print-config=json`) and the plugin reads the `rules` of what it
   prints. A config is code, or can load code through `extends`, so the manifest says `config_loads_code`.
+- **The manifest names the config files** `check` compares: every name commitlint looks for but `package.json` and
+  `package.yaml`, which count with their `commitlint` key alone.
 - **The config files alone are placed.** A script that imports another file of the project, and a data config whose
   `extends`, `plugins`, `parserPreset`, `formatter` or `$import` names a file, are unreadable and said so, never
   taken for no config. A package named there is run from the project's installed packages.
