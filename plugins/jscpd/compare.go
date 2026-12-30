@@ -160,7 +160,7 @@ func hold(out *wire.CompareResponse, file, text string, at int, held *asked, key
 		l := line(key)
 		l.Theirs = theirs.Bytes()
 		// A key that nothing here knows to hide nothing is weaker, with no direction unless one is known.
-		if held != nil && !(slices.Contains(narrowing, name) && !narrows(theirs.String())) {
+		if held != nil && (!slices.Contains(narrowing, name) || narrows(theirs.String())) {
 			looser := true
 			l.Folders, l.Verdict = held.folders, wire.VerdictWeaker
 			switch {

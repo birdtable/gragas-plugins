@@ -3,7 +3,7 @@
 ## 5.0.0
 
 Since 4.0.0. The plugin builds `shared.lychee.toml` from the entries of every folder of the project.
-It is built on gragas-plugin-sdk v0.17.0.
+It is built on gragas-plugin-sdk at commit 8f9dd672.
 
 - lychee has one config for a whole run, so the built file holds the entry of the root, or of the first folder where
   the root has none. What another folder asks otherwise is named as not done.

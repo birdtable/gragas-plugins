@@ -3,7 +3,7 @@ module github.com/birdtable/gragas-plugins/plugins/osv-scanner
 go 1.27.5
 
 require (
-	github.com/birdtable/gragas-plugin-sdk v0.17.0
+	github.com/birdtable/gragas-plugin-sdk v0.17.1-0.20261230074140-8f9dd6721ee9
 	github.com/pelletier/go-toml/v2 v2.4.3
 )
 

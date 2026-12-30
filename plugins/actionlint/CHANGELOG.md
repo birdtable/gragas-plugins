@@ -4,7 +4,7 @@
 
 Since 6.0.0. It needs the gragas that reads `wiring.judges`.
 
-- Built on gragas-plugin-sdk v0.17.0.
+- Built on gragas-plugin-sdk at commit 8f9dd672.
 - A weaker line of `compare` for a path's `ignore` says its patterns, so the line changes with any of them.
 
 **Changed**

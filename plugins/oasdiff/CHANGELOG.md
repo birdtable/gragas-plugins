@@ -3,7 +3,7 @@
 ## 5.0.0
 
 Since 4.0.0. The plugin builds the severity levels file from the entries of every folder of the
-project. It is built on gragas-plugin-sdk v0.17.0.
+project. It is built on gragas-plugin-sdk at commit 8f9dd672.
 
 - A rule is on in every folder or in none: what a folder asks otherwise is named as not done.
 - A rule given a warning is written as one.

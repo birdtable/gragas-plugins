@@ -2,7 +2,7 @@ module github.com/birdtable/gragas-plugins/plugins/syncpack
 
 go 1.27.5
 
-require github.com/birdtable/gragas-plugin-sdk v0.17.0
+require github.com/birdtable/gragas-plugin-sdk v0.17.1-0.20261230074140-8f9dd6721ee9
 
 require (
 	github.com/birdtable/go-files v0.29.0 // indirect
