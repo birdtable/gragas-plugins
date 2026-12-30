@@ -48,20 +48,29 @@ func TestARuleLeftOut(t *testing.T) {
 	}
 }
 
-// TestAlwaysStrictLeftOutIsNotSetFalse: TypeScript 6 takes alwaysStrict false as deprecated, so no built file says it.
+// TestAlwaysStrictLeftOutIsNotSetFalse: TypeScript 6 takes alwaysStrict false as deprecated, so no built file says it,
+// alone or beside strict.
 func TestAlwaysStrictLeftOutIsNotSetFalse(t *testing.T) {
 	p, err := New()
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: "alwaysStrict", Target: "source", Severity: wire.SeverityError, Value: wire.Value(`true`), Rules: []string{"r"}}, Files: []string{}, Exempt: []string{}}
-	r, err := p.Build(wire.BuildRequest{ToolVersion: "6.0.3", VersionFrom: wire.VersionManifest, Mark: "# m", Inputs: []wire.File{}, Places: map[string]wire.Value{},
-		Packages: []wire.BuildPackage{{Tags: []string{}, Entries: []wire.BuildEntry{e}}}, Own: []wire.File{},
-		LeftOut: []wire.RuleLeftOut{{Rule: "r", Folders: []string{}}}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}})
-	if err != nil {
-		t.Fatal(err)
+	entry := func(key, rule string) wire.BuildEntry {
+		return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "source", Severity: wire.SeverityError, Value: wire.Value(`true`), Rules: []string{rule}}, Files: []string{}, Exempt: []string{}}
 	}
-	if slices.ContainsFunc(r.Files, func(f wire.BuiltFile) bool { return strings.Contains(f.Text, `"alwaysStrict": false`) }) || len(r.NotDone) != 1 {
-		t.Errorf("files %+v, not done %+v", r.Files, r.NotDone)
+	for name, entries := range map[string][]wire.BuildEntry{
+		"alone":         {entry("alwaysStrict", "r")},
+		"beside strict": {entry("strict", "s"), entry("alwaysStrict", "r")},
+	} {
+		r, err := p.Build(wire.BuildRequest{ToolVersion: "6.0.3", VersionFrom: wire.VersionManifest, Mark: "# m", Inputs: []wire.File{}, Places: map[string]wire.Value{},
+			Packages: []wire.BuildPackage{{Tags: []string{}, Entries: entries}}, Own: []wire.File{},
+			LeftOut: []wire.RuleLeftOut{{Rule: "r", Folders: []string{}}}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if slices.ContainsFunc(r.Files, func(f wire.BuiltFile) bool { return strings.Contains(f.Text, `"alwaysStrict": false`) }) ||
+			len(r.NotDone) != 1 || !strings.Contains(r.NotDone[0].Why, "no value that turns it off") {
+			t.Errorf("%s: files %+v, not done %+v", name, r.Files, r.NotDone)
+		}
 	}
 }

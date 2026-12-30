@@ -92,7 +92,7 @@ func sumRefused(out, tool, key string) (found, pin string, ok bool) {
 	return said[sentence.SubexpIndex("found")], said[sentence.SubexpIndex("pin")], true
 }
 
-// TestHatchsRefusalOfASumIsRead: the sentences are hatch v0.31.0's own, as a run printed them on Linux and on Windows, so
+// TestHatchsRefusalOfASumIsRead: the sentences are hatch's own, the same in v0.33.0, as a run printed them on Linux and on Windows, so
 // the reading is held on every system and with no download.
 func TestHatchsRefusalOfASumIsRead(t *testing.T) {
 	const (
