@@ -486,7 +486,7 @@ func TestCompareGivesTheirsOnEveryWeakerLine(t *testing.T) {
 	// a rule switched off for some files that no print is of: the values as they are written
 	config = "export default [{ rules: { \"no-debugger\": \"error\" } }, { files: [\"**/*.test.ts\"], rules: { \"no-debugger\": \"off\" } }];\n"
 	got = theirs(printedIn(t, config, map[string]string{"": on}))
-	want = []string{`[""] {"written":{"**/*.test.ts":["\"off\""]}}`}
+	want = []string{`[""] {"written":[{"files":"files: [\"**/*.test.ts\"]","value":"\"off\""}]}`}
 	if !slices.Equal(got, want) {
 		t.Errorf("written values: %q, want %q", got, want)
 	}
@@ -518,7 +518,7 @@ func TestCompareChangesTheirsWhenLoosenedFurther(t *testing.T) {
 		t.Fatal(err)
 	}
 	type at struct{ js, ts string }
-	weaker := func(config string, severity wire.Severity, key, value string, scope, folders []string, printed map[string]at) []string {
+	weaker := func(config string, severity wire.Severity, key, value, options string, scope, folders []string, printed map[string]at) []string {
 		t.Helper()
 		zero := 0
 		run := func(rules string) wire.Result {
@@ -531,6 +531,9 @@ func TestCompareChangesTheirsWhenLoosenedFurther(t *testing.T) {
 		entry := wire.PresetEntry{Key: key, Target: "source", Severity: severity, Rules: []string{"r"}}
 		if value != "" {
 			entry.Value = wire.Value(value)
+		}
+		if options != "" {
+			entry.Options = wire.Value(options)
 		}
 		var packages []packageEntries
 		for _, folder := range folders {
@@ -563,9 +566,23 @@ func TestCompareChangesTheirsWhenLoosenedFurther(t *testing.T) {
 	}
 	const a = "export default [{ rules: {} }, { files: [\"a/**\"], rules: {} }];\n"
 	root := []string{""}
+	based := func(base string) string {
+		return `export default [{ rules: {} }, { basePath: "` + base + `", rules: { "no-debugger": 0 } }];` + "\n"
+	}
+	twice := func(first, second string) string {
+		object := func(value string) string {
+			return `{ files: ["**/*.test.ts"], rules: { "no-debugger": ` + value + ` } }`
+		}
+		return "export default [{ rules: {} }, " + object(first) + ", " + object(second) + "];\n"
+	}
+	const ban = `[{"selector":"WithStatement","message":"no with"}]`
+	banned := func(level string) string {
+		return `{"no-restricted-syntax":[` + level + `,{"selector":"WithStatement","message":"no with"}]}`
+	}
 	for name, c := range map[string]struct {
 		severity       wire.Severity
 		key, value     string
+		options        string
 		scope, folders []string
 		before, after  string
 		first, further map[string]at
@@ -586,15 +603,39 @@ func TestCompareChangesTheirsWhenLoosenedFurther(t *testing.T) {
 		"one pattern more": {key: "no-debugger", folders: root, before: quiet(`"**/*.test.ts"`, `"off"`),
 			after: quiet(`"**/*.test.ts", "**/*.bench.ts"`, `"off"`),
 			first: map[string]at{"": both(on)}, further: map[string]at{"": both(on)}},
+		"an ignores taken out": {key: "no-debugger", folders: root, before: quiet(`"**/*.bench.ts"], ignores: ["apps/a/**"`, `"off"`),
+			after: quiet(`"**/*.bench.ts"`, `"off"`), first: map[string]at{"": both(on)}, further: map[string]at{"": both(on)}},
+		"a list in a list that loses one": {key: "no-debugger", folders: root, before: quiet(`["**/*.bench.ts", "apps/a/**"]`, `"off"`),
+			after: quiet(`["**/*.bench.ts"]`, `"off"`), first: map[string]at{"": both(on)}, further: map[string]at{"": both(on)}},
+		"another basePath": {key: "no-debugger", folders: root, before: based("src/legacy"), after: based("src"),
+			first: map[string]at{"": both(on)}, further: map[string]at{"": both(on)}},
+		"two objects swapped": {key: "no-debugger", folders: root, before: twice(`"off"`, `"warn"`), after: twice(`"warn"`, `"off"`),
+			first: map[string]at{"": both(on)}, further: map[string]at{"": both(on)}},
+		"a ban without our mark": {key: "no-restricted-syntax:with", value: "", options: ban, folders: root, before: plain, after: plain,
+			first: map[string]at{"": {banned("1"), banned("2")}}, further: map[string]at{"": both(banned("1"))}},
 	} {
 		severity := c.severity
 		if severity == "" {
 			severity = wire.SeverityError
 		}
-		was := weaker(c.before, severity, c.key, c.value, c.scope, c.folders, c.first)
-		is := weaker(c.after, severity, c.key, c.value, c.scope, c.folders, c.further)
+		was := weaker(c.before, severity, c.key, c.value, c.options, c.scope, c.folders, c.first)
+		is := weaker(c.after, severity, c.key, c.value, c.options, c.scope, c.folders, c.further)
 		if !slices.ContainsFunc(is, func(line string) bool { return !slices.Contains(was, line) }) {
 			t.Errorf("%s: no new line: %q, then %q", name, was, is)
 		}
+	}
+}
+
+// TestCompareSaysNoLineBesideAMissingRule: gragas lets a missing rule pass where a recorded weaker line of it holds in
+// the folder, so the line of what is written out must not name a package the rule is missing in.
+func TestCompareSaysNoLineBesideAMissingRule(t *testing.T) {
+	const on, off = `{"no-debugger":[2]}`, `{"no-debugger":[0]}`
+	config := "export default [{ rules: {} }, { files: [\"**/*.bench.ts\"], rules: { \"no-debugger\": \"off\" } }];\n"
+	got := printedIn(t, config, map[string]string{"": off})
+	if len(got.Missing) != 1 || len(got.Lines) != 0 {
+		t.Errorf("off at the root: missing %+v, lines %+v", got.Missing, got.Lines)
+	}
+	if got = printedIn(t, config, map[string]string{"": on}); len(got.Lines) != 1 {
+		t.Errorf("on at the root: lines %+v", got.Lines)
 	}
 }

@@ -35,21 +35,46 @@ func quietBeside(config []wire.Config, whole []string) map[string][]string {
 	return out
 }
 
-// quietFor is the values quietValues gives, by the rule's key and by each pattern they are written for.
-func quietFor(config []wire.Config, whole []string) map[string]map[string][]string {
-	out := map[string]map[string][]string{}
+// quietObjects is, by the rule's key and in the config's order, each value such an object sets it to below error,
+// with what the object says of its files, as written: the last object wins, and each of those members moves where.
+func quietObjects(config []wire.Config, whole []string) map[string][]map[string]string {
+	out := map[string][]map[string]string{}
 	unfollowed(config, whole, func(object, code, _ string, named []string) {
 		values := map[string][]string{}
 		quietIn(object, code, named, map[string][]string{}, values)
+		scope := whereOf(object, code)
 		for rule, set := range values {
-			if out[rule] == nil {
-				out[rule] = map[string][]string{}
-			}
-			for _, pattern := range named {
-				out[rule][pattern] = append(out[rule][pattern], set...)
+			for _, value := range set {
+				one := map[string]string{"value": value}
+				maps.Copy(one, scope)
+				out[rule] = append(out[rule], one)
 			}
 		}
 	})
+	return out
+}
+
+// scopeMember is a member of a config object that says which files it is for.
+var scopeMember = regexp.MustCompile(`^["']?(files|ignores|basePath)\b`)
+
+// whereOf is each such member of an object, by its name, with its blanks as one space.
+func whereOf(object, code string) map[string]string {
+	out := map[string]string{}
+	depth, start := 0, 1
+	for i := 1; i < len(code); i++ {
+		switch c := code[i]; {
+		case i < len(code)-1 && strings.IndexByte("{[(", c) >= 0:
+			depth++
+		case i < len(code)-1 && strings.IndexByte("}])", c) >= 0:
+			depth--
+		case depth == 0 && (i == len(code)-1 || c == ','):
+			member := strings.Join(strings.Fields(object[start:i]), " ")
+			if m := scopeMember.FindStringSubmatch(member); m != nil {
+				out[m[1]] = member
+			}
+			start = i + 1
+		}
+	}
 	return out
 }
 
@@ -196,8 +221,8 @@ func netted(r compareRequest, file string, out compareResponse) compareResponse 
 	}
 	quiet := quietBeside(r.Config, whole)
 	values, looser := quietValues(r.Config, whole), map[string]*bool{}
-	writtenFor := quietFor(r.Config, whole)
-	folders, written := map[string][]string{}, map[string]map[string][]string{}
+	objects := quietObjects(r.Config, whole)
+	folders, written, taken := map[string][]string{}, map[string][]map[string]string{}, map[string]bool{}
 	for _, pkg := range r.Packages {
 		for _, ours := range pkg.Entries {
 			key := ours.Key
@@ -211,19 +236,19 @@ func netted(r compareRequest, file string, out compareResponse) compareResponse 
 				continue
 			}
 			for _, rule := range ours.Rules {
+				// A rule missing in the package is said so: a line here, once recorded, would explain that away.
+				if slices.ContainsFunc(out.Missing, func(m missingRule) bool { return m.Rule == rule && slices.Contains(m.Folders, pkg.Folder) }) {
+					continue
+				}
 				if l := looserThan(ours.Severity, values[key]); l != nil {
 					looser[rule] = l
 				}
 				if !slices.Contains(folders[rule], pkg.Folder) {
 					folders[rule] = append(folders[rule], pkg.Folder)
 				}
-				if written[rule] == nil {
-					written[rule] = map[string][]string{}
-				}
-				for pattern, set := range writtenFor[key] {
-					all := append(written[rule][pattern], set...)
-					slices.Sort(all)
-					written[rule][pattern] = slices.Compact(all)
+				if !taken[rule+" "+key] {
+					taken[rule+" "+key] = true
+					written[rule] = append(written[rule], objects[key]...)
 				}
 			}
 		}

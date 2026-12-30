@@ -129,16 +129,38 @@ func (e Eslint) kinds(r compareRequest, prints []wire.Result) []map[string]wire.
 }
 
 // byKind is theirs, and where the two kinds' prints hold a rule of ours differently, what each holds: the one value
-// would stay the same while the other print's is loosened. A rule read from the TypeScript print alone has one.
-func byKind(want wire.PresetEntry, kinds []map[string]wire.Entry, theirs map[string]any) map[string]any {
-	if typed, err := readsTyped(want.Key); kinds == nil || err != nil || typed || typeScriptAlone(want.Key) {
+// would stay the same while the other print's is loosened. A rule read from the TypeScript print alone has one. A ban
+// the project wrote without our mark stands under its plain rule's key, as beside reads it from each print.
+func byKind(want wire.PresetEntry, kinds []map[string]wire.Entry, prints []wire.Result, theirs map[string]any) map[string]any {
+	if kinds == nil {
+		return theirs
+	}
+	key := want.Key
+	rule, _, unmarked := splitBan(key)
+	for _, byKey := range kinds {
+		if _, marked := byKey[key]; marked {
+			unmarked = false
+		}
+	}
+	if unmarked {
+		key = rule
+	}
+	if typed, err := readsTyped(key); err != nil || typed || typeScriptAlone(key) {
 		return theirs
 	}
 	var shown []map[string]any
 	var as []string
-	for _, byKey := range kinds {
+	for i, byKey := range kinds {
 		one := shownEntry("off", nil, nil)
-		if entry, ok := byKey[want.Key]; ok && entry.On {
+		entry, ok := byKey[key]
+		if ok && unmarked {
+			var held []wire.Entry
+			if held, _ = beside(want, rule, []wire.Entry{entry}, prints[i:i+1]); len(held) > 0 {
+				entry = held[0]
+			}
+			ok = len(held) > 0
+		}
+		if ok && entry.On {
 			entry = read(want, entry)
 			one = shownEntry(entry.Severity, entry.Value, entry.Options)
 		}
@@ -419,7 +441,7 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 					looser := true
 					for _, rule := range ours.Rules {
 						out.Lines = append(out.Lines, comparedLine{File: file, Rule: rule, Folders: folders, Verdict: verdictWeaker, Looser: &looser,
-							Ours: shownEntry(ours.Severity, ours.Value, ours.Options), Theirs: byKind(want, kinds, theirsIn(want, found))})
+							Ours: shownEntry(ours.Severity, ours.Value, ours.Options), Theirs: byKind(want, kinds, prints, theirsIn(want, found))})
 					}
 				case !looked:
 					unseen("no file of the scope of " + ours.Key + " was looked at, so whether it holds there is not known")
@@ -437,14 +459,23 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 				}
 			}
 			line := comparedLine{Folders: folders, Verdict: verdictCovered,
-				Theirs: byKind(want, kinds, shownEntry(theirs.Severity, theirs.Value, theirs.Options))}
+				Theirs: byKind(want, kinds, prints, shownEntry(theirs.Severity, theirs.Value, theirs.Options))}
+			// thereIn is what a folder holds of ours, a ban without our mark under its plain rule as in the package.
+			thereIn := func(dir string) []wire.Entry {
+				rule, _, ban := splitBan(ours.Key)
+				if !ban || len(below[dir][ours.Key]) > 0 || len(have[ours.Key]) > 0 {
+					return below[dir][ours.Key]
+				}
+				held, _ := beside(want, rule, below[dir][rule], r.Printed[dir])
+				return held
+			}
 			// Never covered where a folder the config names holds less, or holds what cannot be compared.
 			var less, unlike []string
 			for _, dir := range slices.Sorted(maps.Keys(below)) {
 				if below[dir] == nil {
 					continue
 				}
-				there := below[dir][ours.Key]
+				there := thereIn(dir)
 				if len(there) == 0 || !there[0].On {
 					less = append(less, dir)
 				} else if _, at, ok := loosest(want, there); at < 0 {
@@ -458,7 +489,7 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 			sayIn := func(dirs []string, looser *bool) {
 				folders, values := map[string][]string{}, map[string]map[string]any{}
 				for _, dir := range dirs {
-					value := byKind(want, kindsBelow[dir], theirsIn(want, below[dir][ours.Key]))
+					value := byKind(want, kindsBelow[dir], r.Printed[dir], theirsIn(want, thereIn(dir)))
 					data := jsonOf(value)
 					// a folder that holds what the package does is in the package's line, where that one is weaker
 					if (side < 0 || !known) && data == jsonOf(line.Theirs.(map[string]any)) {
