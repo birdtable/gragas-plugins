@@ -93,6 +93,11 @@ func (Stylelint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	read := configPath
 	if req.For == wire.ForConfig {
 		read = func(config []wire.Config) (string, error) { return configAt(config, builtOrRoot) }
+		// gragas plans compare's print of the built files with all of them: the first, the root's, is printed.
+		notBuilt := func(one wire.Config) bool { return !strings.HasPrefix(one.Path, presetsDir+"/") }
+		if len(req.Config) > 0 && !slices.ContainsFunc(req.Config, notBuilt) {
+			req.Config = req.Config[:1]
+		}
 	}
 	name, err := read(req.Config)
 	if err != nil {
@@ -223,7 +228,7 @@ func (Stylelint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) 
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	out.Entries, err = excepted(entries, overrides)
+	out.Entries, err = excepted(entries, overrides, doc.DefaultSeverity)
 	return out, err
 }
 

@@ -4,7 +4,7 @@ The harness plugin for Claude Code. It is data alone: it says where gragas write
 and which hook gives the tool the rules for the file it edits. The plugin is its manifest alone: the module beside
 it does nothing, and is there because a bundle carries a `plugin.wasm`.
 
-It needs gragas 0.5.0 or later. Set the rulebook's `min_engine` to 0.5.0 or later.
+It needs a gragas that reads plugin contract 4. Set the rulebook's `min_engine` to that version or later.
 
 ## What gragas writes
 

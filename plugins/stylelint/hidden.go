@@ -126,3 +126,91 @@ func ownData(config []wire.Config, name string) (string, string) {
 	i := slices.IndexFunc(config, func(c wire.Config) bool { return c.Path == name })
 	return fmt.Sprintf("/config/%d/data", i), config[i].Data.Text()
 }
+
+// writtenLayers is what the overrides of a JSON or YAML config set, and the config without them. It answers where
+// overridden refuses such a config for its rules alone, so that compare can say how those stand.
+func writtenLayers(name, text string) (root *layer, overrides []layer, without string, ok bool) {
+	if javascript(name) {
+		return nil, nil, "", false
+	}
+	doc, ok := readDoc(text)
+	list, listed := doc["overrides"].([]any)
+	if !ok || !listed {
+		return nil, nil, "", false
+	}
+	for _, one := range list {
+		override, ok := one.(map[string]any)
+		if !ok {
+			return nil, nil, "", false
+		}
+		o := layer{Rules: map[string]json.RawMessage{}}
+		for key, value := range override {
+			switch key {
+			case "files":
+				switch files := value.(type) {
+				case string:
+					o.Files = []string{files}
+				case []any:
+					for _, f := range files {
+						glob, ok := f.(string)
+						if !ok {
+							return nil, nil, "", false
+						}
+						o.Files = append(o.Files, glob)
+					}
+				}
+			case "rules":
+				rules, ok := value.(map[string]any)
+				if !ok {
+					return nil, nil, "", false
+				}
+				for rule, setting := range rules {
+					// A print writes each setting as null or a list, and a config may leave the list out.
+					if _, list := setting.([]any); !list && setting != nil {
+						setting = []any{setting}
+					}
+					raw, err := json.Marshal(setting)
+					if err != nil {
+						return nil, nil, "", false
+					}
+					o.Rules[rule] = raw
+				}
+			case "customSyntax", "name", "plugins":
+			default:
+				return nil, nil, "", false
+			}
+		}
+		if len(o.Files) == 0 {
+			return nil, nil, "", false
+		}
+		overrides = append(overrides, o)
+	}
+	// The print holds what the overrides set for its probe, so what the file itself says of every file goes before it.
+	raw, err := json.Marshal(doc)
+	if err != nil || json.Unmarshal(raw, &root) != nil {
+		return nil, nil, "", false
+	}
+	for rule, setting := range root.Rules {
+		root.Rules[rule] = listedSetting(setting)
+	}
+	delete(doc, "overrides")
+	rest, err := json.Marshal(doc)
+	if err != nil {
+		return nil, nil, "", false
+	}
+	return root, overrides, string(rest), true
+}
+
+// listedSetting is a setting as a print writes it, null or a list; a config may leave the list out.
+func listedSetting(setting json.RawMessage) json.RawMessage {
+	if text := strings.TrimSpace(string(setting)); text == "null" || strings.HasPrefix(text, "[") {
+		return setting
+	}
+	return json.RawMessage("[" + string(setting) + "]")
+}
+
+// extends says whether a JSON or YAML config takes from another.
+func extends(text string) bool {
+	doc, ok := readDoc(text)
+	return ok && doc["extends"] != nil
+}

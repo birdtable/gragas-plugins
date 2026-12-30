@@ -1,5 +1,18 @@
 # Changelog of the eslint plugin
 
+## 5.2.0
+
+Since 5.1.3. It is the only version the folder holds.
+
+**Changed**
+
+- `compare` reads the prints of the folders that only the built file names.
+- A known difference is a line that names the rule and its folders, also where no direction is known.
+- `compare` says what it cannot see whole: a pattern no print answers, ignored files, files no config is printed for,
+  and an object taken from a package or made in a way that cannot be followed. It covers nothing beside one.
+- The manifest needs `built-results`. `compare` judges the defaults ESLint fills in against its print of the built
+  file, once the SDK's request carries that print.
+
 ## 5.1.3
 
 Since 5.1.2. It is the only version the folder holds.

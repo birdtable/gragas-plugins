@@ -243,7 +243,7 @@ func TestTheServedAnswersAreStable(t *testing.T) {
 	for op, body := range map[string]any{
 		"entries": wire.EntriesRequest{Gathered: plan(0).Gathered, Target: "source"},
 		"rank":    wire.RankRequest{ToolVersion: "1.27.5", Pairs: []wire.Pair{{Key: "a", Aspect: wire.AspectValue, Preset: wire.Value("1"), Found: wire.Value("2")}}},
-		"build":   wire.BuildRequest{ToolVersion: "1.27.5", Inputs: []wire.File{}, Places: map[string]wire.Value{}, Packages: []wire.BuildPackage{},
+		"build": wire.BuildRequest{ToolVersion: "1.27.5", Inputs: []wire.File{}, Places: map[string]wire.Value{}, Packages: []wire.BuildPackage{},
 			Own: []wire.File{}, LeftOut: []wire.RuleLeftOut{}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}, VersionFrom: "manifest"},
 	} {
 		if got := serve(t, op, body); !strings.Contains(got, "unsupported") {

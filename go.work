@@ -11,6 +11,7 @@ use (
 	./plugins/agnix
 	./plugins/ast-grep
 	./plugins/claude-code
+	./plugins/commitlint
 	./plugins/eslint
 	./plugins/go
 	./plugins/golangci-lint

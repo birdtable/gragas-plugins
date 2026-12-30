@@ -33,7 +33,7 @@ func TestEachPackageReadsItsOwnBuiltFile(t *testing.T) {
 	}
 	// a build case's request, for all but its packages
 	var request struct{ Body wire.BuildRequest }
-	read(t, filepath.Join("..", "4.0.1", "testdata", "cases", "31-build", "request.json"), &request)
+	read(t, filepath.Join("..", "4.1.0", "testdata", "cases", "31-build", "request.json"), &request)
 	req := request.Body
 	req.Packages = nil
 	for _, folder := range []string{"", "apps/web"} {

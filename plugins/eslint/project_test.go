@@ -92,6 +92,8 @@ func TestProjectDecisions(t *testing.T) {
 
 	exempt := entry("no-debugger", "", "debug")
 	exempt.Exempt = []string{"apps/web/scripts/**"}
+	exemptAll := entry("no-debugger", "", "debug")
+	exemptAll.Exempt = []string{"apps/web/**"}
 	for _, c := range []struct {
 		entry  packageEntry
 		prints []string
@@ -99,12 +101,13 @@ func TestProjectDecisions(t *testing.T) {
 		unread int
 	}{
 		// An option the rule book does not set, or a member it does not write, may loosen the rule.
-		{entry("no-console", "", "logs"), []string{`[2,{"allow":["log"]}]`}, nil, 1},
-		{packageEntry{PresetEntry: wire.PresetEntry{Key: "max-lines", Target: "source", Severity: wire.SeverityError, Rules: []string{"logs"}, Options: wire.Value(`{"max":300}`)}}, []string{`[2,{"max":300,"skipComments":true}]`}, nil, 1},
+		{entry("no-console", "", "logs"), []string{`[2,{"allow":["log"]}]`}, []string{"logs weaker"}, 0},
+		{packageEntry{PresetEntry: wire.PresetEntry{Key: "max-lines", Target: "source", Severity: wire.SeverityError, Rules: []string{"logs"}, Options: wire.Value(`{"max":300}`)}}, []string{`[2,{"max":300,"skipComments":true}]`}, []string{"logs weaker"}, 0},
 		// The looser of the JavaScript and the TypeScript value is the answer.
 		{entry("complexity", "10", "size"), []string{`[2,10]`, `[2,20]`}, []string{"size weaker"}, 0},
-		// The file printed may be an exempt one.
-		{exempt, []string{`[0]`}, nil, 1},
+		// A probed file outside the exempt ones shows it off; where each probe is exempt, nothing is known.
+		{exempt, []string{`[0]`}, []string{"debug weaker"}, 0},
+		{exemptAll, []string{`[0]`}, nil, 1},
 	} {
 		var prints []wire.Result
 		for _, rule := range c.prints {
@@ -116,7 +119,7 @@ func TestProjectDecisions(t *testing.T) {
 			ToolVersion: "10.16.0",
 			Packages:    []packageEntries{{Folder: "apps/web", Entries: []packageEntry{c.entry}}},
 			Printed:     map[string][]wire.Result{"apps/web": prints},
-		})
+		}).handed()
 		var said []string
 		for _, l := range got.Lines {
 			said = append(said, l.Rule+" "+l.Verdict)
@@ -127,7 +130,7 @@ func TestProjectDecisions(t *testing.T) {
 	}
 
 	// Our own file's print fills in the defaults, a ban the project wrote without our mark is found item by item, and a
-	// folder the config names that holds less is unread.
+	// folder the config names that holds less gives a line.
 	print := func(rules string) []wire.Result {
 		one := printed
 		one.Stdout = &wire.Bytes{Data: []byte(`{"rules":` + rules + `}`)}
@@ -144,10 +147,10 @@ func TestProjectDecisions(t *testing.T) {
 		missing, unread int
 	}{
 		"untouched":       {ourRules, ourRules, []string{"logs covered", "with covered"}, 0, 0},
-		"another default": {`{"no-console":[2,{"allow":["log"]}],"no-restricted-syntax":[2,"WithStatement"]}`, "", []string{"with covered"}, 0, 2},
+		"another default": {`{"no-console":[2,{"allow":["log"]}],"no-restricted-syntax":[2,"WithStatement"]}`, "", []string{"logs weaker"}, 0, 1},
 		"an item more":    {`{"no-console":[2,{"allow":[]}],"no-restricted-syntax":[2,"WithStatement","ForInStatement"]}`, ourRules, []string{"logs covered", "with covered", " extra"}, 0, 0},
 		"an item less":    {`{"no-console":[2,{"allow":[]}],"no-restricted-syntax":[2,"ForInStatement"]}`, ourRules, []string{"logs covered", " extra"}, 1, 0},
-		"a folder looser": {ourRules, `{"no-console":[0]}`, nil, 0, 2},
+		"a folder looser": {ourRules, `{"no-console":[0]}`, []string{"logs weaker", "with weaker"}, 0, 0},
 	} {
 		prints := map[string][]wire.Result{"apps/web": print(c.rules)}
 		if c.dev != "" {
@@ -156,7 +159,7 @@ func TestProjectDecisions(t *testing.T) {
 		got := e.compare(compareRequest{
 			ToolVersion: "10.16.0", Config: ofConfig, Packages: filledIn,
 			Printed: prints, Placed: map[string][]wire.Result{"apps/web": print(ourRules)},
-		})
+		}).handed()
 		var said []string
 		for _, l := range got.Lines {
 			said = append(said, l.Rule+" "+l.Verdict)

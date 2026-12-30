@@ -104,7 +104,7 @@ const mostExcepts = 1024
 // takes the place of a rule's whole setting, so a part of it that the override does not hold is off there. An entry that
 // nothing sets for every file is off outside its exceptions.
 // An exception's files are read from the folder of the config, as the file has them.
-func excepted(every []wire.Entry, overrides []layer) ([]wire.Entry, error) {
+func excepted(every []wire.Entry, overrides []layer, def string) ([]wire.Entry, error) {
 	if len(overrides) == 0 {
 		for i := range every {
 			every[i].Except = []wire.Except{}
@@ -121,7 +121,7 @@ func excepted(every []wire.Entry, overrides []layer) ([]wire.Entry, error) {
 		add(e)
 	}
 	for _, o := range overrides {
-		there, err := readEntries(o.Rules, o.Directives, "")
+		there, err := readEntries(o.Rules, o.Directives, def)
 		if err != nil {
 			return nil, err
 		}
@@ -169,4 +169,17 @@ func excepted(every []wire.Entry, overrides []layer) ([]wire.Entry, error) {
 		out = append(out, e)
 	}
 	return out, nil
+}
+
+// everyRead is the overrides with each glob that cannot be said replaced, so that what is known to be set for some
+// files is read as that, whichever files they are.
+func everyRead(overrides []layer) []layer {
+	out := slices.Clone(overrides)
+	for i, o := range out {
+		files := slices.DeleteFunc(slices.Clone(o.Files), climbs)
+		if _, ok := readable(files); !ok || len(files) > mostFiles {
+			out[i].Files = []string{"unread"}
+		}
+	}
+	return out
 }

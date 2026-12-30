@@ -2,11 +2,12 @@
   "contract": 4,
   "needs": [
     "off-entries",
-    "entry-except"
+    "entry-except",
+    "built-results"
   ],
   "kind": "tool",
   "name": "stylelint",
-  "version": "4.0.1",
+  "version": "4.1.0",
   "tool": "stylelint",
   "tool_versions": ">=18.2.0 <19.0.0",
   "targets": [
@@ -16,7 +17,8 @@
     "plan",
     "entries",
     "findings",
-    "build"
+    "build",
+    "compare"
   ],
   "delivery": "extend",
   "extends": true,

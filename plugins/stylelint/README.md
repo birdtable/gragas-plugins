@@ -112,7 +112,7 @@ own properties, and it names its rule ids.
 - A fixture whose name holds a brace is refused, and so is the key `__proto__` anywhere in what `build` writes.
 - A config that imports a file by a relative or absolute path is refused.
 - A rule of a Stylelint plugin (`scope/name`) makes `build` refuse the whole build.
-- `compare` and `rank` are not provided.
+- `rank` is not provided.
 - A config over 1 MiB is refused.
 
 ## Setting Stylelint up for gragas
