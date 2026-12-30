@@ -29,5 +29,5 @@
   "config": {"files": [".vale.ini", "_vale.ini", "vale.ini", ".config/vale.ini"]},
   "place": ["shared.vale.ini"],
   "setting": {"file": "shared.vale.ini", "argv": ["--config", "{file}"]},
-  "wasm": "sha256:7aaca5f8ab1a6783b8e49176b54d4f2d92f462ff9bec6d9abcea5976c407949e"
+  "wasm": "sha256:5ac6dbbe3dc61cb501adafb3cd3d21dbf5c83bd369bbb97825445aa21602941b"
 }

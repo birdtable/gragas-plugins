@@ -67,5 +67,5 @@
       "path": ".tools/bin/actionlint"
     }
   ],
-  "wasm": "sha256:f34c928371ec237c386c8a064ba4232624714cf9a0ebf8ee310590ab4980f1c5"
+  "wasm": "sha256:fcf4ed761651a259804cea0f7b6d5b6e6a1cd38a38c33ee36d9ee92095ebbbb2"
 }

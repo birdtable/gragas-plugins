@@ -38,5 +38,5 @@
   "place": ["spectral.yaml"],
   "setting": {"file": "spectral.yaml", "argv": ["--ruleset", "{file}"]},
   "config": {"files": [".spectral.yaml", ".spectral.yml", ".spectral.json", ".spectral.js", ".spectral.mjs", "spectral.yaml", "spectral.yml", "spectral.json", "spectral.js", "spectral.mjs"]},
-  "wasm": "sha256:be8c8db3b48a77b42fef82a4239e1793be163ec4f202a2786d0c4a3ff8ad3860"
+  "wasm": "sha256:b82f485ee23ad60b4aabcfedd0900deeb6045317d89691d241eed96311691f48"
 }
