@@ -154,7 +154,7 @@ var projects = []project{
 		},
 	},
 	{
-		name: "html-validate", plugin: "html-validate", want: noReader, met: "no-inline-style", missed: "void-style",
+		name: "html-validate", plugin: "html-validate", want: refused, met: "no-inline-style", missed: "void-style",
 		files: map[string]string{".htmlvalidate.json": `{"rules":{}}` + "\n"},
 	},
 	{
@@ -219,7 +219,7 @@ var projects = []project{
 		files: map[string]string{".stylelintrc.json": `{"rules":{}}` + "\n"},
 	},
 	{
-		name: "commitlint", plugin: "commitlint", want: noReader, met: "body-empty", missed: "body-empty",
+		name: "commitlint", plugin: "commitlint", want: refused, met: "body-empty", missed: "body-empty",
 		bound: []binding{{key: "body-empty", value: `["never"]`}},
 		files: map[string]string{"commitlint.config.js": "export default {};\n"},
 	},
