@@ -1,0 +1,45 @@
+{
+  "contract": 4,
+  "needs": ["compare-unseen", "off-entries"],
+  "kind": "tool",
+  "name": "changie",
+  "version": "1.0.0",
+  "config_loads_code": false,
+  "code_configs": [],
+  "tool": "changie",
+  "tool_versions": ">=1.0.0 <2.0.0",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "build",
+    "compare"
+  ],
+  "delivery": "place",
+  "extends": false,
+  "warning": false,
+  "config": {
+    "files": [".changie.yaml", ".changie.yml"]
+  },
+  "place": [
+    "changie.yaml"
+  ],
+  "build": {
+    "names": [
+      "changie.yaml"
+    ],
+    "inputs": [],
+    "mark": false
+  },
+  "programs": [
+    {
+      "id": "changie",
+      "versions": ">=1.0.0 <2.0.0",
+      "version_argv": [
+        "--version"
+      ],
+      "path": ".tools/bin/changie"
+    }
+  ],
+  "wasm": "sha256:c37123d73727bcc15de547cd88e286fc39177506cecee7b1736da8c5415240a8"
+}

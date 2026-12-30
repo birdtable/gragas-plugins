@@ -1,0 +1,50 @@
+{
+  "contract": 4,
+  "needs": ["compare-unseen", "off-entries"],
+  "kind": "tool",
+  "name": "vitest",
+  "version": "1.0.0",
+  "config_loads_code": false,
+  "code_configs": ["vitest.config.ts", "vitest.config.mts", "vitest.config.cts", "vitest.config.js", "vitest.config.mjs", "vitest.config.cjs", "vite.config.ts", "vite.config.mts", "vite.config.cts", "vite.config.js", "vite.config.mjs", "vite.config.cjs", "vitest.workspace.ts", "vitest.workspace.mts", "vitest.workspace.cts", "vitest.workspace.js", "vitest.workspace.mjs", "vitest.workspace.cjs", "vitest.projects.ts", "vitest.projects.mts", "vitest.projects.cts", "vitest.projects.js", "vitest.projects.mjs", "vitest.projects.cjs"],
+  "tool": "vitest",
+  "tool_versions": ">=3.0.0 <6.0.0",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "build",
+    "compare"
+  ],
+  "delivery": "place",
+  "extends": false,
+  "warning": false,
+  "config": {
+    "files": ["vitest.config.ts", "vitest.config.mts", "vitest.config.cts", "vitest.config.js", "vitest.config.mjs", "vitest.config.cjs", "vite.config.ts", "vite.config.mts", "vite.config.cts", "vite.config.js", "vite.config.mjs", "vite.config.cjs", "vitest.workspace.ts", "vitest.workspace.mts", "vitest.workspace.cts", "vitest.workspace.js", "vitest.workspace.mjs", "vitest.workspace.cjs", "vitest.workspace.json", "vitest.projects.ts", "vitest.projects.mts", "vitest.projects.cts", "vitest.projects.js", "vitest.projects.mjs", "vitest.projects.cjs", "vitest.projects.json"]
+  },
+  "place": [
+    "vitest.yaml"
+  ],
+  "build": {
+    "names": [
+      "vitest.yaml"
+    ],
+    "inputs": [],
+    "mark": false
+  },
+  "locate": {
+    "manifest": "package.json",
+    "name": "/name",
+    "version": "/version"
+  },
+  "programs": [
+    {
+      "id": "vitest",
+      "versions": ">=3.0.0 <6.0.0",
+      "version_argv": ["--version"],
+      "manifest": "node_modules/vitest/package.json",
+      "script_at": "/vitest.mjs",
+      "interpreter": "node"
+    }
+  ],
+  "wasm": "sha256:62ff26529d5df2ed638c27f68144fe7c35a52d9f3a5f24f41e4b7149aebd3ed6"
+}

@@ -10,11 +10,13 @@ use (
 	./plugins/actionlint
 	./plugins/agnix
 	./plugins/ast-grep
+	./plugins/changie
 	./plugins/claude-code
 	./plugins/commitlint
 	./plugins/eslint
 	./plugins/go
 	./plugins/golangci-lint
+	./plugins/goreleaser
 	./plugins/html-validate
 	./plugins/knip
 	./plugins/lychee
@@ -27,5 +29,6 @@ use (
 	./plugins/syncpack
 	./plugins/tsc
 	./plugins/vale
+	./plugins/vitest
 	./plugins/zizmor
 )

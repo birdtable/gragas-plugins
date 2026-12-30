@@ -1,0 +1,26 @@
+{
+  "ok": {
+    "lines": [],
+    "missing": [
+      {
+        "rule": "tests.measures.5",
+        "folders": [
+          ""
+        ]
+      },
+      {
+        "rule": "tests.runners.13",
+        "folders": [
+          ""
+        ]
+      },
+      {
+        "rule": "tests.selection.8",
+        "folders": [
+          ""
+        ]
+      }
+    ],
+    "unread": []
+  }
+}

@@ -1,0 +1,149 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"flag"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+const bundle = "1.0.0"
+
+var update = flag.Bool("update", false, "write the testdata/cases that this package makes; a person reads the diff")
+
+func cases() []kase {
+	build := func(value string) wire.BuildRequest {
+		return wire.BuildRequest{ToolVersion: "1.26.0", VersionFrom: wire.VersionManifest, Inputs: []wire.File{}, Places: map[string]wire.Value{},
+			Packages: packages(value), Own: []wire.File{}, LeftOut: []wire.RuleLeftOut{}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}}
+	}
+	compare := func(text string) wire.CompareRequest {
+		return wire.CompareRequest{ToolVersion: "1.26.0", Packages: packages(unreleased), Built: []wire.File{}, Own: own(text), Results: []wire.Result{}}
+	}
+	return []kase{
+		{"1-build", "build", build(unreleased)},
+		{"2-build", "build", build("")},
+		{"3-compare", "compare", compare("unreleasedDir: unreleased\n")},
+		{"4-compare", "compare", compare("unreleasedDir: next\n")},
+		{"5-compare", "compare", compare("kinds: [")},
+		{"6-compare", "compare", noConfig(compare(""))},
+	}
+}
+
+func noConfig(r wire.CompareRequest) wire.CompareRequest {
+	r.Own = []wire.File{}
+	return r
+}
+
+type kase struct {
+	name, op string
+	body     any
+}
+
+func envelope(t *testing.T, k kase) []byte {
+	t.Helper()
+	body, err := json.Marshal(k.body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.MarshalIndent(wire.Request{Contract: 4, Features: []string{}, Op: k.op, Body: body}, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return append(b, '\n')
+}
+
+func answer(t *testing.T, request []byte) []byte {
+	t.Helper()
+	p, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if code := plugin.ServeIO(bytes.NewReader(request), &out, p); code != 0 {
+		t.Fatalf("ServeIO %d", code)
+	}
+	return out.Bytes()
+}
+
+// TestCases holds the committed cases to the requests this file makes and the plugin's answers to them; -update
+// writes them.
+func TestCases(t *testing.T) {
+	for _, k := range cases() {
+		t.Run(k.name, func(t *testing.T) {
+			req := envelope(t, k)
+			var pretty bytes.Buffer
+			if err := json.Indent(&pretty, bytes.TrimSpace(answer(t, req)), "", "  "); err != nil {
+				t.Fatal(err)
+			}
+			pretty.WriteByte('\n')
+			dir := filepath.Join(bundle, "testdata", "cases", k.name)
+			if *update {
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for f, b := range map[string][]byte{"request.json": req, "response.json": pretty.Bytes()} {
+				if *update {
+					if err := os.WriteFile(filepath.Join(dir, f), b, 0o644); err != nil {
+						t.Fatal(err)
+					}
+					continue
+				}
+				want, err := os.ReadFile(filepath.Join(dir, f))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !bytes.Equal(want, b) {
+					t.Errorf("%s/%s differs:\n%s\nwant\n%s", k.name, f, b, want)
+				}
+			}
+		})
+	}
+}
+
+func manifest(t *testing.T) map[string]any {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// TestManifestDigest holds plugin.json's wasm to the plugin.wasm beside it.
+func TestManifestDigest(t *testing.T) {
+	wasm, err := os.ReadFile(filepath.Join(bundle, "plugin.wasm"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(wasm)
+	want := "sha256:" + hex.EncodeToString(sum[:])
+	if got := manifest(t)["wasm"]; got != want {
+		t.Fatalf("plugin.json carries %v, not %q: rebuild plugin.wasm and write its digest", got, want)
+	}
+}
+
+// TestRangeIsTheManifests holds the guard's range to the manifest's tool_versions and its program grant.
+func TestRangeIsTheManifests(t *testing.T) {
+	m := manifest(t)
+	progs, _ := m["programs"].([]any)
+	if len(progs) != 1 {
+		t.Fatalf("want one program grant, got %v", progs)
+	}
+	g, _ := progs[0].(map[string]any)
+	if !reflect.DeepEqual([]any{m["tool_versions"], g["versions"]}, []any{toolVersions, toolVersions}) {
+		t.Fatalf("plugin.json carries %v and %v, want %q", m["tool_versions"], g["versions"], toolVersions)
+	}
+}

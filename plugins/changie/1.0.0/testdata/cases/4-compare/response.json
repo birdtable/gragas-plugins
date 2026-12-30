@@ -1,0 +1,21 @@
+{
+  "ok": {
+    "lines": [
+      {
+        "file": ".changie.yaml",
+        "line": 1,
+        "end_line": 1,
+        "rule": "supply.release.5",
+        "folders": [
+          ""
+        ],
+        "verdict": "weaker",
+        "ours": "unreleased",
+        "theirs": "next",
+        "looser": true
+      }
+    ],
+    "missing": [],
+    "unread": []
+  }
+}

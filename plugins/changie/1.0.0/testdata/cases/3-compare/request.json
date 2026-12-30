@@ -1,0 +1,38 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "compare",
+  "body": {
+    "tool_version": "1.26.0",
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "unreleasedDir",
+            "target": "source",
+            "severity": "error",
+            "value": "unreleased",
+            "trial": false,
+            "rules": [
+              "supply.release.5"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "built": [],
+    "own": [
+      {
+        "path": ".changie.yaml",
+        "data": {
+          "text": "unreleasedDir: unreleased\n"
+        }
+      }
+    ],
+    "results": []
+  }
+}
