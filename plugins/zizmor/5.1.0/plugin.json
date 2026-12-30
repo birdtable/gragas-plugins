@@ -74,7 +74,9 @@
       "**/action.yml",
       "**/action.yaml",
       ".github/dependabot.yml",
-      ".github/dependabot.yaml"
+      ".github/dependabot.yaml",
+      ".pre-commit-config.yaml",
+      ".pre-commit-hooks.yaml"
     ],
     "run_line": "zizmor --offline --strict-collection --config .gragas/presets/zizmor/zizmor.yml ."
   },

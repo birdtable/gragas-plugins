@@ -8,7 +8,7 @@ Since 5.0.0. It needs the gragas that reads `wiring.judges`.
 
 **Changed**
 
-- The manifest says which files the run line collects by itself (`wiring.judges`): the workflows, action files and Dependabot file. gragas asks for no hook line
+- The manifest says which files the run line collects by itself (`wiring.judges`): the workflows, action files, Dependabot file and pre-commit files. gragas asks for no hook line
   and no CI step of zizmor while no file matches one, and says so.
 
 ## 5.0.0

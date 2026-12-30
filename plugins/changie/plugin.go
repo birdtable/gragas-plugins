@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 
@@ -130,7 +131,8 @@ func (Changie) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 			out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: why})
 			continue
 		}
-		if c.Dir == w.dir {
+		// an empty one stays empty, which Clean would make "."
+		if c.Dir == w.dir || c.Dir != "" && path.Clean(c.Dir) == path.Clean(w.dir) {
 			continue
 		}
 		ours, _ := json.Marshal(w.dir)

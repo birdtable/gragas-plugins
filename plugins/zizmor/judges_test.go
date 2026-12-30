@@ -44,6 +44,10 @@ func TestJudgesAreWhatTheToolCollects(t *testing.T) {
 		".github/dependabot.yaml",
 		"dependabot.yml",
 		"sub/.github/dependabot.yml",
+		".pre-commit-config.yaml",
+		".pre-commit-hooks.yaml",
+		".pre-commit-config.yml",
+		"sub/.pre-commit-config.yaml",
 	} {
 		t.Run(file, func(t *testing.T) {
 			dir, err := filepath.EvalSymlinks(t.TempDir())
@@ -114,6 +118,10 @@ func matches(glob, name []string) bool {
 // contentOf is a file of the kind its name says, which the tool can read.
 func contentOf(file string) string {
 	switch {
+	case strings.Contains(file, "pre-commit-config"):
+		return "repos:\n  - repo: https://github.com/pre-commit/pre-commit-hooks\n    rev: v5.0.0\n    hooks:\n      - id: check-yaml\n"
+	case strings.Contains(file, "pre-commit-hooks"):
+		return "- id: a\n  name: a\n  entry: a\n  language: system\n"
 	case strings.Contains(file, "dependabot"):
 		return "version: 2\nupdates:\n  - package-ecosystem: gomod\n    directory: /\n    schedule:\n      interval: weekly\n"
 	case strings.HasSuffix(strings.ToLower(file), "action.yml"), strings.HasSuffix(file, "action.yaml"):

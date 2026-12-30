@@ -25,9 +25,12 @@ func own(text string) []wire.File {
 // TestCompare: each row's lines are "<line> <theirs>".
 func TestCompare(t *testing.T) {
 	for name, c := range map[string]struct{ text, want string }{
-		"the folder":     {"changesDir: .changes\nunreleasedDir: unreleased\n", ""},
-		"another folder": {"changesDir: .changes\nunreleasedDir: next\n", `2 "next"`},
-		"no folder":      {"changesDir: .changes\n", `1 ""`},
+		"the folder":      {"changesDir: .changes\nunreleasedDir: unreleased\n", ""},
+		"a slash behind":  {"unreleasedDir: unreleased/\n", ""},
+		"a dot before":    {"unreleasedDir: ./unreleased\n", ""},
+		"a folder inside": {"unreleasedDir: unreleased/next\n", `1 "unreleased/next"`},
+		"another folder":  {"changesDir: .changes\nunreleasedDir: next\n", `2 "next"`},
+		"no folder":       {"changesDir: .changes\n", `1 ""`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got, err := Changie{}.Compare(wire.CompareRequest{Packages: packages(unreleased), Own: own(c.text)})
