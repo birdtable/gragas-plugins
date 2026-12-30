@@ -13,14 +13,6 @@
           "--cwd",
           "{scratch}"
         ],
-        "place": [
-          {
-            "path": ".commitlintrc.json",
-            "data": {
-              "text": "{\"extends\":[\"./.gragas/presets/commitlint/.commitlintrc.json\"]}"
-            }
-          }
-        ],
         "level": "isolated"
       }
     ],

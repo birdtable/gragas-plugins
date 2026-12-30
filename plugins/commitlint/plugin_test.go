@@ -163,3 +163,30 @@ func TestAReportIsReadByItsExit(t *testing.T) {
 		}
 	}
 }
+
+// TestNoStepPlacesAConfigFile: gragas has the config set in the scratch folder already, and refuses a step that
+// places a file where one is.
+func TestNoStepPlacesAConfigFile(t *testing.T) {
+	t.Parallel()
+	config := []wire.Config{{Path: ".commitlintrc.json", Data: &wire.Bytes{Data: []byte(`{"rules":{}}`)}}}
+	message := wire.Result{Kind: wire.KindRead, Files: []wire.File{{Path: "message.txt", Data: wire.Bytes{Data: []byte("feat: a thing\n")}}}}
+	for _, req := range []wire.PlanRequest{
+		{For: wire.ForConfig, Target: "source", Config: config},
+		{For: wire.ForRun, Target: "source", Config: config, Fixtures: []string{"message.txt"}, Round: 1, Have: []wire.Result{message}},
+	} {
+		got, err := Commitlint{}.Plan(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range got.Steps {
+			if s.Run == nil {
+				continue
+			}
+			for _, f := range s.Run.Place {
+				if f.Path == config[0].Path {
+					t.Errorf("a %s plan places the config file %s", req.For, f.Path)
+				}
+			}
+		}
+	}
+}

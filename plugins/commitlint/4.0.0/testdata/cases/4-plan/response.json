@@ -9,14 +9,6 @@
           "--cwd",
           "{scratch}"
         ],
-        "place": [
-          {
-            "path": ".commitlintrc.json",
-            "data": {
-              "text": "{\"rules\":{\"body-empty\":[2,\"never\"]}}"
-            }
-          }
-        ],
         "level": "isolated"
       },
       {
@@ -32,12 +24,6 @@
           "text": "feat: a thing\n"
         },
         "place": [
-          {
-            "path": ".commitlintrc.json",
-            "data": {
-              "text": "{\"rules\":{\"body-empty\":[2,\"never\"]}}"
-            }
-          },
           {
             "path": "gragas-commitlint-formatter.mjs",
             "data": {
