@@ -114,6 +114,8 @@ func cases() []kase {
 		{"compare-unknown-keys", "compare", co([]wire.File{built}, file(".jscpd.json", "{\n  \"path\": [\"src\"],\n  \"exitCode\": 0,\n  \"notAKey\": true\n}\n"))},
 		{"compare-number-left-out", "compare", low},
 		{"compare-package-line", "compare", co([]wire.File{built}, file("package.json", "{\n  \"ignore\": [\"x\"],\n  \"jscpd\": {\n    \"ignore\": [\"**/*.gen.ts\"]\n  }\n}\n"))},
+		// A run beside the built file, so the build golden can be read back (C23): entries takes nothing from a run.
+		{"entries-read-back", "entries", wire.EntriesRequest{Gathered: gathered([]wire.Config{conf(".gragas/presets/jscpd/jscpd.json", "{\n  \"minTokens\": 50,\n  \"minLines\": 5\n}\n")}, ran(0, "", clean)), Target: "source"}},
 	}
 }
 

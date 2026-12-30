@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "commitlint exited 1 without its report: Error: Cannot find module \"x\"",
+    "findings": []
+  }
+}

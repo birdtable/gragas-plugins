@@ -30,4 +30,7 @@ and that a named config shuts out the project's. The recordings, made by gragas 
 its launcher starts its platform binary under gragas's run, that a clone of two files is reported and that the run
 exits 0. No run on another system stands behind it.
 
+A file whose ending jscpd does not know is not read, and the run is clean all the same: a finding can come only from
+a file it reads.
+
 A project's own lines are not taken yet: with `.gragas/presets/jscpd/project.json` there, the build is refused.

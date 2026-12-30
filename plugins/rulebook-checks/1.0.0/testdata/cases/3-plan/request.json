@@ -7,9 +7,9 @@
     "scratch": "/scratch",
     "config": [
       {
-        "path": "../checks.json",
+        "path": ".gragas/presets/rulebook-checks/checks.json",
         "data": {
-          "text": "{}"
+          "text": "{\"extends\":\"../base.json\",\"checks\":{}}"
         }
       }
     ],

@@ -26,15 +26,23 @@ var own = []string{"rules", "level", "files", "exempt"}
 // Checks is the plugin. It runs nothing: the checkers are started by CI, so it only reads and builds their config.
 type Checks struct{ plugin.Unsupported }
 
-// Plan asks for the bytes of a config that came without them.
+// Plan asks for the bytes of a config that came without them. A config that came with bytes the runner's form does
+// not hold is refused here, before any step.
 func (Checks) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err := plugin.RefuseUnsafePaths(req.Config); err != nil {
 		return wire.PlanResponse{}, err
 	}
 	out := wire.PlanResponse{Steps: []wire.Step{}, Final: true}
-	for _, c := range req.Config {
+	found := map[string]wire.Entry{}
+	for i, c := range req.Config {
 		if c.Data == nil {
 			out.Steps = append(out.Steps, wire.Step{Read: &wire.Read{Glob: c.Path}})
+			continue
+		}
+		at := fmt.Sprintf("/config/%d/data", i)
+		if err := read(found, at, c.Path, c.Data.Raw()); err != nil {
+			// A plan refuses: unreadable is no answer of this call.
+			return wire.PlanResponse{}, plugin.Refusedf(at, "%v", err)
 		}
 	}
 	return out, nil

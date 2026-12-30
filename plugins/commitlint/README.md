@@ -21,6 +21,7 @@ The commitlint plugin of plugin contract 4. It provides `plan`, `entries`, `find
   the project's own config. A commit message lies in no folder, so the file holds `body-empty` where any package asks
   it, and what a folder or a file list asks is named under `not_done`. A rule at report is listed in `shown.json`.
   Where no rule is held the file is written with no rules, so a config that extends it still loads.
+  commitlint itself fails every message of a config that is left with no rule at all (`empty-rules`).
   The project's own rules win over the file's, as commitlint reads `extends`.
 - **A config that extends the built file** is read with it. A run of messages is given the config alone, so it refuses
   such a config: run it with the built file as the config, or check the project with commitlint itself.

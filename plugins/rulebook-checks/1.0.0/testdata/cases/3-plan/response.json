@@ -1,7 +1,7 @@
 {
   "error": {
     "code": "refused",
-    "message": "the config path \"../checks.json\" is not a plain relative path inside the project",
-    "path": "/config/0/path"
+    "message": "unreadable: .gragas/presets/rulebook-checks/checks.json is not a checks config: json: cannot unmarshal JSON string into Go struct { Checks map[string]map[string]jsontext.Value \"json:\\\"checks\\\"\" }: unknown object member name \"extends\" (at /config/0/data)",
+    "path": "/config/0/data"
   }
 }

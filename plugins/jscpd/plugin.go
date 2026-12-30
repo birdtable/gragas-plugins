@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -84,9 +85,9 @@ func readConfig(files []wire.Config) (thresholds, error) {
 	// The built file is the config the run named: at the place it is put, or under the name build gives it, which a
 	// proof hands it over by, as a config read alone is by its base name.
 	built := func(c wire.Config) bool { return c.Path == builtPath || c.Path == builtName }
-	for _, f := range files {
+	for i, f := range files {
 		if !built(f) && !slices.Contains(configs, f.Path) {
-			return t, plugin.Refusedf("/body/config", "%s is no config of jscpd", f.Path)
+			return t, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "%s is no config of jscpd", f.Path)
 		}
 	}
 	names := configs
@@ -98,9 +99,10 @@ func readConfig(files []wire.Config) (thresholds, error) {
 		if at < 0 {
 			continue
 		}
+		data := fmt.Sprintf("/config/%d/data", at)
 		var obj map[string]json.RawMessage
 		if err := json.Unmarshal(files[at].Data.Data, &obj); err != nil || obj == nil {
-			return t, plugin.Unreadablef("/body/config", "%s is not a JSON object", name)
+			return t, plugin.Unreadablef(data, "%s is not a JSON object", name)
 		}
 		if name == "package.json" {
 			own, ok := obj["jscpd"]
@@ -109,11 +111,11 @@ func readConfig(files []wire.Config) (thresholds, error) {
 			}
 			obj = nil
 			if err := json.Unmarshal(own, &obj); err != nil || obj == nil {
-				return t, plugin.Unreadablef("/body/config", "the jscpd key of package.json is not a JSON object")
+				return t, plugin.Unreadablef(data, "the jscpd key of package.json is not a JSON object")
 			}
 		}
 		if err := numbers(obj, harmless, &t); err != nil {
-			return t, plugin.Unreadablef("/body/config", "%s: %v", name, err)
+			return t, plugin.Unreadablef(data, "%s: %v", name, err)
 		}
 		return t, nil
 	}
@@ -127,8 +129,12 @@ func (Jscpd) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	}
 	t, err := readConfig(req.Config)
 	if err != nil {
-		// A plan refuses: unreadable is no answer of this call.
-		return wire.PlanResponse{}, plugin.Refusedf("/body/config", "%v", err)
+		// A plan refuses, at the file's place: unreadable is no answer of this call.
+		at := "/config"
+		if fault := (*wire.Error)(nil); errors.As(err, &fault) && fault.Path != "" {
+			at = fault.Path
+		}
+		return wire.PlanResponse{}, plugin.Refusedf(at, "%v", err)
 	}
 	if req.Round != 0 {
 		return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round 0", req.Round)

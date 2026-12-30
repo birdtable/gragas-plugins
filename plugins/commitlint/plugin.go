@@ -129,16 +129,16 @@ func elsewhere(name string, data []byte) string {
 // one that needs another file are refused: a config that is not read is never taken for no config.
 func placed(config []wire.Config, refuse func(string, string, ...any) error) ([]wire.File, error) {
 	if err := plugin.RefuseUnsafePaths(config); err != nil {
-		return nil, err
+		return nil, refuse("/config", "%v", err)
 	}
 	files := []wire.File{}
 	for i, c := range config {
-		at := fmt.Sprintf("/body/config/%d", i)
+		at := fmt.Sprintf("/config/%d", i)
 		if c.Data == nil {
-			return nil, plugin.Refusedf(at, "%s came with no bytes, so the config is not read", c.Path)
+			return nil, refuse(at, "%s came with no bytes, so the config is not read", c.Path)
 		}
 		if why := elsewhere(c.Path, c.Data.Raw()); why != "" {
-			return nil, refuse(at, "%s: %s", c.Path, why)
+			return nil, refuse(at+"/data", "%s: %s", c.Path, why)
 		}
 		files = append(files, wire.File{Path: c.Path, Data: *c.Data})
 	}

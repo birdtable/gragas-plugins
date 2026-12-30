@@ -38,6 +38,12 @@ func bound(severity wire.Severity, trial bool, value string) wire.BuildEntry {
 	return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: entry, Target: "source", Severity: severity, Trial: trial, Value: wire.Value(value), Rules: []string{"git.commit.1"}}, Files: []string{}, Exempt: []string{}}
 }
 
+// linted is a run that exited with exit and printed out, with stderr beside it.
+func linted(exit int, out, stderr string) wire.Result {
+	cut := false
+	return wire.Result{Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte(out)}, Stderr: &wire.Bytes{Data: []byte(stderr)}, Cut: &cut, Files: []wire.File{}}
+}
+
 func cases() []kase {
 	pl := func(for_ wire.For, round int, g wire.Gathered, fixtures ...string) wire.PlanRequest {
 		return wire.PlanRequest{Gathered: g, For: for_, Target: "source", Fixtures: fixtures, Round: round}
@@ -54,6 +60,14 @@ func cases() []kase {
 	extends := conf(".commitlintrc.json", `{"extends":["`+extendLine+`"]}`)
 	message := wire.Result{Kind: wire.KindRead, Files: []wire.File{file("message.txt", "feat: a thing\n")}}
 	never := bound(wire.SeverityError, false, `["never"]`)
+	fi := func(runs ...wire.Result) wire.FindingsRequest {
+		// Round 1 holds the config's run, then one run a message.
+		for i := range runs {
+			runs[i].Round, runs[i].Step = 1, i
+		}
+		return wire.FindingsRequest{Gathered: gathered([]wire.Config{own}, runs...), Fixtures: []string{"message.txt"}}
+	}
+	shows := linted(0, `{"extends":[],"rules":{"body-empty":[2,"never"]}}`, "")
 	left := bu(never)
 	left.LeftOut = []wire.RuleLeftOut{{Rule: "git.commit.1", Folders: []string{}}}
 	shown := bu(never)
@@ -73,6 +87,8 @@ func cases() []kase {
 		{"build-refused-value", "build", bu(bound(wire.SeverityError, false, `["sometimes"]`))},
 		{"compare-unseen", "compare", co(file(".commitlintrc.json", `{"rules":{}}`))},
 		{"compare-package-without-key", "compare", co(file("package.json", `{"name":"p"}`))},
+		{"findings-clean", "findings", fi(shows, linted(0, `{"valid":true,"errorCount":0,"warningCount":0,"results":[{"valid":true,"errors":[],"warnings":[],"input":"feat: a thing"}]}`, ""))},
+		{"findings-failed", "findings", fi(linted(1, "", "Error: Cannot find module \"/scratch/x\"\n"), linted(1, "", ""))},
 	}
 }
 

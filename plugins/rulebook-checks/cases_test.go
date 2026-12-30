@@ -72,7 +72,7 @@ func cases(t *testing.T) []kase {
 	return []kase{
 		{"the placed config needs no step", "plan", plan(conf(placed, string(recorded(t))))},
 		{"a config without its data is read", "plan", plan(wire.Config{Path: placed})},
-		{"a path out of the project is refused", "plan", plan(conf("../checks.json", "{}"))},
+		{"a config that names another file is refused", "plan", plan(conf(placed, `{"extends":"../base.json","checks":{}}`))},
 		{"the entries of a read config", "entries", wire.EntriesRequest{Gathered: gathered(nil, read), Target: "config"}},
 		{"one package", "build", build(pkg("", sums, list))},
 		{"a folder that has a check off and a rule left out", "build", folders},

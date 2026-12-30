@@ -1,7 +1,7 @@
 {
   "error": {
     "code": "refused",
-    "message": "unreadable: .jscpd.json: the key \"ignore\" is not read by this plugin, and it may narrow what jscpd looks at (at /body/config)",
-    "path": "/body/config"
+    "message": "unreadable: .jscpd.json: the key \"ignore\" is not read by this plugin, and it may narrow what jscpd looks at (at /config/0/data)",
+    "path": "/config/0/data"
   }
 }
