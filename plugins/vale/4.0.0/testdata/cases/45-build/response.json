@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "two entries of House.Must differ, and the plugin writes one line",
+    "path": "/packages/0/entries/1/key"
+  }
+}

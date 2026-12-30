@@ -32,7 +32,7 @@ func plan(round int, have ...wire.Result) wire.PlanRequest {
 func serve(t *testing.T, op string, body any) string {
 	t.Helper()
 	b, _ := json.Marshal(body)
-	req, _ := json.Marshal(wire.Request{Contract: 3, Features: []string{}, Op: op, Body: b})
+	req, _ := json.Marshal(wire.Request{Contract: 4, Features: []string{}, Op: op, Body: b})
 	p, err := New()
 	if err != nil {
 		t.Fatal(err)
@@ -243,7 +243,8 @@ func TestTheServedAnswersAreStable(t *testing.T) {
 	for op, body := range map[string]any{
 		"entries": wire.EntriesRequest{Gathered: plan(0).Gathered, Target: "source"},
 		"rank":    wire.RankRequest{ToolVersion: "1.27.5", Pairs: []wire.Pair{{Key: "a", Aspect: wire.AspectValue, Preset: wire.Value("1"), Found: wire.Value("2")}}},
-		"preset":  wire.PresetRequest{ToolVersion: "1.27.5", Inputs: []wire.File{}, Entries: []wire.PresetEntry{}},
+		"build": wire.BuildRequest{ToolVersion: "1.27.5", Inputs: []wire.File{}, Places: map[string]wire.Value{}, Packages: []wire.BuildPackage{},
+			Own: []wire.File{}, LeftOut: []wire.RuleLeftOut{}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}, VersionFrom: "manifest"},
 	} {
 		if got := serve(t, op, body); !strings.Contains(got, "unsupported") {
 			t.Errorf("%s answered %s, want unsupported", op, got)

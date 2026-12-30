@@ -1,0 +1,23 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": ".commitlintrc.json",
+        "text": "{\n  \"rules\": {\n    \"body-empty\": [1, \"never\"]\n  }\n}\n",
+        "role": "built",
+        "folder": ""
+      }
+    ],
+    "requires": [],
+    "lines": [
+      {
+        "folder": "",
+        "file": ".commitlintrc.json",
+        "at": "/extends",
+        "form": "list",
+        "target": "./.gragas/presets/commitlint/.commitlintrc.json"
+      }
+    ],
+    "not_done": []
+  }
+}

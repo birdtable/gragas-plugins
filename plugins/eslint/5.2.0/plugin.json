@@ -1,0 +1,163 @@
+{
+  "contract": 4,
+  "needs": [
+    "off-entries",
+    "entry-except",
+    "built-results",
+    "compare-unseen"
+  ],
+  "kind": "tool",
+  "name": "eslint",
+  "version": "5.2.0",
+  "cannot": {
+    "set-twice": "compare cannot name what a project sets twice. ESLint 10.16.0, a flat config of two objects, the first with no-var error and no-restricted-globals [error, name], the second with no-var warn and [error, event]: --print-config answered {\"no-var\":[1],\"no-restricted-globals\":[2,\"event\"]}, the first setting of each gone."
+  },
+  "tool": "eslint",
+  "tool_versions": ">=10.13.0 <11.0.0",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "plan",
+    "entries",
+    "findings",
+    "rank",
+    "build",
+    "compare"
+  ],
+  "delivery": "extend",
+  "extends": true,
+  "warning": true,
+  "config_loads_code": true,
+  "code_configs": ["package.json"],
+  "build": {
+    "names": [
+      "eslint.config.mjs",
+      "eslint.shown.json"
+    ],
+    "inputs": [],
+    "mark": true,
+    "requires": [
+      {
+        "name": "typescript-eslint",
+        "versions": "=8.74.0"
+      },
+      {
+        "name": "@eslint-community/eslint-plugin-eslint-comments",
+        "versions": "=4.8.1"
+      },
+      {
+        "name": "@tanstack/eslint-plugin-query",
+        "versions": "=5.108.6"
+      },
+      {
+        "name": "eslint-plugin-import-x",
+        "versions": "=4.19.0"
+      },
+      {
+        "name": "eslint-plugin-jsx-a11y-x",
+        "versions": "=0.2.1"
+      },
+      {
+        "name": "eslint-plugin-react",
+        "versions": "=7.37.5"
+      },
+      {
+        "name": "@eslint-react/eslint-plugin",
+        "versions": "=5.28.8"
+      },
+      {
+        "name": "eslint-plugin-react-hooks",
+        "versions": "=7.1.1"
+      },
+      {
+        "name": "eslint-plugin-react-you-might-not-need-an-effect",
+        "versions": "=1.4.0"
+      },
+      {
+        "name": "eslint-plugin-zod",
+        "versions": "=5.4.0"
+      },
+      {
+        "name": "@vitest/eslint-plugin",
+        "versions": "=1.6.28"
+      },
+      {
+        "name": "eslint-plugin-check-file",
+        "versions": "=3.3.2"
+      },
+      {
+        "name": "eslint-plugin-i18next",
+        "versions": "=6.1.5"
+      },
+      {
+        "name": "eslint-plugin-react-refresh",
+        "versions": "=0.5.8"
+      },
+      {
+        "name": "eslint-plugin-storybook",
+        "versions": "=11.0.6"
+      }
+    ]
+  },
+  "wiring": {
+    "run_line": "node_modules/.bin/eslint .",
+    "install": [
+      "npm",
+      "install",
+      "--save-dev",
+      "--save-exact",
+      "--legacy-peer-deps",
+      "eslint@10.16.0",
+      "@eslint/js@10.0.1",
+      "typescript-eslint@8.74.0",
+      "typescript@6.0.3",
+      "@eslint-community/eslint-plugin-eslint-comments@4.8.1",
+      "@tanstack/eslint-plugin-query@5.108.6",
+      "eslint-plugin-import-x@4.19.0",
+      "eslint-plugin-jsx-a11y-x@0.2.1",
+      "eslint-plugin-react@7.37.5",
+      "@eslint-react/eslint-plugin@5.28.8",
+      "eslint-plugin-react-hooks@7.1.1",
+      "eslint-plugin-react-you-might-not-need-an-effect@1.4.0",
+      "eslint-plugin-zod@5.4.0",
+      "@vitest/eslint-plugin@1.6.28",
+      "eslint-plugin-check-file@3.3.2",
+      "eslint-plugin-i18next@6.1.5",
+      "eslint-plugin-react-refresh@0.5.8",
+      "eslint-plugin-storybook@11.0.6",
+      "@typescript-eslint/scope-manager@8.74.0",
+      "@typescript-eslint/utils@8.74.0"
+    ],
+    "install_plugin": [
+      "npm",
+      "install",
+      "--save-dev",
+      "--save-exact",
+      "--legacy-peer-deps",
+      "{name}@{versions}"
+    ]
+  },
+  "resolve_from": "node_modules",
+  "locate": {
+    "manifest": "package.json",
+    "name": "/name",
+    "version": "/version"
+  },
+  "programs": [
+    {
+      "id": "eslint",
+      "versions": ">=10.13.0 <11.0.0",
+      "version_argv": [
+        "--version"
+      ],
+      "manifest": "node_modules/eslint/package.json",
+      "script_at": "/bin/eslint",
+      "interpreter": "node"
+    }
+  ],
+  "waive": {
+    "comment": "// eslint-disable-next-line {entry} -- gragas waiver {waiver}"
+  },
+  "wasm": "sha256:5dff4ec92648a80efe36fd461e2f78c2d4ce8c5fd7c627310b73d4a4e0a5a3b1"
+}

@@ -1,0 +1,13 @@
+{
+  "ok": {
+    "lines": [],
+    "missing": [],
+    "unread": [],
+    "unseen": [
+      {
+        "file": ".commitlintrc.json",
+        "why": "this plugin does not compare a commitlint config, so how its rules stand against the rulebook is not told"
+      }
+    ]
+  }
+}

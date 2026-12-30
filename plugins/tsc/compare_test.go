@@ -135,3 +135,11 @@ func TestCompareLeavesAMemberItsEntryLetsGo(t *testing.T) {
 		}
 	}
 }
+
+// TestCompareHoldsTheStrictFamilyOfTypeScript6: strictBuiltinIteratorReturn is one of strict's, alwaysStrict is not.
+func TestCompareHoldsTheStrictFamilyOfTypeScript6(t *testing.T) {
+	lines, unread := held(t, []string{""}, [2]string{"tsconfig.json", "{\"compilerOptions\": {\"strict\": true,\n\"strictBuiltinIteratorReturn\": false}}"})
+	want(t, lines, unread, []string{"tsconfig.json:2 strict weaker"}, nil)
+	lines, unread = held(t, []string{""}, [2]string{"tsconfig.json", "{\"compilerOptions\": {\"strict\": true,\n\"alwaysStrict\": false}}"})
+	want(t, lines, unread, []string{"tsconfig.json:1 strict covered"}, nil)
+}

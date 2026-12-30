@@ -1,0 +1,30 @@
+{
+  "ok": {
+    "lines": [
+      {
+        "file": "project.json",
+        "line": 1,
+        "end_line": 1,
+        "rule": "",
+        "folders": [],
+        "verdict": "extra",
+        "theirs": [
+          "src/index.ts"
+        ]
+      },
+      {
+        "file": "project.json",
+        "line": 1,
+        "end_line": 1,
+        "rule": "",
+        "folders": [],
+        "verdict": "extra",
+        "theirs": [
+          "src/**/*.ts"
+        ]
+      }
+    ],
+    "missing": [],
+    "unread": []
+  }
+}

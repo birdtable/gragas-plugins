@@ -11,8 +11,8 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// configNames are the config names the plugin reads: those Vale 3.31 finds by itself, and the preset's.
-var configNames = []string{".vale.ini", "_vale.ini", "vale.ini", ".config/vale.ini", presetName}
+// configNames are the config names the plugin reads: those Vale 3.31 finds by itself, and the built file.
+var configNames = []string{".vale.ini", "_vale.ini", "vale.ini", ".config/vale.ini", builtName}
 
 // The plugin reads a config by an allowlist. Before any section it takes StylesPath, Vocab and MinAlertLevel, which
 // cannot weaken the check: the run asks for every level. In its one section it takes BasedOnStyles and a line per

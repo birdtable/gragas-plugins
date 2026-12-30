@@ -148,3 +148,28 @@ func TestPartsAreJoinedAsTheyStand(t *testing.T) {
 		}
 	}
 }
+
+// TestAFolderWithNoConfigIsDoneWhereTheOneAboveSwitchesOff: a folder with no rule of its own is read with the config
+// above it, and a rule that config switches off there is not in not_done. One it still reads there is.
+func TestAFolderWithNoConfigIsDoneWhereTheOneAboveSwitchesOff(t *testing.T) {
+	entry := func(key, rule string, files ...string) wire.BuildEntry {
+		return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "source", Severity: wire.SeverityError, Rules: []string{rule}}, Files: files}
+	}
+	scoped := entry("color-no-hex", "r1", "**/*.css")
+	got, err := Stylelint{}.Build(wire.BuildRequest{
+		LeftOut: []wire.RuleLeftOut{{Rule: "r1", Folders: []string{"lib"}}},
+		Packages: []wire.BuildPackage{
+			{Entries: []wire.BuildEntry{scoped, entry("length-zero-no-unit", "r2")}},
+			{Folder: "lib", Entries: []wire.BuildEntry{scoped}},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if off, want := nulls(t, got.Files[0].Text), []string{`["lib/**"] color-no-hex`}; !slices.Equal(off, want) {
+		t.Fatalf("off %q, want %q\n%s", off, want, got.Files[0].Text)
+	}
+	if missed, want := missedBy(got), []string{"r2 lib"}; !slices.Equal(missed, want) {
+		t.Errorf("not done %q, want %q", missed, want)
+	}
+}

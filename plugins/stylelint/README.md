@@ -112,7 +112,7 @@ own properties, and it names its rule ids.
 - A fixture whose name holds a brace is refused, and so is the key `__proto__` anywhere in what `build` writes.
 - A config that imports a file by a relative or absolute path is refused.
 - A rule of a Stylelint plugin (`scope/name`) makes `build` refuse the whole build.
-- `compare` and `rank` are not provided.
+- `rank` is not provided.
 - A config over 1 MiB is refused.
 
 ## Setting Stylelint up for gragas
@@ -125,13 +125,17 @@ range (`>=18.2.0 <19.0.0`):
 npm install --prefix /home/me/tools/stylelint stylelint@18.2.0
 ```
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.json`). Both paths are absolute:
 
-```yaml
-version: 1
-tool-paths:
-  "/home/me/src/shop":
-    "stylelint@18.2.0": "/home/me/tools/stylelint/node_modules/.bin/stylelint"
+```json
+{
+  "version": 1,
+  "tool-paths": {
+    "/home/me/src/shop": {
+      "stylelint@18.2.0": "/home/me/tools/stylelint/node_modules/.bin/stylelint"
+    }
+  }
+}
 ```
 
 To name it for every project, write the `stylelint@18.2.0` line in the tools file instead.

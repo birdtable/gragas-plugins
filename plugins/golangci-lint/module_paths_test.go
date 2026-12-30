@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -37,7 +38,7 @@ func TestThePathsHoldFromAModuleBelowTheRoot(t *testing.T) {
 	}
 	// The long name of the folder: on Windows t.TempDir gives a short (8.3) one, git answers with the long one, and the
 	// built file counts its paths from git's answer.
-	root, err := filepath.EvalSymlinks(t.TempDir())
+	root, err := confine.Final(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

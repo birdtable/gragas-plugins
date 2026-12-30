@@ -1,0 +1,30 @@
+{
+  "contract": 4,
+  "needs": [],
+  "kind": "tool",
+  "name": "lychee",
+  "version": "5.0.0",
+  "tool": "lychee",
+  "tool_versions": ">=0.24.2 <0.25.0",
+  "targets": ["source", "prose"],
+  "provides": ["plan", "entries", "findings", "build", "compare"],
+  "delivery": "place",
+  "extends": false,
+  "warning": false,
+  "config_loads_code": true,
+  "code_configs": ["lychee.toml", "Cargo.toml", "pyproject.toml", "package.json"],
+  "programs": [
+    {
+      "id": "lychee",
+      "versions": ">=0.24.2 <0.25.0",
+      "version_argv": ["--version"],
+      "version_pattern": "lychee ([0-9]+\\.[0-9]+\\.[0-9]+)",
+      "path": ".tools/bin/lychee"
+    }
+  ],
+  "build": {"own": "project.toml", "names": ["shared.lychee.toml", "shown.json"], "inputs": [], "mark": true},
+  "config": {"files": ["lychee.toml"]},
+  "place": ["shared.lychee.toml"],
+  "setting": {"file": "shared.lychee.toml", "argv": ["--config", "{file}"]},
+  "wasm": "sha256:f73c9f68900aae75dbe1687fc89645d4e786897ee9f982e586adaf3c57a4e631"
+}

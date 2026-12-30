@@ -1,6 +1,6 @@
 # vale
 
-The Vale plugin, on plugin contract 3. It serves the `prose` target. A rule's key is Vale's `Check`, `Style.Rule`.
+The Vale plugin. It serves the `prose` target. A rule's key is Vale's `Check`, `Style.Rule`.
 
 ## What it reads of a config
 
@@ -10,8 +10,8 @@ One of `.vale.ini`, `_vale.ini`, `vale.ini`, `.config/vale.ini` or `shared.vale.
 - one section, `[*]`, `[*.md]` or `[*.{md,markdown}]`: `BasedOnStyles`, and a line `Style.Rule = YES`, `NO`,
   `suggestion`, `warning` or `error` for each rule it sets.
 
-The plugin's manifest names no config file, so `gragas explain` and `gragas check` do not compare a project's own
-Vale config, `.config/vale.ini` included, with the rule book.
+`gragas explain` and `gragas check` read a project's own config for the keys a rule of the rule book binds. They read no
+style, so a rule that `BasedOnStyles` alone turns on has no line in it.
 
 Everything else is refused, because it would take text out of the check (`BlockIgnores`, `TokenIgnores`,
 `IgnoredScopes` and the like), run a program over the files (`Transform`, script rules), fetch styles the plugin has
@@ -36,18 +36,25 @@ options, and `Vale.Avoid` the rejected ones too.
 
 A `<!-- vale off -->` comment in a text turns the rules off for what follows it, and the plugin does not report it.
 
-## The preset
+## The built file
 
-`shared.vale.ini` holds one line for each rule of the entries, and no `BasedOnStyles`. A rule of a style other than
-`Vale` needs that style in `styles/` beside the file. `Vale.Terms` and `Vale.Avoid` come from a project's vocabulary,
-which the preset does not write, so it refuses them, as it refuses a rule `Vale` does not have.
+The plugin builds `shared.vale.ini` from the entries of every folder: one line for each rule, and no `BasedOnStyles`. A
+rule of a style other than `Vale` needs that style in `styles/` beside the file. `Vale.Terms` and `Vale.Avoid` come
+from a project's vocabulary, which the plugin does not write, so it refuses them, as it refuses a rule `Vale` does not
+have.
+
+It writes one section for every file, so a rule is on in every folder or in none: what a folder asks otherwise is
+named as not done. A trial rule, and a rule whose every asking is given a warning, is written as a warning. What is at
+report, or waits for a person, is written to `shown.json`.
 
 ## Build
 
 From the root of the repository:
 
 ```sh
-task wasm -- plugins/vale "$PWD/plugins/vale/3.0.1/plugin.wasm"
+task wasm -- plugins/vale "$PWD/plugins/vale/4.0.0/plugin.wasm"
 ```
 
-Then write the file's SHA-256 into `3.0.1/plugin.json`.
+Then write the file's SHA-256 into `4.0.0/plugin.json`.
+
+A project's own lines are not taken yet: with `.gragas/presets/vale/project.ini` there, the build is refused. `gragas check` says to move the lines of a config of the project's own there; they can't be moved there yet. With gragas's hook line, vale does not read the project's own config.

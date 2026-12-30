@@ -1,0 +1,12 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "entries",
+  "body": {
+    "tool_version": "5.4.4",
+    "scratch": "/scratch",
+    "config": [],
+    "have": [],
+    "target": "source"
+  }
+}

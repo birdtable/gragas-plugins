@@ -1,0 +1,36 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "5.0.5",
+    "version_from": "manifest",
+    "inputs": [],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "passWithNoTests",
+            "target": "config",
+            "severity": "error",
+            "value": 1,
+            "trial": false,
+            "rules": [
+              "tests.selection.8"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [],
+    "left_out": [],
+    "level": [],
+    "changed": [],
+    "shown": []
+  }
+}

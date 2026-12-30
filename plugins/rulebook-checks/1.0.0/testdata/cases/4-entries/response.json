@@ -1,0 +1,16 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "gate-steps/module-sums",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "name-lists/write-list",
+        "on": true,
+        "severity": "warning"
+      }
+    ]
+  }
+}

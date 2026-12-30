@@ -13,7 +13,7 @@ import (
 
 const (
 	realTool = "../../../.tools/bin/oasdiff"
-	stored   = "../4.0.0/testdata/rules.txt"
+	stored   = "../5.0.0/testdata/rules.txt"
 )
 
 // TestTheStoredRulesAreTheToolsOwn compares testdata/rules.txt, which rules.go is held to, with the list the pinned

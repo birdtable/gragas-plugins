@@ -1,5 +1,5 @@
 // Package configs_test holds what `gragas check`, at the pin of gate/pins.conf
-// and with its default settings, does with an ordinary config of each tool the
+// and with a settings file of the run's own, does with an ordinary config of each tool the
 // tree has a plugin for: it reads it, or refuses it naming the setting that
 // turns the sandbox on, or says it holds no reader for the tool. The bundles are
 // the tree's own.
@@ -17,11 +17,14 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/birdtable/go-files/confine"
 )
 
 const root = "../../.."
@@ -36,6 +39,8 @@ const (
 	refused
 	// noReader: check has no reader of the tool, whatever its config says.
 	noReader
+	// noRelease: check reads the tool from a file of the release, and the small book's holds none.
+	noRelease
 	// noFile: the tool takes no config file, so there is nothing to read.
 	noFile
 	// notReady: the tool is not on this machine, so check reads nothing of it.
@@ -44,10 +49,11 @@ const (
 
 // reasons is what the not-checked row of an outcome says.
 var reasons = map[outcome]string{
-	refused:  "sandbox: netblock",
-	noReader: "no reader is held for this tool",
-	noFile:   "it takes no config file, so there is nothing to compare them with",
-	notReady: "is not ready on this machine",
+	refused:   "the sandbox setting is not netblock",
+	noReader:  "no reader is held for this tool",
+	noRelease: "the release holds no file",
+	noFile:    "it takes no config file, so there is nothing to compare them with",
+	notReady:  "is not ready on this machine",
 }
 
 type project struct {
@@ -61,7 +67,18 @@ type project struct {
 	met, missed string
 	// after are files the project adds once its release is pinned.
 	after map[string]string
+	// bound are the entries of the small book, for a plugin that builds no preset of a made-up key. Without them the
+	// book binds met and missed.
+	bound []binding
+	// compared is a tool whose plugin compares the project's own files with the placed one, so a finding for missed
+	// stands before that file is taken away too.
+	compared bool
+	// asLeft starts the one row check gives the tool on the project as init left it; none where empty.
+	asLeft string
 }
+
+// binding is an entry of the small book: its key, and its value and options as JSON.
+type binding struct{ key, value, options string }
 
 func golangci(name, file, text string, want outcome) project {
 	return project{
@@ -94,9 +111,14 @@ var projects = []project{
 		},
 	},
 	{
-		// check reads gitleaks' TOML itself and does not call the plugin
-		name: "gitleaks", plugin: "gitleaks", want: read, met: "extend.useDefault", missed: "extend.path",
-		files: map[string]string{".gitleaks.toml": "[extend]\nuseDefault = true\n"},
+		// gitleaks is compared by its plugin, so a finding names the rule: the first rule binds github-pat, the second
+		// private-key, which the config switches off.
+		name: "gitleaks", plugin: "gitleaks", want: read, met: "go.errors.1", missed: "go.errors.2",
+		bound:    []binding{{key: "github-pat"}, {key: "private-key"}},
+		compared: true,
+		// The pinned engine reads the line of a config as YAML, which a TOML table is not.
+		asLeft: "gitleaks: the rules placed for it may not be in force: .gitleaks.toml could not be read: yaml: ",
+		files:  map[string]string{".gitleaks.toml": "[extend]\nuseDefault = true\ndisabledRules = [\"private-key\"]\n"},
 	},
 	{
 		name: "ast-grep", plugin: "ast-grep", want: notReady, met: "one", missed: "two",
@@ -107,8 +129,13 @@ var projects = []project{
 		files: map[string]string{"conftest.toml": "policy = \"policy\"\n"},
 	},
 	{
-		name: "dependency-cruiser", plugin: "dependency-cruiser", want: noReader, met: "one", missed: "two",
-		files: map[string]string{".dependency-cruiser.json": `{"forbidden":[]}` + "\n"},
+		name: "dependency-cruiser", plugin: "dependency-cruiser", want: refused, bound: []binding{{key: "no-circular", value: `{"circular": true}`, options: `{"path": "^src"}`}},
+		met: "one", missed: "two",
+		files: map[string]string{
+			".dependency-cruiser.json": `{"forbidden":[]}` + "\n",
+			"node_modules/.keep":       "",
+			"package.json":             `{"name":"example","private":true}` + "\n",
+		},
 	},
 	{
 		name: "go", plugin: "go", want: noFile, met: "one", missed: "two",
@@ -118,19 +145,26 @@ var projects = []project{
 		files: map[string]string{".markdownlint-cli2.jsonc": `{"config":{"MD013":false}}` + "\n"},
 	},
 	{
-		name: "cspell", plugin: "cspell", want: noReader, met: "one", missed: "two",
-		files: map[string]string{"cspell.json": `{"version":"0.2","language":"en"}` + "\n"},
+		name: "cspell", plugin: "cspell", want: refused, bound: []binding{{key: "language", value: `"en"`}},
+		met: "one", missed: "two",
+		files: map[string]string{
+			"cspell.json":        `{"version":"0.2","language":"en"}` + "\n",
+			"node_modules/.keep": "",
+			"package.json":       `{"name":"example","private":true}` + "\n",
+		},
 	},
 	{
 		name: "html-validate", plugin: "html-validate", want: noReader, met: "no-inline-style", missed: "void-style",
 		files: map[string]string{".htmlvalidate.json": `{"rules":{}}` + "\n"},
 	},
 	{
-		name: "lychee", plugin: "lychee", want: noReader, met: "one", missed: "two",
+		name: "lychee", plugin: "lychee", want: notReady, bound: []binding{{key: "offline", value: "true"}},
+		met: "one", missed: "two",
 		files: map[string]string{"lychee.toml": "offline = true\n"},
 	},
 	{
-		name: "vale", plugin: "vale", want: noReader, met: "one", missed: "two",
+		name: "vale", plugin: "vale", want: notReady, bound: []binding{{key: "Vale.Repetition"}, {key: "Vale.Spelling"}},
+		met: "one", missed: "two",
 		files: map[string]string{".vale.ini": "StylesPath = styles\n\n[*.md]\nBasedOnStyles = Vale\n"},
 	},
 	{
@@ -150,23 +184,34 @@ var projects = []project{
 		files: map[string]string{"osv-scanner.toml": "IgnoredVulns = []\n"},
 	},
 	{
-		name: "spectral", plugin: "spectral", want: noReader, met: "one", missed: "two",
-		files: map[string]string{".spectral.yaml": "extends: spectral:oas\n"},
+		name: "spectral", plugin: "spectral", want: refused, bound: []binding{{key: "operation-description"}, {key: "info-contact"}},
+		met: "one", missed: "two",
+		files: map[string]string{
+			".spectral.yaml":     "extends: spectral:oas\n",
+			"node_modules/.keep": "",
+			"package.json":       `{"name":"example","private":true}` + "\n",
+		},
 	},
 	{
-		name: "squawk", plugin: "squawk", want: noReader, met: "one", missed: "two",
-		files: map[string]string{".squawk.toml": "excluded_rules = []\n"},
+		name: "squawk", plugin: "squawk", want: refused, bound: []binding{{key: "require-lock-timeout"}, {key: "require-statement-timeout"}},
+		met: "one", missed: "two",
+		files: map[string]string{
+			".squawk.toml":       "excluded_rules = []\n",
+			"node_modules/.keep": "",
+			"package.json":       `{"name":"example","private":true}` + "\n",
+		},
 	},
 	{
 		name: "syncpack", plugin: "syncpack", want: refused, met: "DiffersToLocal", missed: "DiffersToPin",
 		files: map[string]string{".syncpackrc.json": `{"versionGroups":[]}` + "\n"},
 	},
 	{
-		name: "oasdiff", plugin: "oasdiff", want: noReader, met: "one", missed: "two",
+		name: "oasdiff", plugin: "oasdiff", want: notReady, bound: []binding{{key: "response-optional-property-removed"}, {key: "api-path-removed-without-deprecation"}},
+		met: "one", missed: "two",
 		files: map[string]string{"oasdiff-severity-levels.txt": "api-removed-without-deprecation err\n"},
 	},
 	{
-		name: "prettier", plugin: "prettier", want: noReader, met: "one", missed: "two",
+		name: "prettier", plugin: "prettier", want: noRelease, met: "one", missed: "two",
 		files: map[string]string{".prettierrc": "semi: true\n"},
 	},
 	{
@@ -174,7 +219,28 @@ var projects = []project{
 		files: map[string]string{".stylelintrc.json": `{"rules":{}}` + "\n"},
 	},
 	{
-		name: "knip", plugin: "knip", want: noReader, met: "one", missed: "two",
+		name: "commitlint", plugin: "commitlint", want: noReader, met: "body-empty", missed: "body-empty",
+		bound: []binding{{key: "body-empty", value: `["never"]`}},
+		files: map[string]string{"commitlint.config.js": "export default {};\n"},
+	},
+	{
+		name: "jscpd", plugin: "jscpd", want: refused, met: "jscpd/duplicate-code", missed: "jscpd/duplicate-code",
+		bound: []binding{{key: "jscpd/duplicate-code", options: `{"minLines": 5, "minTokens": 50}`}},
+		files: map[string]string{
+			".jscpd.json":        "{}\n",
+			"node_modules/.keep": "",
+			"package.json":       `{"name":"example","private":true}` + "\n",
+		},
+	},
+	{
+		name: "rulebook-checks", plugin: "rulebook-checks", want: refused, met: "gate-steps/module-sums", missed: "name-lists/write-list",
+		files: map[string]string{
+			"node_modules/.keep": "",
+			"package.json":       `{"name":"example","private":true}` + "\n",
+		},
+	},
+	{
+		name: "knip", plugin: "knip", want: refused, met: "dependencies", missed: "files",
 		files: map[string]string{"knip.json": `{"entry":["index.js"]}` + "\n"},
 	},
 }
@@ -193,20 +259,29 @@ func TestEveryPluginHasAProject(t *testing.T) {
 	for _, p := range projects {
 		held = append(held, p.plugin)
 	}
-	// A harness takes no tool's config, so it has no project here.
-	list, err := os.ReadFile(filepath.Join(root, "gate", "harness-plugins"))
-	if err != nil {
-		t.Fatal(err)
+	for _, c := range referenced {
+		held = append(held, c.plugin)
 	}
-	for line := range strings.Lines(string(list)) {
-		fields := strings.Fields(line)
-		if len(fields) == 0 || strings.HasPrefix(fields[0], "#") {
+	// A harness takes no tool's config, so it has no project here.
+	for _, m := range manifests {
+		data, err := os.ReadFile(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var manifest struct {
+			Kind string `json:"kind"`
+		}
+		if err := json.Unmarshal(data, &manifest); err != nil {
+			t.Fatalf("%s: %v", m, err)
+		}
+		if manifest.Kind != "harness" {
 			continue
 		}
-		if slices.Contains(held, fields[0]) {
-			t.Errorf("%s is a harness by gate/harness-plugins, and has a project here", fields[0])
+		harness := filepath.Base(filepath.Dir(filepath.Dir(m)))
+		if slices.Contains(held, harness) {
+			t.Errorf("%s is a harness, and has a project here", harness)
 		}
-		tree = slices.DeleteFunc(tree, func(name string) bool { return name == fields[0] })
+		tree = slices.DeleteFunc(tree, func(name string) bool { return name == harness })
 	}
 	for _, names := range []*[]string{&tree, &held} {
 		slices.Sort(*names)
@@ -238,6 +313,49 @@ func TestCheckWithAnOrdinaryConfig(t *testing.T) {
 	slices.Sort(waiting)
 	waiting = slices.Compact(waiting)
 	t.Logf("not moved yet (plugin contract 3, not checked): %d: %s", len(waiting), strings.Join(waiting, " "))
+}
+
+// referenced are the plugins whose built file the tool never reads: check compares the project's own config with what
+// the release gives. good meets it, weak does not.
+var referenced = []struct {
+	plugin, file, good, weak string
+	bound                    binding
+}{
+	{
+		plugin: "vitest", file: "vitest.config.ts", bound: binding{key: "passWithNoTests", value: "false"},
+		good: "import { defineConfig } from 'vitest/config'\nexport default defineConfig({ test: { passWithNoTests: false } })\n", weak: "import { defineConfig } from 'vitest/config'\nexport default defineConfig({ test: { passWithNoTests: true } })\n",
+	},
+}
+
+// TestCheckComparesAReferenceConfig. Risk: a plugin whose built file the tool never reads and whose rules check then
+// drops, so a config weaker than the release's passes, or one it says it did not check.
+func TestCheckComparesAReferenceConfig(t *testing.T) {
+	onHostedRunner(t)
+	for _, c := range referenced {
+		for _, config := range []struct {
+			name, text string
+			weaker     bool
+		}{{"meets it", c.good, false}, {"is weaker", c.weak, true}} {
+			t.Run(c.plugin+" "+config.name, func(t *testing.T) {
+				t.Parallel()
+				p := project{
+					name: c.plugin, plugin: c.plugin, met: config.name, bound: []binding{c.bound},
+					after: map[string]string{c.file: config.text},
+				}
+				out := check(t, p, bundle(t, c.plugin))
+				// Windows reads no #! line, so no Vitest is named to it there, and it has no block for the network:
+				// the config is not read, check says so, and there is no finding.
+				windows := runtime.GOOS == "windows"
+				if row := out.notChecked[out.tool]; (row != "") != windows {
+					t.Errorf("the row of %s is %q\n%s", out.tool, row, out.text)
+				}
+				found := slices.ContainsFunc(out.findings, func(f string) bool { return strings.Contains(f, c.file) })
+				if found != (config.weaker && !windows) {
+					t.Errorf("a finding on %s is %v, want %v\n%s", c.file, found, config.weaker && !windows, out.text)
+				}
+			})
+		}
+	}
 }
 
 // ownConfigs are projects that keep a config the tool takes by itself. Each file of named is a finding, whatever it
@@ -368,8 +486,7 @@ func moved(t *testing.T, plugin string) bool {
 }
 
 // suitsThePlant says whether a manifest that says true turns p's case red: p is read through the plugin, and only
-// because its manifest says config_loads_code false over a JSON or YAML config. A TOML config is refused whatever the
-// manifest says, or, as gitleaks', read with no call of the plugin.
+// because its manifest says config_loads_code false over a JSON or YAML config. A TOML config is not judged so.
 func suitsThePlant(t *testing.T, p project) bool {
 	t.Helper()
 	if p.want != read || readManifest(t, bundle(t, p.plugin))["config_loads_code"] != false {
@@ -444,9 +561,11 @@ type result struct {
 // judge is nil where check did with the project what it says it does.
 func judge(p project, r result) error {
 	row, unchecked := r.notChecked[r.tool]
+	// gragas writes "(<tool> <key>)" where it reads a config itself, and names the rule in the finding's entity where
+	// the plugin compares it.
 	has := func(key string) bool {
 		return slices.ContainsFunc(r.findings, func(f string) bool {
-			return strings.Contains(f, "("+r.tool+" "+key+")")
+			return strings.Contains(f, "("+r.tool+" "+key+")") || strings.Contains(f, `"entity":"`+r.tool+" "+key+`"`)
 		})
 	}
 	if p.want != read {
@@ -504,8 +623,9 @@ func TestOnlyAHostedRunnerApproves(t *testing.T) {
 }
 
 // check makes the project, adds and approves the bundle, and runs gragas check
-// in it, in a new home. Where a linter is needed, a settings file names a tools
-// file, and that names the linter in a folder outside the project.
+// in it, in a new home, with a settings file of its own that sets the sandbox
+// as sandboxOf says. Where a linter is needed, that file names a tools file, and that
+// names the linter in a folder outside the project.
 func check(t *testing.T, p project, bundleDir string) result {
 	t.Helper()
 	onHostedRunner(t)
@@ -548,9 +668,21 @@ func check(t *testing.T, p project, bundleDir string) result {
 		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.invalid",
 		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.invalid")
 	// A refusal comes before any tool is looked for, so only a read needs one.
-	if p.plugin == "golangci-lint" && p.want == read {
-		env = append(env, "GRAGAS_CONFIG="+named(t, bundleDir, linter(t)))
+	program := ""
+	if of, ok := programs[p.plugin]; ok && p.want == read {
+		var err error
+		if program, err = of(); err != nil {
+			t.Fatal(err)
+		}
 	}
+	settings := ""
+	if p.plugin == "vitest" && runtime.GOOS != "windows" {
+		settings = vitestSettings(t, sandboxOf(p.want))
+		env = append(env, "PATH="+ownNode(t)+string(os.PathListSeparator)+os.Getenv("PATH"))
+	} else {
+		settings = settingsFile(t, bundleDir, program, sandboxOf(p.want))
+	}
+	env = append(env, "GRAGAS_CONFIG="+settings)
 
 	abs, err := filepath.Abs(bundleDir)
 	if err != nil {
@@ -581,6 +713,26 @@ func check(t *testing.T, p project, bundleDir string) result {
 	}
 
 	return checked(t, dir, env, bin, tool)
+}
+
+// ownNode is a folder that holds a copy of node, for the head of a run's PATH.
+// The runner keeps node in a folder its group can write, which a run leaves out,
+// and a link would lead back there.
+func ownNode(t *testing.T) string {
+	t.Helper()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(node)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := owned(t)
+	if err := os.WriteFile(filepath.Join(dir, "node"), data, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }
 
 // checked runs gragas check in dir and reads its document for the tool.
@@ -659,7 +811,7 @@ type release struct{ from, version string }
 var releases sync.Map
 
 func released(p project, tool, target, bundle, id string, manifest map[string]any) (release, error) {
-	once, _ := releases.LoadOrStore(bundle+" "+p.met+" "+p.missed, sync.OnceValues(func() (release, error) {
+	once, _ := releases.LoadOrStore(fmt.Sprint(bundle, p.met, p.missed, p.bound), sync.OnceValues(func() (release, error) {
 		return releaseBook(p, tool, target, bundle, id, manifest)
 	}))
 	return once.(func() (release, error))()
@@ -676,7 +828,7 @@ func releaseBook(p project, tool, target, bundle, id string, manifest map[string
 	}
 	// The long name: on Windows the temp folder comes as a short (8.3) one, and
 	// the pin and the printed lines carry this path.
-	if top, err = filepath.EvalSymlinks(top); err != nil {
+	if top, err = confine.Final(top); err != nil {
 		return none, err
 	}
 	files := tables(p, tool, target)
@@ -762,7 +914,7 @@ func releaseBook(p project, tool, target, bundle, id string, manifest map[string
 // line goes into a CI file, so nothing is asked of the project that it lacks.
 func pinRelease(t *testing.T, dir string, env []string, bin string, made release, p project, tool string, manifest map[string]any) {
 	t.Helper()
-	words := []string{"init", "--kind", "project", "--rulebook", "example", "--from", made.from, "--version", made.version, "--parts", "go"}
+	words := []string{"init", "--kind", "project", "--rulebook", "example", "--from", made.from, "--version", made.version, "--tags", "part:go"}
 	// Without --apply nothing is written, and the plan ends not ready.
 	plan, _ := try(dir, env, bin, words...)
 	line := regexp.MustCompile(`plugin approve --from \S+ --version \S+ --content-hash (t2:[0-9a-f]{64})(?: --digest (sha256:[0-9a-f]{64}))?`).
@@ -802,11 +954,14 @@ func pinRelease(t *testing.T, dir string, env []string, bin string, made release
 	// read the placed file.
 	if p.want == read {
 		out := checked(t, dir, env, bin, tool)
-		if msg, there := out.notChecked[tool]; there {
+		msg, there := out.notChecked[tool]
+		switch {
+		case p.asLeft == "" && there:
 			t.Errorf("the project as init left it: %s is not checked: %s\n%s", tool, msg, out.text)
+		case p.asLeft != "" && (!strings.HasPrefix(msg, p.asLeft) || strings.Contains(msg, "were not checked")):
+			t.Errorf("the project as init left it: the row of %s is %q, want the one that starts %q\n%s", tool, msg, p.asLeft, out.text)
 		}
-		missed := "(" + tool + " " + p.missed + ")"
-		if slices.ContainsFunc(out.findings, func(f string) bool { return strings.Contains(f, missed) }) {
+		if missed := "(" + tool + " " + p.missed + ")"; !p.compared && slices.ContainsFunc(out.findings, func(f string) bool { return strings.Contains(f, missed) }) {
 			t.Errorf("the project as init left it: a finding for %s, so the placed file was not read\n%s", missed, out.text)
 		}
 	}
@@ -860,7 +1015,7 @@ func find(v any, key string) (map[string]any, bool) {
 func owned(t *testing.T) string {
 	t.Helper()
 	// The long name, where Windows gives a short (8.3) one: git answers with it.
-	dir, err := filepath.EvalSymlinks(t.TempDir())
+	dir, err := confine.Final(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -870,28 +1025,34 @@ func owned(t *testing.T) string {
 	return dir
 }
 
-// book is a project's pin and the book beside it: one rule that binds the two
-// keys of p's config to the tool.
+// book is a project that follows the small book in its folder book: the pin,
+// and the book's tables.
 func book(p project, tool, target string) map[string]string {
-	rules := "format: 3\npart: go\nconcern: errors\nrules:\n"
-	for i, key := range []string{p.met, p.missed} {
-		rules += fmt.Sprintf("  - id: go.errors.%d\n    statement: Hold the key.\n    strength: must\n    status: active\n    origin: authored\n    sources:\n      - {ref: effective-go, backs: rule}\n    bindings:\n      - {tool: %s, target: %s, key: %s, severity: error, rung: 0, run_point: push}\n", i+1, tool, target, key)
+	files := map[string]string{
+		".gragas/pin.json": `{"format":1,"rulebooks":[{"name":"example","source":"book"}],"tags":["part:go"]}` + "\n",
 	}
-	return map[string]string{
-		".gragas/pin.json":                   `{"format":1,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n",
-		"book/rulebook.yaml":                 "format: 3\nname: example\nversion: 1.0.0\nkind: base\nlicences:\n  rules: CC-BY-4.0\nlanguage: en\nowners: [team-a]\ngovernance:\n  contribution: open\n  decision_required: false\n  trial_releases: 1\n  review_days: 30\n",
-		"book/structure.yaml":                "format: 3\nlayers:\n  - slug: language\n    name: Language\n    parts:\n      - slug: go\n        name: Go\n        concerns:\n          - slug: errors\n            name: Errors\nkinds: []\n",
-		"book/sources.yaml":                  "format: 3\nsources:\n  - slug: effective-go\n    kind: guide\n    title: Effective Go\n    locator: https://go.dev/doc/effective_go\n    attribution: The Go authors\n    verified: \"2026-11-01\"\n",
-		"book/language/go/rules/errors.yaml": rules,
+	for name, text := range tables(p, tool, target) {
+		files["book/"+name] = text
 	}
+	return files
 }
 
-// tables is the small book of book, kept as tables: a release is made of that
-// form alone.
+// tables is the small book, kept as tables.
 func tables(p project, tool, target string) map[string]string {
 	rules := ""
-	for i, key := range []string{p.met, p.missed} {
-		rules += fmt.Sprintf(`{"id":"go.errors.%d","statement":"Hold the key.","strength":"must","status":"active","origin":"authored","files":["**/*.go"],"tags":["go","go.errors","lang"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":%q,"target":%q,"entry":%q,"severity":"error","rung":0,"run_point":"push"}]}`+"\n", i+1, tool, target, key)
+	bound := p.bound
+	if bound == nil {
+		bound = []binding{{key: p.met}, {key: p.missed}}
+	}
+	for i, b := range bound {
+		more := ""
+		if b.value != "" {
+			more += `,"value":` + b.value
+		}
+		if b.options != "" {
+			more += `,"options":` + b.options
+		}
+		rules += fmt.Sprintf(`{"id":"go.errors.%d","statement":"Hold the key.","strength":"must","status":"active","origin":"authored","files":["**/*.go"],"tags":["go","go.errors","lang"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":%q,"target":%q,"entry":%q,"severity":"error","rung":0,"run_point":"push"%s}]}`+"\n", i+1, tool, target, b.key, more)
 	}
 	return map[string]string{
 		"rulebook/rulebook.json": `{
@@ -1006,9 +1167,8 @@ func install(name string, argv []string) (string, error) {
 	return filepath.Join(dir, made[0].Name()), nil
 }
 
-// engine is the version the pinned gragas is built as: the release tagged on
-// the pinned commit.
-const engine = "0.10.0"
+// engine is the version the pinned gragas commit is built as.
+const engine = "0.13.0"
 
 var pinned = sync.OnceValues(func() (string, error) {
 	data, err := os.ReadFile(filepath.Join(root, "gate", "pins.conf"))
@@ -1022,9 +1182,15 @@ var pinned = sync.OnceValues(func() (string, error) {
 	return install("gragas", []string{"go", "install", "-ldflags=-X main.version=v" + engine, "github.com/birdtable/gragas/cmd/gragas@" + string(pin[1])})
 })
 
-// linted is golangci-lint as its manifest's own install line builds it.
-var linted = sync.OnceValues(func() (string, error) {
-	manifest, err := newest("golangci-lint")
+// programs are the tools a read case installs, each as its manifest's own install line builds it.
+var programs = map[string]func() (string, error){"golangci-lint": installed("golangci-lint"), "gitleaks": installed("gitleaks")}
+
+func installed(name string) func() (string, error) {
+	return sync.OnceValues(func() (string, error) { return fromManifest(name) })
+}
+
+func fromManifest(name string) (string, error) {
+	manifest, err := newest(name)
 	if err != nil {
 		return "", err
 	}
@@ -1041,10 +1207,10 @@ var linted = sync.OnceValues(func() (string, error) {
 		return "", err
 	}
 	if len(m.Wiring.Install) == 0 {
-		return "", errors.New("the golangci-lint manifest names no install line")
+		return "", fmt.Errorf("the %s manifest names no install line", name)
 	}
-	return install("golangci-lint", m.Wiring.Install)
-})
+	return install(name, m.Wiring.Install)
+}
 
 func gragas(t *testing.T) string {
 	t.Helper()
@@ -1055,43 +1221,78 @@ func gragas(t *testing.T) string {
 	return path
 }
 
-func linter(t *testing.T) string {
-	t.Helper()
-	path, err := linted()
-	if err != nil {
-		t.Fatal(err)
+// sandboxOf is the sandbox setting a case is run with. A refusal is given only
+// while it is not netblock. A read on Windows, which has no block, would leave
+// the linter unrun behind netblock, so it is none there, on a hosted runner and
+// for a program the test installs.
+func sandboxOf(want outcome) string {
+	if want == refused || (want == read && runtime.GOOS == "windows") {
+		return "none"
 	}
-	return path
+	return "netblock"
 }
 
-// named copies the linter into a folder of its own and gives a settings file
-// whose tools file names it there, at the version the bundle's install line
-// builds. gragas runs no program that lies in the project.
-func named(t *testing.T, bundleDir, program string) string {
+// settingsFile gives a settings file of the run's own with the sandbox as
+// given. Where program is given, it is copied into a folder of its own and
+// the settings name a tools file that names it there, at the version the
+// bundle's install line builds. gragas runs no program that lies in the project.
+func settingsFile(t *testing.T, bundleDir, program, sandbox string) string {
 	t.Helper()
-	wiring, _ := readManifest(t, bundleDir)["wiring"].(map[string]any)
-	argv, _ := wiring["install"].([]any)
-	if len(argv) == 0 {
-		t.Fatalf("the manifest in %s names no install line", bundleDir)
+	dir := owned(t)
+	settings := map[string]any{"version": 1, "sandbox": sandbox}
+	if program != "" {
+		wiring, _ := readManifest(t, bundleDir)["wiring"].(map[string]any)
+		argv, _ := wiring["install"].([]any)
+		if len(argv) == 0 {
+			t.Fatalf("the manifest in %s names no install line", bundleDir)
+		}
+		_, version, ok := strings.Cut(fmt.Sprint(argv[len(argv)-1]), "@v")
+		if !ok {
+			t.Fatalf("the install line in %s ends on no version: %v", bundleDir, argv)
+		}
+		data, err := os.ReadFile(program)
+		if err != nil {
+			t.Fatal(err)
+		}
+		placed := filepath.Join(dir, filepath.Base(program))
+		if err := os.WriteFile(placed, data, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		tools := filepath.Join(dir, "tools.json")
+		writeJSON(t, tools, map[string]any{"version": 1, "tools": map[string]string{fmt.Sprint(readManifest(t, bundleDir)["tool"]) + "@" + version: placed}})
+		settings["tools"] = tools
 	}
-	_, version, ok := strings.Cut(fmt.Sprint(argv[len(argv)-1]), "@v")
-	if !ok {
-		t.Fatalf("the install line in %s ends on no version: %v", bundleDir, argv)
-	}
-	data, err := os.ReadFile(program)
+	name := filepath.Join(dir, "settings.json")
+	writeJSON(t, name, settings)
+	return name
+}
+
+// vitestVersion is the Vitest installed for the run, inside the plugin's tool_versions.
+const vitestVersion = "3.2.4"
+
+// vitestSettings is a settings file whose tools file names a Vitest installed outside the project, with no script of
+// any package run: gragas takes no tool below the project.
+func vitestSettings(t *testing.T, sandbox string) string {
+	t.Helper()
+	dir := owned(t)
+	run(t, dir, childEnv(), "npm", "install", "--prefix", dir, "--save-exact", "--ignore-scripts", "--before=2026-12-01",
+		"--no-audit", "--no-fund", "vitest@"+vitestVersion)
+	tools := filepath.Join(dir, "tools.json")
+	writeJSON(t, tools, map[string]any{"version": 1, "tools": map[string]string{
+		"vitest@" + vitestVersion: filepath.Join(dir, "node_modules", "vitest", "vitest.mjs"),
+	}})
+	name := filepath.Join(dir, "settings.json")
+	writeJSON(t, name, map[string]any{"version": 1, "sandbox": sandbox, "tools": tools})
+	return name
+}
+
+func writeJSON(t *testing.T, path string, value any) {
+	t.Helper()
+	data, err := json.Marshal(value)
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := owned(t)
-	placed := filepath.Join(dir, filepath.Base(program))
-	if err := os.WriteFile(placed, data, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	tools := filepath.Join(dir, "tools.yaml")
-	write(t, tools, fmt.Sprintf("version: 1\ntools:\n  golangci-lint@%s: %q\n", version, placed))
-	settings := filepath.Join(dir, "settings.yaml")
-	write(t, settings, fmt.Sprintf("version: 1\ntools: %q\n", tools))
-	return settings
+	write(t, path, string(data)+"\n")
 }
 
 // freshHome is the environment with home as the home folder and nothing that

@@ -1,4 +1,4 @@
-// Command oasdiff is the oasdiff plugin of plugin contract 3, written on the SDK's plugin package: oasdiff compares
+// Command oasdiff is the oasdiff plugin of plugin contract 4, written on the SDK's plugin package: oasdiff compares
 // two documents, and one example file holds both. Built for wasip1 it is plugins/oasdiff/<version>/plugin.wasm.
 package main
 

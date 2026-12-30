@@ -31,17 +31,22 @@ var starts = map[string]string{
 	"go":            "go",
 	"golangci-lint": "golangci-lint",
 	"html-validate": "node_modules/.bin/html-validate",
+	"jscpd":         "node_modules/.bin/jscpd",
 	"knip":          "node_modules/.bin/knip",
 	"prettier":      "node_modules/.bin/prettier",
-	"syncpack":      "node_modules/.bin/syncpack",
-	"tsc":           "node_modules/.bin/tsc",
-	"vale":          "vale",
-	"zizmor":        "zizmor",
+	// Its checkers are a script of the installed package, which node runs.
+	"rulebook-checks": "node",
+	"syncpack":        "node_modules/.bin/syncpack",
+	"tsc":             "node_modules/.bin/tsc",
+	"vale":            "vale",
+	"zizmor":          "zizmor",
 }
 
 // noLine is the plugins with no run line, each with why.
 var noLine = map[string]string{
 	"claude-code":        "a harness, not a linter",
+	"claude-review":      "a harness, not a linter",
+	"commitlint":         "it reads a commit message, not the tree",
 	"conftest":           "only the project knows its inputs",
 	"dependency-cruiser": "only the project knows its source folders",
 	"lychee":             "asks the network",
@@ -51,6 +56,7 @@ var noLine = map[string]string{
 	"spectral":           "only the project knows its API files",
 	"squawk":             "only the project knows its migrations",
 	"stylelint":          "needs a glob, which the form cannot hold",
+	"vitest":             "its config is read, and no run of it is judged",
 }
 
 // plain is every word a line may hold beside its first and its setting: a new one is a decision made here.
@@ -58,12 +64,17 @@ var plain = []string{".", "git", "lint", "scan", "--check", "--noEmit", "--no-pr
 	"--strict-collection", // zizmor: a file it cannot read fails the run, and is not left out
 	"-shellcheck=",        // actionlint: starts no shellcheck it finds on the PATH
 	"-pyflakes=",          // actionlint: starts no pyflakes it finds on the PATH
+	"node_modules/{build}/checkers/rulebook-checks/run.mjs", // rulebook-checks: the checkers of the installed package
+	"--table", "{table}", // rulebook-checks: the digest of the release's table of checks
+	"--exit-code=1", // jscpd: a clone fails the run, where jscpd by itself exits 0
 }
 
 // required is the words a line is refused without.
 var required = map[string][]string{
-	"gitleaks": {"--redact"},  // else a hook writes the secret it found to the terminal
-	"zizmor":   {"--offline"}, // else a token in the shell sends it to the network
+	"rulebook-checks": {"--table", "{table}"}, // without it the runner takes any table
+	"gitleaks":        {"--redact"},           // else a hook writes the secret it found to the terminal
+	"jscpd":           {"--exit-code=1"},      // else a hook passes over every clone
+	"zizmor":          {"--offline"},          // else a token in the shell sends it to the network
 }
 
 type runLined struct {
@@ -182,6 +193,7 @@ func TestEachBadRunLineIsRefused(t *testing.T) {
 		{"knip", knip, "node_modules/.bin/knip --config knip.json"},
 		{"knip", knip, "node_modules/.bin/knip " + own + " " + own},
 		{"gitleaks", "", "gitleaks git --staged"},
+		{"jscpd", "", "node_modules/.bin/jscpd ."},
 		{"zizmor", "", "zizmor ."},
 		{"go", "", "go vet ./..."},
 		{"go", "", "go vet -vettool=$(go tool -modfile=tools/go.mod -n go-analyzers) ./..."},

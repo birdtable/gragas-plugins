@@ -1,5 +1,15 @@
 # tsc
 
+## 5.0.1
+
+Since 5.0.0.
+
+- The refusal of a config that extends a file git does not track says what to do: add the file to git, then
+  check again.
+- Built on gragas-plugin-sdk at commit 8f9dd672.
+- `compare` counts `strictBuiltinIteratorReturn` set false against `strict`, and no longer `alwaysStrict`, which
+  TypeScript 6 does not turn on with it.
+
 ## 5.0.0
 
 Since 4.0.0.

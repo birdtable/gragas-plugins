@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// OSV provides plan, entries and findings. It has no rank and no preset: it has one entry, with no order to rank.
+// OSV provides plan, entries and findings. It has no rank and no build: it has one entry, with no order to rank.
 type OSV struct{ plugin.Unsupported }
 
 const (

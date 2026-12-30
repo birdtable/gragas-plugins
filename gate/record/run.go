@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -14,6 +15,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/birdtable/go-files/confine"
 )
 
 var digestLine = regexp.MustCompile(`--digest (sha256:[0-9a-f]{64}) --apply`)
@@ -146,7 +149,7 @@ func record(dir, plugin, out string) error {
 		return err
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
-	if tmp, err = filepath.EvalSymlinks(tmp); err != nil {
+	if tmp, err = confine.Final(tmp); err != nil {
 		return err
 	}
 	bin, work, state := filepath.Join(tmp, "bin"), filepath.Join(tmp, "work"), filepath.Join(tmp, "state")
@@ -168,7 +171,7 @@ func record(dir, plugin, out string) error {
 		return err
 	}
 	env := []string{
-		"GRAGAS_CONFIG=" + filepath.Join(work, "settings.yaml"), "XDG_STATE_HOME=" + state,
+		"GRAGAS_CONFIG=" + filepath.Join(work, "settings.json"), "XDG_STATE_HOME=" + state,
 		"GIT_AUTHOR_NAME=plugin-record", "GIT_AUTHOR_EMAIL=plugin-record@users.noreply.github.com",
 		"GIT_COMMITTER_NAME=plugin-record", "GIT_COMMITTER_EMAIL=plugin-record@users.noreply.github.com",
 	}
@@ -276,14 +279,21 @@ func project(work, bundle string, p plan, tool string) error {
 	if git, err = filepath.EvalSymlinks(git); err != nil {
 		return err
 	}
-	settings := fmt.Sprintf("version: 1\nprograms:\n  git: %q\nsandbox: netblock\ntool-paths:\n  %q:\n    %q: %q\n",
-		git, work, p.Calls.Tool+"@"+p.Calls.Version, tool)
-	// The last write, so no input of the branch's can stand in for the settings.
-	name := filepath.Join(work, "settings.yaml")
-	if _, err := os.Lstat(name); err == nil {
-		return errors.New("testdata/record/settings.yaml is the job's own name")
+	settings, err := json.Marshal(map[string]any{
+		"version":    1,
+		"programs":   map[string]string{"git": git},
+		"sandbox":    "netblock",
+		"tool-paths": map[string]map[string]string{work: {p.Calls.Tool + "@" + p.Calls.Version: tool}},
+	})
+	if err != nil {
+		return err
 	}
-	return os.WriteFile(name, []byte(settings), 0o600)
+	// The last write, so no input of the branch's can stand in for the settings.
+	name := filepath.Join(work, "settings.json")
+	if _, err := os.Lstat(name); err == nil {
+		return errors.New("testdata/record/settings.json is the job's own name")
+	}
+	return os.WriteFile(name, settings, 0o600)
 }
 
 // collect copies the cases and the recordings the run changed or made to out, with a SHA256SUMS file.

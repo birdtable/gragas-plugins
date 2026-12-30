@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"regexp"
 	"slices"
@@ -31,11 +32,101 @@ func quietRules(config []wire.Config) map[string][]string {
 // quietBeside is quietRules where what unseen says of the config is in hand.
 func quietBeside(config []wire.Config, whole []string) map[string][]string {
 	out := map[string][]string{}
+	unfollowed(config, whole, func(text, code string, from, to int, named []string) {
+		quietIn(text[from:to], code[from:to], func(_ int, rule, _ string) { out[rule] = append(out[rule], named...) })
+	})
+	return out
+}
+
+// quietObjects is, by the rule's key and in the config's order, each value such an object sets it to below error,
+// with what every object around its rules says of its files, as written and from the outermost in: the last object
+// wins, each of those members moves where, and extends splits them over two objects.
+func quietObjects(config []wire.Config, whole []string) map[string][]map[string]any {
+	out := map[string][]map[string]any{}
+	for _, f := range config {
+		// One rules object is met again from each object around it that names something.
+		taken := map[string]bool{}
+		unfollowed([]wire.Config{f}, whole, func(text, code string, from, to int, named []string) {
+			quietIn(text[from:to], code[from:to], func(at int, rule, value string) {
+				here := fmt.Sprint(from+at, rule, value)
+				if taken[here] {
+					return
+				}
+				taken[here] = true
+				one := map[string]any{"value": value}
+				if where := around(text, code, from+at); len(where) > 0 {
+					one["where"] = where
+				}
+				out[rule] = append(out[rule], one)
+			})
+		})
+	}
+	return out
+}
+
+// around is each such member of every object that holds at, from the outermost in.
+func around(text, code string, at int) []string {
+	var out []string
+	for from := range at {
+		if code[from] != '{' {
+			continue
+		}
+		if end := closing(code, from); end > at {
+			scope := whereOf(text[from:end+1], code[from:end+1])
+			for _, name := range []string{"basePath", "files", "ignores"} {
+				if member := scope[name]; member != "" {
+					out = append(out, member)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// scopeMember is a member of a config object that says which files it is for.
+var scopeMember = regexp.MustCompile(`^["']?(files|ignores|basePath)\b`)
+
+// whereOf is each such member of an object, by its name, with its blanks as one space.
+func whereOf(object, code string) map[string]string {
+	out := map[string]string{}
+	depth, start := 0, 1
+	for i := 1; i < len(code); i++ {
+		switch c := code[i]; {
+		case i < len(code)-1 && strings.IndexByte("{[(", c) >= 0:
+			depth++
+		case i < len(code)-1 && strings.IndexByte("}])", c) >= 0:
+			depth--
+		case depth == 0 && (i == len(code)-1 || c == ','):
+			member := strings.Join(strings.Fields(object[start:i]), " ")
+			if m := scopeMember.FindStringSubmatch(member); m != nil {
+				out[m[1]] = member
+			}
+			start = i + 1
+		}
+	}
+	return out
+}
+
+// hiddenBeside is each pattern unseen names whose object may set a rule that is not written out in it.
+func hiddenBeside(config []wire.Config, whole []string) []string {
+	var out []string
+	unfollowed(config, whole, func(_, code string, from, to int, named []string) {
+		if hidesRules(code[from:to], withoutObjects(code[from:to], code[from:to])) {
+			out = append(out, named...)
+		}
+	})
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// unfollowed gives each object that itself names something unseen says of the config: its file's text and masked text,
+// where it stands in them, and what it names.
+func unfollowed(config []wire.Config, whole []string, each func(text, code string, from, to int, named []string)) {
 	for _, f := range config {
 		if f.Data == nil {
 			continue
 		}
-		text := written(f)
+		text := plainKeys(written(f))
 		code := masked(text)
 		for from := range len(code) {
 			if code[from] != '{' {
@@ -49,11 +140,10 @@ func quietBeside(config []wire.Config, whole []string) map[string][]string {
 			alone := []wire.Config{{Path: f.Path, Data: &wire.Bytes{Data: []byte(withoutObjects(object, code[from:end+1]))}}}
 			named := slices.DeleteFunc(unseen(alone), func(s string) bool { return !slices.Contains(whole, s) })
 			if len(named) > 0 {
-				quietIn(object, code[from:end+1], named, out)
+				each(text, code, from, end+1, named)
 			}
 		}
 	}
-	return out
 }
 
 // withoutObjects is an object's text with what the objects inside it hold blanked, so that only its own keys are read.
@@ -74,8 +164,36 @@ func withoutObjects(object, code string) string {
 	return string(out)
 }
 
-// quietIn adds to out each rule that a written out rules object within object sets below error.
-func quietIn(object, code string, named []string, out map[string][]string) {
+// offValue and warnValue are a rule's value that switches it off or sets it to warn.
+var (
+	offValue  = regexp.MustCompile(`^\[?\s*(?:"off"|'off'|0)\s*(?:[,\]]|$)`)
+	warnValue = regexp.MustCompile(`^\[?\s*(?:"warn"|'warn'|1)\s*(?:[,\]]|$)`)
+	warnAlone = regexp.MustCompile(`^\[?\s*(?:"warn"|'warn'|1)\s*,?\s*\]?$`)
+)
+
+// quietValues is each value that such an object sets a rule to below error, by the rule's key.
+func quietValues(config []wire.Config, whole []string) map[string][]string {
+	out := map[string][]string{}
+	unfollowed(config, whole, func(text, code string, from, to int, named []string) {
+		quietIn(text[from:to], code[from:to], func(_ int, rule, value string) { out[rule] = append(out[rule], value) })
+	})
+	return out
+}
+
+// looserThan says whether one of values is known to hold less than severity: nil where none is.
+func looserThan(severity wire.Severity, values []string) *bool {
+	if !slices.ContainsFunc(values, func(v string) bool {
+		return offValue.MatchString(v) || severity == wire.SeverityError && warnValue.MatchString(v)
+	}) {
+		return nil
+	}
+	looser := true
+	return &looser
+}
+
+// quietIn gives each rule that a written out rules object within object sets below error, what it is set to, and where
+// in object those rules open.
+func quietIn(object, code string, each func(at int, rule, value string)) {
 	for _, open := range rulesAt.FindAllStringIndex(object, -1) {
 		end := closing(code, open[1]-1)
 		if end < 0 {
@@ -92,7 +210,7 @@ func quietIn(object, code string, named []string, out map[string][]string) {
 				key, value, ok := strings.Cut(strings.TrimSpace(object[start:i]), ":")
 				if ok && !atError.MatchString(strings.TrimSpace(value)) {
 					rule := strings.Trim(strings.TrimSpace(key), "\"'`")
-					out[rule] = append(out[rule], named...)
+					each(open[1]-1, rule, strings.TrimSpace(value))
 				}
 				start = i + 1
 			}
@@ -101,33 +219,73 @@ func quietIn(object, code string, named []string, out map[string][]string) {
 }
 
 // netted adds a line to compare's answer for each rule of the entries that is on and that quietRules names, with no
-// looser. A rule that has a weaker line already needs none. gragas does not ask compare of this plugin.
+// looser. A rule that has a weaker line already needs none. An object that may hold more than is written out in it
+// makes the config unread.
 func netted(r compareRequest, file string, out compareResponse) compareResponse {
-	quiet := quietRules(r.Config)
-	folders := map[string][]string{}
+	whole := unseen(r.Config)
+	for _, pattern := range hiddenBeside(r.Config, whole) {
+		out.Unseen = append(out.Unseen, unreadFile{File: file, Why: "the config names " + pattern + ", which no print answers, and what is set there is not written out"})
+	}
+	for _, pattern := range ignoredBeside(r.Config, whole) {
+		out.Unseen = append(out.Unseen, unreadFile{File: file, Why: "the config ignores " + pattern + ", and no print shows what is off there"})
+	}
+	for _, dir := range r.Half {
+		if dir == "" {
+			dir = "the root"
+		}
+		out.Unseen = append(out.Unseen, unreadFile{File: file, Why: "under " + dir + " no config is printed for some files, so what holds for them is not compared"})
+	}
+	expressions, unsure := notFollowed(r.Config)
+	for _, expression := range expressions {
+		out.Unseen = append(out.Unseen, unreadFile{File: file, Why: "the config holds " + expression + ", which is not followed, so it may switch a rule off for some files"})
+	}
+	if len(out.Unseen) > 0 {
+		out.Lines = slices.DeleteFunc(out.Lines, func(l comparedLine) bool { return l.Verdict == verdictCovered })
+	}
+	// A prefix that is registered otherwise says nothing of the rules of other prefixes, nor of the core's.
+	for _, prefix := range prefixesOfOurs(r, unsure) {
+		out.Unseen = append(out.Unseen, unreadFile{File: file, Why: "the config registers " + prefix + " from something other than the package of that name, so its rules may not be the ones ours names"})
+		out.Lines = slices.DeleteFunc(out.Lines, func(l comparedLine) bool { return l.Verdict == verdictCovered && prefixOf(l.Rule) == prefix })
+	}
+	quiet := quietBeside(r.Config, whole)
+	values, looser := quietValues(r.Config, whole), map[string]*bool{}
+	objects := quietObjects(r.Config, whole)
+	folders, written, taken := map[string][]string{}, map[string][]map[string]any{}, map[string]bool{}
 	for _, pkg := range r.Packages {
 		for _, ours := range pkg.Entries {
 			key := ours.Key
 			if rule, _, ban := splitBan(key); ban {
 				key = rule
 			}
-			if ours.Off || len(quiet[key]) == 0 {
+			// Where ours only warns, "warn" with no options is the same setting.
+			warns := ours.Trial || ours.Severity == wire.SeverityWarning
+			same := warns && len(values[key]) > 0 && !slices.ContainsFunc(values[key], func(v string) bool { return !warnAlone.MatchString(v) })
+			if ours.Off || len(quiet[key]) == 0 || same {
 				continue
 			}
 			for _, rule := range ours.Rules {
+				// A rule missing in the package is said so: a line here, once recorded, would explain that away.
+				if slices.ContainsFunc(out.Missing, func(m missingRule) bool { return m.Rule == rule && slices.Contains(m.Folders, pkg.Folder) }) {
+					continue
+				}
+				if l := looserThan(ours.Severity, values[key]); l != nil {
+					looser[rule] = l
+				}
 				if !slices.Contains(folders[rule], pkg.Folder) {
 					folders[rule] = append(folders[rule], pkg.Folder)
+				}
+				if !taken[rule+" "+key] {
+					taken[rule+" "+key] = true
+					written[rule] = append(written[rule], objects[key]...)
 				}
 			}
 		}
 	}
-	for _, line := range out.Lines {
-		if line.Verdict == verdictWeaker {
-			delete(folders, line.Rule)
-		}
-	}
+	// A rule that is off or set otherwise somewhere is not covered.
+	out.Lines = slices.DeleteFunc(out.Lines, func(l comparedLine) bool { return l.Verdict == verdictCovered && folders[l.Rule] != nil })
 	for _, rule := range slices.Sorted(maps.Keys(folders)) {
-		out.Lines = append(out.Lines, comparedLine{File: file, Rule: rule, Folders: folders[rule], Verdict: verdictStricter})
+		out.Lines = append(out.Lines, comparedLine{File: file, Rule: rule, Folders: folders[rule], Verdict: verdictWeaker, Looser: looser[rule],
+			Theirs: map[string]any{"written": written[rule]}})
 	}
 	return out
 }
@@ -237,4 +395,29 @@ func membersOf(entry wire.Entry) (map[string]json.RawMessage, error) {
 		out[keptOptions] = json.RawMessage(entry.Options)
 	}
 	return out, nil
+}
+
+// prefixOf is the plugin's prefix of a rule's name, none for a core rule.
+func prefixOf(rule string) string {
+	at := strings.LastIndex(rule, "/")
+	if at < 0 {
+		return ""
+	}
+	return rule[:at]
+}
+
+// prefixesOfOurs is each prefix of a rule of the entries that unsure holds; "*" there is every prefix.
+func prefixesOfOurs(r compareRequest, unsure []string) []string {
+	var out []string
+	for _, pkg := range r.Packages {
+		for _, ours := range pkg.Entries {
+			for _, rule := range ours.Rules {
+				if p := prefixOf(rule); p != "" && (slices.Contains(unsure, p) || slices.Contains(unsure, "*")) {
+					out = append(out, p)
+				}
+			}
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }

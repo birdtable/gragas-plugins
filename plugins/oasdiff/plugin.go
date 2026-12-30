@@ -12,13 +12,12 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// Oasdiff provides plan, entries, findings and preset. It has no rank.
+// Oasdiff provides plan, entries, findings, build and compare. It has no rank.
 type Oasdiff struct{ plugin.Unsupported }
 
 const (
-	program    = "oasdiff"
-	target     = "api-spec"
-	presetName = "oasdiff-severity-levels.txt"
+	program = "oasdiff"
+	target  = "api-spec"
 
 	// The files the plugin places. The run always names its config, so oasdiff never looks one up.
 	baseName     = "oasdiff-base.yaml"
@@ -276,51 +275,4 @@ func report(r *wire.Result, dir string) ([]change, string) {
 		}
 	}
 	return nil, why
-}
-
-// given is whether a request's value or options hold anything but null.
-func given(v wire.Value) bool {
-	t := strings.TrimSpace(string(v))
-	return t != "" && t != "null"
-}
-
-// Preset writes the severity levels file: each bound rule at its severity, and none for each entry switched off and
-// for every err or warn rule that no entry turns on, so only a bound rule runs. The file holds no mark, because
-// oasdiff reads no comment in it.
-func (Oasdiff) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
-	levels := map[string]string{}
-	for _, r := range slices.Concat(errorRules, warnRules) {
-		levels[r] = "none"
-	}
-	off := map[string]bool{}
-	for i, e := range req.Entries {
-		if e.Target != target {
-			return wire.PresetResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/target", i), "oasdiff checks one target, and %s is an entry of the %s target", e.Key, e.Target)
-		}
-		at := fmt.Sprintf("/entries/%d", i)
-		switch {
-		case given(e.Options) || given(e.Value):
-			return wire.PresetResponse{}, plugin.Refusedf(at, "an oasdiff rule has a level and no value or option, as given for %s", e.Key)
-		case (settings{}).level(e.Key) == "":
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/key", "%q is no rule of oasdiff 1.45.0", e.Key)
-		case e.Off:
-			off[e.Key], levels[e.Key] = true, "none"
-		case off[e.Key]:
-		// Of two bindings of one rule, the stricter holds.
-		case e.Severity == wire.SeverityWarning && levels[e.Key] == "err":
-		case e.Severity == wire.SeverityError:
-			levels[e.Key] = "err"
-		case e.Severity == wire.SeverityWarning:
-			levels[e.Key] = "warn"
-		default:
-			return wire.PresetResponse{}, plugin.Refusedf(at+"/severity", "oasdiff breaking reports error and warning, not %q, so %s would report nothing", e.Severity, e.Key)
-		}
-	}
-	var text strings.Builder
-	for _, r := range slices.Sorted(slices.Values(slices.Concat(errorRules, warnRules, infoRules))) {
-		if v, ok := levels[r]; ok {
-			text.WriteString(r + " " + v + "\n")
-		}
-	}
-	return wire.PresetResponse{Files: []wire.PresetFile{{Path: presetName, Text: text.String()}}}, nil
 }

@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "shared.vale.ini",
+        "text": "# Made by a test.\n\n[*.md]\nVale.Spelling = warning\n",
+        "role": "built",
+        "folder": ""
+      }
+    ],
+    "requires": [],
+    "lines": [],
+    "not_done": []
+  }
+}

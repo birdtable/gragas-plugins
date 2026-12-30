@@ -16,7 +16,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "3.0.1"
+const bundle = "4.0.0"
 
 // answer is what the plugin says to one request: the same ServeIO the wasm module runs on its stdin and stdout.
 func answer(t *testing.T, request []byte) []byte {
@@ -111,8 +111,8 @@ func TestSkippedFixture(t *testing.T) {
 	}
 }
 
-// TestDictionaryImport: an imported dictionary package can turn dictionaries on, so the entry shows it and the preset
-// writes it back.
+// TestDictionaryImport: an imported dictionary package can turn dictionaries on, so the entry shows it and the built
+// file writes it back.
 func TestDictionaryImport(t *testing.T) {
 	const name = "@cspell/dict-de-de/cspell-ext.json"
 	got := answer(t, read(t, bundle, "testdata", "cases", "14-entries", "request.json"))
@@ -131,23 +131,19 @@ func TestDictionaryImport(t *testing.T) {
 	if !slices.Equal(res.Ok.Entries[0].Options.Import, []string{name}) {
 		t.Errorf("the entry does not show the import: %s", got)
 	}
-	p, err := New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	write := func(options string) (wire.PresetResponse, error) {
-		return p.Preset(wire.PresetRequest{ToolVersion: "10.4.0", Entries: []wire.PresetEntry{{
+	write := func(options string) (string, error) {
+		return sharedFile("", []wire.PresetEntry{{
 			Key: "language", Target: "source", Severity: wire.SeverityError,
 			Value: wire.Value(`"en"`), Options: wire.Value(options),
-		}}})
+		}})
 	}
 	out, err := write(`{"import":["` + name + `"]}`)
-	if err != nil || len(out.Files) != 1 || !strings.Contains(out.Files[0].Text, name) {
-		t.Errorf("the preset does not write the import (%v): %v", err, out.Files)
+	if err != nil || !strings.Contains(out, name) {
+		t.Errorf("the built file does not write the import (%v): %s", err, out)
 	}
 	for _, bad := range []string{`["./other.json"]`, `["@cspell/dict-de-de/../../x/cspell-ext.json"]`, `"` + name + `"`, `[1]`} {
 		if _, err := write(`{"import":` + bad + `}`); err == nil {
-			t.Errorf("the preset writes the import %s", bad)
+			t.Errorf("the built file writes the import %s", bad)
 		}
 	}
 }

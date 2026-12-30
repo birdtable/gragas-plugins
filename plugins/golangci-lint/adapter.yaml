@@ -13,7 +13,7 @@
 # the statistics are off, so stdout holds one document.
 format: 3
 tool: golangci-lint
-version: 7.0.5
+version: 8.0.0
 tool_versions: ">=2.15.0 <3.0.0"
 targets: [source]
 extends: false
@@ -62,7 +62,6 @@ severities:
       is: error
     - name: warning
       is: warning
-  warning: warning
 # The preset (golangci-lint.run/docs/configuration/file/), with the enabled linters in the list linters.enable and the
 # severity overrides in severity.rules. The text is strict JSON and holds no mark comment, since gragas merges the
 # project's own project.yml into it and the merge reads JSON only. The file is named .golangci.yml: golangci-lint takes

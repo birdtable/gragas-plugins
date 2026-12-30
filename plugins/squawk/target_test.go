@@ -8,8 +8,9 @@ import (
 )
 
 func TestAnEntryOfAnotherTargetIsRefused(t *testing.T) {
-	entry := wire.PresetEntry{Key: "some-rule", Target: "elsewhere", Severity: wire.SeverityError}
-	_, err := Squawk{}.Preset(wire.PresetRequest{Entries: []wire.PresetEntry{entry}})
+	entry := built("some-rule", false, "r")
+	entry.Target = "elsewhere"
+	_, err := Squawk{}.Build(buildOf(wire.BuildPackage{Entries: []wire.BuildEntry{entry}}))
 	if err == nil || !strings.Contains(err.Error(), "some-rule") {
 		t.Errorf("an entry of another target answers %v, want a refusal naming it", err)
 	}

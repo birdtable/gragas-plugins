@@ -28,7 +28,15 @@ and variables that serve `--open`, which a run never passes.
 
 The plugin knows the rules of 1.45.0 and does not ask the binary.
 
-The preset writes the severity levels file, and gives `none` to every error and warning rule that nothing binds, so no
-other rule runs. It holds no mark, because oasdiff reads no comment in it.
+The plugin builds one severity levels file from the entries of every folder, and gives `none` to every error and
+warning rule that nothing asks for, so no other rule runs. It holds no mark, because oasdiff reads no comment in it. A
+rule is on in every folder or in none: what a folder asks otherwise is named as not done. A trial rule, and a rule
+whose every asking is given a warning, is written as a warning. What is at report, or waits for a person, is written to
+`shown.json`.
+
+`gragas check` names each config at the project's root that oasdiff takes by itself, and an oasdiff config that sets
+anything is named as not read. A severity levels file of the project's own is not compared with the rule book.
 
 `testdata/record.json` plans the recordings of oasdiff 1.45.0, which the record job writes on a hosted runner.
+
+A project's own lines are not taken yet: with `.gragas/presets/oasdiff/project.txt` there, the build is refused. `gragas check` says to move the lines of a config of the project's own there; they can't be moved there yet.

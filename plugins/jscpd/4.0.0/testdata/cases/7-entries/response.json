@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "jscpd/duplicate-code",
+        "on": true,
+        "severity": "error",
+        "options": {
+          "minLines": 7,
+          "minTokens": 70
+        }
+      }
+    ]
+  }
+}

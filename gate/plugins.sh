@@ -18,8 +18,7 @@
 # The plugin contract, read by jq from each bundle's plugin.json (the pinned gragas speaks one, 4):
 #   4          every check below
 #   3          not tested. The bundle is on the list "not moved yet", printed by name with its count in every run, and is
-#              never counted as passed. A harness bundle (gate/plugin-road.sh) is counted apart from the plugins that
-#              have to move, so that their list can reach zero: `plugin test` does not read a harness bundle.
+#              never counted as passed.
 #   else, none red
 # The list is worked out from the bundles in each run, and no file holds it. Two reds keep it honest, both against one
 # base commit: a bundle on 3 whose plugin folder this change touches (any file under plugins/<name>/, its sources
@@ -116,8 +115,10 @@ env GOTOOLCHAIN="$GO_PIN" GOFLAGS=-mod=mod GOWORK=off GOPRIVATE=github.com/birdt
 # The pinned gragas runs in a state folder of its own: its lock is the machine's, and a run in the account's
 # state folder would red another agent's gragas, and write the account's run log (gragas#2361).
 mkdir -m 700 "$tmp/state"
-printf 'version: 1\nprograms:\n  git: %s\n' "$(command -v git)" > "$tmp/settings.yaml"
-chmod 600 "$tmp/settings.yaml"
+# It runs with a settings file of this run's own, so no settings of the account's are read, and with the sandbox
+# netblock: a plugin runs in it.
+printf '{"version": 1, "programs": {"git": "%s"}, "sandbox": "netblock"}\n' "$(command -v git)" > "$tmp/settings.json"
+chmod 600 "$tmp/settings.json"
 bad=0
 # shard_count <Taskfile>: how many shards CI runs, one per task that sets PLUGINS_SHARD. It is written nowhere else.
 shard_count() {
@@ -287,7 +288,7 @@ base_commit() {
   git -C "$root" rev-parse -q --verify "$ref^{commit}" 2>/dev/null ||
     { echo "plugins: no base commit: $from, $ref, is not a commit of this clone" >&2; return 1; }
 }
-# hold_to_base: the two reds of the list "not moved yet" ($tmp/notmoved, "<name>/<version> <tool|harness>" lines).
+# hold_to_base: the two reds of the list "not moved yet" ($tmp/notmoved, "<name>/<version>" lines).
 hold_to_base() {
   base="$(base_commit)" || return 1
   # To files first, so that a git that fails is not read as no change.
@@ -299,7 +300,7 @@ hold_to_base() {
   LC_ALL=C sort -u "$tmp/touched.all" > "$tmp/touched" || return 1
   held=0
   while IFS= read -r line; do
-    at="${line% *}"
+    at="$line"
     rc=0; grep -q -x -F -- "${at%%/*}" "$tmp/touched" || rc=$?
     case "$rc" in
       0) echo "plugins: plugins/$at: this change touches plugins/${at%%/*}/ and the bundle is not on plugin contract 4: a plugin that is changed is moved" >&2; held=1 ;;
@@ -311,45 +312,31 @@ hold_to_base() {
   tr '\000' '\n' < "$tmp/base.z" > "$tmp/base.lines" || return 1
   rc=0; grep -E '^plugins/[^/]+/[^/]+/plugin\.json$' "$tmp/base.lines" > "$tmp/base.bundles" || rc=$?
   [ "$rc" -le 1 ] || return 1
-  was_tool=0; was_harness=0
+  was=0
   while IFS= read -r at; do
     git -C "$root" show "$base:$at" > "$tmp/base.json" || return 1
-    [ "$(contract_of "$tmp/base.json")" = 3 ] || continue
-    n="${at#plugins/}"; n="${n%%/*}"
-    if jq -e '.kind == "harness"' "$tmp/base.json" >/dev/null && awk -v n="$n" '$1 == n { found = 1 } END { exit !found }' "$(dirname "$0")/harness-plugins"; then
-      was_harness=$((was_harness+1))
-    else
-      was_tool=$((was_tool+1))
-    fi
+    [ "$(contract_of "$tmp/base.json")" != 3 ] || was=$((was+1))
   done < "$tmp/base.bundles"
-  for kind in tool harness; do
-    # grep -c ends 1 on a count of 0, and 2 on an error.
-    rc=0; now="$(grep -c " $kind\$" "$tmp/notmoved")" || rc=$?
-    [ "$rc" -le 1 ] || return 1
-    case "$kind" in tool) was="$was_tool" ;; *) was="$was_harness" ;; esac
-    if [ "$now" -gt "$was" ]; then
-      echo "plugins: the list of $kind bundles not moved yet is longer than at $base: $now, and it was $was" >&2; held=1
-    fi
-  done
+  # grep -c ends 1 on a count of 0, and 2 on an error.
+  rc=0; now="$(grep -c . "$tmp/notmoved")" || rc=$?
+  [ "$rc" -le 1 ] || return 1
+  if [ "$now" -gt "$was" ]; then
+    echo "plugins: the list of bundles not moved yet is longer than at $base: $now, and it was $was" >&2; held=1
+  fi
   return "$held"
 }
 : > "$tmp/notmoved"
 for b in "$root"/plugins/*/*/; do
   [ -f "$b/plugin.json" ] || continue
   [ "$(contract_of "$b/plugin.json")" = 3 ] || continue
-  name="$(basename "$(dirname "$b")")"
-  if ! road="$(sh "$(dirname "$0")/plugin-road.sh" "${b%/}" "$name" 2>&1)"; then
-    echo "plugins: plugins/$name/$(basename "$b"): $road" >&2; bad=1; road=tool
-  fi
-  [ "$road" = harness ] || road=tool
-  printf '%s/%s %s\n' "$name" "$(basename "$b")" "$road" >> "$tmp/notmoved"
+  printf '%s/%s\n' "$(basename "$(dirname "$b")")" "$(basename "$b")" >> "$tmp/notmoved"
 done
 if [ -s "$tmp/notmoved" ]; then
   hold_to_base || { echo "plugins: the list of bundles not moved yet did not hold against its base: red, not a pass" >&2; bad=1; }
 fi
-# listed <tool|harness>: "<count>: <name>/<version> ..." of that kind, of the shard's part when this is a shard.
+# listed: "<count>: <name>/<version> ..." of the bundles not moved yet, of the shard's part when this is a shard.
 listed() {
-  sed -n "s| $1\$||p" "$tmp/notmoved" | LC_ALL=C sort > "$tmp/listed"
+  LC_ALL=C sort "$tmp/notmoved" > "$tmp/listed"
   if [ -n "${PLUGINS_SHARD:-}" ]; then
     { grep -x -F -f "$tmp/mine" "$tmp/listed" || true; } > "$tmp/listed.mine"
     mv "$tmp/listed.mine" "$tmp/listed"
@@ -358,8 +345,7 @@ listed() {
   while IFS= read -r l; do printf ' %s' "$l"; done < "$tmp/listed"
 }
 part="${PLUGINS_SHARD:+, shard $PLUGINS_SHARD of $shards}"
-echo "plugins: not moved yet (plugin contract 3, not tested$part): $(listed tool)"
-echo "plugins: not moved yet, harness bundles (\`plugin test\` doesn't read a harness bundle$part): $(listed harness)"
+echo "plugins: not moved yet (plugin contract 3, not tested$part): $(listed)"
 tested=0
 for d in "$root"/plugins/*/; do
   name="$(basename "$d")"
@@ -421,28 +407,8 @@ for d in "$root"/plugins/*/; do
       fi
       echo "plugins: $ref: built sha256:${sum%% *}"
     fi
-    # A harness bundle is not run through `plugin test`, which reads a tool's manifest alone: its checks are LOST
-    # for it, not made elsewhere. What is left is that gragas takes the bundle in (`plugin add`, into a throwaway
-    # project) and lists it. A bundle built here has the plugin.wasm of the pinned Go's build above; a RELEASED one is
-    # not built, and `plugin add` holds the plugin.wasm it carries to its manifest's digest.
-    if ! road="$(sh "$(dirname "$0")/plugin-road.sh" "$tmp/$ref" "$name" 2>&1)"; then
-      echo "plugins: $ref: $road" >&2; bad=1; continue
-    fi
-    if [ "$road" = harness ]; then
-      root_h="$tmp/harness-$name-$v"
-      out=""
-      if git init -q "$root_h" &&
-        out="$(cd "$root_h" && GRAGAS_CONFIG="$tmp/settings.yaml" XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin add "$tmp/$ref" --apply 2>&1)" &&
-        out="$(cd "$root_h" && env -u COLUMNS GRAGAS_CONFIG="$tmp/settings.yaml" XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin list 2>&1)" &&
-        printf '%s\n' "$out" | grep -q -E 'sha256:[0-9a-f]{64}'; then
-        echo "plugins: $ref: a harness plugin: gragas took it in; plugin test does not read one and was not run"
-      else
-        echo "plugins: $ref: a harness plugin gragas does not take in:" >&2; echo "$out" >&2; bad=1
-      fi
-      continue
-    fi
     rc=0
-    (cd "$tmp" && XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin test "$ref" --json >"$tmp/doc" 2>"$tmp/err") || rc=$?
+    (cd "$tmp" && GRAGAS_CONFIG="$tmp/settings.json" XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin test "$ref" --json >"$tmp/doc" 2>"$tmp/err") || rc=$?
     judge "$ref" "$name/v$v" "$released" "$rc"
   done
   if [ "$n" -eq 0 ]; then

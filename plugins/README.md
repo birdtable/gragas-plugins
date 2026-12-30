@@ -44,24 +44,25 @@ Each manifest answers how its tool is wired in, and `answers_test.go` of each pl
 | golangci-lint | no | places `golangci.yml`; the setting is `golangci-lint run --config <the placed file>` |
 | syncpack | no | places `syncpackrc.json`; the setting is `syncpack lint --config <the placed file>` |
 | knip | no | places `knip.json`; the setting is `knip --config <the placed file>` |
+| jscpd | no | places `jscpd.json`; the setting is `jscpd --config <the placed file>` |
 | ast-grep | no | the install line and the suppression comment only (see below) |
-| gitleaks | no | the install line and the suppression comment only (see below) |
+| gitleaks | yes | places `gitleaks.toml`; `[extend] path` in `.gitleaks.toml` |
 | markdownlint-cli2 | no | places `shared.markdownlint.jsonc`; the setting is `--config <the placed file>`; a project's config may name it by `extends` |
-| cspell | no | places `shared.cspell.jsonc`; the setting is `--config <the placed file>`; a project's config may name it by `import` |
+| cspell | yes | places `shared.cspell.jsonc`; `"import": ["./<the placed file>"]` in the cspell config |
 | lychee | no | places `shared.lychee.toml`; the setting is `--config <the placed file>`; no install command and no suppression comment |
 | vale | no | places `shared.vale.ini`; the setting is `--config <the placed file>`; no install command and no suppression comment |
 | agnix | no | places `shared.agnix.toml`; the setting is `--config <the placed file>`; the suppression comment is `agnix-disable-next-line`; no install command |
 | prettier | no | the install line only; a `prettier-ignore` comment is a finding |
 | spectral | no | places `spectral.yaml`; the setting is `--ruleset <the placed file>` |
+| vitest | no | writes a reference file Vitest does not read; the project's config is read as text, running nothing; no run is judged |
 | squawk | no | places `squawk.toml`; the setting is `--config <the placed file>` |
 | oasdiff | no | places `oasdiff-severity-levels.txt`; the setting is `--severity-levels <the placed file>` |
 | html-validate | yes | `"extends": ["<the placed .htmlvalidate.mjs>"]` in the html-validate config |
 | stylelint | yes | `"extends": ["<the placed stylelint.config.mjs>"]` in the Stylelint config |
+| rulebook-checks | no | places `checks.json`; the setting is `--config <the placed file>`; no install command and no suppression comment |
 
 The npm locator is the manifest's `locate` (`package.json`, `/name`, `/version`), which gragas reads: the one place the
 npm knowledge lives, so a plugin holds no code for it.
 
 Not answered under contract 2, recorded for contract 3: ast-grep's `ruleDirs` line is one choice by the project's files
-(a package manifest, or none), and contract 2 holds one wiring per manifest. gitleaks can extend (`[extend] path` works
-in 8.30.1), but a relative path resolves against the working directory, not the config's folder, so no answer can name
-one; it stays `extends: false`.
+(a package manifest, or none), and contract 2 holds one wiring per manifest.

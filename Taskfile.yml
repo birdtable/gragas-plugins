@@ -243,8 +243,8 @@ tasks:
         timeout: 5m
 
   # hatch leak is what gragas's push runs: its hooks, public-text, names and secrets steps over the pushed head, and a
-  # binary is read raw by its blob (hatch v0.31.0), up to 60 MiB a file: a binary past that is refused by
-  # its place and size, never passed unread (hatch's internal/leak/binary.go:14, binaryCap = 60 << 20). So a
+  # binary is read raw by its blob (hatch v0.33.0), up to 60 MiB a file: a binary past that is refused by
+  # its place and size, never passed unread (hatch's internal/leak/binary.go:16, binaryCap = 60 << 20). So a
   # plugin.wasm a push adds or changes that carries a name is refused, with no .hatch-exempt line. The secrets step's rules
   # are the copy of gate/leaks-plugins.toml (--secrets-config) at the clone's refs/remotes/origin/main, hatch's default base
   # ref, since no --base-ref is passed: a stale fetch reads a stale allow-list. The names list is private: hatch is handed the NAME of the
@@ -505,13 +505,13 @@ tasks:
       - cmd: env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins-plants.sh
         timeout: 20m
 
-  # The tests that run a real tool from npm, a member of their own: ESLint in a pnpm project, and markdownlint-cli2, Stylelint
-  # and TypeScript on what build writes. They need node with corepack and the npm registry and take seconds the Go tests do not, so go-tests does not
+  # The tests that run a real tool from npm, a member of their own: ESLint in a pnpm project, and markdownlint-cli2, Stylelint,
+  # TypeScript and dependency-cruiser on what build writes. They need node with corepack and the npm registry and take seconds the Go tests do not, so go-tests does not
   # run them (their folders have a leading underscore, which `./...` leaves out) and this names them.
   plugins-pnpm:
-    desc: The eslint plugin's preset run by ESLint in a pnpm project with the isolated linker (plugins/eslint/_pnpm), and the line build gives run by the pinned markdownlint-cli2 (plugins/markdownlint-cli2/_npm) and the locked html-validate (plugins/html-validate/_npm), the placed config read by the locked Stylelint (plugins/stylelint/_npm), and the placed tsconfig read by the locked TypeScript (plugins/tsc/_npm); go-tests leaves them out
+    desc: The eslint plugin's preset run by ESLint in a pnpm project with the isolated linker (plugins/eslint/_pnpm), and the line build gives run by the pinned markdownlint-cli2 (plugins/markdownlint-cli2/_npm) and the locked html-validate (plugins/html-validate/_npm), the placed config read by the locked Stylelint (plugins/stylelint/_npm), and the placed tsconfig read by the locked TypeScript (plugins/tsc/_npm), and the placed rules read by the locked dependency-cruiser (plugins/dependency-cruiser/_npm); go-tests leaves them out
     cmds:
-      - cmd: sh gate/go-work.sh test . "{{.GO}}" plugins/eslint:./_pnpm plugins/html-validate:./_npm plugins/markdownlint-cli2:./_npm plugins/stylelint:./_npm plugins/tsc:./_npm
+      - cmd: sh gate/go-work.sh test . "{{.GO}}" plugins/dependency-cruiser:./_npm plugins/eslint:./_pnpm plugins/html-validate:./_npm plugins/markdownlint-cli2:./_npm plugins/stylelint:./_npm plugins/tsc:./_npm
         timeout: 20m
 
   # The rule list the oasdiff plugin holds, against the list the pinned oasdiff prints: a member of its own, since the

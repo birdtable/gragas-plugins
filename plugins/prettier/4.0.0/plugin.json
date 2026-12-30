@@ -1,0 +1,31 @@
+{
+  "contract": 4,
+  "needs": [],
+  "kind": "tool",
+  "name": "prettier",
+  "version": "4.0.0",
+  "tool": "prettier",
+  "tool_versions": ">=3.9.10 <3.10.0",
+  "targets": ["source"],
+  "provides": ["plan", "entries", "findings"],
+  "delivery": "none",
+  "extends": false,
+  "warning": false,
+  "config_loads_code": false,
+  "code_configs": [],
+  "wiring": {"run_line": "node_modules/.bin/prettier --check .", "install": ["npm", "install", "--save-dev", "--save-exact", "prettier@3.9.10"]},
+  "config": {"files": [".prettierrc", ".prettierrc.json", ".prettierrc.yaml", ".prettierrc.yml", ".prettierrc.toml", ".prettierrc.json5", ".prettierrc.js", ".prettierrc.mjs", ".prettierrc.cjs", ".prettierrc.ts", ".prettierrc.mts", ".prettierrc.cts", "prettier.config.js", "prettier.config.mjs", "prettier.config.cjs", "prettier.config.ts", "prettier.config.mts", "prettier.config.cts", "package.json", "package.yaml"]},
+  "resolve_from": "node_modules",
+  "locate": {"manifest": "package.json", "name": "/name", "version": "/version"},
+  "programs": [
+    {
+      "id": "prettier",
+      "versions": ">=3.9.10 <3.10.0",
+      "version_argv": ["--version"],
+      "manifest": "node_modules/prettier/package.json",
+      "script_at": "/bin",
+      "interpreter": "node"
+    }
+  ],
+  "wasm": "sha256:59784bd97700f5f8a51916bb4494e56227ab1691bd0b91394bf9c1fe6d260390"
+}

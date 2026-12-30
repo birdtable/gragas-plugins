@@ -1,0 +1,21 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "5.4.4",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".jscpd.json",
+        "data": {
+          "text": "{\"ignore\":[\"a\"]}"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}

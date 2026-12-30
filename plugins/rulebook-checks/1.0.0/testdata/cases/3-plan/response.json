@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "unreadable: .gragas/presets/rulebook-checks/checks.json is not a checks config: it holds a checks mapping and no other member (at /config/0/data)",
+    "path": "/config/0/data"
+  }
+}

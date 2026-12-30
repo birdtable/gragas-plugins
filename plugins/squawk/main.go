@@ -1,4 +1,4 @@
-// Command squawk is the Squawk plugin of plugin contract 3, written on the SDK's plugin package: squawk prints no
+// Command squawk is the Squawk plugin of plugin contract 4: squawk prints no
 // effective config and no list of its rules. Built for wasip1 it is plugins/squawk/<version>/plugin.wasm.
 package main
 

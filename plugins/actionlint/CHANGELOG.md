@@ -1,5 +1,17 @@
 # Changelog of the actionlint plugin
 
+## 6.1.0
+
+Since 6.0.0. It needs the gragas that reads `wiring.judges`.
+
+- Built on gragas-plugin-sdk at commit 8f9dd672.
+- A weaker line of `compare` for a path's `ignore` says its patterns, so the line changes with any of them.
+
+**Changed**
+
+- The manifest says which files the run line collects by itself (`wiring.judges`): the workflows. gragas asks for no hook line
+  and no CI step of actionlint while no file matches one, and says so.
+
 ## 6.0.0
 
 Since 5.0.0. A major version: a project that was green can turn red. It is the only version the folder holds.

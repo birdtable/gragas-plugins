@@ -1,0 +1,17 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "commitlint",
+        "argv": [
+          "--print-config=json",
+          "--cwd",
+          "{scratch}"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

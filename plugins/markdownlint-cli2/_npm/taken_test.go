@@ -38,7 +38,7 @@ func run(t *testing.T, dir, home, program string, args ...string) (int, string) 
 // builtOfCase is the one built file a build case of the bundle answers with.
 func builtOfCase(t *testing.T, name string) string {
 	t.Helper()
-	answer, err := os.ReadFile(filepath.Join("..", "4.0.0", "testdata", "cases", name, "response.json"))
+	answer, err := os.ReadFile(filepath.Join("..", "4.0.1", "testdata", "cases", name, "response.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

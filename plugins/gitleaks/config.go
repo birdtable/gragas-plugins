@@ -38,6 +38,8 @@ type settings struct {
 	// extendPath is [extend] path as written; base is the file the path names, when its rules were merged in.
 	extendPath string
 	base       string
+	// unlisted is a config that extends the built file, which was not given with it.
+	unlisted bool
 }
 
 // rule is one [[rules]] table of the config: its id, and whether it is reported at all (skipReport, for a rule another
@@ -123,6 +125,11 @@ func readConfig(config []wire.Config) (settings, error) {
 	p, err := resolveExtend(s.extendPath, where)
 	if err != nil {
 		return settings{}, err
+	}
+	if len(at) == 1 && p == builtPath {
+		// The built file reads the default rules, and it is read before the run.
+		s.base, s.unlisted = builtPath, true
+		return s, nil
 	}
 	if len(at) == 1 {
 		return settings{}, plugin.Refusedf(where, "[extend] path '%s' resolves to %s in the working folder, and the project's config set does not hold that file, so the rules there would not be read", s.extendPath, p)

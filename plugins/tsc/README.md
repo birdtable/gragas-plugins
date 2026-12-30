@@ -93,13 +93,17 @@ range (`>=6.0.3 <7.0.0`):
 npm install --prefix /home/me/tools/tsc typescript@6.0.3
 ```
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.json`). Both paths are absolute:
 
-```yaml
-version: 1
-tool-paths:
-  "/home/me/src/shop":
-    "tsc@6.0.3": "/home/me/tools/tsc/node_modules/.bin/tsc"
+```json
+{
+  "version": 1,
+  "tool-paths": {
+    "/home/me/src/shop": {
+      "tsc@6.0.3": "/home/me/tools/tsc/node_modules/.bin/tsc"
+    }
+  }
+}
 ```
 
 To name it for every project, write the `tsc@6.0.3` line in the tools file instead.

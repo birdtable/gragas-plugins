@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "vitest.config.ts: line 4: a spread, a computed key or a member that is not read",
+    "path": "/config"
+  }
+}

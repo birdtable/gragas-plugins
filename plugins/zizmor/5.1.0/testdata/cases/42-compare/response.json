@@ -1,0 +1,44 @@
+{
+  "ok": {
+    "lines": [
+      {
+        "file": "project.yml",
+        "line": 3,
+        "end_line": 3,
+        "rule": "zizmor.template-injection",
+        "folders": [
+          ""
+        ],
+        "verdict": "weaker",
+        "theirs": "disable: true",
+        "looser": true
+      },
+      {
+        "file": "project.yml",
+        "line": 5,
+        "end_line": 5,
+        "rule": "zizmor.excessive-permissions",
+        "folders": [
+          ""
+        ],
+        "verdict": "weaker",
+        "theirs": "ignore: [\"ci.yml\"]",
+        "looser": true
+      },
+      {
+        "file": "project.yml",
+        "line": 7,
+        "end_line": 8,
+        "rule": "zizmor.unpinned-uses",
+        "folders": [
+          ""
+        ],
+        "verdict": "weaker",
+        "theirs": "policies: {\"actions/*\":\"ref-pin\"}",
+        "looser": true
+      }
+    ],
+    "missing": [],
+    "unread": []
+  }
+}

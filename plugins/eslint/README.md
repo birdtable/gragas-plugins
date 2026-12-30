@@ -17,16 +17,20 @@ gragas does not start a program inside the project, since any commit could chang
    ```
 
 2. Name its `node_modules/.bin/eslint` under `tool-paths` in gragas's settings file
-   (`~/.config/gragas/settings.yaml`). Both paths are absolute, and the project's is written with no link in it, as
+   (`~/.config/gragas/settings.json`). Both paths are absolute, and the project's is written with no link in it, as
    `pwd -P` prints it.
 3. Set `sandbox: netblock` in the same file: an ESLint config is code, and gragas reads it only behind that block.
 
-```yaml
-version: 1
-sandbox: netblock
-tool-paths:
-  "/path/to/your-project":
-    "eslint@10.16.0": "/path/to/gragas-eslint/node_modules/.bin/eslint"
+```json
+{
+  "version": 1,
+  "sandbox": "netblock",
+  "tool-paths": {
+    "/path/to/your-project": {
+      "eslint@10.16.0": "/path/to/gragas-eslint/node_modules/.bin/eslint"
+    }
+  }
+}
 ```
 
 Your project's own `node_modules` stays as it is: your config's imports come from there.
@@ -271,6 +275,10 @@ rules come under a name from elsewhere, by a spread inside `rules`, or under a c
 { files: ["**/*.test.ts"], rules: { ...relaxed } }
 { files: ["**/*.test.ts"], rules: { ["no-eval"]: "off" } }
 ```
+
+These limits hold for the read alone. `compare` does not call a rule covered beside a whole object taken from
+elsewhere, other than the built file and `@eslint/js`'s `recommended` and `all`, and it says as `unseen` such objects,
+ignored files and the forms above.
 
 ## Disable comments
 

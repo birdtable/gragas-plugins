@@ -1,0 +1,45 @@
+{
+  "contract": 4,
+  "needs": ["compare-unseen", "off-entries"],
+  "kind": "tool",
+  "name": "vitest",
+  "version": "1.0.0",
+  "config_loads_code": false,
+  "code_configs": ["vitest.config.ts", "vitest.config.mts", "vitest.config.cts", "vitest.config.js", "vitest.config.mjs", "vitest.config.cjs", "vite.config.ts", "vite.config.mts", "vite.config.cts", "vite.config.js", "vite.config.mjs", "vite.config.cjs", "vitest.workspace.ts", "vitest.workspace.mts", "vitest.workspace.cts", "vitest.workspace.js", "vitest.workspace.mjs", "vitest.workspace.cjs", "vitest.projects.ts", "vitest.projects.mts", "vitest.projects.cts", "vitest.projects.js", "vitest.projects.mjs", "vitest.projects.cjs"],
+  "tool": "vitest",
+  "tool_versions": ">=3.0.0 <6.0.0",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "build",
+    "compare",
+    "plan",
+    "entries"
+  ],
+  "delivery": "none",
+  "extends": false,
+  "warning": false,
+  "config": {
+    "files": ["vitest.config.ts", "vitest.config.mts", "vitest.config.cts", "vitest.config.js", "vitest.config.mjs", "vitest.config.cjs", "vite.config.ts", "vite.config.mts", "vite.config.cts", "vite.config.js", "vite.config.mjs", "vite.config.cjs", "vitest.workspace.ts", "vitest.workspace.mts", "vitest.workspace.cts", "vitest.workspace.js", "vitest.workspace.mjs", "vitest.workspace.cjs", "vitest.workspace.json", "vitest.projects.ts", "vitest.projects.mts", "vitest.projects.cts", "vitest.projects.js", "vitest.projects.mjs", "vitest.projects.cjs", "vitest.projects.json"]
+  },
+  "build": {
+    "names": [
+      "vitest.yaml"
+    ],
+    "inputs": [],
+    "mark": false,
+    "readback": {"severity": false}
+  },
+  "programs": [
+    {
+      "id": "vitest",
+      "versions": ">=3.0.0 <6.0.0",
+      "version_argv": ["--version"],
+      "manifest": "node_modules/vitest/package.json",
+      "script_at": "/bin/vitest",
+      "interpreter": "node"
+    }
+  ],
+  "wasm": "sha256:435362a4ecb2881113ee46b8878b3a65953bedfa287656dbb6940347c6f7b3dc"
+}

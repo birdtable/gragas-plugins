@@ -4,7 +4,7 @@ The cspell plugin is written on the SDK's `plugin` package, for the `source` and
 effective config, so the plugin reads the project's data config itself (`.json`, `.jsonc`, `.yaml`, `.yml`, with
 `cspell` in the name) and the project files it names by `import`, one level deep, laid together as cspell lays them.
 An import of a published `@cspell/dict-*/cspell-ext.json` passes, and since it can turn
-dictionaries on, the entry lists it under `import` and the preset writes it back. It refuses a JavaScript config or import, any
+dictionaries on, the entry lists it under `import` and the built file writes it back. It refuses a JavaScript config or import, any
 other package import, a path that leaves the project, and a dictionary at a web address. It
 reads keys by an allowlist: a key is carried in the entry, or is listed in `config.go` with why it cannot weaken the
 check, or is refused, and so is a key the plugin does not know. The refused ones are `reporters`, `usePnP`,
@@ -21,8 +21,16 @@ and no entry shows it.
 
 cspell has no id for a check, so there is one entry, `language`, whose value is the language the words are checked
 against (`en-GB`) and whose options are the settings that shape the check. A finding is one word, keyed `language`.
-The preset op writes `shared.cspell.jsonc`, which `--config {file}` hands the tool and a project's own config names
-by `import`, adding its own words.
+`build` writes `shared.cspell.jsonc`, which the project's own config names by `import`, adding its own words. The line
+goes into the config cspell finds at the root, else into a new `cspell.json`. cspell reads one setting for every file, so
+what a rule asks of some folders or files only, and the warning level, are named as not done. A config that imports the
+built file has it read before the run.
+
+`compare` ranks each setting of the project's config, and of the files it imports, against the entry. Words and
+dictionaries of the project's own are listed as its own. What takes words out of the check, such as `ignorePaths`,
+`ignoreRegExpList` or a longer `minWordLength`, is weaker. A setting that cannot be ranked, such as another language, is
+named as not compared. On a disk that keeps letter case, a config
+named `.cSpell.json` or `cSpell.json` is not compared yet.
 
 A run names each fixture by `--file`, so a file the config ignores is passed over. cspell exits 0 then, so a run whose
 report does not count every fixture as read, or calls one skipped, did not run: a config with `enabled: false` too. A dictionary package a config imports
@@ -42,13 +50,17 @@ range (`>=10.4.0 <11.0.0`):
 npm install --prefix /home/me/tools/cspell cspell@10.4.0
 ```
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.json`). Both paths are absolute:
 
-```yaml
-version: 1
-tool-paths:
-  "/home/me/src/shop":
-    "cspell@10.4.0": "/home/me/tools/cspell/node_modules/.bin/cspell"
+```json
+{
+  "version": 1,
+  "tool-paths": {
+    "/home/me/src/shop": {
+      "cspell@10.4.0": "/home/me/tools/cspell/node_modules/.bin/cspell"
+    }
+  }
+}
 ```
 
 To name it for every project, write the `cspell@10.4.0` line in the tools file instead.

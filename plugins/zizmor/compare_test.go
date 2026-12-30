@@ -74,3 +74,22 @@ func TestCompareOfAnAuditThatIsOff(t *testing.T) {
 		t.Errorf("%+v, %v; want no line", got, err)
 	}
 }
+
+// TestCompareSaysTheWholeValue: a line that loosens says what the project wrote, not a count or the key's name, so that
+// a record of it no longer holds once one entry is swapped for another.
+func TestCompareSaysTheWholeValue(t *testing.T) {
+	ti := wire.PresetEntry{Key: "template-injection", Target: "source", Severity: wire.SeverityError, Rules: []string{"supply.workflows.8"}}
+	pin := pinned(`{"any-ref":["o/r/a"]}`)
+	for _, c := range []struct{ text, want string }{
+		{"rules:\n  template-injection:\n    ignore: [b.yml, a.yml]\n", `"ignore: [\"a.yml\",\"b.yml\"]"`},
+		{"rules:\n  unpinned-uses:\n    config:\n      policies: {\"actions/*\": ref-pin}\n", `"policies: {\"actions/*\":\"ref-pin\"}"`},
+	} {
+		got, err := Zizmor{}.Compare(compareOf(c.text, ti, pin))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Lines) != 1 || string(got.Lines[0].Theirs) != c.want {
+			t.Errorf("%s: lines %+v, want theirs %s", c.text, got.Lines, c.want)
+		}
+	}
+}

@@ -1,0 +1,39 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "8.0.0",
+    "version_from": "manifest",
+    "inputs": [],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "gate-steps/module-sums",
+            "target": "config",
+            "severity": "error",
+            "options": {
+              "level": "info"
+            },
+            "trial": false,
+            "rules": [
+              "gates.steps.1"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [],
+    "left_out": [],
+    "level": [],
+    "changed": [],
+    "shown": [],
+    "stands_at": ".gragas/presets/rulebook-checks"
+  }
+}

@@ -16,7 +16,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "4.0.0"
+const bundle = "5.0.0"
 
 var update = flag.Bool("update", false, "write the testdata/cases that this package makes; a person reads the diff")
 
@@ -53,6 +53,17 @@ func read(path, text string) wire.Result {
 	return wire.Result{Kind: wire.KindRead, Files: []wire.File{{Path: path, Data: wire.Bytes{Data: []byte(text)}}}}
 }
 
+func entry(key string, sev wire.Severity) wire.BuildEntry {
+	return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "api-spec", Off: sev == "", Severity: sev, Rules: []string{"r"}},
+		Files: []string{}, Exempt: []string{}}
+}
+
+func buildOf(packages ...wire.BuildPackage) wire.BuildRequest {
+	return wire.BuildRequest{ToolVersion: "1.45.0", VersionFrom: "manifest", Inputs: []wire.File{}, Places: map[string]wire.Value{},
+		Packages: packages, Own: []wire.File{}, LeftOut: []wire.RuleLeftOut{}, Level: []wire.RuleLevel{},
+		Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}}
+}
+
 type kase struct {
 	name, op string
 	body     any
@@ -77,15 +88,19 @@ func loaded(c []wire.Config, check wire.Result) wire.EntriesRequest {
 }
 
 func cases() []kase {
-	cfg := []wire.Config{conf(presetName, own)}
+	cfg := []wire.Config{conf(builtName, own)}
 	one := func(path, text string) wire.PlanRequest {
 		return planAt(0, wire.ForConfig, []wire.Config{conf(path, text)}, nil)
 	}
-	preset := func(entries ...wire.PresetEntry) wire.PresetRequest {
-		return wire.PresetRequest{ToolVersion: "1.45.0", Inputs: []wire.File{}, Entries: append([]wire.PresetEntry{}, entries...)}
+	build := func(entries ...wire.BuildEntry) wire.BuildRequest {
+		return buildOf(wire.BuildPackage{Folder: "", Tags: []string{}, Entries: append([]wire.BuildEntry{}, entries...)})
 	}
-	entry := func(key string, sev wire.Severity) wire.PresetEntry {
-		return wire.PresetEntry{Key: key, Target: "api-spec", Off: sev == "", Severity: sev, Rules: []string{"r"}}
+	own4 := []wire.File{file(builtName, "response-optional-property-removed none\nendpoint-added warn\nresponse-success-status-removed err\n")}
+	compare := func(built string, mine []wire.File) wire.CompareRequest {
+		return wire.CompareRequest{ToolVersion: "1.45.0", Packages: build(
+			entry("response-optional-property-removed", wire.SeverityError),
+			entry("response-success-status-removed", wire.SeverityWarning),
+		).Packages, Built: []wire.File{file(builtName, built)}, Own: mine, Results: []wire.Result{}}
 	}
 	ext := head + "paths:\n  /a:\n    get:\n      responses:\n        \"200\": {$ref: \"other.yaml#/X\"}\n"
 	return []kase{
@@ -98,8 +113,8 @@ func cases() []kase {
 		{"7-plan", "plan", second(baseDoc + "---\n" + head + "paths: {}\n")},
 		{"8-plan", "plan", one(".oasdiff.yaml", "err-ignore: ignore.txt\n")},
 		{"9-plan", "plan", one(".oasdiff.toml", "")},
-		{"10-plan", "plan", one(presetName, "no-such-rule err\n")},
-		{"11-plan", "plan", one(presetName, "# a comment\n")},
+		{"10-plan", "plan", one(builtName, "no-such-rule err\n")},
+		{"11-plan", "plan", one(builtName, "# a comment\n")},
 		{"12-plan", "plan", planAt(0, wire.ForRun, cfg, nil, "../outside.yaml")},
 		{"13-plan", "plan", planAt(0, wire.ForRun, cfg, nil, "a.yaml", "b.yaml")},
 		{"14-plan", "plan", planAt(0, wire.ForRun, cfg, nil, "a[1].yaml")},
@@ -111,9 +126,11 @@ func cases() []kase {
 		{"20-findings", "findings", found(head + "paths: {}\n---\n" + revDoc)},
 		{"21-findings", "findings", found(baseDoc + "---\ninfo: {}\npaths: {/a: {}}\n")},
 		{"22-findings", "findings", found(baseDoc+"---\n"+ext, ran(123, "", "Error: encountered disallowed external reference\n"))},
-		{"23-preset", "preset", preset(entry("response-optional-property-removed", wire.SeverityError), entry("api-path-removed-without-deprecation", ""))},
-		{"24-preset", "preset", preset(entry("nope", wire.SeverityError))},
+		{"23-build", "build", build(entry("response-optional-property-removed", wire.SeverityError), entry("api-path-removed-without-deprecation", ""))},
+		{"24-build", "build", build(entry("nope", wire.SeverityError))},
 		{"31-findings", "findings", found(baseDoc + "---\n" + head + "paths: {/a: {}}\n")},
+		{"32-compare", "compare", compare("response-optional-property-removed err\nresponse-success-status-removed warn\n", own4)},
+		{"33-compare", "compare", compare("endpoint-added err\n", []wire.File{file(".oasdiff.yaml", "err-ignore: ignore.txt\n")})},
 	}
 }
 
@@ -123,7 +140,7 @@ func envelope(t *testing.T, k kase) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := json.MarshalIndent(wire.Request{Contract: 3, Features: []string{}, Op: k.op, Body: body}, "", "  ")
+	b, err := json.MarshalIndent(wire.Request{Contract: 4, Features: []string{}, Op: k.op, Body: body}, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,8 +230,10 @@ func TestAnswers(t *testing.T) {
 		"20-findings": {`"ran":false`, "base"},
 		"21-findings": {`"ran":false`, "revision"},
 		"22-findings": {`"ran":false`, "external reference"},
-		"23-preset":   {`response-optional-property-removed err\n`, `api-path-removed-without-deprecation none\n`, `request-parameter-became-required none\n`},
-		"24-preset":   {`"refused"`},
+		"23-build":    {`response-optional-property-removed err\n`, `api-path-removed-without-deprecation none\n`, `request-parameter-became-required none\n`},
+		"24-build":    {`"refused"`},
+		"32-compare":  {`"verdict":"weaker"`, `"verdict":"extra"`, `"verdict":"stricter"`},
+		"33-compare":  {"err-ignore", `"missing":[{"rule":"r"`},
 		"31-findings": {`"ran":false`, "revision"},
 	} {
 		got := served(t, name)
@@ -230,24 +249,53 @@ func TestAnswers(t *testing.T) {
 	}
 }
 
-// TestPresetTakesTheStricterOfOneRule holds a rule bound twice to its stricter severity, in either order. Risk: an
-// error written as a warning. It is no recorded case: a preset is read back one entry to a key.
-func TestPresetTakesTheStricterOfOneRule(t *testing.T) {
+// TestBuildTakesTheStricterOfOneRule holds a rule bound twice to its stricter severity, in either order. Risk: an
+// error written as a warning. It is no recorded case.
+func TestBuildTakesTheStricterOfOneRule(t *testing.T) {
 	for _, order := range [][]wire.Severity{{wire.SeverityError, wire.SeverityWarning}, {wire.SeverityWarning, wire.SeverityError}} {
-		var entries []wire.PresetEntry
-		for _, sev := range order {
-			entries = append(entries, wire.PresetEntry{Key: "endpoint-added", Target: "api-spec", Severity: sev, Rules: []string{"r"}})
+		got, err := Oasdiff{}.Build(buildOf(wire.BuildPackage{Tags: []string{}, Entries: []wire.BuildEntry{
+			entry("endpoint-added", order[0]), entry("endpoint-added", order[1]),
+		}}))
+		if err != nil || !strings.Contains(got.Files[0].Text, "endpoint-added err\n") {
+			t.Errorf("%v: %v, %.600v does not hold endpoint-added err", order, err, got.Files)
 		}
-		req := kase{op: "preset", body: wire.PresetRequest{ToolVersion: "1.45.0", Inputs: []wire.File{}, Entries: entries}}
-		if got := string(answer(t, envelope(t, req))); !strings.Contains(got, `endpoint-added err\n`) {
-			t.Errorf("%v: %.600s does not hold endpoint-added err", order, got)
-		}
+	}
+}
+
+// TestOneFile holds what one levels file for a run cannot carry out. Risk: a project told a folder is left alone where
+// oasdiff still reports the rule there.
+func TestOneFile(t *testing.T) {
+	req := buildOf(
+		wire.BuildPackage{Folder: "", Tags: []string{}, Entries: []wire.BuildEntry{entry("endpoint-added", wire.SeverityError)}},
+		wire.BuildPackage{Folder: "lib", Tags: []string{}, Entries: []wire.BuildEntry{}},
+	)
+	req.LeftOut = []wire.RuleLeftOut{{Rule: "r", Folders: []string{"old"}, Until: "2027-01-01"}}
+	got, err := Oasdiff{}.Build(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	missed := []string{}
+	for _, n := range got.NotDone {
+		missed = append(missed, n.Rule+" "+n.What+" "+strings.Join(n.Folders, ","))
+	}
+	if want := []string{"r leave-out-folder old", "r exempt lib"}; !slices.Equal(missed, want) {
+		t.Errorf("not_done %v, want %v", missed, want)
+	}
+}
+
+// TestAnEntryOfAnotherTargetIsRefused names the entry it refuses.
+func TestAnEntryOfAnotherTargetIsRefused(t *testing.T) {
+	other := entry("some-rule", wire.SeverityError)
+	other.Target = "elsewhere"
+	_, err := Oasdiff{}.Build(buildOf(wire.BuildPackage{Entries: []wire.BuildEntry{other}}))
+	if err == nil || !strings.Contains(err.Error(), "some-rule") {
+		t.Errorf("an entry of another target answers %v, want a refusal naming it", err)
 	}
 }
 
 // TestEntries holds each rule on or off as the severity levels file leaves it.
 func TestEntries(t *testing.T) {
-	resp, err := Oasdiff{}.Entries(wire.EntriesRequest{Gathered: gathered([]wire.Config{conf(presetName, own)}, ran(0, "[]", "")), Target: "api-spec"})
+	resp, err := Oasdiff{}.Entries(wire.EntriesRequest{Gathered: gathered([]wire.Config{conf(builtName, own)}, ran(0, "[]", "")), Target: "api-spec"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +366,7 @@ func TestSplit(t *testing.T) {
 }
 
 // TestRulesAreTheReleases holds rules.go to the stored list of the release's rules, ids and levels. Risk: a rule the
-// preset does not name, so does not switch off.
+// built file does not name, so does not switch off.
 func TestRulesAreTheReleases(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(bundle, "testdata", "rules.txt"))
 	if err != nil {
@@ -355,7 +403,7 @@ func TestRecordedEntries(t *testing.T) {
 // TestNoFileIsPlacedTwice holds that a plan's steps place no file where one is: the engine has each config in the
 // scratch folder already, the steps of a round share that folder, and it refuses a step that places a file over one.
 func TestNoFileIsPlacedTwice(t *testing.T) {
-	cfg := []wire.Config{conf(presetName, own)}
+	cfg := []wire.Config{conf(builtName, own)}
 	for name, req := range map[string]wire.PlanRequest{
 		"config": planAt(0, wire.ForConfig, cfg, nil),
 		"run":    planAt(1, wire.ForRun, cfg, []wire.Result{read("api.yaml", both)}, "api.yaml"),
@@ -364,7 +412,7 @@ func TestNoFileIsPlacedTwice(t *testing.T) {
 		if err != nil || len(resp.Steps) == 0 {
 			t.Fatalf("%s: %d steps, %v", name, len(resp.Steps), err)
 		}
-		there := map[string]bool{presetName: true}
+		there := map[string]bool{builtName: true}
 		for i, step := range resp.Steps {
 			if step.Run == nil {
 				continue

@@ -1,8 +1,19 @@
 # Changelog of the golangci-lint plugin
 
+## 8.0.0
+
+Since 7.0.5. It is the only version the folder holds.
+
+**Changed**
+
+- The plugin names no warning level, because a finding of any severity fails a run of golangci-lint. The entry of a
+  trial rule is written at the level it is bound at, and `not_done` says it fails as an error here. What a project meets: a finding of a trial rule fails golangci-lint's own
+  run, and `gragas check` lists it and does not fail on it.
+- Two packages may each add depguard rules: rules of different names are joined.
+
 ## 7.0.5
 
-Since 7.0.4. It is the only version the folder holds.
+Since 7.0.4.
 
 **Changed**
 

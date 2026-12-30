@@ -1,0 +1,10 @@
+{
+  "tool": "jscpd",
+  "version": "5.4.4",
+  "calls": [
+    {"op": "entries", "config": [".jscpd.json"], "case": 30},
+    {"op": "findings", "config": [".jscpd.json"], "fixtures": ["src/a.ts", "src/b.ts"], "case": 31},
+    {"op": "findings", "config": [".jscpd.json"], "fixtures": ["src/a.ts", "src/other.ts"], "case": 32},
+    {"op": "findings", "config": [".jscpd.json"], "fixtures": ["src/a.ts", "src/notes.unknownkind"], "case": 33}
+  ]
+}

@@ -5,7 +5,7 @@ network** unless a config says `offline = false`: the run adds `--offline`. An o
 the run is planned `isolated` also then.
 
 lychee prints no effective config, so the plugin reads the project's TOML config itself (`lychee.toml`, or a name
-that holds `lychee` and ends in `.toml`), laid over the preset when both are there. It reads keys by an
+that holds `lychee` and ends in `.toml`), laid over the built file when both are there. It reads keys by an
 allowlist: a key is carried in the entry, or is listed in `config.go` with why it cannot weaken the check, or is
 refused, and so is a key the plugin does not know. The refused ones are `preprocess`, `output`, `files_from`,
 `cookie_jar`, `exclude_file`, `archive`, `suggest`, `dump`, `dump_inputs` and `generate`. A config of this tool can run a command (`preprocess`), so the manifest says
@@ -17,7 +17,11 @@ and whose options are the settings that shape the check. A finding is one link t
 cannot compile is refused.
 
 lychee has no inline ignore comment, so the manifest names none: an exception is an `exclude` in the
-config. The preset op writes `shared.lychee.toml`, which `--config {file}` hands the tool.
+config. The plugin builds `shared.lychee.toml`, which `--config {file}` hands the tool.
+
+lychee has one config for a whole run, so the built file holds the entry of the root, or of the first folder where the
+root has none. What another folder asks otherwise, and a rule left out, warned or at report, is named as not done.
+`gragas explain` and `gragas check` read the project's own `lychee.toml` for the keys a rule of the rule book binds.
 
 lychee is one binary, and the manifest has no install command: see "Setting lychee up for gragas" below. lychee also reads
 `.lycheeignore` by itself and checks no link it matches, so one that is not empty is refused: the config is then
@@ -32,15 +36,21 @@ The manifest's place for lychee is `.tools/bin/lychee` in the project, and graga
 lychee there is not taken, also when a `tool-paths` line names it. Put lychee, at a version in the plugin's range
 (`>=0.24.2 <0.25.0`), in a folder of your own outside every project.
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute, the project's as `pwd -P` prints it:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.json`). Both paths are absolute, the project's as `pwd -P` prints it:
 
-```yaml
-version: 1
-tool-paths:
-  "/home/me/src/shop":
-    "lychee@0.24.2": "/home/me/tools/lychee/lychee"
+```json
+{
+  "version": 1,
+  "tool-paths": {
+    "/home/me/src/shop": {
+      "lychee@0.24.2": "/home/me/tools/lychee/lychee"
+    }
+  }
+}
 ```
 
 To name it for every project, write the `lychee@0.24.2` line in the tools file instead.
 Set `sandbox: netblock` in the settings file: gragas reads this plugin's config only behind that block.
 gragas's `docs/settings.md`, "Which reads need the block", says more.
+
+A project's own lines are not taken yet: with `.gragas/presets/lychee/project.toml` there, the build is refused. `gragas check` says to move the lines of a config of the project's own there; they can't be moved there yet.

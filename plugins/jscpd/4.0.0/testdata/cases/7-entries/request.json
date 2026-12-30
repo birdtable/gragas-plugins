@@ -1,0 +1,19 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "entries",
+  "body": {
+    "tool_version": "5.4.4",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".gragas/presets/jscpd/jscpd.json",
+        "data": {
+          "text": "{\"minTokens\":70,\"minLines\":7}"
+        }
+      }
+    ],
+    "have": [],
+    "target": "source"
+  }
+}

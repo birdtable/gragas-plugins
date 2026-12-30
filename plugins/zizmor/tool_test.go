@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
@@ -46,7 +47,7 @@ func auditedBy(t *testing.T, tool *testkit.Binary, text string) []string {
 // auditedWith is auditedBy with a config the project names, when it has a path.
 func auditedWith(t *testing.T, tool *testkit.Binary, config wire.BuiltFile, text string) []string {
 	t.Helper()
-	dir, err := filepath.EvalSymlinks(t.TempDir())
+	dir, err := confine.Final(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

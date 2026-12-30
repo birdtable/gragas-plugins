@@ -11,7 +11,7 @@ The plan has three rounds: read the two files; ask `go list` for the files go an
 which `go get -tool` raises it to, and the tool range is `>=1.24.0 <2.0.0` for the same reason.
 
 The plugin imports `golang.org/x/mod` (BSD-3-Clause, see `NOTICES`) and copies nothing from gragas. The fixture
-analyzers in `4.0.0/testdata/analyzers` are used by the tests only.
+analyzers in `5.0.0/testdata/analyzers` are used by the tests only.
 
 `go vet` exits 0 over the files it has when it leaves others out, so a `.go` or `.s` fixture that `go list` does not name (left
 out by a build line or its name, in a `testdata` folder or in a nested module) ends the run as not run, with the file's
@@ -37,6 +37,6 @@ for it: when a rule binds go, it says
 A gragas up to v0.2.0 says instead that no reader is held for this tool.
 
 - `gragas plugin record --op findings` records a run of the tool.
-- The plugin has no preset. `gragas preset` refuses a rulebook whose rules bind go, since nothing writes one,
+- The plugin builds nothing. `gragas preset` refuses a rulebook whose rules bind go, since nothing writes one,
   unless the rulebook lists the tool under `hand_written_presets`, which it may only while no installed plugin serves
   the tool. `gragas prove` never starts the plugin.

@@ -1,0 +1,77 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "compare",
+  "body": {
+    "tool_version": "6.56.0",
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "binaries",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "supply.install.8"
+            ],
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "dependencies",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "code.deadcode.1"
+            ],
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "devDependencies",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "code.deadcode.1"
+            ],
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "unlisted",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "supply.install.8"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "built": [
+      {
+        "path": ".gragas/presets/knip/knip.json",
+        "data": {
+          "text": "{\"rules\":{\"binaries\":\"error\",\"dependencies\":\"error\",\"devDependencies\":\"error\",\"unlisted\":\"error\"}}"
+        }
+      }
+    ],
+    "own": [
+      {
+        "path": "project.json",
+        "data": {
+          "text": "{\n  \"paths\": {\"@/*\": [\"src/*\"]},\n  \"workspaces\": {\"web\": {\"project\": [\"src/**/*.ts\"]}}\n}\n"
+        }
+      }
+    ],
+    "results": []
+  }
+}

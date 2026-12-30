@@ -8,7 +8,7 @@ has it name the functions it loaded and each rule with its `recommended` and sev
 listed, another default or severity, or no `unrecognized-format` for a
 document of no known format, is "did not run". The severity of `unrecognized-format` itself is not compared.
 Another release with the same names, defaults and severities is not told apart.
-A fragment of an OpenAPI document, one with no `openapi` or `swagger` field, is "did not run" under the preset.
+A fragment of an OpenAPI document, one with no `openapi` or `swagger` field, is "did not run" under the built ruleset.
 A ruleset named `gragas-spectral-guard.json` or `.mjs` is refused: the plugin places its own files there.
 
 It reads one ruleset, in YAML or JSON.
@@ -39,23 +39,29 @@ A rule's entry has to say what the run does, so these are refused too:
 Spectral can load code from a ruleset, so the manifest sets `config_loads_code` and names in `code_configs` every
 ruleset file Spectral looks for.
 
-The preset extends `spectral:oas` with every rule off and sets the severity of each rule it binds, so no rule runs that
-the rulebook does not bind. A rule of the rulebook's own is bound under its own key, with its definition (`given`,
-`then` and the rest, without `severity`) as the value; its functions are core ones too. Two entries of one key are
-refused.
+`build` writes `spectral.yaml`, which gragas places at `.gragas/presets/spectral/spectral.yaml` and a run names with
+`--ruleset`. It extends `spectral:oas` with every rule off and sets the severity of each rule the root's entries bind, so
+no rule runs that the rulebook does not bind. A rule of the rulebook's own is bound under its own key, with its
+definition (`given`, `then` and the rest, without `severity`) as the value; its functions are core ones too. A rule set
+to warning is written at `warn`, one left out or set to report is not on, and what only some folders ask is named as not
+done. Two entries of one key in a folder are refused.
+
+`compare` holds each rule the project's own ruleset at the root sets against the entry of its name: at a lower severity
+it is weaker, at a higher one stricter, and a rule no entry names is extra. A ruleset in JavaScript, one the plugin does
+not read and a definition that differs from the entry's are listed as not compared.
 
 Entries are keyed by rule name, as a finding's `code` carries it, plus `parser`, `invalid-ref` and
 `unrecognized-format`, which Spectral reports itself: they are no rule, and a ruleset served here cannot lower them.
 `unrecognized-format` is on only when the ruleset holds a format: one that extends `spectral:oas`, or names `formats`
 on a declared rule. A
-`hint` is an `info`. While its rule is on, the entry of a declared rule carries its definition as the value, and the preset writes it back.
-The value does not hold what an alias points to, so the preset refuses a `given` that begins with `#`. It also refuses a
+`hint` is an `info`. While its rule is on, the entry of a declared rule carries its definition as the value, and `build` writes it back.
+The value does not hold what an alias points to, so `build` refuses a `given` that begins with `#`. It also refuses a
 definition that holds `severity` or `recommended`, which the entry itself says. A fixture whose
 name Spectral would read as a pattern is refused. A run fails when Spectral cannot find one of the documents it was
 given, rather than lint the others and pass. Every file of a document has to be a fixture: a result in a file that a
 `$ref` reaches and that is none makes the run one that did not run.
 
-A file in which Spectral knows no format, an empty one among them, is "did not run" under the preset. Under a
+A file in which Spectral knows no format, an empty one among them, is "did not run" under the built ruleset. Under a
 project's own ruleset it is too, unless a rule that names no format is on: that rule did read the file. A file without
 the part a rule looks at is clean.
 
@@ -73,16 +79,22 @@ npm install --prefix /home/me/tools/spectral --save-exact --ignore-scripts \
   @stoplight/spectral-cli@6.17.1 @stoplight/spectral-rulesets@1.23.1 @stoplight/spectral-core@1.24.1
 ```
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.json`). Both paths are absolute:
 
-```yaml
-version: 1
-sandbox: netblock
-tool-paths:
-  "/home/me/src/shop":
-    "spectral@6.17.1": "/home/me/tools/spectral/node_modules/.bin/spectral"
+```json
+{
+  "version": 1,
+  "sandbox": "netblock",
+  "tool-paths": {
+    "/home/me/src/shop": {
+      "spectral@6.17.1": "/home/me/tools/spectral/node_modules/.bin/spectral"
+    }
+  }
+}
 ```
 
 To name it for every project, write the `spectral@6.17.1` line in the tools file instead.
 Keep `sandbox: netblock` in the settings file: gragas runs Spectral only behind that block.
 gragas's `docs/settings.md`, "A node tool", says more.
+
+A project's own lines are not taken yet: with `.gragas/presets/spectral/project.yaml` there, the build is refused. `gragas check` says to move the lines of a config of the project's own there; they can't be moved there yet.

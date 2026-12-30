@@ -1,0 +1,24 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "vitest.yaml",
+        "text": "# Vitest does not read this. It holds what the rules ask of the project's own config, which gragas\n# reads as text and compares with it.\n{\"test.coverage.provider\":\"istanbul\"}\n",
+        "role": "built",
+        "folder": ""
+      }
+    ],
+    "requires": [],
+    "lines": [],
+    "not_done": [
+      {
+        "rule": "tests.measures.5",
+        "what": "run",
+        "folders": [
+          ""
+        ],
+        "why": "no run of Vitest is judged: the project's config is read as text; a flag on the command and the config of a project or a workspace are not seen"
+      }
+    ]
+  }
+}

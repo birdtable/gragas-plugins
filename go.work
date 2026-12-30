@@ -11,12 +11,30 @@ use (
 	./plugins/agnix
 	./plugins/ast-grep
 	./plugins/claude-code
+	./plugins/claude-review
+	./plugins/commitlint
+	./plugins/conftest
+	./plugins/cspell
+	./plugins/dependency-cruiser
 	./plugins/eslint
+	./plugins/gitleaks
+	./plugins/go
 	./plugins/golangci-lint
 	./plugins/html-validate
+	./plugins/jscpd
+	./plugins/knip
+	./plugins/lychee
 	./plugins/markdownlint-cli2
+	./plugins/oasdiff
+	./plugins/osv-scanner
+	./plugins/prettier
+	./plugins/rulebook-checks
+	./plugins/spectral
+	./plugins/squawk
 	./plugins/stylelint
 	./plugins/syncpack
 	./plugins/tsc
+	./plugins/vale
+	./plugins/vitest
 	./plugins/zizmor
 )

@@ -1,0 +1,19 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "compare",
+  "body": {
+    "tool_version": "21.3.0",
+    "packages": [],
+    "built": [],
+    "own": [
+      {
+        "path": ".commitlintrc.json",
+        "data": {
+          "text": "{\"rules\":{}}"
+        }
+      }
+    ],
+    "results": []
+  }
+}

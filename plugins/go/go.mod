@@ -3,8 +3,11 @@ module github.com/birdtable/gragas-plugins/plugins/go-vet
 go 1.27.5
 
 require (
-	github.com/birdtable/gragas-plugin-sdk v0.9.0
+	github.com/birdtable/gragas-plugin-sdk v0.17.1-0.20261230074140-8f9dd6721ee9
 	golang.org/x/mod v0.43.0
 )
 
-require go.yaml.in/yaml/v3 v3.0.6 // indirect
+require (
+	github.com/birdtable/go-files v0.29.0 // indirect
+	go.yaml.in/yaml/v3 v3.0.6 // indirect
+)

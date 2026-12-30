@@ -1,0 +1,20 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "5.0.5",
+    "config": [
+      {
+        "path": "vitest.config.ts",
+        "data": {
+          "text": "export default {\n"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}

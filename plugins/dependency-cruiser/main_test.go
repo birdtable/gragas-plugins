@@ -20,7 +20,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "4.0.0"
+const bundle = "5.0.0"
 
 var update = flag.Bool("update", false, "write each case's response.json from the plugin's answer; a person reads the diff")
 
@@ -145,10 +145,10 @@ func TestTheEntriesAreTheRuleSetUsed(t *testing.T) {
 	}
 }
 
-// TestThePresetReadsBack is check C23 in Go: case 1-entries is the config of case 11-preset, the file the preset
+// TestTheBuiltFileReadsBack is check C23 in Go: case 1-entries is the config of case 11-build, the file the preset
 // writes, and its have the tool's run over it at 18.9.0; the entries read back are the preset's entries that are not
 // trial, with their value, options and severity, and the trial entry is on as well, at warning.
-func TestThePresetReadsBack(t *testing.T) {
+func TestTheBuiltFileReadsBack(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(bundle, "testdata", "cases", "1-entries", "request.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -163,10 +163,10 @@ func TestThePresetReadsBack(t *testing.T) {
 	if err := json.Unmarshal(b, &req); err != nil {
 		t.Fatal(err)
 	}
-	preset, _ := caseAnswer(t, "11-preset")["ok"].(map[string]any)
+	preset, _ := caseAnswer(t, "11-build")["ok"].(map[string]any)
 	files, _ := preset["files"].([]any)
 	if len(files) != 1 || len(req.Body.Config) != 1 || files[0].(map[string]any)["text"] != req.Body.Config[0].Data.Text {
-		t.Fatalf("case 1-entries does not hold the file case 11-preset writes: record it again from the preset")
+		t.Fatalf("case 1-entries does not hold the file case 11-build writes: record it again from the preset")
 	}
 	ok, _ := caseAnswer(t, "1-entries")["ok"].(map[string]any)
 	got, _ := json.Marshal(ok["entries"])
@@ -210,19 +210,18 @@ func TestAConfigThatReachesBeyondItsFileIsRefused(t *testing.T) {
 	}
 }
 
-// TestAPresetRuleWithNoFromIsRefused: a binding with no options, or with empty ones, has no from, which
+// TestARuleWithNoFromIsRefused: a binding with no options, or with empty ones, has no from, which
 // dependency-cruiser refuses; the refusal names the entry's options.
-func TestAPresetRuleWithNoFromIsRefused(t *testing.T) {
+func TestARuleWithNoFromIsRefused(t *testing.T) {
 	p, err := New()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, o := range []json.RawMessage{nil, json.RawMessage(`{}`), json.RawMessage(`null`)} {
-		_, err := p.Preset(wire.PresetRequest{ToolVersion: "18.9.0", Mark: "m", Inputs: []wire.File{}, Entries: []wire.PresetEntry{
-			{Key: "no-circular", Target: "source", Severity: wire.SeverityError, Value: json.RawMessage(`{"circular":true}`), Options: o, Rules: []string{"r.1"}}}})
+		_, err := p.Build(buildOf(entry("no-circular", "r.1", `{"circular":true}`, string(o))))
 		var refused *wire.Error
-		if !errors.As(err, &refused) || refused.Path != "/entries/0/options" {
-			t.Errorf("options %s: %v, want a refusal at /entries/0/options", o, err)
+		if !errors.As(err, &refused) || refused.Path != "/packages/0/entries/0/options" {
+			t.Errorf("options %s: %v, want a refusal at /packages/0/entries/0/options", o, err)
 		}
 	}
 }
@@ -267,8 +266,8 @@ func TestToolVersionsAgree(t *testing.T) {
 // Risk: a bundle whose wiring names another file, leaving the project's config extending nothing.
 func TestManifestAnswers(t *testing.T) {
 	m := manifest(t)
-	if m["contract"] != float64(3) || m["kind"] != "tool" || m["name"] != "dependency-cruiser" || m["version"] != bundle {
-		t.Errorf("plugin.json is not dependency-cruiser "+bundle+" of contract 3: %v %v %v %v", m["contract"], m["kind"], m["name"], m["version"])
+	if m["contract"] != float64(4) || m["kind"] != "tool" || m["name"] != "dependency-cruiser" || m["version"] != bundle {
+		t.Errorf("plugin.json is not dependency-cruiser "+bundle+" of contract 4: %v %v %v %v", m["contract"], m["kind"], m["name"], m["version"])
 	}
 	if needs, _ := m["needs"].([]any); m["pair_trees"] != true || !slices.Contains(needs, any("pair-trees")) {
 		t.Errorf("an example of two modules is a folder: pair_trees %v, needs %v", m["pair_trees"], m["needs"])
@@ -280,9 +279,8 @@ func TestManifestAnswers(t *testing.T) {
 		t.Errorf("dependency-cruiser places nothing, and plugin.json holds place")
 	}
 	wiring, _ := m["wiring"].(map[string]any)
-	wantImport := map[string]any{"at": "/extends", "form": "list", "target": "{build}/presets/dependency-cruiser/.dependency-cruiser.json"}
-	if !reflect.DeepEqual(wiring["import"], wantImport) {
-		t.Errorf("the import is %v, want %v", wiring["import"], wantImport)
+	if _, wired := wiring["import"]; wired {
+		t.Errorf("build answers the line, and plugin.json still holds wiring.import")
 	}
 	wantInstall := []any{"npm", "install", "--save-dev", "--save-exact", "dependency-cruiser@18.9.0"}
 	if !reflect.DeepEqual(wiring["install"], wantInstall) {
@@ -306,18 +304,17 @@ func TestManifestDigest(t *testing.T) {
 	}
 }
 
-// TestPresetGolden: the preset answer of case 11-preset, written as gragas prints a preset, is byte for byte the golden.
+// TestBuildGolden: the build answer of case 11-build, written as gragas prints a file, is byte for byte the golden.
 // gragas has no dependency-cruiser preset of its own to take one from, so the golden is this plugin's, read by a person
 // when it changes: the mark on line 1, the trial rule at warn, and each rule's from, to and severity.
-func TestPresetGolden(t *testing.T) {
-	req, err := os.ReadFile(filepath.Join(bundle, "testdata", "cases", "11-preset", "request.json"))
+func TestBuildGolden(t *testing.T) {
+	req, err := os.ReadFile(filepath.Join(bundle, "testdata", "cases", "11-build", "request.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var resp struct {
 		Ok struct {
 			Files []struct{ Path, Text string }
-			Notes []string
 		}
 	}
 	if err := json.Unmarshal(answer(t, req), &resp); err != nil {
@@ -327,10 +324,7 @@ func TestPresetGolden(t *testing.T) {
 	for _, f := range resp.Ok.Files {
 		got.WriteString("=== " + f.Path + " (dependency-cruiser, copy-once false)\n" + f.Text)
 	}
-	for _, n := range resp.Ok.Notes {
-		got.WriteString("note: " + n + "\n")
-	}
-	golden := filepath.Join(bundle, "testdata", "golden", "preset.golden")
+	golden := filepath.Join(bundle, "testdata", "golden", "build.golden")
 	if *update {
 		if err := os.MkdirAll(filepath.Dir(golden), 0o755); err != nil {
 			t.Fatal(err)
@@ -345,7 +339,7 @@ func TestPresetGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.String() != string(want) {
-		t.Fatalf("the preset differs from the golden\n got: %q\nwant: %q", got.String(), want)
+		t.Fatalf("the built file differs from the golden\n got: %q\nwant: %q", got.String(), want)
 	}
 }
 

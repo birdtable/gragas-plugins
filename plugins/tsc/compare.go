@@ -27,10 +27,10 @@ var stricterWhen = map[string]bool{
 	"exactOptionalPropertyTypes": true, "noImplicitOverride": true, "skipLibCheck": false,
 }
 
-// strictFamily are the options strict turns on.
+// strictFamily are the options strict turns on in the TypeScript the plugin takes, 6.x.
 var strictFamily = []string{
 	"noImplicitAny", "strictNullChecks", "strictFunctionTypes", "strictBindCallApply",
-	"strictPropertyInitialization", "noImplicitThis", "useUnknownInCatchVariables", "alwaysStrict",
+	"strictPropertyInitialization", "noImplicitThis", "useUnknownInCatchVariables", "strictBuiltinIteratorReturn",
 }
 
 // option is one member of a file's compilerOptions, with the lines it starts and ends on.

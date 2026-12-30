@@ -1,0 +1,45 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "21.3.0",
+    "version_from": "manifest",
+    "inputs": [],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "body-empty",
+            "target": "source",
+            "severity": "error",
+            "value": [
+              "never"
+            ],
+            "trial": false,
+            "rules": [
+              "git.commit.1"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [],
+    "left_out": [
+      {
+        "rule": "git.commit.1",
+        "folders": [],
+        "until": ""
+      }
+    ],
+    "level": [],
+    "changed": [],
+    "shown": [],
+    "stands_at": ".gragas/presets/commitlint"
+  }
+}

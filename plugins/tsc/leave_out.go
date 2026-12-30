@@ -75,11 +75,12 @@ func leaveOut(packages []wire.BuildPackage, left []wire.RuleLeftOut) ([]wire.Bui
 				for _, rule := range e.Rules {
 					missed = append(missed, wire.NotDone{Rule: rule, What: "leave-out-folder", Folders: []string{pkg.Folder}, Why: e.Key + " stays on there for another rule"})
 				}
-			} else if strict, known := stricterWhen[e.Key]; known {
+			} else if strict, known := stricterWhen[e.Key]; known && e.Key != "alwaysStrict" {
 				if off := (offOption{Folder: pkg.Folder, Key: e.Key, Value: !strict}); !slices.Contains(offs, off) {
 					offs = append(offs, off)
 				}
 			} else {
+				// alwaysStrict false is deprecated in TypeScript 6, which reports it.
 				for _, rule := range e.Rules {
 					missed = append(missed, wire.NotDone{Rule: rule, What: "leave-out", Folders: []string{pkg.Folder}, Why: e.Key + " has no value that turns it off"})
 				}

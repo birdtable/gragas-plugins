@@ -1,0 +1,16 @@
+# Changelog of the knip plugin
+
+## 4.0.0
+
+Since 3.0.1. It is the only version the folder holds.
+
+**Changed**
+
+- `build` writes
+  `.gragas/presets/knip/knip.json` from the entries, with the project's `project.json` in it, and `compare` reads the
+  project's own `rules`, `include` and `exclude` against what the rulebook asks.
+- `compare` shows the project's `entry`, `project`, `paths` and `workspaces`, which say which files knip reads, and
+  does not judge them.
+- knip has one set of rules for a whole run, so what differs by folder is listed as not done, and so is a changed value.
+- The tool's floor is knip 6.56.0.
+- Built on gragas-plugin-sdk at commit 8f9dd672.

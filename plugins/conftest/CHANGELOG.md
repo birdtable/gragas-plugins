@@ -1,5 +1,11 @@
 # Changelog of the Conftest plugin
 
+## 4.0.0
+
+Since 3.0.4.
+
+- The manifest names `conftest.toml` as the tool's config file, and says the plugin reads the project's files.
+
 ## 3.0.4
 
 Update from 3.0.3. The manifest file is `plugin.json`. Nothing else changes.

@@ -1,4 +1,4 @@
-// Command dependency-cruiser is the dependency-cruiser plugin of plugin contract 2: the adapter of its forbidden rules,
+// Command dependency-cruiser is the dependency-cruiser plugin: the adapter of its forbidden rules,
 // served by the SDK's declarative package. Built for wasip1 it is plugins/dependency-cruiser/<version>/plugin.wasm.
 package main
 
@@ -22,7 +22,7 @@ var adapter []byte
 const probe = "probe.js"
 
 // Cruiser is the declarative plugin with what dependency-cruiser adds: the refusals of a config the plan cannot place
-// whole, the probe a config read cruises, the isolated level on every run, and the refusal of a preset rule with no from.
+// whole, the probe a config read cruises, the isolated level on every run, build and compare.
 type Cruiser struct{ *declarative.Plugin }
 
 // Plan refuses a config it cannot place whole, then is the declarative plan, with the probe placed for a config read and
@@ -58,6 +58,10 @@ func (c Cruiser) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.For == wire.ForRun {
 		resp.Steps = withInfo(resp.Steps)
 	}
+	// A config that extends the built file has it read, so that it stands beside the config.
+	if extendsBuilt(req.Config) && len(resp.Steps) > 0 && !slices.ContainsFunc(req.Config, func(c wire.Config) bool { return c.Path == builtPath }) {
+		resp.Steps = slices.Insert(resp.Steps, 0, wire.Step{Read: &wire.Read{Glob: builtPath}})
+	}
 	return resp, nil
 }
 
@@ -73,29 +77,6 @@ func withInfo(steps []wire.Step) []wire.Step {
 		return slices.Insert(steps, i, wire.Step{Run: &info})
 	}
 	return steps
-}
-
-// Preset refuses a binding with no options, then is the declarative preset, with each rule written whole in place of
-// its bare name (writeRules).
-func (c Cruiser) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
-	if err := refuseRuleWithNoFrom(req.Entries); err != nil {
-		return wire.PresetResponse{}, err
-	}
-	resp, err := c.Plugin.Preset(req)
-	if err != nil {
-		return resp, err
-	}
-	if err := refuseDropped(resp); err != nil {
-		return wire.PresetResponse{}, err
-	}
-	for i, f := range resp.Files {
-		text, err := writeRules(f.Text, req.Entries)
-		if err != nil {
-			return wire.PresetResponse{}, err
-		}
-		resp.Files[i].Text = text
-	}
-	return resp, nil
 }
 
 // toolVersions is plugin.yaml's tool_versions: a request for a tool version outside it answers unsupported (check

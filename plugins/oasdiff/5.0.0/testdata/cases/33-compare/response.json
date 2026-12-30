@@ -1,0 +1,25 @@
+{
+  "ok": {
+    "lines": [],
+    "missing": [
+      {
+        "rule": "r",
+        "folders": [
+          ""
+        ]
+      },
+      {
+        "rule": "r",
+        "folders": [
+          ""
+        ]
+      }
+    ],
+    "unread": [
+      {
+        "file": ".oasdiff.yaml",
+        "why": "refused: .oasdiff.yaml sets err-ignore, which can hide findings or decide what fails: the plugin serves an oasdiff config that sets nothing (at /config/0/data)"
+      }
+    ]
+  }
+}

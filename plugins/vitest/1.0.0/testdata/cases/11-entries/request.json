@@ -1,0 +1,18 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "entries",
+  "body": {
+    "tool_version": "5.0.5",
+    "config": [
+      {
+        "path": "vitest.yaml",
+        "data": {
+          "text": "# Vitest does not read this. It holds what the rules ask of the project's own config, which gragas\n# reads as text and compares with it.\n{\"test.passWithNoTests\":false}\n"
+        }
+      }
+    ],
+    "have": [],
+    "target": "source"
+  }
+}

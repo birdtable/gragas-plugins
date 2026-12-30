@@ -1,5 +1,17 @@
 # zizmor
 
+## 5.1.0
+
+Since 5.0.0. It needs the gragas that reads `wiring.judges`.
+
+- Built on gragas-plugin-sdk at commit 8f9dd672.
+- A weaker line of `compare` says the whole list it judged, so the line changes with any member.
+
+**Changed**
+
+- The manifest says which files the run line collects by itself (`wiring.judges`): the workflows, action files, Dependabot file and pre-commit files. gragas asks for no hook line
+  and no CI step of zizmor while no file matches one, and says so.
+
 ## 5.0.0
 
 Since 4.0.0. A major version: a project that was green can turn red. It is the only version the folder holds.

@@ -1,0 +1,36 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "3.31.0",
+    "version_from": "manifest",
+    "mark": "",
+    "inputs": [],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "Vale.Terms",
+            "target": "prose",
+            "trial": false,
+            "rules": [
+              "docs.voice.1"
+            ],
+            "severity": "error",
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [],
+    "left_out": [],
+    "level": [],
+    "changed": [],
+    "shown": []
+  }
+}

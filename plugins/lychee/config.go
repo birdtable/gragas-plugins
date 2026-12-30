@@ -70,15 +70,15 @@ var joinedKeys = []string{"exclude", "exclude_path", "fallback_extensions", "inc
 // offline is whether the run stays off the network: it does unless the config says offline = false.
 func (s settings) offline() bool { return s.keys[entryKey] != false }
 
-// readConfig reads the request's config: none, one TOML file, or the preset and one TOML file of the project's own,
-// whose keys lie over the preset's.
+// readConfig reads the request's config: none, one TOML file, or the built file and one TOML file of the project's own,
+// whose keys lie over the built file's.
 func readConfig(config []wire.Config) (settings, error) {
 	s := settings{keys: map[string]any{}}
 	if err := plugin.RefuseUnsafePaths(config); err != nil {
 		return s, err
 	}
 	if len(config) > 2 {
-		return s, plugin.Refusedf("/config/2/path", "the plugin reads the preset and one config of the project's, and %s is a third", config[2].Path)
+		return s, plugin.Refusedf("/config/2/path", "the plugin reads the built file and one config of the project's, and %s is a third", config[2].Path)
 	}
 	read := map[string]map[string]any{}
 	for i, c := range config {
@@ -123,11 +123,11 @@ func readConfig(config []wire.Config) (settings, error) {
 		s.files = append(s.files, p)
 	}
 	if len(s.files) == 2 {
-		if s.files[1] == presetName {
+		if s.files[1] == builtName {
 			slices.Reverse(s.files)
 		}
-		if s.files[0] != presetName {
-			return s, plugin.Refusedf("/config/1/path", "the plugin reads one config of the project's beside %s, and %s and %s are two", presetName, s.files[0], s.files[1])
+		if s.files[0] != builtName {
+			return s, plugin.Refusedf("/config/1/path", "the plugin reads one config of the project's beside %s, and %s and %s are two", builtName, s.files[0], s.files[1])
 		}
 	}
 	for _, f := range s.files {

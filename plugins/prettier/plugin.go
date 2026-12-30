@@ -189,7 +189,7 @@ func (Prettier) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 				return notRun(fmt.Sprintf("the file %s was not there after Prettier's run, so it was not checked", scratch.Text(f, req.Scratch)))
 			}
 			// Prettier takes a package.json's "prettier" key for the config of its folder; the run holds the root's.
-			isConfig := len(req.Config) == 1 && req.Config[0].Path == f
+			isConfig := slices.ContainsFunc(req.Config, func(c wire.Config) bool { return c.Path == f })
 			if path.Base(f) == "package.json" && !isConfig && mayConfigure(run.Files[at].Data.Text()) {
 				return notRun(fmt.Sprintf("the file %s may hold a Prettier config of its own, which this check does not take, so it was not checked", scratch.Text(f, req.Scratch)))
 			}

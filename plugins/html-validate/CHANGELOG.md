@@ -1,5 +1,18 @@
 # Changelog of the html-validate plugin
 
+## 4.0.1
+
+Since 4.0.0.
+
+- Built on gragas-plugin-sdk at commit 8f9dd672.
+- `compare` answers each entry of the plan against what html-validate printed of the project's own config. A setting
+  whose direction is not known is a weaker line. Beside a rule that the one file printed does not show, no rule reads
+  "covered".
+- The manifest says `compare` and needs `built-results`, without which gragas neither calls it nor sends it a print,
+  and the plan prints the built files.
+- What `compare` cannot see whole is an `unseen` row, and a weaker line carries the project's whole value. A flat
+  config's rc files and a config below the project's root are `unseen` rows.
+
 ## 4.0.0
 
 Since 3.0.2. Plugin contract 4: `build` takes the place of `preset`. It writes `.htmlvalidate.mjs` for each package

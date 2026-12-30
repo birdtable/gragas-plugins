@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "checks.json",
+        "text": "{\n  \"checks\": {\n    \"gate-steps/module-sums\": {\n      \"exempt\": [],\n      \"files\": [],\n      \"level\": \"error\",\n      \"rules\": [\n        \"gates.steps.1\"\n      ]\n    },\n    \"name-lists/write-list\": {\n      \"exempt\": [\n        \"testdata/**\"\n      ],\n      \"files\": [\n        \"services/**\"\n      ],\n      \"level\": \"warning\",\n      \"rules\": [\n        \"arch.measures.7\"\n      ]\n    }\n  }\n}\n",
+        "role": "built",
+        "folder": ""
+      }
+    ],
+    "requires": [],
+    "lines": [],
+    "not_done": []
+  }
+}

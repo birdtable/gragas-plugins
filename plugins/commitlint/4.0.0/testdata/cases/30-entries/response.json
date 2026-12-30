@@ -1,0 +1,1 @@
+{"ok":{"entries":[{"key":"body-empty","on":true,"severity":"error","value":["never"]},{"key":"header-max-length","on":true,"severity":"warning","value":["always",50]},{"key":"type-enum","on":false}]}}
