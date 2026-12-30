@@ -9,14 +9,6 @@
           "--cwd",
           "{scratch}"
         ],
-        "place": [
-          {
-            "path": ".commitlintrc.json",
-            "data": {
-              "text": "{\"rules\":{\"body-empty\":[2,\"never\"]}}"
-            }
-          }
-        ],
         "level": "isolated"
       }
     ],

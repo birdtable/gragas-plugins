@@ -145,9 +145,11 @@ func placed(config []wire.Config, refuse func(string, string, ...any) error) ([]
 	return files, nil
 }
 
-// The built file alone, as a run of cases is given it, lies where commitlint looks for no config, so it is named.
-func commitlint(place []wire.File, argv ...string) *wire.Run {
-	if len(place) > 0 && place[0].Path == builtPath {
+// commitlint is one run of the tool. gragas has the config files in the scratch folder already and lets no step
+// place a file where one is, so place holds the plugin's own files alone. The built file alone, as a run of cases is
+// given it, lies where commitlint looks for no config, so it is named.
+func commitlint(config, place []wire.File, argv ...string) *wire.Run {
+	if len(config) > 0 && config[0].Path == builtPath {
 		argv = append(argv, "--config", "{scratch}/"+builtPath)
 	}
 	return &wire.Run{
@@ -187,7 +189,7 @@ func (Commitlint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	return messages(req, files)
 }
 
-func printConfig(files []wire.File) *wire.Run { return commitlint(files, "--print-config=json") }
+func printConfig(config []wire.File) *wire.Run { return commitlint(config, nil, "--print-config=json") }
 
 // messages is the plan of a run over the commit message files.
 func messages(req wire.PlanRequest, files []wire.File) (wire.PlanResponse, error) {
@@ -220,8 +222,8 @@ func messages(req wire.PlanRequest, files []wire.File) (wire.PlanResponse, error
 			if !ok {
 				return wire.PlanResponse{}, plugin.Unreadablef("/have", "the file %s was asked for and not given", f)
 			}
-			place := append(slices.Clone(files), wire.File{Path: formatterName, Data: wire.Bytes{Data: formatter}})
-			run := commitlint(place, "--format", "{scratch}/"+formatterName)
+			place := []wire.File{{Path: formatterName, Data: wire.Bytes{Data: formatter}}}
+			run := commitlint(files, place, "--format", "{scratch}/"+formatterName)
 			run.Stdin = &wire.Bytes{Data: message}
 			steps = append(steps, wire.Step{Run: run})
 		}
