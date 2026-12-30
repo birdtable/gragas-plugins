@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +17,8 @@ const (
 	whatWarn   = "the warning level"
 	whatChange = "the changed value"
 	shownName  = "shown.json"
+	// ownName is the file of a project's own lines, the manifest's build.own.
+	ownName    = "project.yaml"
 	oneRuleset = "a run names one ruleset, and it is the root's"
 )
 
@@ -99,10 +102,6 @@ func everywhere(folders []string) bool {
 // is no rule of spectral:oas by the definition in its value. A rule the entries do not name stays off. The body is
 // JSON, which is YAML.
 func (Spectral) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
-	// gragas sends the file build.own names. To build without it would drop the project's lines and say nothing.
-	if len(req.Own) > 0 {
-		return wire.BuildResponse{}, plugin.Refusedf("/own/0", "the plugin takes no lines of a project's own yet: delete project.yaml")
-	}
 	out := wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}}
 	missed := &notDone{list: []wire.NotDone{}}
 
@@ -202,7 +201,11 @@ func (Spectral) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		}
 	}
 
-	text, err := ruleset(req.Mark, rules)
+	doc, err := withOwn(base(rules), req.Own)
+	if err != nil {
+		return wire.BuildResponse{}, err
+	}
+	text, err := ruleset(req.Mark, doc)
 	if err != nil {
 		return wire.BuildResponse{}, err
 	}
@@ -221,8 +224,84 @@ func (Spectral) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	return out, nil
 }
 
+// base is the ruleset of the rulebook's rules: spectral:oas with every rule off, then the rules over it.
+func base(rules map[string]any) map[string]any {
+	return map[string]any{"extends": []any{[]string{oas, "off"}}, "rules": rules}
+}
+
+// withOwn is doc with the project's own lines over it: its value wins key by key, and a list it writes is its own
+// whole. What comes of it is held to what a ruleset of the project's is held to.
+func withOwn(doc map[string]any, own []wire.File) (map[string]any, error) {
+	if len(own) > 1 {
+		return nil, plugin.Refusedf("/own/1", "the plugin reads one file of the project's own lines, %s", ownName)
+	}
+	for _, f := range own {
+		theirs, err := readYAML(f.Data.Text())
+		if err == nil {
+			doc, err = laid(doc, theirs)
+		}
+		if err != nil {
+			return nil, plugin.Refusedf("/own/0", "%s: %v", f.Path, err)
+		}
+	}
+	return doc, nil
+}
+
+// laid is theirs over doc, read back as a ruleset.
+func laid(doc, theirs map[string]any) (map[string]any, error) {
+	out := maps.Clone(doc)
+	for k, v := range theirs {
+		rules, ok := v.(map[string]any)
+		if k != "rules" || !ok {
+			out[k] = v
+			continue
+		}
+		merged, _ := out[k].(map[string]any)
+		merged = maps.Clone(merged)
+		for name, r := range rules {
+			merged[name] = over(merged[name], r)
+		}
+		out[k] = merged
+	}
+	b, err := json.Marshal(out)
+	if err != nil {
+		return nil, fmt.Errorf("it holds what is no JSON: %w", err)
+	}
+	if _, err := parse(string(b)); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// over is one value of the project's over the rulebook's. A severity, or false, over a definition changes its severity
+// alone, as spectral reads it over a rule it extends.
+func over(ours, theirs any) any {
+	o, defined := ours.(map[string]any)
+	if !defined {
+		return theirs
+	}
+	out := maps.Clone(o)
+	if t, ok := theirs.(map[string]any); ok {
+		for k, v := range t {
+			out[k] = over(out[k], v)
+		}
+		return out
+	}
+	if on, ok := theirs.(bool); ok {
+		if !on {
+			out["severity"] = "off"
+		}
+		return out
+	}
+	if _, ok := severityOf(theirs); ok {
+		out["severity"] = theirs
+		return out
+	}
+	return theirs
+}
+
 // ruleset is the built file: the mark as a comment, then the ruleset.
-func ruleset(mark string, rules map[string]any) (string, error) {
+func ruleset(mark string, doc map[string]any) (string, error) {
 	if mark == "" {
 		mark = markGenerated
 	}
@@ -232,7 +311,7 @@ func ruleset(mark string, rules map[string]any) (string, error) {
 			return "", plugin.Refusedf("/mark", "the mark is written as a comment on one line, and holds the control character %U", r)
 		}
 	}
-	body, err := json.MarshalIndent(map[string]any{"extends": []any{[]string{oas, "off"}}, "rules": rules}, "", "  ")
+	body, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		return "", plugin.Bugf("the ruleset is no JSON: %v", err)
 	}
