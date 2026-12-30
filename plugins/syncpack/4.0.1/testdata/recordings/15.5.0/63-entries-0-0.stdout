@@ -1,0 +1,1 @@
+{"dependency":"probe","dependencyGroup":"probe","dependencyType":"local","package":"/scratch/package.json","property":["version"],"strategy":"NameAndVersionProps","versionGroup":"HighestSemver","preferredSemverRange":null,"statusCode":"IsLocalAndValid","statusType":"Valid","severity":"none","actual":{"raw":"0.0.0","type":"exact"},"expected":{"raw":"0.0.0","type":"exact"}}
