@@ -13,7 +13,7 @@
   "warning": false,
   "config_loads_code": true,
   "code_configs": ["package.json", ".cspell.json", "cspell.json", ".cSpell.json", "cSpell.json", ".cspell.jsonc", "cspell.jsonc", ".cspell.config.json", ".cspell.config.jsonc", ".cspell.config.yaml", ".cspell.config.yml", ".cspell.config.mjs", ".cspell.config.cjs", ".cspell.config.js", ".cspell.config.toml", ".cspell.config.mts", ".cspell.config.ts", ".cspell.config.cts", "cspell.config.json", "cspell.config.jsonc", "cspell.config.yaml", "cspell.config.yml", "cspell.config.mjs", "cspell.config.cjs", "cspell.config.js", "cspell.config.toml", "cspell.config.mts", "cspell.config.ts", "cspell.config.cts", ".cspell.yaml", ".cspell.yml", "cspell.yaml", "cspell.yml", ".pnp.cjs", ".pnp.js"],
-  "config": {"files": [".cspell.json", "cspell.json", ".cSpell.json", "cSpell.json", ".cspell.jsonc", "cspell.jsonc", ".cspell.config.json", ".cspell.config.jsonc", ".cspell.config.yaml", ".cspell.config.yml", "cspell.config.json", "cspell.config.jsonc", "cspell.config.yaml", "cspell.config.yml", ".cspell.yaml", ".cspell.yml", "cspell.yaml", "cspell.yml"]},
+  "config": {"files": [".cspell.json", "cspell.json", ".cspell.jsonc", "cspell.jsonc", ".cspell.config.json", ".cspell.config.jsonc", ".cspell.config.yaml", ".cspell.config.yml", "cspell.config.json", "cspell.config.jsonc", "cspell.config.yaml", "cspell.config.yml", ".cspell.yaml", ".cspell.yml", "cspell.yaml", "cspell.yml"]},
   "build": {"names": ["shared.cspell.jsonc", "shown.json"], "inputs": [], "mark": true},
   "place": ["shared.cspell.jsonc"],
   "setting": {"file": "shared.cspell.jsonc", "at": "/import", "form": "list"},
