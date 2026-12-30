@@ -164,29 +164,43 @@ func TestAReportIsReadByItsExit(t *testing.T) {
 	}
 }
 
-// TestNoStepPlacesAConfigFile: gragas has the config set in the scratch folder already, and refuses a step that
-// places a file where one is.
-func TestNoStepPlacesAConfigFile(t *testing.T) {
+// TestNoStepPlacesAFileThatIsThere: gragas runs every step of a read in one scratch folder, which holds the config
+// set and the fixtures, and refuses a step that places a file where one is, one an earlier step placed among them.
+func TestNoStepPlacesAFileThatIsThere(t *testing.T) {
 	t.Parallel()
 	config := []wire.Config{{Path: ".commitlintrc.json", Data: &wire.Bytes{Data: []byte(`{"rules":{}}`)}}}
-	message := wire.Result{Kind: wire.KindRead, Files: []wire.File{{Path: "message.txt", Data: wire.Bytes{Data: []byte("feat: a thing\n")}}}}
+	message := func(p string) wire.Result {
+		return wire.Result{Kind: wire.KindRead, Files: []wire.File{{Path: p, Data: wire.Bytes{Data: []byte("feat: a thing\n")}}}}
+	}
 	for _, req := range []wire.PlanRequest{
 		{For: wire.ForConfig, Target: "source", Config: config},
-		{For: wire.ForRun, Target: "source", Config: config, Fixtures: []string{"message.txt"}, Round: 1, Have: []wire.Result{message}},
+		{For: wire.ForRun, Target: "source", Config: config, Fixtures: []string{"a.txt", "b.txt"}, Round: 1,
+			Have: []wire.Result{message("a.txt"), message("b.txt")}},
 	} {
 		got, err := Commitlint{}.Plan(req)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, s := range got.Steps {
+		there := map[string]bool{config[0].Path: true, "a.txt": true, "b.txt": true}
+		for i, s := range got.Steps {
 			if s.Run == nil {
 				continue
 			}
 			for _, f := range s.Run.Place {
-				if f.Path == config[0].Path {
-					t.Errorf("a %s plan places the config file %s", req.For, f.Path)
+				if there[f.Path] {
+					t.Errorf("a %s plan, step %d, places %s where a file is", req.For, i, f.Path)
 				}
+				there[f.Path] = true
 			}
 		}
+	}
+}
+
+// TestAMessageWithTheFormattersNameIsRefused: the run places a file of that name.
+func TestAMessageWithTheFormattersNameIsRefused(t *testing.T) {
+	t.Parallel()
+	_, err := Commitlint{}.Plan(wire.PlanRequest{For: wire.ForRun, Target: "source", Fixtures: []string{formatterName}})
+	if err == nil {
+		t.Error("the plan was made")
 	}
 }

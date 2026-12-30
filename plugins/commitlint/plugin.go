@@ -201,6 +201,9 @@ func messages(req wire.PlanRequest, files []wire.File) (wire.PlanResponse, error
 		if plugin.RefuseUnsafePath(0, f) != nil || strings.ContainsAny(f, `*?[]{}\`) {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the file %q is not a plain relative path inside the project", f)
 		}
+		if strings.EqualFold(f, formatterName) {
+			return wire.PlanResponse{}, plugin.Refusedf(at, "the message %q has the name of a file the run uses", f)
+		}
 	}
 	for i, c := range files {
 		if strings.EqualFold(c.Path, formatterName) {
@@ -217,13 +220,15 @@ func messages(req wire.PlanRequest, files []wire.File) (wire.PlanResponse, error
 	case 1:
 		// A config can pass a message before any rule sees it, so a run asks what it resolves to as well.
 		steps = append(steps, wire.Step{Run: printConfig(files)})
+		// Every step of a run has one scratch folder, so the first message's step places the formatter for them all.
+		place := []wire.File{{Path: formatterName, Data: wire.Bytes{Data: formatter}}}
 		for _, f := range req.Fixtures {
 			message, ok := read(req.Have, f)
 			if !ok {
 				return wire.PlanResponse{}, plugin.Unreadablef("/have", "the file %s was asked for and not given", f)
 			}
-			place := []wire.File{{Path: formatterName, Data: wire.Bytes{Data: formatter}}}
 			run := commitlint(files, place, "--format", "{scratch}/"+formatterName)
+			place = nil
 			run.Stdin = &wire.Bytes{Data: message}
 			steps = append(steps, wire.Step{Run: run})
 		}
