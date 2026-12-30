@@ -1095,8 +1095,7 @@ func install(name string, argv []string) (string, error) {
 	return filepath.Join(dir, made[0].Name()), nil
 }
 
-// engine is the version the pinned gragas is built as: the release tagged on
-// the pinned commit.
+// engine is the version the pinned gragas commit is built as.
 const engine = "0.13.0"
 
 var pinned = sync.OnceValues(func() (string, error) {

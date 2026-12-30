@@ -40,10 +40,10 @@ func TestBuildOwnGoesAgainstExtends(t *testing.T) {
 			t.Fatal(err)
 		}
 		var m struct {
-			Contract int             `json:"contract"`
-			Extends  bool            `json:"extends"`
-			Provides []string        `json:"provides"`
-			Config   json.RawMessage `json:"config"`
+			Contract int       `json:"contract"`
+			Extends  bool      `json:"extends"`
+			Provides []string  `json:"provides"`
+			Config   *struct{} `json:"config"`
 			Build    *struct {
 				Own *string `json:"own"`
 			} `json:"build"`
