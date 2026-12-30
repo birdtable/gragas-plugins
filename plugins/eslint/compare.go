@@ -74,8 +74,9 @@ type compareResponse struct {
 }
 
 // inEffect is what a folder's prints hold of each key: the entry of the two read as one first, which says whether it
-// runs, and then each print's own where it is on, since a JavaScript and a TypeScript file can hold two values.
-func (e Eslint) inEffect(r compareRequest, prints []wire.Result) (map[string][]wire.Entry, error) {
+// runs, and then each print's own where it is on, since a JavaScript and a TypeScript file can hold two values. A ban
+// of entries is as heldInScope leaves it.
+func (e Eslint) inEffect(r compareRequest, prints []wire.Result, folder string, entries []packageEntry) (map[string][]wire.Entry, error) {
 	req := wire.EntriesRequest{Gathered: wire.Gathered{ToolVersion: r.ToolVersion, Config: r.Config, Have: prints[:1]}, Target: "source"}
 	out, err := e.printed(req)
 	if err != nil {
@@ -102,7 +103,38 @@ func (e Eslint) inEffect(r compareRequest, prints []wire.Result) (map[string][]w
 			}
 		}
 	}
+	perPrint := read
+	if len(read) > 1 {
+		perPrint = read[1:]
+	}
+	for _, ours := range entries {
+		heldInScope(byKey, perPrint, folder, ours)
+	}
 	return byKey, nil
+}
+
+// heldInScope holds a ban to the probed files of its own scope: it is held where each of them holds it, since another list
+// of its rule takes it from a file, and a print of a file outside that scope neither takes it away nor brings it back.
+func heldInScope(byKey map[string][]wire.Entry, perPrint []wire.EntriesResponse, folder string, ours packageEntry) {
+	if _, _, ban := splitBan(ours.Key); !ban || len(byKey[ours.Key]) == 0 {
+		return
+	}
+	var in []wire.Entry
+	for i, one := range perPrint {
+		if !inScope(ours.Files, ours.Exempt, path.Join(folder, probes[i])) {
+			continue
+		}
+		at := slices.IndexFunc(one.Entries, func(e wire.Entry) bool { return e.Key == ours.Key && e.On })
+		if at < 0 {
+			delete(byKey, ours.Key)
+			return
+		}
+		in = append(in, one.Entries[at])
+	}
+	// Where a print lies outside the scope, what the two read as one is not this ban's.
+	if len(in) > 0 && len(in) < len(perPrint) {
+		byKey[ours.Key] = in
+	}
 }
 
 // kinds is the entries of the JavaScript print and of the TypeScript print, each by its key, and nil where there is
@@ -358,14 +390,14 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 			unread("no config was printed")
 			continue
 		}
-		have, err := e.inEffect(r, prints)
+		have, err := e.inEffect(r, prints, pkg.Folder, pkg.Entries)
 		if err != nil {
 			unread(err.Error())
 			continue
 		}
 		var placed map[string][]wire.Entry
 		if ourPrints := r.Placed[pkg.Folder]; len(ourPrints) > 0 {
-			if placed, err = e.inEffect(r, ourPrints); err != nil {
+			if placed, err = e.inEffect(r, ourPrints, pkg.Folder, pkg.Entries); err != nil {
 				unread(err.Error())
 				continue
 			}
@@ -375,7 +407,7 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 		for _, dir := range named(r.Config, pkg.Folder, r.Packages) {
 			below[dir] = nil
 			if there := r.Printed[dir]; len(there) > 0 {
-				if below[dir], err = e.inEffect(r, there); err != nil {
+				if below[dir], err = e.inEffect(r, there, dir, pkg.Entries); err != nil {
 					unread(err.Error())
 				}
 			}

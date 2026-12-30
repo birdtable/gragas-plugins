@@ -649,3 +649,59 @@ func TestCompareSaysNoLineBesideAMissingRule(t *testing.T) {
 		t.Errorf("on at the root: lines %+v", got.Lines)
 	}
 }
+
+// TestCompareCoversABanWhereItsScopeHoldsIt: ESLint replaces a rule's list, so a ban of ours is held where each probed
+// file of its own scope holds it, and a file outside that scope says nothing of it.
+func TestCompareCoversABanWhereItsScopeHoldsIt(t *testing.T) {
+	const marked = `{"no-restricted-syntax":[2,{"selector":"WithStatement","message":"[dbg/with] no with"}]}`
+	const other = `{"no-restricted-syntax":[2,{"selector":"DebuggerStatement"}]}`
+	const two = `{"no-restricted-syntax":[2,{"selector":"WithStatement","message":"[dbg/with] no with"},{"selector":"ForInStatement","message":"[dbg/in] no in"}]}`
+	p, err := declarative.New(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ran := func(rules string) wire.Result {
+		zero := 0
+		return wire.Result{Kind: wire.KindRun, Exit: &zero, Stdout: &wire.Bytes{Data: []byte(`{"rules":` + rules + `}`)}}
+	}
+	ban := func(name, selector string, files ...string) packageEntry {
+		return packageEntry{Files: files, PresetEntry: wire.PresetEntry{Key: "no-restricted-syntax:" + name, Target: "source",
+			Severity: wire.SeverityError, Rules: []string{name},
+			Options: wire.Value(`{"selector":"` + selector + `","message":"no ` + name + `"}`)}}
+	}
+	all, typed := ban("with", "WithStatement"), ban("in", "ForInStatement", "**/*.ts")
+	compared := func(config string, entries []packageEntry, printed map[string][]wire.Result) compareResponse {
+		return Eslint{p}.compare(compareRequest{
+			ToolVersion: "10.16.0",
+			Config:      []wire.Config{{Path: "eslint.config.mjs", Data: &wire.Bytes{Data: []byte(config)}}},
+			Own:         []wire.File{{Path: "eslint.config.mjs"}},
+			Packages:    []packageEntries{{Entries: entries}},
+			Printed:     printed,
+			Placed:      map[string][]wire.Result{},
+		})
+	}
+	coveredIn := func(got compareResponse, rule, folder string) bool {
+		return slices.ContainsFunc(got.Lines, func(l comparedLine) bool {
+			return l.Verdict == verdictCovered && l.Rule == rule && slices.Contains(l.Folders, folder)
+		})
+	}
+	const plain = "export default [{ rules: {} }];\n"
+	for name, printed := range map[string][]wire.Result{
+		"another list for TypeScript": {ran(marked), ran(other)},
+		"another list for JavaScript": {ran(other), ran(marked)},
+	} {
+		got := compared(plain, []packageEntry{all}, map[string][]wire.Result{"": printed})
+		if len(got.Missing) != 1 || coveredIn(got, "with", "") {
+			t.Errorf("%s: missing %+v, lines %q", name, got.Missing, linesOf(got.Lines))
+		}
+	}
+	got := compared("export default [{ rules: {} }, { files: [\"a/**\"], rules: {} }];\n", []packageEntry{all},
+		map[string][]wire.Result{"": {ran(marked), ran(marked)}, "a": {ran(marked), ran(other)}})
+	if coveredIn(got, "with", "") || coveredIn(got, "with", "a") {
+		t.Errorf("another list in a folder: lines %q", linesOf(got.Lines))
+	}
+	got = compared(plain, []packageEntry{all, typed}, map[string][]wire.Result{"": {ran(marked), ran(two)}})
+	if len(got.Missing) != 0 || !coveredIn(got, "with", "") || !coveredIn(got, "in", "") {
+		t.Errorf("a ban for TypeScript alone beside one for all: missing %+v, lines %q", got.Missing, linesOf(got.Lines))
+	}
+}

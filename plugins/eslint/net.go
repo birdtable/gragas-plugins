@@ -42,22 +42,25 @@ func quietBeside(config []wire.Config, whole []string) map[string][]string {
 // with what every object around its rules says of its files, as written and from the outermost in: the last object
 // wins, each of those members moves where, and extends splits them over two objects.
 func quietObjects(config []wire.Config, whole []string) map[string][]map[string]any {
-	out, taken := map[string][]map[string]any{}, map[string]bool{}
-	unfollowed(config, whole, func(text, code string, from, to int, named []string) {
-		quietIn(text[from:to], code[from:to], func(at int, rule, value string) {
-			// One rules object is met again from each object around it that names something.
-			here := fmt.Sprint(len(text), text[:from+at], rule, value)
-			if taken[here] {
-				return
-			}
-			taken[here] = true
-			one := map[string]any{"value": value}
-			if where := around(text, code, from+at); len(where) > 0 {
-				one["where"] = where
-			}
-			out[rule] = append(out[rule], one)
+	out := map[string][]map[string]any{}
+	for _, f := range config {
+		// One rules object is met again from each object around it that names something.
+		taken := map[string]bool{}
+		unfollowed([]wire.Config{f}, whole, func(text, code string, from, to int, named []string) {
+			quietIn(text[from:to], code[from:to], func(at int, rule, value string) {
+				here := fmt.Sprint(from+at, rule, value)
+				if taken[here] {
+					return
+				}
+				taken[here] = true
+				one := map[string]any{"value": value}
+				if where := around(text, code, from+at); len(where) > 0 {
+					one["where"] = where
+				}
+				out[rule] = append(out[rule], one)
+			})
 		})
-	})
+	}
 	return out
 }
 
