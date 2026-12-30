@@ -18,9 +18,10 @@ import (
 var loosening = []string{"accept", "accept_timeouts", "exclude", "exclude_all_private", "exclude_link_local",
 	"exclude_loopback", "exclude_path", "exclude_private", "insecure", "skip_missing"}
 
-// narrowing are the settings that can keep a link from being checked, or let a broken one pass, by what the list they
-// hold says, not by holding anything.
-var narrowing = []string{"extensions", "fallback_extensions", "include", "remap", "scheme"}
+// narrowing are the settings that can keep a link from being checked, or let a broken one pass, by what they say, not by
+// holding anything. A base_url makes a relative link a link into it, and offline that one is not checked; a root_dir
+// lets a link that starts with / pass.
+var narrowing = []string{"base_url", "extensions", "fallback_extensions", "include", "remap", "root_dir", "scheme"}
 
 // narrows is whether theirs, in place of ours, checks less by the setting key. A list not set on our side is nil.
 func narrows(key string, theirs, ours any, set bool) bool {

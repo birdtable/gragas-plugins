@@ -115,6 +115,9 @@ func TestCompareNamesWhatAnOwnLineWeakens(t *testing.T) {
 		{`{"fallback_extensions":["md","html"]}`, `fallback_extensions = ["md"]`, wire.VerdictStricter},
 		{"", `scheme = "https"`, wire.VerdictWeaker},
 		{`{"max_retries":2}`, `offline = false`, wire.VerdictStricter},
+		{"", `base_url = "https://example.com/"`, wire.VerdictWeaker},
+		{`{"base_url":"https://example.com/"}`, `base_url = "docs"`, wire.VerdictWeaker},
+		{"", `root_dir = "docs"`, wire.VerdictWeaker},
 	} {
 		lines := verdicts(t, c.options, c.line+"\n")
 		if len(lines) != 1 || lines[0].Verdict != c.want {

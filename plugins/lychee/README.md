@@ -58,4 +58,5 @@ gragas's `docs/settings.md`, "Which reads need the block", says more.
 `.gragas/presets/lychee/project.toml` holds settings of lychee's, and is held to the allowlist a config is held to. Its
 value wins over the rulebook's key by key, and a list it writes is the whole list of the built file. `gragas check` names
 what its lines weaken: among them a `scheme`, `include` or `extensions` that covers less than the rulebook's, and a
-`remap` or `fallback_extensions` with a member the rulebook's lacks.
+`remap` or `fallback_extensions` with a member the rulebook's lacks, and a `base_url` or `root_dir` other than the
+rulebook's.
