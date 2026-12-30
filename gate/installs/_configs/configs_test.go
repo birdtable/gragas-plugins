@@ -1,5 +1,5 @@
 // Package configs_test holds what `gragas check`, at the pin of gate/pins.conf
-// and with its default settings, does with an ordinary config of each tool the
+// and with a settings file of the run's own, does with an ordinary config of each tool the
 // tree has a plugin for: it reads it, or refuses it naming the setting that
 // turns the sandbox on, or says it holds no reader for the tool. The bundles are
 // the tree's own.
@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -46,7 +47,7 @@ const (
 
 // reasons is what the not-checked row of an outcome says.
 var reasons = map[outcome]string{
-	refused:  "sandbox: netblock",
+	refused:  "the sandbox setting is not netblock",
 	noReader: "no reader is held for this tool",
 	noFile:   "it takes no config file, so there is nothing to compare them with",
 	notReady: "is not ready on this machine",
@@ -513,7 +514,7 @@ func TestOnlyAHostedRunnerApproves(t *testing.T) {
 
 // check makes the project, adds and approves the bundle, and runs gragas check
 // in it, in a new home, with a settings file of its own that sets the sandbox
-// netblock. Where a linter is needed, that file names a tools file, and that
+// as sandboxOf says. Where a linter is needed, that file names a tools file, and that
 // names the linter in a folder outside the project.
 func check(t *testing.T, p project, bundleDir string) result {
 	t.Helper()
@@ -561,7 +562,7 @@ func check(t *testing.T, p project, bundleDir string) result {
 	if p.plugin == "golangci-lint" && p.want == read {
 		program = linter(t)
 	}
-	env = append(env, "GRAGAS_CONFIG="+settingsFile(t, bundleDir, program))
+	env = append(env, "GRAGAS_CONFIG="+settingsFile(t, bundleDir, program, sandboxOf(p.want)))
 
 	abs, err := filepath.Abs(bundleDir)
 	if err != nil {
@@ -1070,14 +1071,25 @@ func linter(t *testing.T) string {
 	return path
 }
 
-// settingsFile gives a settings file of the run's own with the sandbox
-// netblock. Where program is given, it is copied into a folder of its own and
+// sandboxOf is the sandbox setting a case is run with. A refusal is given only
+// while it is not netblock. A read on Windows, which has no block, would leave
+// the linter unrun behind netblock, so it is none there, on a hosted runner and
+// for the linter the test installs.
+func sandboxOf(want outcome) string {
+	if want == refused || (want == read && runtime.GOOS == "windows") {
+		return "none"
+	}
+	return "netblock"
+}
+
+// settingsFile gives a settings file of the run's own with the sandbox as
+// given. Where program is given, it is copied into a folder of its own and
 // the settings name a tools file that names it there, at the version the
 // bundle's install line builds. gragas runs no program that lies in the project.
-func settingsFile(t *testing.T, bundleDir, program string) string {
+func settingsFile(t *testing.T, bundleDir, program, sandbox string) string {
 	t.Helper()
 	dir := owned(t)
-	settings := map[string]any{"version": 1, "sandbox": "netblock"}
+	settings := map[string]any{"version": 1, "sandbox": sandbox}
 	if program != "" {
 		wiring, _ := readManifest(t, bundleDir)["wiring"].(map[string]any)
 		argv, _ := wiring["install"].([]any)
