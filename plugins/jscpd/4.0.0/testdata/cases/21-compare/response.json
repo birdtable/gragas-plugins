@@ -1,0 +1,38 @@
+{
+  "ok": {
+    "lines": [
+      {
+        "file": ".jscpd.json",
+        "line": 2,
+        "end_line": 2,
+        "rule": "code.copy.1",
+        "folders": [],
+        "verdict": "weaker",
+        "theirs": [
+          "src"
+        ]
+      },
+      {
+        "file": ".jscpd.json",
+        "line": 3,
+        "end_line": 3,
+        "rule": "code.copy.1",
+        "folders": [],
+        "verdict": "weaker",
+        "theirs": 0,
+        "looser": true
+      },
+      {
+        "file": ".jscpd.json",
+        "line": 4,
+        "end_line": 4,
+        "rule": "code.copy.1",
+        "folders": [],
+        "verdict": "weaker",
+        "theirs": true
+      }
+    ],
+    "missing": [],
+    "unread": []
+  }
+}

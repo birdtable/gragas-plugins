@@ -4,6 +4,8 @@
 
 Since 5.0.0.
 
+- The refusal of a config that extends a file git does not track says what to do: add the file to git, then
+  check again.
 - Built on gragas-plugin-sdk v0.17.0.
 - A config that extends a file git does not track is refused as before, and the refusal now says what to do: add
   the file to git, then check again. What is judged is unchanged.

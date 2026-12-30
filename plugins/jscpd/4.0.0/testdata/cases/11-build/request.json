@@ -1,0 +1,40 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "5.4.4",
+    "version_from": "manifest",
+    "inputs": [],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "jscpd/duplicate-code",
+            "target": "source",
+            "severity": "error",
+            "options": {
+              "minLines": 5,
+              "minTokens": 50
+            },
+            "trial": false,
+            "rules": [
+              "code.copy.1"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [],
+    "left_out": [],
+    "level": [],
+    "changed": [],
+    "shown": [],
+    "stands_at": ".gragas/presets/jscpd"
+  }
+}

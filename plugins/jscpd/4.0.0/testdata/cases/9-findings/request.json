@@ -1,0 +1,37 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "findings",
+  "body": {
+    "tool_version": "5.4.4",
+    "scratch": "/scratch",
+    "config": [],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 0,
+        "stdout": {
+          "text": ""
+        },
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": [
+          {
+            "path": "gragas-jscpd-report/jscpd-report.json",
+            "data": {
+              "text": "{\"duplicates\":[],\"statistics\":{}}"
+            }
+          }
+        ]
+      }
+    ],
+    "fixtures": [
+      "a.ts",
+      "b.ts"
+    ]
+  }
+}
