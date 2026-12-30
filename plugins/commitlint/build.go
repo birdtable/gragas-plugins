@@ -83,11 +83,13 @@ func (Commitlint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			held = rule{level: max(held.level, one.level), value: one.value}
 		}
 	}
+	// The built file is written where no rule is held too: a config of the project's own may still extend it.
+	text := "{\n  \"rules\": {}\n}\n"
 	if held.level > 0 {
-		text := fmt.Sprintf("{\n  \"rules\": {\n    %q: [%d, %s\n  }\n}\n", entry, held.level, held.value[1:])
-		out.Files = append(out.Files, wire.BuiltFile{Path: presetName, Text: text, Role: wire.RoleBuilt})
+		text = fmt.Sprintf("{\n  \"rules\": {\n    %q: [%d, %s\n  }\n}\n", entry, held.level, held.value[1:])
 		out.Lines = append(out.Lines, ownLine(req.Own))
 	}
+	out.Files = append(out.Files, wire.BuiltFile{Path: presetName, Text: text, Role: wire.RoleBuilt})
 	shown, err := shownFile(req)
 	if err != nil {
 		return wire.BuildResponse{}, err

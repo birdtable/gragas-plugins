@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -48,7 +49,7 @@ func TestBuild(t *testing.T) {
 	}{
 		"error":                {wire.BuildRequest{}, bound(wire.SeverityError, false), file("2"), nil},
 		"on trial":             {wire.BuildRequest{}, bound(wire.SeverityError, true), file("1"), nil},
-		"left out":             {wire.BuildRequest{LeftOut: []wire.RuleLeftOut{{Rule: "r.1"}}}, bound(wire.SeverityError, false), "", nil},
+		"left out":             {wire.BuildRequest{LeftOut: []wire.RuleLeftOut{{Rule: "r.1"}}}, bound(wire.SeverityError, false), "{\n  \"rules\": {}\n}\n", nil},
 		"left out of a folder": {wire.BuildRequest{LeftOut: []wire.RuleLeftOut{{Rule: "r.1", Folders: []string{"lib"}}}}, bound(wire.SeverityError, false), file("2"), []string{"leave-out-folder"}},
 		"at warn":              {wire.BuildRequest{Level: []wire.RuleLevel{{Rule: "r.1", Level: wire.SetWarn}}}, bound(wire.SeverityError, false), file("1"), nil},
 	} {
@@ -64,7 +65,7 @@ func TestBuild(t *testing.T) {
 		for _, d := range got.NotDone {
 			missed = append(missed, d.What)
 		}
-		if text != c.text || !slices.Equal(missed, c.missed) || (c.text != "") != (len(got.Lines) == 1) {
+		if text != c.text || !slices.Equal(missed, c.missed) || strings.Contains(c.text, entry) != (len(got.Lines) == 1) {
 			t.Errorf("%s: %q, not done %v, lines %+v", name, text, missed, got.Lines)
 		}
 	}

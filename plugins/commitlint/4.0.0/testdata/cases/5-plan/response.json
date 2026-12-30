@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": ".commitlintrc.json: extends names the file \"./other.json\", and the run places the config files alone",
+    "path": "/body/config/0"
+  }
+}

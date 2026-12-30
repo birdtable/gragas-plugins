@@ -1,0 +1,53 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "commitlint",
+        "argv": [
+          "--print-config=json",
+          "--cwd",
+          "{scratch}"
+        ],
+        "place": [
+          {
+            "path": ".commitlintrc.json",
+            "data": {
+              "text": "{\"rules\":{\"body-empty\":[2,\"never\"]}}"
+            }
+          }
+        ],
+        "level": "isolated"
+      },
+      {
+        "kind": "run",
+        "program": "commitlint",
+        "argv": [
+          "--format",
+          "{scratch}/gragas-commitlint-formatter.mjs",
+          "--cwd",
+          "{scratch}"
+        ],
+        "stdin": {
+          "text": "feat: a thing\n"
+        },
+        "place": [
+          {
+            "path": ".commitlintrc.json",
+            "data": {
+              "text": "{\"rules\":{\"body-empty\":[2,\"never\"]}}"
+            }
+          },
+          {
+            "path": "gragas-commitlint-formatter.mjs",
+            "data": {
+              "text": "// Placed by the gragas commitlint plugin: it prints commitlint 21's report object as JSON, and does nothing else.\nexport default function format(report) {\n\treturn JSON.stringify(report);\n}\n"
+            }
+          }
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

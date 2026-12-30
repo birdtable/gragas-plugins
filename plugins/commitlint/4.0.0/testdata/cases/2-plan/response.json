@@ -1,0 +1,29 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "read",
+        "glob": ".gragas/presets/commitlint/.commitlintrc.json"
+      },
+      {
+        "kind": "run",
+        "program": "commitlint",
+        "argv": [
+          "--print-config=json",
+          "--cwd",
+          "{scratch}"
+        ],
+        "place": [
+          {
+            "path": ".commitlintrc.json",
+            "data": {
+              "text": "{\"extends\":[\"./.gragas/presets/commitlint/.commitlintrc.json\"]}"
+            }
+          }
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

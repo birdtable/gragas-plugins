@@ -1,0 +1,21 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": ".commitlintrc.json",
+        "text": "{\n  \"rules\": {}\n}\n",
+        "role": "built",
+        "folder": ""
+      },
+      {
+        "path": "shown.json",
+        "text": "{\n  \"report\": [\n    {\n      \"rule\": \"git.commit.1\",\n      \"level\": \"report\",\n      \"folders\": []\n    }\n  ],\n  \"shown\": []\n}\n",
+        "role": "shown",
+        "folder": ""
+      }
+    ],
+    "requires": [],
+    "lines": [],
+    "not_done": []
+  }
+}

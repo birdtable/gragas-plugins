@@ -127,7 +127,7 @@ func elsewhere(name string, data []byte) string {
 
 // placed are the config files as a run places them. One with no bytes, one at a path that leaves the project, and
 // one that needs another file are refused: a config that is not read is never taken for no config.
-func placed(config []wire.Config) ([]wire.File, error) {
+func placed(config []wire.Config, refuse func(string, string, ...any) error) ([]wire.File, error) {
 	if err := plugin.RefuseUnsafePaths(config); err != nil {
 		return nil, err
 	}
@@ -138,7 +138,7 @@ func placed(config []wire.Config) ([]wire.File, error) {
 			return nil, plugin.Refusedf(at, "%s came with no bytes, so the config is not read", c.Path)
 		}
 		if why := elsewhere(c.Path, c.Data.Raw()); why != "" {
-			return nil, plugin.Unreadablef(at, "%s: %s", c.Path, why)
+			return nil, refuse(at, "%s: %s", c.Path, why)
 		}
 		files = append(files, wire.File{Path: c.Path, Data: *c.Data})
 	}
@@ -162,7 +162,8 @@ func (Commitlint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.Target != "source" {
 		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin serves the source target, not %s", req.Target)
 	}
-	files, err := placed(req.Config)
+	// A plan may refuse and may not answer unreadable.
+	files, err := placed(req.Config, plugin.Refusedf)
 	if err != nil {
 		return wire.PlanResponse{}, err
 	}
@@ -324,7 +325,7 @@ func (Commitlint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error)
 	if req.Target != "source" {
 		return wire.EntriesResponse{}, plugin.Unsupportedf("this plugin serves the source target, not %s", req.Target)
 	}
-	if _, err := placed(req.Config); err != nil {
+	if _, err := placed(req.Config, plugin.Unreadablef); err != nil {
 		return wire.EntriesResponse{}, err
 	}
 	runs := runsOf(req.Have)
@@ -377,7 +378,7 @@ func reportOf(run wire.Result) (report, bool) {
 // Findings reads the resolved config, then one report for each commit message, in the messages' order. A config
 // that cannot be read, and a run whose output is not the report, are a check that did not run, never a clean one.
 func (Commitlint) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
-	if _, err := placed(req.Config); err != nil {
+	if _, err := placed(req.Config, plugin.Unreadablef); err != nil {
 		return wire.FindingsResponse{}, err
 	}
 	runs := runsOf(req.Have)
