@@ -106,7 +106,7 @@ var projects = []project{
 		},
 	},
 	{
-		name: "gitleaks", plugin: "gitleaks", want: notReady, met: "extend.useDefault", missed: "extend.path",
+		name: "gitleaks", plugin: "gitleaks", want: read, met: "extend.useDefault", missed: "extend.path",
 		files: map[string]string{".gitleaks.toml": "[extend]\nuseDefault = true\n"},
 	},
 	{
@@ -304,7 +304,7 @@ func TestCheckWithAnOrdinaryConfig(t *testing.T) {
 	t.Logf("not moved yet (plugin contract 3, not checked): %d: %s", len(waiting), strings.Join(waiting, " "))
 }
 
-// referenced are the plugins that write no file into the project: check compares the project's own config with what
+// referenced are the plugins whose built file the tool never reads: check compares the project's own config with what
 // the release gives. good meets it, weak does not.
 var referenced = []struct {
 	plugin, file, good, weak string
@@ -316,8 +316,8 @@ var referenced = []struct {
 	},
 }
 
-// TestCheckComparesAReferenceConfig. Risk: a plugin that writes no file and whose rules check then drops, so a config
-// weaker than the release's passes.
+// TestCheckComparesAReferenceConfig. Risk: a plugin whose built file the tool never reads and whose rules check then
+// drops, so a config weaker than the release's passes, or one it says it did not check.
 func TestCheckComparesAReferenceConfig(t *testing.T) {
 	onHostedRunner(t)
 	for _, c := range referenced {
@@ -332,12 +332,15 @@ func TestCheckComparesAReferenceConfig(t *testing.T) {
 					after: map[string]string{c.file: config.text},
 				}
 				out := check(t, p, bundle(t, c.plugin))
-				if row := out.notChecked[out.tool]; strings.Contains(row, "one of the two has to go") {
-					t.Errorf("the rules of %s were dropped: %s\n%s", out.tool, row, out.text)
+				// Windows reads no #! line, so no Vitest is named to it there, and it has no block for the network:
+				// the config is not read, check says so, and there is no finding.
+				windows := runtime.GOOS == "windows"
+				if row := out.notChecked[out.tool]; (row != "") != windows {
+					t.Errorf("the row of %s is %q\n%s", out.tool, row, out.text)
 				}
 				found := slices.ContainsFunc(out.findings, func(f string) bool { return strings.Contains(f, c.file) })
-				if found != config.weaker {
-					t.Errorf("a finding on %s is %v, want %v\n%s", c.file, found, config.weaker, out.text)
+				if found != (config.weaker && !windows) {
+					t.Errorf("a finding on %s is %v, want %v\n%s", c.file, found, config.weaker && !windows, out.text)
 				}
 			})
 		}
@@ -472,8 +475,7 @@ func moved(t *testing.T, plugin string) bool {
 }
 
 // suitsThePlant says whether a manifest that says true turns p's case red: p is read through the plugin, and only
-// because its manifest says config_loads_code false over a JSON or YAML config. A TOML config is refused whatever the
-// manifest says, or, as gitleaks', read with no call of the plugin.
+// because its manifest says config_loads_code false over a JSON or YAML config. A TOML config is not judged so.
 func suitsThePlant(t *testing.T, p project) bool {
 	t.Helper()
 	if p.want != read || readManifest(t, bundle(t, p.plugin))["config_loads_code"] != false {
@@ -654,10 +656,19 @@ func check(t *testing.T, p project, bundleDir string) result {
 		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.invalid")
 	// A refusal comes before any tool is looked for, so only a read needs one.
 	program := ""
-	if p.plugin == "golangci-lint" && p.want == read {
-		program = linter(t)
+	if of, ok := programs[p.plugin]; ok && p.want == read {
+		var err error
+		if program, err = of(); err != nil {
+			t.Fatal(err)
+		}
 	}
-	env = append(env, "GRAGAS_CONFIG="+settingsFile(t, bundleDir, program, sandboxOf(p.want)))
+	settings := ""
+	if p.plugin == "vitest" && runtime.GOOS != "windows" {
+		settings = vitestSettings(t, sandboxOf(p.want))
+	} else {
+		settings = settingsFile(t, bundleDir, program, sandboxOf(p.want))
+	}
+	env = append(env, "GRAGAS_CONFIG="+settings)
 
 	abs, err := filepath.Abs(bundleDir)
 	if err != nil {
@@ -1134,9 +1145,15 @@ var pinned = sync.OnceValues(func() (string, error) {
 	return install("gragas", []string{"go", "install", "-ldflags=-X main.version=v" + engine, "github.com/birdtable/gragas/cmd/gragas@" + string(pin[1])})
 })
 
-// linted is golangci-lint as its manifest's own install line builds it.
-var linted = sync.OnceValues(func() (string, error) {
-	manifest, err := newest("golangci-lint")
+// programs are the tools a read case installs, each as its manifest's own install line builds it.
+var programs = map[string]func() (string, error){"golangci-lint": installed("golangci-lint"), "gitleaks": installed("gitleaks")}
+
+func installed(name string) func() (string, error) {
+	return sync.OnceValues(func() (string, error) { return fromManifest(name) })
+}
+
+func fromManifest(name string) (string, error) {
+	manifest, err := newest(name)
 	if err != nil {
 		return "", err
 	}
@@ -1153,10 +1170,10 @@ var linted = sync.OnceValues(func() (string, error) {
 		return "", err
 	}
 	if len(m.Wiring.Install) == 0 {
-		return "", errors.New("the golangci-lint manifest names no install line")
+		return "", fmt.Errorf("the %s manifest names no install line", name)
 	}
-	return install("golangci-lint", m.Wiring.Install)
-})
+	return install(name, m.Wiring.Install)
+}
 
 func gragas(t *testing.T) string {
 	t.Helper()
@@ -1167,19 +1184,10 @@ func gragas(t *testing.T) string {
 	return path
 }
 
-func linter(t *testing.T) string {
-	t.Helper()
-	path, err := linted()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return path
-}
-
 // sandboxOf is the sandbox setting a case is run with. A refusal is given only
 // while it is not netblock. A read on Windows, which has no block, would leave
 // the linter unrun behind netblock, so it is none there, on a hosted runner and
-// for the linter the test installs.
+// for a program the test installs.
 func sandboxOf(want outcome) string {
 	if want == refused || (want == read && runtime.GOOS == "windows") {
 		return "none"
@@ -1214,11 +1222,30 @@ func settingsFile(t *testing.T, bundleDir, program, sandbox string) string {
 			t.Fatal(err)
 		}
 		tools := filepath.Join(dir, "tools.json")
-		writeJSON(t, tools, map[string]any{"version": 1, "tools": map[string]string{"golangci-lint@" + version: placed}})
+		writeJSON(t, tools, map[string]any{"version": 1, "tools": map[string]string{fmt.Sprint(readManifest(t, bundleDir)["tool"]) + "@" + version: placed}})
 		settings["tools"] = tools
 	}
 	name := filepath.Join(dir, "settings.json")
 	writeJSON(t, name, settings)
+	return name
+}
+
+// vitestVersion is the Vitest installed for the run, inside the plugin's tool_versions.
+const vitestVersion = "3.2.4"
+
+// vitestSettings is a settings file whose tools file names a Vitest installed outside the project, with no script of
+// any package run: gragas takes no tool below the project.
+func vitestSettings(t *testing.T, sandbox string) string {
+	t.Helper()
+	dir := owned(t)
+	run(t, dir, childEnv(), "npm", "install", "--prefix", dir, "--save-exact", "--ignore-scripts", "--before=2026-12-01",
+		"--no-audit", "--no-fund", "vitest@"+vitestVersion)
+	tools := filepath.Join(dir, "tools.json")
+	writeJSON(t, tools, map[string]any{"version": 1, "tools": map[string]string{
+		"vitest@" + vitestVersion: filepath.Join(dir, "node_modules", "vitest", "vitest.mjs"),
+	}})
+	name := filepath.Join(dir, "settings.json")
+	writeJSON(t, name, map[string]any{"version": 1, "sandbox": sandbox, "tools": tools})
 	return name
 }
 
