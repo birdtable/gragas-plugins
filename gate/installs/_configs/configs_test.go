@@ -70,6 +70,11 @@ type project struct {
 	// bound are the entries of the small book, for a plugin that builds no preset of a made-up key. Without them the
 	// book binds met and missed.
 	bound []binding
+	// compared is a tool whose plugin compares the project's own files with the placed one, so a finding for missed
+	// stands before that file is taken away too.
+	compared bool
+	// asLeft starts the one row check gives the tool on the project as init left it; none where empty.
+	asLeft string
 }
 
 // binding is an entry of the small book: its key, and its value and options as JSON.
@@ -106,8 +111,14 @@ var projects = []project{
 		},
 	},
 	{
-		name: "gitleaks", plugin: "gitleaks", want: read, met: "extend.useDefault", missed: "extend.path",
-		files: map[string]string{".gitleaks.toml": "[extend]\nuseDefault = true\n"},
+		// gitleaks is compared by its plugin, so a finding names the rule: the first rule binds github-pat, the second
+		// private-key, which the config switches off.
+		name: "gitleaks", plugin: "gitleaks", want: read, met: "go.errors.1", missed: "go.errors.2",
+		bound:    []binding{{key: "github-pat"}, {key: "private-key"}},
+		compared: true,
+		// The pinned engine reads the line of a config as YAML, which a TOML table is not.
+		asLeft: "gitleaks: the rules placed for it may not be in force: .gitleaks.toml could not be read: yaml: ",
+		files:  map[string]string{".gitleaks.toml": "[extend]\nuseDefault = true\ndisabledRules = [\"private-key\"]\n"},
 	},
 	{
 		name: "ast-grep", plugin: "ast-grep", want: notReady, met: "one", missed: "two",
@@ -550,9 +561,11 @@ type result struct {
 // judge is nil where check did with the project what it says it does.
 func judge(p project, r result) error {
 	row, unchecked := r.notChecked[r.tool]
+	// gragas writes "(<tool> <key>)" where it reads a config itself, and names the rule in the finding's entity where
+	// the plugin compares it.
 	has := func(key string) bool {
 		return slices.ContainsFunc(r.findings, func(f string) bool {
-			return strings.Contains(f, "("+r.tool+" "+key+")")
+			return strings.Contains(f, "("+r.tool+" "+key+")") || strings.Contains(f, `"entity":"`+r.tool+" "+key+`"`)
 		})
 	}
 	if p.want != read {
@@ -665,6 +678,7 @@ func check(t *testing.T, p project, bundleDir string) result {
 	settings := ""
 	if p.plugin == "vitest" && runtime.GOOS != "windows" {
 		settings = vitestSettings(t, sandboxOf(p.want))
+		env = append(env, "PATH="+ownNode(t)+string(os.PathListSeparator)+os.Getenv("PATH"))
 	} else {
 		settings = settingsFile(t, bundleDir, program, sandboxOf(p.want))
 	}
@@ -699,6 +713,26 @@ func check(t *testing.T, p project, bundleDir string) result {
 	}
 
 	return checked(t, dir, env, bin, tool)
+}
+
+// ownNode is a folder that holds a copy of node, for the head of a run's PATH.
+// The runner keeps node in a folder its group can write, which a run leaves out,
+// and a link would lead back there.
+func ownNode(t *testing.T) string {
+	t.Helper()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(node)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := owned(t)
+	if err := os.WriteFile(filepath.Join(dir, "node"), data, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }
 
 // checked runs gragas check in dir and reads its document for the tool.
@@ -920,11 +954,14 @@ func pinRelease(t *testing.T, dir string, env []string, bin string, made release
 	// read the placed file.
 	if p.want == read {
 		out := checked(t, dir, env, bin, tool)
-		if msg, there := out.notChecked[tool]; there {
+		msg, there := out.notChecked[tool]
+		switch {
+		case p.asLeft == "" && there:
 			t.Errorf("the project as init left it: %s is not checked: %s\n%s", tool, msg, out.text)
+		case p.asLeft != "" && (!strings.HasPrefix(msg, p.asLeft) || strings.Contains(msg, "were not checked")):
+			t.Errorf("the project as init left it: the row of %s is %q, want the one that starts %q\n%s", tool, msg, p.asLeft, out.text)
 		}
-		missed := "(" + tool + " " + p.missed + ")"
-		if slices.ContainsFunc(out.findings, func(f string) bool { return strings.Contains(f, missed) }) {
+		if missed := "(" + tool + " " + p.missed + ")"; !p.compared && slices.ContainsFunc(out.findings, func(f string) bool { return strings.Contains(f, missed) }) {
 			t.Errorf("the project as init left it: a finding for %s, so the placed file was not read\n%s", missed, out.text)
 		}
 	}
