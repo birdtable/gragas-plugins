@@ -95,8 +95,12 @@ func (Spectral) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 			built = rules
 		}
 	}
+	weakened := map[string]bool{}
+	if i := slices.IndexFunc(req.Own, func(f wire.File) bool { return path.Base(f.Path) == ownName }); i >= 0 {
+		weakened = ownLines(&out, req.Packages, wants, req.Own[i])
+	}
 	for _, key := range slices.Sorted(maps.Keys(wants)) {
-		if _, reported := always[key]; reported || wants[key].Off || built[key].on {
+		if _, reported := always[key]; reported || wants[key].Off || built[key].on || weakened[key] {
 			continue
 		}
 		for _, r := range wants[key].Rules {
@@ -123,6 +127,40 @@ func (Spectral) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 		out.Unread = append(out.Unread, wire.Unread{File: own.Path, Why: err.Error()})
 		return out, nil
 	}
+	hold(&out, req.Packages, wants, own, rules, false)
+	return out, nil
+}
+
+// ownLines judges the project's own lines, laid over the rulebook's rules as a build lays them, and says which keys
+// they weaken.
+func ownLines(out *wire.CompareResponse, packages []wire.BuildPackage, wants map[string]wire.PresetEntry, f wire.File) map[string]bool {
+	held := map[string]any{}
+	for key, want := range wants {
+		// An entry a build would refuse is left to the build.
+		if v, err := setting(want, ""); err == nil && v != nil {
+			held[key] = v
+		}
+	}
+	doc, err := withOwn(base(held), []wire.File{f})
+	var rules map[string]rule
+	if err == nil {
+		var b []byte
+		if b, err = json.Marshal(doc); err == nil {
+			rules, err = parse(string(b))
+		}
+	}
+	if err != nil {
+		out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: err.Error()})
+		return nil
+	}
+	return hold(out, packages, wants, f, rules, true)
+}
+
+// hold adds to out how each rule own sets by name stands against its entry, and says which keys are weaker. A
+// definition of the project's own lines that is not the entry's may match less, and is weaker; one of a ruleset of its
+// own is not judged.
+func hold(out *wire.CompareResponse, packages []wire.BuildPackage, wants map[string]wire.PresetEntry, own wire.File, rules map[string]rule, lines bool) map[string]bool {
+	weakened := map[string]bool{}
 	for _, key := range setByName(own.Path, own.Data.Text()) {
 		have, at := rules[key], line(own.Data.Text(), key)
 		want, ok := wants[key]
@@ -140,7 +178,8 @@ func (Spectral) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 		if have.on {
 			theirs = severityNames[wireSeverity(have.severity)]
 		}
-		if have.on && have.value != nil && given(want.Value) && !sameDefinition(have.value, want.Value) {
+		differs := have.on && have.value != nil && given(want.Value) && !sameDefinition(have.value, want.Value)
+		if differs && !lines {
 			out.Unread = append(out.Unread, wire.Unread{File: own.Path, Why: "the definition of " + key + " is not the entry's, and which of the two forbids more is not told"})
 			continue
 		}
@@ -150,22 +189,33 @@ func (Spectral) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 			continue
 		}
 		for _, r := range want.Rules {
-			l := wire.CompareLine{File: own.Path, Line: at, EndLine: at, Rule: r, Folders: foldersOf(req.Packages, key), Verdict: wire.VerdictCovered, Ours: a, Theirs: b}
-			if compareRank[theirs] != compareRank[ours] {
-				looser := compareRank[theirs] < compareRank[ours]
+			l := wire.CompareLine{File: own.Path, Line: at, EndLine: at, Rule: r, Folders: foldersOf(packages, key), Verdict: wire.VerdictCovered, Ours: a, Theirs: b}
+			if differs || compareRank[theirs] != compareRank[ours] {
+				looser := differs || compareRank[theirs] < compareRank[ours]
 				l.Verdict, l.Looser = wire.VerdictStricter, &looser
 				if looser {
 					l.Verdict = wire.VerdictWeaker
 				}
 			}
+			weakened[key] = weakened[key] || l.Verdict == wire.VerdictWeaker
 			out.Lines = append(out.Lines, l)
 		}
 	}
-	return out, nil
+	return weakened
 }
+
+// said are the members of a definition that change what it says, not what it matches.
+var said = []string{"description", "documentationUrl", "message", "recommended"}
 
 func sameDefinition(def map[string]any, want wire.Value) bool {
 	v, err := value(def)
-	var a, b any
-	return err == nil && json.Unmarshal(v, &a) == nil && json.Unmarshal(want, &b) == nil && reflect.DeepEqual(a, b)
+	var a, b map[string]any
+	if err != nil || json.Unmarshal(v, &a) != nil || json.Unmarshal(want, &b) != nil {
+		return false
+	}
+	for _, k := range said {
+		delete(a, k)
+		delete(b, k)
+	}
+	return reflect.DeepEqual(a, b)
 }

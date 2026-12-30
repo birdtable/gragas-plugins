@@ -50,4 +50,10 @@ To name it for every project, write the `squawk@2.75.0` line in the tools file i
 Set `sandbox: netblock` in the same file: gragas reads this plugin's config only behind that block.
 gragas's `docs/settings.md`, "A node tool", says more.
 
-A project's own lines are not taken yet: with `.gragas/presets/squawk/project.toml` there, the build is refused. `gragas check` says to move the lines of a config of the project's own there; they can't be moved there yet.
+## A project's own lines
+
+`.gragas/presets/squawk/project.toml` holds `included_rules` and `excluded_rules`, and no other key: it is held to what
+a config is held to. A list it writes is the whole list of the built file, in place of the rulebook's. So an
+`included_rules` that lacks a rule the rulebook asks for turns that rule off, and an `excluded_rules` drops the rulebook's
+exclusions, so Squawk's other default rules are reported again. A rule it includes is not left excluded by the
+rulebook's list. `gragas check` names what its lines weaken.

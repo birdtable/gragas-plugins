@@ -10,6 +10,8 @@ It is built on gragas-plugin-sdk at commit 8f9dd672.
 - lychee has no warning level and no setting that turns its link check off: a rule left out, warned or at report is
   named as not done.
 - What is at report, or waits for a person, is written to `shown.json`.
+- The lines of the project's `project.toml` are merged into the built file, key by key, a list whole.
+- `compare` names a `scheme`, `include`, `extensions`, `remap` or `fallback_extensions` that checks less as weaker.
 
 ## 4.0.0
 

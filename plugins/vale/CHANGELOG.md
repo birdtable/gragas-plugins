@@ -9,5 +9,6 @@ is built on gragas-plugin-sdk at commit 8f9dd672.
 - `gragas explain` and `gragas check` read the project's own Vale config for the keys a rule of the rule book binds.
 - A rule given a warning is written as one.
 - What is at report, or waits for a person, is written to `shown.json`.
+- The lines of the project's `project.ini` are merged into the built file, key by key.
 - A `.vale.ini`, `_vale.ini`, `vale.ini` or `.config/vale.ini` at the project's root, which Vale takes by itself, is
   a finding of `gragas check`.

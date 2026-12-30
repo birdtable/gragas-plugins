@@ -8,6 +8,7 @@ is built on gragas-plugin-sdk at commit 8f9dd672.
 - Squawk has one config for a whole run and no warning level. What a folder or a level asks beyond that is named as
   not done.
 - What is at report, or waits for a person, is written to `shown.json`.
+- The lines of the project's `project.toml` are merged into the built file: a list it writes is the whole list.
 
 ## 4.0.1
 

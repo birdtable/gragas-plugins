@@ -97,4 +97,9 @@ To name it for every project, write the `spectral@6.17.1` line in the tools file
 Keep `sandbox: netblock` in the settings file: gragas runs Spectral only behind that block.
 gragas's `docs/settings.md`, "A node tool", says more.
 
-A project's own lines are not taken yet: with `.gragas/presets/spectral/project.yaml` there, the build is refused. `gragas check` says to move the lines of a config of the project's own there; they can't be moved there yet.
+## A project's own lines
+
+`.gragas/presets/spectral/project.yaml` is a ruleset laid over the built one, and is held to what a ruleset of the
+project's is held to. Its value wins over the rulebook's key by key, rule by rule, and a list it writes is its own whole.
+A key left empty is no line. A severity alone over a rule the rulebook defines changes that rule's severity. `gragas check` names a rule it lowers or
+switches off, and a definition it changes in what it matches, as weaker.

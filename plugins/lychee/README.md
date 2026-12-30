@@ -53,4 +53,10 @@ To name it for every project, write the `lychee@0.24.2` line in the tools file i
 Set `sandbox: netblock` in the settings file: gragas reads this plugin's config only behind that block.
 gragas's `docs/settings.md`, "Which reads need the block", says more.
 
-A project's own lines are not taken yet: with `.gragas/presets/lychee/project.toml` there, the build is refused. `gragas check` says to move the lines of a config of the project's own there; they can't be moved there yet.
+## A project's own lines
+
+`.gragas/presets/lychee/project.toml` holds settings of lychee's, and is held to the allowlist a config is held to. Its
+value wins over the rulebook's key by key, and a list it writes is the whole list of the built file. `gragas check` names
+what its lines weaken: among them a `scheme`, `include` or `extensions` that covers less than the rulebook's, and a
+`remap` or `fallback_extensions` with a member the rulebook's lacks, and a `base_url` or `root_dir` other than the
+rulebook's.
