@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-The plugins that connect [gragas](https://github.com/birdtable/gragas) to each tool: `actionlint`, `agnix`, `ast-grep`, `changie`, `commitlint`, `conftest`, `cspell`, `dependency-cruiser`, `eslint`, `gitleaks`, `go`, `golangci-lint`, `goreleaser`, `html-validate`, `jscpd`, `knip`, `lychee`, `markdownlint-cli2`, `oasdiff`, `osv-scanner`, `prettier`, `rulebook-checks`, `spectral`, `squawk`, `stylelint`, `syncpack`, `tsc`, `vale`, `vitest` and `zizmor`.
+The plugins that connect [gragas](https://github.com/birdtable/gragas) to each tool: `actionlint`, `agnix`, `ast-grep`, `commitlint`, `conftest`, `cspell`, `dependency-cruiser`, `eslint`, `gitleaks`, `go`, `golangci-lint`, `html-validate`, `jscpd`, `knip`, `lychee`, `markdownlint-cli2`, `oasdiff`, `osv-scanner`, `prettier`, `rulebook-checks`, `spectral`, `squawk`, `stylelint`, `syncpack`, `tsc`, `vale`, `vitest` and `zizmor`.
 
 gragas names no tool. A plugin is a WebAssembly module with a `plugin.json` manifest. It answers gragas's five operations (`plan`, `entries`, `findings`, `rank` and `preset`) for one tool, and gragas runs it with [wazero](https://wazero.io). The plugins are written with [gragas-plugin-sdk](https://github.com/birdtable/gragas-plugin-sdk); its `declarative` package covers a tool whose rules are a flat list, with no code of your own.
 

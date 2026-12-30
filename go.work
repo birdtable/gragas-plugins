@@ -10,7 +10,6 @@ use (
 	./plugins/actionlint
 	./plugins/agnix
 	./plugins/ast-grep
-	./plugins/changie
 	./plugins/claude-code
 	./plugins/claude-review
 	./plugins/commitlint
@@ -21,7 +20,6 @@ use (
 	./plugins/gitleaks
 	./plugins/go
 	./plugins/golangci-lint
-	./plugins/goreleaser
 	./plugins/html-validate
 	./plugins/jscpd
 	./plugins/knip

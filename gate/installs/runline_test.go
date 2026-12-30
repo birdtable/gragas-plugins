@@ -44,13 +44,11 @@ var starts = map[string]string{
 
 // noLine is the plugins with no run line, each with why.
 var noLine = map[string]string{
-	"changie":            "a person runs it to write an entry, no hook does",
 	"claude-code":        "a harness, not a linter",
 	"claude-review":      "a harness, not a linter",
 	"commitlint":         "it reads a commit message, not the tree",
 	"conftest":           "only the project knows its inputs",
 	"dependency-cruiser": "only the project knows its source folders",
-	"goreleaser":         "nothing runs it before a release",
 	"lychee":             "asks the network",
 	"markdownlint-cli2":  "needs a glob, which the form cannot hold",
 	"oasdiff":            "only the project knows the two specs",

@@ -287,16 +287,8 @@ var referenced = []struct {
 	bound                    binding
 }{
 	{
-		plugin: "changie", file: ".changie.yaml", bound: binding{key: "unreleasedDir", value: `"unreleased"`},
-		good: "unreleasedDir: unreleased\n", weak: "unreleasedDir: next\n",
-	},
-	{
 		plugin: "vitest", file: "vitest.config.ts", bound: binding{key: "passWithNoTests", value: "false"},
 		good: "import { defineConfig } from 'vitest/config'\nexport default defineConfig({ test: { passWithNoTests: false } })\n", weak: "import { defineConfig } from 'vitest/config'\nexport default defineConfig({ test: { passWithNoTests: true } })\n",
-	},
-	{
-		plugin: "goreleaser", file: ".goreleaser.yaml", bound: binding{key: "archives", value: `["LICENSE", "NOTICE"]`},
-		good: "archives:\n  - files: [LICENSE, NOTICE]\n", weak: "archives:\n  - files: [LICENSE]\n",
 	},
 }
 

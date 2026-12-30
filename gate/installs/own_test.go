@@ -13,8 +13,8 @@ import (
 )
 
 // gragas refuses to load a manifest of contract 4 that provides build where build.own does not go against extends: a
-// tool that cannot extend has a project's own lines only through the file build.own names, and one that can has them
-// in its own config. No schema says it, so it is held here, on the newest version of each plugin.
+// tool that cannot extend has a project's own lines through the file build.own names, or in the configs the manifest
+// names, which compare reads; and one that can has them in its own config. No schema says it, so it is held here, on the newest version of each plugin.
 func TestBuildOwnGoesAgainstExtends(t *testing.T) {
 	root := os.DirFS("../..")
 	files, err := fs.Glob(root, "plugins/*/*/plugin.json")
@@ -40,8 +40,10 @@ func TestBuildOwnGoesAgainstExtends(t *testing.T) {
 			t.Fatal(err)
 		}
 		var m struct {
-			Contract int  `json:"contract"`
-			Extends  bool `json:"extends"`
+			Contract int             `json:"contract"`
+			Extends  bool            `json:"extends"`
+			Provides []string        `json:"provides"`
+			Config   json.RawMessage `json:"config"`
 			Build    *struct {
 				Own *string `json:"own"`
 			} `json:"build"`
@@ -53,8 +55,8 @@ func TestBuildOwnGoesAgainstExtends(t *testing.T) {
 			continue
 		}
 		held++
-		if !m.Extends && m.Build.Own == nil {
-			t.Errorf("%s says extends false and has no build.own", f)
+		if !m.Extends && m.Build.Own == nil && (m.Config == nil || !slices.Contains(m.Provides, "compare")) {
+			t.Errorf("%s says extends false and has no build.own, and does not name its configs and provide compare", f)
 		}
 		if m.Extends && m.Build.Own != nil {
 			t.Errorf("%s says extends true and has a build.own", f)
