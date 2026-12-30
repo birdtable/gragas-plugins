@@ -273,20 +273,17 @@ func laid(doc, theirs map[string]any) (map[string]any, error) {
 	return out, nil
 }
 
-// over is one value of the project's over the rulebook's. A severity, or false, over a definition changes its severity
+// over is one rule of the project's over the rulebook's. A severity, or false, over a definition changes its severity
 // alone, as spectral reads it over a rule it extends.
 func over(ours, theirs any) any {
 	o, defined := ours.(map[string]any)
 	if !defined {
 		return theirs
 	}
-	out := maps.Clone(o)
-	if t, ok := theirs.(map[string]any); ok {
-		for k, v := range t {
-			out[k] = over(out[k], v)
-		}
-		return out
+	if _, ok := theirs.(map[string]any); ok {
+		return below(o, theirs)
 	}
+	out := maps.Clone(o)
 	if on, ok := theirs.(bool); ok {
 		if !on {
 			out["severity"] = "off"
@@ -298,6 +295,21 @@ func over(ours, theirs any) any {
 		return out
 	}
 	return theirs
+}
+
+// below is one value inside a rule over the rulebook's: mappings merge member by member, and anything else is the
+// project's as written.
+func below(ours, theirs any) any {
+	o, defined := ours.(map[string]any)
+	t, mapping := theirs.(map[string]any)
+	if !defined || !mapping {
+		return theirs
+	}
+	out := maps.Clone(o)
+	for k, v := range t {
+		out[k] = below(out[k], v)
+	}
+	return out
 }
 
 // ruleset is the built file: the mark as a comment, then the ruleset.

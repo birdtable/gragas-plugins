@@ -79,6 +79,20 @@ func TestBuildRefusesOwnLines(t *testing.T) {
 	}
 }
 
+// Only a rule's own value is read as its severity: below it, false or a severity's word over a mapping is what the
+// project wrote.
+func TestBuildKeepsAValueBelowARuleAsWritten(t *testing.T) {
+	packages := two()
+	packages[0].Entries[1].Value = wire.Value(`{"given":"$","then":{"function":"schema","functionOptions":{"schema":{"type":"object"}}}}`)
+	res, err := (Spectral{}).Build(wire.BuildRequest{Packages: packages, Own: []wire.File{ownLinesOf("rules:\n  house-contact:\n    then:\n      functionOptions:\n        schema: false\n")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := res.Files[0].Text; strings.Contains(text, `"severity": "off"`) || !strings.Contains(text, `"schema": false`) {
+		t.Errorf("the built file: %s", text)
+	}
+}
+
 func TestBuildSwitchesADefinedRuleOff(t *testing.T) {
 	res, err := (Spectral{}).Build(wire.BuildRequest{Packages: two(), Own: []wire.File{ownLinesOf("rules:\n  house-contact: false\n")}})
 	if err != nil {
