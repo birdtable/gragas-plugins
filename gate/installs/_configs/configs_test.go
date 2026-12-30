@@ -106,8 +106,7 @@ var projects = []project{
 		},
 	},
 	{
-		// check reads gitleaks' TOML itself and does not call the plugin
-		name: "gitleaks", plugin: "gitleaks", want: read, met: "extend.useDefault", missed: "extend.path",
+		name: "gitleaks", plugin: "gitleaks", want: notReady, met: "extend.useDefault", missed: "extend.path",
 		files: map[string]string{".gitleaks.toml": "[extend]\nuseDefault = true\n"},
 	},
 	{
@@ -119,9 +118,13 @@ var projects = []project{
 		files: map[string]string{"conftest.toml": "policy = \"policy\"\n"},
 	},
 	{
-		name: "dependency-cruiser", plugin: "dependency-cruiser", want: noReader, bound: []binding{{key: "no-circular", value: `{"circular": true}`, options: `{"path": "^src"}`}},
+		name: "dependency-cruiser", plugin: "dependency-cruiser", want: refused, bound: []binding{{key: "no-circular", value: `{"circular": true}`, options: `{"path": "^src"}`}},
 		met: "one", missed: "two",
-		files: map[string]string{".dependency-cruiser.json": `{"forbidden":[]}` + "\n"},
+		files: map[string]string{
+			".dependency-cruiser.json": `{"forbidden":[]}` + "\n",
+			"node_modules/.keep":       "",
+			"package.json":             `{"name":"example","private":true}` + "\n",
+		},
 	},
 	{
 		name: "go", plugin: "go", want: noFile, met: "one", missed: "two",
@@ -131,21 +134,25 @@ var projects = []project{
 		files: map[string]string{".markdownlint-cli2.jsonc": `{"config":{"MD013":false}}` + "\n"},
 	},
 	{
-		name: "cspell", plugin: "cspell", want: noReader, bound: []binding{{key: "language", value: `"en"`}},
+		name: "cspell", plugin: "cspell", want: refused, bound: []binding{{key: "language", value: `"en"`}},
 		met: "one", missed: "two",
-		files: map[string]string{"cspell.json": `{"version":"0.2","language":"en"}` + "\n"},
+		files: map[string]string{
+			"cspell.json":        `{"version":"0.2","language":"en"}` + "\n",
+			"node_modules/.keep": "",
+			"package.json":       `{"name":"example","private":true}` + "\n",
+		},
 	},
 	{
 		name: "html-validate", plugin: "html-validate", want: noReader, met: "no-inline-style", missed: "void-style",
 		files: map[string]string{".htmlvalidate.json": `{"rules":{}}` + "\n"},
 	},
 	{
-		name: "lychee", plugin: "lychee", want: noReader, bound: []binding{{key: "offline", value: "true"}},
+		name: "lychee", plugin: "lychee", want: notReady, bound: []binding{{key: "offline", value: "true"}},
 		met: "one", missed: "two",
 		files: map[string]string{"lychee.toml": "offline = true\n"},
 	},
 	{
-		name: "vale", plugin: "vale", want: noReader, bound: []binding{{key: "Vale.Repetition"}, {key: "Vale.Spelling"}},
+		name: "vale", plugin: "vale", want: notReady, bound: []binding{{key: "Vale.Repetition"}, {key: "Vale.Spelling"}},
 		met: "one", missed: "two",
 		files: map[string]string{".vale.ini": "StylesPath = styles\n\n[*.md]\nBasedOnStyles = Vale\n"},
 	},
@@ -166,21 +173,29 @@ var projects = []project{
 		files: map[string]string{"osv-scanner.toml": "IgnoredVulns = []\n"},
 	},
 	{
-		name: "spectral", plugin: "spectral", want: noReader, bound: []binding{{key: "operation-description"}, {key: "info-contact"}},
+		name: "spectral", plugin: "spectral", want: refused, bound: []binding{{key: "operation-description"}, {key: "info-contact"}},
 		met: "one", missed: "two",
-		files: map[string]string{".spectral.yaml": "extends: spectral:oas\n"},
+		files: map[string]string{
+			".spectral.yaml":     "extends: spectral:oas\n",
+			"node_modules/.keep": "",
+			"package.json":       `{"name":"example","private":true}` + "\n",
+		},
 	},
 	{
-		name: "squawk", plugin: "squawk", want: noReader, bound: []binding{{key: "require-lock-timeout"}, {key: "require-statement-timeout"}},
+		name: "squawk", plugin: "squawk", want: refused, bound: []binding{{key: "require-lock-timeout"}, {key: "require-statement-timeout"}},
 		met: "one", missed: "two",
-		files: map[string]string{".squawk.toml": "excluded_rules = []\n"},
+		files: map[string]string{
+			".squawk.toml":       "excluded_rules = []\n",
+			"node_modules/.keep": "",
+			"package.json":       `{"name":"example","private":true}` + "\n",
+		},
 	},
 	{
 		name: "syncpack", plugin: "syncpack", want: refused, met: "DiffersToLocal", missed: "DiffersToPin",
 		files: map[string]string{".syncpackrc.json": `{"versionGroups":[]}` + "\n"},
 	},
 	{
-		name: "oasdiff", plugin: "oasdiff", want: noReader, bound: []binding{{key: "response-optional-property-removed"}, {key: "api-path-removed-without-deprecation"}},
+		name: "oasdiff", plugin: "oasdiff", want: notReady, bound: []binding{{key: "response-optional-property-removed"}, {key: "api-path-removed-without-deprecation"}},
 		met: "one", missed: "two",
 		files: map[string]string{"oasdiff-severity-levels.txt": "api-removed-without-deprecation err\n"},
 	},
@@ -193,17 +208,25 @@ var projects = []project{
 		files: map[string]string{".stylelintrc.json": `{"rules":{}}` + "\n"},
 	},
 	{
-		name: "commitlint", plugin: "commitlint", want: refused, met: "body-empty", missed: "body-empty",
+		name: "commitlint", plugin: "commitlint", want: noReader, met: "body-empty", missed: "body-empty",
 		bound: []binding{{key: "body-empty", value: `["never"]`}},
 		files: map[string]string{"commitlint.config.js": "export default {};\n"},
 	},
 	{
-		name: "jscpd", plugin: "jscpd", want: noReader, met: "jscpd/duplicate-code", missed: "jscpd/duplicate-code",
+		name: "jscpd", plugin: "jscpd", want: refused, met: "jscpd/duplicate-code", missed: "jscpd/duplicate-code",
 		bound: []binding{{key: "jscpd/duplicate-code", options: `{"minLines": 5, "minTokens": 50}`}},
-		files: map[string]string{".jscpd.json": "{}\n"},
+		files: map[string]string{
+			".jscpd.json":        "{}\n",
+			"node_modules/.keep": "",
+			"package.json":       `{"name":"example","private":true}` + "\n",
+		},
 	},
 	{
-		name: "rulebook-checks", plugin: "rulebook-checks", want: noFile, met: "gate-steps/module-sums", missed: "name-lists/write-list",
+		name: "rulebook-checks", plugin: "rulebook-checks", want: refused, met: "gate-steps/module-sums", missed: "name-lists/write-list",
+		files: map[string]string{
+			"node_modules/.keep": "",
+			"package.json":       `{"name":"example","private":true}` + "\n",
+		},
 	},
 	{
 		name: "knip", plugin: "knip", want: refused, met: "dependencies", missed: "files",
