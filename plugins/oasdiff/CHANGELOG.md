@@ -8,6 +8,7 @@ project. It is built on gragas-plugin-sdk at commit 8f9dd672.
 - A rule is on in every folder or in none: what a folder asks otherwise is named as not done.
 - A rule given a warning is written as one.
 - What is at report, or waits for a person, is written to `shown.json`.
+- The lines of the project's `project.txt` are merged into the built file, one check id at a time.
 - A `.oasdiff.*` or `oasdiff.*` config at the project's root, which oasdiff takes by itself, is a finding of
   `gragas check`.
 

@@ -2,7 +2,9 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -18,6 +20,8 @@ import (
 const (
 	builtName = "oasdiff-severity-levels.txt"
 	shownName = "shown.json"
+	// ownName is the file of a project's own lines, the manifest's build.own.
+	ownName = "project.txt"
 )
 
 const oneFile = "the plugin writes one severity levels file for every folder"
@@ -157,10 +161,6 @@ func (g *gathering) level(folder string, e wire.BuildEntry, live []string) strin
 
 // Build writes the severity levels file, and apart from it what is at report or waits for a person.
 func (Oasdiff) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
-	// gragas sends the file build.own names. To build without it would drop the project's lines and say nothing.
-	if len(req.Own) > 0 {
-		return wire.BuildResponse{}, plugin.Refusedf("/own/0", "the plugin takes no lines of a project's own yet: delete project.txt")
-	}
 	g := &gathering{
 		req:    req,
 		res:    wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}},
@@ -197,11 +197,34 @@ func (Oasdiff) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	for _, c := range req.Changed {
 		g.miss(c.Rule, "change", "an oasdiff rule has a level and nothing else to change", c.Folders...)
 	}
+	if err := g.own(req.Own); err != nil {
+		return wire.BuildResponse{}, err
+	}
 	g.res.Files = append(g.res.Files, wire.BuiltFile{Path: builtName, Text: g.write(), Role: wire.RoleBuilt})
 	if err := g.shown(); err != nil {
 		return wire.BuildResponse{}, err
 	}
 	return g.res, nil
+}
+
+// own lays the project's own lines over the levels: its level wins, rule by rule. Its file is read as a severity
+// levels file is, and a refusal is of it.
+func (g *gathering) own(files []wire.File) error {
+	if len(files) > 1 {
+		return plugin.Refusedf("/own/1", "the plugin reads one file of the project's own lines, %s", ownName)
+	}
+	for _, f := range files {
+		s := settings{name: f.Path, text: f.Data.Text(), levels: map[string]string{}}
+		if err := s.parse("/own/0"); err != nil {
+			var refused *wire.Error
+			if errors.As(err, &refused) {
+				return plugin.Refusedf("/own/0", "%s", refused.Message)
+			}
+			return err
+		}
+		maps.Copy(g.levels, s.levels)
+	}
+	return nil
 }
 
 // write is the severity levels file: oasdiff reads a rule and a level on each line, and no other line.
