@@ -79,14 +79,18 @@ npm install --prefix /home/me/tools/spectral --save-exact --ignore-scripts \
   @stoplight/spectral-cli@6.17.1 @stoplight/spectral-rulesets@1.23.1 @stoplight/spectral-core@1.24.1
 ```
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.json`). Both paths are absolute:
 
-```yaml
-version: 1
-sandbox: netblock
-tool-paths:
-  "/home/me/src/shop":
-    "spectral@6.17.1": "/home/me/tools/spectral/node_modules/.bin/spectral"
+```json
+{
+  "version": 1,
+  "sandbox": "netblock",
+  "tool-paths": {
+    "/home/me/src/shop": {
+      "spectral@6.17.1": "/home/me/tools/spectral/node_modules/.bin/spectral"
+    }
+  }
+}
 ```
 
 To name it for every project, write the `spectral@6.17.1` line in the tools file instead.

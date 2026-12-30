@@ -178,7 +178,7 @@ func netted(r compareRequest, file string, out compareResponse) compareResponse 
 	}
 	quiet := quietBeside(r.Config, whole)
 	values, looser := quietValues(r.Config, whole), map[string]*bool{}
-	folders := map[string][]string{}
+	folders, written := map[string][]string{}, map[string][]string{}
 	for _, pkg := range r.Packages {
 		for _, ours := range pkg.Entries {
 			key := ours.Key
@@ -198,6 +198,11 @@ func netted(r compareRequest, file string, out compareResponse) compareResponse 
 				if !slices.Contains(folders[rule], pkg.Folder) {
 					folders[rule] = append(folders[rule], pkg.Folder)
 				}
+				for _, value := range values[key] {
+					if !slices.Contains(written[rule], value) {
+						written[rule] = append(written[rule], value)
+					}
+				}
 			}
 		}
 	}
@@ -209,7 +214,8 @@ func netted(r compareRequest, file string, out compareResponse) compareResponse 
 		}
 	}
 	for _, rule := range slices.Sorted(maps.Keys(folders)) {
-		out.Lines = append(out.Lines, comparedLine{File: file, Rule: rule, Folders: folders[rule], Verdict: verdictWeaker, Looser: looser[rule]})
+		out.Lines = append(out.Lines, comparedLine{File: file, Rule: rule, Folders: folders[rule], Verdict: verdictWeaker, Looser: looser[rule],
+			Theirs: map[string]any{"written": written[rule]}})
 	}
 	return out
 }

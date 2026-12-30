@@ -62,13 +62,17 @@ range (`>=6.56.0 <7.0.0`):
 npm install --prefix /home/me/tools/knip knip@6.56.0
 ```
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute, the project's as `pwd -P` prints it:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.json`). Both paths are absolute, the project's as `pwd -P` prints it:
 
-```yaml
-version: 1
-tool-paths:
-  "/home/me/src/shop":
-    "knip@6.56.0": "/home/me/tools/knip/node_modules/.bin/knip"
+```json
+{
+  "version": 1,
+  "tool-paths": {
+    "/home/me/src/shop": {
+      "knip@6.56.0": "/home/me/tools/knip/node_modules/.bin/knip"
+    }
+  }
+}
 ```
 
 To name it for every project, write the `knip@6.56.0` line in the tools file instead.

@@ -11,7 +11,8 @@ Since 5.1.3. It is the only version the folder holds.
 - `compare` says what it cannot see whole: a pattern no print answers, ignored files, files no config is printed for,
   and an object taken from a package or made in a way that cannot be followed. It covers nothing beside one.
 - The manifest needs `built-results`. `compare` judges the defaults ESLint fills in against its print of the built
-  file, once the SDK's request carries that print.
+  file.
+- What `compare` cannot see whole is an `unseen` row, and a weaker line carries the project's whole value.
 
 ## 5.1.3
 

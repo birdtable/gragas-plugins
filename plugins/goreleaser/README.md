@@ -10,8 +10,9 @@ run of GoReleaser is judged, which every rule's `not_done` says.
 | `changelog.disable` | `true` or `false` | `changelog.disable` is that value, `false` when unset |
 
 With no `files` an archive takes GoReleaser's defaults, which are `LICENSE*`, `README*` and `CHANGELOG*`; an archive of
-the bare binary holds no other file. An entry with no value is not done. A `changelog.disable` written as a template
-can answer either way, so it is weaker than any value.
+the bare binary holds no other file. An entry with no value is not done. A `changelog.disable` written as a string
+is a template, which can answer either way, and a `files` pattern with `**` or `{a,b}` is one this plugin does not read:
+each is an `unseen` row, neither weaker nor held.
 
 An override in `format_overrides` that makes one platform a bare binary is weaker, since that download holds no
 other file. Asked with no config, the plugin reports every rule asked as

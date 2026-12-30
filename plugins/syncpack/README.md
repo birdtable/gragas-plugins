@@ -47,13 +47,17 @@ range (`>=15.3.3 <16.0.0`):
 npm install --prefix /home/me/tools/syncpack syncpack@15.5.0
 ```
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.json`). Both paths are absolute:
 
-```yaml
-version: 1
-tool-paths:
-  "/home/me/src/shop":
-    "syncpack@15.5.0": "/home/me/tools/syncpack/node_modules/.bin/syncpack"
+```json
+{
+  "version": 1,
+  "tool-paths": {
+    "/home/me/src/shop": {
+      "syncpack@15.5.0": "/home/me/tools/syncpack/node_modules/.bin/syncpack"
+    }
+  }
+}
 ```
 
 To name it for every project, write the `syncpack@15.5.0` line in the tools file instead.

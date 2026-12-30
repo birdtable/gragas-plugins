@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -46,20 +47,23 @@ func TestCompare(t *testing.T) {
 	for _, u := range out.Unread {
 		got = append(got, "unread "+u.Why)
 	}
+	for _, u := range out.Unseen {
+		got = append(got, "unseen "+u.Why)
+	}
 	want := []string{"covered covered", "warns weaker", "no-direction weaker", " extra", "off-there missing"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }
 
-// TestCompareSaysWhatItCouldNotRead: with no print, and with a second config, the file is named as unread.
+// TestCompareSaysWhatItCouldNotRead: with no print, and with a second config, that file is unseen.
 func TestCompareSaysWhatItCouldNotRead(t *testing.T) {
 	own := func(name string) wire.File { return wire.File{Path: name, Data: wire.Bytes{Data: []byte(rc)}} }
 	out, err := HTMLValidate{}.Compare(wire.CompareRequest{ToolVersion: "11.29.0", Own: []wire.File{own(".htmlvalidate.json"), own(".htmlvalidate.js")}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(out.Unread) != 2 || len(out.Lines) != 0 || len(out.Missing) != 0 {
+	if len(out.Unread) != 1 || len(out.Unseen) != 1 || len(out.Lines) != 0 || len(out.Missing) != 0 {
 		t.Errorf("got %+v", out)
 	}
 }
@@ -98,8 +102,8 @@ func TestCompareSaysAKnownDifferenceAsALine(t *testing.T) {
 			}
 			got = append(got, l.Rule+" "+string(l.Verdict)+" "+looser)
 		}
-		if !slices.Equal(got, c.want) || len(out.Unread) != c.unread {
-			t.Errorf("%s: lines %q, unread %+v", c.name, got, out.Unread)
+		if !slices.Equal(got, c.want) || len(out.Unread)+len(out.Unseen) != c.unread {
+			t.Errorf("%s: lines %q, unread %+v, unseen %+v", c.name, got, out.Unread, out.Unseen)
 		}
 	}
 }
@@ -161,5 +165,84 @@ func TestCompareFindsThePlacedFileFromTheConfigsFolder(t *testing.T) {
 	text := `{"extends":["../.gragas/presets/html-validate/x.mjs"]}`
 	if keys, _ := notFollowed("web/.htmlvalidate.json", text); len(keys) != 0 {
 		t.Errorf("%v", keys)
+	}
+}
+
+// TestCompareOfAConfigThatIsNotAlone: where html-validate takes more than the one file printed, the answer says so,
+// calls nothing covered and calls no rule missing that the file does not state. Risk: a parent's line, a second rc file
+// or a flat config changes what is checked, and the rule reads covered or missing.
+func TestCompareOfAConfigThatIsNotAlone(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		own   []string
+		text  string
+		why   string
+		lines []string
+	}{
+		{"below the root", []string{"web/.htmlvalidate.json"}, `{}`, "root", nil},
+		{"below the root, root true", []string{"web/.htmlvalidate.json"}, `{"root":true}`, "root", nil},
+		{"alone at the root", []string{".htmlvalidate.json"}, `{}`, "", []string{"covered covered", "warns weaker", "off missing", "unstated missing"}},
+		{"two rc files", []string{".htmlvalidate.json", ".htmlvalidate.js"}, `{"root":true}`, ".htmlvalidate.js", []string{"warns weaker", "off missing"}},
+		{"a flat config beside an rc file", []string{".htmlvalidate.json", "html-validate.config.mjs"}, `{}`, "flat", nil},
+		{"a flat config first", []string{"html-validate.config.mjs", ".htmlvalidate.json"}, `{}`, "flat", nil},
+		{"a flat config alone", []string{"html-validate.config.ts"}, `{}`, "flat", nil},
+	} {
+		var own []wire.File
+		for _, path := range c.own {
+			own = append(own, wire.File{Path: path, Data: wire.Bytes{Data: []byte(c.text)}})
+		}
+		out, err := HTMLValidate{}.Compare(wire.CompareRequest{
+			ToolVersion: "11.29.0",
+			Packages: []wire.BuildPackage{{Folder: "", Entries: []wire.BuildEntry{
+				preset("no-inline-style", "", "covered"), preset("void-style", "", "warns"),
+				preset("deprecated", "", "off"), preset("attr-case", "", "unstated"),
+			}}},
+			Own:     own,
+			Results: []wire.Result{ran(0, `{"rules":{"no-inline-style":"error","void-style":"warn","deprecated":"off"}}`, "")},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, l := range out.Lines {
+			got = append(got, l.Rule+" "+string(l.Verdict))
+		}
+		for _, m := range out.Missing {
+			got = append(got, m.Rule+" missing")
+		}
+		if !slices.Equal(got, c.lines) || len(out.Unread) != 0 {
+			t.Errorf("%s: got %q, unread %+v; want %q", c.name, got, out.Unread, c.lines)
+		}
+		var why []string
+		for _, u := range out.Unseen {
+			why = append(why, u.Why)
+		}
+		if c.why == "" && len(why) != 0 || c.why != "" && (len(why) != 1 || !strings.Contains(why[0], c.why)) {
+			t.Errorf("%s: unseen %q, want one naming %q", c.name, why, c.why)
+		}
+	}
+}
+
+// TestCompareGivesTheirsOnARuleThatIsOff: a weaker line says the project's whole value, so that it can be recorded and
+// a later, looser one told from it.
+func TestCompareGivesTheirsOnARuleThatIsOff(t *testing.T) {
+	tests := preset("void-style", "", "tests")
+	tests.Files = []string{"**/*.html"}
+	for print, want := range map[string]string{
+		`{"rules":{"void-style":"off"}}`:                    `{"severity":"off"}`,
+		`{"rules":{"void-style":["off",{"style":"omit"}]}}`: `{"options":{"style":"omit"},"severity":"off"}`,
+	} {
+		out, err := HTMLValidate{}.Compare(wire.CompareRequest{
+			ToolVersion: "11.29.0",
+			Packages:    []wire.BuildPackage{{Folder: "", Entries: []wire.BuildEntry{tests}}},
+			Own:         []wire.File{{Path: ".htmlvalidate.json", Data: wire.Bytes{Data: []byte(`{}`)}}},
+			Results:     []wire.Result{ran(0, print, "")},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(out.Lines) != 1 || out.Lines[0].Verdict != wire.VerdictWeaker || string(out.Lines[0].Theirs) != want {
+			t.Errorf("%s: lines %+v, want theirs %s", print, out.Lines, want)
+		}
 	}
 }

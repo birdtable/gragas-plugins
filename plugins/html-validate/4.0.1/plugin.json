@@ -2,7 +2,8 @@
   "contract": 4,
   "needs": [
     "off-entries",
-    "built-results"
+    "built-results",
+    "compare-unseen"
   ],
   "kind": "tool",
   "name": "html-validate",

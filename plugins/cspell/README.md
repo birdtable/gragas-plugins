@@ -49,13 +49,17 @@ range (`>=10.4.0 <11.0.0`):
 npm install --prefix /home/me/tools/cspell cspell@10.4.0
 ```
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.json`). Both paths are absolute:
 
-```yaml
-version: 1
-tool-paths:
-  "/home/me/src/shop":
-    "cspell@10.4.0": "/home/me/tools/cspell/node_modules/.bin/cspell"
+```json
+{
+  "version": 1,
+  "tool-paths": {
+    "/home/me/src/shop": {
+      "cspell@10.4.0": "/home/me/tools/cspell/node_modules/.bin/cspell"
+    }
+  }
+}
 ```
 
 To name it for every project, write the `cspell@10.4.0` line in the tools file instead.

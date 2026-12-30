@@ -1,6 +1,6 @@
 # commitlint
 
-The commitlint plugin of plugin contract 4. It provides `plan`, `entries`, `findings` and `build`.
+The commitlint plugin of plugin contract 4. It provides `plan`, `entries`, `findings`, `build` and `compare`.
 
 - **The config** is any form commitlint itself reads: a script, JSON, YAML or a `commitlint` key in `package.json`
   or `package.yaml`. commitlint resolves it (`--print-config=json`) and the plugin reads the `rules` of what it
@@ -23,6 +23,8 @@ The commitlint plugin of plugin contract 4. It provides `plan`, `entries`, `find
   The project's own rules win over the file's, as commitlint reads `extends`.
 - **A config that extends the built file** is read with it. A run of messages is given the config alone, so it refuses
   such a config: run it with the built file as the config, or check the project with commitlint itself.
+
+- **`compare`** answers each config of the project's own with an `unseen` row: the plugin does not compare one.
 
 ## Not proven
 

@@ -5,6 +5,7 @@
 Since 5.0.0. It needs the gragas that reads `wiring.judges`.
 
 - Built on gragas-plugin-sdk v0.17.0.
+- A weaker line of `compare` says the whole list it judged, so the line changes with any member.
 
 **Changed**
 

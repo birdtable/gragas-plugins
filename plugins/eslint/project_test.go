@@ -119,12 +119,12 @@ func TestProjectDecisions(t *testing.T) {
 			ToolVersion: "10.16.0",
 			Packages:    []packageEntries{{Folder: "apps/web", Entries: []packageEntry{c.entry}}},
 			Printed:     map[string][]wire.Result{"apps/web": prints},
-		}).handed()
+		})
 		var said []string
 		for _, l := range got.Lines {
 			said = append(said, l.Rule+" "+l.Verdict)
 		}
-		if !slices.Equal(said, c.want) || len(got.Unread) != c.unread || len(got.Missing) != 0 {
+		if !slices.Equal(said, c.want) || len(notSeen(got)) != c.unread || len(got.Missing) != 0 {
 			t.Errorf("%s %q: compare = %q, want %q: %+v", c.entry.Key, c.prints, said, c.want, got)
 		}
 	}
@@ -159,12 +159,12 @@ func TestProjectDecisions(t *testing.T) {
 		got := e.compare(compareRequest{
 			ToolVersion: "10.16.0", Config: ofConfig, Packages: filledIn,
 			Printed: prints, Placed: map[string][]wire.Result{"apps/web": print(ourRules)},
-		}).handed()
+		})
 		var said []string
 		for _, l := range got.Lines {
 			said = append(said, l.Rule+" "+l.Verdict)
 		}
-		if !slices.Equal(said, c.want) || len(got.Missing) != c.missing || len(got.Unread) != c.unread {
+		if !slices.Equal(said, c.want) || len(got.Missing) != c.missing || len(notSeen(got)) != c.unread {
 			t.Errorf("%s: compare = %q, want %q: %+v", name, said, c.want, got)
 		}
 	}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -75,12 +76,12 @@ func TestCompareSaysAnObjectItCannotRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := Eslint{p}
-	unread := func(object string) int {
-		return len(e.compare(compareRequest{
+	answer := func(object string) compareResponse {
+		return e.compare(compareRequest{
 			ToolVersion: "10.16.0",
 			Config:      []wire.Config{{Path: "eslint.config.mjs", Data: &wire.Bytes{Data: []byte("export default [\n  " + object + ",\n];\n")}}},
 			Own:         []wire.File{{Path: "eslint.config.mjs"}},
-		}).handed().Unread)
+		})
 	}
 	const files = `files: ["**/*.test.ts"], `
 	for _, object := range []string{
@@ -92,19 +93,22 @@ func TestCompareSaysAnObjectItCannotRead(t *testing.T) {
 		`{ ` + files + `rules }`,
 		`{ files: ["src/**"], rules: quiet }`,
 	} {
-		if unread(object) == 0 {
-			t.Errorf("not said to be unread: %s", object)
+		if got := answer(object); len(got.Unseen) == 0 || len(got.Unread) != 0 {
+			t.Errorf("not said to be unseen alone: %s: %v", object, got)
 		}
 	}
 	for _, object := range []string{
 		`{ ` + files + `rules: { "no-debugger": "off" } }`,
 		`{ ` + files + `extends: [{ rules: { "no-debugger": "off" } }] }`,
 	} {
-		if unread(object) != 0 {
-			t.Errorf("said to be unread: %s", object)
+		if got := notSeen(answer(object)); len(got) != 0 {
+			t.Errorf("said of %s: %v", object, got)
 		}
 	}
 }
+
+// notSeen is everything compare could not say, unread and unseen together.
+func notSeen(c compareResponse) []unreadFile { return slices.Concat(c.Unread, c.Unseen) }
 
 // netOf is compare of a config alone, with no print.
 func netOf(t *testing.T, text string) compareResponse {
@@ -117,7 +121,7 @@ func netOf(t *testing.T, text string) compareResponse {
 		ToolVersion: "10.16.0",
 		Config:      []wire.Config{{Path: "eslint.config.mjs", Data: &wire.Bytes{Data: []byte(text)}}},
 		Own:         []wire.File{{Path: "eslint.config.mjs"}},
-	}).handed()
+	})
 }
 
 func TestCompareSaysIgnoredFilesAndQuotedKeys(t *testing.T) {
@@ -132,15 +136,15 @@ func TestCompareSaysIgnoredFilesAndQuotedKeys(t *testing.T) {
 		on + `{ ignores: ["src/legacy/old.ts"] }`,
 		`{ ignores: ["**/*.test.ts"], rules: { "no-debugger": "error" } }`,
 	} {
-		if got := netOf(t, "export default [\n"+list+"\n];\n").Unread; len(got) == 0 {
-			t.Errorf("%s: unread %v", list, got)
+		if got := netOf(t, "export default [\n"+list+"\n];\n"); len(got.Unseen) == 0 || len(got.Unread) != 0 {
+			t.Errorf("%s: unread %v, unseen %v", list, got.Unread, got.Unseen)
 		}
 	}
 	for _, list := range []string{
 		on + `{ ignores: ["dist/**"] }`,
 		on + `globalIgnores([".gragas/presets/**", "**/node_modules/**"])`,
 	} {
-		if got := netOf(t, `import { globalIgnores } from "eslint/config";`+"\nexport default [\n"+list+"\n];\n").Unread; len(got) != 0 {
+		if got := notSeen(netOf(t, `import { globalIgnores } from "eslint/config";`+"\nexport default [\n"+list+"\n];\n")); len(got) != 0 {
 			t.Errorf("%s: unread %v", list, got)
 		}
 	}
@@ -172,7 +176,7 @@ func TestCompareCoversNothingBesideAPackagesObject(t *testing.T) {
 		`const cfg = { rules: {} }; cfg.rules["no-debugger"] = "off"; export default [cfg];`,
 		quiet + `const cfg = {}; Object.assign(cfg, quiet); export default [cfg];`,
 	} {
-		got := netOf(t, text+"\n").Unread
+		got := netOf(t, text+"\n").Unseen
 		if len(got) != 1 || !strings.Contains(got[0].Why, "switch a rule off for some files") {
 			t.Errorf("%s: unread %v", text, got)
 		}
@@ -184,7 +188,7 @@ func TestCompareCoversNothingBesideAPackagesObject(t *testing.T) {
 			` export default defineConfig([js.configs.recommended, { languageOptions: { globals: { ...globals.node } } }]);`,
 		quiet + `export default [{ plugins: { quiet }, rules: {} }];`,
 	} {
-		if got := netOf(t, text+"\n").Unread; len(got) != 0 {
+		if got := notSeen(netOf(t, text+"\n")); len(got) != 0 {
 			t.Errorf("%s: unread %v", text, got)
 		}
 	}
@@ -354,7 +358,7 @@ func TestCompareFollowsAClosedListOfKeys(t *testing.T) {
 		js + `const r = js.configs.recommended; r.files = ["a/**"]; export default [js.configs.recommended];`,
 		js + `js.configs["recommended"].rules = {}; export default [js.configs.recommended];`,
 	} {
-		if got := netOf(t, text+"\n").Unread; len(got) == 0 {
+		if got := netOf(t, text+"\n").Unseen; len(got) == 0 {
 			t.Errorf("not said: %s", text)
 		}
 	}
@@ -363,7 +367,7 @@ func TestCompareFollowsAClosedListOfKeys(t *testing.T) {
 		js + `export default [js.configs.recommended, { plugins: { js } }];`,
 		`import tseslint from "typescript-eslint";` + "\n" + `export default tseslint.config({ files: ["**/*.ts"], languageOptions: { parser: tseslint.parser } });`,
 	} {
-		if got := netOf(t, text+"\n").Unread; len(got) != 0 {
+		if got := notSeen(netOf(t, text+"\n")); len(got) != 0 {
 			t.Errorf("%s: unread %v", text, got)
 		}
 	}
@@ -403,8 +407,8 @@ func TestCompareTakesAPluginByItsPackagesName(t *testing.T) {
 // and a rule set there alone would read covered. A pattern is followed where it takes every file of an extension or of
 // a folder, or matches no probe.
 func TestCompareFollowsAFilesPatternOnlyWhereItTakesEveryFile(t *testing.T) {
-	unread := func(files string) int {
-		return len(netOf(t, "export default [\n  { files: "+files+`, rules: { "no-debugger": "error" } },`+"\n];\n").Unread)
+	answer := func(files string) compareResponse {
+		return netOf(t, "export default [\n  { files: "+files+`, rules: { "no-debugger": "error" } },`+"\n];\n")
 	}
 	for _, files := range []string{
 		`["**/!(*.test).{js,ts}"]`,
@@ -416,16 +420,16 @@ func TestCompareFollowsAFilesPatternOnlyWhereItTakesEveryFile(t *testing.T) {
 		`["**/*.stories.ts"]`,
 		`["src/*.js"]`,
 	} {
-		if unread(files) == 0 {
-			t.Errorf("not said to be unread: %s", files)
+		if len(answer(files).Unseen) == 0 {
+			t.Errorf("not said to be unseen: %s", files)
 		}
 	}
 	for _, files := range []string{
 		`["**/*.js"]`, `["**/*.{js,ts}"]`, `["**"]`, `["**/*"]`, `["src/**"]`, `[".github/**/*.js"]`, `["src/**/*.js"]`,
 		`["**/*.test.ts"]`, `["**/*.gen.{js,ts}"]`,
 	} {
-		if unread(files) != 0 {
-			t.Errorf("said to be unread: %s", files)
+		if got := notSeen(answer(files)); len(got) != 0 {
+			t.Errorf("said of %s: %v", files, got)
 		}
 	}
 }
@@ -440,8 +444,8 @@ func TestCompareTakesThePlacedFileByItsWholePath(t *testing.T) {
 		`module.exports = require("./vendor/.gragas/presets/eslint/eslint.config.mjs");`,
 		`export default [{ language: "json/json" }];`,
 	} {
-		if len(netOf(t, text+"\n").Unread) == 0 {
-			t.Errorf("not said to be unread: %s", text)
+		if len(netOf(t, text+"\n").Unseen) == 0 {
+			t.Errorf("not said to be unseen: %s", text)
 		}
 	}
 	for _, text := range []string{
@@ -449,8 +453,59 @@ func TestCompareTakesThePlacedFileByItsWholePath(t *testing.T) {
 		`export default [{ language: "@/js" }];`,
 		`import js from "@eslint/js"; export default [{ plugins: { js }, language: "js/js" }];`,
 	} {
-		if got := netOf(t, text+"\n").Unread; len(got) != 0 {
+		if got := notSeen(netOf(t, text+"\n")); len(got) != 0 {
 			t.Errorf("%s: unread %v", text, got)
 		}
+	}
+}
+
+// TestCompareGivesTheirsOnEveryWeakerLine: a weaker line says the project's whole value, a rule that is off too, one
+// line for the folders that hold one value, so that it can be recorded and a later, looser one told from it.
+func TestCompareGivesTheirsOnEveryWeakerLine(t *testing.T) {
+	theirs := func(got compareResponse) []string {
+		var out []string
+		for _, l := range got.Lines {
+			if l.Verdict != verdictWeaker {
+				continue
+			}
+			b, err := json.Marshal(l.Theirs)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, fmt.Sprintf("%q %s", l.Folders, b))
+		}
+		return out
+	}
+	const on = `{"no-debugger":[2]}`
+	config := "export default [{ rules: { \"no-debugger\": \"error\" } }, { files: [\"a/**\", \"b/**\", \"c/**\"], rules: {} }];\n"
+	got := theirs(printedIn(t, config, map[string]string{"": on, "a": `{"no-debugger":[0]}`, "b": `{"no-debugger":[1]}`, "c": `{}`}))
+	want := []string{`["a" "c"] {"severity":"off"}`, `["b"] {"severity":"warning"}`}
+	if !slices.Equal(got, want) {
+		t.Errorf("folders the config names: %q, want %q", got, want)
+	}
+	// a rule switched off for some files that no print is of: the values as they are written
+	config = "export default [{ rules: { \"no-debugger\": \"error\" } }, { files: [\"**/*.test.ts\"], rules: { \"no-debugger\": \"off\" } }];\n"
+	got = theirs(printedIn(t, config, map[string]string{"": on}))
+	want = []string{`[""] {"written":["\"off\""]}`}
+	if !slices.Equal(got, want) {
+		t.Errorf("written values: %q, want %q", got, want)
+	}
+	p, err := declarative.New(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zero := 0
+	run := wire.Result{Kind: wire.KindRun, Exit: &zero, Stdout: &wire.Bytes{Data: []byte(`{"rules":{"no-debugger":[0]}}`)}}
+	got = theirs(Eslint{p}.compare(compareRequest{
+		ToolVersion: "10.16.0",
+		Config:      []wire.Config{{Path: "eslint.config.mjs", Data: &wire.Bytes{Data: []byte("export default [];\n")}}},
+		Own:         []wire.File{{Path: "eslint.config.mjs"}},
+		Packages: []packageEntries{{Entries: []packageEntry{{PresetEntry: wire.PresetEntry{Key: "no-debugger", Target: "source",
+			Severity: wire.SeverityError, Rules: []string{"dbg"}}, Files: []string{"**/*.js"}}}}},
+		Printed: map[string][]wire.Result{"": {run, run}},
+	}))
+	want = []string{`[""] {"severity":"off"}`}
+	if !slices.Equal(got, want) {
+		t.Errorf("off for the files of its scope: %q, want %q", got, want)
 	}
 }

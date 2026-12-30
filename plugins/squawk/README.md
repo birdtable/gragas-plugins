@@ -33,13 +33,17 @@ range (`>=2.75.0 <2.76.0`):
 npm install --prefix /home/me/tools/squawk squawk-cli@2.75.0
 ```
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.json`). Both paths are absolute:
 
-```yaml
-version: 1
-tool-paths:
-  "/home/me/src/shop":
-    "squawk@2.75.0": "/home/me/tools/squawk/node_modules/.bin/squawk"
+```json
+{
+  "version": 1,
+  "tool-paths": {
+    "/home/me/src/shop": {
+      "squawk@2.75.0": "/home/me/tools/squawk/node_modules/.bin/squawk"
+    }
+  }
+}
 ```
 
 To name it for every project, write the `squawk@2.75.0` line in the tools file instead.

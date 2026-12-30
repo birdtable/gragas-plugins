@@ -8,7 +8,8 @@ Since 4.0.1.
 difference is a line, so a rule that an override switches off or sets otherwise reads weaker. Beside a config with
 `ignoreFiles`, or one that takes from a package or a file beside it other than the built one, no rule reads "covered".
 The manifest says `compare` and needs `built-results`, without which gragas neither calls it nor sends it a print, and
-the plan prints the built files.
+the plan prints the built files. What `compare` cannot see
+whole is an `unseen` row, and a weaker line carries the project's whole value.
 
 `build` no longer names a rule under `not_done` for a folder where the config above switches it off.
 

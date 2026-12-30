@@ -125,13 +125,17 @@ range (`>=18.2.0 <19.0.0`):
 npm install --prefix /home/me/tools/stylelint stylelint@18.2.0
 ```
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.json`). Both paths are absolute:
 
-```yaml
-version: 1
-tool-paths:
-  "/home/me/src/shop":
-    "stylelint@18.2.0": "/home/me/tools/stylelint/node_modules/.bin/stylelint"
+```json
+{
+  "version": 1,
+  "tool-paths": {
+    "/home/me/src/shop": {
+      "stylelint@18.2.0": "/home/me/tools/stylelint/node_modules/.bin/stylelint"
+    }
+  }
+}
 ```
 
 To name it for every project, write the `stylelint@18.2.0` line in the tools file instead.

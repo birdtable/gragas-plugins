@@ -10,6 +10,14 @@ import (
 	"testing/fstest"
 )
 
+// isHarness reports whether the manifest says "kind": "harness", as gragas reads it.
+func isHarness(data []byte) bool {
+	var m struct {
+		Kind any `json:"kind"`
+	}
+	return json.Unmarshal(data, &m) == nil && m.Kind == "harness"
+}
+
 // manifestProblems names each manifest of the tree that does not state config_loads_code as true or false.
 // A manifest that does not parse is a problem too: what it states cannot be read.
 // The field here is the manifest's: whether a config the plugin hands to its tool can load code, which sets the level
@@ -31,9 +39,8 @@ func manifestProblems(fsys fs.FS) (problems []string, held int) {
 			problems = append(problems, fmt.Sprintf("%s: %v", f, err))
 			continue
 		}
-		notTool, byKind := harnessManifest(f, data)
-		problems = append(problems, byKind...)
-		if notTool {
+		// A harness manifest is held by plugin test (gate/plugins.sh). Every other kind is held to a tool's rules.
+		if isHarness(data) {
 			held++
 			continue
 		}

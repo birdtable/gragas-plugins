@@ -92,13 +92,17 @@ line names it. Install gitleaks 8.30.1 in a folder of its own outside every proj
 GOBIN=/home/me/tools/gitleaks go install -tags=gore2regex -ldflags=-X=github.com/zricethezav/gitleaks/v8/version.Version=8.30.1 github.com/zricethezav/gitleaks/v8@v8.30.1
 ```
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute, the project's as `pwd -P` prints it:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.json`). Both paths are absolute, the project's as `pwd -P` prints it:
 
-```yaml
-version: 1
-tool-paths:
-  "/home/me/src/shop":
-    "gitleaks@8.30.1": "/home/me/tools/gitleaks/gitleaks"
+```json
+{
+  "version": 1,
+  "tool-paths": {
+    "/home/me/src/shop": {
+      "gitleaks@8.30.1": "/home/me/tools/gitleaks/gitleaks"
+    }
+  }
+}
 ```
 
 To name it for every project, write the `gitleaks@8.30.1` line in the tools file instead.

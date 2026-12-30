@@ -70,13 +70,7 @@ type compareResponse struct {
 	Missing []missingRule  `json:"missing"`
 	Unread  []unreadFile   `json:"unread"`
 	// Unseen is what was read and cannot be seen whole. It ends no check, and no rule reads covered beside it.
-	Unseen []unreadFile `json:"-"`
-}
-
-// handed is the answer as the SDK takes it. TODO: Unseen is handed over as itself once the SDK has that member.
-func (c compareResponse) handed() compareResponse {
-	c.Unread = append(c.Unread, c.Unseen...)
-	return c
+	Unseen []unreadFile `json:"unseen,omitempty"`
 }
 
 // inEffect is what a folder's prints hold of each key: the entry of the two read as one first, which says whether it
@@ -366,7 +360,8 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 				case off:
 					looser := true
 					for _, rule := range ours.Rules {
-						out.Lines = append(out.Lines, comparedLine{File: file, Rule: rule, Folders: folders, Verdict: verdictWeaker, Looser: &looser, Ours: shownEntry(ours.Severity, ours.Value, ours.Options)})
+						out.Lines = append(out.Lines, comparedLine{File: file, Rule: rule, Folders: folders, Verdict: verdictWeaker, Looser: &looser,
+							Ours: shownEntry(ours.Severity, ours.Value, ours.Options), Theirs: theirsIn(want, found)})
 					}
 				case !looked:
 					unseen("no file of the scope of " + ours.Key + " was looked at, so whether it holds there is not known")
@@ -406,12 +401,21 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 				}
 			}
 			looser := true
-			if len(less) > 0 {
-				say(comparedLine{Folders: less, Verdict: verdictWeaker, Looser: &looser})
+			// one line for the folders that hold one value
+			sayIn := func(dirs []string, looser *bool) {
+				folders, values := map[string][]string{}, map[string]map[string]any{}
+				for _, dir := range dirs {
+					value := theirsIn(want, below[dir][ours.Key])
+					// every member is JSON already
+					data, _ := json.Marshal(value)
+					folders[string(data)], values[string(data)] = append(folders[string(data)], dir), value
+				}
+				for _, value := range slices.Sorted(maps.Keys(folders)) {
+					say(comparedLine{Folders: folders[value], Verdict: verdictWeaker, Looser: looser, Theirs: values[value]})
+				}
 			}
-			if len(unlike) > 0 {
-				say(comparedLine{Folders: unlike, Verdict: verdictWeaker})
-			}
+			sayIn(less, &looser)
+			sayIn(unlike, nil)
 			if side != 0 {
 				looser := side < 0
 				line.Looser = &looser
@@ -496,15 +500,10 @@ func printsBy(config []wire.Config, results []wire.Result) (out map[string][]wir
 // Compare holds what ESLint printed of the project's config, which is what the plugin's own plan for the config gave,
 // against each package's entries. A print holds effective values and no lines, so an answer names the config file with
 // line 0. With no print the config file is unread.
+// What the same plan gave for the built file alone (req.BuiltResults) says what ESLint prints of the placed file with
+// nothing of the project's: a rule's defaults are filled in there as in the project's print. With none, the print is
+// held against the entries alone.
 func (e Eslint) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
-	// The SDK's request has no built_results before its next release: then req.BuiltResults is passed here.
-	return e.compareOf(req, nil)
-}
-
-// compareOf is Compare with what the same plan gave for the files of built alone, so what ESLint prints of the placed
-// file with nothing of the project's: a rule's defaults are filled in there as in the project's print. With none, the
-// print is held against the entries alone.
-func (e Eslint) compareOf(req wire.CompareRequest, builtResults []wire.Result) (wire.CompareResponse, error) {
 	out := wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}}
 	if len(req.Own) == 0 {
 		return out, nil
@@ -528,21 +527,34 @@ func (e Eslint) compareOf(req wire.CompareRequest, builtResults []wire.Result) (
 	if r.Printed, r.Half, why = printsBy(r.Config, req.Results); why != "" {
 		return unread("prints of this config: " + why)
 	}
-	if len(builtResults) > 0 {
+	if len(req.BuiltResults) > 0 {
 		var of []wire.Config
 		for _, f := range req.Built {
 			data := f.Data
 			of = append(of, wire.Config{Path: f.Path, Data: &data})
 		}
-		if r.Placed, _, why = printsBy(of, builtResults); why != "" {
+		if r.Placed, _, why = printsBy(of, req.BuiltResults); why != "" {
 			return unread("prints of the built file: " + why)
 		}
 	}
-	data, err := json.Marshal(e.compare(r).handed())
+	data, err := json.Marshal(e.compare(r))
 	if err != nil {
 		return out, err
 	}
 	return out, json.Unmarshal(data, &out)
+}
+
+// theirsIn is the project's whole value where there is what is in effect: "off" where the rule is off or set by
+// nothing.
+func theirsIn(want wire.PresetEntry, there []wire.Entry) map[string]any {
+	switch {
+	case len(there) == 0:
+		return shownEntry("off", nil, nil)
+	case !there[0].On:
+		return shownEntry("off", there[0].Value, there[0].Options)
+	}
+	theirs, _, _ := loosest(want, there)
+	return shownEntry(theirs.Severity, theirs.Value, theirs.Options)
 }
 
 func shownEntry(severity wire.Severity, value, options wire.Value) map[string]any {

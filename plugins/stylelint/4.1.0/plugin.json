@@ -3,7 +3,8 @@
   "needs": [
     "off-entries",
     "entry-except",
-    "built-results"
+    "built-results",
+    "compare-unseen"
   ],
   "kind": "tool",
   "name": "stylelint",

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -50,8 +51,9 @@ func isBinary(format string, formats any) bool {
 }
 
 // lacks are the wanted files the archive does not hold. With no files of its own an archive takes GoReleaser's
-// defaults, which are LICENSE, README and CHANGELOG, in any ending.
-func (a archive) lacks(files []string) []string {
+// defaults, which are LICENSE, README and CHANGELOG, in any ending. unread is its first pattern with a `**` or a
+// `{`, which GoReleaser's globs take and path.Match does not: with one, a file that looks missing may be held.
+func (a archive) lacks(files []string) (missing []string, unread string) {
 	srcs := []string{"LICENSE*", "README*", "CHANGELOG*"}
 	if len(a.Files) > 0 {
 		srcs = nil
@@ -66,9 +68,14 @@ func (a archive) lacks(files []string) []string {
 			}
 		}
 	}
-	return slices.DeleteFunc(slices.Clone(files), func(name string) bool {
+	missing = slices.DeleteFunc(slices.Clone(files), func(name string) bool {
 		return !a.binaryOnly() && slices.ContainsFunc(srcs, func(src string) bool { return matches(src, name) })
 	})
+	i := slices.IndexFunc(srcs, func(src string) bool { return strings.Contains(src, "**") || strings.Contains(src, "{") })
+	if i >= 0 && !a.binaryOnly() && len(missing) > 0 {
+		unread = srcs[i]
+	}
+	return missing, unread
 }
 
 // Compare holds each archive of the project's own config to the files the entries ask, and changelog.disable to the
@@ -137,7 +144,10 @@ func (Goreleaser) Compare(req wire.CompareRequest) (wire.CompareResponse, error)
 					entry = list.Content[i]
 					line = entry.Line
 				}
-				if missing := a.lacks(files); len(missing) > 0 {
+				if missing, pattern := a.lacks(files); pattern != "" {
+					out.Unseen = append(out.Unseen, wire.Unread{File: f.Path, Why: fmt.Sprintf("line %d: this plugin does not read the pattern %q, "+
+						"so whether the archive holds %s is not told", line, pattern, strings.Join(missing, " and "))})
+				} else if len(missing) > 0 {
 					weaker(line, files, "an archive without "+strings.Join(missing, " and "), w.filesBy)
 				}
 				// A platform that ships as the bare binary ships none of the files.
@@ -155,17 +165,20 @@ func (Goreleaser) Compare(req wire.CompareRequest) (wire.CompareResponse, error)
 			}
 		}
 		if w.disable != nil {
-			// A string is a template, which can answer either way.
 			theirs := c.Changelog.Disable
 			if theirs == nil {
 				theirs = false
 			}
-			if theirs != any(*w.disable) {
-				line := 1
-				_, changelog := at(root, "changelog")
-				if key, _ := at(changelog, "disable"); key != nil {
-					line = key.Line
-				}
+			line := 1
+			_, changelog := at(root, "changelog")
+			if key, _ := at(changelog, "disable"); key != nil {
+				line = key.Line
+			}
+			// A string is a template, which can answer either way.
+			if _, template := theirs.(string); template {
+				out.Unseen = append(out.Unseen, wire.Unread{File: f.Path, Why: fmt.Sprintf("line %d: changelog.disable is a string, which is "+
+					"a template and can answer either way", line)})
+			} else if theirs != any(*w.disable) {
 				weaker(line, *w.disable, theirs, w.changelogBy)
 			}
 		}

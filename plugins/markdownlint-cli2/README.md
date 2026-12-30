@@ -66,13 +66,17 @@ range (`>=0.24.0 <0.24.1`):
 npm install --prefix /home/me/tools/markdownlint-cli2 markdownlint-cli2@0.24.0 markdownlint-cli2-formatter-json@0.0.10
 ```
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.json`). Both paths are absolute:
 
-```yaml
-version: 1
-tool-paths:
-  "/home/me/src/shop":
-    "markdownlint-cli2@0.24.0": "/home/me/tools/markdownlint-cli2/node_modules/.bin/markdownlint-cli2"
+```json
+{
+  "version": 1,
+  "tool-paths": {
+    "/home/me/src/shop": {
+      "markdownlint-cli2@0.24.0": "/home/me/tools/markdownlint-cli2/node_modules/.bin/markdownlint-cli2"
+    }
+  }
+}
 ```
 
 To name it for every project, write the `markdownlint-cli2@0.24.0` line in the tools file instead.

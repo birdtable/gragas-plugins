@@ -22,7 +22,7 @@
           ""
         ],
         "verdict": "weaker",
-        "theirs": "ignore: 1 listed",
+        "theirs": "ignore: [\"ci.yml\"]",
         "looser": true
       },
       {
@@ -34,7 +34,7 @@
           ""
         ],
         "verdict": "weaker",
-        "theirs": "policies",
+        "theirs": "policies: {\"actions/*\":\"ref-pin\"}",
         "looser": true
       }
     ],

@@ -57,13 +57,17 @@ in a folder of its own outside every project:
 cargo install --locked --version 1.32.0 --root /home/me/tools/zizmor zizmor
 ```
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute, the project's as `pwd -P` prints it:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.json`). Both paths are absolute, the project's as `pwd -P` prints it:
 
-```yaml
-version: 1
-tool-paths:
-  "/home/me/src/shop":
-    "zizmor@1.32.0": "/home/me/tools/zizmor/bin/zizmor"
+```json
+{
+  "version": 1,
+  "tool-paths": {
+    "/home/me/src/shop": {
+      "zizmor@1.32.0": "/home/me/tools/zizmor/bin/zizmor"
+    }
+  }
+}
 ```
 
 To name it for every project, write the `zizmor@1.32.0` line in the tools file instead.

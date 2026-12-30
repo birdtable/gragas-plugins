@@ -16,8 +16,7 @@ import (
 // config file with line 0. A known difference is a line. What cannot be told is said with the reason, never left out.
 func (h HTMLValidate) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 	out, unseen, err := h.compared(req)
-	// TODO: unseen is handed over as itself once the SDK has that member.
-	out.Unread = append(out.Unread, unseen...)
+	out.Unseen = unseen
 	return out, err
 }
 
@@ -28,17 +27,27 @@ func (h HTMLValidate) compared(req wire.CompareRequest) (out wire.CompareRespons
 	if len(req.Own) == 0 {
 		return out, nil, nil
 	}
+	// no rc file is read then, so nothing one of them says is an answer
+	if flat := flatConfig(req.Own); flat != "" {
+		return out, []wire.Unread{{File: flat, Why: "html-validate reads this flat config and no rc file, and a flat config is not compared"}}, nil
+	}
 	own := req.Own[0]
+	// Plan prints no config below the root, and without root: true the lines of a folder above would join it
+	if path.Dir(own.Path) != "." {
+		return out, []wire.Unread{{File: own.Path, Why: "this plugin reads no config below the project's root, where the lines of a folder above may join it"}}, nil
+	}
 	unread := func(file, why string) {
 		out.Unread = append(out.Unread, wire.Unread{File: file, Why: why})
 	}
 	// the plan prints the first config alone
 	for _, other := range req.Own[1:] {
-		unread(other.Path, "one config is read, and "+own.Path+" was compared")
+		unseen = append(unseen, wire.Unread{File: other.Path, Why: "html-validate merges " + other.Path + " with " + own.Path + ", and " + own.Path + " alone was compared"})
 	}
+	// where html-validate takes a second file, a rule the first does not state may be set there
+	joined := len(unseen) > 0
 	if lastRun(req.Results) == nil {
 		unread(own.Path, "no print of this config was handed over")
-		return out, nil, nil
+		return out, unseen, nil
 	}
 	data := own.Data
 	got, err := h.Entries(wire.EntriesRequest{Gathered: wire.Gathered{
@@ -48,7 +57,7 @@ func (h HTMLValidate) compared(req wire.CompareRequest) (out wire.CompareRespons
 	}, Target: "source"})
 	if err != nil {
 		unread(own.Path, err.Error())
-		return out, nil, nil
+		return out, unseen, nil
 	}
 	have := map[string]wire.Entry{}
 	for _, e := range got.Entries {
@@ -72,13 +81,17 @@ func (h HTMLValidate) compared(req wire.CompareRequest) (out wire.CompareRespons
 					case (pkg.Folder == "" || strings.HasPrefix(probe, pkg.Folder+"/")) && inScope(ours.Files, ours.Exempt, probe):
 						looser := true
 						for _, rule := range ours.Rules {
-							out.Lines = append(out.Lines, wire.CompareLine{File: own.Path, Rule: rule, Folders: folders, Verdict: wire.VerdictWeaker, Looser: &looser, Ours: shownEntry(ours.Severity, ours.Options)})
+							out.Lines = append(out.Lines, wire.CompareLine{File: own.Path, Rule: rule, Folders: folders, Verdict: wire.VerdictWeaker, Looser: &looser,
+								Ours: shownEntry(ours.Severity, ours.Options), Theirs: shownEntry("off", theirs.Options)})
 						}
 						continue
 					default:
 						unseen = append(unseen, wire.Unread{File: own.Path, Why: pkg.Folder + ": no file of the scope of " + ours.Key + " was looked at, so whether it holds there is not known"})
 						continue
 					}
+				}
+				if _, stated := have[ours.Key]; joined && !stated {
+					continue
 				}
 				for _, rule := range ours.Rules {
 					out.Missing = append(out.Missing, wire.MissingRule{Rule: rule, Folders: folders})

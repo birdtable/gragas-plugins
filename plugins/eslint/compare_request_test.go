@@ -65,7 +65,8 @@ func TestCompareReadsThePrintsOfTheBuiltFile(t *testing.T) {
 		"no print of built":    {nil, []string{"logs weaker"}},
 		"too few of the built": {ofBuilt[:1], []string{"unread prints of the built file: 1 were handed over and"}},
 	} {
-		out, err := buildPlugin(t).compareOf(req, c.built)
+		req.BuiltResults = c.built
+		out, err := buildPlugin(t).Compare(req)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -91,13 +92,15 @@ func TestCompareSaysAWeakerRuleBesideAPackagesObject(t *testing.T) {
 	built := builtOf(t, "", packages...)
 	config := "import preset from \"" + builtTarget + "\";\nimport quiet from \"quiet-pkg\";\n\nexport default [...preset, quiet];\n"
 	for printed, want := range map[string][]string{`{"no-console":[2]}`: nil, `{"no-console":[1]}`: {"logs weaker"}} {
-		out, err := buildPlugin(t).compareOf(wire.CompareRequest{
+		out, err := buildPlugin(t).Compare(wire.CompareRequest{
 			ToolVersion: "10.16.0",
 			Packages:    packages,
 			Built:       []wire.File{{Path: builtRead, Data: wire.Bytes{Data: []byte(built)}}},
 			Own:         []wire.File{{Path: builtPath, Data: wire.Bytes{Data: []byte(config)}}},
 			Results:     planned(t, builtPath, config, built, printed),
-		}, planned(t, builtRead, built, built, `{"no-console":[2]}`))
+
+			BuiltResults: planned(t, builtRead, built, built, `{"no-console":[2]}`),
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -105,8 +108,8 @@ func TestCompareSaysAWeakerRuleBesideAPackagesObject(t *testing.T) {
 		for _, l := range out.Lines {
 			got = append(got, l.Rule+" "+string(l.Verdict))
 		}
-		if !slices.Equal(got, want) || len(out.Unread) != 1 || !strings.Contains(out.Unread[0].Why, "holds quiet from quiet-pkg") {
-			t.Errorf("%s: lines %v, unread %v", printed, got, out.Unread)
+		if !slices.Equal(got, want) || len(out.Unread) != 0 || len(out.Unseen) != 1 || !strings.Contains(out.Unseen[0].Why, "holds quiet from quiet-pkg") {
+			t.Errorf("%s: lines %v, unread %v, unseen %v", printed, got, out.Unread, out.Unseen)
 		}
 	}
 }
@@ -121,17 +124,17 @@ func TestCompareSaysFilesOfOneKindThatAreIgnored(t *testing.T) {
 		results := planned(t, builtPath, config, built, `{"no-console":[2]}`)
 		i := slices.IndexFunc(results, func(r wire.Result) bool { return r.Kind == wire.KindRun })
 		results[i].Stdout = &wire.Bytes{Data: []byte("undefined\n")}
-		out, err := buildPlugin(t).compareOf(wire.CompareRequest{
+		out, err := buildPlugin(t).Compare(wire.CompareRequest{
 			ToolVersion: "10.16.0",
 			Packages:    packages,
 			Own:         []wire.File{{Path: builtPath, Data: wire.Bytes{Data: []byte(config)}}},
 			Results:     results,
-		}, nil)
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(out.Lines) != 0 || !slices.ContainsFunc(out.Unread, func(u wire.Unread) bool { return strings.Contains(u.Why, "no config is printed for some files") }) {
-			t.Errorf("%s: lines %v, unread %v", object, out.Lines, out.Unread)
+		if len(out.Lines) != 0 || !slices.ContainsFunc(out.Unseen, func(u wire.Unread) bool { return strings.Contains(u.Why, "no config is printed for some files") }) {
+			t.Errorf("%s: lines %v, unread %v, unseen %v", object, out.Lines, out.Unread, out.Unseen)
 		}
 	}
 }

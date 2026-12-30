@@ -39,7 +39,6 @@ func TestCompare(t *testing.T) {
 		"patterns":              {"archives:\n  - files: ['LICENSE*', {src: 'NOTICE*'}]\n", ""},
 		"the changelog kept":    {archives + "changelog:\n  disable: false\n", ""},
 		"the changelog off":     {archives + "changelog:\n  disable: true\n", "4 supply.release.5"},
-		"a template":            {archives + "changelog:\n  disable: '{{ .Env.X }}'\n", "4 supply.release.5"},
 		"no archives":           {"builds: []\n", "1 supply.licences.6"},
 		"no files":              {"archives:\n  - formats: [zip]\n", "2 supply.licences.6"},
 		"one archive lacks one": {"archives:\n  - files: [LICENSE, NOTICE]\n  - files: [LICENSE]\n", "3 supply.licences.6"},
@@ -64,6 +63,33 @@ func TestCompare(t *testing.T) {
 				t.Errorf("got %q, want %q", s, c.want)
 			}
 		})
+	}
+}
+
+// TestCompareSaysWhatItCannotSee: a template, and a pattern path.Match does not read, are unseen and never weaker or
+// held without a word.
+func TestCompareSaysWhatItCannotSee(t *testing.T) {
+	const archives = "archives:\n  - files: [LICENSE, NOTICE]\n"
+	for name, c := range map[string]struct {
+		text   string
+		unseen int
+		lines  int
+	}{
+		"a template":               {archives + "changelog:\n  disable: '{{ .Env.X }}'\n", 1, 0},
+		"a string that says true":  {archives + "changelog:\n  disable: 'true'\n", 1, 0},
+		"any file at any depth":    {"archives:\n  - files: ['**/*']\n", 1, 0},
+		"a choice of names":        {"archives:\n  - files: ['{LICENSE,NOTICE}']\n", 1, 0},
+		"held beside a pattern":    {"archives:\n  - files: [LICENSE, NOTICE, 'docs/**']\n", 0, 0},
+		"a binary holds none":      {"archives:\n  - formats: [binary]\n    files: ['**/*']\n", 0, 1},
+		"a pattern path.Match reads": {"archives:\n  - files: [LICENSE]\n", 0, 1},
+	} {
+		got, err := Goreleaser{}.Compare(wire.CompareRequest{Packages: packages(both), Own: own(c.text)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Unseen) != c.unseen || len(got.Lines) != c.lines || len(got.Unread) != 0 {
+			t.Errorf("%s: lines %+v, unseen %+v", name, got.Lines, got.Unseen)
+		}
 	}
 }
 

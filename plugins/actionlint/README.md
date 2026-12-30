@@ -38,13 +38,17 @@ outside every project:
 GOBIN=/home/me/tools/actionlint go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 ```
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute, the project's as `pwd -P` prints it:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.json`). Both paths are absolute, the project's as `pwd -P` prints it:
 
-```yaml
-version: 1
-tool-paths:
-  "/home/me/src/shop":
-    "actionlint@1.7.12": "/home/me/tools/actionlint/actionlint"
+```json
+{
+  "version": 1,
+  "tool-paths": {
+    "/home/me/src/shop": {
+      "actionlint@1.7.12": "/home/me/tools/actionlint/actionlint"
+    }
+  }
+}
 ```
 
 To name it for every project, write the `actionlint@1.7.12` line in the tools file instead.

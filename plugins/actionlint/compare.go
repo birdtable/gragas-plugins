@@ -54,12 +54,13 @@ func (Actionlint) Compare(req wire.CompareRequest) (wire.CompareResponse, error)
 			weaker(line, line, "runner label "+label+" matches any name", runnerRules, runnerFolders)
 		}
 		for _, glob := range slices.Sorted(maps.Keys(theirs.Paths)) {
-			n := len(theirs.Paths[glob].Ignore)
-			if n == 0 {
+			if len(theirs.Paths[glob].Ignore) == 0 {
 				continue
 			}
+			// The patterns themselves, not their count: what the line says changes with any one of them.
+			patterns, _ := json.Marshal(slices.Sorted(slices.Values(theirs.Paths[glob].Ignore)))
 			start, end := linesOf(&doc, glob)
-			weaker(start, end, fmt.Sprintf("ignore in %s: %d listed", glob, n), rules, folders)
+			weaker(start, end, fmt.Sprintf("ignore in %s: %s", glob, patterns), rules, folders)
 		}
 	}
 	return out, nil

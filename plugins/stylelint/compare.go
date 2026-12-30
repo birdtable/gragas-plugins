@@ -20,8 +20,7 @@ import (
 // config file with line 0. A known difference is a line. What cannot be told is said with the reason, never left out.
 func (s Stylelint) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 	out, unseen, err := s.compared(req)
-	// TODO: unseen is handed over as itself once the SDK has that member.
-	out.Unread = append(out.Unread, unseen...)
+	out.Unseen = unseen
 	return out, err
 }
 
@@ -159,7 +158,8 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 					case (pkg.Folder == "" || strings.HasPrefix(probe, pkg.Folder+"/")) && inScope(ours.Files, ours.Exempt, probe) && !probeHolds(doc, ours.PresetEntry, held):
 						looser := true
 						for _, rule := range ours.Rules {
-							out.Lines = append(out.Lines, wire.CompareLine{File: own.Path, Rule: rule, Folders: folders, Verdict: wire.VerdictWeaker, Looser: &looser, Ours: shown(ours.Severity, ours.Value, ours.Options)})
+							out.Lines = append(out.Lines, wire.CompareLine{File: own.Path, Rule: rule, Folders: folders, Verdict: wire.VerdictWeaker, Looser: &looser,
+								Ours: shown(ours.Severity, ours.Value, ours.Options), Theirs: theirsOf(have[held])})
 						}
 						continue
 					default:
@@ -209,7 +209,8 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 				}
 				differs = true
 				there := line
-				there.Verdict, there.Theirs, there.Folders = wire.VerdictWeaker, shown(x.Severity, x.Value, x.Options), plainly(o.Files, pkg.Folder)
+				whole := wire.Entry{On: *x.On, Severity: x.Severity, Value: x.Value, Options: x.Options}
+				there.Verdict, there.Theirs, there.Folders = wire.VerdictWeaker, theirsOf(whole), plainly(o.Files, pkg.Folder)
 				if !its.On || side != 0 {
 					looser := !its.On || side < 0
 					there.Looser = &looser
@@ -481,6 +482,14 @@ func itemSide(ours, theirs any, more int) (int, bool) {
 		return -more, true
 	}
 	return 0, true
+}
+
+// theirsOf is the project's whole value, "off" where it has the rule off.
+func theirsOf(e wire.Entry) wire.Value {
+	if !e.On {
+		e.Severity = "off"
+	}
+	return shown(e.Severity, e.Value, e.Options)
 }
 
 func shown(severity wire.Severity, value, options wire.Value) wire.Value {

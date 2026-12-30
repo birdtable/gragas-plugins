@@ -57,6 +57,9 @@ func TestCompare(t *testing.T) {
 	for _, u := range out.Unread {
 		got = append(got, "unread "+u.Why)
 	}
+	for _, u := range out.Unseen {
+		got = append(got, "unseen "+u.Why)
+	}
 	want := []string{
 		"covered covered", "looser-limit weaker", "stricter-limit stricter", "warns weaker",
 		"no-direction weaker", "more-banned stricter", "less-banned weaker", " extra",
@@ -66,6 +69,9 @@ func TestCompare(t *testing.T) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }
+
+// notSeen is everything compare could not say, unread and unseen together.
+func notSeen(out wire.CompareResponse) []wire.Unread { return slices.Concat(out.Unread, out.Unseen) }
 
 // TestCompareSaysWhatItCouldNotRead: with no print, and with a second config, the file is named as unread.
 func TestCompareSaysWhatItCouldNotRead(t *testing.T) {
@@ -111,16 +117,16 @@ func TestCompareCoversNothingSetOtherwise(t *testing.T) {
 		"at report in an override": shaped(`[true, {"severity": "warning"}]`),
 	} {
 		out := compared(own, print)
-		if len(out.Lines) != 1 || out.Lines[0].Verdict != wire.VerdictWeaker || out.Lines[0].Looser == nil || !*out.Lines[0].Looser || len(out.Unread) != 0 {
-			t.Errorf("%s: lines %+v, unread %+v; want a weaker line", name, out.Lines, out.Unread)
+		if len(out.Lines) != 1 || out.Lines[0].Verdict != wire.VerdictWeaker || out.Lines[0].Looser == nil || !*out.Lines[0].Looser || len(notSeen(out)) != 0 {
+			t.Errorf("%s: lines %+v, not seen %+v; want a weaker line", name, out.Lines, notSeen(out))
 		}
 	}
 	left := compared(`{"rules":{"color-no-hex":true},"ignoreFiles":["old/**"]}`, `{"ignoreFiles":["old/**"],"rules":{"color-no-hex":[true]}}`)
-	if len(left.Lines) != 0 || len(left.Unread) != 1 || !strings.Contains(left.Unread[0].Why, "ignoreFiles") {
+	if len(left.Lines) != 0 || len(left.Unread) != 0 || len(left.Unseen) != 1 || !strings.Contains(left.Unseen[0].Why, "ignoreFiles") {
 		t.Errorf("files left out: %+v", left)
 	}
 	same := compared(shaped("[true]"), print)
-	if len(same.Unread) != 0 || len(same.Lines) != 1 || same.Lines[0].Verdict != wire.VerdictCovered {
+	if len(notSeen(same)) != 0 || len(same.Lines) != 1 || same.Lines[0].Verdict != wire.VerdictCovered {
 		t.Errorf("control: an override that keeps the setting: %+v", same)
 	}
 }
@@ -150,8 +156,8 @@ func TestCompareCoversNothingBehindTheConfig(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if covered := len(out.Lines) == 1 && len(out.Unread) == 0; covered != c.covered || !c.covered && len(out.Unread) == 0 {
-			t.Errorf("%s: lines %+v, unread %+v; want covered %v", c.own, out.Lines, out.Unread, c.covered)
+		if covered := len(out.Lines) == 1 && len(notSeen(out)) == 0; covered != c.covered || !c.covered && len(out.Unseen) == 0 {
+			t.Errorf("%s: lines %+v, not seen %+v; want covered %v", c.own, out.Lines, notSeen(out), c.covered)
 		}
 	}
 }
@@ -193,8 +199,8 @@ func TestCompareSaysAKnownDifferenceAsALine(t *testing.T) {
 			}
 			got = append(got, fmt.Sprintf("%s %s %s %q", l.Rule, l.Verdict, looser, l.Folders))
 		}
-		if strings.Join(got, "; ") != c.want || len(out.Unread) != c.unread {
-			t.Errorf("%s: lines %q, unread %+v", c.name, got, out.Unread)
+		if strings.Join(got, "; ") != c.want || len(notSeen(out)) != c.unread {
+			t.Errorf("%s: lines %q, not seen %+v", c.name, got, notSeen(out))
 		}
 	}
 }
@@ -239,8 +245,8 @@ func TestCompareKeepsAKnownDifferenceBesideWhatIsNotRead(t *testing.T) {
 			}
 			got = append(got, fmt.Sprintf("%s %s %s %q", l.Rule, l.Verdict, looser, l.Folders))
 		}
-		if strings.Join(got, "; ") != c.want || len(out.Unread) != c.unread {
-			t.Errorf("%s: lines %q, unread %+v", c.name, got, out.Unread)
+		if strings.Join(got, "; ") != c.want || len(notSeen(out)) != c.unread {
+			t.Errorf("%s: lines %q, not seen %+v", c.name, got, notSeen(out))
 		}
 	}
 }
@@ -286,8 +292,8 @@ func TestCompareTheReadersOverrideInputs(t *testing.T) {
 		`"extends":["./x.json"],"rules":{"color-no-hex":[true,{"severity":"warning"}]},`,
 	} {
 		out := ask("{"+root+over+"}", on, hex)
-		if slices.ContainsFunc(out.Lines, func(l wire.CompareLine) bool { return l.Verdict == wire.VerdictCovered }) || len(out.Lines)+len(out.Unread)+len(out.Missing) == 0 {
-			t.Errorf("%s: lines %+v, unread %+v", root, out.Lines, out.Unread)
+		if slices.ContainsFunc(out.Lines, func(l wire.CompareLine) bool { return l.Verdict == wire.VerdictCovered }) || len(out.Lines)+len(notSeen(out))+len(out.Missing) == 0 {
+			t.Errorf("%s: lines %+v, not seen %+v", root, out.Lines, notSeen(out))
 		}
 	}
 	lines := func(rootLevel, overrideLevel string) []wire.CompareLine {
@@ -307,8 +313,8 @@ func TestCompareTheReadersOverrideInputs(t *testing.T) {
 	scoped := hex
 	scoped.Files = []string{"**/*.css"}
 	out = ask(`{"rules":{},"overrides":[{"files":["**/*.css"],"rules":{"color-no-hex":true}}]}`, on, scoped)
-	if len(out.Lines) != 0 || len(out.Unread) != 1 {
-		t.Errorf("probe on: lines %+v, unread %+v", out.Lines, out.Unread)
+	if len(out.Lines) != 0 || len(out.Unread) != 0 || len(out.Unseen) != 1 {
+		t.Errorf("probe on: lines %+v, unread %+v, unseen %+v", out.Lines, out.Unread, out.Unseen)
 	}
 }
 
@@ -366,9 +372,9 @@ func TestCompareWhatAnOverrideAlonePutsHigher(t *testing.T) {
 		t.Errorf("lines %+v", out.Lines)
 	}
 	out = ask(`{"extends":"./x.json","rules":{},"overrides":[{"files":["old/**"],"rules":{"color-no-hex":true}}]}`, hex)
-	said := slices.ContainsFunc(out.Unread, func(u wire.Unread) bool { return strings.Contains(u.Why, "only an override sets color-no-hex in") })
+	said := slices.ContainsFunc(out.Unseen, func(u wire.Unread) bool { return strings.Contains(u.Why, "only an override sets color-no-hex in") })
 	if !said {
-		t.Errorf("unread %+v", out.Unread)
+		t.Errorf("unseen %+v", out.Unseen)
 	}
 }
 
@@ -392,6 +398,34 @@ func TestCompareTakesThePlacedFileByItsWholePath(t *testing.T) {
 	} {
 		if goesBeyond(name, text) {
 			t.Errorf("said: %s", text)
+		}
+	}
+}
+
+// TestCompareGivesTheirsOnARuleThatIsOff: a weaker line says the project's whole value, a rule that is off too, so that
+// it can be recorded and a later, looser one told from it.
+func TestCompareGivesTheirsOnARuleThatIsOff(t *testing.T) {
+	scoped := preset("color-no-hex", "", "hex")
+	scoped.Files = []string{"**/*.css"}
+	for _, c := range []struct {
+		name, own, print string
+		entry            wire.BuildEntry
+	}{
+		{"off where the probe is", `{"rules":{"color-no-hex":null}}`, `{"rules":{"color-no-hex":null}}`, scoped},
+		{"off in an override", `{"rules":{"color-no-hex":true},"overrides":[{"files":["old/**"],"rules":{"color-no-hex":null}}]}`,
+			`{"rules":{"color-no-hex":[true]}}`, preset("color-no-hex", "", "hex")},
+	} {
+		out, err := Stylelint{}.Compare(wire.CompareRequest{
+			ToolVersion: "18.2.0",
+			Packages:    []wire.BuildPackage{{Folder: "", Entries: []wire.BuildEntry{c.entry}}},
+			Own:         []wire.File{{Path: ".stylelintrc.json", Data: wire.Bytes{Data: []byte(c.own)}}},
+			Results:     []wire.Result{ran(0, c.print, "", "")},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(out.Lines) != 1 || out.Lines[0].Verdict != wire.VerdictWeaker || string(out.Lines[0].Theirs) != `{"severity":"off"}` {
+			t.Errorf("%s: lines %+v, not seen %+v; want a weaker line with theirs off", c.name, out.Lines, notSeen(out))
 		}
 	}
 }

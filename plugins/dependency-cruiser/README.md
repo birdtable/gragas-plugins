@@ -87,13 +87,17 @@ range (`>=18.7.2 <19.0.0`):
 npm install --prefix /home/me/tools/dependency-cruiser dependency-cruiser@18.9.0
 ```
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.json`). Both paths are absolute:
 
-```yaml
-version: 1
-tool-paths:
-  "/home/me/src/shop":
-    "dependency-cruiser@18.9.0": "/home/me/tools/dependency-cruiser/node_modules/.bin/depcruise"
+```json
+{
+  "version": 1,
+  "tool-paths": {
+    "/home/me/src/shop": {
+      "dependency-cruiser@18.9.0": "/home/me/tools/dependency-cruiser/node_modules/.bin/depcruise"
+    }
+  }
+}
 ```
 
 To name it for every project, write the `dependency-cruiser@18.9.0` line in the tools file instead.

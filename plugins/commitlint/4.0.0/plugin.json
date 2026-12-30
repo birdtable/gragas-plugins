@@ -1,6 +1,6 @@
 {
   "contract": 4,
-  "needs": ["off-entries"],
+  "needs": ["compare-unseen", "off-entries"],
   "kind": "tool",
   "name": "commitlint",
   "version": "4.0.0",
@@ -13,7 +13,8 @@
     "plan",
     "entries",
     "findings",
-    "build"
+    "build",
+    "compare"
   ],
   "delivery": "extend",
   "extends": true,

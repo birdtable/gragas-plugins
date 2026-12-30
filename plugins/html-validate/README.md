@@ -88,13 +88,17 @@ range (`>=11.29.0 <12.0.0`):
 npm install --prefix /home/me/tools/html-validate html-validate@11.29.0
 ```
 
-Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.yaml`). Both paths are absolute:
+Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.json`). Both paths are absolute:
 
-```yaml
-version: 1
-tool-paths:
-  "/home/me/src/shop":
-    "html-validate@11.29.0": "/home/me/tools/html-validate/node_modules/.bin/html-validate"
+```json
+{
+  "version": 1,
+  "tool-paths": {
+    "/home/me/src/shop": {
+      "html-validate@11.29.0": "/home/me/tools/html-validate/node_modules/.bin/html-validate"
+    }
+  }
+}
 ```
 
 To name it for every project, write the `html-validate@11.29.0` line in the tools file instead.

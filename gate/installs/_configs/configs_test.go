@@ -196,19 +196,25 @@ func TestEveryPluginHasAProject(t *testing.T) {
 		held = append(held, p.plugin)
 	}
 	// A harness takes no tool's config, so it has no project here.
-	list, err := os.ReadFile(filepath.Join(root, "gate", "harness-plugins"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for line := range strings.Lines(string(list)) {
-		fields := strings.Fields(line)
-		if len(fields) == 0 || strings.HasPrefix(fields[0], "#") {
+	for _, m := range manifests {
+		data, err := os.ReadFile(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var manifest struct {
+			Kind string `json:"kind"`
+		}
+		if err := json.Unmarshal(data, &manifest); err != nil {
+			t.Fatalf("%s: %v", m, err)
+		}
+		if manifest.Kind != "harness" {
 			continue
 		}
-		if slices.Contains(held, fields[0]) {
-			t.Errorf("%s is a harness by gate/harness-plugins, and has a project here", fields[0])
+		harness := filepath.Base(filepath.Dir(filepath.Dir(m)))
+		if slices.Contains(held, harness) {
+			t.Errorf("%s is a harness, and has a project here", harness)
 		}
-		tree = slices.DeleteFunc(tree, func(name string) bool { return name == fields[0] })
+		tree = slices.DeleteFunc(tree, func(name string) bool { return name == harness })
 	}
 	for _, names := range []*[]string{&tree, &held} {
 		slices.Sort(*names)
@@ -506,8 +512,9 @@ func TestOnlyAHostedRunnerApproves(t *testing.T) {
 }
 
 // check makes the project, adds and approves the bundle, and runs gragas check
-// in it, in a new home. Where a linter is needed, a settings file names a tools
-// file, and that names the linter in a folder outside the project.
+// in it, in a new home, with a settings file of its own that sets the sandbox
+// netblock. Where a linter is needed, that file names a tools file, and that
+// names the linter in a folder outside the project.
 func check(t *testing.T, p project, bundleDir string) result {
 	t.Helper()
 	onHostedRunner(t)
@@ -550,9 +557,11 @@ func check(t *testing.T, p project, bundleDir string) result {
 		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.invalid",
 		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.invalid")
 	// A refusal comes before any tool is looked for, so only a read needs one.
+	program := ""
 	if p.plugin == "golangci-lint" && p.want == read {
-		env = append(env, "GRAGAS_CONFIG="+named(t, bundleDir, linter(t)))
+		program = linter(t)
 	}
+	env = append(env, "GRAGAS_CONFIG="+settingsFile(t, bundleDir, program))
 
 	abs, err := filepath.Abs(bundleDir)
 	if err != nil {
@@ -872,24 +881,19 @@ func owned(t *testing.T) string {
 	return dir
 }
 
-// book is a project's pin and the book beside it: one rule that binds the two
-// keys of p's config to the tool.
+// book is a project that follows the small book in its folder book: the pin,
+// and the book's tables.
 func book(p project, tool, target string) map[string]string {
-	rules := "format: 3\npart: go\nconcern: errors\nrules:\n"
-	for i, key := range []string{p.met, p.missed} {
-		rules += fmt.Sprintf("  - id: go.errors.%d\n    statement: Hold the key.\n    strength: must\n    status: active\n    origin: authored\n    sources:\n      - {ref: effective-go, backs: rule}\n    bindings:\n      - {tool: %s, target: %s, key: %s, severity: error, rung: 0, run_point: push}\n", i+1, tool, target, key)
+	files := map[string]string{
+		".gragas/pin.json": `{"format":1,"rulebooks":[{"name":"example","source":"book"}],"tags":["part:go"]}` + "\n",
 	}
-	return map[string]string{
-		".gragas/pin.json":                   `{"format":1,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n",
-		"book/rulebook.yaml":                 "format: 3\nname: example\nversion: 1.0.0\nkind: base\nlicences:\n  rules: CC-BY-4.0\nlanguage: en\nowners: [team-a]\ngovernance:\n  contribution: open\n  decision_required: false\n  trial_releases: 1\n  review_days: 30\n",
-		"book/structure.yaml":                "format: 3\nlayers:\n  - slug: language\n    name: Language\n    parts:\n      - slug: go\n        name: Go\n        concerns:\n          - slug: errors\n            name: Errors\nkinds: []\n",
-		"book/sources.yaml":                  "format: 3\nsources:\n  - slug: effective-go\n    kind: guide\n    title: Effective Go\n    locator: https://go.dev/doc/effective_go\n    attribution: The Go authors\n    verified: \"2026-11-01\"\n",
-		"book/language/go/rules/errors.yaml": rules,
+	for name, text := range tables(p, tool, target) {
+		files["book/"+name] = text
 	}
+	return files
 }
 
-// tables is the small book of book, kept as tables: a release is made of that
-// form alone.
+// tables is the small book, kept as tables.
 func tables(p project, tool, target string) map[string]string {
 	rules := ""
 	for i, key := range []string{p.met, p.missed} {
@@ -1010,7 +1014,7 @@ func install(name string, argv []string) (string, error) {
 
 // engine is the version the pinned gragas is built as: the release tagged on
 // the pinned commit.
-const engine = "0.10.0"
+const engine = "0.12.0"
 
 var pinned = sync.OnceValues(func() (string, error) {
 	data, err := os.ReadFile(filepath.Join(root, "gate", "pins.conf"))
@@ -1066,34 +1070,48 @@ func linter(t *testing.T) string {
 	return path
 }
 
-// named copies the linter into a folder of its own and gives a settings file
-// whose tools file names it there, at the version the bundle's install line
-// builds. gragas runs no program that lies in the project.
-func named(t *testing.T, bundleDir, program string) string {
+// settingsFile gives a settings file of the run's own with the sandbox
+// netblock. Where program is given, it is copied into a folder of its own and
+// the settings name a tools file that names it there, at the version the
+// bundle's install line builds. gragas runs no program that lies in the project.
+func settingsFile(t *testing.T, bundleDir, program string) string {
 	t.Helper()
-	wiring, _ := readManifest(t, bundleDir)["wiring"].(map[string]any)
-	argv, _ := wiring["install"].([]any)
-	if len(argv) == 0 {
-		t.Fatalf("the manifest in %s names no install line", bundleDir)
+	dir := owned(t)
+	settings := map[string]any{"version": 1, "sandbox": "netblock"}
+	if program != "" {
+		wiring, _ := readManifest(t, bundleDir)["wiring"].(map[string]any)
+		argv, _ := wiring["install"].([]any)
+		if len(argv) == 0 {
+			t.Fatalf("the manifest in %s names no install line", bundleDir)
+		}
+		_, version, ok := strings.Cut(fmt.Sprint(argv[len(argv)-1]), "@v")
+		if !ok {
+			t.Fatalf("the install line in %s ends on no version: %v", bundleDir, argv)
+		}
+		data, err := os.ReadFile(program)
+		if err != nil {
+			t.Fatal(err)
+		}
+		placed := filepath.Join(dir, filepath.Base(program))
+		if err := os.WriteFile(placed, data, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		tools := filepath.Join(dir, "tools.json")
+		writeJSON(t, tools, map[string]any{"version": 1, "tools": map[string]string{"golangci-lint@" + version: placed}})
+		settings["tools"] = tools
 	}
-	_, version, ok := strings.Cut(fmt.Sprint(argv[len(argv)-1]), "@v")
-	if !ok {
-		t.Fatalf("the install line in %s ends on no version: %v", bundleDir, argv)
-	}
-	data, err := os.ReadFile(program)
+	name := filepath.Join(dir, "settings.json")
+	writeJSON(t, name, settings)
+	return name
+}
+
+func writeJSON(t *testing.T, path string, value any) {
+	t.Helper()
+	data, err := json.Marshal(value)
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := owned(t)
-	placed := filepath.Join(dir, filepath.Base(program))
-	if err := os.WriteFile(placed, data, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	tools := filepath.Join(dir, "tools.yaml")
-	write(t, tools, fmt.Sprintf("version: 1\ntools:\n  golangci-lint@%s: %q\n", version, placed))
-	settings := filepath.Join(dir, "settings.yaml")
-	write(t, settings, fmt.Sprintf("version: 1\ntools: %q\n", tools))
-	return settings
+	write(t, path, string(data)+"\n")
 }
 
 // freshHome is the environment with home as the home folder and nothing that

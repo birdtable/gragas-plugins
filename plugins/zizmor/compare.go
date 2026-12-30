@@ -126,7 +126,7 @@ func compared(out *wire.CompareResponse, file string, doc *yaml.Node, id string,
 		line("disable", wire.VerdictWeaker, "disable: true")
 	}
 	if len(theirs.Ignore) > 0 {
-		line("ignore", wire.VerdictWeaker, fmt.Sprintf("ignore: %d listed", len(theirs.Ignore)))
+		line("ignore", wire.VerdictWeaker, "ignore: "+whole(slices.Sorted(slices.Values(theirs.Ignore))))
 	}
 	if s := theirs.Remap.Severity; s != "" {
 		verdict := wire.VerdictCovered
@@ -155,7 +155,7 @@ func compared(out *wire.CompareResponse, file string, doc *yaml.Node, id string,
 		}
 		verdict = wire.VerdictWeaker
 	}
-	line("config", verdict, "policies")
+	line("config", verdict, "policies: "+whole(policies))
 }
 
 // linesOf are the first and last line of a member of an audit's rule, of the whole rule for "" or a member the file
@@ -194,6 +194,12 @@ func last(n *yaml.Node) int {
 		line = max(line, last(c))
 	}
 	return line
+}
+
+// whole is v as JSON, map keys sorted: what a line says of a list or a map, so that it changes with any member.
+func whole(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
 }
 
 // text is s as a value of an answer: a string always marshals.

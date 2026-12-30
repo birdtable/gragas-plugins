@@ -10,7 +10,7 @@
           ""
         ],
         "verdict": "weaker",
-        "theirs": "ignore in **: 1 listed",
+        "theirs": "ignore in **: [\"unexpected\"]",
         "looser": true
       }
     ],

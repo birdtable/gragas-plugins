@@ -61,8 +61,9 @@ echo "load: $names(changed since $base), with the rule book at $book_sha"
 
 w=$(mktemp -d)
 mkdir -p "$w/src" "$w/book" "$w/added" "$w/bundle" "$w/bin"
-printf 'version: 1\nprograms:\n  git: %s\n' "$(command -v git)" >"$w/settings.yaml"
-export GRAGAS_CONFIG="$w/settings.yaml"
+printf '{"version": 1, "programs": {"git": "%s"}, "sandbox": "netblock"}\n' "$(command -v git)" >"$w/settings.json"
+chmod 600 "$w/settings.json"
+export GRAGAS_CONFIG="$w/settings.json"
 # A state folder of this run's own: the approvals below end with it.
 XDG_STATE_HOME="$w/state"
 export XDG_STATE_HOME
@@ -75,7 +76,7 @@ fetch() {
 fetch "$w/src" https://github.com/birdtable/gragas "$GRAGAS_PIN"
 # The version given here and GRAGAS_PIN move together: it is the release tagged on the pinned commit, or the last one before it.
 env GOTOOLCHAIN="$GO_PIN" GOFLAGS=-mod=readonly GOWORK=off GOPRIVATE=github.com/birdtable CGO_ENABLED=1 go -C "$w/src" build -trimpath -buildvcs=true \
-  -ldflags "-X main.version=v0.10.0 -X main.commit=$GRAGAS_PIN" -o "$w/gragas" ./cmd/gragas
+  -ldflags "-X main.version=v0.12.0 -X main.commit=$GRAGAS_PIN" -o "$w/gragas" ./cmd/gragas
 fetch "$w/book" https://github.com/birdtable/rulebook "$book_sha"
 gragas="$w/gragas"
 git init -q "$w/added"

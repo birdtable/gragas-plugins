@@ -49,9 +49,8 @@ func codeConfigsProblems(fsys fs.FS) (problems []string, held int) {
 			problems = append(problems, fmt.Sprintf("%s: %v", f, err))
 			continue
 		}
-		notTool, byKind := harnessManifest(f, data)
-		problems = append(problems, byKind...)
-		if notTool {
+		// A harness manifest is held by plugin test (gate/plugins.sh). Every other kind is held to a tool's rules.
+		if isHarness(data) {
 			held++
 			continue
 		}
