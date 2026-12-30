@@ -35,6 +35,24 @@ func quietBeside(config []wire.Config, whole []string) map[string][]string {
 	return out
 }
 
+// quietFor is the values quietValues gives, by the rule's key and by each pattern they are written for.
+func quietFor(config []wire.Config, whole []string) map[string]map[string][]string {
+	out := map[string]map[string][]string{}
+	unfollowed(config, whole, func(object, code, _ string, named []string) {
+		values := map[string][]string{}
+		quietIn(object, code, named, map[string][]string{}, values)
+		for rule, set := range values {
+			if out[rule] == nil {
+				out[rule] = map[string][]string{}
+			}
+			for _, pattern := range named {
+				out[rule][pattern] = append(out[rule][pattern], set...)
+			}
+		}
+	})
+	return out
+}
+
 // hiddenBeside is each pattern unseen names whose object may set a rule that is not written out in it.
 func hiddenBeside(config []wire.Config, whole []string) []string {
 	var out []string
@@ -178,7 +196,8 @@ func netted(r compareRequest, file string, out compareResponse) compareResponse 
 	}
 	quiet := quietBeside(r.Config, whole)
 	values, looser := quietValues(r.Config, whole), map[string]*bool{}
-	folders, written := map[string][]string{}, map[string][]string{}
+	writtenFor := quietFor(r.Config, whole)
+	folders, written := map[string][]string{}, map[string]map[string][]string{}
 	for _, pkg := range r.Packages {
 		for _, ours := range pkg.Entries {
 			key := ours.Key
@@ -198,21 +217,19 @@ func netted(r compareRequest, file string, out compareResponse) compareResponse 
 				if !slices.Contains(folders[rule], pkg.Folder) {
 					folders[rule] = append(folders[rule], pkg.Folder)
 				}
-				for _, value := range values[key] {
-					if !slices.Contains(written[rule], value) {
-						written[rule] = append(written[rule], value)
-					}
+				if written[rule] == nil {
+					written[rule] = map[string][]string{}
+				}
+				for pattern, set := range writtenFor[key] {
+					all := append(written[rule][pattern], set...)
+					slices.Sort(all)
+					written[rule][pattern] = slices.Compact(all)
 				}
 			}
 		}
 	}
 	// A rule that is off or set otherwise somewhere is not covered.
 	out.Lines = slices.DeleteFunc(out.Lines, func(l comparedLine) bool { return l.Verdict == verdictCovered && folders[l.Rule] != nil })
-	for _, line := range out.Lines {
-		if line.Verdict == verdictWeaker {
-			delete(folders, line.Rule)
-		}
-	}
 	for _, rule := range slices.Sorted(maps.Keys(folders)) {
 		out.Lines = append(out.Lines, comparedLine{File: file, Rule: rule, Folders: folders[rule], Verdict: verdictWeaker, Looser: looser[rule],
 			Theirs: map[string]any{"written": written[rule]}})

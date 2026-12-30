@@ -486,7 +486,7 @@ func TestCompareGivesTheirsOnEveryWeakerLine(t *testing.T) {
 	// a rule switched off for some files that no print is of: the values as they are written
 	config = "export default [{ rules: { \"no-debugger\": \"error\" } }, { files: [\"**/*.test.ts\"], rules: { \"no-debugger\": \"off\" } }];\n"
 	got = theirs(printedIn(t, config, map[string]string{"": on}))
-	want = []string{`[""] {"written":["\"off\""]}`}
+	want = []string{`[""] {"written":{"**/*.test.ts":["\"off\""]}}`}
 	if !slices.Equal(got, want) {
 		t.Errorf("written values: %q, want %q", got, want)
 	}
@@ -507,5 +507,94 @@ func TestCompareGivesTheirsOnEveryWeakerLine(t *testing.T) {
 	want = []string{`[""] {"severity":"off"}`}
 	if !slices.Equal(got, want) {
 		t.Errorf("off for the files of its scope: %q, want %q", got, want)
+	}
+}
+
+// TestCompareChangesTheirsWhenLoosenedFurther: a weaker line is recorded by its rule, folder and theirs, so a config
+// loosened further has to give another one of these, or the record still matches.
+func TestCompareChangesTheirsWhenLoosenedFurther(t *testing.T) {
+	p, err := declarative.New(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type at struct{ js, ts string }
+	weaker := func(config string, severity wire.Severity, key, value string, scope, folders []string, printed map[string]at) []string {
+		t.Helper()
+		zero := 0
+		run := func(rules string) wire.Result {
+			return wire.Result{Kind: wire.KindRun, Exit: &zero, Stdout: &wire.Bytes{Data: []byte(`{"rules":` + rules + `}`)}}
+		}
+		results := map[string][]wire.Result{}
+		for dir, r := range printed {
+			results[dir] = []wire.Result{run(r.js), run(r.ts)}
+		}
+		entry := wire.PresetEntry{Key: key, Target: "source", Severity: severity, Rules: []string{"r"}}
+		if value != "" {
+			entry.Value = wire.Value(value)
+		}
+		var packages []packageEntries
+		for _, folder := range folders {
+			packages = append(packages, packageEntries{Folder: folder, Entries: []packageEntry{{PresetEntry: entry, Files: scope}}})
+		}
+		got := Eslint{p}.compare(compareRequest{
+			ToolVersion: "10.16.0",
+			Config:      []wire.Config{{Path: "eslint.config.mjs", Data: &wire.Bytes{Data: []byte(config)}}},
+			Own:         []wire.File{{Path: "eslint.config.mjs"}},
+			Packages:    packages,
+			Printed:     results,
+		})
+		var out []string
+		for _, l := range got.Lines {
+			if l.Verdict == verdictWeaker {
+				for _, folder := range l.Folders {
+					out = append(out, folder+" "+jsonOf(l.Theirs.(map[string]any)))
+				}
+			}
+		}
+		slices.Sort(out)
+		return slices.Compact(out)
+	}
+	both := func(rules string) at { return at{rules, rules} }
+	const plain = "export default [{ rules: {} }];\n"
+	const off, warn, on = `{"no-debugger":[0]}`, `{"no-debugger":[1]}`, `{"no-debugger":[2]}`
+	lines := func(rules string) string { return `{"max-lines":[2,` + rules + `]}` }
+	quiet := func(files, value string) string {
+		return `export default [{ rules: {} }, { files: [` + files + `], rules: { "no-debugger": ` + value + ` } }];` + "\n"
+	}
+	const a = "export default [{ rules: {} }, { files: [\"a/**\"], rules: {} }];\n"
+	root := []string{""}
+	for name, c := range map[string]struct {
+		severity       wire.Severity
+		key, value     string
+		scope, folders []string
+		before, after  string
+		first, further map[string]at
+	}{
+		"a folder below a lower package": {key: "no-debugger", folders: root, before: a, after: a,
+			first: map[string]at{"": both(warn), "a": both(warn)}, further: map[string]at{"": both(warn), "a": both(off)}},
+		"off for some files beside a lower rule": {key: "no-debugger", folders: root, before: plain, after: quiet(`"**/*.test.ts"`, `"off"`),
+			first: map[string]at{"": both(warn)}, further: map[string]at{"": both(warn)}},
+		"off in another package": {key: "no-debugger", folders: []string{"apps/a", "apps/b"}, before: plain, after: quiet(`"apps/b/**/*.test.ts"`, `"off"`),
+			first:   map[string]at{"apps/a": both(warn), "apps/b": both(on)},
+			further: map[string]at{"apps/a": both(warn), "apps/b": both(on)}},
+		"a value of the other kind": {key: "max-lines", value: "300", folders: root, before: plain, after: plain,
+			first: map[string]at{"": both(lines("400"))}, further: map[string]at{"": {lines("400"), lines("9999")}}},
+		"a level of the other kind": {key: "no-debugger", folders: root, before: plain, after: plain,
+			first: map[string]at{"": {warn, on}}, further: map[string]at{"": both(warn)}},
+		"off in the other kind too": {key: "no-debugger", scope: []string{"**/*.ts"}, folders: root, before: plain, after: plain,
+			first: map[string]at{"": {on, off}}, further: map[string]at{"": both(off)}},
+		"one pattern more": {key: "no-debugger", folders: root, before: quiet(`"**/*.test.ts"`, `"off"`),
+			after: quiet(`"**/*.test.ts", "**/*.bench.ts"`, `"off"`),
+			first: map[string]at{"": both(on)}, further: map[string]at{"": both(on)}},
+	} {
+		severity := c.severity
+		if severity == "" {
+			severity = wire.SeverityError
+		}
+		was := weaker(c.before, severity, c.key, c.value, c.scope, c.folders, c.first)
+		is := weaker(c.after, severity, c.key, c.value, c.scope, c.folders, c.further)
+		if !slices.ContainsFunc(is, func(line string) bool { return !slices.Contains(was, line) }) {
+			t.Errorf("%s: no new line: %q, then %q", name, was, is)
+		}
 	}
 }

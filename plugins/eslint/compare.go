@@ -105,6 +105,57 @@ func (e Eslint) inEffect(r compareRequest, prints []wire.Result) (map[string][]w
 	return byKey, nil
 }
 
+// kinds is the entries of the JavaScript print and of the TypeScript print, each by its key, and nil where there is
+// one print alone or a print does not read, which inEffect says.
+func (e Eslint) kinds(r compareRequest, prints []wire.Result) []map[string]wire.Entry {
+	if len(prints) < 2 {
+		return nil
+	}
+	req := wire.EntriesRequest{Gathered: wire.Gathered{ToolVersion: r.ToolVersion, Config: r.Config}, Target: "source"}
+	var out []map[string]wire.Entry
+	for n := range 2 {
+		req.Have = prints[:n+1]
+		one, err := e.printed(req)
+		if err != nil {
+			return nil
+		}
+		byKey := map[string]wire.Entry{}
+		for _, entry := range one.Entries {
+			byKey[entry.Key] = entry
+		}
+		out = append(out, byKey)
+	}
+	return out
+}
+
+// byKind is theirs, and where the two kinds' prints hold a rule of ours differently, what each holds: the one value
+// would stay the same while the other print's is loosened. A rule read from the TypeScript print alone has one.
+func byKind(want wire.PresetEntry, kinds []map[string]wire.Entry, theirs map[string]any) map[string]any {
+	if typed, err := readsTyped(want.Key); kinds == nil || err != nil || typed || typeScriptAlone(want.Key) {
+		return theirs
+	}
+	var shown []map[string]any
+	var as []string
+	for _, byKey := range kinds {
+		one := shownEntry("off", nil, nil)
+		if entry, ok := byKey[want.Key]; ok && entry.On {
+			entry = read(want, entry)
+			one = shownEntry(entry.Severity, entry.Value, entry.Options)
+		}
+		shown, as = append(shown, one), append(as, jsonOf(one))
+	}
+	if as[0] == as[1] {
+		return theirs
+	}
+	return map[string]any{"javascript": shown[0], "typescript": shown[1]}
+}
+
+// jsonOf is theirs as it is recorded. Every member of it is JSON already.
+func jsonOf(theirs map[string]any) string {
+	data, _ := json.Marshal(theirs)
+	return string(data)
+}
+
 // read is an entry with a rule's one option as its value, which is how the rule book writes it.
 func read(ours wire.PresetEntry, theirs wire.Entry) wire.Entry {
 	if len(ours.Value) > 0 && len(theirs.Value) == 0 && isScalar(theirs.Options) {
@@ -310,6 +361,13 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 				unseen("the config names " + dir + ", and what is in effect there was not read")
 			}
 		}
+		kinds := e.kinds(r, prints)
+		kindsBelow := map[string][]map[string]wire.Entry{}
+		for dir, there := range below {
+			if there != nil {
+				kindsBelow[dir] = e.kinds(r, r.Printed[dir])
+			}
+		}
 		asked := map[string]bool{}
 		matched := map[string][]string{}
 		for _, ours := range pkg.Entries {
@@ -361,7 +419,7 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 					looser := true
 					for _, rule := range ours.Rules {
 						out.Lines = append(out.Lines, comparedLine{File: file, Rule: rule, Folders: folders, Verdict: verdictWeaker, Looser: &looser,
-							Ours: shownEntry(ours.Severity, ours.Value, ours.Options), Theirs: theirsIn(want, found)})
+							Ours: shownEntry(ours.Severity, ours.Value, ours.Options), Theirs: byKind(want, kinds, theirsIn(want, found))})
 					}
 				case !looked:
 					unseen("no file of the scope of " + ours.Key + " was looked at, so whether it holds there is not known")
@@ -378,17 +436,12 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 					out.Lines = append(out.Lines, line)
 				}
 			}
-			line := comparedLine{Folders: folders, Verdict: verdictCovered, Theirs: shownEntry(theirs.Severity, theirs.Value, theirs.Options)}
-			if !known {
-				// A difference with no direction.
-				line.Verdict = verdictWeaker
-				say(line)
-				continue
-			}
+			line := comparedLine{Folders: folders, Verdict: verdictCovered,
+				Theirs: byKind(want, kinds, shownEntry(theirs.Severity, theirs.Value, theirs.Options))}
 			// Never covered where a folder the config names holds less, or holds what cannot be compared.
 			var less, unlike []string
 			for _, dir := range slices.Sorted(maps.Keys(below)) {
-				if below[dir] == nil || side < 0 {
+				if below[dir] == nil {
 					continue
 				}
 				there := below[dir][ours.Key]
@@ -405,10 +458,13 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 			sayIn := func(dirs []string, looser *bool) {
 				folders, values := map[string][]string{}, map[string]map[string]any{}
 				for _, dir := range dirs {
-					value := theirsIn(want, below[dir][ours.Key])
-					// every member is JSON already
-					data, _ := json.Marshal(value)
-					folders[string(data)], values[string(data)] = append(folders[string(data)], dir), value
+					value := byKind(want, kindsBelow[dir], theirsIn(want, below[dir][ours.Key]))
+					data := jsonOf(value)
+					// a folder that holds what the package does is in the package's line, where that one is weaker
+					if (side < 0 || !known) && data == jsonOf(line.Theirs.(map[string]any)) {
+						continue
+					}
+					folders[data], values[data] = append(folders[data], dir), value
 				}
 				for _, value := range slices.Sorted(maps.Keys(folders)) {
 					say(comparedLine{Folders: folders[value], Verdict: verdictWeaker, Looser: looser, Theirs: values[value]})
@@ -416,7 +472,10 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 			}
 			sayIn(less, &looser)
 			sayIn(unlike, nil)
-			if side != 0 {
+			if !known {
+				// A difference with no direction.
+				line.Verdict = verdictWeaker
+			} else if side != 0 {
 				looser := side < 0
 				line.Looser = &looser
 				line.Verdict = verdictStricter

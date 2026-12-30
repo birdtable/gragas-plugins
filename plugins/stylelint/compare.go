@@ -210,7 +210,7 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 				differs = true
 				there := line
 				whole := wire.Entry{On: *x.On, Severity: x.Severity, Value: x.Value, Options: x.Options}
-				there.Verdict, there.Theirs, there.Folders = wire.VerdictWeaker, theirsOf(whole), plainly(o.Files, pkg.Folder)
+				there.Verdict, there.Theirs, there.Folders = wire.VerdictWeaker, theirsFor(whole, o.Files), plainly(o.Files, pkg.Folder)
 				if !its.On || side != 0 {
 					looser := !its.On || side < 0
 					there.Looser = &looser
@@ -490,6 +490,17 @@ func theirsOf(e wire.Entry) wire.Value {
 		e.Severity = "off"
 	}
 	return shown(e.Severity, e.Value, e.Options)
+}
+
+// theirsFor is theirsOf for an override's line, with the override's files: neither the line's own text nor its folders
+// say which they are, and a recorded line must not hold for more of them.
+func theirsFor(e wire.Entry, files []string) wire.Value {
+	out := map[string]any{}
+	// theirsOf writes an object, and every member here is JSON already
+	_ = json.Unmarshal(theirsOf(e), &out)
+	out["files"] = files
+	data, _ := json.Marshal(out)
+	return data
 }
 
 func shown(severity wire.Severity, value, options wire.Value) wire.Value {

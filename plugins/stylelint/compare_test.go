@@ -410,10 +410,11 @@ func TestCompareGivesTheirsOnARuleThatIsOff(t *testing.T) {
 	for _, c := range []struct {
 		name, own, print string
 		entry            wire.BuildEntry
+		theirs           string
 	}{
-		{"off where the probe is", `{"rules":{"color-no-hex":null}}`, `{"rules":{"color-no-hex":null}}`, scoped},
+		{"off where the probe is", `{"rules":{"color-no-hex":null}}`, `{"rules":{"color-no-hex":null}}`, scoped, `{"severity":"off"}`},
 		{"off in an override", `{"rules":{"color-no-hex":true},"overrides":[{"files":["old/**"],"rules":{"color-no-hex":null}}]}`,
-			`{"rules":{"color-no-hex":[true]}}`, preset("color-no-hex", "", "hex")},
+			`{"rules":{"color-no-hex":[true]}}`, preset("color-no-hex", "", "hex"), `{"files":["old/**"],"severity":"off"}`},
 	} {
 		out, err := Stylelint{}.Compare(wire.CompareRequest{
 			ToolVersion: "18.2.0",
@@ -424,8 +425,45 @@ func TestCompareGivesTheirsOnARuleThatIsOff(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(out.Lines) != 1 || out.Lines[0].Verdict != wire.VerdictWeaker || string(out.Lines[0].Theirs) != `{"severity":"off"}` {
-			t.Errorf("%s: lines %+v, not seen %+v; want a weaker line with theirs off", c.name, out.Lines, notSeen(out))
+		if len(out.Lines) != 1 || out.Lines[0].Verdict != wire.VerdictWeaker || string(out.Lines[0].Theirs) != c.theirs {
+			t.Errorf("%s: lines %+v, not seen %+v; want a weaker line with theirs %s", c.name, out.Lines, notSeen(out), c.theirs)
+		}
+	}
+}
+
+// TestCompareChangesTheirsWhenAnOverrideTakesMoreFiles: an override's line is recorded by its theirs and by its folders
+// or its own first line, and none of those says which files it takes.
+func TestCompareChangesTheirsWhenAnOverrideTakesMoreFiles(t *testing.T) {
+	theirs := func(name, own string) string {
+		t.Helper()
+		out, err := Stylelint{}.Compare(wire.CompareRequest{
+			ToolVersion: "18.2.0",
+			Packages:    []wire.BuildPackage{{Folder: "", Entries: []wire.BuildEntry{preset("color-no-hex", "", "hex")}}},
+			Own:         []wire.File{{Path: name, Data: wire.Bytes{Data: []byte(own)}}},
+			Results:     []wire.Result{ran(0, `{"rules":{"color-no-hex":[true]}}`, "", "")},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(out.Lines) != 1 || out.Lines[0].Verdict != wire.VerdictWeaker {
+			t.Fatalf("%s: lines %+v, not seen %+v; want one weaker line", own, out.Lines, notSeen(out))
+		}
+		return string(out.Lines[0].Theirs)
+	}
+	json := func(glob string) string {
+		return "{\n  \"rules\": {\"color-no-hex\": true},\n  \"overrides\": [\n    {\n      \"files\": [\"" + glob +
+			"\"],\n      \"rules\": {\"color-no-hex\": null}\n    }\n  ]\n}\n"
+	}
+	script := func(glob string) string {
+		return "// mine\nexport default {\n  \"rules\": {\"color-no-hex\": [true]},\n  \"overrides\": [{\"files\": [\"" + glob +
+			"\"], \"rules\": {\"color-no-hex\": null}}]\n};\n"
+	}
+	for _, c := range []struct{ file, before, after string }{
+		{".stylelintrc.json", json("old/**"), json("**")},
+		{builtName, script("**/*.test.css"), script("**/*.css")},
+	} {
+		if was, is := theirs(c.file, c.before), theirs(c.file, c.after); was == is {
+			t.Errorf("%s: theirs stays %s", c.file, was)
 		}
 	}
 }
