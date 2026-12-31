@@ -2,7 +2,9 @@
   "contract": 4,
   "needs": [
     "members-add",
-    "pair-trees"
+    "pair-trees",
+    "go-module",
+    "root-file"
   ],
   "kind": "tool",
   "name": "golangci-lint",
@@ -69,6 +71,7 @@
   "place": [
     ".golangci.yml"
   ],
+  "root_file": ".golangci.yml",
   "setting": {
     "file": ".golangci.yml",
     "argv": [
@@ -78,6 +81,7 @@
     ]
   },
   "wiring": {
+    "go_module": true,
     "run_line": "golangci-lint run --config .gragas/presets/golangci-lint/.golangci.yml",
     "install": [
       "go",
