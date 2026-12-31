@@ -20,7 +20,7 @@ Since 5.1.3. It is the only version the folder holds.
 
 **Changed**
 
-- `eslint.shown.mjs`, in place of `eslint.shown.json`, is a config ESLint runs: the rules at report and the values that
+- `eslint.shown.mjs` is a config ESLint runs: the rules at report and the values that
   wait, and no other rule. `gragas` prints the line that runs it (`wiring.run_line_shown`).
 - The built file ignores `vendor` and `.venv` folders, at any depth.
 - A config that writes out ESLint's own ignore of `.git` counts as no difference.
