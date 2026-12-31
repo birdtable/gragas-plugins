@@ -1,0 +1,94 @@
+# .github/workflows/plugin-behind.yml: each plugin's recorded cases, run once with no network block and once
+# behind it, and the two answers compared (gate/record/behind.go). By hand: a push to a branch behind/<name>.
+# golangci-lint also gets a findings run over a module that imports the standard library, and one over a
+# module that imports a package of the module cache. It runs the branch's code, so its token reads the
+# repository and nothing else, and it holds no secret. It pushes nothing and builds no plugin.wasm.
+name: plugin-behind
+
+on:
+  push:
+    branches: ['behind/*']
+
+concurrency:
+  group: plugin-behind-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  behind:
+    strategy:
+      fail-fast: false
+      matrix:
+        plugin:
+          - golangci-lint
+          - actionlint
+          - ast-grep
+          - commitlint
+          - dependency-cruiser
+          - eslint
+          - gitleaks
+          - html-validate
+          - jscpd
+          - knip
+          - oasdiff
+          - osv-scanner
+          - prettier
+          - spectral
+          - squawk
+          - stylelint
+          - syncpack
+          - zizmor
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.4
+          package-manager-cache: false
+      # Where the runner has this setting, it refuses the namespaces the block is made of.
+      - name: allow the block
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+      # gragas leaves a PATH folder another account can write out of a tool's run, and the runner's tool
+      # cache is one, so the Go that golangci-lint starts is a copy only root writes.
+      - name: a Go only root writes
+        run: |
+          sudo cp -a "$(go env GOROOT)" /opt/behind-go
+          sudo chown -R root:root /opt/behind-go
+          sudo chmod -R go-w /opt/behind-go
+          ls -ld /opt /opt/behind-go /opt/behind-go/bin
+      - name: run behind the block and with none
+        env:
+          PLUGIN: ${{ matrix.plugin }}
+          OUT: ${{ runner.temp }}/behind
+        run: |
+          export PATH="/opt/behind-go/bin:$PATH"
+          go version
+          go run ./gate/record behind "$PLUGIN" "$OUT"
+      - name: show the comparison
+        if: always()
+        env:
+          OUT: ${{ runner.temp }}/behind
+        run: |
+          if [ -e "$OUT/behind.md" ]; then
+            cat "$OUT/behind.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: behind-${{ matrix.plugin }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/behind
+          retention-days: 7
