@@ -2,14 +2,16 @@ package main
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
+	"go.yaml.in/yaml/v3"
 )
 
-// TestAChangedValueAndAShownRule: a changed value stands in the built file, and a rule at report stands in the second
-// file and not in the one the run loads.
+// TestAChangedValueAndAShownRule: a changed value stands in the built file. The second file is a config golangci-lint
+// runs, which holds the rules at report and the values that wait, and turns on no other linter.
 func TestAChangedValueAndAShownRule(t *testing.T) {
 	p, err := newPlugin(adapter)
 	if err != nil {
@@ -21,8 +23,9 @@ func TestAChangedValueAndAShownRule(t *testing.T) {
 	got, err := p.Build(wire.BuildRequest{
 		ToolVersion: "2.15.0",
 		Inputs:      []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}},
-		Packages:    []wire.BuildPackage{{Entries: []wire.BuildEntry{entry("errcheck", "checked"), entry("misspell", "spelled")}}},
+		Packages:    []wire.BuildPackage{{Entries: []wire.BuildEntry{entry("errcheck", "checked"), entry("misspell", "spelled"), entry("unused", "used")}}},
 		Changed:     []wire.RuleChange{{Rule: "checked", Key: "errcheck", Target: "source", Value: json.RawMessage(`{"check-blank":true}`)}},
+		Shown:       []wire.RuleChange{{Rule: "checked", Key: "errcheck", Target: "source", Value: json.RawMessage(`{"check-type-assertions":true}`)}},
 		Level:       []wire.RuleLevel{{Rule: "spelled", Level: wire.SetReport}},
 	})
 	if err != nil {
@@ -36,10 +39,46 @@ func TestAChangedValueAndAShownRule(t *testing.T) {
 			loaded += f.Text
 		}
 	}
-	if !strings.Contains(loaded, `"check-blank": true`) && !strings.Contains(loaded, `"check-blank":true`) {
-		t.Errorf("the changed value is not in the built file:\n%s", loaded)
+	if strings.Contains(loaded, "misspell") || strings.Contains(loaded, "check-type-assertions") {
+		t.Errorf("the built file holds a rule at report or a value that waits:\n%s", loaded)
 	}
-	if !strings.Contains(shown, `"spelled"`) || strings.Contains(loaded, "misspell") {
-		t.Errorf("the rule at report: shown %q, loaded\n%s", shown, loaded)
+	var config struct {
+		Version string
+		Linters struct {
+			Default  string
+			Enable   []string
+			Settings map[string]map[string]any
+		}
+	}
+	if err := yaml.Unmarshal([]byte(shown), &config); err != nil {
+		t.Fatalf("the second file is no config: %v\n%s", err, shown)
+	}
+	on := slices.Sorted(slices.Values(config.Linters.Enable))
+	if config.Version != "2" || config.Linters.Default != "none" || !slices.Equal(on, []string{"errcheck", "misspell"}) {
+		t.Errorf("the second file turns on %q with default %q, want errcheck and misspell alone:\n%s", on, config.Linters.Default, shown)
+	}
+	if v := config.Linters.Settings["errcheck"]["check-type-assertions"]; v != true {
+		t.Errorf("the value that waits is not in the second file:\n%s", shown)
+	}
+}
+
+// TestNothingWaitingIsNoSecondFile: with no rule at report and no value that waits, there is nothing to run.
+func TestNothingWaitingIsNoSecondFile(t *testing.T) {
+	p, err := newPlugin(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := p.Build(wire.BuildRequest{
+		ToolVersion: "2.15.0",
+		Inputs:      []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}},
+		Packages:    []wire.BuildPackage{{Entries: []wire.BuildEntry{{PresetEntry: wire.PresetEntry{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"checked"}}}}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range got.Files {
+		if f.Role == wire.RoleShown {
+			t.Errorf("a second file with nothing in it:\n%s", f.Text)
+		}
 	}
 }

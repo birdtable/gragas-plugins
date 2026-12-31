@@ -7,6 +7,8 @@ Since 7.0.5. It is the only version the folder holds.
 **Added**
 
 - `report` counts the file of the project's own `golangci-lint run --output.json.path` by rule and file.
+- `shown.yml` is a config golangci-lint runs: the rules at report and the values that wait, with every other linter
+  off. `gragas` prints the line that runs it (`wiring.run_line_shown`).
 - The built `.golangci.yml` is offered at the project's root too (`root_file`), where an editor reads it. Its paths
   count from the repository's root, so it holds the same there.
 - Where no `go.mod` covers the project, `gragas` prints no run line or hook line of golangci-lint and asks for no CI

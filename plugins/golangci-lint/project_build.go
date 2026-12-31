@@ -22,7 +22,8 @@ import (
 // settings. What differs from folder to folder is written as exclusion and severity rows by path, and what cannot be
 // written so is answered in not_done, never dropped.
 
-// shownFile is the second file: what is at report and what waits for a person. No run loads it.
+// shownFile is the second file: a config that runs the rules at report and the values that wait, and no other linter.
+// gragas prints the line that runs it, and no run of the project loads it.
 const shownFile = "shown.yml"
 
 // builtPathMode counts the built file's paths from the repository's root, wherever below it the file stands and the
@@ -164,7 +165,11 @@ func (p *plug) Build(r wire.BuildRequest) (wire.BuildResponse, error) {
 		return wire.BuildResponse{}, err
 	}
 	resp.Files = append(resp.Files, wire.BuiltFile{Path: mergeFile, Text: string(text), Role: wire.RoleBuilt})
-	if shown, ok := shownText(r); ok {
+	shown, err := p.shownText(r)
+	if err != nil {
+		return wire.BuildResponse{}, err
+	}
+	if shown != "" {
 		resp.Files = append(resp.Files, wire.BuiltFile{Path: shownFile, Text: shown, Role: wire.RoleShown})
 	}
 	return resp, nil
@@ -751,15 +756,58 @@ func drop(merged, theirs *yaml.Node, named, from string) {
 	})
 }
 
-// shownText is the second file: the decisions that are not in the built one, as data. False is none.
-func shownText(r wire.BuildRequest) (string, bool) {
-	report := slices.DeleteFunc(slices.Clone(r.Level), func(d wire.RuleLevel) bool { return d.Level != wire.SetReport })
-	if len(report) == 0 && len(r.Shown) == 0 {
-		return "", false
+// shownText is the second file: the build of the rules at report and of the values that wait, with every other linter
+// off. The project's own lines are no part of it. "" is none.
+func (p *plug) shownText(r wire.BuildRequest) (string, error) {
+	second := r
+	second.Level, second.Shown, second.Own = nil, nil, nil
+	// A value that waits is read as a change, after the changes in effect, so it is the one that holds.
+	second.Changed = slices.Concat(r.Changed, r.Shown)
+	second.Packages = nil
+	for _, pkg := range r.Packages {
+		var entries []wire.BuildEntry
+		for _, e := range pkg.Entries {
+			var rules []string
+			for _, rule := range e.Rules {
+				if slices.ContainsFunc(r.Level, func(d wire.RuleLevel) bool {
+					return d.Level == wire.SetReport && d.Rule == rule && meets(d.Folders, pkg.Folder)
+				}) {
+					rules = append(rules, rule)
+				}
+			}
+			for _, c := range r.Shown {
+				if c.Key == e.Key && c.Target == e.Target && slices.Contains(e.Rules, c.Rule) && meets(c.Folders, pkg.Folder) {
+					rules = append(rules, c.Rule)
+				}
+			}
+			if len(rules) > 0 {
+				slices.Sort(rules)
+				e.Rules = slices.Compact(rules)
+				entries = append(entries, e)
+			}
+		}
+		if len(entries) > 0 {
+			pkg.Entries = entries
+			second.Packages = append(second.Packages, pkg)
+		}
 	}
-	b, err := json.Marshal(map[string]any{"report": report, "waiting": r.Shown})
+	if len(second.Packages) == 0 {
+		return "", nil
+	}
+	built, err := p.Build(second)
 	if err != nil {
-		return "", false
+		return "", err
 	}
-	return string(b) + "\n", true
+	root, err := document([]byte(built.Files[0].Text))
+	if err != nil {
+		return "", plugin.Refusedf("/shown", "%v", err)
+	}
+	put(mappingAt(root, "linters"), "default", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "none"})
+	text, err := rootPaths(root, builtPathMode)
+	return string(text), err
+}
+
+// meets is whether a decision for folders reaches into folder: none named is everywhere.
+func meets(folders []string, folder string) bool {
+	return len(folders) == 0 || slices.ContainsFunc(folders, func(f string) bool { return under(folder, f) || under(f, folder) })
 }

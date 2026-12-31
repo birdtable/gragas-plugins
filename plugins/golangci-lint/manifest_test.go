@@ -172,3 +172,23 @@ func TestManifestAsksForAModuleAndARootFile(t *testing.T) {
 		t.Errorf("root_file is %q and needs is %q, want .golangci.yml, built and read by the tool, and root-file", m.RootFile, m.Needs)
 	}
 }
+
+// TestManifestRunsTheSecondFile: gragas prints the line that runs the rules at report, with {shown} once.
+func TestManifestRunsTheSecondFile(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Needs  []string `json:"needs"`
+		Wiring struct {
+			RunLineShown string `json:"run_line_shown"`
+		} `json:"wiring"`
+	}
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
+	}
+	if line := m.Wiring.RunLineShown; line != "golangci-lint run --config {shown}" || !slices.Contains(m.Needs, "run-line-shown") {
+		t.Errorf("wiring.run_line_shown is %q and needs is %q", line, m.Needs)
+	}
+}

@@ -4,7 +4,8 @@
     "members-add",
     "pair-trees",
     "go-module",
-    "root-file"
+    "root-file",
+    "run-line-shown"
   ],
   "kind": "tool",
   "name": "golangci-lint",
@@ -83,6 +84,7 @@
   "wiring": {
     "go_module": true,
     "run_line": "golangci-lint run --config .gragas/presets/golangci-lint/.golangci.yml",
+    "run_line_shown": "golangci-lint run --config {shown}",
     "install": [
       "go",
       "install",

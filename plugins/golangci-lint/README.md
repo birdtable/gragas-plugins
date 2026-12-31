@@ -104,6 +104,12 @@ To spare one rule, write a row.
 the linters' issues in an npm package's Go files are not reported. By golangci-lint's documentation those files are
 still analyzed, and `typecheck` errors are not excluded.
 
+## The rules at report
+
+`build` writes `shown.yml` where a rule is at report or a value waits for a person: golangci-lint's own config with
+those alone and every other linter off. `gragas` prints `golangci-lint run --config <that file>`. golangci-lint takes
+one file for the whole repository, so a rule at report in one folder runs on every folder in that run.
+
 ## A report of your own run
 
 `report` counts the file of `golangci-lint run --output.json.path <file>` by rule and file. An issue counts under each
