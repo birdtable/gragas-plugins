@@ -83,7 +83,7 @@ func TestOpenRoundZeroIsWhatRecordPrints(t *testing.T) {
 }
 
 func TestOpenTheFolderIsEvenedOut(t *testing.T) {
-	got := moved(ran(0, "/tmp/a/x.js"), "/tmp/a", inTheFolder)
+	got := moved(ran(0, "here/a/x.js"), "here/a", inTheFolder)
 	if string(*got.Stdout) != "/scratch/x.js" {
 		t.Fatalf("%s", *got.Stdout)
 	}
