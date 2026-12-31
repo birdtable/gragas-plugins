@@ -27,7 +27,7 @@ var shards = shardTasks()
 var pluginsChecks = append(slices.Clone(shards), "plugins-plants", "plugins-pnpm", "plugins-oasdiff-rules", "ledger", "plugins-configs-ordinary", "plugins-configs-rest")
 
 // extraChecks are every extra check test.yml names: the plugins members' and the checks the push left to CI.
-var extraChecks = append(slices.Clone(pluginsChecks), "go-tests", "go-tests-alone", "hosted-forms", "release-plants", "plugins-load-first", "plugins-load-second")
+var extraChecks = append(slices.Clone(pluginsChecks), "go-tests", "go-tests-alone", "hosted-forms", "release-plants", "os-words", "os-calls", "os-plants", "plugins-load-first", "plugins-load-second")
 
 // pluginsTaskLines is the one command of each member's task: each shard of the member without the red/ switch, with the
 // pinned Go and gragas, numbered from 1 with no gap, and its plants.

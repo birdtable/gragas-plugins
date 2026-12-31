@@ -10,6 +10,5 @@ require (
 require (
 	github.com/birdtable/go-files v0.44.0 // indirect
 	golang.org/x/mod v0.42.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 )
