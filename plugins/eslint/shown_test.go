@@ -64,3 +64,41 @@ func TestManifestRunsTheSecondFile(t *testing.T) {
 		t.Errorf("wiring.run_line_shown is %v and needs is %v", wiring["run_line_shown"], needs)
 	}
 }
+
+// TestTheSecondFileReportsNoCommentAsUnused: the rules that are enforced are not in the second file, so a disable
+// comment for one of them would read as unused. The setting stands before every object that sets one, so that an entry
+// of it that waits holds over it, and the built file does not hold it.
+func TestTheSecondFileReportsNoCommentAsUnused(t *testing.T) {
+	got, err := buildPlugin(t).Build(wire.BuildRequest{
+		ToolVersion: "10.16.0", Mark: "m",
+		Packages: []packageEntries{{Folder: "", Entries: []packageEntry{ofPackage("no-var", nil, nil, []string{"vars"}), ofPackage("no-alert", nil, nil, []string{"alerts"})}}},
+		Level:    []levelled{{Rule: "alerts", Level: levelReport, Folders: []string{}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range got.Files {
+		off := strings.Index(f.Text, `"reportUnusedDisableDirectives": "off"`)
+		if f.Role != wire.RoleShown && off >= 0 || f.Role == wire.RoleShown && (off < 0 || off > strings.Index(f.Text, "no-alert")) {
+			t.Errorf("%s:\n%s", f.Path, f.Text)
+		}
+	}
+}
+
+// TestWhatTheSecondBuildCannotDoIsSaid: a value waits for one rule of an entry whose other rule is at report, and the
+// second file holds one value for both.
+func TestWhatTheSecondBuildCannotDoIsSaid(t *testing.T) {
+	got, err := buildPlugin(t).Build(wire.BuildRequest{
+		ToolVersion: "10.16.0", Mark: "m",
+		Packages: []packageEntries{{Folder: "", Entries: []packageEntry{ofPackage("complexity", wire.Value("10"), nil, []string{"size", "depth"})}}},
+		Level:    []levelled{{Rule: "depth", Level: levelReport, Folders: []string{}}},
+		Shown:    []changedValue{{Rule: "size", Key: "complexity", Target: "source", Value: wire.Value("7"), Folders: []string{}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(got.NotDone, func(n wire.NotDone) bool { return n.Rule == "depth" && n.What == "level-report" }) ||
+		slices.ContainsFunc(got.NotDone, func(n wire.NotDone) bool { return n.What == "change" }) {
+		t.Errorf("not_done = %+v", got.NotDone)
+	}
+}

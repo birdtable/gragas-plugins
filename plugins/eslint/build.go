@@ -252,6 +252,15 @@ func keptError(pkg packageEntries, key, folder string, left []wire.RuleLeftOut, 
 
 // Build writes the config file the project's own config imports, and beside it what is only shown.
 func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
+	return e.build(req)
+}
+
+// unusedQuiet keeps the second run from reporting a disable comment as unused where its rule is one the second file does
+// not hold. It stands first, so that the setting, where it is at report or waits, holds over it.
+const unusedQuiet = "  {\n    \"linterOptions\": {\n      \"reportUnusedDisableDirectives\": \"off\"\n    }\n  }"
+
+// build is Build with first standing before every object that sets something.
+func (e Eslint) build(req wire.BuildRequest, first ...string) (wire.BuildResponse, error) {
 	out := wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}}
 
 	if err := refuseCheckers(req.Packages); err != nil {
@@ -483,7 +492,7 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	}
 	// a build of no object stays empty
 	if len(config.objects) > 0 {
-		config.objects = append([]string{ignorePlaced}, config.objects...)
+		config.objects = append(append([]string{ignorePlaced}, first...), config.objects...)
 	}
 
 	// without a tsconfig.json the typed rules stop the tool, and the file is where its reader learns why
@@ -502,13 +511,14 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		}
 		out.Lines = append(out.Lines, wire.AddLine{Folder: req.StandsAt, File: file, Form: wire.FormModule, Target: target})
 	}
-	shown, needed, err := e.shownConfig(req)
+	shown, needed, unshown, err := e.shownConfig(req)
 	if err != nil {
 		return wire.BuildResponse{}, err
 	}
 	if shown != "" {
 		out.Files = append(out.Files, wire.BuiltFile{Path: shownPath, Text: shown, Role: wire.RoleShown})
 	}
+	out.NotDone = append(out.NotDone, ofShown(req, out.NotDone, unshown)...)
 	// the second file imports what its rules are of, which the built file may not
 	for _, n := range needed {
 		imported[n.Name] = append(imported[n.Name], n.Rules...)
@@ -522,8 +532,9 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 }
 
 // shownConfig is the second file: a config of the rules at report and of the values that wait, and no other rule, as
-// the build writes it, with what it imports. The project's own config is no part of it. "" is none.
-func (e Eslint) shownConfig(req wire.BuildRequest) (string, []wire.Requirement, error) {
+// the build writes it, with what it imports and what that build could not do. The project's own config is no part of it.
+// "" is none.
+func (e Eslint) shownConfig(req wire.BuildRequest) (string, []wire.Requirement, []wire.NotDone, error) {
 	second := req
 	second.Level, second.Shown, second.Own = nil, nil, nil
 	// A value that waits is read as a change, after the changes in effect, so it is the one that holds.
@@ -558,13 +569,30 @@ func (e Eslint) shownConfig(req wire.BuildRequest) (string, []wire.Requirement, 
 		second.Packages[i] = pkg
 	}
 	if !held {
-		return "", nil, nil
+		return "", nil, nil, nil
 	}
-	built, err := e.Build(second)
+	built, err := e.build(second, unusedQuiet)
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
-	return built.Files[0].Text, built.Requires, nil
+	return built.Files[0].Text, built.Requires, built.NotDone, nil
+}
+
+// ofShown is what the second build could not do for a rule at report or a value that waits, less what said holds
+// already. It is said of the second file alone, never of the built one.
+func ofShown(req wire.BuildRequest, said, second []wire.NotDone) []wire.NotDone {
+	var out []wire.NotDone
+	for _, n := range second {
+		asked := slices.ContainsFunc(req.Level, func(l levelled) bool { return l.Level == levelReport && l.Rule == n.Rule }) ||
+			slices.ContainsFunc(req.Shown, func(c changedValue) bool { return c.Rule == n.Rule })
+		if asked && !slices.ContainsFunc(said, func(o wire.NotDone) bool {
+			return o.Rule == n.Rule && o.Why == n.Why && slices.Equal(o.Folders, n.Folders)
+		}) {
+			n.What = "level-report"
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 // meets is whether a decision for folders reaches into folder: none named is everywhere.

@@ -165,13 +165,14 @@ func (p *plug) Build(r wire.BuildRequest) (wire.BuildResponse, error) {
 		return wire.BuildResponse{}, err
 	}
 	resp.Files = append(resp.Files, wire.BuiltFile{Path: mergeFile, Text: string(text), Role: wire.RoleBuilt})
-	shown, err := p.shownText(r)
+	shown, unshown, err := p.shownText(r)
 	if err != nil {
 		return wire.BuildResponse{}, err
 	}
 	if shown != "" {
 		resp.Files = append(resp.Files, wire.BuiltFile{Path: shownFile, Text: shown, Role: wire.RoleShown})
 	}
+	resp.NotDone = append(resp.NotDone, ofShown(r, resp.NotDone, unshown)...)
 	return resp, nil
 }
 
@@ -757,8 +758,8 @@ func drop(merged, theirs *yaml.Node, named, from string) {
 }
 
 // shownText is the second file: the build of the rules at report and of the values that wait, with every other linter
-// off. The project's own lines are no part of it. "" is none.
-func (p *plug) shownText(r wire.BuildRequest) (string, error) {
+// off, and what that build could not do. The project's own lines are no part of it. "" is none.
+func (p *plug) shownText(r wire.BuildRequest) (string, []wire.NotDone, error) {
 	second := r
 	second.Level, second.Shown, second.Own = nil, nil, nil
 	// A value that waits is read as a change, after the changes in effect, so it is the one that holds.
@@ -792,19 +793,36 @@ func (p *plug) shownText(r wire.BuildRequest) (string, error) {
 		}
 	}
 	if len(second.Packages) == 0 {
-		return "", nil
+		return "", nil, nil
 	}
 	built, err := p.Build(second)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	root, err := document([]byte(built.Files[0].Text))
 	if err != nil {
-		return "", plugin.Refusedf("/shown", "%v", err)
+		return "", nil, plugin.Refusedf("/shown", "%v", err)
 	}
 	put(mappingAt(root, "linters"), "default", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "none"})
 	text, err := rootPaths(root, builtPathMode)
-	return string(text), err
+	return string(text), built.NotDone, err
+}
+
+// ofShown is what the second build could not do for a rule at report or a value that waits, less what said holds
+// already. It is said of the second file alone, never of the built one.
+func ofShown(req wire.BuildRequest, said, second []wire.NotDone) []wire.NotDone {
+	var out []wire.NotDone
+	for _, n := range second {
+		asked := slices.ContainsFunc(req.Level, func(l wire.RuleLevel) bool { return l.Level == wire.SetReport && l.Rule == n.Rule }) ||
+			slices.ContainsFunc(req.Shown, func(c wire.RuleChange) bool { return c.Rule == n.Rule })
+		if asked && !slices.ContainsFunc(said, func(o wire.NotDone) bool {
+			return o.Rule == n.Rule && o.Why == n.Why && slices.Equal(o.Folders, n.Folders)
+		}) {
+			n.What = "level-report"
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 // meets is whether a decision for folders reaches into folder: none named is everywhere.

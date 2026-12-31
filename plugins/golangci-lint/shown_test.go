@@ -82,3 +82,26 @@ func TestNothingWaitingIsNoSecondFile(t *testing.T) {
 		}
 	}
 }
+
+// TestAWaitingValueTheSecondFileCannotHoldIsSaid: golangci-lint holds one value of a linter for every file, so a value
+// that waits for one folder of two is in neither file, and that is said of the second file alone.
+func TestAWaitingValueTheSecondFileCannotHoldIsSaid(t *testing.T) {
+	p, err := newPlugin(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := []wire.BuildEntry{{PresetEntry: wire.PresetEntry{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"checked"}}}}
+	got, err := p.Build(wire.BuildRequest{
+		ToolVersion: "2.15.0",
+		Inputs:      []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}},
+		Packages:    []wire.BuildPackage{{Folder: "a", Entries: entries}, {Folder: "b", Entries: entries}},
+		Level:       []wire.RuleLevel{{Rule: "checked", Level: wire.SetReport}},
+		Shown:       []wire.RuleChange{{Rule: "checked", Key: "errcheck", Target: "source", Value: json.RawMessage(`{"check-blank":true}`), Folders: []string{"a"}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.NotDone) == 0 || slices.ContainsFunc(got.NotDone, func(n wire.NotDone) bool { return n.Rule != "checked" || n.What != "level-report" }) {
+		t.Errorf("not_done = %+v", got.NotDone)
+	}
+}

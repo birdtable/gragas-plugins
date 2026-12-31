@@ -54,14 +54,13 @@ func shownFiles(req wire.BuildRequest) ([]wire.BuiltFile, []wire.NotDone) {
 			}
 			value, ok := onCommandLine(kinds[e.Key], e.Value)
 			if !ok || slices.Contains(acting, e.Key) || slices.Contains(hiding, e.Key) || writing[e.Key] || configOnly[e.Key] && value != "false" {
-				say := func(rules []string, what string) {
-					for _, rule := range rules {
-						missed = append(missed, wire.NotDone{Rule: rule, What: what, Folders: []string{pkg.Folder},
-							Why: "the second run cannot set " + e.Key + " on tsc's command line"})
-					}
+				// a value that only waits is said as the second file's too: the built file holds the one in force
+				rules := slices.Concat(report, waits)
+				slices.Sort(rules)
+				for _, rule := range slices.Compact(rules) {
+					missed = append(missed, wire.NotDone{Rule: rule, What: "level-report", Folders: []string{pkg.Folder},
+						Why: "the second run cannot set " + e.Key + " on tsc's command line"})
 				}
-				say(report, "level-report")
-				say(waits, "change")
 				continue
 			}
 			options[e.Key] = value

@@ -162,11 +162,8 @@ func TestTheSecondFileHoldsNoWordThatIsNotAValue(t *testing.T) {
 					t.Errorf("%s %s (waits %v): the second file holds %q", c.key, c.value, waits, f.Text)
 				}
 			}
-			what := "level-report"
-			if waits {
-				what = "change"
-			}
-			if !slices.ContainsFunc(got.NotDone, func(n wire.NotDone) bool { return n.Rule == "r" && n.What == what }) {
+			if !slices.ContainsFunc(got.NotDone, func(n wire.NotDone) bool { return n.Rule == "r" && n.What == "level-report" }) ||
+				slices.ContainsFunc(got.NotDone, func(n wire.NotDone) bool { return n.What == "change" }) {
 				t.Errorf("%s %s (waits %v): not_done does not name it: %+v", c.key, c.value, waits, got.NotDone)
 			}
 		}

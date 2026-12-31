@@ -63,7 +63,9 @@ project's decisions about them:
 - a rule at **warn** is set to `warn` on the files the rule's own object holds;
 - a rule at **report** is left out of the config, and held in `eslint.shown.mjs`, a config the build never loads and
   `gragas` prints a line to run. It holds the values that wait for a person too, and no other rule, and nothing of the
-  project's own config. A rule at report in one folder of a package runs on the whole package there;
+  project's own config. A rule at report in one folder of a package runs on the whole package there. It reports no
+  disable comment as unused. A comment that names a rule of a plugin the file does not load is still reported, as a rule
+  that was not found;
 - a **changed** value is written over the entry's, in the folders the change names.
 
 Three things of the built file are no decision of a project's, and are in it for every project:
