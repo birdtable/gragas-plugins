@@ -4,11 +4,13 @@
 
 Since 6.0.0. It needs the gragas that reads `wiring.judges`.
 
-- Built on gragas-plugin-sdk at commit 8f9dd672.
+- Built on gragas-plugin-sdk at commit 3b464163.
 - A weaker line of `compare` for a path's `ignore` says its patterns, so the line changes with any of them.
 
 **Changed**
 
+- In a project that is a folder of its repository, `check` looks for actionlint's config files at the repository's root too
+  (`config.at_repository`): actionlint takes them from there.
 - The manifest says which files the run line collects by itself (`wiring.judges`): the workflows. gragas asks for no hook line
   and no CI step of actionlint while no file matches one, and says so.
 

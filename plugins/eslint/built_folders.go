@@ -43,6 +43,11 @@ type reading struct {
 // readingOf is the reading of a config, with the built file's text where the config imports it and it is read. reads is
 // how many read steps stand before the probes.
 func readingOf(config []wire.Config, built []byte, reads int) reading {
+	return withAstroProbes(plainReading(config, built, reads), config, built, reads)
+}
+
+// plainReading is the reading of the JavaScript and TypeScript probes, and storybook's.
+func plainReading(config []wire.Config, built []byte, reads int) reading {
 	out := reading{issued: probed(config), root: rootProbes(config), dirs: probedFolders(config)}
 	if built == nil {
 		return out

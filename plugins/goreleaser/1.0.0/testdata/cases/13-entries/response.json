@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": ".goreleaser.yaml: changelog.disable is a template, which can answer either way",
+    "path": "/config"
+  }
+}

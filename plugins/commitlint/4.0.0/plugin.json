@@ -19,6 +19,15 @@
   "delivery": "extend",
   "extends": true,
   "warning": true,
+  "config": {
+    "files": [
+      ".commitlintrc", ".commitlintrc.json", ".commitlintrc.yaml", ".commitlintrc.yml",
+      ".commitlintrc.js", ".commitlintrc.cjs", ".commitlintrc.mjs",
+      "commitlint.config.js", "commitlint.config.cjs", "commitlint.config.mjs",
+      ".commitlintrc.ts", ".commitlintrc.cts", ".commitlintrc.mts",
+      "commitlint.config.ts", "commitlint.config.cts", "commitlint.config.mts"
+    ]
+  },
   "config_loads_code": true,
   "code_configs": [
     "package.json",
@@ -78,5 +87,5 @@
     "inputs": [],
     "mark": false
   },
-  "wasm": "sha256:940b1dcf1b2aa6e0070d95cd0e108c43a8ba91157360cb882f76e26cb0b67452"
+  "wasm": "sha256:4e4e56525387e2e63ebfc6b980f3b13714230f27aa97403b270913b3c6f39ade"
 }

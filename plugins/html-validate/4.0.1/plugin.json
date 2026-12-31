@@ -23,6 +23,10 @@
   "delivery": "extend",
   "extends": true,
   "warning": true,
+  "config": {
+    "files": [".htmlvalidate.json", ".htmlvalidate.mjs", ".htmlvalidate.cjs", ".htmlvalidate.js"],
+    "beside": ["html-validate.config.mjs", "html-validate.config.cjs", "html-validate.config.js", "html-validate.config.mts", "html-validate.config.cts", "html-validate.config.ts"]
+  },
   "config_loads_code": true,
   "code_configs": [
     "package.json"
@@ -66,5 +70,5 @@
   "waive": {
     "comment": "<!-- [html-validate-disable-next {entry} -- gragas waiver {waiver}] -->"
   },
-  "wasm": "sha256:ca610f311f7fabe0f5374fbb4e135b3f4991f45f3e0a38ca6c798c131b21d997"
+  "wasm": "sha256:48f21edb8558f908b814afe459734276de257e99dc54049a39c2bbc4d951a093"
 }

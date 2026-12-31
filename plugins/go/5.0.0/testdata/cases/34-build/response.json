@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the entry of \"vetlint\": the flag allow: a value is a list of words: write [\"a\",\"b\"]",
+    "path": "/packages/0/entries/0"
+  }
+}

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -142,4 +143,34 @@ func TestCompareHoldsTheStrictFamilyOfTypeScript6(t *testing.T) {
 	want(t, lines, unread, []string{"tsconfig.json:2 strict weaker"}, nil)
 	lines, unread = held(t, []string{""}, [2]string{"tsconfig.json", "{\"compilerOptions\": {\"strict\": true,\n\"alwaysStrict\": false}}"})
 	want(t, lines, unread, []string{"tsconfig.json:1 strict covered"}, nil)
+}
+
+// TestCompareHasADirectionForEveryOptionTheRulesAsk: each asked option set the other way is weaker, never unread, and
+// each set the checking way with no entry is an extra. Which way checks more is the compiler's option reference's.
+func TestCompareHasADirectionForEveryOptionTheRulesAsk(t *testing.T) {
+	for key, checks := range map[string]bool{
+		"allowUnreachableCode": false, "allowUnusedLabels": false, "erasableSyntaxOnly": true,
+		"forceConsistentCasingInFileNames": true, "isolatedModules": true,
+		"noPropertyAccessFromIndexSignature": true, "verbatimModuleSyntax": true,
+	} {
+		for _, c := range []struct {
+			asked, set bool
+			want       wire.Verdict
+		}{{true, !checks, wire.VerdictWeaker}, {true, checks, wire.VerdictCovered}, {false, checks, wire.VerdictExtra}} {
+			var entries []wire.BuildEntry
+			if c.asked {
+				entries = []wire.BuildEntry{{PresetEntry: wire.PresetEntry{Key: key, Value: wire.Value(strconv.FormatBool(checks)), Rules: []string{"r"}}}}
+			}
+			got, err := Tsc{}.Compare(wire.CompareRequest{
+				Packages: []wire.BuildPackage{{Entries: entries}},
+				Own:      []wire.File{{Path: "tsconfig.json", Data: wire.Bytes{Data: fmt.Appendf(nil, `{"compilerOptions":{%q:%t}}`, key, c.set)}}},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got.Lines) != 1 || got.Lines[0].Verdict != c.want || len(got.Unread) != 0 {
+				t.Errorf("%s asked=%t set=%t: %+v, unread %v, want %s", key, c.asked, c.set, got.Lines, got.Unread, c.want)
+			}
+		}
+	}
 }

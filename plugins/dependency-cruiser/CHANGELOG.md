@@ -5,7 +5,7 @@
 Since 4.0.0.
 
 - `build` writes the config and `compare` reads the project's own. The project's config extends the built file.
-- Built on gragas-plugin-sdk at commit 8f9dd672.
+- Built on gragas-plugin-sdk at commit 3b464163.
 - A project's config with an option off its default that can change what a check finds (`exclude`, `includeOnly`,
   `focus`, `maxDepth`, `moduleSystems` and any other, but for a `doNotFollow` of `node_modules`), and a JavaScript
   config, are "not judged".

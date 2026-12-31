@@ -13,22 +13,24 @@ import (
 )
 
 // optionsList is the compiler options the pinned TypeScript accepts in a tsconfig: the names in its
-// optionDeclarations that are not limited to the command line, under a first line naming the version.
+// optionDeclarations that are not limited to the command line, each with its kind (boolean, string, number, enum, list
+// or object), under a first line naming the version.
 //
 //go:embed options.txt
 var optionsList string
 
-// pinned is the TypeScript version the list is read from, and known the names on it.
-var pinned, known = readOptions(optionsList)
+// pinned is the TypeScript version the list is read from, known the names on it, and kinds the kind of each.
+var pinned, known, kinds = readOptions(optionsList)
 
-func readOptions(list string) (string, map[string]bool) {
-	head, names, _ := strings.Cut(list, "\n")
+func readOptions(list string) (string, map[string]bool, map[string]string) {
+	head, lines, _ := strings.Cut(list, "\n")
 	version, _, _ := strings.Cut(strings.TrimPrefix(head, "# version "), ",")
-	set := map[string]bool{}
-	for _, n := range strings.Fields(names) {
-		set[n] = true
+	set, kind := map[string]bool{}, map[string]string{}
+	for line := range strings.Lines(lines) {
+		name, k, _ := strings.Cut(strings.TrimSpace(line), " ")
+		set[name], kind[name] = true, k
 	}
-	return version, set
+	return version, set, kind
 }
 
 // refuseUnknownOptions refuses an entry whose key is no compiler option of the pinned TypeScript, and an entry

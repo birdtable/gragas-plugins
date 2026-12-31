@@ -1,0 +1,19 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "entries",
+  "body": {
+    "tool_version": "1.27.5",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".gragas/presets/go/go-analyzers.json",
+        "data": {
+          "text": "{}\n"
+        }
+      }
+    ],
+    "have": [],
+    "target": "source"
+  }
+}

@@ -204,7 +204,10 @@ func TestAFileBelongsToItsDeepestPackage(t *testing.T) {
 	if rows := said(built.Severity.Rules); !strings.Contains(rows, "lower/") {
 		t.Errorf("severity rows = %s, want one for lower/", rows)
 	}
-	want := []wire.NotDone{{Rule: "a", What: "leave-out", Folders: []string{"deep"}, Why: "errcheck is not bound here, and a row for this folder would take the folders below that bind it"}}
+	want := []wire.NotDone{
+		{Rule: "a", What: "leave-out", Folders: []string{"deep"}, Why: "errcheck is not bound here, and a row for this folder would take the folders below that bind it"},
+		{Rule: "b", What: "the warning level", Folders: []string{"lower"}, Why: "errcheck: golangci-lint has one exit code for any finding, so a warning fails the run as an error does"},
+	}
 	if !reflect.DeepEqual(got.NotDone, want) {
 		t.Errorf("not done = %+v, want %+v", got.NotDone, want)
 	}
@@ -268,8 +271,12 @@ func TestAnErrorBelowAWarningHasItsRowFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows := built.Severity.Rules
-	if len(rows) != 3 || len(got.NotDone) != 0 {
-		t.Fatalf("severity rows = %+v, not done = %+v, want three rows and nothing left", rows, got.NotDone)
+	var said []string
+	for _, n := range got.NotDone {
+		said = append(said, n.What+" "+n.Rule+" "+strings.Join(n.Folders, ","))
+	}
+	if len(rows) != 3 || !slices.Equal(said, []string{"the warning level a ", "the warning level c lower/deeper"}) {
+		t.Fatalf("severity rows = %+v, not done = %q, want three rows and the two warnings said", rows, said)
 	}
 	for i, want := range []struct{ folder, severity string }{{"lower/deeper/", "warning"}, {"lower/", "error"}, {"", "warning"}} {
 		if !strings.Contains(rows[i].Path, want.folder) || rows[i].Severity != want.severity {
@@ -278,11 +285,11 @@ func TestAnErrorBelowAWarningHasItsRowFirst(t *testing.T) {
 	}
 }
 
-// TestALinterEveryUseOfWarnsIsAWarning: severity.default is error, so a linter no use holds as an error has its row too,
-// and nothing of its entry is said to be lost. A trial rule is not such a use: a warning fails a run of golangci-lint as
+// TestAWarningSaysItFailsTheRun: severity.default is error, so a linter no use holds as an error has its row
+// too, and not_done says that a warning fails the run. A trial rule is not such a use: a warning fails a run of golangci-lint as
 // an error does, so the adapter names no warning level: the trial entry is written at the level it is bound at, and not_done
 // says it fails as an error (S53).
-func TestALinterEveryUseOfWarnsIsAWarning(t *testing.T) {
+func TestAWarningSaysItFailsTheRun(t *testing.T) {
 	t.Parallel()
 	p, err := newPlugin(adapter)
 	if err != nil {
@@ -306,12 +313,61 @@ func TestALinterEveryUseOfWarnsIsAWarning(t *testing.T) {
 		if level == "warning" {
 			held = strings.Contains(text, `"severity": "warning"`)
 		}
-		said := len(got.NotDone) == 0
-		if level == "error" {
-			said = len(got.NotDone) == 1 && got.NotDone[0].What == "the warning level"
-		}
+		said := len(got.NotDone) == 1 && got.NotDone[0].Rule == "a" && got.NotDone[0].What == "the warning level"
 		if !held || !said {
 			t.Errorf("%s: not done = %+v, built = %s", level, got.NotDone, text)
+		}
+	}
+}
+
+// TestAWarningBesideAnErrorIsSaidWhereItIsWritten: a linter that is an error elsewhere says the warning only of the
+// folder whose row the built file holds, whether the binding or the project's own word made it one, and once. On the
+// same files the error wins and the row that says so stands alone.
+func TestAWarningBesideAnErrorIsSaidWhereItIsWritten(t *testing.T) {
+	t.Parallel()
+	p, err := newPlugin(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := func(severity wire.Severity, rule string) wire.BuildEntry {
+		return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: "errcheck", Target: "source", Severity: severity, Rules: []string{rule}}}
+	}
+	warnA := []wire.RuleLevel{{Rule: "a", Level: wire.SetWarn, Folders: []string{"sub"}}}
+	for name, one := range map[string]struct {
+		packages []wire.BuildPackage
+		level    []wire.RuleLevel
+		want     []string
+	}{
+		"another folder": {packages: []wire.BuildPackage{
+			{Folder: "", Entries: []wire.BuildEntry{entry("error", "a")}},
+			{Folder: "sub", Entries: []wire.BuildEntry{entry("warning", "b")}},
+		}, want: []string{"the warning level b sub"}},
+		"the project's word": {packages: []wire.BuildPackage{
+			{Folder: "", Entries: []wire.BuildEntry{entry("error", "a")}},
+		}, level: warnA, want: []string{"the warning level a sub"}},
+		"bound and the project's word": {packages: []wire.BuildPackage{
+			{Folder: "", Entries: []wire.BuildEntry{entry("error", "b")}},
+			{Folder: "sub", Entries: []wire.BuildEntry{entry("warning", "a")}},
+		}, level: warnA, want: []string{"the warning level a sub"}},
+		"the same files": {packages: []wire.BuildPackage{
+			{Folder: "", Entries: []wire.BuildEntry{entry("error", "a"), entry("warning", "b")}},
+		}, want: []string{"level-warn b "}},
+	} {
+		got, err := p.Build(wire.BuildRequest{
+			ToolVersion: "2.15.0",
+			Inputs:      []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}},
+			Packages:    one.packages,
+			Level:       one.level,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var said []string
+		for _, n := range got.NotDone {
+			said = append(said, n.What+" "+n.Rule+" "+strings.Join(n.Folders, ","))
+		}
+		if !slices.Equal(said, one.want) {
+			t.Errorf("%s: not done = %q, want %q", name, said, one.want)
 		}
 	}
 }

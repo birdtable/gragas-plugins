@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "yaml: line 1: did not find expected node content",
+    "path": "/config/0/data"
+  }
+}

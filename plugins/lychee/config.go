@@ -92,33 +92,11 @@ func readConfig(config []wire.Config) (settings, error) {
 		if c.Data == nil {
 			return s, plugin.Refusedf(at, "%s came with no bytes (a file over 1 MiB), and a lychee config is not that long", c.Path)
 		}
-		keys := map[string]any{}
-		if err := toml.Unmarshal(c.Data.Data, &keys); err != nil {
-			return s, plugin.Refusedf(data, "the config does not parse as TOML, so lychee would not load it: %v", err)
+		keys, patterns, err := keysIn(data, c.Data.Data)
+		if err != nil {
+			return s, err
 		}
-		for _, k := range slices.Sorted(maps.Keys(keys)) {
-			if why, refused := refusedKeys[k]; refused {
-				return s, plugin.Refusedf(data, "%s is set, and %s", k, why)
-			}
-			if _, neutral := neutralKeys[k]; !neutral && k != entryKey && !slices.Contains(optionKeys, k) {
-				return s, plugin.Refusedf(data, "%s is no key the plugin knows, so it cannot tell what it does to the check", k)
-			}
-		}
-		if v, set := keys[entryKey]; set {
-			if _, ok := v.(bool); !ok {
-				return s, plugin.Refusedf(data, "offline is not true or false")
-			}
-		}
-		if keys["cache"] == true {
-			return s, plugin.Refusedf(data, "cache = true is refused: lychee would take a link %s holds as answered and not check it", cacheName)
-		}
-		if v, set := keys["exclude_path"]; set {
-			patterns, err := compiled(v)
-			if err != nil {
-				return s, plugin.Refusedf(data, "exclude_path cannot be read, so the plugin cannot tell which files it leaves out: %v", err)
-			}
-			s.leftOut = append(s.leftOut, patterns...)
-		}
+		s.leftOut = append(s.leftOut, patterns...)
 		read[p] = keys
 		s.files = append(s.files, p)
 	}
@@ -141,6 +119,39 @@ func readConfig(config []wire.Config) (settings, error) {
 		}
 	}
 	return s, nil
+}
+
+// keysIn is the keys of one config, each held to the allowlist, and the patterns of its exclude_path. A refusal is at
+// the path at.
+func keysIn(at string, b []byte) (map[string]any, []*regexp.Regexp, error) {
+	keys := map[string]any{}
+	if err := toml.Unmarshal(b, &keys); err != nil {
+		return nil, nil, plugin.Refusedf(at, "the config does not parse as TOML, so lychee would not load it: %v", err)
+	}
+	for _, k := range slices.Sorted(maps.Keys(keys)) {
+		if why, refused := refusedKeys[k]; refused {
+			return nil, nil, plugin.Refusedf(at, "%s is set, and %s", k, why)
+		}
+		if _, neutral := neutralKeys[k]; !neutral && k != entryKey && !slices.Contains(optionKeys, k) {
+			return nil, nil, plugin.Refusedf(at, "%s is no key the plugin knows, so it cannot tell what it does to the check", k)
+		}
+	}
+	if v, set := keys[entryKey]; set {
+		if _, ok := v.(bool); !ok {
+			return nil, nil, plugin.Refusedf(at, "offline is not true or false")
+		}
+	}
+	if keys["cache"] == true {
+		return nil, nil, plugin.Refusedf(at, "cache = true is refused: lychee would take a link %s holds as answered and not check it", cacheName)
+	}
+	var patterns []*regexp.Regexp
+	if v, set := keys["exclude_path"]; set {
+		var err error
+		if patterns, err = compiled(v); err != nil {
+			return nil, nil, plugin.Refusedf(at, "exclude_path cannot be read, so the plugin cannot tell which files it leaves out: %v", err)
+		}
+	}
+	return keys, patterns, nil
 }
 
 // compiled is a list of patterns, matched anywhere in a path as lychee matches them.

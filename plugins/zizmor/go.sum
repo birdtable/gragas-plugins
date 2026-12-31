@@ -1,9 +1,9 @@
-github.com/birdtable/go-files v0.29.0 h1:Pt7ZMkqAMXZ5L+NtP236ewv4ls8WlkX8Ocq6I0r9Ze0=
-github.com/birdtable/go-files v0.29.0/go.mod h1:AxFbIfcaHk7Q8v9/UVt/DPly74qUtg352PQ0Nbm9Qd8=
+github.com/birdtable/go-files v0.44.0 h1:zsQwRxxMyhI5TthzkoiA/QnRaKrS6XS56m4z+wtiIJA=
+github.com/birdtable/go-files v0.44.0/go.mod h1:AxFbIfcaHk7Q8v9/UVt/DPly74qUtg352PQ0Nbm9Qd8=
 github.com/birdtable/go-testkit v0.18.0 h1:MGAnKb4gjQoPj9+vBr6fTEK0qKJH9DksmgnI0XkHN6E=
 github.com/birdtable/go-testkit v0.18.0/go.mod h1:Ul+pTh6rbkqEP+37tSWglPF3lje+5kkU/kFcn3FYViA=
-github.com/birdtable/gragas-plugin-sdk v0.17.1-0.20261230074140-8f9dd6721ee9 h1:MVj4KVx6XrgUodYiGSG8IePp0/p58aDmaGsE/HyORZ0=
-github.com/birdtable/gragas-plugin-sdk v0.17.1-0.20261230074140-8f9dd6721ee9/go.mod h1:ztt0AgSQA/UTFlq5KbPZdgGg1/zCH7F5XO4b7fvCAjU=
+github.com/birdtable/gragas-plugin-sdk v0.17.1-0.20261231192034-3b464163ffcb h1:FwNy8SXO3Mvv+R6o5sVLhA2Z2axzNnGb6vUYUb/3JHE=
+github.com/birdtable/gragas-plugin-sdk v0.17.1-0.20261231192034-3b464163ffcb/go.mod h1:Lrh9ythHti54MpxEIgnFbgT6clrfDRWjUiEKYOedpG0=
 github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 h1:1EYB5IzjZawrrnELUi78f9fPu57HuXjmddZPjrls/28=
 github.com/santhosh-tekuri/jsonschema/v6 v6.0.3/go.mod h1:JXeL+ps8p7/KNMjDQk3TCwPpBy0wYklyWTfbkIzdIFU=
 go.yaml.in/yaml/v3 v3.0.6 h1:zcDfvjXEqTQmpjniUBLc91xYJMB2c4QOFxEF/LCEckM=

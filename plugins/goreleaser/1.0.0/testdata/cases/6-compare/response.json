@@ -1,0 +1,24 @@
+{
+  "ok": {
+    "lines": [
+      {
+        "file": ".goreleaser.yaml",
+        "line": 4,
+        "end_line": 4,
+        "rule": "supply.licences.6",
+        "folders": [
+          ""
+        ],
+        "verdict": "weaker",
+        "ours": [
+          "LICENSE",
+          "NOTICE"
+        ],
+        "theirs": "a bare binary for windows, without LICENSE and NOTICE",
+        "looser": true
+      }
+    ],
+    "missing": [],
+    "unread": []
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "changie.yaml",
+        "text": "# changie does not read this. It holds what the rules ask of the project's own config, which gragas\n# compares with it.\n{\"unreleasedDir\":\"unreleased\"}\n",
+        "role": "built",
+        "folder": ""
+      }
+    ],
+    "requires": [],
+    "lines": [],
+    "not_done": [
+      {
+        "rule": "supply.release.5",
+        "what": "run",
+        "folders": [
+          ""
+        ],
+        "why": "no run of changie is judged: the project's own config is compared"
+      }
+    ]
+  }
+}

@@ -25,6 +25,8 @@ const (
 type settings struct {
 	name, text         string
 	included, excluded map[string]bool
+	// writesIncluded and writesExcluded say that the config has the list, empty or not.
+	writesIncluded, writesExcluded bool
 }
 
 // expand is a rule name and, for an alias, the rules it stands for.
@@ -108,6 +110,8 @@ func readConfig(config []wire.Config) (settings, error) {
 			}
 		}
 	}
+	_, s.writesIncluded = keys["included_rules"]
+	_, s.writesExcluded = keys["excluded_rules"]
 	s.name, s.text = c.Path, ""
 	return s, nil
 }

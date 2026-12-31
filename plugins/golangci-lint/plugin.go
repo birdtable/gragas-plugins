@@ -9,7 +9,6 @@ import (
 	"maps"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/declarative"
@@ -94,16 +93,12 @@ var oldNames = map[string]string{
 	"megacheck": "staticcheck", "stylecheck": "staticcheck", "vet": "govet", "vetshadow": "govet",
 }
 
-// Preset is the declarative preset, asked with one entry for each rule of an entry, so a linter's comment in the list
-// names every rule that binds it: the SDK's writer joins the rules of one key, and takes only the
-// first rule of an entry. Each of the copies carries its entry's key, value, options, severity and trial, so the list and
-// the settings are what the entry alone writes, and an entry the tool cannot switch on is refused (enable.go).
-// A refusal at a copy points into a request the engine never sent, so its pointer is turned back to the entry the copy
-// was made from.
+// Preset is the declarative preset: the SDK's writer is asked once, for each entry as it was sent. An entry the tool
+// cannot switch on is refused (enable.go). A refusal of the writer points into the one package it was given, whose
+// entries are the request's, in order.
 func (p *plug) preset(req presetRequest) (presetResponse, error) {
 	each := req
 	each.Entries = nil
-	var from []int
 	for i, e := range req.Entries {
 		if now, old := oldNames[strings.ToLower(e.Key)]; old {
 			return presetResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/key", i), "%q is a linter's name of golangci-lint 1: name %s", e.Key, now)
@@ -111,18 +106,13 @@ func (p *plug) preset(req presetRequest) (presetResponse, error) {
 		if len(e.Rules) == 0 {
 			return presetResponse{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/rules", i), "the entry of %s names no rule", e.Key)
 		}
-		for _, r := range e.Rules {
-			one := e
-			one.Rules = []string{r}
-			// The options are written into the settings below and true is the linter switched on, so the list is
-			// not the place for either and the SDK is not to say they are lost.
-			one.Options = nil
-			if string(one.Value) == "true" {
-				one.Value = nil
-			}
-			each.Entries = append(each.Entries, one)
-			from = append(from, i)
+		// The options are written into the settings below and true is the linter switched on, so the list is
+		// not the place for either and the SDK is not to say they are lost.
+		e.Options = nil
+		if string(e.Value) == "true" {
+			e.Value = nil
 		}
+		each.Entries = append(each.Entries, e)
 	}
 	if err := refuseUnknown(req.Entries); err != nil {
 		return presetResponse{}, err
@@ -140,7 +130,7 @@ func (p *plug) preset(req presetRequest) (presetResponse, error) {
 	resp, err := p.written(each)
 	var we *wire.Error
 	if errors.As(err, &we) {
-		we.Path = entryOf(strings.TrimPrefix(we.Path, "/packages/0"), from)
+		we.Path = strings.TrimPrefix(we.Path, "/packages/0")
 	}
 	for i := range resp.Files {
 		joined, notes, werr := s.joined(withoutMark(resp.Files[i].Text))
@@ -190,25 +180,6 @@ func withoutMark(text string) string {
 		return rest
 	}
 	return text
-}
-
-// entryOf is a pointer into the copies of Preset as a pointer into the engine's request: /entries/<n> and what is below
-// it name the entry copy n was made from. Any other pointer is the same in both.
-func entryOf(at string, from []int) string {
-	rest, ok := strings.CutPrefix(at, "/entries/")
-	if !ok {
-		return at
-	}
-	n, below, deeper := strings.Cut(rest, "/")
-	i, err := strconv.Atoi(n)
-	if err != nil || i < 0 || i >= len(from) || strconv.Itoa(i) != n {
-		return at
-	}
-	out := "/entries/" + strconv.Itoa(from[i])
-	if deeper {
-		out += "/" + below
-	}
-	return out
 }
 
 // configData is the bytes of a config: those the engine gave, or those a read step found.
@@ -465,14 +436,4 @@ func (p *plug) staticEntries(req wire.EntriesRequest) (wire.EntriesResponse, err
 		return out, plugin.Unreadablef("/config/0", "%v", err)
 	}
 	return out, nil
-}
-
-// Report is not one of this plugin's operations.
-func (p *plug) Report(wire.ReportRequest) (wire.ReportResponse, error) {
-	return wire.ReportResponse{}, plugin.Unsupportedf("this plugin does not provide the operation report")
-}
-
-// Comments is not one of this plugin's operations.
-func (p *plug) Comments(wire.CommentsRequest) (wire.CommentsResponse, error) {
-	return wire.CommentsResponse{}, plugin.Unsupportedf("this plugin does not provide the operation comments")
 }

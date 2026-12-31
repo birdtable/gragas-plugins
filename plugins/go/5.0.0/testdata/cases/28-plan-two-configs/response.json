@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "go-analyzers.json is the one file read; a second says nothing",
+    "path": "/config/1/data"
+  }
+}

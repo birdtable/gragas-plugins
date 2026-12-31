@@ -97,3 +97,88 @@ func TestAChangeAsksForNoMoreThanItNames(t *testing.T) {
 		t.Errorf("a change for a rule that is left out: %q\n%s", named, text)
 	}
 }
+
+// TestTheSecondFileHoldsNoWordThatIsNotAValue: a value that tsc would split, read as an option, or act on is named under
+// not_done and is on no command line, whether it stands on a rule at report or waits in shown.
+func TestTheSecondFileHoldsNoWordThatIsNotAValue(t *testing.T) {
+	p, err := declarative.New(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	build := func(key, value string, waits bool) wire.BuildResponse {
+		e := wire.PresetEntry{Key: key, Target: "source", Severity: wire.SeverityError, Value: wire.Value(value), Rules: []string{"r"}}
+		req := wire.BuildRequest{ToolVersion: "6.0.3", Mark: "m"}
+		if waits {
+			e.Value = wire.Value("false")
+			req.Shown = []wire.RuleChange{{Rule: "r", Key: key, Target: "source", Value: wire.Value(value)}}
+		} else {
+			req.Level = []wire.RuleLevel{{Rule: "r", Level: wire.SetReport}}
+		}
+		req.Packages = []wire.BuildPackage{{Entries: []wire.BuildEntry{{PresetEntry: e}}}}
+		got, err := Tsc{p}.Build(req)
+		if err != nil {
+			t.Fatalf("%s %s (waits %v): %v", key, value, waits, err)
+		}
+		return got
+	}
+	for _, c := range []struct {
+		key, value string
+		shownOnly  bool // Build refuses the entry itself
+	}{
+		{key: "jsxImportSource", value: `"a\u000b--generateTrace\u000bout"`},
+		{key: "jsxImportSource", value: `"a\fb"`},
+		{key: "jsxImportSource", value: `"a\u0000b"`},
+		{key: "jsxImportSource", value: `"a\tb"`},
+		{key: "jsxImportSource", value: `"a\"b"`},
+		{key: "jsxImportSource", value: `" --watch"`},
+		{key: "jsxImportSource", value: `"null"`},
+		{key: "types", value: `["--init"]`},
+		{key: "types", value: `["node", " --watch"]`},
+		{key: "types", value: `["null"]`},
+		{key: "types", value: `"node"`},
+		{key: "strict", value: `"--init"`},
+		{key: "strict", value: `"@some/file"`},
+		{key: "strict", value: `"true"`},
+		{key: "maxNodeModuleJsDepth", value: `"1"`},
+		{key: "target", value: `true`},
+		{key: "init", value: `true`},
+		{key: "version", value: `true`},
+		{key: "all", value: `true`},
+		{key: "project", value: `"x"`},
+		{key: "noEmit", value: `false`},
+		{key: "noCheck", value: `false`},
+		{key: "noCheck", value: `true`, shownOnly: true},
+		{key: "generateTrace", value: `false`},
+		{key: "generateCpuProfile", value: `false`},
+		{key: "tsBuildInfoFile", value: `"x"`, shownOnly: true},
+	} {
+		for _, waits := range []bool{false, true} {
+			if c.shownOnly && !waits {
+				continue
+			}
+			got := build(c.key, c.value, waits)
+			for _, f := range got.Files {
+				if f.Role == wire.RoleShown {
+					t.Errorf("%s %s (waits %v): the second file holds %q", c.key, c.value, waits, f.Text)
+				}
+			}
+			if !slices.ContainsFunc(got.NotDone, func(n wire.NotDone) bool { return n.Rule == "r" && n.What == "level-report" }) ||
+				slices.ContainsFunc(got.NotDone, func(n wire.NotDone) bool { return n.What == "change" }) {
+				t.Errorf("%s %s (waits %v): not_done does not name it: %+v", c.key, c.value, waits, got.NotDone)
+			}
+		}
+	}
+	for key, c := range map[string]struct{ value, word string }{
+		"jsxImportSource":      {`"@emotion/react"`, "@emotion/react"},
+		"types":                {`["@types/x", "node"]`, "@types/x,node"},
+		"maxNodeModuleJsDepth": {`2`, "2"},
+		"outDir":               {`"a b"`, `"a b"`},
+	} {
+		got := build(key, c.value, false)
+		if !slices.ContainsFunc(got.Files, func(f wire.BuiltFile) bool {
+			return f.Role == wire.RoleShown && strings.Contains(f.Text, " --"+key+" "+c.word+" ")
+		}) {
+			t.Errorf("%s %s is not on the command line: %+v", key, c.value, got.Files)
+		}
+	}
+}

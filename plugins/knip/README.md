@@ -18,6 +18,9 @@ knip has one set of rules for a whole run. An issue type on for one folder is on
 be left out, lowered or narrowed to some files is listed as not done. knip gives an issue type no value, so a changed
 value is listed as not done too.
 
+A rule on trial is written at `warn`. Beside an enforced rule of the same issue type the type stays an error, and the
+trial rule is named as not done.
+
 An entry is one of knip's issue types, ranked `error` or `warn` by knip's `rules`. `nsExports`, `nsTypes` and `cycles`
 are off unless `include` names them.
 

@@ -18,7 +18,8 @@ import (
 // their own folders, and compare says what they do to the rulebook's. gragas settles everything before the call.
 
 const (
-	shownName  = "shown.json"
+	// ast-grep reads every .yml and .yaml of a ruleDirs folder, so the second file ends in neither
+	shownName  = "shown.rules"
 	presetsDir = ".gragas/presets/ast-grep"
 )
 
@@ -86,11 +87,9 @@ func (m merger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	out := wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}}
 	// a rule at report is in no built file, as a rule left out is
 	left := slices.Clone(req.LeftOut)
-	var report []wire.RuleLevel
 	for _, l := range req.Level {
 		if l.Level == wire.SetReport {
 			left = append(left, wire.RuleLeftOut{Rule: l.Rule, Folders: l.Folders})
-			report = append(report, l)
 		}
 	}
 	packages, ignores, missed := leaveOut(req.Packages, left)
@@ -303,17 +302,83 @@ func (m merger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	out.Files = append(out.Files, wire.BuiltFile{Path: rulesFile, Text: text, Role: wire.RoleBuilt})
 	out.Lines = append(out.Lines, wire.AddLine{Folder: "", File: "sgconfig.yml", At: "/ruleDirs", Form: "list", Target: presetsDir})
 
-	if len(report)+len(req.Shown) > 0 {
-		b, err := json.MarshalIndent(struct {
-			Report []wire.RuleLevel  `json:"report"`
-			Shown  []wire.RuleChange `json:"shown"`
-		}{report, req.Shown}, "", "  ")
-		if err != nil {
-			return wire.BuildResponse{}, err
-		}
-		out.Files = append(out.Files, wire.BuiltFile{Path: shownName, Text: string(b) + "\n", Role: wire.RoleShown})
+	shown, unshown, err := m.shownText(req)
+	if err != nil {
+		return wire.BuildResponse{}, err
 	}
+	if shown != "" {
+		out.Files = append(out.Files, wire.BuiltFile{Path: shownName, Text: shown, Role: wire.RoleShown})
+	}
+	out.NotDone = append(out.NotDone, ofShown(req, out.NotDone, unshown)...)
 	return out, nil
+}
+
+// shownText is the second file: a rule file of the rules at report and of the values that wait, and no other rule, as
+// the build writes it, with what that build could not do. The project's own rules are no part of it. "" is none.
+func (m merger) shownText(req wire.BuildRequest) (string, []wire.NotDone, error) {
+	second := req
+	second.Level, second.Shown, second.Own = nil, nil, nil
+	// A value that waits is read as a change, after the changes in effect, so it is the one that holds.
+	second.Changed = slices.Concat(req.Changed, req.Shown)
+	second.Packages = nil
+	held := false
+	for _, pkg := range req.Packages {
+		var entries []wire.BuildEntry
+		for _, e := range pkg.Entries {
+			var rules []string
+			for _, rule := range e.Rules {
+				if slices.ContainsFunc(req.Level, func(d wire.RuleLevel) bool {
+					return d.Level == wire.SetReport && d.Rule == rule && meets(d.Folders, pkg.Folder)
+				}) {
+					rules = append(rules, rule)
+				}
+			}
+			for _, c := range req.Shown {
+				if c.Key == e.Key && c.Target == e.Target && slices.Contains(e.Rules, c.Rule) && meets(c.Folders, pkg.Folder) {
+					rules = append(rules, c.Rule)
+				}
+			}
+			if len(rules) > 0 {
+				slices.Sort(rules)
+				e.Rules = slices.Compact(rules)
+				entries = append(entries, e)
+				held = true
+			}
+		}
+		// a package with nothing left stays one, so that a rule above it is still held apart from its folder
+		pkg.Entries = entries
+		second.Packages = append(second.Packages, pkg)
+	}
+	if !held {
+		return "", nil, nil
+	}
+	built, err := m.Build(second)
+	if err != nil {
+		return "", nil, err
+	}
+	return built.Files[0].Text, built.NotDone, nil
+}
+
+// ofShown is what the second build could not do for a rule at report or a value that waits, less what said holds
+// already. It is said of the second file alone, never of the built one.
+func ofShown(req wire.BuildRequest, said, second []wire.NotDone) []wire.NotDone {
+	var out []wire.NotDone
+	for _, n := range second {
+		asked := slices.ContainsFunc(req.Level, func(l wire.RuleLevel) bool { return l.Level == wire.SetReport && l.Rule == n.Rule }) ||
+			slices.ContainsFunc(req.Shown, func(c wire.RuleChange) bool { return c.Rule == n.Rule })
+		if asked && !slices.ContainsFunc(said, func(o wire.NotDone) bool {
+			return o.Rule == n.Rule && o.Why == n.Why && slices.Equal(o.Folders, n.Folders)
+		}) {
+			n.What = "level-report"
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// meets is whether a decision for folders reaches into folder: none named is everywhere.
+func meets(folders []string, folder string) bool {
+	return len(folders) == 0 || slices.ContainsFunc(folders, func(f string) bool { return under(folder, f) || under(f, folder) })
 }
 
 // refusedAsSent is the refusal of the first package whose entries the SDK does not take, pointing at the entry where it

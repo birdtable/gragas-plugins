@@ -1,6 +1,7 @@
 package main
 
 import (
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -135,6 +136,42 @@ func TestCompareSaysFilesOfOneKindThatAreIgnored(t *testing.T) {
 		}
 		if len(out.Lines) != 0 || !slices.ContainsFunc(out.Unseen, func(u wire.Unread) bool { return strings.Contains(u.Why, "no config is printed for some files") }) {
 			t.Errorf("%s: lines %v, unread %v, unseen %v", object, out.Lines, out.Unread, out.Unseen)
+		}
+	}
+}
+
+// TestARowOfAPackageBeginsWithItsFolderAndOfTheRootWithNone: the root has no folder to name, so its rows do not begin
+// with a ": " of nothing.
+func TestARowOfAPackageBeginsWithItsFolderAndOfTheRootWithNone(t *testing.T) {
+	for folder, prefix := range map[string]string{"": "", "apps/web": "apps/web: "} {
+		packages := []packageEntries{{Folder: folder, Entries: []packageEntry{{PresetEntry: wire.PresetEntry{Key: "no-console", Target: "source", Severity: wire.SeverityError, Rules: []string{"logs"}}}}}}
+		built := builtOf(t, "", packages...)
+		config := "export default [{ rules: { \"no-console\": \"error\" } }, { files: [\"" + path.Join(folder, "**/*.{js,ts}") + "\"] }, { files: [\"" + path.Join(folder, "legacy/**") + "\"], rules: { \"no-console\": \"off\" } }];\n"
+		ask := func(undefined func(i int) bool) wire.CompareResponse {
+			results := planned(t, builtPath, config, built, `{"no-console":[2]}`)
+			for i := range results {
+				if results[i].Kind == wire.KindRun && undefined(i) {
+					results[i].Stdout = &wire.Bytes{Data: []byte("undefined\n")}
+				}
+			}
+			out, err := buildPlugin(t).Compare(wire.CompareRequest{
+				ToolVersion: "10.16.0", Packages: packages, Results: results,
+				Own: []wire.File{{Path: builtPath, Data: wire.Bytes{Data: []byte(config)}}},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return out
+		}
+		none := ask(func(int) bool { return true })
+		if !slices.ContainsFunc(none.Unread, func(u wire.Unread) bool { return u.Why == prefix+"no config was printed" }) {
+			t.Errorf("%q: unread %v", folder, none.Unread)
+		}
+		// the first prints are the package's own, and those after them are of the folder the config names
+		first := len(planned(t, builtPath, config, built, `{}`)) - 2
+		below := ask(func(i int) bool { return i >= first })
+		if !slices.ContainsFunc(below.Unseen, func(u wire.Unread) bool { return strings.HasPrefix(u.Why, prefix+"the config names ") }) {
+			t.Errorf("%q: unseen %v", folder, below.Unseen)
 		}
 	}
 }

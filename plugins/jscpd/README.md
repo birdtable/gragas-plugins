@@ -13,6 +13,8 @@ reaches it. Each clone is one error with the key `jscpd/duplicate-code`, at its 
 under `not_done`, and so is what one config cannot carry. A project runs it with
 `jscpd --config .gragas/presets/jscpd/jscpd.json --exit-code=1 .`, since jscpd by itself exits 0 on a clone.
 
+A rule on trial fails a run like any other, since jscpd has no warning level, and is named under `not_done`.
+
 `compare` reads the text of the project's own config, under either of jscpd's spellings of a key. A higher number
 finds fewer clones and reads weaker, a number left out counts as jscpd's own, and every key not known to hide
 nothing reads weaker. gragas hands the plugin the three files the manifest names, not the `jscpd` key of

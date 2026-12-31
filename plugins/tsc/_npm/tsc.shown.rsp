@@ -1,0 +1,1 @@
+-p "tsconfig.json" --noUnusedLocals true --incremental false --composite false

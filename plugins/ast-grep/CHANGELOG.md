@@ -4,7 +4,9 @@
 
 Since 5.0.0.
 
-- Built on gragas-plugin-sdk at commit 8f9dd672.
+- Built on gragas-plugin-sdk at commit 3b464163.
+- Added: `report` counts the file of the project's own `ast-grep scan --json` by rule and file.
+- Added: `comments` lists the `ast-grep-ignore` comments of source files.
 
 ## 5.0.0
 
@@ -12,6 +14,8 @@ Since 4.0.0. A major version: the manifest is of plugin contract 4. It is the on
 
 **Changed**
 
+- `shown.rules` is a rule file ast-grep runs: the rules at report and the values that wait, and no other rule. `gragas`
+  prints the line that runs it (`wiring.run_line_shown`).
 - `preset` and `merge` are gone, as operations and from the manifest. `build` writes `rules.yml` for every package,
   and `compare` reads the project's own rule files line by line. ast-grep's config takes in the built rules, so those
   files stay the project's own.

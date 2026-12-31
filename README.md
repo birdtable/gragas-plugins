@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-The plugins that connect [gragas](https://github.com/birdtable/gragas) to each tool: `actionlint`, `agnix`, `ast-grep`, `commitlint`, `conftest`, `cspell`, `dependency-cruiser`, `eslint`, `gitleaks`, `go`, `golangci-lint`, `html-validate`, `jscpd`, `knip`, `lychee`, `markdownlint-cli2`, `oasdiff`, `osv-scanner`, `prettier`, `rulebook-checks`, `spectral`, `squawk`, `stylelint`, `syncpack`, `tsc`, `vale`, `vitest` and `zizmor`.
+The plugins that connect [gragas](https://github.com/birdtable/gragas) to each tool: `actionlint`, `agnix`, `ast-grep`, `changie`, `commitlint`, `conftest`, `cspell`, `dependency-cruiser`, `eslint`, `gitleaks`, `go`, `golangci-lint`, `goreleaser`, `html-validate`, `jscpd`, `knip`, `lychee`, `markdownlint-cli2`, `oasdiff`, `osv-scanner`, `prettier`, `rulebook-checks`, `spectral`, `squawk`, `stylelint`, `syncpack`, `tsc`, `vale`, `vitest` and `zizmor`.
 
 gragas names no tool. A plugin is a WebAssembly module with a `plugin.json` manifest. It answers gragas's five operations (`plan`, `entries`, `findings`, `rank` and `preset`) for one tool, and gragas runs it with [wazero](https://wazero.io). The plugins are written with [gragas-plugin-sdk](https://github.com/birdtable/gragas-plugin-sdk); its `declarative` package covers a tool whose rules are a flat list, with no code of your own.
 
@@ -26,7 +26,7 @@ A new bundle's cases and recordings are written by `gate/record`, in a `plugin-r
 
     {"tool":"<tool>","version":"1.2.3","calls":[{"op":"entries","config":["tool.toml"]},{"op":"findings","fixtures":["src/a.txt"]}]}
 
-The tool is the one a pin names, a row of `tools.yaml`, the npm lock `tools/<tool>/package-lock.json` or `tools/<tool>.mod` with its sum. A call may name its case's number with `"case"`. Read the files of the run's artifact before committing them. Each call's raw output is kept in `testdata/recordings/<tool version>/call-<n>-<op>/`, and a bundle that already holds a recording is refused: remove the old ones in the branch's commit first.
+The tool is the one a pin names, a row of `tools.yaml`, the npm lock `tools/<tool>/package-lock.json` or `tools/<tool>.mod` with its sum. A call may name its case's number with `"case"`. It may also name one folder below `testdata/record/` with `"folder"`: that folder's files lie at the project's root for this call alone, and its `config` and `fixtures` name them from there. So two calls can give a tool two files of one name. Read the files of the run's artifact before committing them. Each call's raw output is kept in `testdata/recordings/<tool version>/call-<n>-<op>/`, and a bundle that already holds a recording is refused: remove the old ones in the branch's commit first.
 
 A tool's npm lock is made by the same workflow. It cannot be dispatched while `main` does not have it, so the `record/` branch's copy sets `PLUGIN` to the tool's folder under `tools/`, holding its `package.json`, and `BEFORE` to an RFC 3339 time at least 7 days old. It then records nothing and uploads `package.json` with the `package-lock.json` npm resolves as of that time, running no package's script.
 

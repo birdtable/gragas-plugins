@@ -25,8 +25,16 @@ func gathered(have ...wire.Result) wire.Gathered {
 	return wire.Gathered{ToolVersion: "1.27.5", Scratch: "/scratch", Config: []wire.Config{}, Have: append([]wire.Result{}, have...)}
 }
 
+// config is what is gathered for a config of these texts, each as the placed file.
+func config(texts ...string) wire.Gathered {
+	g := gathered()
+	g.Config = configs(texts...)
+	return g
+}
+
 func cases() []kase {
-	tools := read(file("tools/go.mod", mod), file("tools/go.sum", "example.test/analyzers v1.2.3 h1:abc=\n"))
+	placedFile := file(placedAt, `{"on": ["vetlint"], "flags": {"vetlint.allow": "a,b"}}`)
+	tools := read(file("tools/go.mod", mod), file("tools/go.sum", "example.test/analyzers v1.2.3 h1:abc=\n"), placedFile)
 	built := ran(0, "/cache/vetlint\n", "")
 	fx := []string{"a/a.go", "a/clean.go"}
 	both := `{"Dir": "/scratch/a", "GoFiles": ["a.go", "clean.go"]}`
@@ -43,13 +51,21 @@ func cases() []kase {
 		{"1-plan", "plan", pl(0, gathered(), fx...)},
 		{"2-plan", "plan", pl(1, gathered(tools), fx...)},
 		{"3-plan", "plan", pl(2, gathered(tools, built), fx...)},
-		{"4-plan", "plan", pl(1, gathered(read(file("tools/go.mod", "module x\n"))), fx...)},
-		{"5-plan", "plan", pl(1, gathered(read(file("tools/go.mod", "tool a/x\ntool a/y\n"))), fx...)},
+		{"4-plan", "plan", pl(1, gathered(read(file("tools/go.mod", "module x\n"), placedFile)), fx...)},
+		{"5-plan", "plan", pl(1, gathered(read(file("tools/go.mod", "tool a/x\ntool a/y\n"), placedFile)), fx...)},
 		{"6-plan", "plan", pl(1, gathered(), fx...)},
 		{"7-plan", "plan", pl(2, gathered(tools, ran(1, "", "go: no such tool\n")), fx...)},
 		{"8-plan", "plan", pl(0, gathered())},
 		{"9-plan", "plan", wire.PlanRequest{Gathered: gathered(), For: wire.ForConfig, Target: "source"}},
-		{"14-plan", "plan", wire.PlanRequest{Gathered: wire.Gathered{ToolVersion: "1.27.5", Scratch: "/scratch", Have: []wire.Result{}, Config: []wire.Config{{Path: "vet.cfg", Data: &wire.Bytes{Data: []byte("a\n")}}}}, For: wire.ForConfig, Target: "source"}},
+		{"14-plan", "plan", wire.PlanRequest{Gathered: config(`{"on": ["vetlint"], "flags": {}}`), For: wire.ForConfig, Target: "source"}},
+		{"28-plan-two-configs", "plan", wire.PlanRequest{Gathered: config("{}", "{}"), For: wire.ForConfig, Target: "source"}},
+		{"32-plan", "plan", wire.PlanRequest{Gathered: config(`{"on": ["vetlint"], "flags": {}, "extends": "x"}`), For: wire.ForConfig, Target: "source"}},
+		{"29-entries", "entries", wire.EntriesRequest{Gathered: config(`{"build": "example.test/analyzers/cmd/vetlint", "on": ["vetlint", "shown"], "flags": {"vetlint.allow": "a,b"}}`), Target: "source"}},
+		// A read nobody asked for, with no file: the answer is 29-entries', and gragas's check of the read-back takes it
+		// for the recorded run.
+		{"33-entries", "entries", wire.EntriesRequest{Gathered: unasked(config(`{"build": "example.test/analyzers/cmd/vetlint", "on": ["vetlint", "shown"], "flags": {"vetlint.allow": "a,b"}}`)), Target: "source"}},
+		{"30-entries-no-file", "entries", wire.EntriesRequest{Gathered: config(), Target: "source"}},
+		{"31-entries-not-read", "entries", wire.EntriesRequest{Gathered: config("{}\n"), Target: "source"}},
 		{"10-plan", "plan", wire.PlanRequest{Gathered: gathered(), For: wire.ForRun, Target: "config", Fixtures: fx}},
 		{"11-findings", "findings", wire.FindingsRequest{Gathered: ran2(both, ran(0, "", report)), Fixtures: fx}},
 		{"12-findings", "findings", wire.FindingsRequest{Gathered: ran2(both, ran(0, "", clean)), Fixtures: fx}},
@@ -63,8 +79,49 @@ func cases() []kase {
 		{"20-findings-underscore-name", "findings", wire.FindingsRequest{Gathered: ran2(both, ran(0, "", "")), Fixtures: []string{"a/a.go", "a/_a.go"}}},
 		{"21-findings-testdata", "findings", wire.FindingsRequest{Gathered: ran2(both, ran(0, "", "")), Fixtures: []string{"a/a.go", "a/testdata/a.go"}}},
 		{"22-findings-nested-module", "findings", wire.FindingsRequest{Gathered: ran2(both, ran(0, "", "")), Fixtures: []string{"a/a.go", "nested/a.go"}}},
+		{"25-build", "build", buildOf(wire.BuildRequest{Packages: []wire.BuildPackage{pack("", entry("vetlint", `{"flags": {"allow": ["a", "b"]}}`, "go.style.1"))}})},
+		// A flag is a list of words: the same one written as text is refused.
+		{"34-build", "build", buildOf(wire.BuildRequest{Packages: []wire.BuildPackage{pack("", entry("vetlint", `{"flags": {"allow": "a,b"}}`, "go.style.1"))}})},
+		{"36-build", "build", buildOf(wire.BuildRequest{Packages: []wire.BuildPackage{
+			pack("", entry("vetlint", `{"build": "example.test/analyzers/cmd/vetlint"}`, "go.style.1")),
+			pack("svc", entry("shown", "", "go.style.2")),
+		}})},
+		{"37-build", "build", buildOf(wire.BuildRequest{Packages: []wire.BuildPackage{
+			pack("", entry("vetlint", `{"flags": {"allow": ["a", "b"]}}`, "go.style.1")),
+			pack("svc", entry("vetlint", "", "go.style.1")),
+		}})},
+		{"35-build", "build", buildOf(wire.BuildRequest{Packages: []wire.BuildPackage{pack("", entry("vetlint", `{"flags": {"allow": ""}}`, "go.style.1"))}})},
+		{"26-build-not-done", "build", buildOf(wire.BuildRequest{
+			Packages: []wire.BuildPackage{pack("", entry("vetlint", "", "go.style.1"), entry("shown", "", "go.style.2"))},
+			Level:    []wire.RuleLevel{{Rule: "go.style.1", Level: wire.SetWarn}, {Rule: "go.style.2", Level: wire.SetReport}},
+		})},
+		{"27-plan-no-placed-file", "plan", pl(1, gathered(read(file("tools/go.mod", mod))), fx...)},
 		{"17-plan", "plan", pl(1, gathered(read(file("tools/go.mod", mod), file("tools/go.sum", "not a sum line\n"))), fx...)},
 	}
+}
+
+// unasked is g with one read result that no plan asked for, which holds no file.
+func unasked(g wire.Gathered) wire.Gathered {
+	g.Have = []wire.Result{{Kind: wire.KindRead, Files: []wire.File{}}}
+	return g
+}
+
+// buildOf is a build request with every list it does not set empty, as gragas sends it.
+func buildOf(r wire.BuildRequest) wire.BuildRequest {
+	r.ToolVersion, r.VersionFrom, r.Inputs, r.Places = "1.27.5", "manifest", []wire.File{}, map[string]wire.Value{}
+	r.Own, r.LeftOut, r.Changed, r.Shown = []wire.File{}, append([]wire.RuleLeftOut{}, r.LeftOut...), []wire.RuleChange{}, []wire.RuleChange{}
+	r.Level = append([]wire.RuleLevel{}, r.Level...)
+	for i := range r.Level {
+		r.Level[i].Folders = []string{}
+	}
+	for i := range r.Packages {
+		r.Packages[i].Tags = []string{}
+		for j := range r.Packages[i].Entries {
+			e := &r.Packages[i].Entries[j]
+			e.Files, e.Exempt = []string{}, []string{}
+		}
+	}
+	return r
 }
 
 func envelope(t *testing.T, k kase) []byte {

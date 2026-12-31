@@ -1,6 +1,6 @@
 {
   "contract": 4,
-  "needs": ["off-entries", "judges"],
+  "needs": ["off-entries", "judges", "config-at-repository"],
   "kind": "tool",
   "name": "actionlint",
   "version": "6.1.0",
@@ -34,6 +34,7 @@
     ]
   },
   "config": {
+    "at_repository": true,
     "files": [".github/actionlint.yaml", ".github/actionlint.yml"]
   },
   "place": [
@@ -67,5 +68,5 @@
       "path": ".tools/bin/actionlint"
     }
   ],
-  "wasm": "sha256:fcf4ed761651a259804cea0f7b6d5b6e6a1cd38a38c33ee36d9ee92095ebbbb2"
+  "wasm": "sha256:528c6cdb08e05810cb7ad96559394934fe133651ce9d7d804789a43d0021fcb3"
 }

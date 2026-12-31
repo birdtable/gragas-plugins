@@ -2,7 +2,8 @@
 # bundle's install for a project to run, so the install names an exact release, past the release-age window of 7
 # days, and never a dist-tag, a range or a bare name. gate/installs holds every manifest.json and every embedded
 # adapter.yaml to these rows: an install names only a package its plugin has a row for, at that row's version, and
-# a row no install names is refused. A go install names its module at an exact tag, which go's checksum database
+# a row no install names is refused. A package a bundle's build requires at an exact release is held to its row too.
+# A go install names its module at an exact tag, which go's checksum database
 # holds, and has no row here.
 #
 # released is the date the registry gives for the version (npm view <package> time), and clear is that date and
@@ -66,6 +67,13 @@ packages:
     licence: MIT
     source: https://www.npmjs.com/package/eslint-plugin-jsx-a11y-x/v/0.2.1
   - plugin: eslint
+    package: astro-eslint-parser
+    version: 1.4.0
+    released: "2026-03-24"
+    clear: "2026-03-31"
+    licence: MIT
+    source: https://www.npmjs.com/package/astro-eslint-parser/v/1.4.0
+  - plugin: eslint
     package: eslint-plugin-zod
     version: 5.4.0
     released: "2026-11-26"
@@ -121,6 +129,20 @@ packages:
     clear: "2026-12-11"
     licence: MIT
     source: https://www.npmjs.com/package/eslint-plugin-import-x/v/4.19.0
+  - plugin: eslint
+    package: eslint-plugin-better-tailwindcss
+    version: 4.12.0
+    released: "2026-12-08"
+    clear: "2026-12-15"
+    licence: MIT
+    source: https://www.npmjs.com/package/eslint-plugin-better-tailwindcss/v/4.12.0
+  - plugin: eslint
+    package: eslint-import-resolver-typescript
+    version: 4.4.6
+    released: "2026-12-04"
+    clear: "2026-12-11"
+    licence: ISC
+    source: https://www.npmjs.com/package/eslint-import-resolver-typescript/v/4.4.6
   - plugin: eslint
     package: "@vitest/eslint-plugin"
     version: 1.6.28

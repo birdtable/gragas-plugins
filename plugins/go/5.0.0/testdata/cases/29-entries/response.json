@@ -1,0 +1,28 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "shown",
+        "on": true,
+        "severity": "error",
+        "options": {
+          "build": "example.test/analyzers/cmd/vetlint"
+        }
+      },
+      {
+        "key": "vetlint",
+        "on": true,
+        "severity": "error",
+        "options": {
+          "build": "example.test/analyzers/cmd/vetlint",
+          "flags": {
+            "allow": [
+              "a",
+              "b"
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

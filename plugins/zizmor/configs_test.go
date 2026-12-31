@@ -17,12 +17,18 @@ func TestManifestNamesTheConfigsZizmorReads(t *testing.T) {
 		t.Fatal(err)
 	}
 	var m struct {
+		Needs  []string `json:"needs"`
 		Config struct {
-			Files []string `json:"files"`
+			Files        []string `json:"files"`
+			AtRepository bool     `json:"at_repository"`
 		} `json:"config"`
 	}
 	if err := json.Unmarshal(data, &m); err != nil {
 		t.Fatal(err)
+	}
+	// zizmor takes these from the repository's root too, whatever folder of it the project is.
+	if !m.Config.AtRepository || !slices.Contains(m.Needs, "config-at-repository") {
+		t.Errorf("config.at_repository is %v and needs is %q, want true and config-at-repository", m.Config.AtRepository, m.Needs)
 	}
 	want := []string{".github/zizmor.yml", ".github/zizmor.yaml", "zizmor.yml", "zizmor.yaml"}
 	if !slices.Equal(m.Config.Files, want) {

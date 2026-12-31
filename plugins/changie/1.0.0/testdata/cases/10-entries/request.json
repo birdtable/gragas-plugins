@@ -1,0 +1,25 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "entries",
+  "body": {
+    "tool_version": "1.26.0",
+    "config": [],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "read",
+        "files": [
+          {
+            "path": ".changie.yaml",
+            "data": {
+              "text": "unreleasedDir: unreleased\n"
+            }
+          }
+        ]
+      }
+    ],
+    "target": "source"
+  }
+}

@@ -20,7 +20,7 @@ var (
 	imports     = regexp.MustCompile(`\bimport\s+([A-Za-z_$][\w$]*)?\s*,?\s*(\{[^{}]*\}|\*\s*as\s+[A-Za-z_$][\w$]*)?\s*from\s*["']([^"'\n]+)["']`)
 	required    = regexp.MustCompile(`\b(?:const|let|var)\s+([A-Za-z_$][\w$]*|\{[^{}]*\})\s*=\s*require\(\s*["']([^"'\n]+)["']\s*\)`)
 	declared    = regexp.MustCompile(`\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*`)
-	statement   = regexp.MustCompile(`;|\n\s*(?:const|let|var|export|import|module)\b`)
+	statement   = regexp.MustCompile(`^(?:;|\n\s*(?:const|let|var|export|import|module)\b)`)
 	// handsOn are the calls that give their arguments back as the config's list.
 	handsOn = map[string]string{"defineConfig": "eslint/config", "globalIgnores": "eslint/config", "tseslint.config": "typescript-eslint"}
 
@@ -118,7 +118,9 @@ func (o *outside) end(from int) int {
 		case '}', ']', ')':
 			depth--
 		case ';', '\n':
-			if at := statement.FindStringIndex(o.code[i:]); depth == 0 && at != nil && at[0] == 0 {
+			// asked only where it can end here, and of this place alone: a search on from every line of a long config
+			// read the whole of it again each time
+			if depth == 0 && statement.MatchString(o.code[i:]) {
 				return i
 			}
 		}
@@ -308,7 +310,7 @@ func followedFiles(pattern string) bool {
 	return m != nil && m[1] != ".stories"
 }
 
-// language says whether a languageOptions object holds no parser but typescript-eslint's.
+// language says whether a languageOptions object holds no parser but typescript-eslint's and astro-eslint-parser.
 func (o *outside) language(from, to int) bool {
 	items, ok := o.inside(from, to, '{')
 	return ok && !slices.ContainsFunc(items, func(i [2]int) bool {
@@ -323,10 +325,9 @@ func (o *outside) language(from, to int) bool {
 		case "ecmaVersion", "sourceType":
 			return !o.literal(at, end)
 		case "parserOptions":
-			return !o.literal(at, end) && !rootedAt.MatchString(o.code[at:end])
+			return !o.literal(at, end) && !rootedAt.MatchString(o.code[at:end]) && !o.astroOptions(at, end)
 		case "parser":
-			head := word.FindString(o.code[at:end])
-			return !parserOf.MatchString(o.code[at:end]) || o.from[head] != "typescript-eslint"
+			return !o.typedParser(at, end) && o.from[o.code[at:end]] != astroPackage
 		}
 		return true
 	})
@@ -443,7 +444,7 @@ func (o *outside) registered(from, to int) {
 			o.bare[value]++
 			o.regs = append(o.regs, [2]string{prefix, value})
 		case m != nil && m[1] == packageOf(prefix):
-		case prefix == "@typescript-eslint" && typedPlugin.MatchString(value) && o.from[word.FindString(value)] == "typescript-eslint":
+		case isTypedPrefix(prefix) && typedPlugin.MatchString(value) && o.from[word.FindString(value)] == "typescript-eslint":
 		default:
 			o.unsure = append(o.unsure, prefix)
 		}
@@ -451,6 +452,13 @@ func (o *outside) registered(from, to int) {
 }
 
 var typedPlugin = regexp.MustCompile(`^[A-Za-z_$][\w$]*\s*\.\s*plugin$`)
+
+// isTypedPrefix says whether a prefix is typescript-eslint's. The name is compared without its "@": written as one
+// literal it lay in the built module beside other strings of its length, and together they read as an email address.
+func isTypedPrefix(prefix string) bool {
+	name, scoped := strings.CutPrefix(prefix, "@")
+	return scoped && name == "typescript-eslint"
+}
 
 // packageOf is the package ESLint's naming gives a plugin of this prefix.
 func packageOf(prefix string) string {
@@ -501,3 +509,18 @@ func (o *outside) setsUsedOtherwise() {
 		o.found = append(o.found, "a set of @eslint/js that is changed or used otherwise")
 	}
 }
+
+// typedParser says whether the text at these places is typescript-eslint's parser.
+func (o *outside) typedParser(from, to int) bool {
+	head := word.FindString(o.code[from:to])
+	return parserOf.MatchString(o.code[from:to]) && o.from[head] == "typescript-eslint"
+}
+
+// astroOptions says whether the parserOptions are those astro-eslint-parser reads an .astro file by, with
+// typescript-eslint's parser for its script.
+func (o *outside) astroOptions(from, to int) bool {
+	m := astroRead.FindStringSubmatch(o.text[from:to])
+	return m != nil && o.from[m[1]] == "typescript-eslint"
+}
+
+var astroRead = regexp.MustCompile(`^\{\s*parser\s*:\s*([A-Za-z_$][\w$]*)\s*\.\s*parser\s*(?:,\s*(?:extraFileExtensions\s*:\s*\[\s*["']\.astro["']\s*,?\s*\]|sourceType\s*:\s*["']module["']))*\s*,?\s*\}$`)

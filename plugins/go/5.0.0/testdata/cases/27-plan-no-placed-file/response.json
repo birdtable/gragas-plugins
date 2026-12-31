@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": ".gragas/presets/go/go-analyzers.json is not there, so the analyzers to run are not known",
+    "path": "/body/have"
+  }
+}

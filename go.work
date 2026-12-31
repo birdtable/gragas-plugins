@@ -12,6 +12,7 @@ use (
 	./plugins/ast-grep
 	./plugins/claude-code
 	./plugins/claude-review
+	./plugins/changie
 	./plugins/commitlint
 	./plugins/conftest
 	./plugins/cspell
@@ -20,6 +21,7 @@ use (
 	./plugins/gitleaks
 	./plugins/go
 	./plugins/golangci-lint
+	./plugins/goreleaser
 	./plugins/html-validate
 	./plugins/jscpd
 	./plugins/knip

@@ -4,8 +4,35 @@
 
 Since 5.1.3. It is the only version the folder holds.
 
+**Added**
+
+- A rule of a prefix the plugin does not register is imported from the code its entry names (`checker`).
+- `report` counts the file of the project's own `eslint --format json` by rule and file.
+- `comments` lists the comments of source files that switch a rule off or set one.
+- A pair of folder trees can prove a rule on a file's or a folder's name.
+- An entry whose files name `.astro` is written for them, with `astro-eslint-parser` 1.4.0, which the build then
+  needs. `compare` judges it by what ESLint prints for an `.astro` file, and `comments` lists the comments of those
+  files.
+- The zones of `import-x/no-restricted-paths` are read from the repository's root, in a run from any folder, and imports
+  are resolved by `eslint-import-resolver-typescript` 4.4.6, which the build then needs.
+- The rules of `eslint-plugin-better-tailwindcss` 4.12.0, for Tailwind 4. Each names the project's stylesheet, from the
+  repository's root, and the built file throws where that is not there.
+
 **Changed**
 
+- `eslint.shown.mjs` is a config ESLint runs: the rules at report and the values that
+  wait, and no other rule. `gragas` prints the line that runs it (`wiring.run_line_shown`).
+- The built file ignores `vendor` and `.venv` folders, at any depth.
+- A config that writes out ESLint's own ignore of `.git` counts as no difference.
+- A row `compare` gives for the root package names no folder.
+- Where a folder holds two configs, the one ESLint reads is judged and `compare` says so; the
+  other one's lines and folders are not counted.
+- The manifest names the config files `check` compares.
+- A rule or ban whose scope holds no probed file is judged in the folders the config names. Where none of them is in the
+  scope, it is `missing` only if the config takes no built file and names it nowhere, and `unseen` otherwise. A ban
+  whose rule got another list in its scope is a weaker line, not `unseen`.
+- A folder, or the root, whose own files of one kind or of every kind an entry leaves out, while the entry holds such
+  files below it, is `unseen`.
 - `compare` reads the prints of the folders that only the built file names.
 - A known difference is a line that names the rule and its folders, also where no direction is known.
 - `compare` says what it cannot see whole: a pattern no print answers, ignored files, files no config is printed for,
@@ -15,6 +42,9 @@ Since 5.1.3. It is the only version the folder holds.
 - What `compare` cannot see whole is an `unseen` row, and a weaker line carries the project's whole value: each
   file kind's where the two differ, and each written value with the `files`, `ignores` and
   `basePath` of every object around it.
+- `compare` reads a long config once.
+- The prints of a config read are marked as ones that may run side by side, and the garbage
+  collector runs only near 128 MiB.
 
 ## 5.1.3
 

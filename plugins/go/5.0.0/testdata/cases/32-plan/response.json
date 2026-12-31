@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "go-analyzers.json does not read: it has no key \"extends\": it holds build, on and flags",
+    "path": "/config/0/data"
+  }
+}

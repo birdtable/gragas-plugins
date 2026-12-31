@@ -4,7 +4,7 @@
 
 Since 5.0.1.
 
-- Built on gragas-plugin-sdk at commit 8f9dd672.
+- Built on gragas-plugin-sdk at commit 3b464163.
 
 ## 5.0.1
 

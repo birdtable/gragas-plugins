@@ -54,3 +54,21 @@ func TestProjectDecisions(t *testing.T) {
 		t.Errorf("off options = %+v, not_done = %q", offs, not)
 	}
 }
+
+// TestIsolatedModulesStaysUnderVerbatimModuleSyntax: TypeScript keeps isolatedModules on while verbatimModuleSyntax is,
+// so it is not written false there.
+func TestIsolatedModulesStaysUnderVerbatimModuleSyntax(t *testing.T) {
+	entry := func(key, rule string) wire.BuildEntry {
+		return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Value: wire.Value("true"), Rules: []string{rule}}}
+	}
+	packages := []wire.BuildPackage{{Entries: []wire.BuildEntry{entry("isolatedModules", "isolated"), entry("verbatimModuleSyntax", "verbatim")}}}
+	_, offs, missed := leaveOut(packages, []wire.RuleLeftOut{{Rule: "isolated"}})
+	if len(offs) != 0 || len(missed) != 1 || missed[0].Rule != "isolated" || missed[0].What != "leave-out-folder" {
+		t.Errorf("one left out: off %+v, not_done %+v", offs, missed)
+	}
+	_, offs, missed = leaveOut(packages, []wire.RuleLeftOut{{Rule: "isolated"}, {Rule: "verbatim"}})
+	want := []offOption{{Key: "isolatedModules"}, {Key: "verbatimModuleSyntax"}}
+	if !slices.Equal(offs, want) || len(missed) != 0 {
+		t.Errorf("both left out: off %+v, not_done %+v", offs, missed)
+	}
+}

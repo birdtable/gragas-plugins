@@ -24,7 +24,7 @@ func readPlan(t *testing.T, name, text string, round int, have []wire.Result) (w
 // TestAConfigReadPrintsItsOwnConfig: the print is of a config beside the project's that extends it and names one empty
 // file, so an "include" that matches nothing in the read's folder does not stop tsc.
 func TestAConfigReadPrintsItsOwnConfig(t *testing.T) {
-	res, err := readPlan(t, "tsconfig.build.json", `{"include":["src"]}`, 0, []wire.Result{})
+	res, err := readPlan(t, "tsconfig.build.json", `{"include":["src"]}`, 1, []wire.Result{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestAConfigReadPrintsItsOwnConfig(t *testing.T) {
 
 // TestAConfigReadNeverWritesOverAProjectFile: a config or a base of one of the two names is refused.
 func TestAConfigReadNeverWritesOverAProjectFile(t *testing.T) {
-	if _, err := readPlan(t, readConfig, `{}`, 0, []wire.Result{}); err == nil {
+	if _, err := readPlan(t, readConfig, `{}`, 1, []wire.Result{}); err == nil {
 		t.Errorf("a config named %s is read", readConfig)
 	}
 	base := []wire.Result{{Kind: wire.KindRead, Files: []wire.File{{Path: readSource, Data: wire.Bytes{Data: []byte(`{}`)}}}}}
@@ -61,7 +61,7 @@ func TestAConfigReadNeverWritesOverAProjectFile(t *testing.T) {
 
 // TestAConfigWithReferencesIsRead: tsc --showConfig opens no referenced project.
 func TestAConfigWithReferencesIsRead(t *testing.T) {
-	res, err := readPlan(t, "tsconfig.json", `{"references":[{"path":"./b"}],"include":["src"]}`, 0, []wire.Result{})
+	res, err := readPlan(t, "tsconfig.json", `{"references":[{"path":"./b"}],"include":["src"]}`, 1, []wire.Result{})
 	if err != nil || len(res.Steps) != 1 || res.Steps[0].Run == nil {
 		t.Fatalf("steps %v, err %v, want one run", res.Steps, err)
 	}
@@ -69,11 +69,11 @@ func TestAConfigWithReferencesIsRead(t *testing.T) {
 
 // TestAnEmptyFilesListIsRefused: tsc refuses it with TS18002, and the placed config would hide that.
 func TestAnEmptyFilesListIsRefused(t *testing.T) {
-	_, err := readPlan(t, "tsconfig.json", `{"files":[]}`, 0, []wire.Result{})
+	_, err := readPlan(t, "tsconfig.json", `{"files":[]}`, 1, []wire.Result{})
 	if err == nil || !strings.Contains(err.Error(), "TS18002") {
 		t.Errorf("err %v, want TS18002", err)
 	}
-	if _, err := readPlan(t, "tsconfig.json", `{"files":[],"references":[{"path":"./b"}]}`, 0, []wire.Result{}); err != nil {
+	if _, err := readPlan(t, "tsconfig.json", `{"files":[],"references":[{"path":"./b"}]}`, 1, []wire.Result{}); err != nil {
 		t.Errorf("a config that only references is refused: %v", err)
 	}
 }

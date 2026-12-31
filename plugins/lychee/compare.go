@@ -18,6 +18,37 @@ import (
 var loosening = []string{"accept", "accept_timeouts", "exclude", "exclude_all_private", "exclude_link_local",
 	"exclude_loopback", "exclude_path", "exclude_private", "insecure", "skip_missing"}
 
+// narrowing are the settings that can keep a link from being checked, or let a broken one pass, by what they say, not by
+// holding anything. A base_url makes a relative link a link into it, and offline that one is not checked; a root_dir
+// lets a link that starts with / pass.
+var narrowing = []string{"base_url", "extensions", "fallback_extensions", "include", "remap", "root_dir", "scheme"}
+
+// narrows is whether theirs, in place of ours, checks less by the setting key. A list not set on our side is nil.
+func narrows(key string, theirs, ours any, set bool) bool {
+	t, ok := theirs.([]any)
+	if !ok {
+		return true
+	}
+	o, _ := ours.([]any)
+	switch key {
+	case "remap", "fallback_extensions":
+		// Each member is one more way for a link to pass.
+		return lacks(o, t)
+	case "extensions":
+		// lychee has a list of its own where none is set, which any other may fall short of.
+		return !set || lacks(t, o)
+	}
+	// scheme and include: empty is every link, and otherwise only what is listed.
+	return len(t) > 0 && (len(o) == 0 || lacks(t, o))
+}
+
+// lacks is whether some member of want is not in have.
+func lacks(have, want []any) bool {
+	return slices.ContainsFunc(want, func(w any) bool {
+		return !slices.ContainsFunc(have, func(h any) bool { return same(h, w) })
+	})
+}
+
 // Compare is the call compare.
 func (Lychee) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 	out := wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}}
@@ -27,7 +58,14 @@ func (Lychee) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 	}
 	held := chosen(all)
 	for _, f := range req.Own {
-		s, err := readConfig([]wire.Config{{Path: f.Path, Data: &f.Data}})
+		var s settings
+		var err error
+		// The project's own lines are no config of lychee's by name, and are read as one.
+		if path.Base(f.Path) == ownName {
+			s.keys, _, err = keysIn("/own", f.Data.Data)
+		} else {
+			s, err = readConfig([]wire.Config{{Path: f.Path, Data: &f.Data}})
+		}
 		if err != nil {
 			out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: err.Error()})
 			continue
@@ -83,6 +121,14 @@ func hold(out *wire.CompareResponse, file, text string, held *asked, s settings)
 			l.Looser, l.Verdict = &looser, wire.VerdictStricter
 			if looser {
 				l.Verdict = wire.VerdictWeaker
+			}
+		case held != nil && slices.Contains(narrowing, key):
+			looser := narrows(key, s.keys[key], ours, set)
+			switch {
+			case looser:
+				l.Looser, l.Verdict = &looser, wire.VerdictWeaker
+			case set:
+				l.Looser, l.Verdict = &looser, wire.VerdictStricter
 			}
 		case held != nil && slices.Contains(loosening, key) && adds(s.keys[key]):
 			looser := true

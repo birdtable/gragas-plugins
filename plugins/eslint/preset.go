@@ -49,6 +49,7 @@ var registry = map[string]registered{
 	scopeMark + "eslint-community/eslint-comments": {ident: "eslintComments", pkg: scopeMark + "eslint-community/eslint-plugin-eslint-comments", ref: "eslintComments"},
 	scopeMark + "tanstack/query":                   {ident: "tanstackQuery", pkg: scopeMark + "tanstack/eslint-plugin-query", ref: "tanstackQuery"},
 	scopeMark + "eslint-react":                     {ident: "eslintReact", pkg: scopeMark + "eslint-react/eslint-plugin", ref: "eslintReact"},
+	"better-tailwindcss":                           {ident: "betterTailwind", pkg: "eslint-plugin-better-tailwindcss", ref: "betterTailwind"},
 	"import-x":                                     {ident: "importX", pkg: "eslint-plugin-import-x", ref: "importX"},
 	"jsx-a11y-x":                                   {ident: "jsxA11yX", pkg: "eslint-plugin-jsx-a11y-x", ref: "jsxA11yX"},
 	"react":                                        {ident: "react", pkg: "eslint-plugin-react", ref: "react"},
@@ -70,6 +71,10 @@ var registry = map[string]registered{
 func (e Eslint) written(version, mark string, entries []wire.PresetEntry, at scope) ([]flatConfig, []wire.NotDone, error) {
 	if err := refuseNoPlace(entries); err != nil {
 		return nil, nil, err
+	}
+	entries, unlinted, err := untypedIn(entries, at)
+	if err != nil {
+		return nil, nil, plugin.Bugf("preset: %v", err)
 	}
 	bans, err := readBans(entries)
 	if err != nil {
@@ -106,7 +111,7 @@ func (e Eslint) written(version, mark string, entries []wire.PresetEntry, at sco
 		}
 		parts = append(parts, p)
 	}
-	return parts, resp.NotDone, nil
+	return parts, append(resp.NotDone, unlinted...), nil
 }
 
 // repointed is err with a pointer that starts with old made to start with new, its entry's number taken through from.
@@ -157,7 +162,7 @@ func filesOf(key string, at scope) ([]string, error) {
 	if needs || typeScriptAlone(key) {
 		return []string{typedGlob}, nil
 	}
-	return []string{flatFiles}, nil
+	return at.linted(), nil
 }
 
 // scope is where a config object holds: every alternative of within is a list of globs a file matches all of, and
@@ -198,6 +203,12 @@ type flatConfig struct {
 	head    string
 	imports []string
 	objects []string
+	plugins map[string]loaded // the plugins of packages its objects register, by prefix
+}
+
+// loaded is a plugin a config registers: the line that imports it, and the expression that is the plugin object.
+type loaded struct {
+	line, ref string
 }
 
 func (c flatConfig) assemble() string {
@@ -256,8 +267,9 @@ func reshapeParts(text string, entries []wire.PresetEntry, merged map[string]jso
 	}
 	maps.Copy(doc.Rules, merged)
 	groups := map[string][]string{} // the prefix ("" for core ESLint) to its rule keys
-	typed := map[string][]string{}  // the same, of the rules that need types, which stand on TypeScript files alone
-	alone := map[string][]string{}  // the same, of the rules that stand on TypeScript files alone and need no types
+	checkers := map[string]wire.Checker{}
+	typed := map[string][]string{} // the same, of the rules that need types, which stand on TypeScript files alone
+	alone := map[string][]string{} // the same, of the rules that stand on TypeScript files alone and need no types
 	var settings []string
 	if written, ok := doc.Rules[directivesKey]; ok {
 		object, err := directivesObject(written, at)
@@ -274,7 +286,10 @@ func reshapeParts(text string, entries []wire.PresetEntry, merged map[string]jso
 		}
 		if _, ok := registry[prefix]; prefix != "" && !ok && (prefix != trialPrefix || merged[key] == nil) {
 			at := slices.IndexFunc(entries, func(e wire.PresetEntry) bool { return e.Key == key })
-			return flatConfig{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/key", max(at, 0)), "the rule %q is of the plugin %q, which this plugin does not register: it has no row in plugins/installs.yaml, so the preset cannot import it", key, prefix)
+			if at < 0 || entries[at].Checker == nil {
+				return flatConfig{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/key", max(at, 0)), "the rule %q is of the plugin %q, which this plugin does not register: it has no row in plugins/installs.yaml, so the preset cannot import it, and its entry names no checker code", key, prefix)
+			}
+			checkers[prefix] = *entries[at].Checker
 		}
 		needs, err := needsTypes(key)
 		if err != nil {
@@ -298,10 +313,38 @@ func reshapeParts(text string, entries []wire.PresetEntry, merged map[string]jso
 
 	var imports []string
 	var objects []string
+	plugins := map[string]loaded{}
 	if len(settings)+len(prefixes)+len(alone)+len(typed) > 0 {
 		ts := registry[scopeMark+"typescript-eslint"]
 		imports = append(imports, "import "+ts.ident+" from "+quote(ts.pkg)+";\n")
-		objects = append(slices.Clone(parsers), settings...)
+		objects = slices.Clone(parsers)
+		if some, _ := at.astro(); some {
+			imports = append(imports, astroImport)
+			objects = append(objects, astroObject)
+		}
+		objects = append(objects, settings...)
+	}
+	for _, key := range slices.Sorted(maps.Keys(doc.Rules)) {
+		if !strings.HasPrefix(key, tailwindPrefix) {
+			continue
+		}
+		written, err := fromRoot(doc.Rules[key])
+		if err != nil {
+			return flatConfig{}, err
+		}
+		doc.Rules[key] = written
+		if strings.Contains(string(written), stylesheetMark) && !slices.Contains(imports, stylesheetCheck) {
+			imports = append(imports, stylesheetImport, stylesheetCheck)
+		}
+	}
+	if value, ok := doc.Rules[zonesRule]; ok {
+		written, err := rooted(value)
+		if err != nil {
+			return flatConfig{}, err
+		}
+		doc.Rules[zonesRule] = written
+		imports = append(imports, pathImport, resolverImport)
+		objects = append(objects, "  {\n"+at.head(at.linted())+resolverSettings+"  }")
 	}
 	object := func(files []string, prefix, language string, keys []string) error {
 		slices.Sort(keys)
@@ -319,10 +362,15 @@ func reshapeParts(text string, entries []wire.PresetEntry, merged map[string]jso
 			o.WriteString("    \"plugins\": {\n      " + quote(prefix) + ": { \"rules\": { " + strings.Join(rules, ", ") + " } }\n    },\n")
 		} else if prefix != "" {
 			r := registry[prefix]
-			if line := "import " + r.ident + " from " + quote(r.pkg) + ";\n"; !slices.Contains(imports, line) {
+			line, ref := "import "+r.ident+" from "+quote(r.pkg)+";\n", r.ref
+			if code, ok := checkers[prefix]; ok {
+				line, ref = checkerImport(prefix, code)
+			}
+			if !slices.Contains(imports, line) {
 				imports = append(imports, line)
 			}
-			o.WriteString("    \"plugins\": {\n      " + quote(prefix) + ": " + r.ref + "\n    },\n")
+			plugins[prefix] = loaded{line: line, ref: ref}
+			o.WriteString("    \"plugins\": {\n      " + quote(prefix) + ": " + ref + "\n    },\n")
 		}
 		o.WriteString("    \"rules\": {\n")
 		for i, k := range keys {
@@ -330,7 +378,7 @@ func reshapeParts(text string, entries []wire.PresetEntry, merged map[string]jso
 			if err := json.Indent(&v, doc.Rules[k], "      ", "  "); err != nil {
 				return plugin.Bugf("preset: the rule %q has no JSON value: %v", k, err)
 			}
-			o.WriteString("      " + quote(k) + ": " + v.String())
+			o.WriteString("      " + quote(k) + ": " + shown(v.String()))
 			if i < len(keys)-1 {
 				o.WriteString(",")
 			}
@@ -361,7 +409,7 @@ func reshapeParts(text string, entries []wire.PresetEntry, merged map[string]jso
 			}
 			continue
 		}
-		if err := object([]string{flatFiles}, p, "", groups[p]); err != nil {
+		if err := object(at.linted(), p, "", groups[p]); err != nil {
 			return flatConfig{}, err
 		}
 	}
@@ -375,7 +423,7 @@ func reshapeParts(text string, entries []wire.PresetEntry, merged map[string]jso
 			return flatConfig{}, err
 		}
 	}
-	return flatConfig{head: head, imports: imports, objects: objects}, nil
+	return flatConfig{head: head, imports: imports, objects: objects, plugins: plugins}, nil
 }
 
 // quote is a JSON string, which is also a JS string.

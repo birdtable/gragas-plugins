@@ -2,7 +2,10 @@
   "contract": 4,
   "needs": [
     "members-add",
-    "pair-trees"
+    "pair-trees",
+    "go-module",
+    "root-file",
+    "run-line-shown"
   ],
   "kind": "tool",
   "name": "golangci-lint",
@@ -18,7 +21,9 @@
     "findings",
     "rank",
     "build",
-    "compare"
+    "compare",
+    "report",
+    "comments"
   ],
   "delivery": "place",
   "extends": false,
@@ -34,6 +39,11 @@
   ],
   "config_loads_code": false,
   "code_configs": [],
+  "comments": {
+    "files": [
+      "**/*.go"
+    ]
+  },
   "cannot": {
     "change-folder": "golangci-lint holds one value of a linter's setting for every file. golangci-lint 2.15.0, lll line-length 200 in .golangci.yml at the root and 60 in sub/.golangci.yml, run from the root over both folders: 0 issues, exit 0. With -c sub/.golangci.yml the same files give 2 lll issues, so the sub folder's config was not read."
   },
@@ -62,6 +72,7 @@
   "place": [
     ".golangci.yml"
   ],
+  "root_file": ".golangci.yml",
   "setting": {
     "file": ".golangci.yml",
     "argv": [
@@ -71,7 +82,9 @@
     ]
   },
   "wiring": {
+    "go_module": true,
     "run_line": "golangci-lint run --config .gragas/presets/golangci-lint/.golangci.yml",
+    "run_line_shown": "golangci-lint run --config {shown}",
     "install": [
       "go",
       "install",
@@ -371,5 +384,5 @@
     ],
     "directive": "nolint"
   },
-  "wasm": "sha256:5f5d8e1e1d545bc66fc4833bfc033ee48056f5df9b17240491ee30516e403365"
+  "wasm": "sha256:7ff561170e98b38a78f7b5df0d3b59d8602197915e754db02ce208883923edfb"
 }

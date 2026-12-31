@@ -1,0 +1,19 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "archives",
+        "on": true,
+        "value": [
+          "LICENSE",
+          "NOTICE"
+        ]
+      },
+      {
+        "key": "changelog.disable",
+        "on": true,
+        "value": false
+      }
+    ]
+  }
+}

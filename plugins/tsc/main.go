@@ -50,7 +50,7 @@ func (t Tsc) written(version, mark string, entries []wire.PresetEntry) (string, 
 }
 
 // Plan refuses an unsafe or a reaching config, then is the declarative plan. A config read asks first for the bases the
-// config extends in its folder.
+// config extends in its folder, and for the names of the tsconfig files beside it and of its hidden files.
 func (t Tsc) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err := refuseUnsafeConfig(req.Config); err != nil {
 		return wire.PlanResponse{}, err
@@ -83,6 +83,9 @@ func (t Tsc) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 			return wire.PlanResponse{}, err
 		}
 		steps, err := closure(req.Config[0], req.Round, req.Have)
+		if err == nil && req.Round == 0 {
+			steps = append(steps, nameSteps(req.Config[0], len(steps))...)
+		}
 		if err != nil || len(steps) > 0 {
 			return wire.PlanResponse{Steps: steps}, err
 		}
@@ -144,7 +147,18 @@ func (t Tsc) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		why := fmt.Sprintf("the tool exited %d printing its config: %s", *r.Exit, text)
 		return wire.EntriesResponse{}, plugin.Unreadablef(fmt.Sprintf("/have/%d/stdout", i), "%s", strings.ToValidUTF8(scratch.Text(why, req.Scratch), "?"))
 	}
-	return t.Plugin.Entries(req)
+	res, err := t.Plugin.Entries(req)
+	if err != nil {
+		return res, err
+	}
+	except, err := leftOut(req)
+	if err != nil {
+		return res, err
+	}
+	for i := range res.Entries {
+		res.Entries[i].Except = except
+	}
+	return res, nil
 }
 
 // withoutSources is res with each print of the project's config taken through readConfig.

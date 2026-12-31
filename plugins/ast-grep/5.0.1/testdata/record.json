@@ -13,7 +13,8 @@
         "typescript.html",
         "tsx.html"
       ],
-      "case": 16
-    }
-  ]
-}
+      "case": 16,
+      "folder": "16-findings"
+    },
+  {"op":"entries","config":["rules.yml"],"case":17,"folder":"12-build"}
+]}

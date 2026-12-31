@@ -35,7 +35,8 @@ func leaveOut(packages []wire.BuildPackage, left []wire.RuleLeftOut) ([]wire.Bui
 				return d.Rule == rule && (len(d.Folders) == 0 || slices.ContainsFunc(d.Folders, func(f string) bool { return under(pkg.Folder, f) }))
 			})
 		}
-		// An option stays where an entry of it still has a rule, and strict holds each of its family.
+		// An option stays where an entry of it still has a rule, strict holds each of its family, and
+		// verbatimModuleSyntax holds isolatedModules: TypeScript 6 keeps it on whatever a config says of it.
 		held := map[string]bool{}
 		for _, e := range pkg.Entries {
 			if !slices.ContainsFunc(e.Rules, func(rule string) bool { return !whole(rule) }) {
@@ -46,6 +47,9 @@ func leaveOut(packages []wire.BuildPackage, left []wire.RuleLeftOut) ([]wire.Bui
 				for _, member := range strictFamily {
 					held[member] = true
 				}
+			}
+			if e.Key == "verbatimModuleSyntax" && string(e.Value) == "true" {
+				held["isolatedModules"] = true
 			}
 		}
 		for _, e := range pkg.Entries {

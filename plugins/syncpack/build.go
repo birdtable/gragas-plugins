@@ -55,6 +55,9 @@ func (Syncpack) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			case e.Severity != wire.SeverityError && e.Severity != wire.SeverityWarning:
 				return wire.BuildResponse{}, plugin.Refusedf(at+"/severity", "a status code fails a run or warns, error or warn, not %q", e.Severity)
 			}
+			if e.Trial {
+				e.Severity = wire.SeverityWarning // a rule on trial warns
+			}
 			suspect := slices.Contains(suspects, e.Key)
 			if suspect && e.Severity == wire.SeverityError {
 				file.Strict = true

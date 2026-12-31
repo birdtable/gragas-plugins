@@ -22,7 +22,8 @@ import (
 // settings. What differs from folder to folder is written as exclusion and severity rows by path, and what cannot be
 // written so is answered in not_done, never dropped.
 
-// shownFile is the second file: what is at report and what waits for a person. No run loads it.
+// shownFile is the second file: a config that runs the rules at report and the values that wait, and no other linter.
+// gragas prints the line that runs it, and no run of the project loads it.
 const shownFile = "shown.yml"
 
 // builtPathMode counts the built file's paths from the repository's root, wherever below it the file stands and the
@@ -129,7 +130,7 @@ func (p *plug) Build(r wire.BuildRequest) (wire.BuildResponse, error) {
 		rows, more := excludedPaths(r, key, uses[key])
 		resp.NotDone = append(resp.NotDone, more...)
 		exclusions = append(exclusions, rows...)
-		warn, more := warnedPaths(r, key, uses[key], entry.Severity)
+		warn, more := warnedPaths(r, key, uses[key], entry)
 		resp.NotDone = append(resp.NotDone, more...)
 		severities = append(severities, warn...)
 	}
@@ -164,9 +165,14 @@ func (p *plug) Build(r wire.BuildRequest) (wire.BuildResponse, error) {
 		return wire.BuildResponse{}, err
 	}
 	resp.Files = append(resp.Files, wire.BuiltFile{Path: mergeFile, Text: string(text), Role: wire.RoleBuilt})
-	if shown, ok := shownText(r); ok {
+	shown, unshown, err := p.shownText(r)
+	if err != nil {
+		return wire.BuildResponse{}, err
+	}
+	if shown != "" {
 		resp.Files = append(resp.Files, wire.BuiltFile{Path: shownFile, Text: shown, Role: wire.RoleShown})
 	}
+	resp.NotDone = append(resp.NotDone, ofShown(r, resp.NotDone, unshown)...)
 	return resp, nil
 }
 
@@ -446,10 +452,22 @@ func excludedPaths(r wire.BuildRequest, key string, uses []use) ([]map[string]an
 }
 
 // warnedPaths are the severity rows of a linter whose uses differ: the paths where it is a warning while elsewhere it
-// is an error.
-func warnedPaths(r wire.BuildRequest, key string, uses []use, strictest wire.Severity) ([]map[string]any, []wire.NotDone) {
+// is an error. joined is the linter's one entry. Wherever the built file holds the linter at warning, not_done says
+// that it fails the run all the same.
+func warnedPaths(r wire.BuildRequest, key string, uses []use, joined wire.PresetEntry) ([]map[string]any, []wire.NotDone) {
+	strictest := joined.Severity
 	var folders, above []string // where it is a warning, and the packages below those where it stays an error
 	var missed []wire.NotDone
+	said := map[[2]string]bool{}
+	// fails says of each of rules that its warning in folder fails a run. A trial linter has its row already.
+	fails := func(rules []string, folder string) {
+		for _, rule := range rules {
+			if !joined.Trial && !said[[2]string{rule, folder}] {
+				said[[2]string{rule, folder}] = true
+				missed = append(missed, wire.NotDone{Rule: rule, What: "the warning level", Folders: []string{folder}, Why: key + ": golangci-lint has one exit code for any finding, so a warning fails the run as an error does"})
+			}
+		}
+	}
 	// warnedToo is whether the project set every rule of the use to warn in folder.
 	warnedToo := func(u use, folder string) bool {
 		return !slices.ContainsFunc(u.live, func(rule string) bool {
@@ -485,8 +503,12 @@ func warnedPaths(r wire.BuildRequest, key string, uses []use, strictest wire.Sev
 		}
 		folders = append(folders, folder)
 		above = append(above, below...)
+		fails(rules, folder)
 	}
 	for i, u := range uses {
+		if strictest == "warning" {
+			fails(u.live, u.folder)
+		}
 		if strictest == "error" && u.entry.Severity == "warning" {
 			row(i, u.live, u.folder)
 		}
@@ -735,15 +757,75 @@ func drop(merged, theirs *yaml.Node, named, from string) {
 	})
 }
 
-// shownText is the second file: the decisions that are not in the built one, as data. False is none.
-func shownText(r wire.BuildRequest) (string, bool) {
-	report := slices.DeleteFunc(slices.Clone(r.Level), func(d wire.RuleLevel) bool { return d.Level != wire.SetReport })
-	if len(report) == 0 && len(r.Shown) == 0 {
-		return "", false
+// shownText is the second file: the build of the rules at report and of the values that wait, with every other linter
+// off, and what that build could not do. The project's own lines are no part of it. "" is none.
+func (p *plug) shownText(r wire.BuildRequest) (string, []wire.NotDone, error) {
+	second := r
+	second.Level, second.Shown, second.Own = nil, nil, nil
+	// A value that waits is read as a change, after the changes in effect, so it is the one that holds.
+	second.Changed = slices.Concat(r.Changed, r.Shown)
+	second.Packages = nil
+	for _, pkg := range r.Packages {
+		var entries []wire.BuildEntry
+		for _, e := range pkg.Entries {
+			var rules []string
+			for _, rule := range e.Rules {
+				if slices.ContainsFunc(r.Level, func(d wire.RuleLevel) bool {
+					return d.Level == wire.SetReport && d.Rule == rule && meets(d.Folders, pkg.Folder)
+				}) {
+					rules = append(rules, rule)
+				}
+			}
+			for _, c := range r.Shown {
+				if c.Key == e.Key && c.Target == e.Target && slices.Contains(e.Rules, c.Rule) && meets(c.Folders, pkg.Folder) {
+					rules = append(rules, c.Rule)
+				}
+			}
+			if len(rules) > 0 {
+				slices.Sort(rules)
+				e.Rules = slices.Compact(rules)
+				entries = append(entries, e)
+			}
+		}
+		if len(entries) > 0 {
+			pkg.Entries = entries
+			second.Packages = append(second.Packages, pkg)
+		}
 	}
-	b, err := json.Marshal(map[string]any{"report": report, "waiting": r.Shown})
+	if len(second.Packages) == 0 {
+		return "", nil, nil
+	}
+	built, err := p.Build(second)
 	if err != nil {
-		return "", false
+		return "", nil, err
 	}
-	return string(b) + "\n", true
+	root, err := document([]byte(built.Files[0].Text))
+	if err != nil {
+		return "", nil, plugin.Refusedf("/shown", "%v", err)
+	}
+	put(mappingAt(root, "linters"), "default", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "none"})
+	text, err := rootPaths(root, builtPathMode)
+	return string(text), built.NotDone, err
+}
+
+// ofShown is what the second build could not do for a rule at report or a value that waits, less what said holds
+// already. It is said of the second file alone, never of the built one.
+func ofShown(req wire.BuildRequest, said, second []wire.NotDone) []wire.NotDone {
+	var out []wire.NotDone
+	for _, n := range second {
+		asked := slices.ContainsFunc(req.Level, func(l wire.RuleLevel) bool { return l.Level == wire.SetReport && l.Rule == n.Rule }) ||
+			slices.ContainsFunc(req.Shown, func(c wire.RuleChange) bool { return c.Rule == n.Rule })
+		if asked && !slices.ContainsFunc(said, func(o wire.NotDone) bool {
+			return o.Rule == n.Rule && o.Why == n.Why && slices.Equal(o.Folders, n.Folders)
+		}) {
+			n.What = "level-report"
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// meets is whether a decision for folders reaches into folder: none named is everywhere.
+func meets(folders []string, folder string) bool {
+	return len(folders) == 0 || slices.ContainsFunc(folders, func(f string) bool { return under(folder, f) || under(f, folder) })
 }

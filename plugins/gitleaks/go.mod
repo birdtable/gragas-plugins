@@ -3,14 +3,14 @@ module github.com/birdtable/gragas-plugins/plugins/gitleaks
 go 1.27.5
 
 require (
-	github.com/birdtable/gragas-plugin-sdk v0.17.1-0.20261230074140-8f9dd6721ee9
+	github.com/birdtable/gragas-plugin-sdk v0.17.1-0.20261231192034-3b464163ffcb
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/zricethezav/gitleaks/v8 v8.30.1
 )
 
 require (
 	github.com/BobuSumisu/aho-corasick v1.0.3 // indirect
-	github.com/birdtable/go-files v0.29.0 // indirect
+	github.com/birdtable/go-files v0.44.0 // indirect
 	github.com/fsnotify/fsnotify v1.8.0 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/hashicorp/go-version v1.7.0 // indirect

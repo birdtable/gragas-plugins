@@ -79,7 +79,7 @@ func TestManifestIsTheSchemasShape(t *testing.T) {
 	if ids := cacheVarGrants(m); len(ids) > 0 {
 		t.Errorf("plugin.json grants cache_vars to %v", ids)
 	}
-	if m["tool"] != "golangci-lint" || !slices.Equal(toStrings(m["provides"]), []string{"plan", "entries", "findings", "rank", "build", "compare"}) {
+	if m["tool"] != "golangci-lint" || !slices.Equal(toStrings(m["provides"]), []string{"plan", "entries", "findings", "rank", "build", "compare", "report", "comments"}) {
 		t.Errorf("tool or provides: %v %v", m["tool"], m["provides"])
 	}
 }
@@ -138,5 +138,57 @@ func TestDepguardsRulesAreJoinedMemberByMember(t *testing.T) {
 	}
 	if !slices.Contains(m.Needs, "members-add") {
 		t.Errorf("needs = %v, without members-add", m.Needs)
+	}
+}
+
+// TestManifestAsksForAModuleAndARootFile: gragas prints no run line of golangci-lint where no go.mod covers the
+// project, and offers the built file at the project's root, where an editor reads it. Each needs its feature.
+func TestManifestAsksForAModuleAndARootFile(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Needs    []string `json:"needs"`
+		RootFile string   `json:"root_file"`
+		Config   struct {
+			Files []string `json:"files"`
+		} `json:"config"`
+		Build struct {
+			Names []string `json:"names"`
+		} `json:"build"`
+		Wiring struct {
+			GoModule bool `json:"go_module"`
+		} `json:"wiring"`
+	}
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
+	}
+	if !m.Wiring.GoModule || !slices.Contains(m.Needs, "go-module") {
+		t.Errorf("wiring.go_module is %v and needs is %q, want true and go-module", m.Wiring.GoModule, m.Needs)
+	}
+	// gragas takes a root file that is one of the names the build writes and one the tool reads by itself.
+	if m.RootFile != ".golangci.yml" || !slices.Contains(m.Needs, "root-file") || !slices.Contains(m.Build.Names, m.RootFile) || !slices.Contains(m.Config.Files, m.RootFile) {
+		t.Errorf("root_file is %q and needs is %q, want .golangci.yml, built and read by the tool, and root-file", m.RootFile, m.Needs)
+	}
+}
+
+// TestManifestRunsTheSecondFile: gragas prints the line that runs the rules at report, with {shown} once.
+func TestManifestRunsTheSecondFile(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Needs  []string `json:"needs"`
+		Wiring struct {
+			RunLineShown string `json:"run_line_shown"`
+		} `json:"wiring"`
+	}
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
+	}
+	if line := m.Wiring.RunLineShown; line != "golangci-lint run --config {shown}" || !slices.Contains(m.Needs, "run-line-shown") {
+		t.Errorf("wiring.run_line_shown is %q and needs is %q", line, m.Needs)
 	}
 }

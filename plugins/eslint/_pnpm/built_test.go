@@ -92,6 +92,13 @@ func TestAProjectThatDidWhatBuildSaidHasTheBuiltRulesInItsEntries(t *testing.T) 
 		t.Fatalf("eslint with the line exited %d, and wants 1 with the rule named:\n%s", code, out)
 	}
 
+	// vendored code and a Python environment are not the project's source
+	write("vendor/lib/copied.js", []byte("var a = 1;\n"))
+	write("tools/.venv/lib/copied.js", []byte("var a = 1;\n"))
+	if code, out := pnpm(t, project, home, "exec", "eslint", "."); code != 1 || !strings.Contains(out, "bad.js") || strings.Contains(out, "copied.js") {
+		t.Errorf("eslint of the whole project exited %d, and wants 1 with nothing of vendor or .venv:\n%s", code, out)
+	}
+
 	gathered := wire.Gathered{ToolVersion: "10.13.0", Config: []wire.Config{{Path: built.Lines[0].File, Data: &wire.Bytes{Data: config}}}, Have: []wire.Result{}}
 	for round := 0; ; round++ {
 		var plan wire.PlanResponse

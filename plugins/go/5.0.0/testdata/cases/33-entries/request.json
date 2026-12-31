@@ -1,0 +1,26 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "entries",
+  "body": {
+    "tool_version": "1.27.5",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".gragas/presets/go/go-analyzers.json",
+        "data": {
+          "text": "{\"build\": \"example.test/analyzers/cmd/vetlint\", \"on\": [\"vetlint\", \"shown\"], \"flags\": {\"vetlint.allow\": \"a,b\"}}"
+        }
+      }
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "read",
+        "files": []
+      }
+    ],
+    "target": "source"
+  }
+}

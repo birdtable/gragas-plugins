@@ -86,4 +86,23 @@ func TestAProjectReadsThePlacedFile(t *testing.T) {
 			t.Errorf("%s: tsc exited %d, want red %v:\n%s", c.name, code, c.red, out)
 		}
 	}
+
+	// The second file, run as the manifest prints it: a project whose config names no files is read as in its own
+	// run, the option it names reports, and no build info is left.
+	second, err := os.ReadFile("tsc.shown.rsp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	project := t.TempDir()
+	placedAs := filepath.Join(".gragas", "presets", "tsc", "tsc.shown.rsp")
+	write(t, filepath.Join(project, placedAs), string(second))
+	write(t, filepath.Join(project, "tsconfig.json"), `{"compilerOptions": {"incremental": true}}`)
+	write(t, filepath.Join(project, "index.ts"), bad)
+	code, out := run(t, project, home, "node", bin, "--noEmit", "@"+placedAs)
+	if code == 0 || !strings.Contains(out, "TS6133") {
+		t.Errorf("the second file: tsc exited %d, want TS6133:\n%s", code, out)
+	}
+	if left, err := filepath.Glob(filepath.Join(project, "*.tsbuildinfo")); err != nil || len(left) != 0 {
+		t.Errorf("the second run left %v (%v)", left, err)
+	}
 }

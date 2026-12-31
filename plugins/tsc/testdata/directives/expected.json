@@ -1,0 +1,16 @@
+{
+  "bom.ts": {"errors": [3], "silenced": [3]},
+  "glob.ts": {"errors": [3, 6], "silenced": [6]},
+  "nbsp.ts": {"errors": [3, 5], "silenced": [3, 5]},
+  "slashes.ts": {"errors": [3], "silenced": [3]},
+  "utf16.ts": {"errors": [3], "silenced": [3]},
+  "checked.ts": {"errors": [4], "silenced": []},
+  "divided.ts": {"errors": [4, 6, 7], "silenced": [4, 6]},
+  "forms.ts": {"errors": [3, 4, 8, 10, 12, 14, 16, 20, 23, 24, 25, 26, 29, 32, 35, 37, 38, 40, 41, 44, 46], "silenced": [3, 8, 10, 16, 20, 25, 44]},
+  "jsxtick.tsx": {"errors": [5, 6], "silenced": [5]},
+  "late.ts": {"errors": [3], "silenced": []},
+  "nocheck.ts": {"errors": [5, 6], "silenced": [5, 6]},
+  "regexp.ts": {"errors": [5, 6], "silenced": [5]},
+  "starred.ts": {"errors": [3], "silenced": []},
+  "tags.tsx": {"errors": [4, 6, 7], "silenced": [4, 6]}
+}

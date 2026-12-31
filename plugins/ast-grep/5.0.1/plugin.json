@@ -1,13 +1,14 @@
 {
   "contract": 4,
-  "needs": [],
+  "needs": ["run-line-shown"],
   "kind": "tool",
   "name": "ast-grep",
   "version": "5.0.1",
   "tool": "ast-grep",
   "tool_versions": ">=0.51.0 <0.52.0",
   "targets": ["source"],
-  "provides": ["plan", "entries", "findings", "build", "compare"],
+  "provides": ["plan", "entries", "findings", "build", "compare", "report", "comments"],
+  "comments": {"files": ["**/*.js", "**/*.jsx", "**/*.?js", "**/*.ts", "**/*.tsx", "**/*.?ts", "**/*.c", "**/*.h", "**/*.c?", "**/*.cpp", "**/*.c++", "**/*.hh", "**/*.hpp", "**/*.cxx", "**/*.ino", "**/*.dart", "**/*.go", "**/*.java", "**/*.kt", "**/*.kt?", "**/*.rs", "**/*.sc*", "**/*.sbt", "**/*.sol", "**/*.swift", "**/*.php", "**/*.css", "**/*.htm", "**/*.html", "**/*.xhtml", "**/*.py", "**/*.py3", "**/*.pyi", "**/*.bzl", "**/*.bazel", "**/*.rb", "**/*.rbw", "**/*.gemspec", "**/*.sh", "**/*.bash", "**/*.bats", "**/*.cgi", "**/*.command", "**/*.fcgi", "**/*.ksh", "**/*.tmux", "**/*.tool", "**/*.zsh", "**/*.yml", "**/*.yaml", "**/*.ex", "**/*.exs", "**/*.nix", "**/*.tf", "**/*.tfvars", "**/*.hcl", "**/*.nomad", "**/*.workflow", "**/*.lua", "**/*.hs", "**/*.zig", "**/*.md", "**/*.markdown", "**/*.json"]},
   "delivery": "place",
   "extends": true,
   "resolve_from": "node_modules",
@@ -25,9 +26,9 @@
   "warning": true,
   "config_loads_code": false,
   "code_configs": ["sgconfig.yml", "sgconfig.yaml"],
-  "build": {"names": ["rules.yml", "shown.json"], "inputs": [], "mark": true},
+  "build": {"names": ["rules.yml", "shown.rules"], "inputs": [], "mark": true},
   "wiring": {
-    "run_line": "node_modules/.bin/ast-grep scan",
+    "run_line": "node_modules/.bin/ast-grep scan", "run_line_shown": "node_modules/.bin/ast-grep scan --rule {shown}",
     "install": ["npm", "install", "--save-dev", "--save-exact", "@ast-grep/cli@0.51.0"]
   },
   "programs": [
@@ -40,5 +41,5 @@
   ],
   "place": ["rules.yml"],
   "setting": {"file": "rules.yml", "at": "/ruleDirs", "form": "list"},
-  "wasm": "sha256:e4c08da5c78772cfb946d0bf5448c3a500de4ce2288bdbb099f6bbade55af097"
+  "wasm": "sha256:091063499ce47fb9509c9a3bde9c22a05f9afeeea6ffe12ef52da901399a19d4"
 }

@@ -36,3 +36,35 @@ func TestThePlacedFileOfTheNpmTest(t *testing.T) {
 		t.Errorf("the line is %+v, want one to %s", got.Lines, targetFrom(""))
 	}
 }
+
+// TestTheSecondFileOfTheNpmTest: the second file _npm runs is what build writes today.
+func TestTheSecondFileOfTheNpmTest(t *testing.T) {
+	t.Parallel()
+	p, err := declarative.New(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Tsc{p}.Build(wire.BuildRequest{
+		ToolVersion: "6.0.3", Mark: "m",
+		Packages: []wire.BuildPackage{{Entries: []wire.BuildEntry{{PresetEntry: wire.PresetEntry{
+			Key: "noUnusedLocals", Target: "source", Severity: wire.SeverityError, Value: wire.Value("true"), Rules: []string{"unused"},
+		}}}}},
+		Level: []wire.RuleLevel{{Rule: "unused", Level: wire.SetReport}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := os.ReadFile("_npm/tsc.shown.rsp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var shown string
+	for _, f := range got.Files {
+		if f.Role == wire.RoleShown {
+			shown += f.Text
+		}
+	}
+	if shown != string(want) {
+		t.Fatalf("build writes %q, and _npm/tsc.shown.rsp holds %q", shown, want)
+	}
+}

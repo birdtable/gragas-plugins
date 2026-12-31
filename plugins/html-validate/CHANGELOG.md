@@ -4,7 +4,8 @@
 
 Since 4.0.0.
 
-- Built on gragas-plugin-sdk at commit 8f9dd672.
+- The manifest names the config files `check` compares, and the flat configs that stop the comparison.
+- Built on gragas-plugin-sdk at commit 3b464163.
 - `compare` answers each entry of the plan against what html-validate printed of the project's own config. A setting
   whose direction is not known is a weaker line. Beside a rule that the one file printed does not show, no rule reads
   "covered".

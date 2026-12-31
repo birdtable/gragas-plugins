@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"fmt"
 	"os"
+	"runtime/debug"
 
 	"github.com/birdtable/gragas-plugin-sdk/declarative"
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -53,8 +54,8 @@ func (e Eslint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	return resp, nil
 }
 
-// toolVersions is plugin.json's tool_versions: a request for a tool version outside it answers unsupported (check
-// C16). A test holds it to the adapter's and the manifest's.
+// toolVersions is plugin.json's tool_versions: a request for a tool version outside it answers unsupported. Check
+// C16 of `gragas plugin test` holds it to the manifest's.
 const toolVersions = ">=10.13.0 <11.0.0"
 
 // New reads the adapter embedded here.
@@ -63,10 +64,17 @@ func New() (plugin.Plugin, error) {
 	if err != nil {
 		return nil, err
 	}
-	return declarative.Guard(Eslint{p}, "eslint", toolVersions)
+	return declarative.Guard(judged{Eslint{p}}, "eslint", toolVersions)
 }
 
+// memoryLimit is the heap at which the collector runs, half of the 256 MiB a call may hold.
+const memoryLimit = 128 << 20
+
 func main() {
+	// A module is one call and then gone, and gragas interprets it, so what the collector does is time taken from the
+	// call. It stays off until the memory held comes near the limit.
+	debug.SetGCPercent(-1)
+	debug.SetMemoryLimit(memoryLimit)
 	p, err := New()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "eslint: the embedded adapter is refused:", err)

@@ -7,15 +7,18 @@
   "tool": "go",
   "tool_versions": ">=1.24.0 <2.0.0",
   "targets": ["source"],
-  "provides": ["plan", "findings"],
-  "delivery": "none",
+  "provides": ["plan", "findings", "build", "entries"],
+  "delivery": "place",
   "extends": false,
   "warning": false,
   "config_loads_code": true,
   "code_configs": ["go.mod"],
+  "place": ["go-analyzers.json"],
+  "setting": {"file": "go-analyzers.json", "argv": ["--config", "{file}"]},
+  "build": {"own": "project.json", "names": ["go-analyzers.json", "shown.json"], "inputs": [], "mark": false},
   "wiring": {
-    "run_line": "go vet -vettool $(go tool -modfile=tools/go.mod -n go-analyzers) ./...",
-    "install": ["go", "get", "-modfile=tools/go.mod", "-tool", "github.com/birdtable/rulebook/checkers/go-analyzers/v3@v{version}"]
+    "run_line": "go tool -modfile=tools/go.mod go-analyzers --config .gragas/presets/go/go-analyzers.json ./...",
+    "install": ["go", "get", "-modfile=tools/go.mod", "-tool", "github.com/birdtable/rulebook/checkers/go-analyzers/v3/cmd/go-analyzers@v{version}"]
   },
   "programs": [
     {
@@ -24,5 +27,5 @@
       "version_argv": ["version"]
     }
   ],
-  "wasm": "sha256:fb552638f1bbc95447f5154e9107509f012f60c3413d0ace94f4a40a1e271e9e"
+  "wasm": "sha256:4423401e2f953e1f727fbd0d6360b251718606c356b127d574efd52ca9986ae8"
 }

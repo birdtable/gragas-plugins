@@ -1,0 +1,21 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "1.27.5",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".gragas/presets/go/go-analyzers.json",
+        "data": {
+          "text": "{\"on\": [\"vetlint\"], \"flags\": {}, \"extends\": \"x\"}"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "source",
+    "round": 0
+  }
+}

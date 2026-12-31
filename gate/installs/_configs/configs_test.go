@@ -41,8 +41,6 @@ const (
 	noReader
 	// noRelease: check reads the tool from a file of the release, and the small book's holds none.
 	noRelease
-	// noFile: the tool takes no config file, so there is nothing to read.
-	noFile
 	// notReady: the tool is not on this machine, so check reads nothing of it.
 	notReady
 )
@@ -52,7 +50,6 @@ var reasons = map[outcome]string{
 	refused:   "the sandbox setting is not netblock",
 	noReader:  "no reader is held for this tool",
 	noRelease: "the release holds no file",
-	noFile:    "it takes no config file, so there is nothing to compare them with",
 	notReady:  "is not ready on this machine",
 }
 
@@ -73,8 +70,6 @@ type project struct {
 	// compared is a tool whose plugin compares the project's own files with the placed one, so a finding for missed
 	// stands before that file is taken away too.
 	compared bool
-	// asLeft starts the one row check gives the tool on the project as init left it; none where empty.
-	asLeft string
 }
 
 // binding is an entry of the small book: its key, and its value and options as JSON.
@@ -116,9 +111,7 @@ var projects = []project{
 		name: "gitleaks", plugin: "gitleaks", want: read, met: "go.errors.1", missed: "go.errors.2",
 		bound:    []binding{{key: "github-pat"}, {key: "private-key"}},
 		compared: true,
-		// The pinned engine reads the line of a config as YAML, which a TOML table is not.
-		asLeft: "gitleaks: the rules placed for it may not be in force: .gitleaks.toml could not be read: yaml: ",
-		files:  map[string]string{".gitleaks.toml": "[extend]\nuseDefault = true\ndisabledRules = [\"private-key\"]\n"},
+		files:    map[string]string{".gitleaks.toml": "[extend]\nuseDefault = true\ndisabledRules = [\"private-key\"]\n"},
 	},
 	{
 		name: "ast-grep", plugin: "ast-grep", want: notReady, met: "one", missed: "two",
@@ -138,7 +131,7 @@ var projects = []project{
 		},
 	},
 	{
-		name: "go", plugin: "go", want: noFile, met: "one", missed: "two",
+		name: "go", plugin: "go", want: notReady, met: "one", missed: "two",
 	},
 	{
 		name: "markdownlint-cli2", plugin: "markdownlint-cli2", want: refused, met: "MD013", missed: "MD047",
@@ -154,7 +147,7 @@ var projects = []project{
 		},
 	},
 	{
-		name: "html-validate", plugin: "html-validate", want: noReader, met: "no-inline-style", missed: "void-style",
+		name: "html-validate", plugin: "html-validate", want: refused, met: "no-inline-style", missed: "void-style",
 		files: map[string]string{".htmlvalidate.json": `{"rules":{}}` + "\n"},
 	},
 	{
@@ -215,11 +208,11 @@ var projects = []project{
 		files: map[string]string{".prettierrc": "semi: true\n"},
 	},
 	{
-		name: "stylelint", plugin: "stylelint", want: noReader, met: "color-no-hex", missed: "block-no-empty",
+		name: "stylelint", plugin: "stylelint", want: refused, met: "color-no-hex", missed: "block-no-empty",
 		files: map[string]string{".stylelintrc.json": `{"rules":{}}` + "\n"},
 	},
 	{
-		name: "commitlint", plugin: "commitlint", want: noReader, met: "body-empty", missed: "body-empty",
+		name: "commitlint", plugin: "commitlint", want: refused, met: "body-empty", missed: "body-empty",
 		bound: []binding{{key: "body-empty", value: `["never"]`}},
 		files: map[string]string{"commitlint.config.js": "export default {};\n"},
 	},
@@ -316,14 +309,23 @@ func TestCheckWithAnOrdinaryConfig(t *testing.T) {
 }
 
 // referenced are the plugins whose built file the tool never reads: check compares the project's own config with what
-// the release gives. good meets it, weak does not.
+// the release gives. good meets it, weak does not. changie and goreleaser are judged only by a gragas whose own rows
+// for them give way to a plugin, so their rows need the pin at one.
 var referenced = []struct {
 	plugin, file, good, weak string
 	bound                    binding
 }{
 	{
+		plugin: "changie", file: ".changie.yaml", bound: binding{key: "unreleasedDir", value: `"unreleased"`},
+		good: "unreleasedDir: unreleased\n", weak: "unreleasedDir: next\n",
+	},
+	{
 		plugin: "vitest", file: "vitest.config.ts", bound: binding{key: "passWithNoTests", value: "false"},
 		good: "import { defineConfig } from 'vitest/config'\nexport default defineConfig({ test: { passWithNoTests: false } })\n", weak: "import { defineConfig } from 'vitest/config'\nexport default defineConfig({ test: { passWithNoTests: true } })\n",
+	},
+	{
+		plugin: "goreleaser", file: ".goreleaser.yaml", bound: binding{key: "archives", value: `["LICENSE", "NOTICE"]`},
+		good: "archives:\n  - files: [LICENSE, NOTICE]\n", weak: "archives:\n  - files: [LICENSE]\n",
 	},
 }
 
@@ -679,6 +681,8 @@ func check(t *testing.T, p project, bundleDir string) result {
 	if p.plugin == "vitest" && runtime.GOOS != "windows" {
 		settings = vitestSettings(t, sandboxOf(p.want))
 		env = append(env, "PATH="+ownNode(t)+string(os.PathListSeparator)+os.Getenv("PATH"))
+	} else if tool, ok := referencedTools[p.plugin]; ok && runtime.GOOS != "windows" {
+		settings = referencedSettings(t, p.plugin, tool, sandboxOf(p.want))
 	} else {
 		settings = settingsFile(t, bundleDir, program, sandboxOf(p.want))
 	}
@@ -955,11 +959,8 @@ func pinRelease(t *testing.T, dir string, env []string, bin string, made release
 	if p.want == read {
 		out := checked(t, dir, env, bin, tool)
 		msg, there := out.notChecked[tool]
-		switch {
-		case p.asLeft == "" && there:
+		if there {
 			t.Errorf("the project as init left it: %s is not checked: %s\n%s", tool, msg, out.text)
-		case p.asLeft != "" && (!strings.HasPrefix(msg, p.asLeft) || strings.Contains(msg, "were not checked")):
-			t.Errorf("the project as init left it: the row of %s is %q, want the one that starts %q\n%s", tool, msg, p.asLeft, out.text)
 		}
 		if missed := "(" + tool + " " + p.missed + ")"; !p.compared && slices.ContainsFunc(out.findings, func(f string) bool { return strings.Contains(f, missed) }) {
 			t.Errorf("the project as init left it: a finding for %s, so the placed file was not read\n%s", missed, out.text)
@@ -1250,21 +1251,60 @@ func settingsFile(t *testing.T, bundleDir, program, sandbox string) string {
 		if !ok {
 			t.Fatalf("the install line in %s ends on no version: %v", bundleDir, argv)
 		}
-		data, err := os.ReadFile(program)
-		if err != nil {
-			t.Fatal(err)
-		}
-		placed := filepath.Join(dir, filepath.Base(program))
-		if err := os.WriteFile(placed, data, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		tools := filepath.Join(dir, "tools.json")
-		writeJSON(t, tools, map[string]any{"version": 1, "tools": map[string]string{fmt.Sprint(readManifest(t, bundleDir)["tool"]) + "@" + version: placed}})
-		settings["tools"] = tools
+		return toolSettings(t, fmt.Sprint(readManifest(t, bundleDir)["tool"])+"@"+version, program, sandbox)
 	}
 	name := filepath.Join(dir, "settings.json")
 	writeJSON(t, name, settings)
 	return name
+}
+
+// toolSettings is a settings file with the sandbox given, whose tools file names a copy of program under key.
+func toolSettings(t *testing.T, key, program, sandbox string) string {
+	t.Helper()
+	dir := owned(t)
+	data, err := os.ReadFile(program)
+	if err != nil {
+		t.Fatal(err)
+	}
+	placed := filepath.Join(dir, filepath.Base(program))
+	if err := os.WriteFile(placed, data, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tools := filepath.Join(dir, "tools.json")
+	writeJSON(t, tools, map[string]any{"version": 1, "tools": map[string]string{key: placed}})
+	name := filepath.Join(dir, "settings.json")
+	writeJSON(t, name, map[string]any{"version": 1, "sandbox": sandbox, "tools": tools})
+	return name
+}
+
+// referencedTools are the tools of the referenced plugins whose manifests name no install line, each at a version
+// inside the plugin's tool_versions. gragas asks a tool its version before any call of a plugin, a read's too.
+//
+// On Windows none is named, as with Vitest: the config is then not read there, so one expectation holds for every row
+// of referenced.
+var referencedTools = map[string]referencedTool{
+	"changie":    {version: "1.27.0", program: goInstalled("changie", "-ldflags=-X main.version=1.27.0", "github.com/miniscruff/changie@v1.27.0")},
+	"goreleaser": {version: "2.20.7", program: goInstalled("goreleaser", "github.com/goreleaser/goreleaser/v2@v2.20.7")},
+}
+
+type referencedTool struct {
+	version string
+	program func() (string, error)
+}
+
+// goInstalled builds a tool once for the run with `go install` and the arguments given.
+func goInstalled(name string, args ...string) func() (string, error) {
+	return sync.OnceValues(func() (string, error) { return install(name, append([]string{"go", "install"}, args...)) })
+}
+
+// referencedSettings is a settings file whose tools file names tool, copied into a folder outside the project.
+func referencedSettings(t *testing.T, name string, tool referencedTool, sandbox string) string {
+	t.Helper()
+	program, err := tool.program()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return toolSettings(t, name+"@"+tool.version, program, sandbox)
 }
 
 // vitestVersion is the Vitest installed for the run, inside the plugin's tool_versions.

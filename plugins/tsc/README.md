@@ -13,8 +13,27 @@ count as a run. A finding is a diagnostic line that names a file, a line and a c
 TSnnnn: message`. The answer is that the tool did not run, with the line, where a line holds `error TSnnnn:` and is
 not read as a finding, such as a diagnostic that names no file; and where tsc exits 1 or 2 and no finding is read.
 
-A file that the project's own tsconfig leaves out (`include`, `files` or `exclude`, or a `.js` file without
-`allowJs`) still counts as run: the plugin cannot tell that the file was not read.
+Each entry says in `except` where the project's own `include`, `files` and `exclude`, as tsc resolves them over
+`extends`, leave files out, and no option holds there. A folder named alone means all below it. Only TypeScript's
+endings are named, and JavaScript's only with `allowJs` or `checkJs`: a `.js` file without one still counts as run.
+`node_modules`, the compiler's output folders and `.gragas` are no difference. An exception is partial, naming the
+setting, where gragas's globs cannot say a pattern, and for `files` without `include`, since what those files import
+is checked too.
+
+**A second tsconfig is not read**, and `check` says so: where the config's folder holds a `tsconfig*.json` that is
+neither `tsconfig.json` nor a base of it, and something is left out, the exception is partial and names the file. One
+in another folder is not seen. Also not seen: a file left out by `include` or `exclude` that a checked file imports is
+still checked, though the exception leaves it out.
+
+**Hidden files are said too.** tsc's wildcards skip a hidden file or folder, so those with a TypeScript ending are an
+exception, unless `include` or `files` names them by their dot. JavaScript's endings are not in it, since the placed
+files below `.gragas/` would be reached: a skipped hidden `.js` file counts as checked. The exception is partial where
+the hidden names could not all be read. The `files` of a base from a package are not read: where something is left
+out and no `include` stands, the exception is partial and names that base. Where no `include` stands and nothing else
+is left out, a package base with `files` leaves out the whole project, and the plugin does not see it.
+
+A source below the output folder is left out and not said where no `include` stands, since tsc's own `exclude` holds
+that folder then. With an `include`, only the JavaScript and declarations the compiler writes there are no difference.
 
 It refuses:
 
@@ -50,6 +69,16 @@ One form is read from another file than tsc would read in the project: `"extends
 tracked and a file or link named `base`, with no ending, stands beside it untracked. tsc takes `base` first; only
 `base.json` is placed, and nothing says so.
 
+## Comments, and no report
+
+`comments` lists the directives `tsc` reads: `@ts-ignore` and `@ts-expect-error`, which silence the first line below
+them that is neither blank nor a `//` comment, and `@ts-nocheck` at the top of a file, which silences all of it. A
+comment is listed with its own line and the last line it silences. Its own line is not silenced. Strings and regular expressions are not
+told from code, so a directive inside one is listed too. A block comment is listed by its last line, the one tsc reads,
+and a text past 4096 bytes is cut. The forms are held to TypeScript 6.0.3.
+
+There is no `report`: a diagnostic does not say which option found it. The manifest holds the try under `cannot`.
+
 ## What works today
 
 - `gragas check` reads the `tsconfig.json` at the repository's root, and in a package below it, through this plugin and
@@ -82,6 +111,20 @@ names, so such a `tsconfig.json` is read for its rules.
 sets is held to the entries of the package whose folder it lies in, at its line. An option a config does not set gives
 nothing there; what is in effect, over every `extends`, is judged when gragas reads the config for its entries. A changed value goes to the entries that
 hold its rule; `not_done` names a rule that shares the option, and a change no entry holds.
+
+A rule on trial fails as an error, since a compiler option has no warning level, and is named under `not_done`.
+
+A rule at report is in no built file. For each package that has one, or a value that waits for a person, `build` writes
+`tsc.shown.rsp`, which `gragas` prints a line to run: `tsc --noEmit @<that file>`. It names the package's
+`tsconfig.json` and sets the options over it, so the run reads the files the project's own run reads, and **it also
+reports what the project already reports**, since `tsc` cannot run some options alone. A rule at report in a folder
+below a package is run on the whole package. A config that holds only `references` reads no file in either run.
+`paths`, `plugins` and `rootDirs`, and `composite` and the `disable*` options at `true`, `tsc` takes in a config alone:
+`not_done` names them.
+
+Some values stand in no response file and are named under `not_done` too: one that `tsc` would split in two or read as
+an option (a control character, a double quote, a leading `-`, the word `null`), one that is not of the option's kind,
+and any value of `all`, `init`, `project`, `version` or an option that switches a check off or writes a file.
 
 ## Setting TypeScript up for gragas
 

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the entry of \"vetlint\": its options would not read back as written: one build runs, with one set of flags for each analyzer, so write the options {\"flags\":{\"allow\":[\"a\",\"b\"]}} in every entry of this key that is on",
+    "path": "/packages/1/entries/0"
+  }
+}

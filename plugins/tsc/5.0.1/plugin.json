@@ -1,21 +1,25 @@
 {
   "contract": 4,
-  "needs": [],
+  "needs": ["entry-except", "read-names", "run-line-shown"],
   "kind": "tool",
   "name": "tsc",
   "version": "5.0.1",
   "tool": "tsc",
   "tool_versions": ">=6.0.3 <7.0.0",
   "targets": ["source"],
-  "provides": ["plan", "entries", "findings", "rank", "build", "compare"],
+  "provides": ["plan", "entries", "findings", "rank", "build", "compare", "comments"],
+  "comments": {"files": ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs"]},
+  "cannot": {
+    "report": "A diagnostic does not say which option found it, so it cannot be counted under an entry. TypeScript 6.0.3, a.ts of the lines `let a: number = null` and `let b: number = \"x\"`, run with --strict false: with --strictNullChecks it printed error TS2322 for both lines, without it for the second alone."
+  },
   "delivery": "extend",
   "extends": true,
   "warning": false,
   "config_loads_code": false,
   "code_configs": [],
-  "build": {"names": ["tsconfig.json", "tsc.shown.json"], "inputs": [], "mark": true, "readback": {"severity": false}},
+  "build": {"names": ["tsconfig.json", "tsc.shown.rsp"], "inputs": [], "mark": true, "readback": {"severity": false}},
   "wiring": {
-    "run_line": "node_modules/.bin/tsc --noEmit",
+    "run_line": "node_modules/.bin/tsc --noEmit", "run_line_shown": "node_modules/.bin/tsc --noEmit @{shown}",
     "install": ["npm", "install", "--save-dev", "--save-exact", "typescript@6.0.3"]
   },
   "resolve_from": "node_modules",
@@ -139,5 +143,5 @@
       }
     ]
   },
-  "wasm": "sha256:ac52774eea192d31323d855f546441b94e0b2449bd433f26c87530ee34681951"
+  "wasm": "sha256:1db1e84301dec77b1842792d93c6d00f55874fad716cfb9afafc6b581c4c5a41"
 }

@@ -117,27 +117,6 @@ func TestAnOldLinterNameIsRefused(t *testing.T) {
 	}
 }
 
-func TestEntryOfTurnsACopysPointerBack(t *testing.T) {
-	from := []int{0, 0, 0, 1, 1}
-	for at, want := range map[string]string{
-		"/entries/0":          "/entries/0",
-		"/entries/2/options":  "/entries/0/options",
-		"/entries/3":          "/entries/1",
-		"/entries/4/value/a":  "/entries/1/value/a",
-		"/entries/4/":         "/entries/1/",
-		"/entries/5/options":  "/entries/5/options",
-		"/entries/04/options": "/entries/04/options",
-		"/entries/x":          "/entries/x",
-		"/inputs/0":           "/inputs/0",
-		"/mark":               "/mark",
-		"":                    "",
-	} {
-		if got := entryOf(at, from); got != want {
-			t.Errorf("entryOf(%q) = %q, want %q", at, got, want)
-		}
-	}
-}
-
 // noSettings is the input of a rulebook that sets nothing by hand.
 func noSettings() []wire.File { return settingsOfText("{}\n") }
 

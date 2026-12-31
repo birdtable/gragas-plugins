@@ -39,8 +39,14 @@ func refuseNoPlace(entries []wire.PresetEntry) error {
 			}
 			return plugin.Refusedf(at, "%s has the severity %s, and ESLint has error and warn alone", e.Key, e.Severity)
 		}
+		if member, mark := heldMark(e); mark != "" {
+			return plugin.Refusedf(fmt.Sprintf("/entries/%d/%s", i, member), "%s holds %s among its %s, which is a mark the build writes JavaScript in place of", e.Key, mark, member)
+		}
 		if _, _, ok := splitBan(e.Key); ok {
 			continue // readBan says what a ban may hold
+		}
+		if err := refuseNoStylesheet(i, e); err != nil {
+			return err
 		}
 		if err := refuseList(i, e); err != nil {
 			return err
@@ -82,6 +88,27 @@ func refuseNoPlace(entries []wire.PresetEntry) error {
 		}
 	}
 	return nil
+}
+
+// heldMark is the member of e that holds one of the marks shown writes JavaScript for, and the mark; "" where neither
+// does. It reads the decoded texts, so a mark written with an escape is found too.
+func heldMark(e wire.PresetEntry) (member, mark string) {
+	for i, raw := range []json.RawMessage{e.Value, e.Options} {
+		var read any
+		if json.Unmarshal(raw, &read) != nil {
+			continue
+		}
+		text, err := marshal(read)
+		if err != nil {
+			continue
+		}
+		for _, m := range []string{rootMark, stylesheetMark} {
+			if bytes.Contains(text, []byte(m)) {
+				return []string{"value", "options"}[i], m
+			}
+		}
+	}
+	return "", ""
 }
 
 // isScalar is whether the JSON is a string or a number.
@@ -156,7 +183,7 @@ func directivesObject(written json.RawMessage, at scope) (string, error) {
 	if err := json.Unmarshal(written, &value); err != nil || len(value) != 1 {
 		return "", plugin.Bugf("preset: %s was not written as a severity alone: %s", directivesKey, written)
 	}
-	return "  {\n" + at.head([]string{flatFiles}) +
+	return "  {\n" + at.head(at.linted()) +
 		"    \"linterOptions\": {\n      \"reportUnusedDisableDirectives\": " + string(value[0]) + "\n    }\n  }", nil
 }
 

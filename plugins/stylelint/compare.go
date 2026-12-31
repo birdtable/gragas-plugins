@@ -153,9 +153,12 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 				if len(ours.Files) > 0 || len(ours.Exempt) > 0 {
 					_, stated := have[held]
 					probe := path.Join(path.Dir(own.Path), probeName)
+					inProbe := (pkg.Folder == "" || strings.HasPrefix(probe, pkg.Folder+"/")) && inScope(ours.Files, ours.Exempt, probe)
 					switch {
-					case !stated && !overrideSets(overrides, held) && !goesBeyond(own.Path, data.Text()):
-					case (pkg.Folder == "" || strings.HasPrefix(probe, pkg.Folder+"/")) && inScope(ours.Files, ours.Exempt, probe) && !probeHolds(doc, ours.PresetEntry, held):
+					// The built file's override for a scope the probe is not in is in no print, so a config that takes it may hold it.
+					case !stated && !overrideSets(overrides, held) && !goesBeyond(own.Path, data.Text()) &&
+						(inProbe || !namesBuilt(own.Path, data.Text())):
+					case inProbe && !probeHolds(doc, ours.PresetEntry, held):
 						looser := true
 						for _, rule := range ours.Rules {
 							out.Lines = append(out.Lines, wire.CompareLine{File: own.Path, Rule: rule, Folders: folders, Verdict: wire.VerdictWeaker, Looser: &looser,

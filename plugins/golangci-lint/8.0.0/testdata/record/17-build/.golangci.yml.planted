@@ -1,0 +1,47 @@
+{
+  "version": "2",
+  "linters": {
+    "enable": [
+      "depguard",
+      "errcheck",
+      "gocritic"
+    ],
+    "settings": {
+      "depguard": {
+        "rules": {
+          "main": {
+            "deny": [
+              {
+                "pkg": "os/exec",
+                "desc": "no"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "exclusions": {
+      "paths": [
+        "(^|/)node_modules/"
+      ]
+    }
+  },
+  "severity": {
+    "default": "error"
+  },
+  "issues": {
+    "max-issues-per-linter": 0,
+    "max-same-issues": 0,
+    "uniq-by-line": false
+  },
+  "run": {
+    "relative-path-mode": "gitroot"
+  },
+  "formatters": {
+    "exclusions": {
+      "paths": [
+        "(^|/)node_modules/"
+      ]
+    }
+  }
+}
