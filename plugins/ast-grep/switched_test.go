@@ -215,26 +215,45 @@ func TestCommentsKeepTheirTextInTheContractsBound(t *testing.T) {
 func TestCommentsAreHandedNoSecrets(t *testing.T) {
 	named, _ := manifest(t)["comments"].(map[string]any)["files"].([]any)
 	for _, f := range named {
-		if ok, err := path.Match(strings.TrimPrefix(fmt.Sprint(f), "**/"), ".env"); err != nil || ok {
-			t.Errorf("comments.files names %q, which takes .env: %v", f, err)
+		for _, secret := range []string{".env", "tls.key", "tls.pem", "ca.crt", "ca.cer", "krb5.keytab", "host.ktab", "site.pfx", "site.p12"} {
+			if ok, err := path.Match(strings.TrimPrefix(fmt.Sprint(f), "**/"), secret); err != nil || ok {
+				t.Errorf("comments.files names %q, which takes %s: %v", f, secret, err)
+			}
 		}
 	}
 }
 
-// TestManifestHandsCommentsTheFilesTheyAreReadIn holds the manifest's comments.files to the extensions Comments reads.
+// TestManifestHandsCommentsTheFilesTheyAreReadIn holds the manifest's comments.files to the extensions Comments reads:
+// each is matched by a pattern, and each pattern matches one. A manifest takes 64 patterns at most, so some patterns
+// hold a wildcard; a file one of them takes beyond those extensions is read as holding no comment.
 func TestManifestHandsCommentsTheFilesTheyAreReadIn(t *testing.T) {
 	named, _ := manifest(t)["comments"].(map[string]any)["files"].([]any)
-	var got, want []string
+	if len(named) > 64 {
+		t.Errorf("comments.files holds %d patterns, and a manifest takes 64", len(named))
+	}
+	read := map[string]bool{}
 	for _, f := range named {
-		got = append(got, strings.TrimPrefix(fmt.Sprint(f), "**/*"))
+		pattern, deep := strings.CutPrefix(fmt.Sprint(f), "**/")
+		if !deep || strings.ContainsAny(pattern, `[]{}\`) {
+			t.Errorf("comments.files names %q: gragas reads *, ? and ** alone, and a file at any depth starts with **/", f)
+		}
+		taken := false
+		for ext := range syntaxes {
+			if ok, err := path.Match(pattern, "a"+ext); err == nil && ok {
+				read[ext], taken = true, true
+			}
+		}
+		if !taken {
+			t.Errorf("comments.files names %q, which takes no file Comments reads", f)
+		}
 	}
 	for ext := range syntaxes {
-		want = append(want, ext)
+		if !read[ext] {
+			t.Errorf("Comments reads %s, and comments.files takes no such file", ext)
+		}
 	}
-	slices.Sort(got)
-	slices.Sort(want)
-	if !slices.Equal(got, want) {
-		t.Errorf("comments.files names %q, Comments reads %q", got, want)
+	if got := ignoresOf("a.cf", "// ast-grep-ignore\n"); len(got) != 0 {
+		t.Errorf("a file of no language holds %d comments", len(got))
 	}
 }
 
