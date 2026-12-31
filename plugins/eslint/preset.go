@@ -203,6 +203,12 @@ type flatConfig struct {
 	head    string
 	imports []string
 	objects []string
+	plugins map[string]loaded // the plugins of packages its objects register, by prefix
+}
+
+// loaded is a plugin a config registers: the line that imports it, and the expression that is the plugin object.
+type loaded struct {
+	line, ref string
 }
 
 func (c flatConfig) assemble() string {
@@ -307,6 +313,7 @@ func reshapeParts(text string, entries []wire.PresetEntry, merged map[string]jso
 
 	var imports []string
 	var objects []string
+	plugins := map[string]loaded{}
 	if len(settings)+len(prefixes)+len(alone)+len(typed) > 0 {
 		ts := registry[scopeMark+"typescript-eslint"]
 		imports = append(imports, "import "+ts.ident+" from "+quote(ts.pkg)+";\n")
@@ -362,6 +369,7 @@ func reshapeParts(text string, entries []wire.PresetEntry, merged map[string]jso
 			if !slices.Contains(imports, line) {
 				imports = append(imports, line)
 			}
+			plugins[prefix] = loaded{line: line, ref: ref}
 			o.WriteString("    \"plugins\": {\n      " + quote(prefix) + ": " + ref + "\n    },\n")
 		}
 		o.WriteString("    \"rules\": {\n")
@@ -415,7 +423,7 @@ func reshapeParts(text string, entries []wire.PresetEntry, merged map[string]jso
 			return flatConfig{}, err
 		}
 	}
-	return flatConfig{head: head, imports: imports, objects: objects}, nil
+	return flatConfig{head: head, imports: imports, objects: objects, plugins: plugins}, nil
 }
 
 // quote is a JSON string, which is also a JS string.

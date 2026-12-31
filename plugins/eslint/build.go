@@ -252,15 +252,17 @@ func keptError(pkg packageEntries, key, folder string, left []wire.RuleLeftOut, 
 
 // Build writes the config file the project's own config imports, and beside it what is only shown.
 func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
-	return e.build(req)
+	return e.build(req, nil)
 }
 
 // unusedQuiet keeps the second run from reporting a disable comment as unused where its rule is one the second file does
 // not hold. It stands first, so that the setting, where it is at report or waits, holds over it.
 const unusedQuiet = "  {\n    \"linterOptions\": {\n      \"reportUnusedDisableDirectives\": \"off\"\n    }\n  }"
 
-// build is Build with first standing before every object that sets something.
-func (e Eslint) build(req wire.BuildRequest, first ...string) (wire.BuildResponse, error) {
+// build is Build. builtLoads is nil for the built file and its second file; for the second file it is the plugins the
+// built file loads, which the second registers too, with no rule of them: ESLint reports a disable comment that names a
+// rule of a plugin it does not have as an error under that rule.
+func (e Eslint) build(req wire.BuildRequest, builtLoads map[string]loaded) (wire.BuildResponse, error) {
 	out := wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}}
 
 	if err := refuseCheckers(req.Packages); err != nil {
@@ -373,6 +375,7 @@ func (e Eslint) build(req wire.BuildRequest, first ...string) (wire.BuildRespons
 	config := flatConfig{}
 	imported := map[string][]string{} // a package to the rules that need it
 	defaultExport := false
+	plugins := map[string]loaded{}
 	write := func(g *group) error {
 		parts, notWritten, err := e.written(req.ToolVersion, req.Mark, g.entries, g.at)
 		if err != nil {
@@ -386,6 +389,7 @@ func (e Eslint) build(req wire.BuildRequest, first ...string) (wire.BuildRespons
 			return plugin.Bugf("build: the preset writer gave %d files", len(parts))
 		}
 		config.head = parts[0].head
+		maps.Copy(plugins, parts[0].plugins)
 		for _, line := range parts[0].imports {
 			if !slices.Contains(config.imports, line) {
 				config.imports = append(config.imports, line)
@@ -492,7 +496,22 @@ func (e Eslint) build(req wire.BuildRequest, first ...string) (wire.BuildRespons
 	}
 	// a build of no object stays empty
 	if len(config.objects) > 0 {
-		config.objects = append(append([]string{ignorePlaced}, first...), config.objects...)
+		first := []string{ignorePlaced}
+		if builtLoads != nil {
+			first = append(first, unusedQuiet)
+			var members []string
+			for _, prefix := range slices.Sorted(maps.Keys(builtLoads)) {
+				p := builtLoads[prefix]
+				if !slices.Contains(config.imports, p.line) {
+					config.imports = append(config.imports, p.line)
+				}
+				members = append(members, "      "+quote(prefix)+": "+p.ref)
+			}
+			if len(members) > 0 {
+				first = append(first, "  {\n    \"plugins\": {\n"+strings.Join(members, ",\n")+"\n    }\n  }")
+			}
+		}
+		config.objects = append(first, config.objects...)
 	}
 
 	// without a tsconfig.json the typed rules stop the tool, and the file is where its reader learns why
@@ -511,7 +530,7 @@ func (e Eslint) build(req wire.BuildRequest, first ...string) (wire.BuildRespons
 		}
 		out.Lines = append(out.Lines, wire.AddLine{Folder: req.StandsAt, File: file, Form: wire.FormModule, Target: target})
 	}
-	shown, needed, unshown, err := e.shownConfig(req)
+	shown, needed, unshown, err := e.shownConfig(req, plugins)
 	if err != nil {
 		return wire.BuildResponse{}, err
 	}
@@ -534,7 +553,7 @@ func (e Eslint) build(req wire.BuildRequest, first ...string) (wire.BuildRespons
 // shownConfig is the second file: a config of the rules at report and of the values that wait, and no other rule, as
 // the build writes it, with what it imports and what that build could not do. The project's own config is no part of it.
 // "" is none.
-func (e Eslint) shownConfig(req wire.BuildRequest) (string, []wire.Requirement, []wire.NotDone, error) {
+func (e Eslint) shownConfig(req wire.BuildRequest, builtLoads map[string]loaded) (string, []wire.Requirement, []wire.NotDone, error) {
 	second := req
 	second.Level, second.Shown, second.Own = nil, nil, nil
 	// A value that waits is read as a change, after the changes in effect, so it is the one that holds.
@@ -571,7 +590,7 @@ func (e Eslint) shownConfig(req wire.BuildRequest) (string, []wire.Requirement, 
 	if !held {
 		return "", nil, nil, nil
 	}
-	built, err := e.build(second, unusedQuiet)
+	built, err := e.build(second, builtLoads)
 	if err != nil {
 		return "", nil, nil, err
 	}

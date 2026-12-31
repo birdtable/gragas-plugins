@@ -102,3 +102,36 @@ func TestWhatTheSecondBuildCannotDoIsSaid(t *testing.T) {
 		t.Errorf("not_done = %+v", got.NotDone)
 	}
 }
+
+// TestTheSecondFileRegistersTheBuiltFilesPlugins: a disable comment for an enforced rule of a plugin is an error to
+// ESLint where the config lacks the plugin. The second file registers it and sets no rule of it, and requires no more.
+func TestTheSecondFileRegistersTheBuiltFilesPlugins(t *testing.T) {
+	got, err := buildPlugin(t).Build(wire.BuildRequest{
+		ToolVersion: "10.16.0", Mark: "m",
+		Packages: []packageEntries{{Folder: "", Entries: []packageEntry{
+			ofPackage(scopeMark+"typescript-eslint/no-explicit-any", nil, nil, []string{"any"}),
+			ofPackage("no-alert", nil, nil, []string{"alerts"}),
+		}}},
+		Level: []levelled{{Rule: "alerts", Level: levelReport, Folders: []string{}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var shown string
+	for _, f := range got.Files {
+		if f.Role == wire.RoleShown {
+			shown = f.Text
+		}
+	}
+	for _, want := range []string{"from \"typescript-eslint\"", "\"" + scopeMark + "typescript-eslint\": tseslint.plugin"} {
+		if !strings.Contains(shown, want) {
+			t.Errorf("the second file lacks %q:\n%s", want, shown)
+		}
+	}
+	if strings.Contains(shown, "no-explicit-any") {
+		t.Errorf("the second file sets the enforced rule:\n%s", shown)
+	}
+	if len(got.Requires) != 1 || got.Requires[0].Name != "typescript-eslint" || !slices.Equal(got.Requires[0].Rules, []string{"any"}) {
+		t.Errorf("requires = %+v", got.Requires)
+	}
+}
