@@ -246,6 +246,37 @@ func words(where, name string, install []string, table []row, used map[int]bool,
 	return bad
 }
 
+// requiredPinned says what is wrong with the packages a bundle's build requires: the built file imports each, and a
+// project is asked to install it, so one at an exact release is held to a row as an install's word is. used gets
+// each such row. A range names no one release and is not read.
+func requiredPinned(where, name string, manifest []byte, table []row, used map[int]bool) []string {
+	var m struct {
+		Build struct {
+			Requires []struct{ Name, Versions string }
+		}
+	}
+	if err := json.Unmarshal(manifest, &m); err != nil {
+		return []string{fmt.Sprintf("%s: %v", where, err)}
+	}
+	var bad []string
+	for _, r := range m.Build.Requires {
+		version, exact := strings.CutPrefix(r.Versions, "=")
+		if !exact {
+			continue
+		}
+		i := slices.IndexFunc(table, func(t row) bool { return t.Plugin == name && t.Package == r.Name })
+		switch {
+		case i < 0:
+			bad = append(bad, fmt.Sprintf("%s: the build requires %s, which has no row of plugin %s in plugins/installs.yaml", where, r.Name, name))
+		case table[i].Version != version:
+			bad = append(bad, fmt.Sprintf("%s: the build requires %s at %s, and its row holds %s", where, r.Name, version, table[i].Version))
+		default:
+			used[i] = true
+		}
+	}
+	return bad
+}
+
 // newer says whether bundle folder a is a later version than b, each three numbers.
 func newer(a, b string) bool {
 	return semver.MustParse(a).GreaterThan(semver.MustParse(b))
@@ -288,7 +319,11 @@ func check(fsys fs.FS, floating []string, peerWaived map[string]string, today ti
 		}
 		key := name + "/" + version
 		installs[key] = install
-		if slices.Contains(floating, key) || len(install) == 0 {
+		if slices.Contains(floating, key) {
+			continue
+		}
+		bad = append(bad, requiredPinned(m, name, b, table, used)...)
+		if len(install) == 0 {
 			continue
 		}
 		bad = append(bad, words(m, name, install, table, used, peerWaived)...)
@@ -453,6 +488,12 @@ func TestEachPlantIsRefused(t *testing.T) {
 		want string
 	}{
 		{"a dist-tag", func(t *testing.T) fstest.MapFS { return edit(t, bundle, "eslint@10.16.0", "eslint@latest") }, `"eslint@latest", which is not one exact release`},
+		{"a required package with no row", func(t *testing.T) fstest.MapFS {
+			return edit(t, bundle, `{"wiring"`, `{"build": {"requires": [{"name": "globals", "versions": "=17.0.0"}]}, "wiring"`)
+		}, "the build requires globals, which has no row"},
+		{"a required package at another release than its row", func(t *testing.T) fstest.MapFS {
+			return edit(t, bundle, `{"wiring"`, `{"build": {"requires": [{"name": "eslint", "versions": "=10.15.0"}]}, "wiring"`)
+		}, "the build requires eslint at 10.15.0, and its row holds 10.16.0"},
 		{"a range", func(t *testing.T) fstest.MapFS { return edit(t, bundle, `"@eslint/js@10.0.1"`, `"@eslint/js@^10.0.1"`) }, `"@eslint/js@^10.0.1", which is not one exact release`},
 		{"a bare name", func(t *testing.T) fstest.MapFS { return edit(t, bundle, "eslint@10.16.0", "eslint") }, `"eslint", which is not one exact release`},
 		{"a prerelease", func(t *testing.T) fstest.MapFS { return edit(t, bundle, "eslint@10.16.0", "eslint@10.17.0-rc.0") }, `"eslint@10.17.0-rc.0", which is not one exact release`},
@@ -548,6 +589,19 @@ func TestEachPlantIsRefused(t *testing.T) {
 				t.Fatalf("want a refusal holding %q, got:\n%s", p.want, strings.Join(bad, "\n"))
 			}
 		})
+	}
+}
+
+// TestARowTheBuildAloneRequiresIsUsed: a package no install names, which the bundle's build requires for some
+// entries alone, keeps its row.
+func TestARowTheBuildAloneRequiresIsUsed(t *testing.T) {
+	const bundle = "plugins/eslint/1.0.3/plugin.json"
+	tree := edit(t, bundle, `{"wiring"`, `{"build": {"requires": [{"name": "globals", "versions": "=17.0.0"}]}, "wiring"`)
+	const table = "plugins/installs.yaml"
+	row := "  - {plugin: eslint, package: globals, version: 17.0.0, released: \"2026-11-01\", clear: \"2026-11-08\", licence: MIT, source: \"https://www.npmjs.com/package/globals/v/17.0.0\"}\n"
+	tree[table] = &fstest.MapFile{Data: append(append([]byte{}, tree[table].Data...), row...)}
+	if bad := check(tree, cleanFloating, nil, cleanToday); len(bad) > 0 {
+		t.Fatalf("a row the build requires is refused:\n%s", strings.Join(bad, "\n"))
 	}
 }
 

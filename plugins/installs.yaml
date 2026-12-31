@@ -2,7 +2,8 @@
 # bundle's install for a project to run, so the install names an exact release, past the release-age window of 7
 # days, and never a dist-tag, a range or a bare name. gate/installs holds every manifest.json and every embedded
 # adapter.yaml to these rows: an install names only a package its plugin has a row for, at that row's version, and
-# a row no install names is refused. A go install names its module at an exact tag, which go's checksum database
+# a row no install names is refused. A package a bundle's build requires at an exact release is held to its row too.
+# A go install names its module at an exact tag, which go's checksum database
 # holds, and has no row here.
 #
 # released is the date the registry gives for the version (npm view <package> time), and clear is that date and
@@ -135,14 +136,6 @@ packages:
     clear: "2026-12-15"
     licence: MIT
     source: https://www.npmjs.com/package/eslint-plugin-better-tailwindcss/v/4.12.0
-  # For Tailwind 4 alone: the rules read a stylesheet entry point. The project installs its own Tailwind.
-  - plugin: eslint
-    package: tailwindcss
-    version: 4.3.5
-    released: "2026-11-06"
-    clear: "2026-11-13"
-    licence: MIT
-    source: https://www.npmjs.com/package/tailwindcss/v/4.3.5
   - plugin: eslint
     package: eslint-import-resolver-typescript
     version: 4.4.6
