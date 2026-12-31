@@ -34,8 +34,8 @@ const mostSteps = 16
 const mostGlobs = 1024
 
 var (
-	typeScriptEndings = []string{".ts", ".tsx", ".mts", ".cts"}
-	javaScriptEndings = []string{".js", ".jsx", ".mjs", ".cjs"}
+	typeScriptEndings  = []string{".ts", ".tsx", ".mts", ".cts"}
+	javaScriptEndings  = []string{".js", ".jsx", ".mjs", ".cjs"}
 	declarationEndings = []string{".d.ts", ".d.mts", ".d.cts"}
 	// installed are the folders of installed packages, which tsc leaves out by itself.
 	installed = []string{"node_modules", "bower_components", "jspm_packages"}
