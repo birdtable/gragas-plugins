@@ -3,7 +3,7 @@ module github.com/birdtable/gragas-plugins/plugins/gitleaks
 go 1.27.5
 
 require (
-	github.com/birdtable/gragas-plugin-sdk v0.17.1-0.20261230074140-8f9dd6721ee9
+	github.com/birdtable/gragas-plugin-sdk v0.17.1-0.20261231164755-c78a50796e1f
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/zricethezav/gitleaks/v8 v8.30.1
 )
