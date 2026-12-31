@@ -59,8 +59,11 @@ func cases() []kase {
 		{"9-plan", "plan", wire.PlanRequest{Gathered: gathered(), For: wire.ForConfig, Target: "source"}},
 		{"14-plan", "plan", wire.PlanRequest{Gathered: config(`{"on": ["vetlint"], "flags": {}}`), For: wire.ForConfig, Target: "source"}},
 		{"28-plan-two-configs", "plan", wire.PlanRequest{Gathered: config("{}", "{}"), For: wire.ForConfig, Target: "source"}},
-		{"32-plan-not-read", "plan", wire.PlanRequest{Gathered: config(`{"on": ["vetlint"], "flags": {}, "extends": "x"}`), For: wire.ForConfig, Target: "source"}},
+		{"32-plan", "plan", wire.PlanRequest{Gathered: config(`{"on": ["vetlint"], "flags": {}, "extends": "x"}`), For: wire.ForConfig, Target: "source"}},
 		{"29-entries", "entries", wire.EntriesRequest{Gathered: config(`{"build": "example.test/analyzers/cmd/vetlint", "on": ["vetlint", "shown"], "flags": {"vetlint.allow": "a,b"}}`), Target: "source"}},
+		// A read nobody asked for, with no file: the answer is 29-entries', and gragas's check of the read-back takes it
+		// for the recorded run.
+		{"33-entries", "entries", wire.EntriesRequest{Gathered: unasked(config(`{"build": "example.test/analyzers/cmd/vetlint", "on": ["vetlint", "shown"], "flags": {"vetlint.allow": "a,b"}}`)), Target: "source"}},
 		{"30-entries-no-file", "entries", wire.EntriesRequest{Gathered: config(), Target: "source"}},
 		{"31-entries-not-read", "entries", wire.EntriesRequest{Gathered: config("{}\n"), Target: "source"}},
 		{"10-plan", "plan", wire.PlanRequest{Gathered: gathered(), For: wire.ForRun, Target: "config", Fixtures: fx}},
@@ -76,7 +79,10 @@ func cases() []kase {
 		{"20-findings-underscore-name", "findings", wire.FindingsRequest{Gathered: ran2(both, ran(0, "", "")), Fixtures: []string{"a/a.go", "a/_a.go"}}},
 		{"21-findings-testdata", "findings", wire.FindingsRequest{Gathered: ran2(both, ran(0, "", "")), Fixtures: []string{"a/a.go", "a/testdata/a.go"}}},
 		{"22-findings-nested-module", "findings", wire.FindingsRequest{Gathered: ran2(both, ran(0, "", "")), Fixtures: []string{"a/a.go", "nested/a.go"}}},
-		{"25-build", "build", buildOf(wire.BuildRequest{Packages: []wire.BuildPackage{pack("", entry("vetlint", `{"flags": {"allow": ["a", "b"]}}`, "go.style.1"))}})},
+		{"25-build-list", "build", buildOf(wire.BuildRequest{Packages: []wire.BuildPackage{pack("", entry("vetlint", `{"flags": {"allow": ["a", "b"]}}`, "go.style.1"))}})},
+		// The file holds a flag as one string, so this one reads back as given and a list does not.
+		{"34-build", "build", buildOf(wire.BuildRequest{Packages: []wire.BuildPackage{pack("", entry("vetlint", `{"flags": {"allow": "a,b"}}`, "go.style.1"))}})},
+		{"35-build", "build", buildOf(wire.BuildRequest{Packages: []wire.BuildPackage{pack("", entry("vetlint", `{"flags": {"allow": ""}}`, "go.style.1"))}})},
 		{"26-build-not-done", "build", buildOf(wire.BuildRequest{
 			Packages: []wire.BuildPackage{pack("", entry("vetlint", "", "go.style.1"), entry("shown", "", "go.style.2"))},
 			Level:    []wire.RuleLevel{{Rule: "go.style.1", Level: wire.SetWarn}, {Rule: "go.style.2", Level: wire.SetReport}},
@@ -84,6 +90,12 @@ func cases() []kase {
 		{"27-plan-no-placed-file", "plan", pl(1, gathered(read(file("tools/go.mod", mod))), fx...)},
 		{"17-plan", "plan", pl(1, gathered(read(file("tools/go.mod", mod), file("tools/go.sum", "not a sum line\n"))), fx...)},
 	}
+}
+
+// unasked is g with one read result that no plan asked for, which holds no file.
+func unasked(g wire.Gathered) wire.Gathered {
+	g.Have = []wire.Result{{Kind: wire.KindRead, Files: []wire.File{}}}
+	return g
 }
 
 // buildOf is a build request with every list it does not set empty, as gragas sends it.

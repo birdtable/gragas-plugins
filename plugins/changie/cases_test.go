@@ -41,7 +41,7 @@ func cases() []kase {
 	}
 	return []kase{
 		{"1-build", "build", build(unreleased)},
-		{"2-build", "build", build("")},
+		{"2-build-not-written", "build", build("")},
 		{"3-compare", "compare", compare("unreleasedDir: unreleased\n")},
 		{"4-compare", "compare", compare("unreleasedDir: next\n")},
 		{"5-compare", "compare", compare("kinds: [")},

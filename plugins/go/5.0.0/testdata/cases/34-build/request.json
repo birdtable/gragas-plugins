@@ -1,0 +1,40 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "1.27.5",
+    "version_from": "manifest",
+    "inputs": [],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "vetlint",
+            "target": "source",
+            "severity": "error",
+            "options": {
+              "flags": {
+                "allow": "a,b"
+              }
+            },
+            "trial": false,
+            "rules": [
+              "go.style.1"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [],
+    "left_out": [],
+    "level": [],
+    "changed": [],
+    "shown": []
+  }
+}

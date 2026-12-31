@@ -42,7 +42,7 @@ func cases() []kase {
 	}
 	return []kase{
 		{"1-build", "build", build(both)},
-		{"2-build", "build", build(map[string]string{archivesKey: "", changelogKey: "false"})},
+		{"2-build-not-written", "build", build(map[string]string{archivesKey: "", changelogKey: "false"})},
 		{"3-compare", "compare", compare("archives:\n  - files: [LICENSE, NOTICE]\n")},
 		{"4-compare", "compare", compare("archives:\n  - files: [LICENSE]\nchangelog:\n  disable: true\n")},
 		{"5-compare", "compare", compare("archives: {")},
