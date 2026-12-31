@@ -167,50 +167,13 @@ func record(dir, plugin, out string) error {
 		return err
 	}
 	bundle := filepath.Join(root, filepath.FromSlash(p.Bundle))
-	if err := lay(root, work, bundle, p, tool); err != nil {
-		return err
-	}
-	env := []string{
-		"GRAGAS_CONFIG=" + filepath.Join(work, "settings.json"), "XDG_STATE_HOME=" + state,
-		"GIT_AUTHOR_NAME=plugin-record", "GIT_AUTHOR_EMAIL=plugin-record@users.noreply.github.com",
-		"GIT_COMMITTER_NAME=plugin-record", "GIT_COMMITTER_EMAIL=plugin-record@users.noreply.github.com",
-	}
-	if p.Pin.Npm {
-		path, err := ownNode(bin)
-		if err != nil {
-			return err
-		}
-		env = append(env, "PATH="+path+string(os.PathListSeparator)+os.Getenv("PATH"))
-	}
-	if _, err := run(work, env, "git", "init", "-q"); err != nil {
-		return err
-	}
-	ref := p.Name + "@" + p.Version
-	if _, err := run(work, env, gragas, "plugin", "add", bundle, "--apply"); err != nil {
-		return err
-	}
-	// The dry run prints the installed bundle's digest on its apply line, which approve then records.
-	shown, _ := run(work, env, gragas, "plugin", "approve", ref)
-	digest := digestLine.FindStringSubmatch(shown)
-	if digest == nil {
-		return errors.New("plugin approve showed no digest to approve")
-	}
-	if _, err := run(work, env, gragas, "plugin", "approve", ref, "--digest", digest[1], "--apply"); err != nil {
+	env, err := setUp(root, bin, work, state, bundle, bundle, p, tool, gragas)
+	if err != nil {
 		return err
 	}
 	err = recordCalls(filepath.Join(bundle, "testdata", "recordings"), p.Calls.Calls, func(c call) error {
-		args := []string{"plugin", "record", bundle, "--op", c.Op}
-		if c.Case > 0 {
-			args = append(args, "--case", strconv.Itoa(c.Case))
-		}
-		for _, f := range c.Config {
-			args = append(args, "--config", f)
-		}
-		for _, f := range c.Fixtures {
-			args = append(args, "--fixture", f)
-		}
 		return inFolder(work, bundle, p, c, func() error {
-			_, err := run(work, env, gragas, append(args, "--apply")...)
+			_, err := run(work, env, gragas, append(recordArgs(bundle, c), "--apply")...)
 			return err
 		})
 	})
@@ -228,6 +191,58 @@ func record(dir, plugin, out string) error {
 		return err
 	}
 	return collect(root, p.Bundle, out)
+}
+
+// recordArgs is the gragas command of one call over the bundle's folder, with no --apply.
+func recordArgs(bundle string, c call) []string {
+	args := []string{"plugin", "record", bundle, "--op", c.Op}
+	if c.Case > 0 {
+		args = append(args, "--case", strconv.Itoa(c.Case))
+	}
+	for _, f := range c.Config {
+		args = append(args, "--config", f)
+	}
+	for _, f := range c.Fixtures {
+		args = append(args, "--fixture", f)
+	}
+	return args
+}
+
+// setUp makes work the throwaway project of the bundle's inputs, and installs and approves the bundle at
+// installed in the state folder. It returns the environment every run of gragas in work takes.
+func setUp(root, bin, work, state, bundle, installed string, p plan, tool, gragas string) ([]string, error) {
+	if err := lay(root, work, bundle, p, tool); err != nil {
+		return nil, err
+	}
+	env := []string{
+		"GRAGAS_CONFIG=" + filepath.Join(work, "settings.json"), "XDG_STATE_HOME=" + state,
+		"GIT_AUTHOR_NAME=plugin-record", "GIT_AUTHOR_EMAIL=plugin-record@users.noreply.github.com",
+		"GIT_COMMITTER_NAME=plugin-record", "GIT_COMMITTER_EMAIL=plugin-record@users.noreply.github.com",
+	}
+	if p.Pin.Npm {
+		path, err := ownNode(bin)
+		if err != nil {
+			return nil, err
+		}
+		env = append(env, "PATH="+path+string(os.PathListSeparator)+os.Getenv("PATH"))
+	}
+	if _, err := run(work, env, "git", "init", "-q"); err != nil {
+		return nil, err
+	}
+	ref := p.Name + "@" + p.Version
+	if _, err := run(work, env, gragas, "plugin", "add", installed, "--apply"); err != nil {
+		return nil, err
+	}
+	// The dry run prints the installed bundle's digest on its apply line, which approve then records.
+	shown, _ := run(work, env, gragas, "plugin", "approve", ref)
+	digest := digestLine.FindStringSubmatch(shown)
+	if digest == nil {
+		return nil, errors.New("plugin approve showed no digest to approve")
+	}
+	if _, err := run(work, env, gragas, "plugin", "approve", ref, "--digest", digest[1], "--apply"); err != nil {
+		return nil, err
+	}
+	return env, nil
 }
 
 // buildGragas builds the gragas of gate/pins.conf, as the plugins member does.

@@ -2,6 +2,8 @@
 // workflow that a record/<plugin> branch carries. The plugin is its folder's name, or record/<name>.
 // It runs from the repository's top as `go run ./gate/record <plugin> <out folder>`.
 //
+// With behind as the first argument it records nothing for the tree: behind.go.
+//
 // With a third argument, a time, it records nothing: the first names a folder of tools/, and it writes that
 // folder's npm lock as the registry stood at that time (lock.go).
 //
@@ -20,11 +22,14 @@ import (
 
 func main() {
 	if len(os.Args) != 4 {
-		fmt.Fprintln(os.Stderr, "record: usage: go run ./gate/record <plugin or tool> <out folder> <before, or empty>")
+		fmt.Fprintln(os.Stderr, "record: usage: go run ./gate/record <plugin or tool> <out folder> <before, or empty>, or behind <plugin> <out folder>")
 		os.Exit(2)
 	}
 	var err error
-	if name, out, before := os.Args[1], os.Args[2], os.Args[3]; before != "" {
+	if os.Args[1] == "behind" {
+		// gate/record behind <plugin> <out folder>: the recorded calls with and without the network block.
+		err = behind(".", os.Args[2], os.Args[3])
+	} else if name, out, before := os.Args[1], os.Args[2], os.Args[3]; before != "" {
 		err = writeLock(".", name, before, out, time.Now(), npm)
 	} else {
 		// A push to record/<plugin> passes the branch's name; readPlan checks what is left against the folders.
