@@ -122,6 +122,10 @@ below a package is run on the whole package. A config that holds only `reference
 `paths`, `plugins` and `rootDirs`, and `composite` and the `disable*` options at `true`, `tsc` takes in a config alone:
 `not_done` names them.
 
+Some values stand in no response file and are named under `not_done` too: one that `tsc` would split in two or read as
+an option (a control character, a double quote, a leading `-`, the word `null`), one that is not of the option's kind,
+and any value of `all`, `init`, `project`, `version` or an option that switches a check off or writes a file.
+
 ## Setting TypeScript up for gragas
 
 gragas starts no program below the project, so a program in the project's own `node_modules` is refused, also when a

@@ -18,6 +18,10 @@ var configOnly = map[string]bool{"composite": true, "disableReferencedProjectLoa
 // writing is the options the second run sets itself, so that it writes no file: no entry can set them in it.
 var writing = map[string]bool{"noEmit": true, "incremental": true, "composite": true}
 
+// acting is the options a tsconfig may hold to no effect, which act when they stand on a command line: init writes a
+// file, version and all print and check nothing, and project reads another project.
+var acting = []string{"all", "init", "project", "version"}
+
 // shownFiles is the second file of each package that has a rule at report or a value that waits: a response file, which
 // `tsc @<file>` reads. It names the package's own tsconfig.json, so that the run reads the files its own run reads, and
 // sets the options over it. tsc has no way to run some options alone, so what the config asks for is reported too.
@@ -48,8 +52,8 @@ func shownFiles(req wire.BuildRequest) ([]wire.BuiltFile, []wire.NotDone) {
 			if len(report)+len(waits) == 0 {
 				continue
 			}
-			value, ok := onCommandLine(e.Value)
-			if !ok || writing[e.Key] || configOnly[e.Key] && value != "false" {
+			value, ok := onCommandLine(kinds[e.Key], e.Value)
+			if !ok || slices.Contains(acting, e.Key) || slices.Contains(hiding, e.Key) || writing[e.Key] || configOnly[e.Key] && value != "false" {
 				say := func(rules []string, what string) {
 					for _, rule := range rules {
 						missed = append(missed, wire.NotDone{Rule: rule, What: what, Folders: []string{pkg.Folder},
@@ -81,9 +85,11 @@ func shownFiles(req wire.BuildRequest) ([]wire.BuiltFile, []wire.NotDone) {
 	return files, missed
 }
 
-// onCommandLine is an option's value as one word of a response file: a list is joined by commas, and a word with a
-// space is quoted. False where there is no such word.
-func onCommandLine(value wire.Value) (string, bool) {
+// onCommandLine is the value of an option of kind as one word of a response file: a list is joined by commas, and a
+// word with a space is quoted. False where there is no such word, or tsc would read it as anything but that value: it
+// splits an unquoted word at every character up to a space, gives a boolean option no word but true or false, gives a
+// list option no word that begins with "-", and reads the word null as the option unset.
+func onCommandLine(kind string, value wire.Value) (string, bool) {
 	var v any
 	if json.Unmarshal(value, &v) != nil {
 		return "", false
@@ -91,16 +97,28 @@ func onCommandLine(value wire.Value) (string, bool) {
 	word := ""
 	switch v := v.(type) {
 	case bool:
+		if kind != "boolean" {
+			return "", false
+		}
 		word = strconv.FormatBool(v)
 	case float64:
+		if kind != "number" {
+			return "", false
+		}
 		word = strconv.FormatFloat(v, 'f', -1, 64)
 	case string:
+		if kind != "string" && kind != "enum" || !plainWord(v) {
+			return "", false
+		}
 		word = v
 	case []any:
+		if kind != "list" {
+			return "", false
+		}
 		var parts []string
 		for _, one := range v {
 			s, ok := one.(string)
-			if !ok || strings.Contains(s, ",") {
+			if !ok || strings.Contains(s, ",") || !plainWord(s) {
 				return "", false
 			}
 			parts = append(parts, s)
@@ -109,11 +127,17 @@ func onCommandLine(value wire.Value) (string, bool) {
 	default:
 		return "", false
 	}
-	if word == "" || strings.ContainsAny(word, "\"\n\r") {
+	if word == "" || strings.ContainsFunc(word, func(r rune) bool { return r < ' ' || r == '"' }) {
 		return "", false
 	}
-	if strings.ContainsAny(word, " \t") {
+	if strings.Contains(word, " ") {
 		word = `"` + word + `"`
 	}
 	return word, true
+}
+
+// plainWord says whether a string is a value on a command line: not an option, and not the word that unsets one.
+func plainWord(s string) bool {
+	s = strings.TrimSpace(s)
+	return s != "null" && !strings.HasPrefix(s, "-")
 }
