@@ -41,8 +41,6 @@ const (
 	noReader
 	// noRelease: check reads the tool from a file of the release, and the small book's holds none.
 	noRelease
-	// noFile: the tool takes no config file, so there is nothing to read.
-	noFile
 	// notReady: the tool is not on this machine, so check reads nothing of it.
 	notReady
 )
@@ -52,7 +50,6 @@ var reasons = map[outcome]string{
 	refused:   "the sandbox setting is not netblock",
 	noReader:  "no reader is held for this tool",
 	noRelease: "the release holds no file",
-	noFile:    "it takes no config file, so there is nothing to compare them with",
 	notReady:  "is not ready on this machine",
 }
 
@@ -73,8 +70,6 @@ type project struct {
 	// compared is a tool whose plugin compares the project's own files with the placed one, so a finding for missed
 	// stands before that file is taken away too.
 	compared bool
-	// asLeft starts the one row check gives the tool on the project as init left it; none where empty.
-	asLeft string
 }
 
 // binding is an entry of the small book: its key, and its value and options as JSON.
@@ -116,9 +111,7 @@ var projects = []project{
 		name: "gitleaks", plugin: "gitleaks", want: read, met: "go.errors.1", missed: "go.errors.2",
 		bound:    []binding{{key: "github-pat"}, {key: "private-key"}},
 		compared: true,
-		// The pinned engine reads the line of a config as YAML, which a TOML table is not.
-		asLeft: "gitleaks: the rules placed for it may not be in force: .gitleaks.toml could not be read: yaml: ",
-		files:  map[string]string{".gitleaks.toml": "[extend]\nuseDefault = true\ndisabledRules = [\"private-key\"]\n"},
+		files:    map[string]string{".gitleaks.toml": "[extend]\nuseDefault = true\ndisabledRules = [\"private-key\"]\n"},
 	},
 	{
 		name: "ast-grep", plugin: "ast-grep", want: notReady, met: "one", missed: "two",
@@ -138,7 +131,7 @@ var projects = []project{
 		},
 	},
 	{
-		name: "go", plugin: "go", want: noFile, met: "one", missed: "two",
+		name: "go", plugin: "go", want: notReady, met: "one", missed: "two",
 	},
 	{
 		name: "markdownlint-cli2", plugin: "markdownlint-cli2", want: refused, met: "MD013", missed: "MD047",
@@ -966,11 +959,8 @@ func pinRelease(t *testing.T, dir string, env []string, bin string, made release
 	if p.want == read {
 		out := checked(t, dir, env, bin, tool)
 		msg, there := out.notChecked[tool]
-		switch {
-		case p.asLeft == "" && there:
+		if there {
 			t.Errorf("the project as init left it: %s is not checked: %s\n%s", tool, msg, out.text)
-		case p.asLeft != "" && (!strings.HasPrefix(msg, p.asLeft) || strings.Contains(msg, "were not checked")):
-			t.Errorf("the project as init left it: the row of %s is %q, want the one that starts %q\n%s", tool, msg, p.asLeft, out.text)
 		}
 		if missed := "(" + tool + " " + p.missed + ")"; !p.compared && slices.ContainsFunc(out.findings, func(f string) bool { return strings.Contains(f, missed) }) {
 			t.Errorf("the project as init left it: a finding for %s, so the placed file was not read\n%s", missed, out.text)
