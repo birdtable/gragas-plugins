@@ -229,7 +229,8 @@ func runCached(t *testing.T, tool *testkit.Binary, dir, laid, cache string) (str
 // TestTheKeptCacheGivesNoReadingsAnswerToAnother runs the pinned golangci-lint twice over one module with one cache,
 // as runs of one project have. Its key holds a linter's settings and not the file they came from, so a number read as a
 // float in one run would answer for the whole number of the next. The configs as written are the control: the second
-// run of them must miss the finding, or this test sees nothing. The configs as the plugin's plan loads them must not.
+// run of them ends at 0 without the finding, or this test sees nothing. The configs as the plugin's plan loads them give
+// it. Either way the second config over an empty cache gives it, so the cache is the only difference.
 func TestTheKeptCacheGivesNoReadingsAnswerToAnother(t *testing.T) {
 	tool := pinnedTool(t)
 	limit := func(n string) string {
@@ -261,17 +262,25 @@ func TestTheKeptCacheGivesNoReadingsAnswerToAnother(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			var out string
-			for _, c := range []config{load(first), load(then)} {
+			run := func(which string, c config, cache string) (string, int) {
 				if err := os.WriteFile(filepath.Join(dir, c.file), []byte(c.text), 0o600); err != nil {
 					t.Fatal(err)
 				}
-				var code int
-				out, code = runCached(t, tool, dir, c.file, cache)
-				t.Logf("%s, %s, %s: exit %d\n%s", name, how, c.file, code, out)
+				out, code := runCached(t, tool, dir, c.file, cache)
+				t.Logf("%s, %s, %s, %s: exit %d\n%s", name, how, which, c.file, code, out)
+				return out, code
 			}
-			if found := strings.Contains(out, "argument-limit"); found != (how == "as planned") {
-				t.Errorf("%s, %s: the second run found the seven arguments: %v", name, how, found)
+			finds := func(out string, code int) bool { return code == 1 && strings.Contains(out, "max 6 but got 7") }
+			run("first", load(first), cache)
+			out, code := run("second", load(then), cache)
+			if how == "as planned" && !finds(out, code) {
+				t.Errorf("%s, %s: the second run did not find the seven arguments, exit %d:\n%s", name, how, code, out)
+			}
+			if how == "as written" && (code != 0 || strings.Contains(out, "max 6 but got")) {
+				t.Errorf("%s, %s: the second run did not answer that there is nothing, exit %d:\n%s", name, how, code, out)
+			}
+			if out, code := run("second over an empty cache", load(then), t.TempDir()); !finds(out, code) {
+				t.Errorf("%s, %s: over an empty cache the second config did not find the seven arguments, exit %d:\n%s", name, how, code, out)
 			}
 		}
 	}
