@@ -529,9 +529,21 @@ tasks:
         timeout: 9m
 
   plugins-configs:
-    desc: What gragas check does with an ordinary config of each tool, at the pinned gragas (gate/installs/_configs), on Linux for a pull request and on Windows each night; it builds real tools, so go-tests leaves it out
+    desc: What gragas check does with an ordinary config of each tool, at the pinned gragas (gate/installs/_configs), whole, on Windows each night; a pull request runs its two halves; it builds real tools, so go-tests leaves it out
     cmds:
       - cmd: env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -timeout 15m -v ./_configs
+        timeout: 18m
+
+  plugins-configs-ordinary:
+    desc: "The half of plugins-configs a pull request runs as its own job: TestCheckWithAnOrdinaryConfig alone"
+    cmds:
+      - cmd: env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -timeout 15m -v -run '^TestCheckWithAnOrdinaryConfig$' ./_configs
+        timeout: 18m
+
+  plugins-configs-rest:
+    desc: "The other half of plugins-configs: every test of the package but TestCheckWithAnOrdinaryConfig"
+    cmds:
+      - cmd: env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -timeout 15m -v -skip '^TestCheckWithAnOrdinaryConfig$' ./_configs
         timeout: 18m
 
   static-windows:
