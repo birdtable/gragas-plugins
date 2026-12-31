@@ -1,6 +1,6 @@
 {
   "contract": 4,
-  "needs": ["entry-except", "read-names"],
+  "needs": ["entry-except", "read-names", "run-line-shown"],
   "kind": "tool",
   "name": "tsc",
   "version": "5.0.1",
@@ -17,9 +17,9 @@
   "warning": false,
   "config_loads_code": false,
   "code_configs": [],
-  "build": {"names": ["tsconfig.json", "tsc.shown.json"], "inputs": [], "mark": true, "readback": {"severity": false}},
+  "build": {"names": ["tsconfig.json", "tsc.shown.rsp"], "inputs": [], "mark": true, "readback": {"severity": false}},
   "wiring": {
-    "run_line": "node_modules/.bin/tsc --noEmit",
+    "run_line": "node_modules/.bin/tsc --noEmit", "run_line_shown": "node_modules/.bin/tsc --noEmit @{shown}",
     "install": ["npm", "install", "--save-dev", "--save-exact", "typescript@6.0.3"]
   },
   "resolve_from": "node_modules",

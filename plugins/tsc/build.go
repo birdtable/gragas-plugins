@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"errors"
 	"path"
 	"slices"
@@ -17,7 +16,7 @@ import (
 
 const (
 	builtName  = "tsconfig.json"
-	shownName  = "tsc.shown.json"
+	shownName  = "tsc.shown.rsp"
 	presetsDir = ".gragas/presets/tsc"
 )
 
@@ -149,11 +148,9 @@ func (t Tsc) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 
 	// a rule at report is in no built file, as a rule left out is
 	left := slices.Clone(req.LeftOut)
-	var report []wire.RuleLevel
 	for _, l := range req.Level {
 		if l.Level == wire.SetReport {
 			left = append(left, wire.RuleLeftOut{Rule: l.Rule, Folders: l.Folders})
-			report = append(report, l)
 		}
 	}
 	packages, offs, missed := leaveOut(req.Packages, left)
@@ -209,16 +206,9 @@ func (t Tsc) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		out.Lines = append(out.Lines, wire.AddLine{Folder: pkg.Folder, File: file, At: "/extends", Form: "string", Target: targetFrom(pkg.Folder)})
 	}
 
-	if len(report)+len(req.Shown) > 0 {
-		b, err := json.MarshalIndent(struct {
-			Report []wire.RuleLevel  `json:"report"`
-			Shown  []wire.RuleChange `json:"shown"`
-		}{report, req.Shown}, "", "  ")
-		if err != nil {
-			return wire.BuildResponse{}, err
-		}
-		out.Files = append(out.Files, wire.BuiltFile{Path: shownName, Text: string(b) + "\n", Role: wire.RoleShown})
-	}
+	shown, unshown := shownFiles(req)
+	out.Files = append(out.Files, shown...)
+	out.NotDone = append(out.NotDone, unshown...)
 	return out, nil
 }
 

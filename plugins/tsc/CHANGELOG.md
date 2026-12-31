@@ -7,6 +7,9 @@ Since 5.0.0.
 - The refusal of a config that extends a file git does not track says what to do: add the file to git, then
   check again.
 - Built on gragas-plugin-sdk at commit 8f9dd672.
+- `tsc.shown.rsp`, in place of `tsc.shown.json`, is a response file for each package that has a rule at report or a value
+  that waits: its `tsconfig.json` and the options, which `tsc` runs. `gragas` prints the line
+  (`wiring.run_line_shown`).
 - Added: `comments` lists the directives by which source files silence `tsc`.
 - The manifest says why there is no `report`.
 - `compare` counts `strictBuiltinIteratorReturn` set false against `strict`, and no longer `alwaysStrict`, which

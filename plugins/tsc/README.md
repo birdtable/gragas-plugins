@@ -114,6 +114,14 @@ hold its rule; `not_done` names a rule that shares the option, and a change no e
 
 A rule on trial fails as an error, since a compiler option has no warning level, and is named under `not_done`.
 
+A rule at report is in no built file. For each package that has one, or a value that waits for a person, `build` writes
+`tsc.shown.rsp`, which `gragas` prints a line to run: `tsc --noEmit @<that file>`. It names the package's
+`tsconfig.json` and sets the options over it, so the run reads the files the project's own run reads, and **it also
+reports what the project already reports**, since `tsc` cannot run some options alone. A rule at report in a folder
+below a package is run on the whole package. A config that holds only `references` reads no file in either run.
+`paths`, `plugins` and `rootDirs`, and `composite` and the `disable*` options at `true`, `tsc` takes in a config alone:
+`not_done` names them.
+
 ## Setting TypeScript up for gragas
 
 gragas starts no program below the project, so a program in the project's own `node_modules` is refused, also when a
