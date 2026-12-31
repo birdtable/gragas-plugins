@@ -11,7 +11,7 @@ The ast-grep plugin (contract 4) is the SDK's declarative one over one file of r
   entries of one package. Where they differ in level, the rule is written at the stricter one; `compare` then answers
   "missing" for the package that asked for the softer one, though the rule runs there. A package below another is
   judged by its own entry wherever one rule can say it, and named where it cannot. A rule whose own document has
-  `files` keeps them, said in `not_done`; its own `ignores` are kept beside the ones build adds. A rule at report is in no built file, and stands in `shown.yml`, a rule file of the rules at report and the values that wait, which `gragas` prints a line to run.
+  `files` keeps them, said in `not_done`; its own `ignores` are kept beside the ones build adds. A rule at report is in no built file, and stands in `shown.yml`, a rule file of the rules at report and the values that wait, which `gragas` prints a line to run. A rule at report in one folder of a package runs on the whole package there.
 - **The project's own rules stay in its own files** and are never merged in. `compare` (`compare.go`) reads them
   against the rulebook's entries, a rule by its id: covered, weaker, stricter or extra. A rule of the same id that
   matches something else is unread, never covered.
