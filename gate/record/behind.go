@@ -82,6 +82,38 @@ func judge(op string, open, held side) string {
 	return ""
 }
 
+// against is the side the run behind the block is judged against, and whether it is the released recording.
+// gragas runs some tools behind the block whatever their manifest says (one that loads code, or has its
+// dependency folder linked in), so such a call has no run with no block: the case's released recording stands
+// for it. A run that failed, and a call with no released recording, stay as they are.
+func against(open side, released []byte) (side, bool) {
+	if open.Unblocked || open.Failed != "" || released == nil {
+		return open, false
+	}
+	return side{Response: released, Unblocked: true}, true
+}
+
+// releasedAnswer is the response.json the bundle holds for the call, nil where it holds none.
+func releasedAnswer(bundle string, c call) ([]byte, error) {
+	data, err := os.ReadFile(filepath.Join(bundle, "testdata", "cases", strconv.Itoa(c.Case)+"-"+c.Op, "response.json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return data, err
+}
+
+// remove removes the file or folder at path, which may be gone already.
+func remove(path string) error {
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err == nil {
+		err = errors.Join(confine.RemoveAll(root, filepath.Base(path)), root.Close())
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
 // ranWithout reads, from what a gragas run with --json printed, whether its document names tool as run
 // without the network block. An output with no document is an error, never a run behind the block.
 func ranWithout(out []byte, tool string) (bool, error) {
@@ -215,7 +247,7 @@ func behind(dir, plugin, out string) error {
 	if err != nil {
 		return err
 	}
-	defer func() { _ = os.RemoveAll(tmp) }()
+	defer func() { _ = remove(tmp) }()
 	if tmp, err = confine.Final(tmp); err != nil {
 		return err
 	}
@@ -266,9 +298,21 @@ func behind(dir, plugin, out string) error {
 	fmt.Fprintf(&table, "| %s %s: call | op | no block | behind the block | verdict |\n|---|---|---|---|---|\n", p.Name, p.Version)
 	red := 0
 	for i, c := range calls {
-		verdict := judge(c.call.Op, got[i][0], got[i][1])
+		released, err := releasedAnswer(bundle, c.call)
+		if err != nil {
+			return err
+		}
+		open, recording := against(got[i][0], released)
+		verdict := judge(c.call.Op, open, got[i][1])
 		if verdict != "" {
 			red++
+		}
+		same := "same"
+		if recording {
+			same = "same as the released recording"
+			if verdict != "" {
+				verdict = "against the released recording: " + verdict
+			}
 		}
 		cell := func(s side) string {
 			var a answer
@@ -278,8 +322,8 @@ func behind(dir, plugin, out string) error {
 			}
 			return text
 		}
-		fmt.Fprintf(&table, "| %s | %s | %s | %s | %s |\n", c.name, c.call.Op, cell(got[i][0]), cell(got[i][1]),
-			strings.ReplaceAll(strings.ReplaceAll(cmp.Or(verdict, "same"), "\n", " "), "|", `\|`))
+		fmt.Fprintf(&table, "| %s | %s | %s | %s | %s |\n", c.name, c.call.Op, cell(open), cell(got[i][1]),
+			strings.ReplaceAll(strings.ReplaceAll(cmp.Or(verdict, same), "\n", " "), "|", `\|`))
 	}
 	fmt.Print(table.String())
 	if err := os.MkdirAll(out, 0o700); err != nil {
@@ -299,7 +343,7 @@ func runSide(work string, env []string, gragas, bundle, installed string, p plan
 	var s side
 	answered := filepath.Join(installed, "testdata", "cases", strconv.Itoa(c.call.Case)+"-"+c.call.Op)
 	// A released case of the same number must not be read as this run's answer.
-	if err := os.RemoveAll(answered); err != nil {
+	if err := remove(answered); err != nil {
 		return s, err
 	}
 	err := inFolder(work, bundle, p, c.call, func() (err error) {
@@ -308,7 +352,7 @@ func runSide(work string, env []string, gragas, bundle, installed string, p plan
 			if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
 				return err
 			}
-			defer func() { err = errors.Join(err, os.Remove(file)) }()
+			defer func() { err = errors.Join(err, remove(file)) }()
 		}
 		start := time.Now()
 		printed, ran := run(work, env, gragas, append(recordArgs(installed, c.call), "--apply", "--json")...)
