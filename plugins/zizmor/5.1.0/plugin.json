@@ -2,7 +2,8 @@
   "contract": 4,
   "needs": [
     "off-entries",
-    "judges"
+    "judges",
+    "config-at-repository"
   ],
   "kind": "tool",
   "name": "zizmor",
@@ -81,6 +82,7 @@
     "run_line": "zizmor --offline --strict-collection --config .gragas/presets/zizmor/zizmor.yml ."
   },
   "config": {
+    "at_repository": true,
     "files": [
       ".github/zizmor.yml",
       ".github/zizmor.yaml",

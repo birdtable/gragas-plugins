@@ -9,6 +9,8 @@ Since 5.0.0. It needs the gragas that reads `wiring.judges`.
 
 **Changed**
 
+- In a project that is a folder of its repository, `check` looks for zizmor's config files at the repository's root too
+  (`config.at_repository`): zizmor takes them from there.
 - The manifest says which files the run line collects by itself (`wiring.judges`): the workflows, action files, Dependabot file and pre-commit files. gragas asks for no hook line
   and no CI step of zizmor while no file matches one, and says so.
 
