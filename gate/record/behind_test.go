@@ -41,7 +41,7 @@ func TestBehindBlockNotReachedIsRed(t *testing.T) {
 func TestBehindOpenSideMustSayItRanWithoutTheBlock(t *testing.T) {
 	open, held := sides(answered("errcheck"), answered("errcheck"))
 	open.Unblocked = false
-	if got := judge("findings", open, held); got != "the run with no block does not say it ran without it, so no run here shows where it ran" {
+	if got := judge("findings", open, held); got != "no run with no block: this one did not say it ran without it (a config that is code always runs behind it), so nothing is compared" {
 		t.Fatalf("judge = %q", got)
 	}
 }
@@ -103,11 +103,13 @@ func TestBehindReadsWhichToolsRanWithoutTheBlock(t *testing.T) {
 	}
 }
 
-func TestBehindManifestCopySaysItsConfigLoadsCode(t *testing.T) {
+func TestBehindManifestCopiesSayWhetherTheConfigLoadsCode(t *testing.T) {
 	for _, in := range []string{`{"name":"a","config_loads_code":false}`, `{"name":"a"}`, `{"name":"a","config_loads_code":true}`} {
-		out, err := loadingCode([]byte(in))
-		if err != nil || !strings.Contains(string(out), `"config_loads_code":true`) {
-			t.Errorf("loadingCode(%s) = %s, %v", in, out, err)
+		for want, loads := range map[string]bool{`"config_loads_code":true`: true, `"config_loads_code":false`: false} {
+			out, err := saying(loads)([]byte(in))
+			if err != nil || !strings.Contains(string(out), want) {
+				t.Errorf("saying(%v)(%s) = %s, %v", loads, in, out, err)
+			}
 		}
 	}
 }

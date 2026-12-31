@@ -2,9 +2,9 @@ package main
 
 // The recorded calls of a plugin, each run once with no network block and once behind it, and the two
 // answers compared. With the sandbox netblock gragas reads a JSON or YAML config with no block unless the
-// manifest says that the config loads code. So the side behind the block installs a copy of the bundle that
-// says so, and each run must show on which side of the block it ran: a gragas document names the tools it
-// ran without the block.
+// manifest says that the config loads code. So each side installs a copy of the bundle: one that says it
+// does not, for the run with no block, and one that says it does, for the run behind it. Each run must show
+// on which side of the block it ran: a gragas document names the tools it ran without the block.
 
 import (
 	"bytes"
@@ -47,7 +47,7 @@ func judge(op string, open, held side) string {
 		return "does not run with no block either: " + open.Failed
 	}
 	if !open.Unblocked {
-		return "the run with no block does not say it ran without it, so no run here shows where it ran"
+		return "no run with no block: this one did not say it ran without it (a config that is code always runs behind it), so nothing is compared"
 	}
 	if held.Unblocked {
 		return "the block was not reached: the run behind it says it ran without it"
@@ -110,16 +110,20 @@ func ranWithout(out []byte, tool string) (bool, error) {
 	return false, errors.New("the run printed no JSON document")
 }
 
-// loadingCode is manifest saying that the tool's configs load code, which takes each read of one behind the
-// block.
-func loadingCode(manifest []byte) ([]byte, error) {
+// saying makes the manifest copy that says whether the tool's configs load code. One that says they do takes
+// each read of one behind the block.
+func saying(loads bool) func([]byte) ([]byte, error) {
+	return func(manifest []byte) ([]byte, error) { return say(manifest, loads) }
+}
+
+func say(manifest []byte, loads bool) ([]byte, error) {
 	var m map[string]any
 	dec := json.NewDecoder(bytes.NewReader(manifest))
 	dec.UseNumber()
 	if err := dec.Decode(&m); err != nil {
 		return nil, err
 	}
-	m["config_loads_code"] = true
+	m["config_loads_code"] = loads
 	return json.Marshal(m)
 }
 
@@ -235,7 +239,7 @@ func behind(dir, plugin, out string) error {
 	calls = append(calls, extra...)
 
 	got := make([][2]side, len(calls))
-	for at, change := range []func([]byte) ([]byte, error){nil, loadingCode} {
+	for at, change := range []func([]byte) ([]byte, error){saying(false), saying(true)} {
 		base := filepath.Join(tmp, strconv.Itoa(at))
 		work, state := filepath.Join(base, "work"), filepath.Join(base, "state")
 		installed := filepath.Join(base, "bundle", p.Name, p.Version)
