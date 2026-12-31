@@ -1,6 +1,7 @@
 #!/bin/sh
 # sh gate/load-marks-plants.sh: gate/load-marks.sh over a made-up book in a temporary folder, with no network. With
-# all nine bindings there and unmarked it is green, each has its mark, and nothing else differs. With one missing, or
+# all nine bindings there and unmarked it is green, each has its mark before options, or last where there are none,
+# and with the marks taken out every file is byte for byte what it was. With one missing, or
 # one marked already, it is red with that name and writes nothing.
 set -eu
 script=$(pwd -P)/gate/load-marks.sh
@@ -22,7 +23,7 @@ rulebook/program/web/rules/states.jsonl web.states.5 web-states-5-zero-fallback-
 rulebook/program/web/rules/structure.jsonl web.structure.5 web-structure-5-browser-global
 NAMES
 
-# book <folder>: each rule with its bindings and one the script does not name, and a rule of no name of its own.
+# book <folder>: each rule with its bindings, some with options, and one the script does not name, and a rule of no name of its own.
 book() {
   while read -r file rule entry; do
     mkdir -p "$1/$(dirname "$file")"
@@ -31,13 +32,15 @@ book() {
   find "$1" -name '*.names' | while read -r names; do
     file=${names%.names}
     jq -R -s -c 'split("\n") | map(select(. != "") | split(" ")) | group_by(.[0])[]
-      | {id: .[0][0], strength: "must", bindings: (map({tool: "ast-grep", entry: .[1]}) + [{tool: "review", entry: "other"}])}' \
+      | {id: .[0][0], strength: "must", bindings: (map({tool: "ast-grep", entry: .[1]}
+        + if .[1] | IN("react-components-1-query-in-view", "react-routing-5-loader-fetch",
+            "service-consumers-8-strict-schema", "web-states-5-zero-fallback") then {options: {a: 1}} else {} end) + [{tool: "review", entry: "other"}])}' \
       "$names" >"$file"
     echo '{"id":"made.up.1","strength":"may"}' >>"$file"
     rm "$names"
   done
 }
-rules() { (cd "$1" && find rulebook -type f | LC_ALL=C sort | while read -r f; do echo "$f"; jq -S -c "$2" "$f"; done); }
+rules() { (cd "$1" && find rulebook -type f | LC_ALL=C sort | while read -r f; do echo "$f"; jq -c "$2" "$f"; done); }
 
 book "$w/green"
 rules "$w/green" . >"$w/before"
@@ -46,6 +49,10 @@ while read -r file rule entry; do
   jq -s -e --arg rule "$rule" --arg entry "$entry" \
     '[.[] | select(.id == $rule) | .bindings[] | select(.entry == $entry) | .shown_by | length > 0] == [true]' \
     "$w/green/$file" >/dev/null || say "$rule $entry has no mark"
+  jq -s -e --arg rule "$rule" --arg entry "$entry" \
+    '[.[] | select(.id == $rule) | .bindings[] | select(.entry == $entry)
+      | keys_unsorted == ["tool", "entry", "shown_by"] + if has("options") then ["options"] else [] end] == [true]' \
+    "$w/green/$file" >/dev/null || say "$rule $entry: shown_by is not in its place"
 done <"$w/names"
 rules "$w/green" 'del(.bindings[]?.shown_by)' >"$w/after"
 cmp -s "$w/before" "$w/after" || say "the step changed more than the marks"

@@ -3,6 +3,8 @@
 # gragas reads it. The pinned gragas asks a waiting must rule's binding what shows its place, and the rule book at
 # book_sha does not say yet. A binding is named by its rule and entry: one that is not there, is there twice or has a
 # shown_by of its own ends the job red with that name, and nothing is written.
+# The mark goes where gragas writes it, or validate calls the line edited by hand: before options, remedy, tightens,
+# checker or owner, whichever comes first, and last where there is none.
 # This script and gate/load-marks-plants.sh go when book_sha in gate/load.sh holds these marks.
 set -eu
 [ $# -eq 1 ] || { echo "load-marks: usage: sh gate/load-marks.sh <book folder>" >&2; exit 2; }
@@ -55,7 +57,11 @@ for file in $files; do
     .id as $rule | [$marks[0][] | select(.file == $file and .rule == $rule)] as $here
     | if $here == [] then . else
         .bindings |= map(.entry as $entry | ([$here[] | select(.entry == $entry)][0]) as $m
-          | if $m then .shown_by = $m.shown_by else . end)
+          | if $m then
+              (to_entries | map(.key | IN("options", "remedy", "tightens", "checker", "owner")) | index(true)) as $at
+              | to_entries | .[:$at] + [{key: "shown_by", value: $m.shown_by}] + (if $at then .[$at:] else [] end)
+              | from_entries
+            else . end)
       end' "$file" >"$w/rules"
   cp "$w/rules" "$file"
 done
