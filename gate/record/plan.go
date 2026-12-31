@@ -354,13 +354,16 @@ func readPin(root, tool, version, locked string) (pin, error) {
 	}
 	mod, err := os.ReadFile(filepath.Join(root, "tools", tool+".mod"))
 	if errors.Is(err, fs.ErrNotExist) {
-		return pin{}, fmt.Errorf("no pin of %s: no row of tools.yaml, no tools/%s/package-lock.json and no tools/%s.mod", tool, tool, tool)
+		return pin{}, fmt.Errorf("%w %s: no row of tools.yaml, no tools/%s/package-lock.json and no tools/%s.mod", errNoPin, tool, tool, tool)
 	}
 	if err != nil {
 		return pin{}, err
 	}
 	return modPin(string(mod), tool, version)
 }
+
+// errNoPin is that the tree pins no program of the tool.
+var errNoPin = errors.New("no pin of")
 
 // registry is where every package of a lock comes from.
 const registry = "https://registry.npmjs.org/"

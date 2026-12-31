@@ -181,6 +181,17 @@ func probes(root string, p plan) ([]probe, error) {
 	}, nil
 }
 
+// notCompared writes the table of a plugin none of whose calls can be run, with why, so it is named beside
+// the others.
+func notCompared(out string, p plan, why error) error {
+	if err := os.MkdirAll(out, 0o700); err != nil {
+		return err
+	}
+	table := fmt.Sprintf("| %s %s | verdict |\n|---|---|\n| every call | not compared: %v |\n", p.Name, p.Version, why)
+	fmt.Print(table)
+	return os.WriteFile(filepath.Join(out, "behind.md"), []byte(table), 0o600)
+}
+
 // numbered gives each call with no case number one of its own, from 999 down, past those record.json names:
 // gragas would take the next free one, and the answer is read from the case's folder.
 func numbered(calls []call) []call {
@@ -234,6 +245,9 @@ func behind(dir, plugin, out string) error {
 		return err
 	}
 	p, err := readPlan(root, plugin)
+	if errors.Is(err, errNoPin) {
+		return errors.Join(err, notCompared(out, p, err))
+	}
 	if err != nil {
 		return err
 	}
