@@ -63,13 +63,18 @@ jobs:
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
       # gragas leaves a PATH folder another account can write out of a tool's run, and the runner's tool
-      # cache is one, so the Go that golangci-lint starts is a copy only root writes.
+      # cache is one, so the Go that golangci-lint starts is a copy only root writes. The folders above it
+      # count too, and the runner gives /opt to every account; an access list can give the same.
       - name: a Go only root writes
         run: |
           sudo cp -a "$(go env GOROOT)" /opt/behind-go
           sudo chown -R root:root /opt/behind-go
+          sudo setfacl -b /opt
+          sudo setfacl -R -b /opt/behind-go
+          sudo chmod go-w /opt
           sudo chmod -R go-w /opt/behind-go
-          ls -ld /opt /opt/behind-go /opt/behind-go/bin
+          ls -ld / /opt /opt/behind-go /opt/behind-go/bin /usr/bin/go
+          readlink -f /usr/bin/go
       - name: run behind the block and with none
         env:
           PLUGIN: ${{ matrix.plugin }}
