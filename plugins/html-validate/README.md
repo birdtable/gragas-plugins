@@ -72,6 +72,9 @@ html-validate 11.29.0 crashes on a disable comment where the rule is not loaded.
 - A file html-validate leaves out, as an `.htmlvalidateignore` above the run's folder does, ends the run as not run,
   naming it.
 
+html-validate's rules take options and no value: where a line of `compare`'s answer differs in the options alone,
+`ours` and `theirs` are the option objects.
+
 ## Not covered
 
 - `--dump-tokens` prints every token. Up to 15 files are listed one a step, and more in 15 groups; where a list passes

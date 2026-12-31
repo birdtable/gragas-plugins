@@ -27,8 +27,12 @@
         "rule": "go.style.5",
         "folders": [],
         "verdict": "stricter",
-        "ours": "120",
-        "theirs": "100",
+        "ours": {
+          "line-length": 120
+        },
+        "theirs": {
+          "line-length": 100
+        },
         "looser": false
       }
     ],

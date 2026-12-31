@@ -418,6 +418,23 @@ func probed(config []wire.Config) []string {
 	return out
 }
 
+// readsAlone is whether the first round of this config's plan is the read of the built file and nothing else. A config
+// whose own prints need more than one round prints in the first round too, so that a whole round is always left for the
+// folders the built file alone names.
+func readsAlone(config []wire.Config) bool {
+	return takesBuilt(config) && len(probed(config)) <= stepsInARound
+}
+
+// printsHeld is how many prints the rounds of a plan hold for a config that takes the built file. The folders that file
+// alone names are known after the first round, so no more of them follow than the later rounds hold.
+func printsHeld(config []wire.Config) int {
+	first := 0
+	if !readsAlone(config) {
+		first = stepsInARound - 1
+	}
+	return first + stepsInARound*(rounds-1)
+}
+
 // refuseTooManyFolders refuses a config that names more folders than a plan's rounds hold.
 func refuseTooManyFolders(config []wire.Config) error {
 	room := stepsInARound*rounds - len(rootProbes(config))

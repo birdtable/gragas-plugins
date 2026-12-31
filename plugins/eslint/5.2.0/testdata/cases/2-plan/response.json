@@ -1,1 +1,19 @@
-{"ok":{"final":true,"steps":[{"argv":["-c","{scratch}/eslint.config.mjs","-f","json","{scratch}/bad.js"],"kind":"run","level":"isolated","program":"eslint"}]}}
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "eslint",
+        "argv": [
+          "-c",
+          "{scratch}/eslint.config.mjs",
+          "-f",
+          "json",
+          "{scratch}/bad.js"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

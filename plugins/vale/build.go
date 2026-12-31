@@ -77,7 +77,7 @@ func checkEntry(at string, e wire.BuildEntry) error {
 	if !ruleKey.MatchString(e.Key) {
 		return plugin.Refusedf(at+"/key", "%s is no Vale rule: a key is Style.Rule", e.Key)
 	}
-	if given(e.Value) || given(e.Options) {
+	if plugin.Given(e.Value) || plugin.Given(e.Options) {
 		return plugin.Refusedf(at+"/value", "a Vale rule's definition is its style's file, and the plugin writes no value or options of %s", e.Key)
 	}
 	switch {

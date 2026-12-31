@@ -1,1 +1,15 @@
-{"ok":{"ran":true,"findings":[{"key":"TS2322","message":"no","path":"src/a(1,2)/b.ts","line":3,"column":4,"severity":"error"}]}}
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "TS2322",
+        "message": "no",
+        "path": "src/a(1,2)/b.ts",
+        "line": 3,
+        "column": 4,
+        "severity": "error"
+      }
+    ]
+  }
+}

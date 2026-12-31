@@ -17,8 +17,34 @@ var (
 	higherIsStricter = []string{"maintidx.under"}
 )
 
+// threshold says which numbers of a limit are none: off is one that switches its check off, and unknown one that
+// stands for the tool's own default, which is not known here. byDefault is whether the check is on where no number is.
+type threshold struct {
+	off, unknown func(float64) bool
+	byDefault    bool
+}
+
+var thresholds = map[string]threshold{
+	"cyclop.max-complexity":  {off: none, unknown: zero, byDefault: true},
+	"cyclop.package-average": {off: func(n float64) bool { return n <= 0 }, unknown: none},
+	"funlen.lines":           {off: negative, unknown: zero, byDefault: true},
+	"funlen.statements":      {off: negative, unknown: zero, byDefault: true},
+}
+
+func none(float64) bool       { return false }
+func zero(n float64) bool     { return n == 0 }
+func negative(n float64) bool { return n < 0 }
+
+// switchesOff is whether v is a number that switches the setting's check off.
+func switchesOff(setting string, v any) bool {
+	n, ok := number(v)
+	t, has := thresholds[setting]
+	return ok && has && t.off(n)
+}
+
 // stricter compares two values of the setting at "<linter>.<key>": -1 where a is the stricter, 1 where b is, and 0
-// where they are equal. False is a pair with no known direction.
+// where they are equal. A number that switches the check off is looser than any limit. False is a pair with no known
+// direction.
 func stricter(setting string, a, b any) (int, bool) {
 	x, okA := number(a)
 	y, okB := number(b)
@@ -32,13 +58,21 @@ func stricter(setting string, a, b any) (int, bool) {
 	if !okA || !okB || sign == 0 {
 		return 0, false
 	}
+	offA, offB := switchesOff(setting, a), switchesOff(setting, b)
+	t, has := thresholds[setting]
 	switch {
+	case x == y || offA && offB:
+		return 0, true
+	case offA:
+		return 1, true
+	case offB:
+		return -1, true
+	case has && (t.unknown(x) || t.unknown(y)):
+		return 0, false
 	case x < y:
 		return -sign, true
-	case x > y:
-		return sign, true
 	}
-	return 0, true
+	return sign, true
 }
 
 func number(v any) (float64, bool) {

@@ -1,6 +1,6 @@
 {
   "contract": 4,
-  "needs": ["run-line-shown"],
+  "needs": ["run-line-shown", "installed-at", "installed-link", "version-ends-at"],
   "kind": "tool",
   "name": "ast-grep",
   "version": "5.0.1",
@@ -11,6 +11,9 @@
   "comments": {"files": ["**/*.js", "**/*.jsx", "**/*.?js", "**/*.ts", "**/*.tsx", "**/*.?ts", "**/*.c", "**/*.h", "**/*.c?", "**/*.cpp", "**/*.c++", "**/*.hh", "**/*.hpp", "**/*.cxx", "**/*.ino", "**/*.dart", "**/*.go", "**/*.java", "**/*.kt", "**/*.kt?", "**/*.rs", "**/*.sc*", "**/*.sbt", "**/*.sol", "**/*.swift", "**/*.php", "**/*.css", "**/*.htm", "**/*.html", "**/*.xhtml", "**/*.py", "**/*.py3", "**/*.pyi", "**/*.bzl", "**/*.bazel", "**/*.rb", "**/*.rbw", "**/*.gemspec", "**/*.sh", "**/*.bash", "**/*.bats", "**/*.cgi", "**/*.command", "**/*.fcgi", "**/*.ksh", "**/*.tmux", "**/*.tool", "**/*.zsh", "**/*.yml", "**/*.yaml", "**/*.ex", "**/*.exs", "**/*.nix", "**/*.tf", "**/*.tfvars", "**/*.hcl", "**/*.nomad", "**/*.workflow", "**/*.lua", "**/*.hs", "**/*.zig", "**/*.md", "**/*.markdown", "**/*.json"]},
   "delivery": "place",
   "extends": true,
+  "installed_at": ["node_modules/.pnpm/@ast-grep+cli@{version}/node_modules/@ast-grep/cli"],
+  "installed_link": "node_modules/@ast-grep/cli",
+  "version_ends_at": "_",
   "resolve_from": "node_modules",
   "locate": {"manifest": "package.json", "name": "/name", "version": "/version"},
   "config": {

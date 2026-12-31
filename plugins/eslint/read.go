@@ -49,6 +49,10 @@ func (e Eslint) printSteps(req wire.PlanRequest) (wire.PlanResponse, error) {
 	all := reads + len(files)
 	from = min(from, all)
 	to := min(from+stepsInARound, all)
+	// the read has a round of its own, so that the next holds prints alone and they run side by side
+	if round == 0 && readsAlone(req.Config) {
+		to = reads
+	}
 	if from < reads {
 		out.Steps = append(out.Steps, wire.Step{Read: &wire.Read{Glob: builtRead}})
 	}
@@ -69,7 +73,7 @@ func (e Eslint) printSteps(req wire.PlanRequest) (wire.PlanResponse, error) {
 	// the first round of a config that imports the built file cannot know what that file names
 	out.Final = to == all && (reads == 0 || round > 0)
 	// the prints look at the config and at the probe of their own alone and collect nothing
-	out.Independent = apartSteps(out.Steps)
+	out.Independent = !slices.ContainsFunc(out.Steps, func(s wire.Step) bool { return s.Run == nil }) && apartSteps(out.Steps)
 	return out, nil
 }
 

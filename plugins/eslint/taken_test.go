@@ -28,8 +28,12 @@ func TestAProjectThatTookTheLineIsStillRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	glob := strings.TrimPrefix(builtTarget, "./")
-	if len(got.Steps) < 3 || got.Steps[0].Read == nil || got.Steps[0].Read.Glob != glob || got.Steps[1].Run == nil || got.Final {
+	if len(got.Steps) != 1 || got.Steps[0].Read == nil || got.Steps[0].Read.Glob != glob || got.Final {
 		t.Fatalf("plan = %+v", got)
+	}
+	prints, err := p.Plan(wire.PlanRequest{Gathered: wire.Gathered{ToolVersion: "10.16.0", Config: config(builtTarget), Have: []wire.Result{{Kind: wire.KindRead, Files: []wire.File{{Path: glob, Data: wire.Bytes{Data: []byte("export default [];\n")}}}}}}, For: wire.ForConfig, Target: "source", Round: 1})
+	if err != nil || len(prints.Steps) < 2 || prints.Steps[0].Run == nil || !prints.Final {
+		t.Fatalf("the prints: %+v, %v", prints, err)
 	}
 	for name, c := range map[string]struct {
 		spec    string
@@ -54,7 +58,7 @@ func TestAProjectThatTookTheLineIsStillRead(t *testing.T) {
 		zero := 0
 		run := wire.Result{Kind: wire.KindRun, Exit: &zero, Stdout: &print}
 		have := []wire.Result{read}
-		for range got.Steps[1:] {
+		for range prints.Steps {
 			have = append(have, run)
 		}
 		return p.Entries(wire.EntriesRequest{Gathered: wire.Gathered{ToolVersion: "10.16.0", Config: config(builtTarget), Have: have}, Target: "source"})

@@ -217,7 +217,7 @@ func check(e wire.PresetEntry, at string) error {
 	if wholeFolder[e.Key] && !e.Off {
 		return plugin.Refusedf(at+"/key", "agnix runs %s only when it walks a folder, and this run names files, so it cannot be turned on", e.Key)
 	}
-	if given(e.Value) || given(e.Options) {
+	if plugin.Given(e.Value) || plugin.Given(e.Options) {
 		return plugin.Refusedf(at+"/value", "an agnix rule takes no value or options, and %s has some", e.Key)
 	}
 	if !e.Off && e.Severity != wire.SeverityError && e.Severity != wire.SeverityWarning {

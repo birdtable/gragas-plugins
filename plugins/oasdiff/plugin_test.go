@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/plugintest"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -149,50 +149,16 @@ func envelope(t *testing.T, k kase) []byte {
 
 func answer(t *testing.T, request []byte) []byte {
 	t.Helper()
-	p, err := New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out bytes.Buffer
-	if code := plugin.ServeIO(bytes.NewReader(request), &out, p); code != 0 {
-		t.Fatalf("ServeIO %d", code)
-	}
-	return out.Bytes()
+	return plugintest.Answer(t, New, request)
 }
 
 // TestCases serves each request this file makes and holds the plugin's answer to the response beside it.
 func TestCases(t *testing.T) {
+	var all []plugintest.Case
 	for _, k := range cases() {
-		t.Run(k.name, func(t *testing.T) {
-			req := envelope(t, k)
-			var pretty bytes.Buffer
-			if err := json.Indent(&pretty, bytes.TrimSpace(answer(t, req)), "", "  "); err != nil {
-				t.Fatal(err)
-			}
-			pretty.WriteByte('\n')
-			dir := filepath.Join(bundle, "testdata", "cases", k.name)
-			if *update {
-				if err := os.MkdirAll(dir, 0o755); err != nil {
-					t.Fatal(err)
-				}
-			}
-			for f, b := range map[string][]byte{"request.json": req, "response.json": pretty.Bytes()} {
-				if *update {
-					if err := os.WriteFile(filepath.Join(dir, f), b, 0o644); err != nil {
-						t.Fatal(err)
-					}
-					continue
-				}
-				want, err := os.ReadFile(filepath.Join(dir, f))
-				if err != nil {
-					t.Fatal(err)
-				}
-				if !bytes.Equal(want, b) {
-					t.Errorf("%s/%s differs:\n%s\nwant\n%s", k.name, f, b, want)
-				}
-			}
-		})
+		all = append(all, plugintest.Case{Name: k.name, Op: wire.Op(k.op), Body: k.body})
 	}
+	plugintest.Cases(t, New, filepath.Join(bundle, "testdata", "cases"), all, *update)
 }
 
 func served(t *testing.T, name string) string {

@@ -66,7 +66,7 @@ func TestARecordingOfAnEarlierRunIsRefused(t *testing.T) {
 	for _, name := range []string{"0-0.stdout", "1-0.files/report.json", "call-1-findings/0-0.stdout"} {
 		recordings := t.TempDir()
 		write(t, recordings, name, "held")
-		if err := refuseHeld(recordings); err == nil || !strings.Contains(err.Error(), "1.2.3/"+name) {
+		if err := refuseHeld(recordings); err == nil || !strings.Contains(err.Error(), filepath.Join("1.2.3", name)) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

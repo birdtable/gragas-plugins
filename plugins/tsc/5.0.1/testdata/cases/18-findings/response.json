@@ -1,1 +1,15 @@
-{"ok":{"ran":true,"findings":[{"key":"TS2322","message":"Type '\"(1,2): error TS1:\"' is not assignable to type 'number'.","path":"app/(shop)/page.ts","line":1,"column":7,"severity":"error"}]}}
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "TS2322",
+        "message": "Type '\"(1,2): error TS1:\"' is not assignable to type 'number'.",
+        "path": "app/(shop)/page.ts",
+        "line": 1,
+        "column": 7,
+        "severity": "error"
+      }
+    ]
+  }
+}

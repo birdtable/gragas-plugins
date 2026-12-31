@@ -208,7 +208,7 @@ func (Oasdiff) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error)
 	if why != "" {
 		return notRun(why + ", so nothing was compared")
 	}
-	last := lastRun(req.Have)
+	_, last := plugin.LastRun(req.Have)
 	if last == nil {
 		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
 	}
@@ -242,16 +242,6 @@ func (Oasdiff) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error)
 		out = append(out, f)
 	}
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
-}
-
-// lastRun is the last run among the results, nil when there is none.
-func lastRun(have []wire.Result) *wire.Result {
-	for i := len(have) - 1; i >= 0; i-- {
-		if have[i].Kind == wire.KindRun {
-			return &have[i]
-		}
-	}
-	return nil
 }
 
 // report reads a run: its changes, or why it is not a comparison that finished. With no --fail-on, oasdiff exits 0

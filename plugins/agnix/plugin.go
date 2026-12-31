@@ -114,7 +114,7 @@ func (Agnix) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	run := lastRun(req.Have)
+	_, run := plugin.LastRun(req.Have)
 	if run == nil {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "no run of agnix with the config in what was gathered")
 	}
@@ -161,7 +161,7 @@ type report struct {
 // not exit 0 or 1 with a report, where it did not check every fixture (it skips a file it does not know by name), or
 // where it reports something that is no rule of the release, as it does for a file it cannot read.
 func (Agnix) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
-	run := lastRun(req.Have)
+	_, run := plugin.LastRun(req.Have)
 	if run == nil {
 		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
 	}
@@ -224,16 +224,6 @@ func (Agnix) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
 }
 
-// lastRun is the last run among the results, nil when there is none.
-func lastRun(have []wire.Result) *wire.Result {
-	for i := len(have) - 1; i >= 0; i-- {
-		if have[i].Kind == wire.KindRun {
-			return &have[i]
-		}
-	}
-	return nil
-}
-
 func exitOf(run *wire.Result) int {
 	if run.Exit == nil {
 		return -1
@@ -250,10 +240,4 @@ func failure(run *wire.Result, exit int, dir string) string {
 		}
 	}
 	return why
-}
-
-// given is whether a request's value or options hold anything but null.
-func given(v wire.Value) bool {
-	t := strings.TrimSpace(string(v))
-	return t != "" && t != "null"
 }

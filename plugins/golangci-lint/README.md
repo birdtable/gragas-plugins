@@ -7,7 +7,7 @@ From 6.0.0 the rulebook writes `presets/golangci-lint/settings.yml` and the proj
 plugin's `build` writes the placed file with the project's own lines in it (`project_build.go`); lines it refuses are not
 joined, and the refusal says why. A build refuses a project's file that names a custom linter, as a read and a run do. A file
 belongs to its deepest package: a linter a nested package does not bind is left out in its folder by a path row, or
-`not_done` names the rule and the folder where no row can say it. `compare` answers each line of `project.yml` against the rulebook's (`compare.go`). A whole number reaches the tool as one, from either file (`tool_test.go` holds both).
+`not_done` names the rule and the folder where no row can say it. `compare` answers each line of `project.yml` against the rulebook's (`compare.go`). Where a line gives a linter's setting another number, `ours` is the linter's whole options as the entry has them and `theirs` the same with the file's own lines merged in, so gragas can keep the number for good. A kept object holds each other setting the file gives that linter too, and each looser one has its own line, but for one `compare` can't judge, which is in `unread`. A file that switches a check of the linter off, as `funlen.lines` below 0 does, gives no object. A whole number reaches the tool as one, from either file (`tool_test.go` holds both).
 
 A rule on trial fails a run as an enforced one does, since golangci-lint has one exit code for any finding, and
 `not_done` says so.
@@ -82,10 +82,29 @@ fixed keys above (`settings.go`). The file is one YAML mapping, `{}` for no sett
 key or second document. Refused by name, since the
 bindings and the plugin decide them: `version`, `severity`, `linters.enable`, `linters.disable`, `linters.default`,
 `linters.fast-only`, `issues.max-issues-per-linter`, `issues.max-same-issues`, `issues.uniq-by-line` and
-`run.relative-path-mode`. So is a dotted key in the root or in `linters`: write nested objects. A block under `linters.settings` whose linter does not run (no binding has it on, and it is
+`run.relative-path-mode`. So is a dotted key in the root, in `linters`, in `formatters` or in `formatters.exclusions`:
+write nested objects. A block under `linters.settings` whose linter does not run (no binding has it on, and it is
 none of the five the tool runs by default) is left out of the file, and the answer's notes name it. A block that is no
-linter's is refused. The preset also refuses an entry whose key is no linter the
-tool can enable, such as a formatter or `typecheck` (`enable.go`).
+linter's is refused. The preset also refuses an entry whose key is neither a linter the tool can enable nor one of its
+formatters, such as `typecheck` (`enable.go`).
+
+## A formatter as an entry
+
+An entry's key may name a formatter: `gci`, `gofmt`, `gofumpt`, `goimports`, `golines` or `swaggo`, written exactly so.
+It takes no options: its settings go under `formatters.settings` in `settings.yml`, and a block for it under `linters.settings` is refused. `build` writes it under
+`formatters.enable`, beside the formatters that `settings.yml` or the project's file turns on. A finding names the
+formatter where a linter's finding names the linter. The config read runs `golangci-lint linters` and then
+`golangci-lint formatters`, and is unreadable unless both answer. `compare` takes a formatter as on only where
+`formatters.enable` names it, whatever `linters.default` says.
+
+What a bound formatter does not check, seen with golangci-lint 2.15.0:
+
+- A file the build leaves out, such as one with `//go:build ignore` or a name for another system, is not reported. The
+  entry holds its rule for the files of the build only.
+- A generated file is not reported unless `linters.exclusions.generated` is `disable`. `formatters.exclusions.generated`
+  made no difference to `golangci-lint run`.
+- `//nolint:gofumpt` and `//nolint:all` silence a formatter's finding, and `comments` lists them. So do
+  `linters.exclusions.rules` naming the formatter and `formatters.exclusions.paths`.
 
 ## A project's exceptions
 
@@ -107,8 +126,9 @@ still analyzed, and `typecheck` errors are not excluded.
 ## The rules at report
 
 `build` writes `shown.yml` where a rule is at report or a value waits for a person: golangci-lint's own config with
-those alone and every other linter off. `gragas` prints `golangci-lint run --config <that file>`. golangci-lint takes
-one file for the whole repository, so a rule at report in one folder runs on every folder in that run.
+those alone and every other linter and formatter off. `gragas` prints `golangci-lint run --config <that file>`.
+golangci-lint takes one file for the whole repository, so a rule at report in one folder runs on every folder in that
+run.
 
 ## A report of your own run
 
@@ -122,7 +142,8 @@ rule bound to its linter for that file, so a linter that stands for several rule
 its line to the last line it covers. gosec, exhaustive and godoclint can cover lines above the comment too: gosec and
 exhaustive hold a comment to the node Go's parser ties it to, and godoclint takes a group at the left margin, with an
 empty line below it, for the whole file. `//lint:ignore` and `//NOLINT` switch nothing off in golangci-lint 2.15.0, and
-are not listed. Neither is forbidigo's `//permit`, which golangci-lint turns off. A generated file is hidden whole
+are not listed. Neither is forbidigo's `//permit`, which golangci-lint turns off. A generated file is hidden whole,
+from linters and formatters alike,
 unless `linters.exclusions.generated` is `disable`, and its header is not listed.
 
 ## Entries

@@ -13,7 +13,7 @@ import (
 func TestASettingsBlockOfALinterIsNotASecondEntry(t *testing.T) {
 	run := wire.Result{Kind: wire.KindRun, Stdout: &wire.Bytes{Data: []byte(linters)}, Exit: new(int), Files: []wire.File{}}
 	cfgText := "linters:\n  settings:\n    Revive:\n      rules: []\n    Mine:\n      a: 1\n"
-	got, err := newTest(t).Entries(wire.EntriesRequest{Gathered: gathered([]wire.Result{run}, cfg(".golangci.yml", cfgText)), Target: "source"})
+	got, err := newTest(t).Entries(wire.EntriesRequest{Gathered: gathered([]wire.Result{run, noFormatters()}, cfg(".golangci.yml", cfgText)), Target: "source"})
 	if err != nil {
 		t.Fatal(err)
 	}

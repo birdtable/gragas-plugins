@@ -1,1 +1,23 @@
-{"ok":{"entries":[{"key":"@typescript-eslint/ban-ts-comment","on":true,"severity":"error","options":{"ts-expect-error":{"descriptionFormat":"^: .+$"}},"except":[]},{"key":"linterOptions.reportUnusedDisableDirectives","on":true,"severity":"error","except":[]}]}}
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "@typescript-eslint/ban-ts-comment",
+        "on": true,
+        "severity": "error",
+        "options": {
+          "ts-expect-error": {
+            "descriptionFormat": "^: .+$"
+          }
+        },
+        "except": []
+      },
+      {
+        "key": "linterOptions.reportUnusedDisableDirectives",
+        "on": true,
+        "severity": "error",
+        "except": []
+      }
+    ]
+  }
+}

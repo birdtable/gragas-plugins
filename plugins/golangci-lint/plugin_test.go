@@ -21,6 +21,11 @@ func cfg(path, text string) wire.Config {
 	return wire.Config{Path: path, Data: &wire.Bytes{Data: []byte(text)}}
 }
 
+// noFormatters is the answer of `formatters --json` to a config that turns none on.
+func noFormatters() wire.Result {
+	return wire.Result{Step: 1, Kind: wire.KindRun, Stdout: &wire.Bytes{Data: []byte(`{"Enabled":null,"Disabled":[]}`)}, Exit: new(int), Files: []wire.File{}}
+}
+
 func planConfig(p *plug, c ...wire.Config) (wire.PlanResponse, error) {
 	return p.Plan(wire.PlanRequest{Gathered: wire.Gathered{ToolVersion: "2.15.0", Config: c}, For: wire.ForConfig, Target: "source"})
 }
@@ -58,7 +63,7 @@ func TestRefusals(t *testing.T) {
 func TestCustomEmptyOrNullIsRead(t *testing.T) {
 	for _, text := range []string{"linters:\n  settings:\n    custom:\n", "linters:\n  settings:\n    custom: {}\n", "{\"linters\": {\"settings\": {\"custom\": null}}}\n"} {
 		r, err := planConfig(newTest(t), cfg(".golangci.yml", text))
-		if err != nil || len(r.Steps) != 1 || r.Steps[0].Run == nil {
+		if err != nil || len(r.Steps) != 2 || r.Steps[0].Run == nil {
 			t.Errorf("%q: %v %v", text, r, err)
 		}
 	}
@@ -66,7 +71,7 @@ func TestCustomEmptyOrNullIsRead(t *testing.T) {
 
 func TestNoConfigRunsOverTheDefaults(t *testing.T) {
 	r, err := planConfig(newTest(t))
-	if err != nil || len(r.Steps) != 1 || !r.Final {
+	if err != nil || len(r.Steps) != 2 || !r.Final {
 		t.Fatalf("%v %v", r, err)
 	}
 	run := r.Steps[0].Run
@@ -75,6 +80,9 @@ func TestNoConfigRunsOverTheDefaults(t *testing.T) {
 	}
 	if len(run.Place) != 1 || run.Place[0].Path != "golangci.yml" || string(run.Place[0].Data.Data) != "{\"version\": \"2\"}\n" {
 		t.Errorf("place %+v", run.Place)
+	}
+	if got := strings.Join(r.Steps[1].Run.Argv, " "); got != "formatters --json -c {scratch}/golangci-formatters.yml" {
+		t.Errorf("argv %q", got)
 	}
 }
 
@@ -97,7 +105,7 @@ func TestEntries(t *testing.T) {
 	out := wire.Bytes{Data: []byte(`{"Enabled":[{"Name":"govet"},{"Name":"errcheck"}],"Disabled":[{"Name":"revive"}]}`)}
 	req := wire.EntriesRequest{Gathered: wire.Gathered{
 		Config: []wire.Config{cfg(".golangci.yml", "linters:\n  settings:\n    Revive:\n      rules: []\n    errcheck:\n      check-blank: true\n")},
-		Have:   []wire.Result{{Kind: wire.KindRun, Stdout: &out}},
+		Have:   []wire.Result{{Kind: wire.KindRun, Stdout: &out}, noFormatters()},
 	}, Target: "source"}
 	r, err := newTest(t).Entries(req)
 	if err != nil {
@@ -120,7 +128,7 @@ func TestLintersPrintRefusals(t *testing.T) {
 		"no name":       `{"Enabled":[{"Name":""}]}`,
 		"not json":      `golangci-lint has no config`,
 	} {
-		if _, err := lintersOf([]byte(printed)); err == nil {
+		if _, err := lintersOf([]byte(printed), "linters"); err == nil {
 			t.Errorf("%s: read", name)
 		}
 	}

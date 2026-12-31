@@ -80,7 +80,7 @@ func keys(at string, e wire.BuildEntry) ([]string, error) {
 	switch {
 	case e.Target != "migration":
 		return nil, plugin.Refusedf(at+"/target", "squawk checks migrations alone, and %s is an entry of the %s target", e.Key, e.Target)
-	case given(e.Options) || given(e.Value):
+	case plugin.Given(e.Options) || plugin.Given(e.Value):
 		return nil, plugin.Refusedf(at, "a squawk rule is on or off, and the plugin writes no value or option of %s", e.Key)
 	case e.Off || name == syntaxError || name == unusedIgnore:
 		return nil, nil
@@ -290,10 +290,4 @@ func write(mark string, included, excluded []string) (string, error) {
 		}
 	}
 	return text, nil
-}
-
-// given is whether a request's value or options hold anything but null.
-func given(v wire.Value) bool {
-	t := strings.TrimSpace(string(v))
-	return t != "" && t != "null"
 }

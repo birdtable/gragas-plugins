@@ -1,1 +1,7 @@
-{"error":{"code":"refused","message":"no-var has the severity info, and ESLint has error and warn alone","path":"/packages/0/entries/0/severity"}}
+{
+  "error": {
+    "code": "refused",
+    "message": "no-var has the severity info, and ESLint has error and warn alone",
+    "path": "/packages/0/entries/0/severity"
+  }
+}

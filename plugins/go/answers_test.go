@@ -1,13 +1,12 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
 
-	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/plugintest"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -33,15 +32,7 @@ func serve(t *testing.T, op string, body any) string {
 	t.Helper()
 	b, _ := json.Marshal(body)
 	req, _ := json.Marshal(wire.Request{Contract: 4, Features: []string{}, Op: op, Body: b})
-	p, err := New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out bytes.Buffer
-	if code := plugin.ServeIO(bytes.NewReader(req), &out, p); code != 0 {
-		t.Fatalf("ServeIO %d", code)
-	}
-	return out.String()
+	return string(plugintest.Answer(t, New, req))
 }
 
 // TestPlanReadsToolsGoMod: round 0 reads the two files of the project's tools folder and the placed file, and nothing else.

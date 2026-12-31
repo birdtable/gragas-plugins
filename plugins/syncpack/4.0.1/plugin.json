@@ -1,6 +1,6 @@
 {
   "contract": 4,
-  "needs": [],
+  "needs": ["installed-at", "installed-link", "version-ends-at"],
   "kind": "tool",
   "name": "syncpack",
   "version": "4.0.1",
@@ -108,6 +108,9 @@
       "syncpack@15.5.0"
     ]
   },
+  "installed_at": ["node_modules/.pnpm/syncpack@{version}/node_modules/syncpack"],
+  "installed_link": "node_modules/syncpack",
+  "version_ends_at": "_",
   "resolve_from": "node_modules",
   "locate": {
     "manifest": "package.json",
@@ -126,5 +129,5 @@
       "interpreter": "node"
     }
   ],
-  "wasm": "sha256:ddf362ec916e427e1de83e66744104405e3ad8551e57fadeed80890a2ee0ee83"
+  "wasm": "sha256:4dda61c0deceda1a3ae12d845edbcddf5eceeece9b20ac482e948297c17ee53c"
 }

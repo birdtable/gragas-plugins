@@ -1,6 +1,6 @@
 {
   "contract": 4,
-  "needs": ["pair-trees"],
+  "needs": ["pair-trees", "installed-at", "installed-link", "version-ends-at"],
   "kind": "tool",
   "name": "dependency-cruiser",
   "version": "5.0.0",
@@ -39,6 +39,9 @@
       "dependency-cruiser@18.9.0"
     ]
   },
+  "installed_at": ["node_modules/.pnpm/dependency-cruiser@{version}/node_modules/dependency-cruiser"],
+  "installed_link": "node_modules/dependency-cruiser",
+  "version_ends_at": "_",
   "resolve_from": "node_modules",
   "locate": {
     "manifest": "package.json",
@@ -57,5 +60,5 @@
       "interpreter": "node"
     }
   ],
-  "wasm": "sha256:5adced7f7b1e6829c48c248bb38ddd49f293c4437faf90360498cd87d420684b"
+  "wasm": "sha256:d384849e8b1072d623527c59af2f41f538e77ac487bfee5a6c84ad809d0b3bd2"
 }

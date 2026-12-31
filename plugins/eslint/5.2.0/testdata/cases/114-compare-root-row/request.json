@@ -1,0 +1,89 @@
+{
+  "body": {
+    "built": [],
+    "own": [
+      {
+        "data": {
+          "text": "export default [{ files: [\"**/*.js\"], rules: { \"no-var\": \"error\" } }];\n"
+        },
+        "path": "eslint.config.js"
+      }
+    ],
+    "packages": [
+      {
+        "entries": [
+          {
+            "exempt": [],
+            "files": [],
+            "key": "no-var",
+            "rules": [
+              "no-var"
+            ],
+            "severity": "error",
+            "target": "source",
+            "trial": false
+          },
+          {
+            "exempt": [],
+            "files": [],
+            "key": "eqeqeq",
+            "rules": [
+              "equality"
+            ],
+            "severity": "error",
+            "target": "source",
+            "trial": false
+          },
+          {
+            "exempt": [],
+            "files": [],
+            "key": "no-debugger",
+            "off": true,
+            "rules": [
+              "debugger"
+            ],
+            "severity": "error",
+            "target": "source",
+            "trial": false
+          }
+        ],
+        "folder": "",
+        "tags": []
+      }
+    ],
+    "results": [
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": ""
+        },
+        "stdout": {
+          "text": "undefined\n"
+        },
+        "step": 0
+      },
+      {
+        "cut": false,
+        "exit": 0,
+        "files": [],
+        "kind": "run",
+        "round": 0,
+        "stderr": {
+          "text": ""
+        },
+        "stdout": {
+          "text": "undefined\n"
+        },
+        "step": 1
+      }
+    ],
+    "tool_version": "10.16.0"
+  },
+  "contract": 4,
+  "features": [],
+  "op": "compare"
+}

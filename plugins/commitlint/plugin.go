@@ -428,9 +428,3 @@ func said(run wire.Result, dir string) string {
 	}
 	return why
 }
-
-// given is whether a request's value or options hold anything but null.
-func given(v wire.Value) bool {
-	t := strings.TrimSpace(string(v))
-	return t != "" && t != "null"
-}

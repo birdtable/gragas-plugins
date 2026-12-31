@@ -1,0 +1,11 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "read",
+        "glob": ".gragas/presets/eslint/eslint.config.mjs"
+      }
+    ],
+    "final": false
+  }
+}

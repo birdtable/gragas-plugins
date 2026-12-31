@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 	"go.yaml.in/yaml/v3"
 )
@@ -48,7 +49,7 @@ func asked(packages []wire.BuildPackage) (ask, bool) {
 		a.folders = []string{}
 	}
 	a.options = map[string]any{}
-	if given(a.entry.Options) {
+	if plugin.Given(a.entry.Options) {
 		// Options that are no mapping are build's to refuse.
 		_ = json.Unmarshal(a.entry.Options, &a.options)
 	}

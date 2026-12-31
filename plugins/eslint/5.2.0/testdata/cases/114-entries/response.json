@@ -1,1 +1,12 @@
-{"ok":{"entries":[{"key":"no-var","on":true,"severity":"error","except":[]}]}}
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "no-var",
+        "on": true,
+        "severity": "error",
+        "except": []
+      }
+    ]
+  }
+}

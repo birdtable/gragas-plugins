@@ -256,11 +256,11 @@ func sharedFile(mark string, entries []wire.PresetEntry) (string, error) {
 			return "", plugin.Refusedf(at+"/severity", "cspell reports every word as an error, and %s asks %q", e.Key, e.Severity)
 		}
 		var language string
-		if !given(e.Value) || json.Unmarshal(e.Value, &language) != nil || language == "" {
+		if !plugin.Given(e.Value) || json.Unmarshal(e.Value, &language) != nil || language == "" {
 			return "", plugin.Refusedf(at+"/value", "the value of %s is a language, such as en-GB", e.Key)
 		}
 		keys[entryKey] = language
-		if !given(e.Options) {
+		if !plugin.Given(e.Options) {
 			continue
 		}
 		var options map[string]any

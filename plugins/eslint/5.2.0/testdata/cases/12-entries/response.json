@@ -1,1 +1,18 @@
-{"ok":{"entries":[{"key":"linterOptions.reportUnusedDisableDirectives","on":true,"severity":"warning","except":[]},{"key":"no-var","on":true,"severity":"error","except":[]}]}}
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "linterOptions.reportUnusedDisableDirectives",
+        "on": true,
+        "severity": "warning",
+        "except": []
+      },
+      {
+        "key": "no-var",
+        "on": true,
+        "severity": "error",
+        "except": []
+      }
+    ]
+  }
+}

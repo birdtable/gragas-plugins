@@ -45,7 +45,7 @@ func entries(packages []wire.BuildPackage) ([]asked, error) {
 				return nil, plugin.Refusedf(at+"/target", "jscpd reads source alone, and %s is an entry of the %s target", e.Key, e.Target)
 			case e.Key != entry:
 				return nil, plugin.Refusedf(at+"/key", "%q is no entry of this plugin, which has %s alone", e.Key, entry)
-			case given(e.Value):
+			case plugin.Given(e.Value):
 				return nil, plugin.Refusedf(at+"/value", "%s takes its numbers as options, not as a value", e.Key)
 			case e.Off:
 				continue

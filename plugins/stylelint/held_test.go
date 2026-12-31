@@ -173,3 +173,37 @@ func TestAFolderWithNoConfigIsDoneWhereTheOneAboveSwitchesOff(t *testing.T) {
 		t.Errorf("not done %q, want %q", missed, want)
 	}
 }
+
+// TestTwoSetsWithOneKeyAndTwoSettingsAreSaid: the later set's override holds in the files of both, so the rules of the
+// earlier one are not done where its setting is another.
+func TestTwoSetsWithOneKeyAndTwoSettingsAreSaid(t *testing.T) {
+	entry := func(key, rule, value, files string) wire.BuildEntry {
+		return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "source", Severity: wire.SeverityError,
+			Rules: []string{rule}, Value: wire.Value(value)}, Files: []string{files}}
+	}
+	const hex, css, theme = "color-no-hex", "**/*.css", "theme/**"
+	warn := func(rule string) []wire.RuleLevel {
+		return []wire.RuleLevel{{Rule: rule, Level: wire.SetWarn}}
+	}
+	for _, c := range []struct {
+		name    string
+		level   []wire.RuleLevel
+		entries []wire.BuildEntry
+		missed  []string
+	}{
+		{"the later set at warning", warn("r2"), []wire.BuildEntry{entry(hex, "r1", "", css), entry(hex, "r2", "", theme)}, []string{"r1 "}},
+		{"the earlier set at warning", warn("r1"), []wire.BuildEntry{entry(hex, "r1", "", css), entry(hex, "r2", "", theme)}, []string{"r1 "}},
+		{"both at warning", append(warn("r1"), warn("r2")...), []wire.BuildEntry{entry(hex, "r1", "", css), entry(hex, "r2", "", theme)}, nil},
+		{"two values", nil, []wire.BuildEntry{entry("color-named", "r1", `"never"`, css), entry("color-named", "r2", `"always-where-possible"`, theme)}, []string{"r1 "}},
+		{"the directives setting", warn("r2"), []wire.BuildEntry{entry(directives, "r1", "", css), entry(directives, "r2", "", theme)}, []string{"r1 "}},
+	} {
+		got, err := Stylelint{}.Build(wire.BuildRequest{Level: c.level, Packages: []wire.BuildPackage{{Entries: c.entries}}})
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		if missed := missedBy(got); !slices.Equal(missed, c.missed) {
+			t.Errorf("%s: not done %q, want %q\n%s", c.name, missed, c.missed, got.Files[0].Text)
+		}
+	}
+}

@@ -10,6 +10,16 @@
           "-c",
           "{scratch}/.golangci.yml"
         ]
+      },
+      {
+        "kind": "run",
+        "program": "golangci-lint",
+        "argv": [
+          "formatters",
+          "--json",
+          "-c",
+          "{scratch}/.golangci.yml"
+        ]
       }
     ],
     "final": true

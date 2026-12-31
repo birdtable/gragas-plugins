@@ -32,12 +32,6 @@ const (
 	levelErr  = "err"
 )
 
-// given is whether a value or options hold anything but null.
-func given(v wire.Value) bool {
-	t := strings.TrimSpace(string(v))
-	return t != "" && t != "null"
-}
-
 func under(folder, above string) bool {
 	return above == "" || folder == above || strings.HasPrefix(folder, above+"/")
 }
@@ -74,7 +68,7 @@ func checkEntry(at string, e wire.BuildEntry) error {
 	switch {
 	case e.Target != target:
 		return plugin.Refusedf(at+"/target", "oasdiff checks one target, and %s is an entry of the %s target", e.Key, e.Target)
-	case given(e.Options) || given(e.Value):
+	case plugin.Given(e.Options) || plugin.Given(e.Value):
 		return plugin.Refusedf(at, "an oasdiff rule has a level and no value or option, as given for %s", e.Key)
 	case (settings{}).level(e.Key) == "":
 		return plugin.Refusedf(at+"/key", "%q is no rule of oasdiff 1.45.0", e.Key)

@@ -8,11 +8,10 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
-	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/plugintest"
 )
 
 const bundle = "5.0.0"
@@ -22,22 +21,7 @@ var update = flag.Bool("update", false, "write the response of each testdata cas
 // answer is what the plugin says to one request: the same ServeIO the wasm module runs on its stdin and stdout.
 func answer(t *testing.T, request []byte) []byte {
 	t.Helper()
-	p, err := New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out bytes.Buffer
-	plugin.ServeIO(bytes.NewReader(request), &out, p)
-	return out.Bytes()
-}
-
-func decode(t *testing.T, b []byte) any {
-	t.Helper()
-	var v any
-	if err := json.Unmarshal(b, &v); err != nil {
-		t.Fatalf("not JSON: %v: %s", err, b)
-	}
-	return v
+	return plugintest.Answer(t, New, request)
 }
 
 func read(t *testing.T, path ...string) []byte {
@@ -51,28 +35,22 @@ func read(t *testing.T, path ...string) []byte {
 
 // TestCases replays each testdata case: the response is the one committed, and a second run gives the same bytes.
 func TestCases(t *testing.T) {
+	plugintest.Replay(t, New, filepath.Join(bundle, "testdata", "cases"), *update)
+}
+
+// TestNothingElseChangesAnAnswer: a second run gives the same bytes.
+func TestNothingElseChangesAnAnswer(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join(bundle, "testdata", "cases", "*"))
 	if err != nil || len(dirs) == 0 {
 		t.Fatalf("no cases (%v)", err)
 	}
 	for _, d := range dirs {
 		t.Run(filepath.Base(d), func(t *testing.T) {
-			req := read(t, d, "request.json")
+			req, err := os.ReadFile(filepath.Join(d, "request.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
 			got := answer(t, req)
-			if *update {
-				var pretty bytes.Buffer
-				if err := json.Indent(&pretty, bytes.TrimSpace(got), "", "  "); err != nil {
-					t.Fatal(err)
-				}
-				pretty.WriteByte('\n')
-				if err := os.WriteFile(filepath.Join(d, "response.json"), pretty.Bytes(), 0o644); err != nil {
-					t.Fatal(err)
-				}
-			}
-			want := read(t, d, "response.json")
-			if !reflect.DeepEqual(decode(t, got), decode(t, want)) {
-				t.Fatalf("response differs\n got: %s\nwant: %s", got, want)
-			}
 			if again := answer(t, req); !bytes.Equal(got, again) {
 				t.Fatalf("a second run gave other bytes\n first: %s\nsecond: %s", got, again)
 			}

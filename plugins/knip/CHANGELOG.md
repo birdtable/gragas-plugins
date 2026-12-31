@@ -15,3 +15,9 @@ Since 3.0.1. It is the only version the folder holds.
 - The tool's floor is knip 6.56.0.
 - Built on gragas-plugin-sdk at commit 3b464163.
 - A rule on trial is written at `warn`, and a warning that an error of the same issue type overrides is named.
+
+**Added**
+
+- The manifest says where pnpm puts the tool (`installed_at`, `installed_link`, `version_ends_at`), so `check`
+  holds the version the project uses to the versions the plugin serves. With npm or Yarn the version stays not
+  known. An engine without `installed-at`, `installed-link` and `version-ends-at` refuses the plugin.

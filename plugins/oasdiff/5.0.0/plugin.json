@@ -26,5 +26,5 @@
   "config": {"files": [".oasdiff.json", ".oasdiff.toml", ".oasdiff.yaml", ".oasdiff.yml", ".oasdiff.properties", ".oasdiff.props", ".oasdiff.prop", ".oasdiff.hcl", ".oasdiff.tfvars", ".oasdiff.dotenv", ".oasdiff.env", ".oasdiff.ini", "oasdiff.json", "oasdiff.toml", "oasdiff.yaml", "oasdiff.yml", "oasdiff.properties", "oasdiff.props", "oasdiff.prop", "oasdiff.hcl", "oasdiff.tfvars", "oasdiff.dotenv", "oasdiff.env", "oasdiff.ini"]},
   "place": ["oasdiff-severity-levels.txt"],
   "setting": {"file": "oasdiff-severity-levels.txt", "argv": ["--severity-levels", "{file}"]},
-  "wasm": "sha256:643ee4e69a889fc8183e2d030ff42eefcb5fe17f54a10677d9512d02d0c239cf"
+  "wasm": "sha256:00416fbef648f92f81fba830888d41e1272d6b1b22075d6ea75258113dd1c8d3"
 }

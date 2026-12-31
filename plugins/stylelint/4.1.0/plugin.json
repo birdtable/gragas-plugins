@@ -4,7 +4,10 @@
     "off-entries",
     "entry-except",
     "built-results",
-    "compare-unseen"
+    "compare-unseen",
+    "installed-at",
+    "installed-link",
+    "version-ends-at"
   ],
   "kind": "tool",
   "name": "stylelint",
@@ -49,6 +52,9 @@
       "stylelint@18.2.0"
     ]
   },
+  "installed_at": ["node_modules/.pnpm/stylelint@{version}/node_modules/stylelint"],
+  "installed_link": "node_modules/stylelint",
+  "version_ends_at": "_",
   "resolve_from": "node_modules",
   "locate": {
     "manifest": "package.json",
@@ -70,5 +76,5 @@
   "waive": {
     "comment": "/* stylelint-disable-next-line {entry} -- gragas waiver {waiver} */"
   },
-  "wasm": "sha256:081d2013a7bda35c4b67ee574d386c6d72a688761043adc85ba260727b07ad10"
+  "wasm": "sha256:0528987172d2cdef8b9f38e7c61cfa515e9ee523f3b3c8be53b65764a9e8c8ac"
 }

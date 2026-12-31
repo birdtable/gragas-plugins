@@ -1,1 +1,7 @@
-{"error":{"code":"refused","message":"no-restricted-syntax:for-in: its message is the one ESLint writes for this selector, which reads back as none: leave message out","path":"/packages/0/entries/0/options"}}
+{
+  "error": {
+    "code": "refused",
+    "message": "no-restricted-syntax:for-in: its message is the one ESLint writes for this selector, which reads back as none: leave message out",
+    "path": "/packages/0/entries/0/options"
+  }
+}

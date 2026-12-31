@@ -20,7 +20,8 @@ writes `shared.markdownlint.jsonc`, which `--config {file}` hands the tool and a
 the rules an entry names and no other, so a project gets no rule of the library under no rule id, line length among
 them. A project's own config is read as markdownlint reads it.
 
-`build` asks for one line, `extends`, in the config whose rules count: a `.markdownlint.*` file where there is one,
+`build` asks for one line, `extends`. Where the request holds the project's configs, which gragas's does not (see
+below), the line goes in the config whose rules count: a `.markdownlint.*` file where there is one,
 since markdownlint-cli2 0.24.0 takes it in place of the `config` object of a `.markdownlint-cli2.*` file
 (`markdownlint-cli2.mjs`: `config: markdownlintConfig || markdownlintOptions?.config`); else under `config` in the
 latter; else in a new `.markdownlint.jsonc`. A config extends one file, so where it already names another, or is
@@ -37,6 +38,8 @@ have no place in a `.markdownlint.jsonc` and end with that file.
 markdownlint holds one setting of a rule for every file. The built file is the root package's. An entry that a package
 below has otherwise, a root entry it lacks, a level or a leave-out asked for some folders only, and an entry's `files`
 and `exempt` are each named under `not_done`.
+
+A rule on trial is written at `warning`, so it reports and does not fail a run.
 
 A config that has taken the line is read for its rules together with the built file: the config's `plan` reads that
 file, so `entries` lists the built rules with the project's config over them, and `build` and `compare` accept the config. A findings

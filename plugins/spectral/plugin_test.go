@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -15,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/plugintest"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -133,51 +133,17 @@ func envelope(t *testing.T, k kase) []byte {
 
 func answer(t *testing.T, request []byte) []byte {
 	t.Helper()
-	p, err := New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out bytes.Buffer
-	if code := plugin.ServeIO(bytes.NewReader(request), &out, p); code != 0 {
-		t.Fatalf("ServeIO %d", code)
-	}
-	return out.Bytes()
+	return plugintest.Answer(t, New, request)
 }
 
 // TestCases serves each request this file makes and holds the plugin's answer to the response beside it; -update writes
 // them, as the hosted record job does.
 func TestCases(t *testing.T) {
+	var all []plugintest.Case
 	for _, k := range cases() {
-		t.Run(k.name, func(t *testing.T) {
-			req := envelope(t, k)
-			var pretty bytes.Buffer
-			if err := json.Indent(&pretty, bytes.TrimSpace(answer(t, req)), "", "  "); err != nil {
-				t.Fatal(err)
-			}
-			pretty.WriteByte('\n')
-			dir := filepath.Join(bundle, "testdata", "cases", k.name)
-			if *update {
-				if err := os.MkdirAll(dir, 0o755); err != nil {
-					t.Fatal(err)
-				}
-			}
-			for f, b := range map[string][]byte{"request.json": req, "response.json": pretty.Bytes()} {
-				if *update {
-					if err := os.WriteFile(filepath.Join(dir, f), b, 0o644); err != nil {
-						t.Fatal(err)
-					}
-					continue
-				}
-				want, err := os.ReadFile(filepath.Join(dir, f))
-				if err != nil {
-					t.Fatal(err)
-				}
-				if !bytes.Equal(want, b) {
-					t.Errorf("%s/%s differs:\n%s\nwant\n%s", k.name, f, b, want)
-				}
-			}
-		})
+		all = append(all, plugintest.Case{Name: k.name, Op: wire.Op(k.op), Body: k.body})
 	}
+	plugintest.Cases(t, New, filepath.Join(bundle, "testdata", "cases"), all, *update)
 }
 
 // served is the plugin's answer to one of the cases, by name.
@@ -258,7 +224,7 @@ func TestEntries(t *testing.T) {
 			t.Errorf("%s: %+v (listed %v), want severity %q", key, e, ok, want)
 		}
 	}
-	if !given(got["paths-kebab-case"].Value) || strings.Contains(string(got["paths-kebab-case"].Value), "severity") {
+	if !plugin.Given(got["paths-kebab-case"].Value) || strings.Contains(string(got["paths-kebab-case"].Value), "severity") {
 		t.Errorf("paths-kebab-case carries %s, want its definition without severity", got["paths-kebab-case"].Value)
 	}
 	if e := entries(t, "extends: [[spectral:oas, all]]\n")["license-url"]; !e.On {
@@ -380,7 +346,7 @@ func TestReadBack(t *testing.T) {
 		if g.On == e.Off || g.Severity != e.Severity {
 			t.Errorf("%s: read back %+v, wrote %+v", e.Key, g, e)
 		}
-		if given(e.Value) {
+		if plugin.Given(e.Value) {
 			var a, b any
 			if json.Unmarshal([]byte(e.Value), &a) != nil || json.Unmarshal([]byte(g.Value), &b) != nil || !reflect.DeepEqual(a, b) {
 				t.Errorf("%s: read back the value %s, wrote %s", e.Key, g.Value, e.Value)

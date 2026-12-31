@@ -26,6 +26,20 @@
         },
         "cut": false,
         "files": []
+      },
+      {
+        "round": 0,
+        "step": 1,
+        "kind": "run",
+        "exit": 0,
+        "stdout": {
+          "text": "{\"Enabled\":[],\"Disabled\":[{\"Name\":\"gofumpt\"}]}"
+        },
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": []
       }
     ],
     "target": "source"

@@ -13,5 +13,6 @@
     },
   {"op":"entries","config":[".golangci.yml"],"case":26,"folder":"11-build"},
   {"op":"entries","config":[".golangci.yml"],"case":27,"folder":"17-build"},
-  {"op":"entries","config":[".golangci.yml"],"case":28,"folder":"23-build"}
+  {"op":"entries","config":[".golangci.yml"],"case":28,"folder":"23-build"},
+  {"op":"entries","config":[".golangci.yml"],"case":31,"folder":"29-build"}
 ]}

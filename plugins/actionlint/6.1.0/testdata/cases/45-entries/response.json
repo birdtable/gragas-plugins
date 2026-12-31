@@ -1,1 +1,94 @@
-{"ok":{"entries":[{"key":"action","on":true,"severity":"error"},{"key":"credentials","on":true,"severity":"error"},{"key":"deprecated-commands","on":true,"severity":"error"},{"key":"env-var","on":true,"severity":"error"},{"key":"events","on":true,"severity":"error"},{"key":"expression","on":true,"severity":"error"},{"key":"glob","on":true,"severity":"error"},{"key":"id","on":true,"severity":"error"},{"key":"if-cond","on":true,"severity":"error"},{"key":"job-needs","on":true,"severity":"error"},{"key":"matrix","on":true,"severity":"error"},{"key":"permissions","on":true,"severity":"error"},{"key":"pyflakes","on":false},{"key":"runner-label","on":true,"severity":"error"},{"key":"shell-name","on":true,"severity":"error"},{"key":"shellcheck","on":false},{"key":"syntax-check","on":true,"severity":"error"},{"key":"workflow-call","on":true,"severity":"error"}]}}
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "action",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "credentials",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "deprecated-commands",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "env-var",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "events",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "expression",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "glob",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "id",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "if-cond",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "job-needs",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "matrix",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "permissions",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "pyflakes",
+        "on": false
+      },
+      {
+        "key": "runner-label",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "shell-name",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "shellcheck",
+        "on": false
+      },
+      {
+        "key": "syntax-check",
+        "on": true,
+        "severity": "error"
+      },
+      {
+        "key": "workflow-call",
+        "on": true,
+        "severity": "error"
+      }
+    ]
+  }
+}

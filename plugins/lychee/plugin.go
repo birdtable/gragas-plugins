@@ -170,7 +170,7 @@ func (Lychee) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	run := lastRun(req.Have)
+	_, run := plugin.LastRun(req.Have)
 	if run == nil {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "no run of lychee with the config in what was gathered")
 	}
@@ -201,7 +201,7 @@ func (Lychee) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 // Findings reads the run's JSON report: each link that failed or timed out is a finding, keyed by the one entry. A
 // run that did not exit 0 or 2 with a report did not run, and neither did one that reports a file that is no fixture.
 func (Lychee) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
-	run := lastRun(req.Have)
+	_, run := plugin.LastRun(req.Have)
 	if run == nil {
 		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
 	}
@@ -266,16 +266,6 @@ func (Lychee) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) 
 		return strings.Compare(a.Message, b.Message)
 	})
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
-}
-
-// lastRun is the last run among the results, nil when there is none.
-func lastRun(have []wire.Result) *wire.Result {
-	for i := len(have) - 1; i >= 0; i-- {
-		if have[i].Kind == wire.KindRun {
-			return &have[i]
-		}
-	}
-	return nil
 }
 
 func exitOf(run *wire.Result) int {

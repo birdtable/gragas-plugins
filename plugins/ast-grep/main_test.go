@@ -11,7 +11,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/plugintest"
 )
 
 const bundle = "5.0.1"
@@ -21,13 +21,7 @@ var update = flag.Bool("update", false, "write each case's response.json from th
 // answer is what the plugin says to one request: the same ServeIO the wasm module runs on its stdin and stdout.
 func answer(t *testing.T, request []byte) []byte {
 	t.Helper()
-	p, err := New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out bytes.Buffer
-	plugin.ServeIO(bytes.NewReader(request), &out, p)
-	return out.Bytes()
+	return plugintest.Answer(t, New, request)
 }
 
 func decode(t *testing.T, b []byte) any {

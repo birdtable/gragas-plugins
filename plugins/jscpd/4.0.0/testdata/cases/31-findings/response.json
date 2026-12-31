@@ -1,1 +1,14 @@
-{"ok":{"findings":[{"key":"jscpd/duplicate-code","line":1,"message":"lines 1 to 9 stand again in src/b.ts at lines 1 to 9","path":"src/a.ts","severity":"error"}],"ran":true}}
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "jscpd/duplicate-code",
+        "message": "lines 1 to 9 stand again in src/b.ts at lines 1 to 9",
+        "path": "src/a.ts",
+        "line": 1,
+        "severity": "error"
+      }
+    ]
+  }
+}

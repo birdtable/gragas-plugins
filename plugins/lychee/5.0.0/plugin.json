@@ -26,5 +26,5 @@
   "config": {"files": ["lychee.toml"], "project": true},
   "place": ["shared.lychee.toml"],
   "setting": {"file": "shared.lychee.toml", "argv": ["--config", "{file}"]},
-  "wasm": "sha256:abed7b85833871edd9357eec2f9f981f6945f24610584e5d1a0da87c45539902"
+  "wasm": "sha256:aba536f80e02ac6090eff8325f022073a0de9c44f4fe8a8e9629e6947f413380"
 }

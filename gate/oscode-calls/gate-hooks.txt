@@ -1,0 +1,2 @@
+gate/hooks/hooks_test.go	os.Remove	1	found when hatch oscode was first run
+gate/hooks/hooks_test.go	testing.common.TempDir	1	found when hatch oscode was first run

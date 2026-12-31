@@ -10,3 +10,9 @@ Since 3.0.1.
 - A ruleset in JavaScript is always "not judged".
 - The ruleset is found under each name Spectral takes, with or without the leading dot.
 - A rule on trial is written at `warn`, and `compare` asks a warning of it.
+
+**Added**
+
+- The manifest says where pnpm puts the tool (`installed_at`, `installed_link`, `version_ends_at`), so `check`
+  holds the version the project uses to the versions the plugin serves. With npm or Yarn the version stays not
+  known. An engine without `installed-at`, `installed-link` and `version-ends-at` refuses the plugin.

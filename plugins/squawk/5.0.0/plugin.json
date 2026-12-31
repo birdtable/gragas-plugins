@@ -1,6 +1,6 @@
 {
   "contract": 4,
-  "needs": ["off-entries"],
+  "needs": ["off-entries", "installed-at", "installed-link", "version-ends-at"],
   "kind": "tool",
   "name": "squawk",
   "version": "5.0.0",
@@ -14,6 +14,9 @@
   "config_loads_code": false,
   "code_configs": [],
   "wiring": {"install": ["npm", "install", "--save-dev", "--save-exact", "squawk-cli@2.75.0"]},
+  "installed_at": ["node_modules/.pnpm/squawk-cli@{version}/node_modules/squawk-cli"],
+  "installed_link": "node_modules/squawk-cli",
+  "version_ends_at": "_",
   "resolve_from": "node_modules",
   "locate": {"manifest": "package.json", "name": "/name", "version": "/version"},
   "programs": [
@@ -31,5 +34,5 @@
   "setting": {"file": "squawk.toml", "argv": ["--config", "{file}"]},
   "waive": {"comment": "-- squawk-ignore {entry} -- gragas waiver {waiver}"},
   "config": {"files": [".squawk.toml"]},
-  "wasm": "sha256:d8e28ddcc3884fb5434d85748cb8c62e3c4446365d14919f4a26070200cb8267"
+  "wasm": "sha256:1e0bed90c0b02565d16fa032ad19b9a9d089a09ff80d20a3d8be4dcd5b69ed8f"
 }

@@ -90,6 +90,36 @@ func (b built) lost(g group, scoped []group, key string, folders []string) {
 	b.missed.add(rulesFor(g, key), whatEntry, folders, key+" holds in some files only, and another setting of it takes its place there")
 }
 
+// taken says which sets of some files a later one takes the setting of: its override comes after, and holds in the files
+// of both, which may be any.
+func (b built) taken(scoped []group) error {
+	folder := b.req.Packages[b.pkg].Folder
+	configs := make([]map[string]any, len(scoped))
+	for i, g := range scoped {
+		config, err := b.in(g, folder)
+		if err != nil {
+			return err
+		}
+		configs[i] = config
+	}
+	for i, g := range scoped {
+		keys := []string{directives}
+		for key := range rulesOf(configs[i]) {
+			keys = append(keys, key)
+		}
+		slices.Sort(keys)
+		for _, later := range configs[i+1:] {
+			for _, key := range keys {
+				was, then := setting(configs[i], key), setting(later, key)
+				if was != nil && then != nil && !reflect.DeepEqual(was, then) {
+					b.lost(g, scoped, key, b.named(folder))
+				}
+			}
+		}
+	}
+	return nil
+}
+
 // replaced says which sets of some files the override of a folder takes the setting of.
 func (b built) replaced(diff map[string]any, scoped []group, folder string) error {
 	keys := []string{directives}

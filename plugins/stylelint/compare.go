@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 	"go.yaml.in/yaml/v3"
 )
@@ -20,6 +21,7 @@ import (
 // config file with line 0. A known difference is a line. What cannot be told is said with the reason, never left out.
 func (s Stylelint) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 	out, unseen, err := s.compared(req)
+	bareValues(out.Lines)
 	out.Unseen = unseen
 	return out, err
 }
@@ -42,7 +44,7 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 	for _, other := range req.Own[1:] {
 		unread(other.Path, "Stylelint reads one config, and "+own.Path+" was compared")
 	}
-	if lastRun(req.Results) == nil {
+	if _, run := plugin.LastRun(req.Results); run == nil {
 		unread(own.Path, "no print of this config was handed over")
 		return out, nil, nil
 	}
@@ -69,7 +71,7 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 	// printed is what the print of one probe holds; silent are the rules an override sets where the file itself says
 	// nothing of them and takes from another, so what holds outside the override is not known.
 	var doc printed
-	if run := lastRun(req.Results); run.Stdout != nil {
+	if _, run := plugin.LastRun(req.Results); run.Stdout != nil {
 		// Entries read the same bytes above.
 		_ = json.Unmarshal(run.Stdout.Raw(), &doc)
 	}
@@ -213,7 +215,13 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 				differs = true
 				there := line
 				whole := wire.Entry{On: *x.On, Severity: x.Severity, Value: x.Value, Options: x.Options}
-				there.Verdict, there.Theirs, there.Folders = wire.VerdictWeaker, theirsFor(whole, o.Files), plainly(o.Files, pkg.Folder)
+				there.Verdict, there.Theirs, there.Folders = wire.VerdictWeaker, theirsFor(whole, o.Files), plainly(o.Files, path.Dir(own.Path), pkg.Folder)
+				// The line's folders say all of patterns that name whole folders. A part of a rule's list keeps them, as
+				// the override's value is the whole list.
+				byFolders := false
+				if held == ours.Key && whole.On && !slices.ContainsFunc(o.Files, func(f string) bool { return !wholeFolder.MatchString(f) }) {
+					there.Theirs, byFolders = theirsOf(whole), true
+				}
 				if !its.On || side != 0 {
 					looser := !its.On || side < 0
 					there.Looser = &looser
@@ -221,7 +229,8 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 						there.Verdict = wire.VerdictStricter
 					}
 				}
-				if i < len(lines) {
+				// gragas records a line with a number by its text and theirs, and neither would change with the folders.
+				if i < len(lines) && !byFolders {
 					there.Line = lines[i]
 				}
 				for _, rule := range ours.Rules {
@@ -287,7 +296,7 @@ func (s Stylelint) compared(req wire.CompareRequest) (out wire.CompareResponse, 
 // leavesOut reports whether the printed config names files that Stylelint does not read.
 func leavesOut(have []wire.Result) bool {
 	var printed map[string]json.RawMessage
-	run := lastRun(have)
+	_, run := plugin.LastRun(have)
 	return run != nil && run.Stdout != nil && json.Unmarshal(run.Stdout.Raw(), &printed) == nil && printed["ignoreFiles"] != nil
 }
 
@@ -525,15 +534,23 @@ func shown(severity wire.Severity, value, options wire.Value) wire.Value {
 // plainPattern is a pattern that names a folder plainly, as old/** does.
 var plainPattern = regexp.MustCompile(`^(?:\./)?([^*?{}\[\]!()]+)/\*\*(?:/\*(?:\.\w+)?)?$`)
 
-// plainly is the folders of an override whose every pattern names one plainly, else the package's.
-func plainly(files []string, folder string) []string {
+// wholeFolder is a pattern that names every file of a folder.
+var wholeFolder = regexp.MustCompile(`^(?:\./)?[^*?{}\[\]!()]+/\*\*(?:/\*)?$`)
+
+// plainly is the folders, from the project's root, of an override whose every pattern names one plainly, else the
+// package's. Stylelint reads a pattern from the folder of the config, base.
+func plainly(files []string, base, folder string) []string {
 	var out []string
 	for _, f := range files {
 		m := plainPattern.FindStringSubmatch(f)
 		if m == nil {
 			return []string{folder}
 		}
-		out = append(out, m[1])
+		at := path.Join(base, m[1])
+		if at == "." {
+			at = ""
+		}
+		out = append(out, at)
 	}
 	return out
 }

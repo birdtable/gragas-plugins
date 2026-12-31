@@ -3,9 +3,12 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/birdtable/gragas-plugin-sdk/wire"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
 // anyConfig is a config that names no folder and no rule, for a test whose prints are what it reads.
@@ -224,6 +227,61 @@ func TestPrintRoundsMayRunSideBySide(t *testing.T) {
 	} {
 		if got := apartSteps(c.steps); got != c.want {
 			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+}
+
+// TestTheBuiltFileIsReadInARoundOfItsOwn: the prints of a config that takes the built file are in rounds that hold
+// nothing else, so they run side by side. Where its own prints need more than one round, the first round prints too,
+// and a whole round more is left for the folders the built file alone names.
+func TestTheBuiltFileIsReadInARoundOfItsOwn(t *testing.T) {
+	p, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		folders, named int
+		want           []string
+	}{
+		"a new project":   {0, 0, []string{"1 steps", "2 side by side"}},
+		"16 own prints":   {7, 0, []string{"1 steps", "16 side by side"}},
+		"18 own prints":   {8, 0, []string{"16 steps", "3 side by side"}},
+		"18, and 20 more": {8, 20, []string{"16 steps", "16 side by side", "15 side by side"}},
+	} {
+		own, built := "", "export default [\n"
+		for n := range c.folders {
+			own += fmt.Sprintf(`, { files: ["d%d/**"] }`, n)
+		}
+		for n := range c.named {
+			built += fmt.Sprintf("  { \"files\": [\"b%d/**\"] },\n", n)
+		}
+		built += "];\n"
+		config := []wire.Config{{Path: builtPath, Data: &wire.Bytes{Data: []byte("import preset from \"" + builtTarget + "\";\n\nexport default [...preset" + own + "];\n")}}}
+		var have []wire.Result
+		var got []string
+		for round := range rounds {
+			plan, err := p.Plan(wire.PlanRequest{Gathered: wire.Gathered{ToolVersion: "10.16.0", Config: config, Have: have}, For: wire.ForConfig, Target: "source", Round: round})
+			if err != nil {
+				t.Fatal(err)
+			}
+			how := "steps"
+			if plan.Independent {
+				how = "side by side"
+			}
+			got = append(got, fmt.Sprintf("%d %s", len(plan.Steps), how))
+			for _, s := range plan.Steps {
+				if s.Read != nil {
+					have = append(have, wire.Result{Kind: wire.KindRead, Files: []wire.File{{Path: s.Read.Glob, Data: wire.Bytes{Data: []byte(built)}}}})
+					continue
+				}
+				have = append(have, wire.Result{Kind: wire.KindRun})
+			}
+			if plan.Final {
+				break
+			}
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
 		}
 	}
 }

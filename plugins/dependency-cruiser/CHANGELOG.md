@@ -10,6 +10,12 @@ Since 4.0.0.
   `focus`, `maxDepth`, `moduleSystems` and any other, but for a `doNotFollow` of `node_modules`), and a JavaScript
   config, are "not judged".
 
+**Added**
+
+- The manifest says where pnpm puts the tool (`installed_at`, `installed_link`, `version_ends_at`), so `check`
+  holds the version the project uses to the versions the plugin serves. With npm or Yarn the version stays not
+  known. An engine without `installed-at`, `installed-link` and `version-ends-at` refuses the plugin.
+
 ## 4.0.0
 
 Since 3.1.1. A major version: the manifest is plugin.json, where it was manifest.json. It is the only version the folder

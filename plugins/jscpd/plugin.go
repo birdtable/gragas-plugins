@@ -253,12 +253,6 @@ func (Jscpd) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
 }
 
-// given is whether a request's value or options hold anything but null.
-func given(v wire.Value) bool {
-	t := strings.TrimSpace(string(v))
-	return t != "" && t != "null"
-}
-
 // Entries tells the one check, on with the thresholds the config gives.
 func (Jscpd) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if req.Target != "source" {

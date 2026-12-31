@@ -319,6 +319,9 @@ func (b built) config() (map[string]any, error) {
 		return out
 	}
 	b.overlapping(scoped)
+	if err := b.taken(scoped); err != nil {
+		return nil, err
+	}
 	for i, g := range scoped {
 		here, err := b.in(b.joined(plain, g), pkg.Folder)
 		if err != nil {

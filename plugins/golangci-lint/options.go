@@ -145,6 +145,10 @@ func read(n *yaml.Node) (any, error) {
 		}
 		return out, nil
 	}
+	// A string is its own value, with no decoder made for it.
+	if n.Kind == yaml.ScalarNode && n.Tag == "!!str" {
+		return n.Value, nil
+	}
 	var v any
 	err := n.Decode(&v)
 	return v, err

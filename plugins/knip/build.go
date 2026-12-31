@@ -78,9 +78,9 @@ func (Knip) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			switch {
 			case !slices.Contains(issueTypes, e.Key):
 				return wire.BuildResponse{}, plugin.Refusedf(at+"/key", "%q is no issue type of knip", e.Key)
-			case given(e.Options):
+			case plugin.Given(e.Options):
 				return wire.BuildResponse{}, plugin.Refusedf(at+"/options", "knip has no options for an issue type, and the plugin writes none of %s", e.Key)
-			case given(e.Value):
+			case plugin.Given(e.Value):
 				return wire.BuildResponse{}, plugin.Refusedf(at+"/value", "knip has no value for an issue type, and the plugin writes none of %s", e.Key)
 			case e.Off:
 				continue
@@ -255,10 +255,4 @@ func withOwn(base []byte, own []wire.File) ([]byte, error) {
 		return nil, plugin.Refusedf("/own/0", "%v", err)
 	}
 	return out, nil
-}
-
-// given is whether a request's value or options hold anything but null.
-func given(v wire.Value) bool {
-	t := strings.TrimSpace(string(v))
-	return t != "" && t != "null"
 }

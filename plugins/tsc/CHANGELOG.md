@@ -18,6 +18,12 @@ Since 5.0.0.
   the hidden ones that tsc's wildcards skip. A second `tsconfig*.json` beside `tsconfig.json` is not read, and makes
   that answer partial, as does a base from a package where no `include` stands. It needs a gragas with `entry-except` and `read-names`.
 
+**Added**
+
+- The manifest says where pnpm puts the tool (`installed_at`, `installed_link`, `version_ends_at`), so `check`
+  holds the version the project uses to the versions the plugin serves. With npm or Yarn the version stays not
+  known. An engine without `installed-at`, `installed-link` and `version-ends-at` refuses the plugin.
+
 ## 5.0.0
 
 Since 4.0.0.

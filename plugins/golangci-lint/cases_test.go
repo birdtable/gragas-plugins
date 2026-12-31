@@ -1,17 +1,13 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
-	"errors"
 	"flag"
-	"io/fs"
-	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/plugintest"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -32,6 +28,10 @@ func gathered(have []wire.Result, cs ...wire.Config) wire.Gathered {
 
 func cases() []kase {
 	run := wire.Result{Kind: wire.KindRun, Stdout: &wire.Bytes{Data: []byte(linters)}, Exit: new(int), Stderr: &wire.Bytes{Data: []byte{}}, Cut: new(bool), Files: []wire.File{}}
+	formattersRun := run
+	formattersRun.Step, formattersRun.Stdout = 1, &wire.Bytes{Data: []byte(`{"Enabled":[],"Disabled":[{"Name":"gofumpt"}]}`)}
+	gofumptOn := formattersRun
+	gofumptOn.Stdout = &wire.Bytes{Data: []byte(`{"Enabled":[{"Name":"gofumpt"}],"Disabled":[{"Name":"gofmt"}]}`)}
 	pl := func(round int, g wire.Gathered) wire.PlanRequest {
 		return wire.PlanRequest{Gathered: g, For: wire.ForConfig, Target: "source", Round: round}
 	}
@@ -43,8 +43,12 @@ func cases() []kase {
 		{"6-plan", "plan", pl(0, gathered(nil, cfg(".golangci.yml", "linters:\n  a: 1\nLinters:\n  b: 2\n")))},
 		{"7-plan", "plan", pl(0, gathered(nil, cfg(".golangci.toml", "a = 1\n")))},
 		{"8-plan", "plan", pl(0, gathered(nil, wire.Config{Path: ".golangci.yml"}))},
-		{"9-entries", "entries", wire.EntriesRequest{Gathered: gathered([]wire.Result{run}, cfg(".golangci.yml", "linters:\n  settings:\n    Revive:\n      rules: []\n")), Target: "source"}},
+		{"9-entries", "entries", wire.EntriesRequest{Gathered: gathered([]wire.Result{run, formattersRun}, cfg(".golangci.yml", "linters:\n  settings:\n    Revive:\n      rules: []\n")), Target: "source"}},
 		{"10-entries", "entries", wire.EntriesRequest{Gathered: gathered(nil, cfg(".golangci.yml", "linters:\n  default: standard\n  enable: [revive]\n")), Target: "source"}},
+		{"29-build", "build", atRoot(noSettings(),
+			wire.PresetEntry{Key: "gofumpt", Target: "source", Severity: wire.SeverityError, Rules: []string{"code.format.1"}},
+			wire.PresetEntry{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1"}})},
+		{"30-entries", "entries", wire.EntriesRequest{Gathered: gathered([]wire.Result{run, gofumptOn}, cfg(".golangci.yml", "formatters:\n  enable: [gofumpt]\n")), Target: "source"}},
 		{"12-build", "build", atRoot(noSettings(),
 			wire.PresetEntry{Key: "govet", Target: "source", Severity: wire.SeverityError, Value: json.RawMessage(`true`), Options: json.RawMessage(`[1]`), Rules: []string{"go.govet.1"}})},
 		{"11-build", "build", atRoot(settingsOfText(`{"linters":{"settings":{"depguard":{"rules":{"main":{"deny":[{"pkg":"os/exec","desc":"no"}]}}}}}}`),
@@ -90,118 +94,20 @@ func atRoot(settings []wire.File, entries ...wire.PresetEntry) wire.BuildRequest
 		Shown: []wire.RuleChange{}}
 }
 
-func envelope(t *testing.T, k kase) []byte {
-	t.Helper()
-	body, err := json.Marshal(k.body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, err := json.MarshalIndent(wire.Request{Contract: 4, Features: []string{}, Op: k.op, Body: body}, "", "  ")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return append(b, '\n')
-}
+// served is the plugin as main serves it.
+func served() (plugin.Plugin, error) { return newPlugin(adapter) }
 
-// TestCases serves each request of testdata/cases and holds the plugin's answer to the response beside it.
+// TestCases holds the cases this file builds to their requests and to the plugin's answers.
 func TestCases(t *testing.T) {
+	var all []plugintest.Case
 	for _, k := range cases() {
-		t.Run(k.name, func(t *testing.T) {
-			p := newTest(t)
-			req := envelope(t, k)
-			var out bytes.Buffer
-			if code := plugin.ServeIO(bytes.NewReader(req), &out, p); code != 0 {
-				t.Fatalf("serve %d", code)
-			}
-			var pretty bytes.Buffer
-			if err := json.Indent(&pretty, bytes.TrimSpace(out.Bytes()), "", "  "); err != nil {
-				t.Fatal(err)
-			}
-			pretty.WriteByte('\n')
-			dir := filepath.Join(bundle, "testdata", "cases", k.name)
-			if *update {
-				if err := os.MkdirAll(dir, 0o755); err != nil {
-					t.Fatal(err)
-				}
-				for f, b := range map[string][]byte{"request.json": req, "response.json": pretty.Bytes()} {
-					if err := os.WriteFile(filepath.Join(dir, f), b, 0o644); err != nil {
-						t.Fatal(err)
-					}
-				}
-				return
-			}
-			for f, b := range map[string][]byte{"request.json": req, "response.json": pretty.Bytes()} {
-				want, err := os.ReadFile(filepath.Join(dir, f))
-				if err != nil {
-					t.Fatal(err)
-				}
-				if !bytes.Equal(want, b) {
-					t.Errorf("%s/%s differs:\n%s\nwant\n%s", k.name, f, b, want)
-				}
-			}
-		})
+		all = append(all, plugintest.Case{Name: k.name, Op: wire.Op(k.op), Body: k.body})
 	}
+	plugintest.Cases(t, served, filepath.Join(bundle, "testdata", "cases"), all, *update)
 }
 
 // Every recorded case is replayed here as `gragas plugin test` replays it: TestCases builds only some of them, and a
 // change of an answer in another one is otherwise seen first by the hosted run.
 func TestRecordedCases(t *testing.T) {
-	dirs, err := os.ReadDir(filepath.Join(bundle, "testdata", "cases"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, d := range dirs {
-		t.Run(d.Name(), func(t *testing.T) {
-			dir := filepath.Join(bundle, "testdata", "cases", d.Name())
-			req, err := os.ReadFile(filepath.Join(dir, "request.json"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			var out bytes.Buffer
-			p := newTest(t)
-			if code := plugin.ServeIO(bytes.NewReader(req), &out, p); code != 0 {
-				t.Fatalf("serve %d", code)
-			}
-			answer := filepath.Join(dir, "response.json")
-			saved, err := os.ReadFile(answer)
-			// A case that cases() does not build holds its request alone at first: -update writes its answer once, and
-			// never over one that is there.
-			if errors.Is(err, fs.ErrNotExist) && *update {
-				var pretty bytes.Buffer
-				if err := json.Indent(&pretty, bytes.TrimSpace(out.Bytes()), "", "  "); err != nil {
-					t.Fatal(err)
-				}
-				pretty.WriteByte('\n')
-				if err := os.WriteFile(answer, pretty.Bytes(), 0o644); err != nil {
-					t.Fatal(err)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got, want := canonical(t, out.Bytes()), canonical(t, saved); got != want {
-				g, w := strings.Split(got, "\n"), strings.Split(want, "\n")
-				i := 0
-				for i < len(g)-1 && i < len(w)-1 && g[i] == w[i] {
-					i++
-				}
-				t.Errorf("the answer differs at line %d:\n%s\nwant\n%s", i+1,
-					strings.Join(g[max(i-6, 0):min(i+12, len(g))], "\n"), strings.Join(w[max(i-6, 0):min(i+12, len(w))], "\n"))
-			}
-		})
-	}
-}
-
-func canonical(t *testing.T, doc []byte) string {
-	t.Helper()
-	var v any
-	if err := json.Unmarshal(doc, &v); err != nil {
-		t.Fatal(err)
-	}
-	b, err := json.MarshalIndent(v, "", " ")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
+	plugintest.Replay(t, served, filepath.Join(bundle, "testdata", "cases"), *update)
 }

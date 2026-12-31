@@ -21,6 +21,7 @@ vars:
     sh: sh gate/read-pins.sh TASK_PIN
   # Every member's Go command is made here: GO for go itself, GO_RUN for the pinned runner.
   GO: env GOTOOLCHAIN={{.GO_PIN}} go
+  GO_TEST_FLAGS: -count=1 -v
   GO_RUN: env GOTOOLCHAIN={{.GO_PIN}} GOFLAGS=-mod=mod GOWORK=off go run
   # The pinned hatch: tools/hatch.mod with its sum, built by go tool (gate/hatch.sh).
   # TOOLS_FETCH is how a member fetches a release program: hatch tools
@@ -170,6 +171,8 @@ tasks:
   # and GOWORK=off are unset for them: a workspace refuses -mod=mod, and a user's go never writes a missing requirement
   # into go.mod. The plugins require the SDK, a private module, so each run names GOPRIVATE=github.com/birdtable for the
   # fetch alone, as the plugin build does.
+  # go-tests and go-tests-alone run with -v, so the job's log names each test that ran, and each that was skipped with
+  # its reason; gate/go-test-names-plants.sh holds that, and that a red test still fails the run.
   go-tests:
     desc: "Every module's vet, its vet as the 32-bit target linux/386, named in full so it means the same on every host (an int constant past 32 bits does not compile there), and its tests, in the workspace; the pinned tool of every plugin with a tool_test.go is fetched into .tools/bin first (gate/ci-prepare.sh); a plugin not moved yet (gate/go-work.sh) runs with the workspace off"
     cmds:
@@ -179,9 +182,10 @@ tasks:
           for f in $(git ls-files -- 'go.mod' '**/go.mod'); do
             d="$(dirname "$f")"
             w="$(sh gate/go-work.sh gowork . "$d")" || exit 1
-            (cd "$d" && env -u GOFLAGS GOWORK="$w" GOPRIVATE=github.com/birdtable {{.GO}} vet ./... && env -u GOFLAGS GOWORK="$w" GOPRIVATE=github.com/birdtable GOOS=linux GOARCH=386 {{.GO}} vet ./... && env -u GOFLAGS GOWORK="$w" GOPRIVATE=github.com/birdtable {{.GO}} test -count=1 ./...) || { echo "go-tests: $d is red with GOWORK=$w (vet, vet as the 32-bit target linux/386, or test)" >&2; exit 1; }
+            (cd "$d" && env -u GOFLAGS GOWORK="$w" GOPRIVATE=github.com/birdtable {{.GO}} vet ./... && env -u GOFLAGS GOWORK="$w" GOPRIVATE=github.com/birdtable GOOS=linux GOARCH=386 {{.GO}} vet ./... && env -u GOFLAGS GOWORK="$w" GOPRIVATE=github.com/birdtable {{.GO}} test {{.GO_TEST_FLAGS}} ./...) || { echo "go-tests: $d is red with GOWORK=$w (vet, vet as the 32-bit target linux/386, or test)" >&2; exit 1; }
           done
         silent: true
+      - cmd: sh gate/go-test-names-plants.sh {{.GO_PIN}} {{.GO_TEST_FLAGS}}
 
   go-tests-alone:
     desc: Every module's tests with the workspace off, as a user gets it; the pinned tool of every plugin with a tool_test.go is fetched into .tools/bin first (gate/ci-prepare.sh)
@@ -191,9 +195,10 @@ tasks:
       - cmd: |
           for f in $(git ls-files -- 'go.mod' '**/go.mod'); do
             d="$(dirname "$f")"
-            (cd "$d" && env -u GOFLAGS GOWORK=off GOPRIVATE=github.com/birdtable {{.GO}} test -count=1 ./...) || { echo "go-tests-alone: $d is red with the workspace off" >&2; exit 1; }
+            (cd "$d" && env -u GOFLAGS GOWORK=off GOPRIVATE=github.com/birdtable {{.GO}} test {{.GO_TEST_FLAGS}} ./...) || { echo "go-tests-alone: $d is red with the workspace off" >&2; exit 1; }
           done
         silent: true
+      - cmd: sh gate/go-test-names-plants.sh {{.GO_PIN}} {{.GO_TEST_FLAGS}}
 
   # secrets-staged is what a commit is held to, and secrets-push with leak what a push is: a change lands as a commit past
   # origin/main, a drain's squash included, so the range reads it at its push. A push's export has an empty stage,
@@ -563,6 +568,28 @@ tasks:
     cmds:
       - cmd: sh gate/release.sh tagged {{.CLI_ARGS}}
         timeout: 20m
+
+  # Code that knows one operating system (hatch oscode, gate/oscode.sh), test files too. Each half has lists of what
+  # was there when it was first run, which are exact and held to the merge base with origin/main, so they only fall.
+  # No member of the push tier: CI runs them.
+  os-words:
+    desc: "No file says it knows one operating system (a path, a mode, a separator, a program name and the like) beyond what gate/oscode-words.txt lists"
+    cmds:
+      - cmd: sh gate/oscode.sh words
+        timeout: 10m
+
+  os-calls:
+    desc: "No standard-library use that differs by system beyond what gate/oscode-calls/ lists, each module of go.work loaded once for each system, its tests included"
+    cmds:
+      - cmd: sh gate/oscode.sh calls
+        timeout: 10m
+
+  os-plants:
+    desc: A copy of the tree is green in both halves; a planted word is red in words, and a planted call and a module with no list are red in calls, each naming its file (gate/oscode-plants.sh)
+    cmds:
+      - cmd: sh gate/oscode-plants.sh
+        silent: true
+        timeout: 10m
 
   ledger:
     desc: "RELEASES, the release ledger: origin holds each recorded tag at the recorded object, the released folder is as its commit has it, and the ledger only grows (gate/ledger.sh)"

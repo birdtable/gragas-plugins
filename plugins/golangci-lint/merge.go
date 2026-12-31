@@ -18,6 +18,18 @@ const (
 	lineBreakWhy = "the character U+0085, U+2028 or U+2029, which golangci-lint may read in .golangci.yml as a line break: take it out"
 )
 
+// mayBreak is whether JSON the plugin or its merge wrote can hold one of lineBreaks at all, written as it is or behind
+// an escape. breaksLine reads such a text token by token, which over a long file costs more than writing it.
+func mayBreak(text []byte) bool {
+	// One rune at a time is searched for by its bytes, where a set of them is matched rune by rune.
+	for _, r := range lineBreaks {
+		if bytes.ContainsRune(text, r) {
+			return true
+		}
+	}
+	return bytes.Contains(text, []byte(`\u`))
+}
+
 // breaksLine reports whether a key or a string of the JSON text holds one of lineBreaks, written as it is or escaped.
 // A text that cannot be read to its end is reported too, since what is not read is not looked at.
 func breaksLine(text []byte) bool {

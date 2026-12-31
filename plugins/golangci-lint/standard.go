@@ -53,6 +53,13 @@ func staticEntries(root *yaml.Node, f folded) []wire.Entry {
 			}
 		}
 	}
+	if en := valueAt(root, []string{"formatters", "enable"}); en != nil && en.Kind == yaml.SequenceNode {
+		for _, e := range en.Content {
+			if e.Kind == yaml.ScalarNode && e.Value != "" {
+				add(e.Value)
+			}
+		}
+	}
 	// linters.disable takes a linter out, by its exact name, as the tool compares it.
 	if dis := valueAt(root, []string{"linters", "disable"}); dis != nil && dis.Kind == yaml.SequenceNode {
 		off := map[string]bool{}

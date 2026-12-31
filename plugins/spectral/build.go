@@ -32,17 +32,17 @@ func setting(e wire.PresetEntry, at string) (any, error) {
 		severity = severityNames[wire.SeverityWarning] // a rule on trial warns
 	}
 	switch {
-	case given(e.Options):
+	case plugin.Given(e.Options):
 		return nil, plugin.Refusedf(at, "a spectral rule has no options apart from its definition, and %s holds some", e.Key)
 	case !e.Off && !ok:
 		return nil, plugin.Refusedf(at+"/severity", "%s is on with no severity spectral has", e.Key)
 	case reported:
-		if e.Off || given(e.Value) || wireSeverity(always[e.Key]) != e.Severity {
+		if e.Off || plugin.Given(e.Value) || wireSeverity(always[e.Key]) != e.Severity {
 			return nil, plugin.Refusedf(at, "spectral reports %s of its own, at its own severity, and the built ruleset cannot set it", e.Key)
 		}
 		return nil, nil
 	case builtIn:
-		if given(e.Value) {
+		if plugin.Given(e.Value) {
 			return nil, plugin.Refusedf(at+"/value", "%s is a rule of %s, which the plugin does not redefine", e.Key, oas)
 		}
 		if e.Off {

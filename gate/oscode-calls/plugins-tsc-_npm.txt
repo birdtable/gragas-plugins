@@ -1,0 +1,7 @@
+plugins/tsc/_npm/directives_test.go	testing.common.TempDir	3	found when hatch oscode was first run
+plugins/tsc/_npm/except_test.go	path/filepath.EvalSymlinks	1	found when hatch oscode was first run
+plugins/tsc/_npm/except_test.go	testing.common.TempDir	3	found when hatch oscode was first run
+plugins/tsc/_npm/placed_test.go	os/exec.Cmd.CombinedOutput	1	found when hatch oscode was first run
+plugins/tsc/_npm/placed_test.go	os/exec.Cmd.Env	1	found when hatch oscode was first run
+plugins/tsc/_npm/placed_test.go	os/exec.Command	1	found when hatch oscode was first run
+plugins/tsc/_npm/placed_test.go	testing.common.TempDir	4	found when hatch oscode was first run

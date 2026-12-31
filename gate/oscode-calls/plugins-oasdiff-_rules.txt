@@ -1,0 +1,2 @@
+plugins/oasdiff/_rules/rules_test.go	os/exec.Cmd.Output	1	found when hatch oscode was first run
+plugins/oasdiff/_rules/rules_test.go	os/exec.CommandContext	1	found when hatch oscode was first run

@@ -18,6 +18,24 @@
             }
           }
         ]
+      },
+      {
+        "kind": "run",
+        "program": "golangci-lint",
+        "argv": [
+          "formatters",
+          "--json",
+          "-c",
+          "{scratch}/golangci-formatters.yml"
+        ],
+        "place": [
+          {
+            "path": "golangci-formatters.yml",
+            "data": {
+              "text": "{\"version\": \"2\"}\n"
+            }
+          }
+        ]
       }
     ],
     "final": true

@@ -1,0 +1,16 @@
+{"tool_version":"6.0.3","version_from":"manifest","places":{},"packages":[{"folder":"","tags":["layer:language"],"entries":[
+{"key":"strict","target":"source","severity":"error","trial":false,"rules":["r.1","r.2"],"files":[],"exempt":[],"value":true},
+{"key":"allowUnusedLabels","target":"source","severity":"error","trial":false,"rules":["r.1"],"files":[],"exempt":[],"value":false},
+{"key":"allowUnreachableCode","target":"source","severity":"error","trial":false,"rules":["r.1"],"files":[],"exempt":[],"value":false},
+{"key":"noImplicitOverride","target":"source","severity":"error","trial":false,"rules":["r.1"],"files":[],"exempt":[],"value":true},
+{"key":"noImplicitReturns","target":"source","severity":"error","trial":false,"rules":["r.1"],"files":[],"exempt":[],"value":true},
+{"key":"noPropertyAccessFromIndexSignature","target":"source","severity":"error","trial":false,"rules":["r.1"],"files":[],"exempt":[],"value":true},
+{"key":"noUnusedLocals","target":"source","severity":"error","trial":false,"rules":["r.1"],"files":[],"exempt":[],"value":true},
+{"key":"noUnusedParameters","target":"source","severity":"error","trial":false,"rules":["r.1"],"files":[],"exempt":[],"value":true},
+{"key":"forceConsistentCasingInFileNames","target":"source","severity":"error","trial":false,"rules":["r.2"],"files":[],"exempt":[],"value":true},
+{"key":"exactOptionalPropertyTypes","target":"source","severity":"error","trial":false,"rules":["r.2"],"files":[],"exempt":[],"value":true},
+{"key":"noUncheckedIndexedAccess","target":"source","severity":"error","trial":false,"rules":["r.2"],"files":[],"exempt":[],"value":true},
+{"key":"verbatimModuleSyntax","target":"source","severity":"error","trial":false,"rules":["r.2"],"files":[],"exempt":[],"value":true},
+{"key":"erasableSyntaxOnly","target":"source","severity":"error","trial":false,"rules":["r.2","r.3"],"files":[],"exempt":[],"value":true},
+{"key":"isolatedModules","target":"source","severity":"error","trial":false,"rules":["r.2"],"files":[],"exempt":[],"value":true},
+{"key":"noFallthroughCasesInSwitch","target":"source","severity":"error","trial":false,"rules":["r.2"],"files":[],"exempt":[],"value":true}]}],"own":[],"left_out":[],"level":[],"changed":[],"shown":[]}

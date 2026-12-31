@@ -241,12 +241,6 @@ func ofEntry(i, j int, err error) error {
 	return err
 }
 
-// given is whether a request's value or options hold anything but null.
-func given(v wire.Value) bool {
-	t := strings.TrimSpace(string(v))
-	return t != "" && t != "null"
-}
-
 // sharedFile is the shared config: the mark in its first line, then [extend] useDefault = true, so that it reads the
 // release's default rules, with each entry switched off listed in disabledRules.
 func sharedFile(mark string, entries []wire.PresetEntry) (string, error) {
@@ -256,10 +250,10 @@ func sharedFile(mark string, entries []wire.PresetEntry) (string, error) {
 		if e.Target != "source" {
 			return "", plugin.Refusedf(at+"/target", "gitleaks checks source alone, and %s is an entry of the %s target", e.Key, e.Target)
 		}
-		if given(e.Options) {
+		if plugin.Given(e.Options) {
 			return "", plugin.Refusedf(at+"/options", "gitleaks has no options for a rule, and the plugin writes none of %s", e.Key)
 		}
-		if given(e.Value) {
+		if plugin.Given(e.Value) {
 			return "", plugin.Refusedf(at+"/value", "a gitleaks rule's value is its own regex in the project's config, and the plugin writes none of %s", e.Key)
 		}
 		if e.Off {
