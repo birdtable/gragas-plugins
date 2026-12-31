@@ -25,6 +25,9 @@ var stricterWhen = map[string]bool{
 	"useUnknownInCatchVariables": true, "alwaysStrict": true, "noUnusedLocals": true, "noUnusedParameters": true,
 	"noImplicitReturns": true, "noFallthroughCasesInSwitch": true, "noUncheckedIndexedAccess": true,
 	"exactOptionalPropertyTypes": true, "noImplicitOverride": true, "skipLibCheck": false,
+	"allowUnreachableCode": false, "allowUnusedLabels": false, "erasableSyntaxOnly": true,
+	"forceConsistentCasingInFileNames": true, "isolatedModules": true, "noPropertyAccessFromIndexSignature": true,
+	"verbatimModuleSyntax": true,
 }
 
 // strictFamily are the options strict turns on in the TypeScript the plugin takes, 6.x.

@@ -66,6 +66,13 @@ packages:
     licence: MIT
     source: https://www.npmjs.com/package/eslint-plugin-jsx-a11y-x/v/0.2.1
   - plugin: eslint
+    package: astro-eslint-parser
+    version: 1.4.0
+    released: "2026-03-24"
+    clear: "2026-03-31"
+    licence: MIT
+    source: https://www.npmjs.com/package/astro-eslint-parser/v/1.4.0
+  - plugin: eslint
     package: eslint-plugin-zod
     version: 5.4.0
     released: "2026-11-26"
@@ -121,6 +128,28 @@ packages:
     clear: "2026-12-11"
     licence: MIT
     source: https://www.npmjs.com/package/eslint-plugin-import-x/v/4.19.0
+  - plugin: eslint
+    package: eslint-plugin-better-tailwindcss
+    version: 4.12.0
+    released: "2026-12-08"
+    clear: "2026-12-15"
+    licence: MIT
+    source: https://www.npmjs.com/package/eslint-plugin-better-tailwindcss/v/4.12.0
+  # For Tailwind 4 alone: the rules read a stylesheet entry point. The project installs its own Tailwind.
+  - plugin: eslint
+    package: tailwindcss
+    version: 4.3.5
+    released: "2026-11-06"
+    clear: "2026-11-13"
+    licence: MIT
+    source: https://www.npmjs.com/package/tailwindcss/v/4.3.5
+  - plugin: eslint
+    package: eslint-import-resolver-typescript
+    version: 4.4.6
+    released: "2026-12-04"
+    clear: "2026-12-11"
+    licence: ISC
+    source: https://www.npmjs.com/package/eslint-import-resolver-typescript/v/4.4.6
   - plugin: eslint
     package: "@vitest/eslint-plugin"
     version: 1.6.28

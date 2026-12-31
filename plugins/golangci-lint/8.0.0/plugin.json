@@ -18,7 +18,9 @@
     "findings",
     "rank",
     "build",
-    "compare"
+    "compare",
+    "report",
+    "comments"
   ],
   "delivery": "place",
   "extends": false,
@@ -34,6 +36,11 @@
   ],
   "config_loads_code": false,
   "code_configs": [],
+  "comments": {
+    "files": [
+      "**/*.go"
+    ]
+  },
   "cannot": {
     "change-folder": "golangci-lint holds one value of a linter's setting for every file. golangci-lint 2.15.0, lll line-length 200 in .golangci.yml at the root and 60 in sub/.golangci.yml, run from the root over both folders: 0 issues, exit 0. With -c sub/.golangci.yml the same files give 2 lll issues, so the sub folder's config was not read."
   },
@@ -371,5 +378,5 @@
     ],
     "directive": "nolint"
   },
-  "wasm": "sha256:5f5d8e1e1d545bc66fc4833bfc033ee48056f5df9b17240491ee30516e403365"
+  "wasm": "sha256:fe71f64868014f7ab49f8a42bfff16aac35c0ab38094a7f61340eb74a169a37a"
 }

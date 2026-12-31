@@ -353,6 +353,7 @@ func TestCompareFollowsAClosedListOfKeys(t *testing.T) {
 		`export default [{ files: ["**/*.test.ts"], processor: { postprocess: () => [] } }];`,
 		quiet + `export default [{ __proto__: quiet }];`,
 		quiet + `export default [{ languageOptions: { parser: quiet } }];`,
+		`import astroParser from "astro-eslint-parser";` + "\n" + quiet + `export default [{ files: ["**/*.astro"], languageOptions: { parser: astroParser, parserOptions: { parser: quiet.parser } } }];`,
 		quiet + `function defineConfig(x) { return [...x, quiet]; } export default defineConfig([{ ` + on + ` }]);`,
 		js + quiet + `Object.assign(js.configs.recommended, quiet); export default [js.configs.recommended];`,
 		js + `const r = js.configs.recommended; r.files = ["a/**"]; export default [js.configs.recommended];`,
@@ -366,6 +367,7 @@ func TestCompareFollowsAClosedListOfKeys(t *testing.T) {
 		`export default [{ name: "mine", files: ["**/*.ts"], languageOptions: { sourceType: "module", parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } }, linterOptions: { reportUnusedDisableDirectives: "error" }, ` + on + ` }];`,
 		js + `export default [js.configs.recommended, { plugins: { js } }];`,
 		`import tseslint from "typescript-eslint";` + "\n" + `export default tseslint.config({ files: ["**/*.ts"], languageOptions: { parser: tseslint.parser } });`,
+		`import tseslint from "typescript-eslint"; import astroParser from "astro-eslint-parser";` + "\n" + `export default [{ files: ["**/*.astro"], languageOptions: { parser: astroParser, parserOptions: { parser: tseslint.parser, extraFileExtensions: [".astro"], sourceType: "module" } } }];`,
 	} {
 		if got := notSeen(netOf(t, text+"\n")); len(got) != 0 {
 			t.Errorf("%s: unread %v", text, got)

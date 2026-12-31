@@ -1,6 +1,7 @@
 package main
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -24,7 +25,7 @@ func TestTheBuiltFileLeavesPlacedAndConfigFilesAlone(t *testing.T) {
 	off := `"rules": {` + "\n      " + `"import-x/no-default-export": "off"`
 	text := builtOf(t, "", packageEntries{Folder: "", Entries: []packageEntry{modules}}, packageEntries{Folder: "apps/[web]", Entries: []packageEntry{modules}})
 	for _, want := range []string{
-		"export default [\n  {\n    \"ignores\": [\n      \".gragas/presets/**\"\n    ]\n  },",
+		"export default [\n  {\n    \"ignores\": [\n      \".gragas/presets/**\",\n      \"**/vendor/**\",\n      \"**/.venv/**\"\n    ]\n  },",
 		"\"files\": [\n      \"apps/\\\\[web\\\\]/eslint.config.{js,mjs,cjs,ts,mts,cts}\",\n      \"eslint.config.{js,mjs,cjs,ts,mts,cts}\"\n    ],\n    " + off,
 	} {
 		if !strings.Contains(text, want) {
@@ -35,16 +36,35 @@ func TestTheBuiltFileLeavesPlacedAndConfigFilesAlone(t *testing.T) {
 	if left := string(ownObjects.ReplaceAll([]byte(text), nil)); strings.Contains(left, "eslint.config") || strings.Contains(left, ".gragas") {
 		t.Errorf("left for the read:\n%s", left)
 	}
-	below := builtOf(t, "apps", packageEntries{Folder: "apps/web", Entries: []packageEntry{modules}})
-	if strings.Contains(below, ".gragas") || !strings.Contains(below, "\"files\": [\n      \"eslint.config.{js,mjs,cjs,ts,mts,cts}\",\n      \"web/eslint.config.{js,mjs,cjs,ts,mts,cts}\"\n    ]") {
-		t.Errorf("a config below the root:\n%s", below)
-	}
 	other := builtOf(t, "", packageEntries{Folder: "", Entries: []packageEntry{ofPackage("no-var", nil, nil, []string{"vars"})}})
 	if strings.Contains(other, "eslint.config") || !strings.Contains(other, ".gragas/presets/**") {
 		t.Errorf("a build without the rule:\n%s", other)
 	}
 	if empty := builtOf(t, ""); strings.Contains(empty, ".gragas") {
 		t.Errorf("a build of nothing:\n%s", empty)
+	}
+}
+
+// TestEveryGlobCountsFromTheRootAndTheLineSaysSo: a glob that does not begin with a folder's name can still name
+// files there, so none is cut or dropped, and ESLint's line at the root imports the built file from the root.
+func TestEveryGlobCountsFromTheRootAndTheLineSaysSo(t *testing.T) {
+	entry := ofPackage("no-var", nil, []string{"*/src/**", "{svc,web}/**"}, []string{"vars"})
+	got, err := buildPlugin(t).Build(wire.BuildRequest{ToolVersion: "10.16.0", Mark: "Generated.", StandsAt: "", Packages: []packageEntries{{Folder: "", Entries: []packageEntry{entry}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"*/src/**"`, `"{svc,web}/**"`} {
+		if !strings.Contains(got.Files[0].Text, want) {
+			t.Errorf("want %s in:\n%s", want, got.Files[0].Text)
+		}
+	}
+	line := wire.AddLine{File: builtPath, Form: wire.FormModule, Target: "./.gragas/presets/eslint/eslint.config.mjs"}
+	if len(got.Lines) != 1 || got.Lines[0] != line {
+		t.Errorf("the line: %+v", got.Lines)
+	}
+	// stands_at says where the built file lies, and cuts no glob
+	if below := builtOf(t, "svc", packageEntries{Folder: "", Entries: []packageEntry{entry}}); below != got.Files[0].Text {
+		t.Errorf("another file for a folder below:\n%s", below)
 	}
 }
 
@@ -171,5 +191,16 @@ func TestACommentBeforeAnObjectLeftOutEndsWithItsLine(t *testing.T) {
 	entries, _ := readOver(t, changed, `, { files: ["*.js"], rules: { "import-x/no-default-export": "error" } }`)
 	if !slices.ContainsFunc(entries, func(e wire.Entry) bool { return strings.Contains(string(e.Options), "!x/"+configFiles) }) {
 		t.Errorf("switched off by a pattern behind the object: %+v", entries)
+	}
+}
+
+// TestWhatESLintIgnoresByItselfIsNoScope: a config that writes ESLint's own ignores out leaves nothing of the project's
+// out, so its read holds no more than it does without them.
+func TestWhatESLintIgnoresByItselfIsNoScope(t *testing.T) {
+	built := builtOf(t, "", packageEntries{Folder: "", Entries: []packageEntry{ofPackage(defaultExportRule, nil, nil, []string{"modules"})}})
+	bare, _ := readOver(t, built, "")
+	entries, _ := readOver(t, built, `, globalIgnores(["**/node_modules/", "**/node_modules/**", ".git/", "**/.git/**"])`)
+	if !reflect.DeepEqual(entries, bare) {
+		t.Errorf("%+v, want %+v", entries, bare)
 	}
 }

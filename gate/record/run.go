@@ -209,8 +209,10 @@ func record(dir, plugin, out string) error {
 		for _, f := range c.Fixtures {
 			args = append(args, "--fixture", f)
 		}
-		_, err := run(work, env, gragas, append(args, "--apply")...)
-		return err
+		return inFolder(work, bundle, p, c, func() error {
+			_, err := run(work, env, gragas, append(args, "--apply")...)
+			return err
+		})
 	})
 	if err != nil {
 		return err
@@ -256,11 +258,7 @@ func lay(root, work, bundle string, p plan, tool string) error {
 func project(work, bundle string, p plan, tool string) error {
 	from := filepath.Join(bundle, "testdata", "record")
 	for _, f := range p.Inputs {
-		src := filepath.Join(from, filepath.FromSlash(f))
-		b, err := os.ReadFile(src)
-		if errors.Is(err, fs.ErrNotExist) {
-			b, err = os.ReadFile(src + planted)
-		}
+		b, err := readInput(filepath.Join(from, filepath.FromSlash(f)))
 		if err != nil {
 			return err
 		}
@@ -294,6 +292,63 @@ func project(work, bundle string, p plan, tool string) error {
 		return errors.New("testdata/record/settings.json is the job's own name")
 	}
 	return os.WriteFile(name, settings, 0o600)
+}
+
+// readInput reads an input, under its own name or the planted one.
+func readInput(src string) ([]byte, error) {
+	b, err := os.ReadFile(src)
+	if errors.Is(err, fs.ErrNotExist) {
+		return os.ReadFile(src + planted)
+	}
+	return b, err
+}
+
+// inFolder runs do with the files of the call's folder at the project's root, and takes them away again, so
+// that the next call does not see them. A file that would land on one the project holds is refused.
+func inFolder(work, bundle string, p plan, c call, do func() error) (err error) {
+	var made []string // what this call added, folders before what lies in them
+	defer func() {
+		for _, m := range slices.Backward(made) {
+			info, e := os.Lstat(m)
+			if e == nil {
+				// A folder the tool left a file of its own in stays.
+				if e = os.Remove(m); info.IsDir() {
+					e = nil
+				}
+			}
+			if !errors.Is(e, fs.ErrNotExist) {
+				err = errors.Join(err, e)
+			}
+		}
+	}()
+	for _, name := range p.Folders[c.Folder] {
+		b, err := readInput(filepath.Join(bundle, "testdata", "record", c.Folder, filepath.FromSlash(name)))
+		if err != nil {
+			return err
+		}
+		to := work
+		parts := strings.Split(name, "/")
+		for _, part := range parts[:len(parts)-1] {
+			to = filepath.Join(to, part)
+			switch err := os.Mkdir(to, 0o700); {
+			case err == nil:
+				made = append(made, to)
+			case !errors.Is(err, fs.ErrExist):
+				return err
+			}
+		}
+		to = filepath.Join(to, parts[len(parts)-1])
+		f, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if err != nil {
+			return fmt.Errorf("testdata/record/%s/%s: %w", c.Folder, name, err)
+		}
+		made = append(made, to)
+		_, err = f.Write(b)
+		if err := errors.Join(err, f.Close()); err != nil {
+			return err
+		}
+	}
+	return do()
 }
 
 // collect copies the cases and the recordings the run changed or made to out, with a SHA256SUMS file.

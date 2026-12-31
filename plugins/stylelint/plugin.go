@@ -22,8 +22,8 @@ type Stylelint struct{ plugin.Unsupported }
 // config and package.json's "stylelint" key are not taken.
 var configNames = []string{
 	".stylelintrc", ".stylelintrc.json", ".stylelintrc.yaml", ".stylelintrc.yml",
-	".stylelintrc.js", ".stylelintrc.mjs", ".stylelintrc.cjs",
-	"stylelint.config.js", "stylelint.config.mjs", "stylelint.config.cjs",
+	".stylelintrc.js", ".stylelintrc.cjs", ".stylelintrc.mjs",
+	"stylelint.config.js", "stylelint.config.cjs", "stylelint.config.mjs",
 }
 
 const (

@@ -7,9 +7,9 @@
     "scratch": "/scratch",
     "config": [
       {
-        "path": "vet.cfg",
+        "path": ".gragas/presets/go/go-analyzers.json",
         "data": {
-          "text": "a\n"
+          "text": "{\"on\": [\"vetlint\"], \"flags\": {}}"
         }
       }
     ],

@@ -16,8 +16,15 @@ func TestTheToolReadsHTMLForEachLanguageOfInHTML(t *testing.T) {
 	tool := pinnedAstGrep(t)
 	dir := t.TempDir()
 	record := filepath.Join(bundle, "testdata", "record")
+	// The rules lie in the folder of their record call, the files they read beside every call's.
+	at := func(f string) string {
+		if f == "rules.yml" {
+			return filepath.Join("16-findings", f)
+		}
+		return f
+	}
 	for _, f := range []string{"rules.yml", "css.html", "javascript.html", "typescript.html", "tsx.html"} {
-		b, err := os.ReadFile(filepath.Join(record, f))
+		b, err := os.ReadFile(filepath.Join(record, at(f)))
 		if err != nil {
 			t.Fatal(err)
 		}

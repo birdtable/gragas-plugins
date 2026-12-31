@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -22,6 +23,8 @@ type call struct {
 	Config   []string `json:"config"`
 	Fixtures []string `json:"fixtures"`
 	Case     int      `json:"case"` // the case's number; none takes the next free one
+	// Folder is a folder below testdata/record/ whose files lie at the project's root for this call alone.
+	Folder string `json:"folder"`
 }
 
 // calls is a bundle's testdata/record.json.
@@ -45,7 +48,8 @@ type plan struct {
 	Version string
 	Bundle  string // plugins/<name>/<version>, with slashes
 	Calls   calls
-	Inputs  []string // the files below testdata/record/, with slashes
+	Inputs  []string            // the files below testdata/record/, with slashes
+	Folders map[string][]string // the inputs of the folders calls name, by their names from them
 	Pin     pin
 	Flags   []string // of the build from tools/<tool>.mod
 }
@@ -104,14 +108,18 @@ func readPlan(root, plugin string) (plan, error) {
 	if p.Calls, locked, err = readCalls(root, p.Bundle); err != nil {
 		return p, err
 	}
-	if p.Inputs, err = readInputs(filepath.Join(root, filepath.FromSlash(p.Bundle), "testdata", "record")); err != nil {
+	inputs, err := readInputs(filepath.Join(root, filepath.FromSlash(p.Bundle), "testdata", "record"))
+	if err != nil {
+		return p, err
+	}
+	if p.Inputs, p.Folders, err = byFolder(inputs, p.Calls.Calls); err != nil {
 		return p, err
 	}
 	for _, c := range p.Calls.Calls {
 		for _, f := range slices.Concat(c.Config, c.Fixtures) {
 			// An input is a file the walk found, so an absolute path, a "..", and a name outside the
 			// folder match none; a leading "-" would be read as a flag.
-			if !slices.Contains(p.Inputs, f) || strings.HasPrefix(f, "-") {
+			if !slices.Contains(p.Inputs, f) && !slices.Contains(p.Folders[c.Folder], f) || strings.HasPrefix(f, "-") {
 				return p, fmt.Errorf("record.json names %q, which is no file of testdata/record/", f)
 			}
 		}
@@ -135,7 +143,7 @@ func readPlan(root, plugin string) (plan, error) {
 		}
 	}
 	if p.Pin.Npm {
-		for _, f := range p.Inputs {
+		for _, f := range slices.Concat(p.Inputs, slices.Concat(slices.Collect(maps.Values(p.Folders))...)) {
 			// The inputs are written after npm ci, so a package.json among them is a fixture like any other.
 			// What was installed stays, and no lock or registry of a branch's stands where a later npm would
 			// read it.
@@ -145,6 +153,52 @@ func readPlan(root, plugin string) (plan, error) {
 		}
 	}
 	return p, nil
+}
+
+// folderName is one plain folder name: no slash, so no absolute path and no "..", and no leading "-" or ".".
+var folderName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]*$`)
+
+// byFolder parts the inputs: those of the folders the calls name, by their names from their folder, and the
+// rest, which lie in the project for every call. A file of a folder that would land on one of the rest, or on
+// the job's settings, is refused.
+func byFolder(inputs []string, all []call) (rest []string, folders map[string][]string, _ error) {
+	folders = map[string][]string{}
+	for _, c := range all {
+		if c.Folder == "" {
+			continue
+		}
+		if !folderName.MatchString(c.Folder) {
+			return nil, nil, fmt.Errorf("record.json's folder %q is not one plain folder name", c.Folder)
+		}
+		folders[c.Folder] = nil
+	}
+	for _, f := range inputs {
+		top, name, below := strings.Cut(f, "/")
+		if _, named := folders[top]; named && below {
+			folders[top] = append(folders[top], name)
+		} else {
+			rest = append(rest, f)
+		}
+	}
+	for folder, names := range folders {
+		if len(names) == 0 {
+			return nil, nil, fmt.Errorf("record.json names the folder %q, and testdata/record/ has no file below it", folder)
+		}
+		for _, name := range names {
+			for _, other := range append(rest, "settings.json") {
+				if lands(name, other) {
+					return nil, nil, fmt.Errorf("testdata/record/%s/%s would land on %s", folder, name, other)
+				}
+			}
+		}
+	}
+	return rest, folders, nil
+}
+
+// lands is whether two files cannot both lie in one folder: one name, in any case, or one a folder of the other.
+func lands(a, b string) bool {
+	a, b = strings.ToLower(a), strings.ToLower(b)
+	return a == b || strings.HasPrefix(a, b+"/") || strings.HasPrefix(b, a+"/")
 }
 
 var errReleased = errors.New("is released")

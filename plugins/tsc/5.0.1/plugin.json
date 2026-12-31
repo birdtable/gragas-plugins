@@ -1,13 +1,17 @@
 {
   "contract": 4,
-  "needs": [],
+  "needs": ["entry-except", "read-names"],
   "kind": "tool",
   "name": "tsc",
   "version": "5.0.1",
   "tool": "tsc",
   "tool_versions": ">=6.0.3 <7.0.0",
   "targets": ["source"],
-  "provides": ["plan", "entries", "findings", "rank", "build", "compare"],
+  "provides": ["plan", "entries", "findings", "rank", "build", "compare", "comments"],
+  "comments": {"files": ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs"]},
+  "cannot": {
+    "report": "A diagnostic does not say which option found it, so it cannot be counted under an entry. TypeScript 6.0.3, a.ts of the lines `let a: number = null` and `let b: number = \"x\"`, run with --strict false: with --strictNullChecks it printed error TS2322 for both lines, without it for the second alone."
+  },
   "delivery": "extend",
   "extends": true,
   "warning": false,
@@ -139,5 +143,5 @@
       }
     ]
   },
-  "wasm": "sha256:ac52774eea192d31323d855f546441b94e0b2449bd433f26c87530ee34681951"
+  "wasm": "sha256:9850373363a19faa00746af54a6f795d6da646ceafaba9ccc7b08668dbe6f49d"
 }

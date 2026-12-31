@@ -1,0 +1,8 @@
+{
+  "on": [
+    "vetlint"
+  ],
+  "flags": {
+    "vetlint.allow": "a,b"
+  }
+}

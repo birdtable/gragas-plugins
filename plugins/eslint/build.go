@@ -32,26 +32,19 @@ const (
 	defaultExportRule = "import-x/no-default-export"
 	configFiles       = "eslint.config.{js,mjs,cjs,ts,mts,cts}"
 	placedFiles       = ".gragas/presets/**"
-	ignorePlaced      = "  {\n    \"ignores\": [\n      \"" + placedFiles + "\"\n    ]\n  }"
+	// no vendored code and no Python environment is the project's source either, and ESLint itself leaves out neither
+	vendorFiles  = "**/vendor/**"
+	venvFiles    = "**/.venv/**"
+	ignorePlaced = "  {\n    \"ignores\": [\n      \"" + placedFiles + "\",\n      \"" + vendorFiles + "\",\n      \"" + venvFiles + "\"\n    ]\n  }"
 )
 
-// configsOff switches the rule off in ESLint's own config file, in the folder the config stands in and in each
-// package's below it. Empty where no folder is.
-func configsOff(stands string, packages []packageEntries) string {
-	var files []string
-	for _, pkg := range append([]packageEntries{{Folder: stands}}, packages...) {
-		glob := configFiles
-		if pkg.Folder != stands {
-			rest, ok := pkg.Folder, true
-			if stands != "" {
-				rest, ok = strings.CutPrefix(pkg.Folder, stands+"/")
-			}
-			if !ok || rest == "" {
-				continue
-			}
-			glob = globbed(rest) + "/" + configFiles
+// configsOff switches the rule off in ESLint's own config file, at the root and in each package's folder.
+func configsOff(packages []packageEntries) string {
+	files := []string{quote(configFiles)}
+	for _, pkg := range packages {
+		if pkg.Folder != "" {
+			files = append(files, quote(globbed(pkg.Folder)+"/"+configFiles))
 		}
-		files = append(files, quote(glob))
 	}
 	slices.Sort(files)
 	return "  {\n    \"files\": [\n      " + strings.Join(slices.Compact(files), ",\n      ") + "\n    ],\n    \"rules\": {\n      " + quote(defaultExportRule) + ": \"off\"\n    }\n  }"
@@ -88,75 +81,41 @@ func (g *groups) add(at scope, e wire.PresetEntry) {
 	found.entries = append(found.entries, e)
 }
 
-// fromConfig is a glob from the repository's root as the config in stands reads it: ESLint counts the globs of an
-// imported object from the folder of the project's own config. False where no file it names is below that folder.
-func fromConfig(stands, glob string) (string, bool) {
-	if stands == "" || strings.HasPrefix(glob, "**/") {
-		return glob, true
+// allOf is every file of a folder, "" where that is every file there is. Every glob counts from the repository's
+// root: gragas sends a project's folders as its config counts them.
+func allOf(folder string) string {
+	if folder == "" {
+		return ""
 	}
-	return strings.CutPrefix(glob, globbed(stands)+"/")
-}
-
-// allOf is every file of a folder as the config in stands names it, "" where that is every file the config reads. The
-// folder is cut before it is escaped. False where the folder is not below the config's.
-func allOf(stands, folder string) (string, bool) {
-	if under(stands, folder) {
-		return "", true
-	}
-	if stands != "" {
-		rest, ok := strings.CutPrefix(folder, stands+"/")
-		if !ok {
-			return "", false
-		}
-		folder = rest
-	}
-	return globbed(folder) + "/**", true
+	return globbed(folder) + "/**"
 }
 
 // scopeOf is where an entry of a package holds: its files, or the package's folder, and below folder where one is named.
-// False where it holds in nothing the config in stands reads.
-func scopeOf(stands, pkg string, e packageEntry, folder string) (scope, bool) {
-	var at scope
-	for _, g := range e.Exempt {
-		if rel, ok := fromConfig(stands, g); ok {
-			at.exempt = append(at.exempt, rel)
-		}
-	}
+func scopeOf(pkg string, e packageEntry, folder string) scope {
+	at := scope{exempt: slices.Clone(e.Exempt)}
 	for _, g := range e.Files {
-		if rel, ok := fromConfig(stands, g); ok {
-			at.within = append(at.within, []string{rel})
-		}
-	}
-	if len(e.Files) > 0 && len(at.within) == 0 {
-		return at, false
+		at.within = append(at.within, []string{g})
 	}
 	narrowed := folder
 	if narrowed == "" && len(e.Files) == 0 {
 		narrowed = pkg
 	}
 	if narrowed == "" || (narrowed == pkg && len(e.Files) > 0) {
-		return at, true
-	}
-	all, ok := allOf(stands, narrowed)
-	if !ok || all == "" {
-		return at, ok
+		return at
 	}
 	if len(at.within) == 0 {
 		at.within = [][]string{{}}
 	}
 	for i := range at.within {
-		at.within[i] = append([]string{all}, at.within[i]...)
+		at.within[i] = append([]string{allOf(narrowed)}, at.within[i]...)
 	}
-	return at, true
+	return at
 }
 
-// apartFrom is a scope that is not held in the packages below its own. False where the config in stands reads nothing else.
-func apartFrom(stands string, at scope, nested []string) (scope, bool) {
+// apartFrom is a scope that is not held in the packages below its own. False where nothing is left of it.
+func apartFrom(at scope, nested []string) (scope, bool) {
 	for _, folder := range nested {
-		all, ok := allOf(stands, folder)
-		if !ok {
-			continue
-		}
+		all := allOf(folder)
 		if all == "" {
 			return at, false
 		}
@@ -328,10 +287,7 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	for _, pkg := range packages {
 		var bans banScopes
 		for _, entry := range pkg.Entries {
-			at, ok := scopeOf(req.StandsAt, pkg.Folder, entry, "")
-			if ok {
-				at, ok = apartFrom(req.StandsAt, at, nested[pkg.Folder])
-			}
+			at, ok := apartFrom(scopeOf(pkg.Folder, entry, ""), nested[pkg.Folder])
 			if ok {
 				base.add(at, entry.PresetEntry)
 				bans.add(at, entry.PresetEntry)
@@ -360,20 +316,18 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 					}
 					entry := held.PresetEntry
 					entry.Value = c.Value
-					if at, ok := scopeOf(req.StandsAt, pkg.Folder, held, folder); ok {
-						if at, ok = apartFrom(req.StandsAt, at, nested[pkg.Folder]); ok {
-							changed.add(at, entry)
-							// the other rules of this entry, and those of each entry of the key whose files can be the same
-							var others []string
-							for _, o := range pkg.Entries {
-								if o.Key == c.Key && o.Target == c.Target && (slices.Equal(o.Rules, held.Rules) || !slices.Contains(o.Rules, c.Rule) && mayMeet(held.Files, o.Files)) {
-									others = append(others, o.Rules...)
-								}
+					if at, ok := apartFrom(scopeOf(pkg.Folder, held, folder), nested[pkg.Folder]); ok {
+						changed.add(at, entry)
+						// the other rules of this entry, and those of each entry of the key whose files can be the same
+						var others []string
+						for _, o := range pkg.Entries {
+							if o.Key == c.Key && o.Target == c.Target && (slices.Equal(o.Rules, held.Rules) || !slices.Contains(o.Rules, c.Rule) && mayMeet(held.Files, o.Files)) {
+								others = append(others, o.Rules...)
 							}
-							others = slices.DeleteFunc(others, func(rule string) bool { return leftIn(left, rule, folder) })
-							slices.Sort(others)
-							out.NotDone = append(out.NotDone, sharing(req.Changed, c, slices.Compact(others), pkg.Folder, folder)...)
 						}
+						others = slices.DeleteFunc(others, func(rule string) bool { return leftIn(left, rule, folder) })
+						slices.Sort(others)
+						out.NotDone = append(out.NotDone, sharing(req.Changed, c, slices.Compact(others), pkg.Folder, folder)...)
 					}
 				}
 			}
@@ -395,10 +349,8 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 						out.NotDone = append(out.NotDone, wire.NotDone{Rule: l.Rule, What: "level-warn", Folders: []string{folder}, Why: entry.Key + " stays an error there for another rule"})
 						continue
 					}
-					if held, ok := scopeOf(req.StandsAt, pkg.Folder, entry, folder); ok {
-						if held, ok = apartFrom(req.StandsAt, held, nested[pkg.Folder]); ok {
-							warned.add(held, wire.PresetEntry{Key: entry.Key})
-						}
+					if held, ok := apartFrom(scopeOf(pkg.Folder, entry, folder), nested[pkg.Folder]); ok {
+						warned.add(held, wire.PresetEntry{Key: entry.Key})
 					}
 				}
 			}
@@ -431,7 +383,19 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 				config.objects = append(config.objects, object)
 			}
 		}
-		for _, entry := range g.entries {
+		linted, _, err := untypedIn(g.entries, g.at)
+		if err != nil {
+			return plugin.Bugf("build: %v", err)
+		}
+		if some, _ := g.at.astro(); some {
+			for _, entry := range linted {
+				imported[astroPackage] = append(imported[astroPackage], entry.Rules...)
+			}
+		}
+		for _, entry := range linted {
+			if entry.Key == zonesRule {
+				imported[resolverPackage] = append(imported[resolverPackage], entry.Rules...)
+			}
 			defaultExport = defaultExport || entry.Key == defaultExportRule
 			i := strings.LastIndex(entry.Key, "/")
 			if i < 0 {
@@ -498,14 +462,11 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			}
 			continue
 		}
-		files, ok := allOf(req.StandsAt, folder)
-		if !ok {
-			continue
-		}
+		files := allOf(folder)
 		if files == "" {
 			files = "**/*"
 		}
-		at, ok := apartFrom(req.StandsAt, scope{}, nested[off.Package])
+		at, ok := apartFrom(scope{}, nested[off.Package])
 		if !ok {
 			continue
 		}
@@ -514,10 +475,10 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 
 	// after every object that sets the rule
 	if defaultExport {
-		config.objects = append(config.objects, configsOff(req.StandsAt, req.Packages))
+		config.objects = append(config.objects, configsOff(req.Packages))
 	}
-	// a config in a folder below the root holds nothing of gragas's folder, and a build of no object stays empty
-	if req.StandsAt == "" && len(config.objects) > 0 {
+	// a build of no object stays empty
+	if len(config.objects) > 0 {
 		config.objects = append([]string{ignorePlaced}, config.objects...)
 	}
 

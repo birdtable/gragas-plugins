@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -31,6 +33,9 @@ func (e Eslint) printSteps(req wire.PlanRequest) (wire.PlanResponse, error) {
 	reads := 0
 	if takesBuilt(req.Config) {
 		reads = 1
+	}
+	if reads == 0 {
+		files = readingOf(req.Config, nil, 0).issued
 	}
 	from := round * stepsInARound
 	// after the first round the built file is in hand, and the folders it alone names follow
@@ -63,7 +68,50 @@ func (e Eslint) printSteps(req wire.PlanRequest) (wire.PlanResponse, error) {
 	}
 	// the first round of a config that imports the built file cannot know what that file names
 	out.Final = to == all && (reads == 0 || round > 0)
+	// the prints look at the config and at the probe of their own alone and collect nothing
+	out.Independent = apartSteps(out.Steps)
 	return out, nil
+}
+
+// apartSteps is whether no two places of the steps' files are one path or one above the other.
+func apartSteps(steps []wire.Step) bool {
+	placed := map[string]bool{}
+	var all []string
+	for _, s := range steps {
+		if s.Run == nil {
+			continue
+		}
+		for _, f := range s.Run.Place {
+			name := folded(f.Path)
+			if placed[name] {
+				return false
+			}
+			placed[name] = true
+			all = append(all, name)
+		}
+	}
+	return !slices.ContainsFunc(all, func(p string) bool {
+		for dir := path.Dir(p); dir != "." && dir != "/"; dir = path.Dir(dir) {
+			if placed[dir] {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+// folded is a path as gragas compares it: each step with its ASCII letters in lower case and no dots at its end.
+func folded(p string) string {
+	steps := strings.Split(p, "/")
+	for i, step := range steps {
+		steps[i] = strings.Map(func(r rune) rune {
+			if 'A' <= r && r <= 'Z' {
+				return r + 'a' - 'A'
+			}
+			return r
+		}, strings.TrimRight(step, "."))
+	}
+	return strings.Join(steps, "/")
 }
 
 // Entries is the declarative read of the printed rules, with the one setting the preset writes outside them. Where the
@@ -172,7 +220,7 @@ func (p printsRead) at(i int) (wire.EntriesResponse, error) {
 		upTo := p.req
 		upTo.Have = p.req.Have[:i+1]
 		var err error
-		if resp, err = p.e.printed(upTo); err != nil {
+		if resp, err = p.e.printed(upTo, ""); err != nil {
 			return resp, err
 		}
 		p.read[i] = resp
@@ -200,8 +248,12 @@ func copied(entries []wire.Entry) []wire.Entry {
 	return out
 }
 
+// printReads counts the reads of a print, which a test holds to one a print in a compare call.
+var printReads atomic.Int64
+
 // printed is the entries of the last print in have.
-func (e Eslint) printed(req wire.EntriesRequest) (wire.EntriesResponse, error) {
+func (e Eslint) printed(req wire.EntriesRequest, root string) (wire.EntriesResponse, error) {
+	printReads.Add(1)
 	resp, err := e.Plugin.Entries(req)
 	if err != nil {
 		return resp, err
@@ -212,7 +264,10 @@ func (e Eslint) printed(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if resp, err = withDirectives(resp, req.Have); err != nil {
 		return resp, err
 	}
-	return withReactSettings(resp, req.Have)
+	if resp, err = withReactSettings(resp, req.Have); err != nil {
+		return resp, err
+	}
+	return resp, unrooted(resp.Entries, root)
 }
 
 // strength orders an entry: off, then warning, then error.

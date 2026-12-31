@@ -22,6 +22,8 @@ or later.
 
 actionlint's config turns no kind off and sets no severity: a build asked for either says it is not done.
 
+A rule on trial fails a run like any other, and is named as not done.
+
 As a config read for its entries, the plugin takes `.github/actionlint.yaml`, `.github/actionlint.yml` or either by its
 base name.
 

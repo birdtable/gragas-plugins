@@ -13,8 +13,11 @@ The plugin for [Stylelint](https://stylelint.io) 18, from 18.2.0.
 - `build` writes `.gragas/presets/stylelint/stylelint.config.mjs`, one more below it for each package in a folder, and
   asks for the line that has the project's own config read it (below).
 
-The configs read are `.stylelintrc`, `.stylelintrc.{json,yaml,yml,js,mjs,cjs}` and `stylelint.config.{js,mjs,cjs}`.
-A TypeScript config and the `stylelint` key of `package.json` are not read.
+The configs read, and compared by `check`, are `.stylelintrc`, `.stylelintrc.{json,yaml,yml,js,cjs,mjs}` and
+`stylelint.config.{js,cjs,mjs}`, in Stylelint's order (`getDefaultSearchPlaces` in `src/defaults.ts` of cosmiconfig
+v10.0.1, which `lib/createStylelint.mjs` of Stylelint 18.2.0 searches with). Two kinds of name Stylelint also looks for
+are left out. With `.stylelintrc.ts`, `stylelint.config.ts` or a `.config/stylelintrc*`, `check` compares nothing and
+says so. The `stylelint` key of `package.json` is not read, and nothing says it was passed over.
 A config may be JavaScript, so the manifest says `config_loads_code`.
 
 A `stylelint-disable` comment (also `-line` and `-next-line`) switches a rule off where it stands. No entry shows it:

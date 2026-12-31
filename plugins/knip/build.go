@@ -88,6 +88,9 @@ func (Knip) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			if _, ok := ruleOf[e.Severity]; !ok {
 				return wire.BuildResponse{}, plugin.Refusedf(at+"/severity", "knip ranks an issue type error or warn, not %q", e.Severity)
 			}
+			if e.Trial {
+				e.Severity = wire.SeverityWarning // a rule on trial warns
+			}
 			var live []string
 			for _, rule := range e.Rules {
 				if !off(req, rule, pkg.Folder) {
@@ -149,6 +152,19 @@ func (Knip) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			}
 			for _, rule := range slices.Compact(rules) {
 				miss(rule, "exempt", oneSet+", so "+key+" is reported in this folder too", pkg.Folder)
+			}
+		}
+	}
+	// knip has one rule set, so a package that asks a warning beside one that asks an error gets the error.
+	for _, pkg := range req.Packages {
+		for _, e := range pkg.Entries {
+			if e.Off || !e.Trial && e.Severity != wire.SeverityWarning || on[e.Key] != wire.SeverityError {
+				continue
+			}
+			for _, rule := range e.Rules {
+				if !off(req, rule, pkg.Folder) {
+					miss(rule, "level-warn", oneSet, pkg.Folder)
+				}
 			}
 		}
 	}

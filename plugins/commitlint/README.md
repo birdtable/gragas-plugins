@@ -5,6 +5,8 @@ The commitlint plugin of plugin contract 4. It provides `plan`, `entries`, `find
 - **The config** is any form commitlint itself reads: a script, JSON, YAML or a `commitlint` key in `package.json`
   or `package.yaml`. commitlint resolves it (`--print-config=json`) and the plugin reads the `rules` of what it
   prints. A config is code, or can load code through `extends`, so the manifest says `config_loads_code`.
+- **The manifest names the config files** `check` compares: every name commitlint looks for but `package.json` and
+  `package.yaml`, which count with their `commitlint` key alone.
 - **The config files alone are placed.** A script that imports another file of the project, and a data config whose
   `extends`, `plugins`, `parserPreset`, `formatter` or `$import` names a file, are unreadable and said so, never
   taken for no config. A package named there is run from the project's installed packages.
@@ -19,7 +21,8 @@ The commitlint plugin of plugin contract 4. It provides `plan`, `entries`, `find
   not run. A message's `#` comment lines are linted as text.
 - **`build`** writes one `.commitlintrc.json` under `.gragas/presets/commitlint/` and asks for one `extends` line in
   the project's own config. A commit message lies in no folder, so the file holds `body-empty` where any package asks
-  it, and what a folder or a file list asks is named under `not_done`. A rule at report is listed in `shown.json`.
+  it, and what a folder or a file list asks is named under `not_done`. A rule at report is listed in `shown.json`. A rule on trial is
+  written as a warning.
   Where no rule is held the file is written with no rules, so a config that extends it still loads.
   commitlint itself fails every message of a config that is left with no rule at all (`empty-rules`).
   The project's own rules win over the file's, as commitlint reads `extends`.

@@ -26,6 +26,8 @@ goes into the config cspell finds at the root, else into a new `cspell.json`. cs
 what a rule asks of some folders or files only, and the warning level, are named as not done. A config that imports the
 built file has it read before the run.
 
+A rule on trial fails a run like any other, and is named as not done.
+
 `compare` ranks each setting of the project's config, and of the files it imports, against the entry. Words and
 dictionaries of the project's own are listed as its own. What takes words out of the check, such as `ignorePaths`,
 `ignoreRegExpList` or a longer `minWordLength`, is weaker. A setting that cannot be ranked, such as another language, is

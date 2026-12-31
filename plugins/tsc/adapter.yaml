@@ -53,7 +53,7 @@ run:
     pattern: '^(?P<path>.+?)\((?P<line>\d+),(?P<column>\d+)\): (?P<severity>error) (?P<key>TS\d+): (?P<message>.*)$'
 version_argv: [--version]
 # An option's direction is its own: the strict family is tighter
-# on and skipLibCheck tighter off. Read from the compiler's option reference;
+# on, and skipLibCheck and the two allow options tighter off. Read from the compiler's option reference;
 # an option not named has no direction, and a differing value of it has no word.
 values:
   keys:
@@ -74,6 +74,13 @@ values:
     - {key: exactOptionalPropertyTypes, order: [false, true]}
     - {key: noImplicitOverride, order: [false, true]}
     - {key: skipLibCheck, order: [true, false]}
+    - {key: allowUnreachableCode, order: [true, false]}
+    - {key: allowUnusedLabels, order: [true, false]}
+    - {key: erasableSyntaxOnly, order: [false, true]}
+    - {key: forceConsistentCasingInFileNames, order: [false, true]}
+    - {key: isolatedModules, order: [false, true]}
+    - {key: noPropertyAccessFromIndexSignature, order: [false, true]}
+    - {key: verbatimModuleSyntax, order: [false, true]}
 severities:
   form: level
   levels:

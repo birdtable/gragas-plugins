@@ -1,0 +1,34 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "go-analyzers.json",
+        "text": "{\n  \"on\": [\n    \"vetlint\"\n  ],\n  \"flags\": {}\n}\n",
+        "role": "built",
+        "folder": ""
+      },
+      {
+        "path": "shown.json",
+        "text": "{\n  \"report\": [\n    {\n      \"rule\": \"go.style.2\",\n      \"level\": \"report\",\n      \"folders\": []\n    }\n  ],\n  \"shown\": []\n}\n",
+        "role": "shown",
+        "folder": ""
+      }
+    ],
+    "requires": [],
+    "lines": [],
+    "not_done": [
+      {
+        "rule": "go.style.1",
+        "what": "level-warn",
+        "folders": [],
+        "why": "go vet fails a run on every finding"
+      },
+      {
+        "rule": "go.style.2",
+        "what": "level",
+        "folders": [],
+        "why": "go vet has no level that reports without failing, so the analyzer does not run"
+      }
+    ]
+  }
+}

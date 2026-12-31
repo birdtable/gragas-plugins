@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
 	"strings"
 	"testing"
 )
@@ -192,5 +193,37 @@ func TestTheVersionRulesAreReadForThePinnedPlugin(t *testing.T) {
 	want := "@eslint-react/eslint-plugin@" + versionRulesReadAt
 	if !bytes.Contains(adapter, []byte(`"`+want+`"`)) {
 		t.Fatalf("the adapter does not pin %s: read which rules look at React's version in the pinned release, then move versionRulesReadAt", want)
+	}
+}
+
+// TestPrintRoundsMayRunSideBySide: a print looks at the config and at the empty probe of its own and collects nothing,
+// so a round of them is marked independent. One probe placed above another, or twice, takes the mark away.
+func TestPrintRoundsMayRunSideBySide(t *testing.T) {
+	out := answer(t, []byte(`{"body":{"config":`+anyConfig+`,"fixtures":[],"for":"config","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"10.16.0"},"contract":4,"features":[],"op":"plan"}`))
+	if !strings.Contains(string(out), `"independent":true`) {
+		t.Errorf("a print round is not marked independent: %s", out)
+	}
+	step := func(paths ...string) wire.Step {
+		run := &wire.Run{}
+		for _, p := range paths {
+			run.Place = append(run.Place, wire.File{Path: p})
+		}
+		return wire.Step{Run: run}
+	}
+	for name, c := range map[string]struct {
+		steps []wire.Step
+		want  bool
+	}{
+		"two probes":     {[]wire.Step{step("probe.js"), step("a/probe.js")}, true},
+		"one twice":      {[]wire.Step{step("probe.js"), step("probe.js")}, false},
+		"one above":      {[]wire.Step{step("a"), step("a-b"), step("a/probe.js")}, false},
+		"one below, too": {[]wire.Step{step("a/probe.js"), step("a")}, false},
+		"two cases":      {[]wire.Step{step("legacy/probe.js"), step("Legacy/probe.js")}, false},
+		"above, cased":   {[]wire.Step{step("probe.js"), step("PROBE.JS/probe.js")}, false},
+		"dots at an end": {[]wire.Step{step("a/probe.js"), step("a./probe.js")}, false},
+	} {
+		if got := apartSteps(c.steps); got != c.want {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
 	}
 }

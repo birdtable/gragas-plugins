@@ -7,8 +7,13 @@ Since 5.0.0.
 - The refusal of a config that extends a file git does not track says what to do: add the file to git, then
   check again.
 - Built on gragas-plugin-sdk at commit 8f9dd672.
+- Added: `comments` lists the directives by which source files silence `tsc`.
+- The manifest says why there is no `report`.
 - `compare` counts `strictBuiltinIteratorReturn` set false against `strict`, and no longer `alwaysStrict`, which
   TypeScript 6 does not turn on with it.
+- Added: each entry of a config read says the files that the config's `include`, `files` and `exclude` leave out, and
+  the hidden ones that tsc's wildcards skip. A second `tsconfig*.json` beside `tsconfig.json` is not read, and makes
+  that answer partial, as does a base from a package where no `include` stands. It needs a gragas with `entry-except` and `read-names`.
 
 ## 5.0.0
 

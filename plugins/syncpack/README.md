@@ -20,6 +20,9 @@ the seven codes of a misconfiguration (`RefuseToPinLocal` and its kind) are `war
 group ranks them `error`, and every other code is `error`. `DiffersToNpmRegistry` is no entry, since only
 `syncpack update` reports it. The built file is `{}`, or sets `strict` where an entry asks a suspect code at `error`.
 
+A rule on trial is asked at `warning`: a suspect code is not set `strict` for it, and a code that syncpack fails a run
+on is named under `not_done`.
+
 The config is read as JSON, from `.syncpackrc`, `.syncpackrc.json` or `syncpackrc.json`, and by an allowlist. A key or
 value the plugin does not know to leave the checks as they are is refused by name: among them `packages`,
 `dependencyTypes` and `specifierTypes` in a version group (each splits the instances of a dependency between groups, and

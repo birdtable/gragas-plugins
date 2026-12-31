@@ -79,7 +79,7 @@ func TestManifestIsTheSchemasShape(t *testing.T) {
 	if ids := cacheVarGrants(m); len(ids) > 0 {
 		t.Errorf("plugin.json grants cache_vars to %v", ids)
 	}
-	if m["tool"] != "golangci-lint" || !slices.Equal(toStrings(m["provides"]), []string{"plan", "entries", "findings", "rank", "build", "compare"}) {
+	if m["tool"] != "golangci-lint" || !slices.Equal(toStrings(m["provides"]), []string{"plan", "entries", "findings", "rank", "build", "compare", "report", "comments"}) {
 		t.Errorf("tool or provides: %v %v", m["tool"], m["provides"])
 	}
 }

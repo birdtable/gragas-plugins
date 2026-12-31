@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "changelog.disable takes true or false",
+    "path": "/packages/0/entries/0/value"
+  }
+}

@@ -129,7 +129,7 @@ func (p *plug) Build(r wire.BuildRequest) (wire.BuildResponse, error) {
 		rows, more := excludedPaths(r, key, uses[key])
 		resp.NotDone = append(resp.NotDone, more...)
 		exclusions = append(exclusions, rows...)
-		warn, more := warnedPaths(r, key, uses[key], entry.Severity)
+		warn, more := warnedPaths(r, key, uses[key], entry)
 		resp.NotDone = append(resp.NotDone, more...)
 		severities = append(severities, warn...)
 	}
@@ -446,10 +446,22 @@ func excludedPaths(r wire.BuildRequest, key string, uses []use) ([]map[string]an
 }
 
 // warnedPaths are the severity rows of a linter whose uses differ: the paths where it is a warning while elsewhere it
-// is an error.
-func warnedPaths(r wire.BuildRequest, key string, uses []use, strictest wire.Severity) ([]map[string]any, []wire.NotDone) {
+// is an error. joined is the linter's one entry. Wherever the built file holds the linter at warning, not_done says
+// that it fails the run all the same.
+func warnedPaths(r wire.BuildRequest, key string, uses []use, joined wire.PresetEntry) ([]map[string]any, []wire.NotDone) {
+	strictest := joined.Severity
 	var folders, above []string // where it is a warning, and the packages below those where it stays an error
 	var missed []wire.NotDone
+	said := map[[2]string]bool{}
+	// fails says of each of rules that its warning in folder fails a run. A trial linter has its row already.
+	fails := func(rules []string, folder string) {
+		for _, rule := range rules {
+			if !joined.Trial && !said[[2]string{rule, folder}] {
+				said[[2]string{rule, folder}] = true
+				missed = append(missed, wire.NotDone{Rule: rule, What: "the warning level", Folders: []string{folder}, Why: key + ": golangci-lint has one exit code for any finding, so a warning fails the run as an error does"})
+			}
+		}
+	}
 	// warnedToo is whether the project set every rule of the use to warn in folder.
 	warnedToo := func(u use, folder string) bool {
 		return !slices.ContainsFunc(u.live, func(rule string) bool {
@@ -485,8 +497,12 @@ func warnedPaths(r wire.BuildRequest, key string, uses []use, strictest wire.Sev
 		}
 		folders = append(folders, folder)
 		above = append(above, below...)
+		fails(rules, folder)
 	}
 	for i, u := range uses {
+		if strictest == "warning" {
+			fails(u.live, u.folder)
+		}
 		if strictest == "error" && u.entry.Severity == "warning" {
 			row(i, u.live, u.folder)
 		}

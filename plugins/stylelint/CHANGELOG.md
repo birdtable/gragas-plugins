@@ -4,6 +4,11 @@
 
 Since 4.0.1.
 
+The manifest names the config files `check` compares, and those that stop the comparison.
+
+A rule bound to some files, where the config takes the built file and the probe is not one of them, is `unseen`, not
+`missing`.
+
 `compare` answers each entry of the plan against what Stylelint printed of the project's own config. A known
 difference is a line, so a rule that an override switches off or sets otherwise reads weaker. Beside a config with
 `ignoreFiles`, or one that takes from a package or a file beside it other than the built one, no rule reads "covered".

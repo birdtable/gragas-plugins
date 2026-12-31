@@ -27,6 +27,9 @@ func asks(packages []wire.BuildPackage) map[string]ask {
 			if e.Off {
 				continue
 			}
+			if e.Trial {
+				e.Severity = wire.SeverityWarning // a rule on trial warns
+			}
 			a := out[e.Key]
 			if a.severity != wire.SeverityError {
 				a.severity = e.Severity

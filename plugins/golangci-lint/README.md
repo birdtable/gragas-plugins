@@ -9,6 +9,9 @@ joined, and the refusal says why. A build refuses a project's file that names a 
 belongs to its deepest package: a linter a nested package does not bind is left out in its folder by a path row, or
 `not_done` names the rule and the folder where no row can say it. `compare` answers each line of `project.yml` against the rulebook's (`compare.go`). A whole number reaches the tool as one, from either file (`tool_test.go` holds both).
 
+A rule on trial fails a run as an enforced one does, since golangci-lint has one exit code for any finding, and
+`not_done` says so.
+
 A binding's `options` are its linter's `linters.settings` block. `build` joins them to `settings.yml`'s block key by
 key only when they hold the same keys; under one, a member of the same name is equal whole. Else it is refused by
 name (`join_options.go`).
@@ -100,6 +103,21 @@ To spare one rule, write a row.
 `build` adds `(^|/)node_modules/` to that list, and to `formatters.exclusions.paths`, so that
 the linters' issues in an npm package's Go files are not reported. By golangci-lint's documentation those files are
 still analyzed, and `typecheck` errors are not excluded.
+
+## A report of your own run
+
+`report` counts the file of `golangci-lint run --output.json.path <file>` by rule and file. An issue counts under each
+rule bound to its linter for that file, so a linter that stands for several rules counts under each of them.
+
+## Comments
+
+`comments` lists, in `.go` files, `//nolint`, revive's `//revive:disable`, gosec's `#nosec` and `//gosec:disable`,
+`//gocyclo:ignore`, `//gocognit:ignore`, `//iface:ignore`, `//godoclint:disable` and `//exhaustive:ignore`, each from
+its line to the last line it covers. gosec, exhaustive and godoclint can cover lines above the comment too: gosec and
+exhaustive hold a comment to the node Go's parser ties it to, and godoclint takes a group at the left margin, with an
+empty line below it, for the whole file. `//lint:ignore` and `//NOLINT` switch nothing off in golangci-lint 2.15.0, and
+are not listed. Neither is forbidigo's `//permit`, which golangci-lint turns off. A generated file is hidden whole
+unless `linters.exclusions.generated` is `disable`, and its header is not listed.
 
 ## Entries
 

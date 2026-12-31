@@ -168,11 +168,12 @@ func TestManifestDeclaresConfigLoadsCode(t *testing.T) {
 // TestManifestNeedsOffEntries: ESLint's off word is 0 and its preset writes a rule switched off as an entry with
 // no severity (the SDK's off-entries feature), so the manifest needs the feature and an engine without it
 // refuses the plugin at open. It needs entry-except too, for the exceptions a read sends, and built-results, without
-// which compare is sent no print, and compare-unseen, without which its answer is refused. A plant with the needs removed must fail the check.
+// which compare is sent no print, and compare-unseen, without which its answer is refused, and pair-trees,
+// without which no pair of trees is run. A plant with the needs removed must fail the check.
 func TestManifestNeedsOffEntries(t *testing.T) {
 	needs := func(m map[string]any) bool {
 		list, _ := m["needs"].([]any)
-		return len(list) == 4 && list[0] == "off-entries" && list[1] == "entry-except" && list[2] == "built-results" && list[3] == "compare-unseen"
+		return len(list) == 5 && list[0] == "off-entries" && list[1] == "entry-except" && list[2] == "built-results" && list[3] == "compare-unseen" && list[4] == "pair-trees"
 	}
 	m := manifest(t)
 	if !needs(m) {

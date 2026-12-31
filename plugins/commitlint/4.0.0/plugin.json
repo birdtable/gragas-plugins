@@ -19,6 +19,15 @@
   "delivery": "extend",
   "extends": true,
   "warning": true,
+  "config": {
+    "files": [
+      ".commitlintrc", ".commitlintrc.json", ".commitlintrc.yaml", ".commitlintrc.yml",
+      ".commitlintrc.js", ".commitlintrc.cjs", ".commitlintrc.mjs",
+      "commitlint.config.js", "commitlint.config.cjs", "commitlint.config.mjs",
+      ".commitlintrc.ts", ".commitlintrc.cts", ".commitlintrc.mts",
+      "commitlint.config.ts", "commitlint.config.cts", "commitlint.config.mts"
+    ]
+  },
   "config_loads_code": true,
   "code_configs": [
     "package.json",

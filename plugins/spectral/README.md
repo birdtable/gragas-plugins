@@ -46,6 +46,9 @@ definition (`given`, `then` and the rest, without `severity`) as the value; its 
 to warning is written at `warn`, one left out or set to report is not on, and what only some folders ask is named as not
 done. Two entries of one key in a folder are refused.
 
+A rule on trial is written at `warn`. A folder that has a rule on trial where the root enforces it, or the other way
+round, is named as not done.
+
 `compare` holds each rule the project's own ruleset at the root sets against the entry of its name: at a lower severity
 it is weaker, at a higher one stricter, and a rule no entry names is extra. A ruleset in JavaScript, one the plugin does
 not read and a definition that differs from the entry's are listed as not compared.
@@ -97,4 +100,9 @@ To name it for every project, write the `spectral@6.17.1` line in the tools file
 Keep `sandbox: netblock` in the settings file: gragas runs Spectral only behind that block.
 gragas's `docs/settings.md`, "A node tool", says more.
 
-A project's own lines are not taken yet: with `.gragas/presets/spectral/project.yaml` there, the build is refused. `gragas check` says to move the lines of a config of the project's own there; they can't be moved there yet.
+## A project's own lines
+
+`.gragas/presets/spectral/project.yaml` is a ruleset laid over the built one, and is held to what a ruleset of the
+project's is held to. Its value wins over the rulebook's key by key, rule by rule, and a list it writes is its own whole.
+A key left empty is no line. A severity alone over a rule the rulebook defines changes that rule's severity. `gragas check` names a rule it lowers or
+switches off, and a definition it changes in what it matches, as weaker.

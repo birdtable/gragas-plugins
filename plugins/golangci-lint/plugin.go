@@ -466,13 +466,3 @@ func (p *plug) staticEntries(req wire.EntriesRequest) (wire.EntriesResponse, err
 	}
 	return out, nil
 }
-
-// Report is not one of this plugin's operations.
-func (p *plug) Report(wire.ReportRequest) (wire.ReportResponse, error) {
-	return wire.ReportResponse{}, plugin.Unsupportedf("this plugin does not provide the operation report")
-}
-
-// Comments is not one of this plugin's operations.
-func (p *plug) Comments(wire.CommentsRequest) (wire.CommentsResponse, error) {
-	return wire.CommentsResponse{}, plugin.Unsupportedf("this plugin does not provide the operation comments")
-}

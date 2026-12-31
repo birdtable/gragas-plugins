@@ -1,6 +1,6 @@
 // Command go-vet is the go vet plugin of plugin contract 4, written on the SDK's plugin package: the Go analyzers run
-// as their own tool, `go vet -vettool=<the installed build>`, and the plugin owns the install line and the run. Built for
-// wasip1 it is plugins/go-vet/<version>/plugin.wasm.
+// as their own tool under `go vet -vettool=<the installed build>`, and the plugin owns the file that says which of them
+// run, the install line and the run. Built for wasip1 it is plugins/go/<version>/plugin.wasm.
 package main
 
 import (

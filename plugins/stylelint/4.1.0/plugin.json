@@ -24,6 +24,10 @@
   "delivery": "extend",
   "extends": true,
   "warning": true,
+  "config": {
+    "files": [".stylelintrc", ".stylelintrc.json", ".stylelintrc.yaml", ".stylelintrc.yml", ".stylelintrc.js", ".stylelintrc.cjs", ".stylelintrc.mjs", "stylelint.config.js", "stylelint.config.cjs", "stylelint.config.mjs"],
+    "beside": [".stylelintrc.ts", ".config/stylelintrc", ".config/stylelintrc.json", ".config/stylelintrc.yaml", ".config/stylelintrc.yml", ".config/stylelintrc.js", ".config/stylelintrc.ts", ".config/stylelintrc.cjs", ".config/stylelintrc.mjs", "stylelint.config.ts"]
+  },
   "config_loads_code": true,
   "code_configs": [
     "package.json"
@@ -66,5 +70,5 @@
   "waive": {
     "comment": "/* stylelint-disable-next-line {entry} -- gragas waiver {waiver} */"
   },
-  "wasm": "sha256:6d7a0e775ba6c4848967c133ae1746d6783fdaa95edaee327fd3a8a2a2f5c48d"
+  "wasm": "sha256:739d5be7b5b98a1d4150a35f14865fb54c0db53203a02ac5ec20b4e3c7b1ffe4"
 }

@@ -12,7 +12,10 @@ The plugin for [html-validate](https://html-validate.org) 11, from 11.29.0.
 - `build` writes `.htmlvalidate.mjs` for each package under `.gragas/presets/html-validate/`, which the package's own
   config takes with `extends`. See below.
 
-The configs read are `.htmlvalidate.json`, `.js`, `.mjs` and `.cjs`. A config may be JavaScript, so the manifest
+The configs read, and compared by `check`, are `.htmlvalidate.json`, `.mjs`, `.cjs` and `.js`, in html-validate's order
+(`findConfigurationFiles` in `src/config/loaders/file-system.ts` of v11.29.0). Its flat configs,
+`html-validate.config.{mjs,cjs,js,mts,cts,ts}` (`src/flat-config/find-flat-config-file.nodejs.ts`), are another format
+and are left out: with one there, `check` compares nothing and says so. A config may be JavaScript, so the manifest
 says `config_loads_code`.
 
 The config is printed from one of the plugin's own, which says `root: true` and extends the project's config, or
@@ -37,6 +40,8 @@ html-validate's config names no files and has no overrides. So these are not don
 - html-validate merges the configs of the folders above, so a package also holds a rule of the root that it does not
   ask. Where the project left out, or put at report, every rule behind that key, the package's file switches it off.
 - With a flat `html-validate.config.*` in the project no line is added: html-validate then reads no `.htmlvalidate.*`.
+
+A rule on trial is written at `warn`.
 
 A findings run is given the config and its fixtures alone, so it refuses a config that extends a built file.
 `entries` reads the root's config and the root package's built file alone: the plan has that file placed, and the config

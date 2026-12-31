@@ -15,9 +15,9 @@ import (
 
 const presets = ".gragas/presets/"
 
-// vetLine is held letter for letter. The space after -vettool matters: where the $( ) gives nothing, go takes ./...
-// for the tool and fails, while "-vettool=" with nothing after it is go's own vet, green without the analyzers.
-const vetLine = "go vet -vettool $(go tool -modfile=tools/go.mod -n go-analyzers) ./..."
+// vetLine is held letter for letter: the analyzers' own command, which fails where the project has no tool line for
+// it, given the placed file, which says the analyzers that run and their flags.
+const vetLine = "go tool -modfile=tools/go.mod go-analyzers --config .gragas/presets/go/go-analyzers.json ./..."
 
 // starts is each line's first word: a tool a package manager installs is named at its place in the project, and any
 // other by its name alone.
@@ -44,11 +44,13 @@ var starts = map[string]string{
 
 // noLine is the plugins with no run line, each with why.
 var noLine = map[string]string{
+	"changie":            "a person runs it to write an entry, no hook does",
 	"claude-code":        "a harness, not a linter",
 	"claude-review":      "a harness, not a linter",
 	"commitlint":         "it reads a commit message, not the tree",
 	"conftest":           "only the project knows its inputs",
 	"dependency-cruiser": "only the project knows its source folders",
+	"goreleaser":         "nothing runs it before a release",
 	"lychee":             "asks the network",
 	"markdownlint-cli2":  "needs a glob, which the form cannot hold",
 	"oasdiff":            "only the project knows the two specs",
@@ -196,7 +198,8 @@ func TestEachBadRunLineIsRefused(t *testing.T) {
 		{"jscpd", "", "node_modules/.bin/jscpd ."},
 		{"zizmor", "", "zizmor ."},
 		{"go", "", "go vet ./..."},
-		{"go", "", "go vet -vettool=$(go tool -modfile=tools/go.mod -n go-analyzers) ./..."},
+		{"go", "", "go vet -vettool $(go tool -modfile=tools/go.mod -n go-analyzers) ./..."},
+		{"go", "", "go tool -modfile=tools/go.mod go-analyzers ./..."},
 		{"go", "", "go run example.com/x@latest ./..."},
 		{"lychee", "", "lychee ."},
 		{"a-new-plugin", "", ""},

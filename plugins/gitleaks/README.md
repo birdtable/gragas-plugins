@@ -64,6 +64,8 @@ on every leak, so what is asked of some folders or files only, and the warning l
 rule stays on where nothing switches it off, and a rule that no default rule has the id of is named as not done. It
 refuses an entry with options or with a value: a gitleaks rule's value is its own regex in the project's config.
 
+A rule on trial fails a run like any other, and is named as not done.
+
 `compare` reads `.gitleaks.toml` and the file it extends. A default rule switched off that the entries want on is weaker,
 and so is a config without the default rules. A rule of the project's own is listed as extra.
 

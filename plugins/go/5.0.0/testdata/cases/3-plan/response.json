@@ -8,6 +8,8 @@
           "vet",
           "-json",
           "-vettool=/cache/vetlint",
+          "-vetlint=true",
+          "-vetlint.allow=a,b",
           "./..."
         ],
         "place": [

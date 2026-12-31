@@ -4,6 +4,11 @@
 
 Since 7.0.5. It is the only version the folder holds.
 
+**Added**
+
+- `report` counts the file of the project's own `golangci-lint run --output.json.path` by rule and file.
+- `comments` lists the comments of `.go` files that switch a linter off.
+
 **Changed**
 
 - The plugin names no warning level, because a finding of any severity fails a run of golangci-lint. The entry of a

@@ -1,0 +1,18 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "entries",
+  "body": {
+    "tool_version": "1.26.0",
+    "config": [
+      {
+        "path": "changie.yaml",
+        "data": {
+          "text": "# changie does not read this. It holds what the rules ask of the project's own config, which gragas\n# compares with it.\n{\"unreleasedDir\":\"unreleased\"}\n"
+        }
+      }
+    ],
+    "have": [],
+    "target": "source"
+  }
+}

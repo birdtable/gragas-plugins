@@ -7,7 +7,8 @@
   "tool": "ast-grep",
   "tool_versions": ">=0.51.0 <0.52.0",
   "targets": ["source"],
-  "provides": ["plan", "entries", "findings", "build", "compare"],
+  "provides": ["plan", "entries", "findings", "build", "compare", "report", "comments"],
+  "comments": {"files": ["**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts", "**/*.c", "**/*.h", "**/*.cc", "**/*.cpp", "**/*.c++", "**/*.hh", "**/*.hpp", "**/*.cxx", "**/*.cu", "**/*.ino", "**/*.cs", "**/*.dart", "**/*.go", "**/*.java", "**/*.kt", "**/*.ktm", "**/*.kts", "**/*.rs", "**/*.scala", "**/*.sc", "**/*.sbt", "**/*.sol", "**/*.swift", "**/*.php", "**/*.css", "**/*.scss", "**/*.htm", "**/*.html", "**/*.xhtml", "**/*.py", "**/*.py3", "**/*.pyi", "**/*.bzl", "**/*.bazel", "**/*.rb", "**/*.rbw", "**/*.gemspec", "**/*.sh", "**/*.bash", "**/*.bats", "**/*.cgi", "**/*.command", "**/*.fcgi", "**/*.ksh", "**/*.tmux", "**/*.tool", "**/*.zsh", "**/*.yml", "**/*.yaml", "**/*.ex", "**/*.exs", "**/*.nix", "**/*.tf", "**/*.tfvars", "**/*.hcl", "**/*.nomad", "**/*.workflow", "**/*.lua", "**/*.hs", "**/*.zig", "**/*.md", "**/*.markdown", "**/*.json"]},
   "delivery": "place",
   "extends": true,
   "resolve_from": "node_modules",
@@ -40,5 +41,5 @@
   ],
   "place": ["rules.yml"],
   "setting": {"file": "rules.yml", "at": "/ruleDirs", "form": "list"},
-  "wasm": "sha256:e4c08da5c78772cfb946d0bf5448c3a500de4ce2288bdbb099f6bbade55af097"
+  "wasm": "sha256:bd763bf7cbc1e6339fabb0dc60120ff2982f86949783a41f8657a25f88fa48fa"
 }

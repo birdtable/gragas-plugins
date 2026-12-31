@@ -23,6 +23,8 @@ lychee has one config for a whole run, so the built file holds the entry of the 
 root has none. What another folder asks otherwise, and a rule left out, warned or at report, is named as not done.
 `gragas explain` and `gragas check` read the project's own `lychee.toml` for the keys a rule of the rule book binds.
 
+A rule on trial fails a run like any other, and is named as not done.
+
 lychee is one binary, and the manifest has no install command: see "Setting lychee up for gragas" below. lychee also reads
 `.lycheeignore` by itself and checks no link it matches, so one that is not empty is refused: the config is then
 unreadable and a run one that did not happen. Its lines belong in `exclude`. With `cache = true` lychee takes the
@@ -53,4 +55,10 @@ To name it for every project, write the `lychee@0.24.2` line in the tools file i
 Set `sandbox: netblock` in the settings file: gragas reads this plugin's config only behind that block.
 gragas's `docs/settings.md`, "Which reads need the block", says more.
 
-A project's own lines are not taken yet: with `.gragas/presets/lychee/project.toml` there, the build is refused. `gragas check` says to move the lines of a config of the project's own there; they can't be moved there yet.
+## A project's own lines
+
+`.gragas/presets/lychee/project.toml` holds settings of lychee's, and is held to the allowlist a config is held to. Its
+value wins over the rulebook's key by key, and a list it writes is the whole list of the built file. `gragas check` names
+what its lines weaken: among them a `scheme`, `include` or `extensions` that covers less than the rulebook's, and a
+`remap` or `fallback_extensions` with a member the rulebook's lacks, and a `base_url` or `root_dir` other than the
+rulebook's.

@@ -5,6 +5,13 @@
 Since 4.0.0.
 
 - Built on gragas-plugin-sdk at commit 8f9dd672.
+- The plugin builds `go-analyzers.json`, the analyzers that are on and their flags, and the plan runs those alone.
+  What `go vet` cannot do is named as not done. The delivery is `place`.
+- `go tool` is asked for the build by the tool line's whole path.
+- `entries` reads `go-analyzers.json`, one entry for each analyzer that runs, so a project's file can be compared with
+  the one the release builds.
+- The run line is the analyzers' own command with `--config`.
+- The install line names the analyzers' command, `.../go-analyzers/v3/cmd/go-analyzers`.
 
 ## 4.0.0
 

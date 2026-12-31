@@ -1,0 +1,18 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "entries",
+  "body": {
+    "tool_version": "1.26.0",
+    "config": [
+      {
+        "path": ".changie.yaml",
+        "data": {
+          "text": "kinds: ["
+        }
+      }
+    ],
+    "have": [],
+    "target": "source"
+  }
+}

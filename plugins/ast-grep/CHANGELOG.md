@@ -5,6 +5,8 @@
 Since 5.0.0.
 
 - Built on gragas-plugin-sdk at commit 8f9dd672.
+- Added: `report` counts the file of the project's own `ast-grep scan --json` by rule and file.
+- Added: `comments` lists the `ast-grep-ignore` comments of source files.
 
 ## 5.0.0
 

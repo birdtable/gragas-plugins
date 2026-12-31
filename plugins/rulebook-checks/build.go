@@ -13,8 +13,8 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// reserved are option names a preset entry may not set: the entry's own members, and what the runner refuses.
-var reserved = []string{"rules", "level", "files", "exempt", "today", "made", "made_by", "one", "places"}
+// reserved are option names a preset entry may not set: the entry's own members, and the day, which is the run's own.
+var reserved = []string{"rules", "level", "files", "exempt", "today"}
 
 // rank orders the levels, the strictest highest.
 var rank = map[wire.Severity]int{wire.SeverityInfo: 1, wire.SeverityWarning: 2, wire.SeverityError: 3}
@@ -59,7 +59,7 @@ func (n *notDone) add(rule, what, why string, folders []string) {
 func (Checks) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	// gragas sends the file build.own names. To build without it would drop the project's lines and say nothing.
 	if len(req.Own) > 0 {
-		return wire.BuildResponse{}, plugin.Refusedf("/own/0", "the plugin takes no lines of a project's own yet: delete project.json")
+		return wire.BuildResponse{}, plugin.Refusedf("/own/0", "the plugin takes no lines of a project's own: the pin names the places a check reads and, under skip, the rules left out: delete project.json")
 	}
 	missed := notDone{}
 	items := map[string][]item{}
@@ -159,6 +159,14 @@ func optionsOf(at string, v wire.Value) (string, error) {
 		if slices.Contains(reserved, name) {
 			return "", plugin.Refusedf(at+"/options", "an option may not be named %q", name)
 		}
+		if fault, ok := forms[name]; ok {
+			if why := fault(m[name]); why != "" {
+				return "", plugin.Refusedf(at+"/options", "the option %q: %s", name, why)
+			}
+		}
+	}
+	if why := unplaced(m); why != "" {
+		return "", plugin.Refusedf(at+"/options", "the option %q: %s", "one", why)
 	}
 	if len(m) == 0 {
 		return "", nil

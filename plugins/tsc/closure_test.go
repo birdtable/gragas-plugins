@@ -38,6 +38,10 @@ func globs(t *testing.T, resp wire.PlanResponse) []string {
 		if s.Read == nil {
 			t.Fatalf("got a step that is no read: %+v", s)
 		}
+		// The names of hidden files are asked too, which is no matter here.
+		if strings.Contains(s.Read.Glob, "**/.*") {
+			continue
+		}
 		out = append(out, s.Read.Glob)
 	}
 	return out
@@ -53,7 +57,7 @@ func TestAnExtendsOfASiblingIsReadThenRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := globs(t, first); first.Final || !slices.Equal(got, []string{"tsconfig.base.json"}) {
+	if got := globs(t, first); first.Final || !slices.Equal(got, []string{"tsconfig.base.json", tsconfigs}) {
 		t.Fatalf("round 0 reads %v, final %v", got, first.Final)
 	}
 	second, err := configRead(t, text, 1, given(0, 0, "tsconfig.base.json", `{"compilerOptions":{"strict":true}}`))
@@ -68,7 +72,7 @@ func TestAChainOfTwoBasesIsReadInTwoRounds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := globs(t, first); !slices.Equal(got, []string{"configs/base", "configs/base.json"}) {
+	if got := globs(t, first); !slices.Equal(got, []string{"configs/base", "configs/base.json", tsconfigs}) {
 		t.Fatalf("round 0 reads %v", got)
 	}
 	base := given(0, 1, "configs/base.json", `{"extends":"./strict.json"}`)
@@ -117,7 +121,7 @@ func TestACommentedConfigsBaseIsReadAndHeldToTheRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := globs(t, first); !slices.Equal(got, []string{"base.json"}) {
+	if got := globs(t, first); !slices.Equal(got, []string{"base.json", tsconfigs}) {
 		t.Fatalf("round 0 reads %v", got)
 	}
 	_, err = configRead(t, text, 1, given(0, 0, "base.json", "{\n// a base\n\"compilerOptions\": {\"plugins\": [],},}"))

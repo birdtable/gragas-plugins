@@ -26,8 +26,8 @@
     }
   ],
   "build": {"own": "project.ini", "names": ["shared.vale.ini", "shown.json"], "inputs": [], "mark": true},
-  "config": {"files": [".vale.ini", "_vale.ini", "vale.ini", ".config/vale.ini"]},
+  "config": {"files": [".vale.ini", "_vale.ini", "vale.ini", ".config/vale.ini"], "project": true},
   "place": ["shared.vale.ini"],
   "setting": {"file": "shared.vale.ini", "argv": ["--config", "{file}"]},
-  "wasm": "sha256:5ac6dbbe3dc61cb501adafb3cd3d21dbf5c83bd369bbb97825445aa21602941b"
+  "wasm": "sha256:b0dfe889e64533514cfa7f87df8891634486540e145c6b01bd77a94b891ddf1b"
 }

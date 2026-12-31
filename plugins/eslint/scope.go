@@ -28,8 +28,9 @@ const (
 	rounds        = 3
 )
 
-// madeFolders are the folders of made files: one that the config ignores as a whole is no difference.
-var madeFolders = strings.Fields(`node_modules dist build out coverage .next .nuxt .output .svelte-kit .turbo .cache .vercel storybook-static`)
+// madeFolders are the folders of made files, and .git, which ESLint ignores by itself as it does node_modules: one
+// that the config ignores as a whole is no difference.
+var madeFolders = strings.Fields(`.git node_modules dist build out coverage .next .nuxt .output .svelte-kit .turbo .cache .vercel storybook-static`)
 
 var (
 	// scopeAt is where a list of patterns opens: the value of files or ignores, or the argument of globalIgnores.
@@ -131,6 +132,7 @@ func folder(pattern string) string {
 
 // scanned is one config file as written has it, with where scopeAt finds its keys.
 type scanned struct {
+	path string
 	text string
 	at   [][]int
 }
@@ -143,7 +145,7 @@ func scan(config []wire.Config) []scanned {
 			continue
 		}
 		text := written(f)
-		out = append(out, scanned{text: text, at: scopeAt.FindAllStringIndex(text, -1)})
+		out = append(out, scanned{path: f.Path, text: text, at: scopeAt.FindAllStringIndex(text, -1)})
 	}
 	return out
 }
@@ -232,7 +234,11 @@ func unseen(config []wire.Config) []string {
 	})
 	for _, f := range texts {
 		text := f.text
-		if basePath.MatchString(text) {
+		own := text
+		if f.path == builtRead {
+			own = strings.ReplaceAll(text, writtenMember, "")
+		}
+		if basePath.MatchString(own) {
 			out = append(out, "basePath")
 		}
 		out = append(out, unfollowedKeys(text)...)
@@ -349,24 +355,28 @@ func withNotLookedAt(whole []string, resp wire.EntriesResponse, left ...string) 
 }
 
 // folders is the folders the config's text names under files and ignores, sorted. A pattern that is built or imported is
-// not seen. The plugin's own ignore of its placed files names none.
+// not seen. The patterns of the plugin's own ignore name none there.
 func folders(config []wire.Config) []string {
 	var out []string
 	for _, p := range patterns(config) {
-		if dir := folder(p); dir != "" && p != placedFiles {
+		if dir := folder(p); dir != "" && !slices.Contains(ownIgnored, p) {
 			out = append(out, dir)
 		}
 	}
-	if placedNamedElsewhere(config) {
-		out = append(out, folder(placedFiles))
+	for _, p := range ownNamedElsewhere(config) {
+		out = append(out, folder(p))
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
 }
 
-// placedNamedElsewhere says whether placedFiles stands anywhere but under the ignores key of an object with no files
+// ownIgnored is what build's own ignore names.
+var ownIgnored = []string{placedFiles, vendorFiles, venvFiles}
+
+// ownNamedElsewhere is each of ownIgnored that stands anywhere but under the ignores key of an object with no files
 // key, which is where build writes it.
-func placedNamedElsewhere(config []wire.Config) bool {
+func ownNamedElsewhere(config []wire.Config) []string {
+	var out []string
 	for _, f := range config {
 		if f.Data == nil {
 			continue
@@ -388,13 +398,13 @@ func placedNamedElsewhere(config []wire.Config) bool {
 			from, _, ok := enclosing(code, at[0])
 			own := ok && !filed[from] && strings.HasPrefix(text[at[0]:], "ignores")
 			for _, m := range quoted.FindAllStringSubmatch(listed(text[at[1]:]), -1) {
-				if !own && m[1]+m[2]+m[3] == placedFiles {
-					return true
+				if p := m[1] + m[2] + m[3]; !own && slices.Contains(ownIgnored, p) {
+					out = append(out, p)
 				}
 			}
 		}
 	}
-	return false
+	return out
 }
 
 // probed is the files a config read of this config prints the config for, in the order of its prints.
@@ -441,9 +451,9 @@ func onIn(prints printsRead, at int) (on map[string]wire.Entry, said bool, err e
 
 // otherKind is whether the probe of kind does not tell of the rule: a typed rule, or one of TypeScript alone, is read
 // from the TypeScript print alone.
-func otherKind(kind int, key string) (bool, error) {
+func otherKind(probe, key string) (bool, error) {
 	typed, err := readsTyped(key)
-	return probes[kind] == "probe.js" && (typed || typeScriptAlone(key)), err
+	return probe == "probe.js" && (typed || typeScriptAlone(key)), err
 }
 
 // mostExcepts is the most exceptions the contract lets an entry hold.
@@ -530,7 +540,7 @@ func withScope(prints printsRead, runs []int, read reading, resp wire.EntriesRes
 			if err != nil {
 				return resp, err
 			}
-			other := func(key string) (bool, error) { return otherKind(kind, key) }
+			other := func(key string) (bool, error) { return otherKind(probes[kind], key) }
 			for key, entry := range on {
 				skip, err := other(key)
 				if err != nil {
@@ -585,7 +595,7 @@ func withScope(prints printsRead, runs []int, read reading, resp wire.EntriesRes
 				if _, ok := on[key]; ok || !slices.Contains(dirs, dir) || slices.Contains(part[key], dir) {
 					continue
 				}
-				skip, err := otherKind(kind, key)
+				skip, err := otherKind(probes[kind], key)
 				if err != nil {
 					return resp, err
 				}

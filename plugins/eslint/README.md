@@ -46,6 +46,12 @@ The block works on Linux on amd64 and arm64, with Landlock on and a kernel that 
 ESLint 10.16.0 config behind the block was recorded on both. On any other system, Windows included, gragas cannot read
 an ESLint config.
 
+## The config files `check` compares
+
+`check` compares each of `eslint.config.{js,mjs,cjs,ts,mts,cts}` that a package's folder holds: the names ESLint 10
+looks for, in its order (`FLAT_CONFIG_FILENAMES` in `lib/config/config-loader.js` of ESLint v10.13.0). No name ESLint
+looks for is left out. A legacy eslintrc is not one of them, since ESLint 10 does not read it.
+
 ## Build
 
 `build` writes `eslint.config.mjs`, which gragas places in `.gragas/presets/eslint/`. The project's own config takes it
@@ -58,10 +64,12 @@ project's decisions about them:
 - a rule at **report** is left out of the config, and listed in `eslint.shown.json`, which ESLint never loads;
 - a **changed** value is written over the entry's, in the folders the change names.
 
-Two things of the built file are no decision of a project's, and are in it for every project:
+Three things of the built file are no decision of a project's, and are in it for every project:
 
 - gragas's own preset folder, `.gragas/presets/`, is ignored: the files there are placed by gragas, and are not the
-  project's to mend. A config in a folder below the root holds no such line, the folder not being below it;
+  project's to mend;
+- `**/vendor/**` and `**/.venv/**` are ignored: vendored code and a Python environment are not the project's source,
+  and ESLint on its own leaves out neither;
 - `import-x/no-default-export` is `off` in ESLint's own config file, `eslint.config.{js,mjs,cjs,ts,mts,cts}`, in the
   folder the config stands in and in each package's folder below it, where the build writes the rule at all. ESLint
   reads a config by its default export alone, so the file cannot be written another way. The rule stays on everywhere
@@ -213,7 +221,8 @@ rule that is on at the root and not on in such a folder has the folder under `sc
 them where it is on for one of JavaScript and TypeScript alone under `scope.notFor` too. A
 folder of made files that the config ignores as a whole is left out: `node_modules`, `dist`, `build`, `out`, `coverage`,
 `.next`, `.nuxt`, `.output`, `.svelte-kit`, `.turbo`, `.cache`, `.vercel`, `storybook-static`. So is
-`.gragas/presets`, where gragas puts its built presets and which the built file ignores itself.
+`.gragas/presets`, where gragas puts its built presets. The built file's own ignore of that folder, of `vendor` and of
+`.venv` names no folder.
 
 A folder of your own that the config ignores as a whole, so that ESLint prints no config for either file there while
 it prints one for both at the root, is not written into any rule's options. Each rule that is on has an exception for
@@ -289,6 +298,58 @@ the finding stays.
 A config that sets `linterOptions.noInlineConfig` has the entry `linterOptions.noInlineConfig` in its read. ESLint then
 reads no disable comment.
 
+## `.astro` files
+
+Where an entry's files name `.astro`, the built file holds an object for `**/*.astro` with `astro-eslint-parser`, and
+typescript-eslint's parser for the script of the file. A rule that needs type information, and one written for
+TypeScript files alone, gets no entry for them. ESLint lints no `<script>` block of an `.astro` file, and obeys no
+`eslint-disable` written in an HTML comment.
+
+`compare` judges the `.astro` entries by what ESLint prints for a `.astro` file of the root and of each folder it
+reads. `entries` takes no rule from those prints, and reports `**/*.astro` as a pattern it did not look at.
+
+## Import zones
+
+Where an entry holds `import-x/no-restricted-paths`, the built file sets the rule's `basePath` to the repository's root,
+so the zones are written from the root and hold in a run from a package's folder too. It also sets
+`eslint-import-resolver-typescript` 4.4.6, which the build then needs, with every `tsconfig.json` and `jsconfig.json`
+outside `node_modules`: an import without an extension, or through a path alias of a package, is resolved. A `basePath`
+an entry writes is kept. `entries` leaves out the one the built file writes.
+
+The rule passes over an import it cannot resolve, and says nothing: among others one through an alias that only a
+bundler's config holds, one through a `tsconfig` of another name that no `tsconfig.json` references, and one of a
+package that is not installed. An import that resolves into a package's built output is judged by where that lies.
+
+## Tailwind classes
+
+An entry keyed `better-tailwindcss/<rule>` runs a rule of `eslint-plugin-better-tailwindcss` 4.12.0, which the build
+then needs. It is for Tailwind 4: the project installs `tailwindcss` itself, and the plugin is tested with 4.3.5.
+
+A rule that is on names the project's stylesheet in its `entryPoint` option, and the build refuses one that does not:
+without it the rule judges by Tailwind's default theme. `entryPoint`, `cwd` and `tsconfig` are written from the
+repository's root, and hold in a run from any folder. The built file throws where the stylesheet is not there.
+
+The rules run the project's own code: the stylesheet's `@plugin` and `@config` files are loaded. What they pass over:
+
+- A `@plugin` that does not load counts as empty, with a line on stderr, so `no-unknown-classes` reports its classes.
+- Where `tailwindcss` cannot be resolved from the folder ESLint runs in, or from `cwd`, each rule turns itself off with
+  one line on stderr, and the run passes.
+
+## A report of your own run
+
+`report` counts the file of `eslint --format json --output-file <file>` by rule and file. A message counts under each
+rule bound to its key for that file, and a ban under its own name. Messages that name no rule are not counted: a file
+that did not parse, and an unused disable comment. Messages a comment silenced are not counted either.
+
+## Comments that switch a rule off
+
+`comments` lists, in `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts`, `.cts` and `.astro` files, `eslint-disable`,
+`eslint-disable-line`, `eslint-disable-next-line`, `eslint` with a rule's setting, `global` and `exported`, each from
+its line to the last line it covers. A setting, a global and an export hold in the whole file, above the comment too. A
+comment inside a string is listed too: a quote that opens no string would otherwise hide every comment after it. An
+`eslint-enable` ends a range only where nothing but blanks and a `{` stands before it on its line. A rule's own words,
+such as `falls through` for `no-fallthrough`, are not listed.
+
 ## What a project writes
 
 The project's own `eslint.config.mjs` spreads the built file and adds its own objects after it:
@@ -350,7 +411,7 @@ other than 0 with no finding read from any file did not run.
 
 Only a package with a row in `plugins/installs.yaml` that the manifest's install line names. Today (4.0.0) that is
 `typescript-eslint` (the `@typescript-eslint` prefix) and the plugins of the prefixes `@eslint-community/eslint-comments`,
-`@eslint-react`, `@tanstack/query`, `check-file`, `i18next`, `import-x`, `jsx-a11y-x`, `react`, `react-hooks`, `react-refresh`,
+`@eslint-react`, `@tanstack/query`, `better-tailwindcss`, `check-file`, `i18next`, `import-x`, `jsx-a11y-x`, `react`, `react-hooks`, `react-refresh`,
 `react-you-might-not-need-an-effect`, `storybook`, `vitest` and `zod`. `@vitest/eslint-plugin` needs Node 22 or later. A rule
 of another plugin is refused, naming the rule, rather than written without its registration.
 

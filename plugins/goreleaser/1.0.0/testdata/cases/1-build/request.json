@@ -1,0 +1,51 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "2.0.0",
+    "version_from": "manifest",
+    "inputs": [],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "archives",
+            "target": "source",
+            "severity": "error",
+            "value": [
+              "LICENSE",
+              "NOTICE"
+            ],
+            "trial": false,
+            "rules": [
+              "supply.licences.6"
+            ],
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "changelog.disable",
+            "target": "source",
+            "severity": "error",
+            "value": false,
+            "trial": false,
+            "rules": [
+              "supply.release.5"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [],
+    "left_out": [],
+    "level": [],
+    "changed": [],
+    "shown": []
+  }
+}

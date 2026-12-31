@@ -35,8 +35,11 @@ whose every asking is given a warning, is written as a warning. What is at repor
 `shown.json`.
 
 `gragas check` names each config at the project's root that oasdiff takes by itself, and an oasdiff config that sets
-anything is named as not read. A severity levels file of the project's own is not compared with the rule book.
+anything is named as not read. A severity levels file of the project's own, other than its `project.txt`, is not compared with the rule book.
 
 `testdata/record.json` plans the recordings of oasdiff 1.45.0, which the record job writes on a hosted runner.
 
-A project's own lines are not taken yet: with `.gragas/presets/oasdiff/project.txt` there, the build is refused. `gragas check` says to move the lines of a config of the project's own there; they can't be moved there yet.
+## A project's own lines
+
+`.gragas/presets/oasdiff/project.txt` is a severity levels file: a check id and a level on each line. Its level wins over
+the rulebook's, check by check. `gragas check` names each line that reports less than the rulebook asks.

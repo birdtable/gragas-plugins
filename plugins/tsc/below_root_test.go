@@ -46,6 +46,13 @@ func TestAConfigBelowTheRootAsksFromTheRoot(t *testing.T) {
 		}
 		var globs []string
 		for i, s := range plan.Steps {
+			if s.Read.Names {
+				if !strings.HasPrefix(s.Read.Glob, "packages/a/") {
+					t.Errorf("%s: names asked by %q", name, s.Read.Glob)
+				}
+				req.Have = append(req.Have, wire.Result{Step: i, Kind: wire.KindRead})
+				continue
+			}
 			globs = append(globs, s.Read.Glob)
 			last := c.globs[len(c.globs)-1]
 			files := []wire.File{}

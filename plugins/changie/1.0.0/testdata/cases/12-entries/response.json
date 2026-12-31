@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": ".changie.yaml: yaml: line 1: did not find expected node content",
+    "path": "/config"
+  }
+}

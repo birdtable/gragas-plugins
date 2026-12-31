@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "go-analyzers.json does not read: it has no on key",
+    "path": "/config/0/data"
+  }
+}

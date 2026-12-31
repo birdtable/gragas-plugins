@@ -10,6 +10,9 @@
 #             past 4 MiB is red before it, in hatch's public-text step.
 #   no-setting the names setting unset                                                    red (exit 2), never green
 #   no-file   the setting names a file that is not there                                  red (exit 2)
+#   home-*    a home path with a made-up account name, in each written form, in a line a later commit takes out, or in
+#             a commit message                                                            red, the name not printed
+#             home-control, a placeholder in the name's place                             green
 # hatch is HATCH_COMMAND (default: the pinned one, run as the Taskfile's leak member runs it). The size cap is the leak
 # member's own, read from its line in Taskfile.yml: a member that loses it, or names another, is red in big.
 # Run from the gate's root.
@@ -100,5 +103,36 @@ echo "leak-plants: no-setting: red (exit 2)"
 leak control "GRAGAS_NAMES_FILE=$tmp/not-there.txt"
 usage_code; [ "$rc" = 2 ] || fail "no-file: a names file that is not there is not exit 2 (exit $rc): $(cat "$tmp/out")"
 echo "leak-plants: no-file: red (exit 2)"
+
+# A home path with an account name, in a line or a commit message, is refused by hatch leak's public-text step. The name
+# is made up, and each path is spelled with the variable, so this file holds none.
+who=vexmordant
+note() { # note <repo> <line> <message>: one commit that writes <line> to note.txt
+  printf '%s\n' "$2" > "$tmp/$1/note.txt"
+  git -C "$tmp/$1" add note.txt; git -C "$tmp/$1" commit -q -m "$3"
+}
+refused() { # refused <repo>: red in public-text for a home path, the name not printed
+  leak "$1" "GRAGAS_NAMES_FILE=$tmp/names.txt"
+  [ "$rc" = 1 ] || fail "$1: a home path is not red with exit 1 (exit $rc): $(cat "$tmp/out")"
+  grep -q 'a home folder path' "$tmp/out" || fail "$1: red, but not for the home path: $(cat "$tmp/out")"
+  if grep -q "$who" "$tmp/out"; then fail "$1: the account name is printed"; fi
+  echo "leak-plants: $1: red, the name not printed"
+}
+home() { # home <repo> <line>: a push of one commit that adds <line>
+  mkrepo "$1"; note "$1" "$2" push; refused "$1"
+}
+home home-linux "/home/$who/x"
+home home-mac "/Users/$who/x"
+home home-ends-at-name "cd /Users/$who"
+home home-windows "C:\\Users\\$who\\x"
+home home-windows-escaped "C:\\\\Users\\\\$who\\\\x"
+home home-windows-forward "C:/Users/$who/x"
+home home-escaped-slash "\\/home\\/$who\\/x"
+mkrepo home-removed; note home-removed "/home/$who/x" push; note home-removed "taken out" "take it out"; refused home-removed
+mkrepo home-message; note home-message "a clean line" "built in /home/$who/x"; refused home-message
+mkrepo home-control; note home-control "/home/<name>/x and /Users/user/x" push
+leak home-control "GRAGAS_NAMES_FILE=$tmp/names.txt"
+[ "$rc" = 0 ] || fail "home-control: a placeholder is red (exit $rc): $(cat "$tmp/out")"
+echo "leak-plants: home-control: green"
 
 echo "leak-plants: every plant is red with its own line and the control is green"

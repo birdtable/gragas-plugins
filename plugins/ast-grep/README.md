@@ -39,6 +39,19 @@ and `multidoc_test.go` hold the written file. The wasm is built with:
 
 and its sha256 is the `wasm` line of the manifest.
 
+## A report of your own run, and comments
+
+`report` counts the list of `ast-grep scan --json` by rule and file, under the rules bound to each rule id for that file.
+
+`comments` lists `ast-grep-ignore` comments, each with the lines it covers: one alone on its line the next line, one
+after code its own, and one on the first line with an empty line below it the whole file. A comment after a statement
+of several lines is listed with its own line, though ast-grep covers that statement from its first. The lines are held
+to ast-grep 0.51.0 on JavaScript and Python. Other languages are read by their comment marks alone. Strings are not
+told from code, so a mark inside one is listed too. A mark's text ends where the next mark starts, and a list that the
+cut leaves unread is listed for every rule. A text past 4096 bytes is cut. The files read are those ast-grep
+scans by their ending, but for `.env`, which would hand the plugin a file of secrets; one a project adds by
+`languageGlobs` is not read either.
+
 ## What works today
 
 `gragas check` reads the rule files below the `ruleDirs` and `utilDirs` of the project's `sgconfig.yml` and compares

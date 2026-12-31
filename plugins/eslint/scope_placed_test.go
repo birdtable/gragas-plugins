@@ -44,6 +44,9 @@ func TestTheReadStillProbesThePlacedPatternElsewhere(t *testing.T) {
 		`export default [{ ignores: [".gragas/presets/**"] }, { ignores: ["legacy/**"] }];`:   {"legacy/"},
 		`export default [{ ignores: [".gragas/presets/**", "legacy/**"] }];`:                  {"legacy/"},
 		`export default [{ files: ["src/**"] }, { ignores: [".gragas/presets/**"] }];`:        {"src/"},
+		`export default [{ ignores: ["**/vendor/**", "**/.venv/**"] }];`:                      nil,
+		`export default [{ files: ["**/vendor/**"] }];`:                                       {"vendor/"},
+		`export default [{ files: ["src/**"], ignores: ["**/.venv/**"] }];`:                   {".venv/", "src/"},
 		`export default [{ ignores: [".gragas/presets/**"], rules: { "no-var": "error" } }];`: nil,
 	} {
 		if got := folders(placedConfig(config)); !slices.Equal(got, want) {

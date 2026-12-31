@@ -142,7 +142,7 @@ func notDone(req wire.BuildRequest, held *asked) []wire.NotDone {
 				if t != held.held {
 					miss(rule, "change", oneConfig, pkg.Folder)
 				}
-				if e.Severity == wire.SeverityWarning {
+				if e.Severity == wire.SeverityWarning || e.Trial {
 					miss(rule, "level-warn", noWarning, pkg.Folder)
 				}
 				if len(e.Files) > 0 {
