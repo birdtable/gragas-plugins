@@ -1,11 +1,11 @@
 github.com/BobuSumisu/aho-corasick v1.0.3 h1:uuf+JHwU9CHP2Vx+wAy6jcksJThhJS9ehR8a+4nPE9g=
 github.com/BobuSumisu/aho-corasick v1.0.3/go.mod h1:hm4jLcvZKI2vRF2WDU1N4p/jpWtpOzp3nLmi9AzX/XE=
-github.com/birdtable/go-files v0.29.0 h1:Pt7ZMkqAMXZ5L+NtP236ewv4ls8WlkX8Ocq6I0r9Ze0=
-github.com/birdtable/go-files v0.29.0/go.mod h1:AxFbIfcaHk7Q8v9/UVt/DPly74qUtg352PQ0Nbm9Qd8=
+github.com/birdtable/go-files v0.44.0 h1:zsQwRxxMyhI5TthzkoiA/QnRaKrS6XS56m4z+wtiIJA=
+github.com/birdtable/go-files v0.44.0/go.mod h1:AxFbIfcaHk7Q8v9/UVt/DPly74qUtg352PQ0Nbm9Qd8=
 github.com/birdtable/go-testkit v0.3.1 h1:ochpuiBPj29SIwpVeYqNWOfkxef0nlWREzKcgM3N6DU=
 github.com/birdtable/go-testkit v0.3.1/go.mod h1:4NZgsg8gJU/2MwyYv8MyJO9sh2j+rjGyPmcYfVS0Lz8=
-github.com/birdtable/gragas-plugin-sdk v0.17.1-0.20261231164755-c78a50796e1f h1:latl5zaC96+EWM7TdL4u1DDyGS6NwhO+h6WOjGYqLuU=
-github.com/birdtable/gragas-plugin-sdk v0.17.1-0.20261231164755-c78a50796e1f/go.mod h1:CiQZCFLmubjqNVHdKuoOr/s9O14Qbjxihu6U8NDK1lM=
+github.com/birdtable/gragas-plugin-sdk v0.17.1-0.20261231192034-3b464163ffcb h1:FwNy8SXO3Mvv+R6o5sVLhA2Z2axzNnGb6vUYUb/3JHE=
+github.com/birdtable/gragas-plugin-sdk v0.17.1-0.20261231192034-3b464163ffcb/go.mod h1:Lrh9ythHti54MpxEIgnFbgT6clrfDRWjUiEKYOedpG0=
 github.com/coreos/go-systemd/v22 v22.5.0/go.mod h1:Y58oyj3AT4RCenI/lSvhwexgC+NSVTIJ3seZv2GcEnc=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc h1:U9qPSI2PIWSS1VwoXQT9A3Wy9MM3WgvqSxFWenqJduM=

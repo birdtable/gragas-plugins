@@ -13,5 +13,5 @@ Since 3.0.1. It is the only version the folder holds.
   does not judge them.
 - knip has one set of rules for a whole run, so what differs by folder is listed as not done, and so is a changed value.
 - The tool's floor is knip 6.56.0.
-- Built on gragas-plugin-sdk at commit 8f9dd672.
+- Built on gragas-plugin-sdk at commit 3b464163.
 - A rule on trial is written at `warn`, and a warning that an error of the same issue type overrides is named.
