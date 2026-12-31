@@ -31,5 +31,5 @@
   "setting": {"file": "squawk.toml", "argv": ["--config", "{file}"]},
   "waive": {"comment": "-- squawk-ignore {entry} -- gragas waiver {waiver}"},
   "config": {"files": [".squawk.toml"]},
-  "wasm": "sha256:140832a0883a6cb7395560e16886a79ca0091e0b64797628fb068315a7a82808"
+  "wasm": "sha256:d8e28ddcc3884fb5434d85748cb8c62e3c4446365d14919f4a26070200cb8267"
 }
