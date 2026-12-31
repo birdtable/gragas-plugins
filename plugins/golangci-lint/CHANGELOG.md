@@ -19,13 +19,6 @@ Since 7.0.5. It is the only version the folder holds.
 
 **Changed**
 
-- `gragas` keeps Go's build cache and golangci-lint's cache between runs, in folders of this plugin, its version and
-  the project (`cache_vars`: `GOCACHE`, `GOLANGCI_LINT_CACHE`). The approval of the plugin shows the two names. The
-  module cache is not one of them. `gragas cache clear` empties them, which a change of the golangci-lint program at
-  one version needs.
-- A run loads each config as the plugin writes it, a `.yml` copy with every number as JSON has it (`6.0` is `6`).
-- A run is not given a config that names a header template's file (`linters.settings.goheader.template-path`): write
-  the template under `linters.settings.goheader.template`.
 - A line of `compare` that gives a linter's setting another number has the linter's whole options on both sides, as
   objects.
 - A number that switches a check off (`funlen.lines` or `funlen.statements` below 0, `cyclop.package-average` at 0 or

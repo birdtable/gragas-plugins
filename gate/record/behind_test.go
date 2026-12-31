@@ -113,21 +113,3 @@ func TestBehindManifestCopiesSayWhetherTheConfigLoadsCode(t *testing.T) {
 		}
 	}
 }
-
-func TestBehindACallWithNoUnblockedRunIsHeldToItsReleasedRecording(t *testing.T) {
-	t.Parallel()
-	open, held := sides(answered("a", "b"), answered("a"))
-	open.Unblocked = false
-	got, recording := against(open, []byte(answered("a", "b")))
-	if !recording || judge("findings", got, held) != "fewer findings behind the block: 1 of 2" {
-		t.Errorf("a released recording: used %t, verdict %q", recording, judge("findings", got, held))
-	}
-	if _, recording := against(open, nil); recording {
-		t.Error("a call with no released recording was judged against one")
-	}
-	failed := open
-	failed.Failed = "exit status 3"
-	if _, recording := against(failed, []byte(answered("a"))); recording {
-		t.Error("a run that failed was replaced by the released recording")
-	}
-}

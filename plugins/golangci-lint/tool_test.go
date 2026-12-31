@@ -204,13 +204,7 @@ func lint(t *testing.T, tool *testkit.Binary, laid, config, source string) (stri
 // runIn is golangci-lint run in dir, which holds the module and the config at the name given.
 func runIn(t *testing.T, tool *testkit.Binary, dir, laid string) (string, int) {
 	t.Helper()
-	return runCached(t, tool, dir, laid, t.TempDir())
-}
-
-// runCached is runIn with the cache the caller names.
-func runCached(t *testing.T, tool *testkit.Binary, dir, laid, cache string) (string, int) {
-	t.Helper()
-	env := []string{"GOLANGCI_LINT_CACHE=" + cache, "GOWORK=off"}
+	env := []string{"GOLANGCI_LINT_CACHE=" + t.TempDir(), "GOWORK=off"}
 	// The tool and go get the variables they need by name. Beside these, go-testkit's clean environment lets through
 	// the Go runtime's own knobs (GODEBUG, GORACE, GOTRACEBACK, GOCOVERDIR), what Windows needs to start a process
 	// and testkit's own variables, and no more.
@@ -224,64 +218,4 @@ func runCached(t *testing.T, tool *testkit.Binary, dir, laid, cache string) (str
 		t.Fatal(r.Stderr)
 	}
 	return r.Out(), r.Code
-}
-
-// TestTheKeptCacheGivesNoReadingsAnswerToAnother runs the pinned golangci-lint twice over one module with one cache,
-// as runs of one project have. Its key holds a linter's settings and not the file they came from, so a number read as a
-// float in one run would answer for the whole number of the next. The configs as written are the control: the second
-// run of them ends at 0 without the finding, or this test sees nothing. The configs as the plugin's plan loads them give
-// it. Either way the second config over an empty cache gives it, so the cache is the only difference.
-func TestTheKeptCacheGivesNoReadingsAnswerToAnother(t *testing.T) {
-	tool := pinnedTool(t)
-	limit := func(n string) string {
-		return `{"version":"2","linters":{"default":"none","enable":["revive"],"settings":{"revive":{"rules":[{"name":"argument-limit","arguments":[` + n + `]}]}}}}`
-	}
-	type config struct{ file, text string }
-	planned := func(c config) config {
-		req := runRequest([]string{"a.go"}, 0)
-		req.Config = []wire.Config{cfg(c.file, c.text)}
-		r, err := newTest(t).Plan(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		place := r.Steps[len(r.Steps)-1].Run.Place
-		return config{place[0].Path, string(place[0].Data.Data)}
-	}
-	then := config{".golangci.yml", limit("6")}
-	for name, first := range map[string]config{
-		"a .json file first":         {"golangci.json", limit("6")},
-		"a .yml file with 6.0 first": {".golangci.yml", limit("6.0")},
-	} {
-		for how, load := range map[string]func(config) config{"as written": func(c config) config { return c }, "as planned": planned} {
-			dir, cache := t.TempDir(), t.TempDir()
-			for file, data := range map[string]string{
-				"go.mod": "module example.test/p\n\ngo 1.22\n",
-				"a.go":   "// Package p has one function.\npackage p\n\n// Seven takes seven arguments.\nfunc Seven(a, b, c, d, e, f, g int) {}\n",
-			} {
-				if err := os.WriteFile(filepath.Join(dir, file), []byte(data), 0o600); err != nil {
-					t.Fatal(err)
-				}
-			}
-			run := func(which string, c config, cache string) (string, int) {
-				if err := os.WriteFile(filepath.Join(dir, c.file), []byte(c.text), 0o600); err != nil {
-					t.Fatal(err)
-				}
-				out, code := runCached(t, tool, dir, c.file, cache)
-				t.Logf("%s, %s, %s, %s: exit %d\n%s", name, how, which, c.file, code, out)
-				return out, code
-			}
-			finds := func(out string, code int) bool { return code == 1 && strings.Contains(out, "max 6 but got 7") }
-			run("first", load(first), cache)
-			out, code := run("second", load(then), cache)
-			if how == "as planned" && !finds(out, code) {
-				t.Errorf("%s, %s: the second run did not find the seven arguments, exit %d:\n%s", name, how, code, out)
-			}
-			if how == "as written" && (code != 0 || strings.Contains(out, "max 6 but got")) {
-				t.Errorf("%s, %s: the second run did not answer that there is nothing, exit %d:\n%s", name, how, code, out)
-			}
-			if out, code := run("second over an empty cache", load(then), t.TempDir()); !finds(out, code) {
-				t.Errorf("%s, %s: over an empty cache the second config did not find the seven arguments, exit %d:\n%s", name, how, code, out)
-			}
-		}
-	}
 }

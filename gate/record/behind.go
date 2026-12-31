@@ -82,26 +82,6 @@ func judge(op string, open, held side) string {
 	return ""
 }
 
-// against is the side the run behind the block is judged against, and whether it is the released recording.
-// gragas runs some tools behind the block whatever their manifest says (one that loads code, or has its
-// dependency folder linked in), so such a call has no run with no block: the case's released recording stands
-// for it. A run that failed, and a call with no released recording, stay as they are.
-func against(open side, released []byte) (side, bool) {
-	if open.Unblocked || open.Failed != "" || released == nil {
-		return open, false
-	}
-	return side{Response: released, Unblocked: true}, true
-}
-
-// releasedAnswer is the response.json the bundle holds for the call, nil where it holds none.
-func releasedAnswer(bundle string, c call) ([]byte, error) {
-	data, err := os.ReadFile(filepath.Join(bundle, "testdata", "cases", strconv.Itoa(c.Case)+"-"+c.Op, "response.json"))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	return data, err
-}
-
 // remove removes the file or folder at path, which may be gone already.
 func remove(path string) error {
 	root, err := os.OpenRoot(filepath.Dir(path))
@@ -298,21 +278,9 @@ func behind(dir, plugin, out string) error {
 	fmt.Fprintf(&table, "| %s %s: call | op | no block | behind the block | verdict |\n|---|---|---|---|---|\n", p.Name, p.Version)
 	red := 0
 	for i, c := range calls {
-		released, err := releasedAnswer(bundle, c.call)
-		if err != nil {
-			return err
-		}
-		open, recording := against(got[i][0], released)
-		verdict := judge(c.call.Op, open, got[i][1])
+		verdict := judge(c.call.Op, got[i][0], got[i][1])
 		if verdict != "" {
 			red++
-		}
-		same := "same"
-		if recording {
-			same = "same as the released recording"
-			if verdict != "" {
-				verdict = "against the released recording: " + verdict
-			}
 		}
 		cell := func(s side) string {
 			var a answer
@@ -322,8 +290,8 @@ func behind(dir, plugin, out string) error {
 			}
 			return text
 		}
-		fmt.Fprintf(&table, "| %s | %s | %s | %s | %s |\n", c.name, c.call.Op, cell(open), cell(got[i][1]),
-			strings.ReplaceAll(strings.ReplaceAll(cmp.Or(verdict, same), "\n", " "), "|", `\|`))
+		fmt.Fprintf(&table, "| %s | %s | %s | %s | %s |\n", c.name, c.call.Op, cell(got[i][0]), cell(got[i][1]),
+			strings.ReplaceAll(strings.ReplaceAll(cmp.Or(verdict, "same"), "\n", " "), "|", `\|`))
 	}
 	fmt.Print(table.String())
 	if err := os.MkdirAll(out, 0o700); err != nil {

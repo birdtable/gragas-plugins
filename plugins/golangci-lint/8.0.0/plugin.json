@@ -5,8 +5,7 @@
     "pair-trees",
     "go-module",
     "root-file",
-    "run-line-shown",
-    "cache-vars"
+    "run-line-shown"
   ],
   "kind": "tool",
   "name": "golangci-lint",
@@ -99,11 +98,7 @@
       "version_argv": [
         "--version"
       ],
-      "path": ".tools/bin/golangci-lint",
-      "cache_vars": [
-        "GOCACHE",
-        "GOLANGCI_LINT_CACHE"
-      ]
+      "path": ".tools/bin/golangci-lint"
     }
   ],
   "waive": {

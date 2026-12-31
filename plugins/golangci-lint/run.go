@@ -131,7 +131,15 @@ func builtPaths(root *yaml.Node) *yaml.Node {
 	return nil
 }
 
-// fixtureConfig is the copy of a config a run is given.
+// pathModeIn is the path mode's node of a config whose path mode is one of modes, or nil.
+func pathModeIn(root *yaml.Node, modes []string) *yaml.Node {
+	if n := valueAt(root, []string{"run", "relative-path-mode"}); n != nil && n.Tag == "!!str" && slices.Contains(modes, n.Value) {
+		return n
+	}
+	return nil
+}
+
+// fixtureConfig is the copy of the built file a fixture run is given.
 const fixtureConfig = "golangci.fixture.yml"
 
 // copyName is the name of the nth copy a folder's steps place. A step places a file only where none is, and the steps of
@@ -157,12 +165,9 @@ func indented(root *yaml.Node) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// ownCopies gives each run that loads a config a copy of it as the plugin writes it, so the tool reads every number as
-// JSON has it: the tool's cache holds a linter's settings and not the file they came from. With built, only a config
-// with the built file's path mode gets one. With count, that mode becomes the run's own, and the copy stands at the top
-// of the scratch folder; any other copy stands beside its file, where the tool counts the same paths from it.
+// countFromHere gives each run that loads a config whose path mode is one of modes a copy of it with the run's own.
 // folder is the steps' place among the plan's folders, over all its rounds.
-func ownCopies(steps []wire.Step, folder int, g wire.Gathered, built, count bool) error {
+func countFromHere(steps []wire.Step, folder int, g wire.Gathered, modes ...string) error {
 	n := 0
 	for _, c := range g.Config {
 		data, ok := configData(g, c)
@@ -173,22 +178,19 @@ func ownCopies(steps []wire.Step, folder int, g wire.Gathered, built, count bool
 		if err != nil {
 			continue
 		}
-		mode := builtPaths(root)
-		if mode == nil && built {
+		mode := pathModeIn(root, modes)
+		if mode == nil {
 			continue
 		}
-		dir := path.Dir(c.Path)
-		if mode != nil && count {
-			// Set where the tool reads it, so no second key is added under another spelling.
-			mode.Value, dir = pathMode, "."
-		}
+		// Set where the tool reads it, so no second key is added under another spelling.
+		mode.Value = pathMode
 		text, err := indented(root)
 		if err != nil {
 			return err
 		}
 		for _, s := range steps {
 			if i := slices.Index(s.Run.Argv, "{scratch}/"+c.Path); i >= 0 {
-				name := path.Join(dir, copyName(folder, n))
+				name := copyName(folder, n)
 				n++
 				s.Run.Argv[i] = "{scratch}/" + name
 				s.Run.Place = append(s.Run.Place, wire.File{Path: name, Data: wire.Bytes{Data: text}})
@@ -201,18 +203,14 @@ func ownCopies(steps []wire.Step, folder int, g wire.Gathered, built, count bool
 // planRun plans a run over named files: a step a folder, sixteen a round, each the declarative plan of that folder's
 // files. The tool takes no go.mod by name: below the root a folder with a named one is linted as a folder, since from
 // another module's folder that fails, where the .go files by name would pass with the go.mod unread. Any other file that is
-// not .go plans nothing, and the findings say the tool did not run. A run loads each config as the plugin writes it
-// (ownCopies), and one with the built file's path mode counts from the working folder over named files.
+// not .go plans nothing, and the findings say the tool did not run. A config with the built file's
+// path mode is run as a copy of it that counts from the working folder.
 func (p *plug) planRun(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err := judgeRunConfigs(req.Gathered); err != nil {
 		return wire.PlanResponse{}, err
 	}
 	if len(req.Fixtures) == 0 {
-		whole, err := p.Plugin.Plan(req)
-		if err != nil {
-			return whole, err
-		}
-		return whole, ownCopies(whole.Steps, 0, req.Gathered, false, false)
+		return p.Plugin.Plan(req)
 	}
 	req.Fixtures = ownFiles(req.Fixtures)
 	none := wire.PlanResponse{Steps: []wire.Step{}, Final: true}
@@ -256,7 +254,7 @@ func (p *plug) planRun(req wire.PlanRequest) (wire.PlanResponse, error) {
 		if len(r.Steps) == 0 {
 			return none, nil
 		}
-		if err := ownCopies(r.Steps, from+i, req.Gathered, false, true); err != nil {
+		if err := countFromHere(r.Steps, from+i, req.Gathered, builtPathMode); err != nil {
 			return wire.PlanResponse{}, err
 		}
 		out.Steps = append(out.Steps, r.Steps...)
