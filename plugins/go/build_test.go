@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -46,9 +47,9 @@ func built(t *testing.T, req wire.BuildRequest) (string, []string) {
 // green for a rule nobody held it to.
 func TestBuildWritesTheBuildWhatIsOnAndTheFlags(t *testing.T) {
 	text, missed := built(t, wire.BuildRequest{Packages: []wire.BuildPackage{
-		pack("", entry("noassert", "", "a.1"),
-			entry("doubles", `{"build": "example.test/a/cmd/one", "flags": {"allow": ["a/x", "b/y"], "strict": true, "max": 3, "one": "w"}}`, "a.2")),
-		pack("svc", entry("noassert", `{}`, "a.1")),
+		pack("", entry("noassert", `{"build": "example.test/a/cmd/one"}`, "a.1"),
+			entry("doubles", `{"build": "example.test/a/cmd/one", "flags": {"allow": "a/x,b/y", "strict": "true", "max": "3", "one": "w"}}`, "a.2")),
+		pack("svc", entry("noassert", `{"build": "example.test/a/cmd/one"}`, "a.1")),
 	}})
 	want := "{\n  \"build\": \"example.test/a/cmd/one\",\n  \"on\": [\n    \"doubles\",\n    \"noassert\"\n  ],\n  \"flags\": {\n    \"doubles.allow\": \"a/x,b/y\",\n    \"doubles.max\": \"3\",\n    \"doubles.one\": \"w\",\n    \"doubles.strict\": \"true\"\n  }\n}\n"
 	if text != want || len(missed) != 0 {
@@ -129,7 +130,10 @@ func TestBuildRefusesWhatItCannotHandOn(t *testing.T) {
 		"two values":    {entry("doubles", `{} {}`, "a.2"), "more than one value"},
 		"a bad build":   {entry("doubles", `{"build": "a b"}`, "a.2"), "not an import path"},
 		"a flag's name": {entry("doubles", `{"flags": {"a b": "c"}}`, "a.2"), "flag's name"},
-		"a comma":       {entry("doubles", `{"flags": {"allow": ["a,b"]}}`, "a.2"), "no comma"},
+		"a comma":       {entry("doubles", `{"flags": {"allow": ["a,b"]}}`, "a.2"), "none of which holds one"},
+		"a list":        {entry("doubles", `{"flags": {"allow": ["a", "b"]}}`, "a.2"), `one text with commas, "a,b"`},
+		"a number":      {entry("doubles", `{"flags": {"max": 3}}`, "a.2"), `in quotes, "3"`},
+		"a boolean":     {entry("doubles", `{"flags": {"strict": true}}`, "a.2"), `in quotes, "true"`},
 		"an object":     {entry("doubles", `{"flags": {"allow": {"a": "b"}}}`, "a.2"), "a value is"},
 		"an empty flag": {entry("doubles", `{"flags": {"allow": null}}`, "a.2"), "a value is"},
 		"an empty text": {entry("doubles", `{"flags": {"deny": ""}}`, "a.2"), "the flag deny: an empty value"},
@@ -167,5 +171,61 @@ func TestBuildTakesNoLinesOfAProjectsOwn(t *testing.T) {
 	_, err := GoVet{}.Build(wire.BuildRequest{Own: []wire.File{file("project.json", `{"on": ["extra"]}`)}})
 	if err == nil || !strings.Contains(err.Error(), "delete project.json") {
 		t.Errorf("%v", err)
+	}
+}
+
+// TestWhatBuildTakesReadsBackAsAsked. Risk: check holds what entries reads in the placed file to the book's options, so
+// a form that builds and reads back otherwise leaves its rule unjudged.
+func TestWhatBuildTakesReadsBackAsAsked(t *testing.T) {
+	const one = `"build": "example.test/a/cmd/one"`
+	const flags = `"flags": {"allow": "a,b"}`
+	for name, c := range map[string]struct {
+		root, svc string
+		// refused is what the refusal says and the entry it names, both empty for a form that builds.
+		refused, at string
+	}{
+		"no options":             {},
+		"a build":                {root: "{" + one + "}"},
+		"a text":                 {root: "{" + flags + "}"},
+		"a build and a text":     {root: "{" + flags + ", " + one + "}"},
+		"the same in two":        {root: "{" + one + ", " + flags + "}", svc: "{" + flags + ", " + one + "}"},
+		"a list":                 {root: `{"flags": {"allow": ["a", "b"]}}`, refused: "one text with commas", at: "/packages/0/entries/0"},
+		"a number":               {root: `{"flags": {"max": 3}}`, refused: "in quotes", at: "/packages/0/entries/0"},
+		"a boolean":              {root: `{"flags": {"strict": false}}`, refused: "in quotes", at: "/packages/0/entries/0"},
+		"an empty object":        {root: `{}`, refused: "write no options", at: "/packages/0/entries/0"},
+		"empty flags":            {root: `{"flags": {}}`, refused: "write no options", at: "/packages/0/entries/0"},
+		"an empty build":         {root: `{"build": ""}`, refused: "write no options", at: "/packages/0/entries/0"},
+		"a key in capitals":      {root: `{"Flags": {"allow": "a"}}`, refused: `{"flags":{"allow":"a"}}`, at: "/packages/0/entries/0"},
+		"a build in one only":    {root: "{" + one + "}", svc: "{}", refused: `{"build":"example.test/a/cmd/one"}`, at: "/packages/1/entries/0"},
+		"no build in the first":  {svc: "{" + one + "}", refused: `{"build":"example.test/a/cmd/one"}`, at: "/packages/0/entries/0"},
+		"flags in one only":      {root: "{" + flags + "}", refused: `{"flags":{"allow":"a,b"}}`, at: "/packages/1/entries/0"},
+		"other flags in another": {root: "{" + flags + "}", svc: `{"flags": {"deny": "c"}}`, refused: `{"flags":{"allow":"a,b","deny":"c"}}`, at: "/packages/0/entries/0"},
+	} {
+		req := wire.BuildRequest{Packages: []wire.BuildPackage{pack("", entry("vetlint", c.root, "a.1"))}}
+		if c.svc != "" || strings.HasSuffix(name, "one only") {
+			req.Packages = append(req.Packages, pack("svc", entry("vetlint", c.svc, "a.1")))
+		}
+		got, err := GoVet{}.Build(req)
+		if c.refused != "" {
+			var refusal *wire.Error
+			if !errors.As(err, &refusal) || refusal.Code != wire.CodeRefused || refusal.Path != c.at || !strings.Contains(refusal.Message, c.refused) {
+				t.Errorf("%s: %v, want %q at %s", name, err, c.refused, c.at)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		read, err := entriesOf(configs(got.Files[0].Text)...)
+		if err != nil || len(read.Entries) != 1 {
+			t.Errorf("%s: read back %+v, %v", name, read.Entries, err)
+			continue
+		}
+		for _, p := range req.Packages {
+			if same, err := sameOptions(p.Entries[0].Options, []byte(read.Entries[0].Options)); err != nil || !same {
+				t.Errorf("%s: asked %s, read back %s, %v", name, p.Entries[0].Options, read.Entries[0].Options, err)
+			}
+		}
 	}
 }

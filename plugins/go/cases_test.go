@@ -82,6 +82,14 @@ func cases() []kase {
 		{"25-build-list", "build", buildOf(wire.BuildRequest{Packages: []wire.BuildPackage{pack("", entry("vetlint", `{"flags": {"allow": ["a", "b"]}}`, "go.style.1"))}})},
 		// The file holds a flag as one string, so this one reads back as given and a list does not.
 		{"34-build", "build", buildOf(wire.BuildRequest{Packages: []wire.BuildPackage{pack("", entry("vetlint", `{"flags": {"allow": "a,b"}}`, "go.style.1"))}})},
+		{"36-build", "build", buildOf(wire.BuildRequest{Packages: []wire.BuildPackage{
+			pack("", entry("vetlint", `{"build": "example.test/analyzers/cmd/vetlint"}`, "go.style.1")),
+			pack("svc", entry("shown", "", "go.style.2")),
+		}})},
+		{"37-build", "build", buildOf(wire.BuildRequest{Packages: []wire.BuildPackage{
+			pack("", entry("vetlint", `{"flags": {"allow": "a,b"}}`, "go.style.1")),
+			pack("svc", entry("vetlint", "", "go.style.1")),
+		}})},
 		{"35-build", "build", buildOf(wire.BuildRequest{Packages: []wire.BuildPackage{pack("", entry("vetlint", `{"flags": {"allow": ""}}`, "go.style.1"))}})},
 		{"26-build-not-done", "build", buildOf(wire.BuildRequest{
 			Packages: []wire.BuildPackage{pack("", entry("vetlint", "", "go.style.1"), entry("shown", "", "go.style.2"))},

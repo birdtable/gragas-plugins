@@ -1,13 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -66,6 +66,9 @@ func (GoVet) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 				return wire.BuildResponse{}, plugin.Refusedf(fmt.Sprintf("/packages/%d/entries/%d", i, j), "the entry of %q: %s", e.Key, err)
 			}
 		}
+	}
+	if err := b.readsBack(); err != nil {
+		return wire.BuildResponse{}, err
 	}
 	b.undone()
 	out := wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: b.out}
@@ -172,6 +175,57 @@ func (b *building) take(folder string, e wire.BuildEntry) error {
 	return nil
 }
 
+// readsBack refuses an entry that is on and whose options Entries would not give back as they are written: the file
+// holds one build for every analyzer and one set of flags for each, so a check of the file would hold the entry to
+// options its rule did not ask for, or not judge the rule at all.
+func (b *building) readsBack() error {
+	for i, pkg := range b.req.Packages {
+		for j, e := range pkg.Entries {
+			if !b.live(pkg.Folder, e) {
+				continue
+			}
+			at := fmt.Sprintf("/packages/%d/entries/%d", i, j)
+			read, err := readBack(e.Key, b.build, b.flags)
+			if err != nil {
+				return plugin.Bugf("the options of %s: %s", e.Key, err)
+			}
+			same, err := sameOptions(e.Options, read)
+			if err != nil {
+				return plugin.Bugf("the options of %s: %s", e.Key, err)
+			}
+			if same {
+				continue
+			}
+			want := "no options"
+			if read != nil {
+				want = "the options " + string(read)
+			}
+			return plugin.Refusedf(at, "the entry of %q: its options would not read back as written: one build runs, with one set of flags for each analyzer, so write %s in every entry of this key that is on", e.Key, want)
+		}
+	}
+	return nil
+}
+
+// sameOptions is whether asked and read are the same JSON, in whatever order their keys stand. Nothing and null are one.
+func sameOptions(asked wire.Value, read []byte) (bool, error) {
+	canonical := func(raw []byte) (string, error) {
+		var v any
+		if len(bytes.TrimSpace(raw)) > 0 {
+			if err := json.Unmarshal(raw, &v); err != nil {
+				return "", err
+			}
+		}
+		out, err := json.Marshal(v)
+		return string(out), err
+	}
+	a, err := canonical([]byte(asked))
+	if err != nil {
+		return false, err
+	}
+	r, err := canonical(read)
+	return a == r, err
+}
+
 // undone lists what of the entries and the decisions go vet cannot do, once every analyzer that is on is known.
 func (b *building) undone() {
 	for _, pkg := range b.req.Packages {
@@ -248,8 +302,8 @@ func options(v wire.Value) (entryOptions, error) {
 	return o, ended(dec)
 }
 
-// flagValue is a flag's value as the command line takes it: a string, a number or a boolean as it is, and a list of
-// strings joined by commas, which none of them may hold.
+// flagValue is a flag's value, which is text: the file holds one string for each flag, so entries could not give a
+// list, a number or a boolean back as it was asked. The refusal says what to write instead.
 func flagValue(raw json.RawMessage) (string, error) {
 	var v any
 	if err := json.Unmarshal(raw, &v); err != nil {
@@ -258,20 +312,21 @@ func flagValue(raw json.RawMessage) (string, error) {
 	switch x := v.(type) {
 	case string:
 		return x, nil
-	case bool:
-		return strconv.FormatBool(x), nil
-	case float64:
-		return strings.TrimSpace(string(raw)), nil
+	case bool, float64:
+		return "", fmt.Errorf("a value is text: write it in quotes, %q", strings.TrimSpace(string(raw)))
 	case []any:
 		items := []string{}
 		for _, item := range x {
 			s, ok := item.(string)
 			if !ok || s == "" || strings.Contains(s, ",") {
-				return "", fmt.Errorf("a list holds words with no comma, not %v", item)
+				return "", fmt.Errorf("a value is text, and a list is written as one text with commas between its words, none of which holds one: %v does not", item)
 			}
 			items = append(items, s)
 		}
-		return strings.Join(items, ","), nil
+		if len(items) == 0 {
+			return "", errors.New("an empty value: a flag that is not wanted is left out")
+		}
+		return "", fmt.Errorf("a value is text: write the list as one text with commas, %q", strings.Join(items, ","))
 	}
-	return "", errors.New("a value is a string, a number, a boolean or a list of words")
+	return "", errors.New("a value is text")
 }

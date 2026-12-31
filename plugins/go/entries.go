@@ -33,23 +33,31 @@ func (GoVet) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		return out, plugin.Unreadablef("/config/0/data", "%s does not read: %s", placed, firstLine(err.Error()))
 	}
 	for _, name := range set.On {
-		o := inEntry{Build: set.Build, Flags: map[string]string{}}
-		for full, value := range set.Flags {
-			if analyzer, flag, _ := strings.Cut(full, "."); analyzer == name {
-				o.Flags[flag] = value
-			}
+		data, err := readBack(name, set.Build, set.Flags)
+		if err != nil {
+			return out, plugin.Bugf("the options of %s: %s", name, err)
 		}
 		entry := wire.Entry{Key: name, On: true, Severity: wire.SeverityError}
-		if o.Build != "" || len(o.Flags) > 0 {
-			data, err := json.Marshal(o)
-			if err != nil {
-				return out, plugin.Bugf("the options of %s: %s", name, err)
-			}
+		if data != nil {
 			entry.Options = wire.Value(data)
 		}
 		out.Entries = append(out.Entries, entry)
 	}
 	return out, nil
+}
+
+// readBack is the options Entries gives the analyzer name in a file of build and flags: none where it has neither.
+func readBack(name, build string, flags map[string]string) ([]byte, error) {
+	o := inEntry{Build: build, Flags: map[string]string{}}
+	for full, value := range flags {
+		if analyzer, flag, _ := strings.Cut(full, "."); analyzer == name {
+			o.Flags[flag] = value
+		}
+	}
+	if o.Build == "" && len(o.Flags) == 0 {
+		return nil, nil
+	}
+	return json.Marshal(o)
 }
 
 // oneConfig refuses a second config: one file says what runs.
