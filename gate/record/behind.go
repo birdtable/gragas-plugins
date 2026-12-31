@@ -181,6 +181,24 @@ func probes(root string, p plan) ([]probe, error) {
 	}, nil
 }
 
+// numbered gives each call with no case number one of its own, from 999 down, past those record.json names:
+// gragas would take the next free one, and the answer is read from the case's folder.
+func numbered(calls []call) []call {
+	out := slices.Clone(calls)
+	next := 999
+	for i := range out {
+		if out[i].Case != 0 {
+			continue
+		}
+		for slices.ContainsFunc(calls, func(c call) bool { return c.Case == next }) {
+			next--
+		}
+		out[i].Case = next
+		next--
+	}
+	return out
+}
+
 // copyBundle copies the bundle's regular files to to, the manifest through change.
 func copyBundle(from, to string, change func([]byte) ([]byte, error)) error {
 	return filepath.WalkDir(from, func(name string, d fs.DirEntry, err error) error {
@@ -245,7 +263,7 @@ func behind(dir, plugin, out string) error {
 	}
 	bundle := filepath.Join(root, filepath.FromSlash(p.Bundle))
 	calls := []probe{}
-	for _, c := range p.Calls.Calls {
+	for _, c := range numbered(p.Calls.Calls) {
 		calls = append(calls, probe{name: "recorded " + strconv.Itoa(c.Case), call: c})
 	}
 	calls = append(calls, extra...)

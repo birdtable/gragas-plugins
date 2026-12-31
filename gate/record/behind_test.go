@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -111,5 +112,17 @@ func TestBehindManifestCopiesSayWhetherTheConfigLoadsCode(t *testing.T) {
 				t.Errorf("saying(%v)(%s) = %s, %v", loads, in, out, err)
 			}
 		}
+	}
+}
+
+func TestBehindACallWithNoCaseNumberGetsOne(t *testing.T) {
+	t.Parallel()
+	in := []call{{Op: "entries"}, {Op: "findings", Case: 999}, {Op: "findings"}}
+	var got []int
+	for _, c := range numbered(in) {
+		got = append(got, c.Case)
+	}
+	if !slices.Equal(got, []int{998, 999, 997}) || in[0].Case != 0 {
+		t.Errorf("the numbers %v, the input's first %d", got, in[0].Case)
 	}
 }
