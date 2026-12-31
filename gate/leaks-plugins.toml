@@ -29,3 +29,14 @@ targetRules = ["generic-api-key"]
 paths = ['''^plugins/golangci-lint/[0-9]+\.[0-9]+\.[0-9]+/testdata/cases/(1|26|27|28)-entries/response\.json$''']
 regexTarget = "secret"
 regexes = ['''^exhaustruct_v5$''']
+
+# The ast-grep plugin's fixture of untouched rules holds rule names of the public rulebook birdtable/rulebook as
+# {"key":"<name>"}; gitleaks reads these twelve as a generic-api-key. Each is written out whole, so nothing else is
+# let through. The version is open: the names are not.
+[[allowlists]]
+description = "rule names of birdtable/rulebook in the ast-grep fixture of untouched rules"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^plugins/ast-grep/[0-9]+\.[0-9]+\.[0-9]+/testdata/untouched/request\.json$''']
+regexTarget = "secret"
+regexes = ['''^(supply-provenance-2-header|tests-admission-5-conditional|tests-admission-5-early-return|tests-admission-5-conditional-tsx|tests-generated-3-anti-vacuity|tests-isolation-1-whole-environ|tests-isolation-10-shuffle|aws-iam-2-publish-to-any|dynamodb-keys-1-parts|dynamodb-keys-1-parts-tsx|dynamodb-queries-1-scan|ts-lint-3-warn-biome)$''']
