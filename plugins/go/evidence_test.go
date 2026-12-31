@@ -27,7 +27,7 @@ func TestTheEntriesCasesHaveARecording(t *testing.T) {
 	var built struct {
 		Ok wire.BuildResponse `json:"ok"`
 	}
-	kaseFile(t, "34-build", "response.json", &built)
+	kaseFile(t, "25-build", "response.json", &built)
 	for _, k := range cases() {
 		req, ok := k.body.(wire.EntriesRequest)
 		if !ok {

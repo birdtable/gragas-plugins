@@ -48,7 +48,7 @@ func built(t *testing.T, req wire.BuildRequest) (string, []string) {
 func TestBuildWritesTheBuildWhatIsOnAndTheFlags(t *testing.T) {
 	text, missed := built(t, wire.BuildRequest{Packages: []wire.BuildPackage{
 		pack("", entry("noassert", `{"build": "example.test/a/cmd/one"}`, "a.1"),
-			entry("doubles", `{"build": "example.test/a/cmd/one", "flags": {"allow": "a/x,b/y", "strict": "true", "max": "3", "one": "w"}}`, "a.2")),
+			entry("doubles", `{"build": "example.test/a/cmd/one", "flags": {"allow": ["a/x", "b/y"], "strict": ["true"], "max": ["3"], "one": ["w"]}}`, "a.2")),
 		pack("svc", entry("noassert", `{"build": "example.test/a/cmd/one"}`, "a.1")),
 	}})
 	want := "{\n  \"build\": \"example.test/a/cmd/one\",\n  \"on\": [\n    \"doubles\",\n    \"noassert\"\n  ],\n  \"flags\": {\n    \"doubles.allow\": \"a/x,b/y\",\n    \"doubles.max\": \"3\",\n    \"doubles.one\": \"w\",\n    \"doubles.strict\": \"true\"\n  }\n}\n"
@@ -70,7 +70,7 @@ func TestBuildNamesWhatGoVetCannotDo(t *testing.T) {
 	globs.Files, globs.Exempt = []string{"**/*_test.go"}, []string{"gen/**"}
 	text, missed := built(t, wire.BuildRequest{
 		Packages: []wire.BuildPackage{
-			pack("", trial, lower, globs, entry("warned", "", "a.4"), entry("shown", `{"flags": {"f": "1"}}`, "a.5"),
+			pack("", trial, lower, globs, entry("warned", "", "a.4"), entry("shown", `{"flags": {"f": ["1"]}}`, "a.5"),
 				entry("gone", "", "a.6"), entry("shared", "", "a.7", "a.8"), entry("kept", "", "a.9")),
 			pack("svc", entry("kept", "", "a.9")),
 		},
@@ -121,7 +121,7 @@ func TestBuildShowsWhatIsAtReport(t *testing.T) {
 
 // TestBuildRefusesWhatItCannotHandOn, at the entry and naming it.
 func TestBuildRefusesWhatItCannotHandOn(t *testing.T) {
-	first := entry("doubles", `{"build": "example.test/a/cmd/one", "flags": {"allow": "a"}}`, "a.1")
+	first := entry("doubles", `{"build": "example.test/a/cmd/one", "flags": {"allow": ["a"]}}`, "a.1")
 	for name, c := range map[string]struct {
 		e    wire.BuildEntry
 		says string
@@ -130,16 +130,18 @@ func TestBuildRefusesWhatItCannotHandOn(t *testing.T) {
 		"two values":    {entry("doubles", `{} {}`, "a.2"), "more than one value"},
 		"a bad build":   {entry("doubles", `{"build": "a b"}`, "a.2"), "not an import path"},
 		"a flag's name": {entry("doubles", `{"flags": {"a b": "c"}}`, "a.2"), "flag's name"},
-		"a comma":       {entry("doubles", `{"flags": {"allow": ["a,b"]}}`, "a.2"), "none of which holds one"},
-		"a list":        {entry("doubles", `{"flags": {"allow": ["a", "b"]}}`, "a.2"), `one text with commas, "a,b"`},
-		"a number":      {entry("doubles", `{"flags": {"max": 3}}`, "a.2"), `in quotes, "3"`},
-		"a boolean":     {entry("doubles", `{"flags": {"strict": true}}`, "a.2"), `in quotes, "true"`},
+		"a comma":       {entry("doubles", `{"flags": {"allow": ["a,b"]}}`, "a.2"), `"a,b" holds one`},
+		"a word's kind": {entry("doubles", `{"flags": {"allow": [3]}}`, "a.2"), "3 is not text"},
+		"an empty word": {entry("doubles", `{"flags": {"allow": ["a", ""]}}`, "a.2"), "no empty word"},
+		"a text":        {entry("doubles", `{"flags": {"allow": "a,b"}}`, "a.2"), `write ["a","b"]`},
+		"a number":      {entry("doubles", `{"flags": {"max": 3}}`, "a.2"), `write ["3"]`},
+		"a boolean":     {entry("doubles", `{"flags": {"strict": true}}`, "a.2"), `write ["true"]`},
 		"an object":     {entry("doubles", `{"flags": {"allow": {"a": "b"}}}`, "a.2"), "a value is"},
 		"an empty flag": {entry("doubles", `{"flags": {"allow": null}}`, "a.2"), "a value is"},
 		"an empty text": {entry("doubles", `{"flags": {"deny": ""}}`, "a.2"), "the flag deny: an empty value"},
 		"an empty list": {entry("doubles", `{"flags": {"deny": []}}`, "a.2"), "the flag deny: an empty value"},
 		"two builds":    {entry("doubles", `{"build": "example.test/other/x"}`, "a.2"), "one build runs"},
-		"two words":     {entry("doubles", `{"flags": {"allow": "other"}}`, "a.2"), "another entry says"},
+		"two words":     {entry("doubles", `{"flags": {"allow": ["other"]}}`, "a.2"), "another entry says"},
 		"a go vet flag": {entry("toolexec", "", "a.2"), "is a flag of go vet"},
 		"a dotted name": {entry("a.b", "", "a.2"), "no analyzer's name"},
 		"a value":       {wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: "clock", Target: "source", Value: wire.Value("3")}}, "value"},
@@ -178,7 +180,7 @@ func TestBuildTakesNoLinesOfAProjectsOwn(t *testing.T) {
 // a form that builds and reads back otherwise leaves its rule unjudged.
 func TestWhatBuildTakesReadsBackAsAsked(t *testing.T) {
 	const one = `"build": "example.test/a/cmd/one"`
-	const flags = `"flags": {"allow": "a,b"}`
+	const flags = `"flags": {"allow": ["a", "b"]}`
 	for name, c := range map[string]struct {
 		root, svc string
 		// refused is what the refusal says and the entry it names, both empty for a form that builds.
@@ -186,20 +188,22 @@ func TestWhatBuildTakesReadsBackAsAsked(t *testing.T) {
 	}{
 		"no options":             {},
 		"a build":                {root: "{" + one + "}"},
-		"a text":                 {root: "{" + flags + "}"},
-		"a build and a text":     {root: "{" + flags + ", " + one + "}"},
+		"a list":                 {root: "{" + flags + "}"},
+		"a build and a list":     {root: "{" + flags + ", " + one + "}"},
 		"the same in two":        {root: "{" + one + ", " + flags + "}", svc: "{" + flags + ", " + one + "}"},
-		"a list":                 {root: `{"flags": {"allow": ["a", "b"]}}`, refused: "one text with commas", at: "/packages/0/entries/0"},
-		"a number":               {root: `{"flags": {"max": 3}}`, refused: "in quotes", at: "/packages/0/entries/0"},
-		"a boolean":              {root: `{"flags": {"strict": false}}`, refused: "in quotes", at: "/packages/0/entries/0"},
+		"a list of one":          {root: `{"flags": {"allow": ["a"]}}`},
+		"a text":                 {root: `{"flags": {"allow": "a,b"}}`, refused: `write ["a","b"]`, at: "/packages/0/entries/0"},
+		"a number":               {root: `{"flags": {"max": 3}}`, refused: `write ["3"]`, at: "/packages/0/entries/0"},
+		"a boolean":              {root: `{"flags": {"strict": false}}`, refused: `write ["false"]`, at: "/packages/0/entries/0"},
+		"an empty list":          {root: `{"flags": {"allow": []}}`, refused: "an empty value", at: "/packages/0/entries/0"},
 		"an empty object":        {root: `{}`, refused: "write no options", at: "/packages/0/entries/0"},
 		"empty flags":            {root: `{"flags": {}}`, refused: "write no options", at: "/packages/0/entries/0"},
 		"an empty build":         {root: `{"build": ""}`, refused: "write no options", at: "/packages/0/entries/0"},
-		"a key in capitals":      {root: `{"Flags": {"allow": "a"}}`, refused: `{"flags":{"allow":"a"}}`, at: "/packages/0/entries/0"},
+		"a key in capitals":      {root: `{"Flags": {"allow": ["a"]}}`, refused: `{"flags":{"allow":["a"]}}`, at: "/packages/0/entries/0"},
 		"a build in one only":    {root: "{" + one + "}", svc: "{}", refused: `{"build":"example.test/a/cmd/one"}`, at: "/packages/1/entries/0"},
 		"no build in the first":  {svc: "{" + one + "}", refused: `{"build":"example.test/a/cmd/one"}`, at: "/packages/0/entries/0"},
-		"flags in one only":      {root: "{" + flags + "}", refused: `{"flags":{"allow":"a,b"}}`, at: "/packages/1/entries/0"},
-		"other flags in another": {root: "{" + flags + "}", svc: `{"flags": {"deny": "c"}}`, refused: `{"flags":{"allow":"a,b","deny":"c"}}`, at: "/packages/0/entries/0"},
+		"flags in one only":      {root: "{" + flags + "}", refused: `{"flags":{"allow":["a","b"]}}`, at: "/packages/1/entries/0"},
+		"other flags in another": {root: "{" + flags + "}", svc: `{"flags": {"deny": ["c"]}}`, refused: `{"flags":{"allow":["a","b"],"deny":["c"]}}`, at: "/packages/0/entries/0"},
 	} {
 		req := wire.BuildRequest{Packages: []wire.BuildPackage{pack("", entry("vetlint", c.root, "a.1"))}}
 		if c.svc != "" || strings.HasSuffix(name, "one only") {
@@ -226,6 +230,30 @@ func TestWhatBuildTakesReadsBackAsAsked(t *testing.T) {
 			if same, err := sameOptions(p.Entries[0].Options, []byte(read.Entries[0].Options)); err != nil || !same {
 				t.Errorf("%s: asked %s, read back %s, %v", name, p.Entries[0].Options, read.Entries[0].Options, err)
 			}
+		}
+	}
+}
+
+// TestTheBooksFilledFlagsReadBack: the options of the rule book's go bindings that fill a flag from a project's place,
+// as gragas fills one: a list, here each place's own example.
+func TestTheBooksFilledFlagsReadBack(t *testing.T) {
+	for rule, options := range map[string]string{
+		"daemon.units.4":     `{"flags": {"writers": ["example.com/project/paths.Ledger@example.com/project/ledger"]}}`,
+		"cli.environment.14": `{"flags": {"prompts": ["example.com/project/ui.Ask#2"]}}`,
+		"arch.ports.14":      `{"flags": {"handle": ["example.com/project/db.Open"], "writers": ["example.com/project/executor"]}}`,
+	} {
+		got, err := GoVet{}.Build(wire.BuildRequest{Packages: []wire.BuildPackage{pack("", entry("guard", options, rule))}})
+		if err != nil {
+			t.Errorf("%s: %v", rule, err)
+			continue
+		}
+		read, err := entriesOf(configs(got.Files[0].Text)...)
+		if err != nil || len(read.Entries) != 1 {
+			t.Errorf("%s: read back %+v, %v", rule, read.Entries, err)
+			continue
+		}
+		if same, err := sameOptions(wire.Value(options), []byte(read.Entries[0].Options)); err != nil || !same {
+			t.Errorf("%s: read back %s, %v", rule, read.Entries[0].Options, err)
 		}
 	}
 }

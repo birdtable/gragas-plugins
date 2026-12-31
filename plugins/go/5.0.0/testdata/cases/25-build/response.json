@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "go-analyzers.json",
+        "text": "{\n  \"on\": [\n    \"vetlint\"\n  ],\n  \"flags\": {\n    \"vetlint.allow\": \"a,b\"\n  }\n}\n",
+        "role": "built",
+        "folder": ""
+      }
+    ],
+    "requires": [],
+    "lines": [],
+    "not_done": []
+  }
+}

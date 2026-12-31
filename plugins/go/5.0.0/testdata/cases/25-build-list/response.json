@@ -1,7 +1,0 @@
-{
-  "error": {
-    "code": "refused",
-    "message": "the entry of \"vetlint\": the flag allow: a value is text: write the list as one text with commas, \"a,b\"",
-    "path": "/packages/0/entries/0"
-  }
-}

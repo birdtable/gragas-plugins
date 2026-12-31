@@ -18,7 +18,10 @@
             "severity": "error",
             "options": {
               "flags": {
-                "allow": "a,b"
+                "allow": [
+                  "a",
+                  "b"
+                ]
               }
             },
             "trial": false,

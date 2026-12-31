@@ -79,15 +79,15 @@ func cases() []kase {
 		{"20-findings-underscore-name", "findings", wire.FindingsRequest{Gathered: ran2(both, ran(0, "", "")), Fixtures: []string{"a/a.go", "a/_a.go"}}},
 		{"21-findings-testdata", "findings", wire.FindingsRequest{Gathered: ran2(both, ran(0, "", "")), Fixtures: []string{"a/a.go", "a/testdata/a.go"}}},
 		{"22-findings-nested-module", "findings", wire.FindingsRequest{Gathered: ran2(both, ran(0, "", "")), Fixtures: []string{"a/a.go", "nested/a.go"}}},
-		{"25-build-list", "build", buildOf(wire.BuildRequest{Packages: []wire.BuildPackage{pack("", entry("vetlint", `{"flags": {"allow": ["a", "b"]}}`, "go.style.1"))}})},
-		// The file holds a flag as one string, so this one reads back as given and a list does not.
+		{"25-build", "build", buildOf(wire.BuildRequest{Packages: []wire.BuildPackage{pack("", entry("vetlint", `{"flags": {"allow": ["a", "b"]}}`, "go.style.1"))}})},
+		// A flag is a list of words: the same one written as text is refused.
 		{"34-build", "build", buildOf(wire.BuildRequest{Packages: []wire.BuildPackage{pack("", entry("vetlint", `{"flags": {"allow": "a,b"}}`, "go.style.1"))}})},
 		{"36-build", "build", buildOf(wire.BuildRequest{Packages: []wire.BuildPackage{
 			pack("", entry("vetlint", `{"build": "example.test/analyzers/cmd/vetlint"}`, "go.style.1")),
 			pack("svc", entry("shown", "", "go.style.2")),
 		}})},
 		{"37-build", "build", buildOf(wire.BuildRequest{Packages: []wire.BuildPackage{
-			pack("", entry("vetlint", `{"flags": {"allow": "a,b"}}`, "go.style.1")),
+			pack("", entry("vetlint", `{"flags": {"allow": ["a", "b"]}}`, "go.style.1")),
 			pack("svc", entry("vetlint", "", "go.style.1")),
 		}})},
 		{"35-build", "build", buildOf(wire.BuildRequest{Packages: []wire.BuildPackage{pack("", entry("vetlint", `{"flags": {"allow": ""}}`, "go.style.1"))}})},

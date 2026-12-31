@@ -19,8 +19,8 @@ The delivery is `place`. The build writes `go-analyzers.json`, one file for the 
 `build` and `flags`, and no other key; an entry takes no value. An analyzer whose name is a flag of `go vet` is refused,
 since the plan could not switch it on.
 
-A flag's value is text: a list is written as one text with commas (`"a,b"`), a number or a boolean in quotes (`"3"`,
-`"true"`). The file holds one build and, for each analyzer, one set of flags, so what `entries` reads back of an entry
+A flag's value is a list of words with no comma, also for one word (`["a", "b"]`, `["3"]`, `["true"]`), as gragas
+fills one from a project's place; the file joins the words with commas. The file holds one build and, for each analyzer, one set of flags, so what `entries` reads back of an entry
 must be its options as written. An entry that is on names the build where any that is on names one; the entries of one
 analyzer that are on give the same flags in every folder; and an entry with neither has no options, not `{}`. Anything
 else is refused at the entry, with what to write.

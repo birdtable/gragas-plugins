@@ -302,31 +302,45 @@ func options(v wire.Value) (entryOptions, error) {
 	return o, ended(dec)
 }
 
-// flagValue is a flag's value, which is text: the file holds one string for each flag, so entries could not give a
-// list, a number or a boolean back as it was asked. The refusal says what to write instead.
+// flagValue is a flag's list of words joined by commas, as the command line takes it. A flag is always a list: gragas
+// fills one from a project's place as a list, also for one value. The refusal says what to write instead.
 func flagValue(raw json.RawMessage) (string, error) {
 	var v any
 	if err := json.Unmarshal(raw, &v); err != nil {
 		return "", err
 	}
 	switch x := v.(type) {
-	case string:
-		return x, nil
-	case bool, float64:
-		return "", fmt.Errorf("a value is text: write it in quotes, %q", strings.TrimSpace(string(raw)))
 	case []any:
-		items := []string{}
+		words := []string{}
 		for _, item := range x {
-			s, ok := item.(string)
-			if !ok || s == "" || strings.Contains(s, ",") {
-				return "", fmt.Errorf("a value is text, and a list is written as one text with commas between its words, none of which holds one: %v does not", item)
+			switch s, ok := item.(string); {
+			case !ok:
+				return "", fmt.Errorf("a list holds words, and %v is not text", item)
+			case s == "":
+				return "", errors.New("an empty value: a list holds no empty word")
+			case strings.Contains(s, ","):
+				return "", fmt.Errorf("a list holds words with no comma, and %q holds one", s)
+			default:
+				words = append(words, s)
 			}
-			items = append(items, s)
 		}
-		if len(items) == 0 {
-			return "", errors.New("an empty value: a flag that is not wanted is left out")
+		return strings.Join(words, ","), nil
+	case string:
+		if x == "" {
+			return "", nil
 		}
-		return "", fmt.Errorf("a value is text: write the list as one text with commas, %q", strings.Join(items, ","))
+		return "", asList(strings.Split(x, ","))
+	case bool, float64:
+		return "", asList([]string{strings.TrimSpace(string(raw))})
 	}
-	return "", errors.New("a value is text")
+	return "", errors.New("a value is a list of words")
+}
+
+// asList refuses a value that is not a list, with the list to write.
+func asList(words []string) error {
+	list, err := json.Marshal(words)
+	if err != nil {
+		return err
+	}
+	return fmt.Errorf("a value is a list of words: write %s", list)
 }

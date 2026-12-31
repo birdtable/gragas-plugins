@@ -7,7 +7,7 @@ Since 4.0.0.
 - Built on gragas-plugin-sdk at commit 3b464163.
 - The plugin builds `go-analyzers.json`, the analyzers that are on and their flags, and the plan runs those alone.
   What `go vet` cannot do is named as not done. The delivery is `place`.
-- A flag's value is text, a list as one text with commas. An entry whose options would not read back from the built
+- A flag's value is a list of words, also for one word, and `entries` reads it back as one. An entry whose options would not read back from the built
   file as written is refused, with what to write.
 - `go tool` is asked for the build by the tool line's whole path.
 - `entries` reads `go-analyzers.json`, one entry for each analyzer that runs, so a project's file can be compared with

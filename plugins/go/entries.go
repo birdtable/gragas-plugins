@@ -8,10 +8,11 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// inEntry is what of go-analyzers.json bears on one analyzer beside its being on.
+// inEntry is what of go-analyzers.json bears on one analyzer beside its being on: the build, and its flags, each the
+// list of words the file joins with commas.
 type inEntry struct {
-	Build string            `json:"build,omitempty"`
-	Flags map[string]string `json:"flags,omitempty"`
+	Build string              `json:"build,omitempty"`
+	Flags map[string][]string `json:"flags,omitempty"`
 }
 
 // Entries reads go-analyzers.json: an entry for each analyzer in on, with the build that runs it and its flags, so
@@ -48,10 +49,10 @@ func (GoVet) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 
 // readBack is the options Entries gives the analyzer name in a file of build and flags: none where it has neither.
 func readBack(name, build string, flags map[string]string) ([]byte, error) {
-	o := inEntry{Build: build, Flags: map[string]string{}}
+	o := inEntry{Build: build, Flags: map[string][]string{}}
 	for full, value := range flags {
 		if analyzer, flag, _ := strings.Cut(full, "."); analyzer == name {
-			o.Flags[flag] = value
+			o.Flags[flag] = strings.Split(value, ",")
 		}
 	}
 	if o.Build == "" && len(o.Flags) == 0 {

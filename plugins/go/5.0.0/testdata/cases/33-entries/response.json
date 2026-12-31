@@ -16,7 +16,10 @@
         "options": {
           "build": "example.test/analyzers/cmd/vetlint",
           "flags": {
-            "allow": "a,b"
+            "allow": [
+              "a",
+              "b"
+            ]
           }
         }
       }

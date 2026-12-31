@@ -49,7 +49,7 @@ func TestEachAnalyzerThatRunsIsAnEntry(t *testing.T) {
 	}
 	want := []wire.Entry{
 		{Key: "bare", On: true, Severity: wire.SeverityError, Options: wire.Value(`{"build":"example.test/x/cmd/x"}`)},
-		{Key: "vetlint", On: true, Severity: wire.SeverityError, Options: wire.Value(`{"build":"example.test/x/cmd/x","flags":{"allow":"a,b"}}`)},
+		{Key: "vetlint", On: true, Severity: wire.SeverityError, Options: wire.Value(`{"build":"example.test/x/cmd/x","flags":{"allow":["a","b"]}}`)},
 	}
 	slices.SortFunc(got.Entries, func(a, b wire.Entry) int { return len(a.Key) - len(b.Key) })
 	if !reflect.DeepEqual(got.Entries, want) {
