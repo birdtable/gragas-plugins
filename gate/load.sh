@@ -120,6 +120,7 @@ jq -c --argjson others "$others" '.hand_written_presets = (.tool_id | IN($others
 cp "$w/tools.jsonl" rulebook/tools.jsonl
 jq '.presets_in_tree = true' rulebook/rulebook.json >"$w/identity.json"
 cp "$w/identity.json" rulebook/rulebook.json
+sh "$root/gate/load-marks.sh" "$w/book"
 
 # The whole book, before anything is approved: what gragas says of it names each finding, and stays in the log.
 echo "================ the small book, read by gragas"

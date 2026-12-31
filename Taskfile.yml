@@ -513,6 +513,8 @@ tasks:
     cmds:
       - cmd: sh gate/load-refusal-plants.sh
         timeout: 1m
+      - cmd: sh gate/load-marks-plants.sh
+        timeout: 1m
       - cmd: sh gate/load-plan.sh --plants
         timeout: 1m
       - cmd: '{{.TOOLS_FETCH}} ast-grep'
