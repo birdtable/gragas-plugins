@@ -26,7 +26,7 @@ regexes = ['''^[a-z]+$''']
 description = "exhaustruct_v5, a linter name, in the golangci-lint entries case"
 condition = "AND"
 targetRules = ["generic-api-key"]
-paths = ['''^plugins/golangci-lint/[0-9]+\.[0-9]+\.[0-9]+/testdata/cases/(1|26|27|28)-entries/response\.json$''']
+paths = ['''^plugins/golangci-lint/[0-9]+\.[0-9]+\.[0-9]+/testdata/cases/(1|26|27|28|31)-entries/response\.json$''']
 regexTarget = "secret"
 regexes = ['''^exhaustruct_v5$''']
 
