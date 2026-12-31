@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -74,11 +73,6 @@ func TestManifestIsTheSchemasShape(t *testing.T) {
 			t.Errorf("plugin.json has the key %s, which the manifest schema does not know", k)
 		}
 	}
-	// gragas keeps no cache of the tool's between runs: a cache filled while the config was named golangci.json answers
-	// with no findings under .golangci.yml, so no variable may name one that outlives a step.
-	if ids := cacheVarGrants(m); len(ids) > 0 {
-		t.Errorf("plugin.json grants cache_vars to %v", ids)
-	}
 	if m["tool"] != "golangci-lint" || !slices.Equal(toStrings(m["provides"]), []string{"plan", "entries", "findings", "rank", "build", "compare", "report", "comments"}) {
 		t.Errorf("tool or provides: %v %v", m["tool"], m["provides"])
 	}
@@ -92,26 +86,30 @@ func toStrings(v any) []string {
 	return out
 }
 
-// cacheVarGrants are the ids of the programs whose grant has cache_vars.
-func cacheVarGrants(m map[string]any) []string {
-	var ids []string
-	programs, _ := m["programs"].([]any)
-	for _, p := range programs {
-		grant, _ := p.(map[string]any)
-		if _, ok := grant["cache_vars"]; ok {
-			ids = append(ids, fmt.Sprint(grant["id"]))
-		}
+// TestManifestKeepsGosAndTheLintersCache: the grant names the two variables golangci-lint and the go it starts keep
+// their caches by, so gragas gives each a folder it keeps, behind the block too, and needs the feature that holds that.
+// Not GOMODCACHE: the folder it would be given is empty, and Go would find no module in it. Risk: a run that cannot
+// keep a cache, or one that looks for the project's modules where none are.
+func TestManifestKeepsGosAndTheLintersCache(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	return ids
-}
-
-func TestAGrantWithCacheVarsIsFound(t *testing.T) {
-	named := map[string]any{"programs": []any{map[string]any{"id": "a"}, map[string]any{"id": "b", "cache_vars": []any{"X"}}}}
-	if got := cacheVarGrants(named); !slices.Equal(got, []string{"b"}) {
-		t.Errorf("got %v, want b", got)
+	var m struct {
+		Needs    []string `json:"needs"`
+		Programs []struct {
+			ID        string   `json:"id"`
+			CacheVars []string `json:"cache_vars"`
+		} `json:"programs"`
 	}
-	if got := cacheVarGrants(map[string]any{"programs": []any{map[string]any{"id": "a"}}}); len(got) != 0 {
-		t.Errorf("got %v, want none", got)
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Programs) != 1 || !slices.Equal(m.Programs[0].CacheVars, []string{"GOCACHE", "GOLANGCI_LINT_CACHE"}) {
+		t.Errorf("programs = %+v, want one with cache_vars GOCACHE and GOLANGCI_LINT_CACHE", m.Programs)
+	}
+	if !slices.Contains(m.Needs, "cache-vars") {
+		t.Errorf("needs = %q, without cache-vars", m.Needs)
 	}
 }
 

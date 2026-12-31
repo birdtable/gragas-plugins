@@ -19,6 +19,9 @@ Since 7.0.5. It is the only version the folder holds.
 
 **Changed**
 
+- `gragas` keeps Go's build cache and golangci-lint's cache between runs, in folders of this plugin, its version and
+  the project (`cache_vars`: `GOCACHE`, `GOLANGCI_LINT_CACHE`). The approval of the plugin shows the two names. The
+  module cache is not one of them.
 - A line of `compare` that gives a linter's setting another number has the linter's whole options on both sides, as
   objects.
 - A number that switches a check off (`funlen.lines` or `funlen.statements` below 0, `cyclop.package-average` at 0 or
