@@ -169,11 +169,12 @@ func TestManifestDeclaresConfigLoadsCode(t *testing.T) {
 // no severity (the SDK's off-entries feature), so the manifest needs the feature and an engine without it
 // refuses the plugin at open. It needs entry-except too, for the exceptions a read sends, and built-results, without
 // which compare is sent no print, and compare-unseen, without which its answer is refused, and pair-trees,
-// without which no pair of trees is run. A plant with the needs removed must fail the check.
+// without which no pair of trees is run, and run-line-shown, which gragas holds with
+// wiring.run_line_shown. A plant with the needs removed must fail the check.
 func TestManifestNeedsOffEntries(t *testing.T) {
 	needs := func(m map[string]any) bool {
 		list, _ := m["needs"].([]any)
-		return len(list) == 5 && list[0] == "off-entries" && list[1] == "entry-except" && list[2] == "built-results" && list[3] == "compare-unseen" && list[4] == "pair-trees"
+		return len(list) == 6 && list[0] == "off-entries" && list[1] == "entry-except" && list[2] == "built-results" && list[3] == "compare-unseen" && list[4] == "pair-trees" && list[5] == "run-line-shown"
 	}
 	m := manifest(t)
 	if !needs(m) {

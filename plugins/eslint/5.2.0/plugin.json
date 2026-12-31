@@ -5,7 +5,8 @@
     "entry-except",
     "built-results",
     "compare-unseen",
-    "pair-trees"
+    "pair-trees",
+    "run-line-shown"
   ],
   "pair_trees": true,
   "kind": "tool",
@@ -43,7 +44,7 @@
   "build": {
     "names": [
       "eslint.config.mjs",
-      "eslint.shown.json"
+      "eslint.shown.mjs"
     ],
     "inputs": [],
     "mark": true,
@@ -124,6 +125,7 @@
   },
   "wiring": {
     "run_line": "node_modules/.bin/eslint .",
+    "run_line_shown": "node_modules/.bin/eslint --config {shown} .",
     "install": [
       "npm",
       "install",

@@ -18,7 +18,7 @@ import (
 
 const (
 	builtPath   = "eslint.config.mjs"
-	shownPath   = "eslint.shown.json"
+	shownPath   = "eslint.shown.mjs"
 	builtTarget = "./.gragas/presets/eslint/" + builtPath
 
 	levelReport = wire.SetReport
@@ -498,12 +498,16 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		}
 		out.Lines = append(out.Lines, wire.AddLine{Folder: req.StandsAt, File: file, Form: wire.FormModule, Target: target})
 	}
-	shown, err := shownFile(req)
+	shown, needed, err := e.shownConfig(req)
 	if err != nil {
 		return wire.BuildResponse{}, err
 	}
 	if shown != "" {
 		out.Files = append(out.Files, wire.BuiltFile{Path: shownPath, Text: shown, Role: wire.RoleShown})
+	}
+	// the second file imports what its rules are of, which the built file may not
+	for _, n := range needed {
+		imported[n.Name] = append(imported[n.Name], n.Rules...)
 	}
 	for _, name := range slices.Sorted(maps.Keys(imported)) {
 		rules := imported[name]
@@ -513,20 +517,53 @@ func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	return out, nil
 }
 
-// shownFile is the second file, which the build never loads: the rules at report, and the values that wait for a person.
-func shownFile(req wire.BuildRequest) (string, error) {
-	var report []levelled
-	for _, l := range req.Level {
-		if l.Level == levelReport {
-			report = append(report, l)
+// shownConfig is the second file: a config of the rules at report and of the values that wait, and no other rule, as
+// the build writes it, with what it imports. The project's own config is no part of it. "" is none.
+func (e Eslint) shownConfig(req wire.BuildRequest) (string, []wire.Requirement, error) {
+	second := req
+	second.Level, second.Shown, second.Own = nil, nil, nil
+	// A value that waits is read as a change, after the changes in effect, so it is the one that holds.
+	second.Changed = slices.Concat(req.Changed, req.Shown)
+	second.Packages = make([]packageEntries, len(req.Packages))
+	held := false
+	for i, pkg := range req.Packages {
+		var entries []packageEntry
+		for _, entry := range pkg.Entries {
+			var rules []string
+			for _, rule := range entry.Rules {
+				if slices.ContainsFunc(req.Level, func(l levelled) bool {
+					return l.Level == levelReport && l.Rule == rule && meets(l.Folders, pkg.Folder)
+				}) {
+					rules = append(rules, rule)
+				}
+			}
+			for _, c := range req.Shown {
+				if c.Key == entry.Key && c.Target == entry.Target && slices.Contains(entry.Rules, c.Rule) && meets(c.Folders, pkg.Folder) {
+					rules = append(rules, c.Rule)
+				}
+			}
+			if len(rules) > 0 {
+				slices.Sort(rules)
+				entry.Rules = slices.Compact(rules)
+				entries = append(entries, entry)
+				held = true
+			}
 		}
+		// a package with nothing left stays one, so that the rules above it stay held apart from its folder
+		pkg.Entries = entries
+		second.Packages[i] = pkg
 	}
-	if len(report)+len(req.Shown) == 0 {
-		return "", nil
+	if !held {
+		return "", nil, nil
 	}
-	b, err := json.MarshalIndent(struct {
-		Report []levelled     `json:"report"`
-		Shown  []changedValue `json:"shown"`
-	}{report, req.Shown}, "", "  ")
-	return string(b) + "\n", err
+	built, err := e.Build(second)
+	if err != nil {
+		return "", nil, err
+	}
+	return built.Files[0].Text, built.Requires, nil
+}
+
+// meets is whether a decision for folders reaches into folder: none named is everywhere.
+func meets(folders []string, folder string) bool {
+	return len(folders) == 0 || len(reached(folders, folder)) > 0
 }
