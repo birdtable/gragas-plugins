@@ -86,6 +86,13 @@ jobs:
           if [ -e "$OUT/behind.md" ]; then
             cat "$OUT/behind.md" >> "$GITHUB_STEP_SUMMARY"
           fi
+      # The kept cache, held to the pinned linter: two runs of one cache over one module (tool_test.go).
+      - name: the kept cache of golangci-lint
+        if: always() && matrix.plugin == 'golangci-lint'
+        run: |
+          sh gate/ci-prepare.sh golangci-lint
+          cd plugins/golangci-lint
+          CI=true go test -count=1 -v -run '^TestTheKeptCacheGivesNoReadingsAnswerToAnother$' .
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

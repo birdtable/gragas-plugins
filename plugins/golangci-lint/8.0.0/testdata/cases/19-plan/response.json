@@ -11,7 +11,7 @@
         "argv": [
           "run",
           "-c",
-          "{scratch}/.golangci.yml",
+          "{scratch}/golangci.fixture.yml",
           "--show-stats=false",
           "--max-issues-per-linter=0",
           "--max-same-issues=0",
@@ -22,6 +22,14 @@
           "stdout",
           "{scratch}/a/bad.go",
           "{scratch}/a/helper.go"
+        ],
+        "place": [
+          {
+            "path": "golangci.fixture.yml",
+            "data": {
+              "text": "{\n  \"version\": \"2\"\n}\n"
+            }
+          }
         ]
       },
       {
@@ -30,7 +38,7 @@
         "argv": [
           "run",
           "-c",
-          "{scratch}/.golangci.yml",
+          "{scratch}/golangci.fixture-1-0.yml",
           "--show-stats=false",
           "--max-issues-per-linter=0",
           "--max-same-issues=0",
@@ -40,6 +48,14 @@
           "--output.sarif.path",
           "stdout",
           "{scratch}/b/bad.go"
+        ],
+        "place": [
+          {
+            "path": "golangci.fixture-1-0.yml",
+            "data": {
+              "text": "{\n  \"version\": \"2\"\n}\n"
+            }
+          }
         ]
       }
     ],

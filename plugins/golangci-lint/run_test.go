@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -291,5 +292,63 @@ func TestAFixtureRunsCopyCountsFromTheRunsFolder(t *testing.T) {
 	}
 	if want := []string{`"relative-path-mode": "gitroot" -> "relative-path-mode": "wd"`}; len(was) != len(is) || !slices.Equal(differ, want) {
 		t.Errorf("the copy differs by %q", differ)
+	}
+}
+
+// TestARunLoadsThePluginsWritingOfEveryConfig: the tool's cache is kept between runs, and its key holds a linter's
+// settings and not the file they came from. So a run, over named files or the whole project, loads the config as the
+// plugin writes it, a .yml beside the file with each number as JSON has it, never the file as it was written. Risk: a
+// number read two ways, and an answer of one reading given to the other.
+func TestARunLoadsThePluginsWritingOfEveryConfig(t *testing.T) {
+	const six = `{"version":"2","linters":{"settings":{"revive":{"rules":[{"name":"argument-limit","arguments":[6.0]}]}}}}`
+	p := newTest(t)
+	for _, at := range []string{"sub/project.json", ".golangci.yml"} {
+		for name, files := range map[string][]string{"named files": {"a.go"}, "the whole project": nil} {
+			req := runRequest(files, 0)
+			req.Config = []wire.Config{cfg(at, six)}
+			r, err := p.Plan(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			runs := 0
+			for _, s := range r.Steps {
+				if s.Run == nil {
+					continue
+				}
+				runs++
+				copied := path.Join(path.Dir(at), fixtureConfig)
+				if slices.Contains(s.Run.Argv, "{scratch}/"+at) || !slices.Contains(s.Run.Argv, "{scratch}/"+copied) || len(s.Run.Place) != 1 || s.Run.Place[0].Path != copied {
+					t.Fatalf("%s, %s: the run loads %q and places %v, want %s", at, name, s.Run.Argv, s.Run.Place, copied)
+				}
+				if text := string(s.Run.Place[0].Data.Data); strings.Contains(text, "6.0") || !strings.Contains(text, "6") {
+					t.Errorf("%s, %s: the copy holds the number as written:\n%s", at, name, text)
+				}
+			}
+			if runs != 1 {
+				t.Errorf("%s, %s: %d runs, want 1", at, name, runs)
+			}
+		}
+	}
+}
+
+// TestARunRefusesAHeaderTemplatesFile: the tool's kept cache holds the template's path and not its text, so a changed
+// template would keep its old answer. A template written in the config is run.
+func TestARunRefusesAHeaderTemplatesFile(t *testing.T) {
+	p := newTest(t)
+	for name, c := range map[string]struct {
+		settings string
+		refused  bool
+	}{
+		"a file":               {`{"template-path":"header.txt"}`, true},
+		"a file, another case": {`{"Template-Path":"header.txt"}`, true},
+		"a list":               {`[{"template-path":"header.txt"}]`, true},
+		"a text":               {`{"template":"Copyright"}`, false},
+	} {
+		req := runRequest([]string{"a.go"}, 0)
+		req.Config = []wire.Config{cfg(".golangci.yml", `{"version":"2","linters":{"settings":{"goheader":`+c.settings+`}}}`)}
+		_, err := p.Plan(req)
+		if (err != nil) != c.refused || c.refused && !strings.Contains(err.Error(), "linters.settings.goheader") {
+			t.Errorf("%s: %v, want refused %v", name, err, c.refused)
+		}
 	}
 }

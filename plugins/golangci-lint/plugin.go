@@ -91,7 +91,7 @@ func (p *plug) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	}
 	// The config is read in the engine's scratch folder, which is no repository, so the mode that counts from one is read
 	// on a copy that counts from the working folder. The linters printed are the same.
-	return plan, countFromHere(plan.Steps, 0, req.Gathered, builtPathMode)
+	return plan, ownCopies(plan.Steps, 0, req.Gathered, true, true)
 }
 
 // oldNames are golangci-lint 1's names of linters, each with its name now, as convertAlternativeNames and
@@ -273,11 +273,12 @@ func writes(root *yaml.Node) []string {
 }
 
 // runOnly is the reason a run is not given a config that a read accepts, "" for none: gocritic's ruleguard opens the
-// rule files the config names, output.formats writes a file where the config says, and see writes and hides. A list or a scalar
+// rule files the config names, goheader reads its template's file while the tool's cache holds the path and not the text,
+// output.formats writes a file where the config says, and see writes and hides. A list or a scalar
 // where a mapping stands on the way to one of these is refused too, since the tool may still read it as one.
 func runOnly(root *yaml.Node, f folded) string {
 	const ruleguard = "linters.settings.gocritic.settings.ruleguard"
-	for _, at := range []string{"linters.settings.gocritic", "linters.settings.gocritic.settings", "output", "output.formats", "issues", "run"} {
+	for _, at := range []string{"linters.settings.gocritic", "linters.settings.gocritic.settings", "linters.settings.goheader", "output", "output.formats", "issues", "run"} {
 		if f[at] == otherLeaf {
 			return "the config has a " + at + " that is not a mapping"
 		}
@@ -290,6 +291,9 @@ func runOnly(root *yaml.Node, f folded) string {
 	}
 	if f[ruleguard] == otherLeaf {
 		return "the config has a " + ruleguard + " that is not an empty mapping"
+	}
+	if at := "linters.settings.goheader.template-path"; f.has(at) {
+		return "the config names a header template's file (" + at + "), whose change the tool's kept cache would not see"
 	}
 	for _, name := range f.under("output.formats") {
 		at := "output.formats." + name

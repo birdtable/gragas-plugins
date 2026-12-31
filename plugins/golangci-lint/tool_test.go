@@ -204,7 +204,13 @@ func lint(t *testing.T, tool *testkit.Binary, laid, config, source string) (stri
 // runIn is golangci-lint run in dir, which holds the module and the config at the name given.
 func runIn(t *testing.T, tool *testkit.Binary, dir, laid string) (string, int) {
 	t.Helper()
-	env := []string{"GOLANGCI_LINT_CACHE=" + t.TempDir(), "GOWORK=off"}
+	return runCached(t, tool, dir, laid, t.TempDir())
+}
+
+// runCached is runIn with the cache the caller names.
+func runCached(t *testing.T, tool *testkit.Binary, dir, laid, cache string) (string, int) {
+	t.Helper()
+	env := []string{"GOLANGCI_LINT_CACHE=" + cache, "GOWORK=off"}
 	// The tool and go get the variables they need by name. Beside these, go-testkit's clean environment lets through
 	// the Go runtime's own knobs (GODEBUG, GORACE, GOTRACEBACK, GOCOVERDIR), what Windows needs to start a process
 	// and testkit's own variables, and no more.
@@ -218,4 +224,55 @@ func runIn(t *testing.T, tool *testkit.Binary, dir, laid string) (string, int) {
 		t.Fatal(r.Stderr)
 	}
 	return r.Out(), r.Code
+}
+
+// TestTheKeptCacheGivesNoReadingsAnswerToAnother runs the pinned golangci-lint twice over one module with one cache,
+// as runs of one project have. Its key holds a linter's settings and not the file they came from, so a number read as a
+// float in one run would answer for the whole number of the next. The configs as written are the control: the second
+// run of them must miss the finding, or this test sees nothing. The configs as the plugin's plan loads them must not.
+func TestTheKeptCacheGivesNoReadingsAnswerToAnother(t *testing.T) {
+	tool := pinnedTool(t)
+	limit := func(n string) string {
+		return `{"version":"2","linters":{"default":"none","enable":["revive"],"settings":{"revive":{"rules":[{"name":"argument-limit","arguments":[` + n + `]}]}}}}`
+	}
+	type config struct{ file, text string }
+	planned := func(c config) config {
+		req := runRequest([]string{"a.go"}, 0)
+		req.Config = []wire.Config{cfg(c.file, c.text)}
+		r, err := newTest(t).Plan(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		place := r.Steps[len(r.Steps)-1].Run.Place
+		return config{place[0].Path, string(place[0].Data.Data)}
+	}
+	then := config{".golangci.yml", limit("6")}
+	for name, first := range map[string]config{
+		"a .json file first":         {"golangci.json", limit("6")},
+		"a .yml file with 6.0 first": {".golangci.yml", limit("6.0")},
+	} {
+		for how, load := range map[string]func(config) config{"as written": func(c config) config { return c }, "as planned": planned} {
+			dir, cache := t.TempDir(), t.TempDir()
+			for file, data := range map[string]string{
+				"go.mod": "module example.test/p\n\ngo 1.22\n",
+				"a.go":   "// Package p has one function.\npackage p\n\n// Seven takes seven arguments.\nfunc Seven(a, b, c, d, e, f, g int) {}\n",
+			} {
+				if err := os.WriteFile(filepath.Join(dir, file), []byte(data), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var out string
+			for _, c := range []config{load(first), load(then)} {
+				if err := os.WriteFile(filepath.Join(dir, c.file), []byte(c.text), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				var code int
+				out, code = runCached(t, tool, dir, c.file, cache)
+				t.Logf("%s, %s, %s: exit %d\n%s", name, how, c.file, code, out)
+			}
+			if found := strings.Contains(out, "argument-limit"); found != (how == "as planned") {
+				t.Errorf("%s, %s: the second run found the seven arguments: %v", name, how, found)
+			}
+		}
+	}
 }

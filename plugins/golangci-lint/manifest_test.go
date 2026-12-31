@@ -90,6 +90,11 @@ func toStrings(v any) []string {
 // their caches by, so gragas gives each a folder it keeps, behind the block too, and needs the feature that holds that.
 // Not GOMODCACHE: the folder it would be given is empty, and Go would find no module in it. Risk: a run that cannot
 // keep a cache, or one that looks for the project's modules where none are.
+//
+// What the kept cache could answer wrongly: its key holds a linter's settings and the Go files, not the config file, how
+// its numbers are written or what a file a setting names holds. So a run loads each config as the plugin writes it
+// (TestARunLoadsThePluginsWritingOfEveryConfig, TestTheKeptCacheGivesNoReadingsAnswerToAnother), and is given no
+// header template's file (TestARunRefusesAHeaderTemplatesFile).
 func TestManifestKeepsGosAndTheLintersCache(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
 	if err != nil {
