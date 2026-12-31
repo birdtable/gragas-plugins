@@ -1,7 +1,8 @@
 # .github/workflows/plugin-behind.yml: each plugin's recorded cases, run once with no network block and once
 # behind it, and the two answers compared (gate/record/behind.go). By hand: a push to a branch behind/<name>.
 # golangci-lint also gets a findings run over a module that imports the standard library, and one over a
-# module that imports a package of the module cache. It runs the branch's code, so its token reads the
+# module that imports a package of the module cache. A call gragas cannot run without the block, such as one
+# whose config is code, has the job for that side (gate/record/open.go). It runs the branch's code, so its token reads the
 # repository and nothing else, and it holds no secret. It pushes nothing and builds no plugin.wasm.
 name: plugin-behind
 
@@ -75,6 +76,17 @@ jobs:
           sudo chmod -R go-w /opt/behind-go
           ls -ld / /opt /opt/behind-go /opt/behind-go/bin /usr/bin/go
           readlink -f /usr/bin/go
+      # osv-scanner has no pin in this tree the job can build or fetch, so it takes the tool's own release
+      # file, and runs it only where its sha256 is the one written here.
+      - name: the released osv-scanner 2.7.1
+        if: matrix.plugin == 'osv-scanner'
+        env:
+          FILE: ${{ runner.temp }}/osv-scanner
+          SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
+        run: |
+          curl -fsSL -o "$FILE" https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          echo "$SHA256  $FILE" | sha256sum -c -
+          echo "BEHIND_TOOL=$FILE" >> "$GITHUB_ENV"
       - name: run behind the block and with none
         env:
           PLUGIN: ${{ matrix.plugin }}

@@ -1,0 +1,90 @@
+package main
+
+import (
+	"errors"
+	"strings"
+	"testing"
+)
+
+func ran(exit int, stdout string) result {
+	out := blob(stdout)
+	return result{Kind: "run", Exit: &exit, Stdout: &out}
+}
+
+func oneStep(int, []result) (planned, error) {
+	return planned{Steps: []step{{Kind: "run", Program: "x"}}, Final: true}, nil
+}
+
+// A tool that prints fewer findings behind the block and still ends at 0 is told apart.
+func TestOpenFewerFindingsAtExitZeroAreRed(t *testing.T) {
+	diffs, err := replay([]result{ran(0, "a\n")}, oneStep, func(step) (result, error) { return ran(0, "a\nb\n"), nil })
+	if err != nil || len(diffs) != 1 || !strings.Contains(diffs[0], "stdout differs at byte 2") {
+		t.Fatalf("%q, %v", diffs, err)
+	}
+	if judgeByTheJob("findings", side{}, diffs, nil) == "" {
+		t.Fatal("the row is not red")
+	}
+}
+
+func TestOpenTheSameOutputsAreNoDifference(t *testing.T) {
+	diffs, err := replay([]result{ran(1, "a")}, oneStep, func(step) (result, error) { return ran(1, "a"), nil })
+	if err != nil || len(diffs) != 0 {
+		t.Fatalf("%q, %v", diffs, err)
+	}
+}
+
+func TestOpenAStepMoreOrFewerIsRed(t *testing.T) {
+	do := func(step) (result, error) { return ran(0, ""), nil }
+	more, err := replay(nil, oneStep, do)
+	if err != nil || len(more) != 1 || !strings.Contains(more[0], "was not filed") {
+		t.Fatalf("%q, %v", more, err)
+	}
+	second := ran(0, "")
+	second.Step = 1
+	fewer, err := replay([]result{ran(0, ""), second}, oneStep, do)
+	if err != nil || len(fewer) != 1 || !strings.Contains(fewer[0], "does not ask for it") {
+		t.Fatalf("%q, %v", fewer, err)
+	}
+}
+
+func TestOpenEachRoundHoldsTheRoundsBefore(t *testing.T) {
+	read := result{Kind: "read", Files: []file{{Path: "a", Data: blob("b")}}}
+	second := ran(0, "")
+	second.Round = 1
+	held := []int{}
+	ask := func(round int, have []result) (planned, error) {
+		held = append(held, len(have))
+		if round == 0 {
+			return planned{Steps: []step{{Kind: "read"}}}, nil
+		}
+		return planned{Steps: []step{{Kind: "run"}}, Final: true}, nil
+	}
+	diffs, err := replay([]result{read, second}, ask, func(step) (result, error) { return ran(0, ""), nil })
+	if err != nil || len(diffs) != 0 || len(held) != 2 || held[0] != 0 || held[1] != 1 {
+		t.Fatalf("%q, %v, %v", diffs, held, err)
+	}
+}
+
+func TestOpenAPlanThatFailsIsNotCompared(t *testing.T) {
+	_, err := replay(nil, func(int, []result) (planned, error) { return planned{}, errors.New("no") }, nil)
+	if err == nil || !strings.HasPrefix(judgeByTheJob("entries", side{}, nil, err), "not compared") {
+		t.Fatal(err)
+	}
+}
+
+func TestOpenRoundZeroIsWhatRecordPrints(t *testing.T) {
+	first := planned{Steps: []step{{Kind: "run", Program: "eslint", Argv: []string{"-c", "{scratch}/x"}}}}
+	if got := printedOtherwise("  round 0, step 0 runs eslint -c {scratch}/x\n", first); got != "" {
+		t.Fatal(got)
+	}
+	if got := printedOtherwise("round 0, step 0 runs eslint -c other\n", first); got == "" {
+		t.Fatal("another argv passes")
+	}
+}
+
+func TestOpenTheFolderIsEvenedOut(t *testing.T) {
+	got := moved(ran(0, "/tmp/a/x.js"), "/tmp/a", inTheFolder)
+	if string(*got.Stdout) != "/scratch/x.js" {
+		t.Fatalf("%s", *got.Stdout)
+	}
+}

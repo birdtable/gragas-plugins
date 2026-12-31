@@ -17,5 +17,5 @@ gate/record/run.go	os.RemoveAll	1	found when hatch oscode was first run
 gate/record/run.go	os/exec.Cmd.CombinedOutput	1	found when hatch oscode was first run
 gate/record/run.go	os/exec.Cmd.Env	1	found when hatch oscode was first run
 gate/record/run.go	os/exec.Cmd.Output	2	found when hatch oscode was first run
-gate/record/run.go	os/exec.Command	3	found when hatch oscode was first run
+gate/record/run.go	os/exec.Command	2	found when hatch oscode was first run
 gate/record/run.go	path/filepath.EvalSymlinks	2	found when hatch oscode was first run

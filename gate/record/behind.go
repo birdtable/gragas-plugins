@@ -245,6 +245,13 @@ func behind(dir, plugin, out string) error {
 		return err
 	}
 	p, err := readPlan(root, plugin)
+	// A tool with no pin here is run from the file the workflow fetched and checked.
+	given := os.Getenv("BEHIND_TOOL")
+	if errors.Is(err, errNoPin) && given != "" {
+		err = nil
+	} else {
+		given = ""
+	}
 	if errors.Is(err, errNoPin) {
 		return errors.Join(err, notCompared(out, p, err))
 	}
@@ -267,7 +274,12 @@ func behind(dir, plugin, out string) error {
 	if err := os.Mkdir(bin, 0o700); err != nil {
 		return err
 	}
-	tool, err := install(root, bin, p)
+	tool := filepath.Join(bin, p.Calls.Tool)
+	if given == "" {
+		tool, err = install(root, bin, p)
+	} else if _, err = copyFile(given, tool); err == nil {
+		err = os.Chmod(tool, 0o700)
+	}
 	if err != nil {
 		return err
 	}
@@ -283,6 +295,7 @@ func behind(dir, plugin, out string) error {
 	calls = append(calls, extra...)
 
 	got := make([][2]side, len(calls))
+	var behindIt opener // the pass behind the block, for the calls the job runs with none
 	for at, change := range []func([]byte) ([]byte, error){saying(false), saying(true)} {
 		base := filepath.Join(tmp, strconv.Itoa(at))
 		work, state := filepath.Join(base, "work"), filepath.Join(base, "state")
@@ -299,6 +312,12 @@ func behind(dir, plugin, out string) error {
 		if err != nil {
 			return err
 		}
+		if at == 1 {
+			behindIt = opener{gragas: gragas, tool: tool, work: work, installed: installed, bundle: bundle, base: base, env: env, plan: p}
+			if p.Pin.Npm {
+				behindIt.node = filepath.Join(base, "node")
+			}
+		}
 		for i, c := range calls {
 			if got[i][at], err = runSide(work, env, gragas, bundle, installed, p, c); err != nil {
 				return fmt.Errorf("%s: %w", c.name, err)
@@ -306,14 +325,17 @@ func behind(dir, plugin, out string) error {
 		}
 	}
 
+	built := filepath.Join(bin, "plugin-program")
+	var unbuilt error
+	if slices.ContainsFunc(got, needsTheJob) {
+		_, unbuilt = run(root, nil, "go", "build", "-o", built, "./plugins/"+p.Name)
+		behindIt.plugin = built
+	}
+
 	var table strings.Builder
-	fmt.Fprintf(&table, "| %s %s: call | op | no block | behind the block | verdict |\n|---|---|---|---|---|\n", p.Name, p.Version)
+	fmt.Fprintf(&table, "| %s %s: call | op | no block | behind the block | no-block side by | verdict |\n|---|---|---|---|---|---|\n", p.Name, p.Version)
 	red := 0
 	for i, c := range calls {
-		verdict := judge(c.call.Op, got[i][0], got[i][1])
-		if verdict != "" {
-			red++
-		}
 		cell := func(s side) string {
 			var a answer
 			text := s.Took.Round(time.Millisecond).String()
@@ -322,7 +344,25 @@ func behind(dir, plugin, out string) error {
 			}
 			return text
 		}
-		fmt.Fprintf(&table, "| %s | %s | %s | %s | %s |\n", c.name, c.call.Op, cell(got[i][0]), cell(got[i][1]),
+		open, by := cell(got[i][0]), "gragas"
+		var verdict string
+		if needsTheJob(got[i]) {
+			by = "the job"
+			var diffs []string
+			var took time.Duration
+			err := unbuilt
+			if err == nil {
+				diffs, took, err = behindIt.compare(c, i)
+			}
+			open = took.Round(time.Millisecond).String()
+			verdict = judgeByTheJob(c.call.Op, got[i][1], diffs, err)
+		} else {
+			verdict = judge(c.call.Op, got[i][0], got[i][1])
+		}
+		if verdict != "" {
+			red++
+		}
+		fmt.Fprintf(&table, "| %s | %s | %s | %s | %s | %s |\n", c.name, c.call.Op, open, cell(got[i][1]), by,
 			strings.ReplaceAll(strings.ReplaceAll(cmp.Or(verdict, "same"), "\n", " "), "|", `\|`))
 	}
 	fmt.Print(table.String())
@@ -338,6 +378,33 @@ func behind(dir, plugin, out string) error {
 	return nil
 }
 
+// needsTheJob is true for a call that ran both times through gragas and both times behind the block, which
+// the answer of the second run shows: the job is then its side with no block.
+func needsTheJob(got [2]side) bool {
+	open, held := got[0], got[1]
+	return open.Failed == "" && !open.Unblocked && held.Failed == "" && !held.Unblocked
+}
+
+// judgeByTheJob is judge for a call whose side with no block was the job's own run of the steps.
+func judgeByTheJob(op string, held side, diffs []string, err error) string {
+	if err != nil {
+		return "not compared: " + err.Error()
+	}
+	if len(diffs) > 0 {
+		return strings.Join(diffs, "; ")
+	}
+	if op == "findings" {
+		var h answer
+		if err := json.Unmarshal(held.Response, &h); err != nil {
+			return "an answer is not JSON: " + err.Error()
+		}
+		if h.OK == nil || h.OK.Ran == nil || !*h.OK.Ran || len(h.OK.Findings) == 0 {
+			return "no finding, so the run shows nothing"
+		}
+	}
+	return ""
+}
+
 // runSide runs one call in work and reads the answer it filed in the installed copy.
 func runSide(work string, env []string, gragas, bundle, installed string, p plan, c probe) (side, error) {
 	var s side
@@ -346,14 +413,7 @@ func runSide(work string, env []string, gragas, bundle, installed string, p plan
 	if err := remove(answered); err != nil {
 		return s, err
 	}
-	err := inFolder(work, bundle, p, c.call, func() (err error) {
-		for name, text := range c.files {
-			file := filepath.Join(work, name)
-			if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
-				return err
-			}
-			defer func() { err = errors.Join(err, remove(file)) }()
-		}
+	err := withCall(work, bundle, p, c, func() (err error) {
 		start := time.Now()
 		printed, ran := run(work, env, gragas, append(recordArgs(installed, c.call), "--apply", "--json")...)
 		s.Took = time.Since(start)
@@ -370,4 +430,18 @@ func runSide(work string, env []string, gragas, bundle, installed string, p plan
 		return err
 	})
 	return s, err
+}
+
+// withCall does do with a call's folder and its own files laid at the project's root.
+func withCall(work, bundle string, p plan, c probe, do func() error) error {
+	return inFolder(work, bundle, p, c.call, func() (err error) {
+		for name, text := range c.files {
+			file := filepath.Join(work, name)
+			if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
+				return err
+			}
+			defer func() { err = errors.Join(err, remove(file)) }()
+		}
+		return do()
+	})
 }

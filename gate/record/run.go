@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -22,11 +23,36 @@ import (
 var digestLine = regexp.MustCompile(`--digest (sha256:[0-9a-f]{64}) --apply`)
 
 // run runs a program in dir with env over the process's own, and returns what it printed.
-func run(dir string, env []string, name string, args ...string) (string, error) {
+// execute runs name in dir on stdin, with env over the job's own. Joined, out holds both outputs in the
+// order written; else it is stdout, and errs takes stderr.
+func execute(dir string, env []string, stdin []byte, joined bool, name string, args ...string) (out, errs []byte, err error) {
 	c := exec.Command(name, args...)
 	c.Dir = dir
 	c.Env = append(os.Environ(), env...)
-	out, err := c.CombinedOutput()
+	c.Stdin = bytes.NewReader(stdin)
+	if joined {
+		out, err = c.CombinedOutput()
+		return out, nil, err
+	}
+	var apart bytes.Buffer
+	c.Stderr = &apart
+	out, err = c.Output()
+	return out, apart.Bytes(), err
+}
+
+// piped runs a command on stdin and returns its two outputs apart, with its exit code; one that ran and
+// ended is no error.
+func piped(dir string, env []string, stdin []byte, name string, args ...string) (stdout, stderr []byte, exit int, err error) {
+	stdout, stderr, err = execute(dir, env, stdin, false, name, args...)
+	var ended *exec.ExitError
+	if errors.As(err, &ended) && ended.Exited() {
+		return stdout, stderr, ended.ExitCode(), nil
+	}
+	return stdout, stderr, 0, err
+}
+
+func run(dir string, env []string, name string, args ...string) (string, error) {
+	out, _, err := execute(dir, env, nil, true, name, args...)
 	fmt.Printf("record: %s %s\n%s", filepath.Base(name), strings.Join(args, " "), out)
 	if err != nil {
 		return string(out), fmt.Errorf("%s %s: %w", filepath.Base(name), strings.Join(args, " "), err)
@@ -36,9 +62,7 @@ func run(dir string, env []string, name string, args ...string) (string, error) 
 
 // pinOf reads one line of gate/pins.conf through the reader every gate uses.
 func pinOf(root, name string) (string, error) {
-	c := exec.Command("sh", "gate/read-pins.sh", name)
-	c.Dir = root
-	out, err := c.Output()
+	out, _, err := execute(root, nil, nil, false, "sh", "gate/read-pins.sh", name)
 	return strings.TrimSpace(string(out)), err
 }
 
