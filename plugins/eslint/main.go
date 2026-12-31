@@ -54,8 +54,8 @@ func (e Eslint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	return resp, nil
 }
 
-// toolVersions is plugin.json's tool_versions: a request for a tool version outside it answers unsupported (check
-// C16). A test holds it to the adapter's and the manifest's.
+// toolVersions is plugin.json's tool_versions: a request for a tool version outside it answers unsupported. Check
+// C16 of `gragas plugin test` holds it to the manifest's.
 const toolVersions = ">=10.13.0 <11.0.0"
 
 // New reads the adapter embedded here.
