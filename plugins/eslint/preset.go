@@ -261,8 +261,9 @@ func reshapeParts(text string, entries []wire.PresetEntry, merged map[string]jso
 	}
 	maps.Copy(doc.Rules, merged)
 	groups := map[string][]string{} // the prefix ("" for core ESLint) to its rule keys
-	typed := map[string][]string{}  // the same, of the rules that need types, which stand on TypeScript files alone
-	alone := map[string][]string{}  // the same, of the rules that stand on TypeScript files alone and need no types
+	checkers := map[string]wire.Checker{}
+	typed := map[string][]string{} // the same, of the rules that need types, which stand on TypeScript files alone
+	alone := map[string][]string{} // the same, of the rules that stand on TypeScript files alone and need no types
 	var settings []string
 	if written, ok := doc.Rules[directivesKey]; ok {
 		object, err := directivesObject(written, at)
@@ -279,7 +280,10 @@ func reshapeParts(text string, entries []wire.PresetEntry, merged map[string]jso
 		}
 		if _, ok := registry[prefix]; prefix != "" && !ok && (prefix != trialPrefix || merged[key] == nil) {
 			at := slices.IndexFunc(entries, func(e wire.PresetEntry) bool { return e.Key == key })
-			return flatConfig{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/key", max(at, 0)), "the rule %q is of the plugin %q, which this plugin does not register: it has no row in plugins/installs.yaml, so the preset cannot import it", key, prefix)
+			if at < 0 || entries[at].Checker == nil {
+				return flatConfig{}, plugin.Refusedf(fmt.Sprintf("/entries/%d/key", max(at, 0)), "the rule %q is of the plugin %q, which this plugin does not register: it has no row in plugins/installs.yaml, so the preset cannot import it, and its entry names no checker code", key, prefix)
+			}
+			checkers[prefix] = *entries[at].Checker
 		}
 		needs, err := needsTypes(key)
 		if err != nil {
@@ -351,10 +355,14 @@ func reshapeParts(text string, entries []wire.PresetEntry, merged map[string]jso
 			o.WriteString("    \"plugins\": {\n      " + quote(prefix) + ": { \"rules\": { " + strings.Join(rules, ", ") + " } }\n    },\n")
 		} else if prefix != "" {
 			r := registry[prefix]
-			if line := "import " + r.ident + " from " + quote(r.pkg) + ";\n"; !slices.Contains(imports, line) {
+			line, ref := "import "+r.ident+" from "+quote(r.pkg)+";\n", r.ref
+			if code, ok := checkers[prefix]; ok {
+				line, ref = checkerImport(prefix, code)
+			}
+			if !slices.Contains(imports, line) {
 				imports = append(imports, line)
 			}
-			o.WriteString("    \"plugins\": {\n      " + quote(prefix) + ": " + r.ref + "\n    },\n")
+			o.WriteString("    \"plugins\": {\n      " + quote(prefix) + ": " + ref + "\n    },\n")
 		}
 		o.WriteString("    \"rules\": {\n")
 		for i, k := range keys {

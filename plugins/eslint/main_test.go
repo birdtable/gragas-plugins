@@ -170,11 +170,11 @@ func TestManifestDeclaresConfigLoadsCode(t *testing.T) {
 // refuses the plugin at open. It needs entry-except too, for the exceptions a read sends, and built-results, without
 // which compare is sent no print, and compare-unseen, without which its answer is refused, and pair-trees,
 // without which no pair of trees is run, and run-line-shown, which gragas holds with
-// wiring.run_line_shown. A plant with the needs removed must fail the check.
+// wiring.run_line_shown, and entry-checker, without which no entry says where its checker is. A plant with the needs removed must fail the check.
 func TestManifestNeedsOffEntries(t *testing.T) {
 	needs := func(m map[string]any) bool {
 		list, _ := m["needs"].([]any)
-		return len(list) == 6 && list[0] == "off-entries" && list[1] == "entry-except" && list[2] == "built-results" && list[3] == "compare-unseen" && list[4] == "pair-trees" && list[5] == "run-line-shown"
+		return len(list) == 7 && list[0] == "off-entries" && list[1] == "entry-except" && list[2] == "built-results" && list[3] == "compare-unseen" && list[4] == "pair-trees" && list[5] == "run-line-shown" && list[6] == "entry-checker"
 	}
 	m := manifest(t)
 	if !needs(m) {

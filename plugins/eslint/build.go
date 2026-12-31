@@ -254,6 +254,10 @@ func keptError(pkg packageEntries, key, folder string, left []wire.RuleLeftOut, 
 func (e Eslint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	out := wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}}
 
+	if err := refuseCheckers(req.Packages); err != nil {
+		return wire.BuildResponse{}, err
+	}
+
 	// each package's entries are written once as they were sent, so that a refusal points at the entry it is of
 	for i, pkg := range req.Packages {
 		var sent []wire.PresetEntry

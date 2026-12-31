@@ -6,6 +6,7 @@ Since 5.1.3. It is the only version the folder holds.
 
 **Added**
 
+- A rule of a prefix the plugin does not register is imported from the code its entry names (`checker`).
 - `report` counts the file of the project's own `eslint --format json` by rule and file.
 - `comments` lists the comments of source files that switch a rule off or set one.
 - A pair of folder trees can prove a rule on a file's or a folder's name.

@@ -6,7 +6,8 @@
     "built-results",
     "compare-unseen",
     "pair-trees",
-    "run-line-shown"
+    "run-line-shown",
+    "entry-checker"
   ],
   "pair_trees": true,
   "kind": "tool",

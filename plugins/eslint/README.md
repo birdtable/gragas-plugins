@@ -421,6 +421,14 @@ The install is one `npm install` with `--legacy-peer-deps`: `eslint-plugin-react
 range stops at `^9.7`), and npm takes the flag for the whole install. The waiver comes out when the react rules move to a
 plugin that declares eslint 10.
 
+## A rulebook's own rules
+
+A rule of a prefix that is not in the table above is registered from the code the rulebook ships, where its entry
+names it (`checker`: a package of the project and a folder of that package). The built config imports `plugin` from
+`<package>/<folder>/dist/plugin/index.js` and registers it under the rule's prefix, so a run fails where the package is
+not installed. An entry of such a rule with no `checker` is refused, and so are two checkers for one prefix, and a
+checker on a core rule or on a prefix in the table. The build asks for no install of the package.
+
 ## The test that runs ESLint
 
 `TestPresetRunsUnderPnpmIsolated` (in `_pnpm/`, a member of the Taskfile of its own, `plugins-pnpm`, that `go-tests` does
