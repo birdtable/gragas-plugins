@@ -17,8 +17,9 @@ did not happen, never a clean one.
 - A project's run is its own gate step, and the step sees only the exit code.
 - The rule file does not read `rules.json`: a project's run judges the rule at error whatever the built file says.
   `build` names a rule that is off, at warning or on trial under `not_done`.
-- With an external diff program set (`diff.external`, `GIT_EXTERNAL_DIFF`, a `diff.<name>.command`), Danger would not
-  read the change, so the script ends the run.
+- With an external diff program set (`diff.external`, `GIT_EXTERNAL_DIFF`, a `diff.<name>.command`) or a text
+  converter (`diff.<name>.textconv`), Danger may not read the change, so the script ends the run. It ends it for a
+  converter that hides nothing too.
 - gragas reads a project's rules from the first line of `run.sh`, and only where the rest is as `build` wrote it.
 - The run line starts `run.sh`, which `build` writes beside `rules.json` with the rule file, here the test copy of
   `supply.bumps.1`. With no rule on, neither is written, and the line ends red. Windows needs Git's `sh`. The copy is

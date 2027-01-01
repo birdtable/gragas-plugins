@@ -97,6 +97,7 @@ func TestTheScriptStartsDangerOverTheRemotesMain(t *testing.T) {
 		"diff.external":                 {good, set("diff.external"), "external diff"},
 		"GIT_EXTERNAL_DIFF":             {good, []string{"GIT_EXTERNAL_DIFF=true"}, "external diff"},
 		"a program for some files only": {hidden, set("diff.x.command"), "external diff"},
+		"a text converter":              {hidden, set("diff.x.textconv"), "text converter"},
 	} {
 		out, err := run(c.r, c.env...)
 		if err == nil || !strings.Contains(out, c.why) || strings.Contains(out, "ran ") {

@@ -60,10 +60,10 @@ func TestTheBuiltFileSetsTheRulesAndTheirLevel(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The proof runs the bytes build writes, and the other placed files say no setting.
-	for _, f := range planned.Steps[0].Run.Place {
-		if f.Path == rulePath && string(f.Data.Data) != out.Files[1].Text {
-			t.Error("the proof's rule file is not the built one")
-		}
+	if !slices.ContainsFunc(planned.Steps[0].Run.Place, func(f wire.File) bool {
+		return f.Path == rulePath && string(f.Data.Data) == out.Files[1].Text
+	}) {
+		t.Error("the proof places no rule file that is the built one")
 	}
 	placed := append(conf(out.Files[0].Text), wire.Config{Path: ".gragas/presets/danger/run.sh", Data: &wire.Bytes{Data: []byte(out.Files[2].Text)}})
 	if read, err := (Danger{}).Entries(wire.EntriesRequest{Gathered: wire.Gathered{Config: placed}, Target: "config"}); err != nil || len(read.Entries) != 1 {
