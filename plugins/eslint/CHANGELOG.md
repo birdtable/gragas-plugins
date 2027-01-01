@@ -23,6 +23,8 @@ Since 5.1.3. It is the only version the folder holds.
 
 **Changed**
 
+- Where an entry has options and no value, a value the project changed takes the options' place, as gragas puts it:
+  a string or a number is written as the rule's one option, and an object as its options.
 - `eslint.shown.mjs` is a config ESLint runs: the rules at report and the values that
   wait, and no other rule. `gragas` prints the line that runs it (`wiring.run_line_shown`).
 - The built file ignores `vendor` and `.venv` folders, at any depth.
