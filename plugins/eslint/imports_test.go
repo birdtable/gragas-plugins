@@ -36,7 +36,7 @@ func TestWhatAConfigImportsAndIsNotRead(t *testing.T) {
 		{"", `import a from "../a.js";`, "leads out of the config's folder"},
 		{"", `import a from "./../a.js";`, "leads out of the config's folder"},
 		{"conf/x.js", `import a from "../../a.js";`, "leads out of the config's folder"},
-		{"", `import a from "/etc/a.js";`, "an absolute path"},
+		{"", `import a from "/abs/a.js";`, "an absolute path"},
 		{"", `import a from "file:///a.js";`, "an absolute path"},
 		{"", `import a from "#team";`, "an import of package.json"},
 		{"", `import a from "./a.js?raw";`, "a sign that is read"},
