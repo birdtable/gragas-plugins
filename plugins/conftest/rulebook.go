@@ -337,7 +337,14 @@ func split(have []wire.Result, fixtures []string) ([]wire.File, []built, error) 
 
 // rulebooks parts what was gathered as split does, and adds the rulebook's policies that the config hands in to the
 // placed ones, by name. Entries, a proof's plan and its findings all ask here, so they hold the same policies.
+//
+// The policy folders are read in round 0, or in round 1 after a config with no bytes. Where round 0 read them, no
+// policy is taken from a later round: a read of the files' folder gives the handed policies too, which split would take
+// for the project's own.
 func rulebooks(config []wire.Config, have []wire.Result, fixtures []string) ([]wire.File, []built, error) {
+	if !bareConfig(config) {
+		have = slices.DeleteFunc(slices.Clone(have), func(r wire.Result) bool { return r.Round > 0 })
+	}
 	theirs, placed, err := split(have, fixtures)
 	if err != nil {
 		return nil, nil, err
