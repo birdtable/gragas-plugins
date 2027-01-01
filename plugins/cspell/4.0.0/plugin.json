@@ -44,5 +44,5 @@
     }
   ],
   "waive": {"comment": "<!-- cspell:disable-next-line --> <!-- gragas waiver {waiver} -->"},
-  "wasm": "sha256:509e294b34675ee9dfc5460b13d09886c1fde0eb42e4bb11150e397c888e6975"
+  "wasm": "sha256:3c83cd53d7bf72090aa2dbc134b6108461dcf5c81ed2598a7c06cb05dbe62c30"
 }
