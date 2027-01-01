@@ -88,6 +88,8 @@ packages the built file imports, with the rules that need each.
 
 `compare` reads what ESLint printed of the project's own config against the same entries, and says for each rule
 whether it is covered, stricter, weaker or extra. A print holds no line numbers, so an answer names the file with line 0.
+A rule on trial is built as `warn`, so the project's `warn` and `error` are both the entry. `off` is not, and neither is an
+option that lets more through.
 Where a line's two sides differ in the value alone, `ours` and `theirs` are the values. Where severity or options
 differ too, each is an object that says them.
 

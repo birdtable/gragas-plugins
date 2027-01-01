@@ -1044,7 +1044,8 @@ func shownEntry(severity wire.Severity, value, options wire.Value) map[string]an
 // 0 stricter in some way and looser in none, 0 the same. False is a difference with no direction.
 func compareEntry(ours wire.PresetEntry, theirs wire.Entry) (int, bool) {
 	sides := []int{}
-	if ours.Severity != theirs.Severity {
+	// A rule on trial is written as warn, so warn and error are both the entry.
+	if !ours.Trial && ours.Severity != theirs.Severity {
 		side := 1
 		if theirs.Severity == wire.SeverityWarning {
 			side = -1
