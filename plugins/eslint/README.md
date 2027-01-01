@@ -363,6 +363,9 @@ so the zones are written from the root and hold in a run from a package's folder
 outside `node_modules`: an import without an extension, or through a path alias of a package, is resolved. A `basePath`
 an entry writes is kept. `entries` leaves out the one the built file writes.
 
+The built file finds the root from where it lies, at `.gragas/presets/eslint`. A proof of an example places it there
+too and runs that one. A run of a config that writes such a path and is not the built file as built is refused.
+
 The rule passes over an import it cannot resolve, and says nothing: among others one through an alias that only a
 bundler's config holds, one through a `tsconfig` of another name that no `tsconfig.json` references, and one of a
 package that is not installed. An import that resolves into a package's built output is judged by where that lies.
@@ -419,6 +422,9 @@ A rule that needs type information (`no-floating-promises` is one) is written fo
 rules need types (made by `_pnpm/typed_rules.mjs`); a typescript-eslint rule it does not know counts as one. A run
 whose config set holds no `tsconfig.json` places one with `strict: true`, so a typed rule may answer otherwise there
 than under the project's own settings. The rules of other plugins that need types are listed in `typed.go`.
+
+A run of a config that names `import-x/no-extraneous-dependencies` places a `package.json` that declares no dependency,
+where neither the config set nor the files of the run hold one.
 
 `@eslint-react` also reads `settings["react-x"]` from the project's config (`version`, `importSource`,
 `compilationMode` and others). Those change what its rules find, so where the printed config holds any, the read of

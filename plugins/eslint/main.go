@@ -46,6 +46,10 @@ func (e Eslint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		s.Run.Level = wire.LevelIsolated
 		if req.For == wire.ForRun {
 			s.Run.Place = append(s.Run.Place, placedTsconfig(req.Config)...)
+			s.Run.Place = append(s.Run.Place, placedPackage(req.Config, req.Fixtures)...)
+			if err := whereBuiltStands(s.Run, req.Config); err != nil {
+				return wire.PlanResponse{}, err
+			}
 		}
 	}
 	return resp, nil

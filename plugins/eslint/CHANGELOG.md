@@ -18,6 +18,10 @@ Since 5.1.3. It is the only version the folder holds.
   files.
 - The zones of `import-x/no-restricted-paths` are read from the repository's root, in a run from any folder, and imports
   are resolved by `eslint-import-resolver-typescript` 4.4.6, which the build then needs.
+- A proof of an example runs the built file from `.gragas/presets/eslint`, where a project has it, so the paths it
+  writes from the repository's root start there too.
+- A proof of `import-x/no-extraneous-dependencies` places a `package.json` that declares no dependency, where the
+  example brings none.
 - The rules of `eslint-plugin-better-tailwindcss` 4.12.0, for Tailwind 4. Each names the project's stylesheet, from the
   repository's root, and the built file throws where that is not there.
 
