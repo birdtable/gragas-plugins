@@ -165,6 +165,9 @@ func missingLists(built []wire.File, lists []ask) []wire.MissingRule {
 		}
 		if keys, err := parseJSONC(f.Data.Text()); err == nil && keys["enabled"] != false {
 			all, _ := listedIn(keys["overrides"])
+			if !same(keys["reporters"], reportersOf(all)) {
+				continue
+			}
 			for _, l := range all {
 				given[listedPrefix+l.Name] = l
 			}
@@ -192,7 +195,8 @@ func takenOut(lists []ask, file string, keys map[string]any, at map[string][2]in
 		if err != nil {
 			continue
 		}
-		for _, k := range []string{"enabled", "files", "flagWords", "ignorePaths", "ignoreRegExpList", "ignoreWords", "includeRegExpList"} {
+		for _, k := range []string{"enableFiletypes", "enabled", "enabledFileTypes", "enabledLanguageIds", "files", "flagWords",
+			"ignorePaths", "ignoreRegExpList", "ignoreWords", "includeRegExpList", "maxDuplicateProblems", "maxFileSize"} {
 			v, set := keys[k]
 			if !set || !takes(l, k, v) {
 				continue
@@ -214,6 +218,14 @@ func takes(l listed, k string, v any) bool {
 	switch k {
 	case "enabled":
 		return v == false
+	case "enabledFileTypes":
+		types, _ := v.(map[string]any)
+		return len(types) > 0
+	case "maxFileSize":
+		return v != nil
+	case "maxDuplicateProblems":
+		n, ok := number(v)
+		return ok && n < 1
 	case "ignoreWords", "flagWords":
 		return slices.ContainsFunc(list, func(x any) bool {
 			s, _ := x.(string)

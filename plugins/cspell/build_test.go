@@ -39,7 +39,7 @@ func rootOf(e ...wire.BuildEntry) []wire.BuildPackage {
 // config cspell reads, with ./ or ../ so that cspell does not take it for a package.
 func TestBuildFileAndLine(t *testing.T) {
 	out := built(t, wire.BuildRequest{Packages: rootOf(spelling("en-GB", "", "R1"))})
-	if len(out.Files) != 1 || out.Files[0].Path != presetName || !strings.Contains(out.Files[0].Text, `"language": "en-GB"`) {
+	if len(out.Files) != 2 || out.Files[0].Path != presetName || !strings.Contains(out.Files[0].Text, `"language": "en-GB"`) {
 		t.Fatalf("files: %+v", out.Files)
 	}
 	want := wire.AddLine{File: "cspell.json", At: "/import", Form: wire.FormList, Target: "./" + builtPath}

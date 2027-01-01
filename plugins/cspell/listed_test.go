@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -52,6 +53,7 @@ func TestAListCspellCannotHoldIsRefused(t *testing.T) {
 		`{"files":["../x/*.go"],"words":["acme"]}`,
 		`{"files":["**/*.go"],"words":[]}`,
 		`{"words":["acme"]}`,
+		`{"files":["src/{a,{b,c}}/*.go"],"words":["acme"]}`,
 	} {
 		if _, err := sharedFile("", []wire.PresetEntry{list("core", options, "r.1").PresetEntry}); err == nil {
 			t.Errorf("%s is written", options)
@@ -118,7 +120,9 @@ func TestAListedWordNamesItsRule(t *testing.T) {
 
 func TestCompareSaysAListedWordIsTakenOut(t *testing.T) {
 	mine := builtOf(t, twoLists...)
-	for _, setting := range []string{`"ignoreWords":["ACME"]`, `"flagWords":["!acme"]`, `"ignorePaths":["core/**"]`, `"ignoreRegExpList":["a.me"]`} {
+	for _, setting := range []string{`"ignoreWords":["ACME"]`, `"flagWords":["!acme"]`, `"ignorePaths":["core/**"]`, `"ignoreRegExpList":["a.me"]`,
+		`"enabledLanguageIds":["markdown"]`, `"enabledFileTypes":{"go":false}`, `"enableFiletypes":["!go"]`, `"maxFileSize":1`,
+		`"maxDuplicateProblems":0`} {
 		res, err := Cspell{}.Compare(wire.CompareRequest{Packages: rootOf(twoLists[0]),
 			Built: []wire.File{own(builtPath, mine)}, Own: []wire.File{own("cspell.json", `{"import":["./`+builtPath+`"],`+setting+`}`)}})
 		if err != nil {
@@ -130,6 +134,12 @@ func TestCompareSaysAListedWordIsTakenOut(t *testing.T) {
 		if len(res.Missing) != 0 {
 			t.Errorf("the built file gives the list, and %+v is missing", res.Missing)
 		}
+	}
+	// A built file that names no reporter gives no list: a comment would hide a word there.
+	bare := strings.Replace(mine, `"reporters"`, `"unread"`, 1)
+	gone, err := Cspell{}.Compare(wire.CompareRequest{Packages: rootOf(twoLists[0]), Built: []wire.File{own(builtPath, bare)}})
+	if err != nil || len(gone.Missing) != 1 {
+		t.Errorf("with no reporter, missing is %+v (%v), want r.1", gone.Missing, err)
 	}
 	res, err := Cspell{}.Compare(wire.CompareRequest{Packages: rootOf(twoLists...), Built: []wire.File{own(builtPath, builtOf(t, twoLists[0]))}})
 	if err != nil {
@@ -160,12 +170,88 @@ func TestTheReporterNamesAHidingComment(t *testing.T) {
 	write(t, file, strings.Join([]string{
 		"// cspell:disable", "// cSpell: ignore acme", "// spell-checker:ignoreWords acme", "// spellchecker::disable-next",
 		"<!-- cspell:disable-next-line --> <!-- gragas waiver w1 -->", "// cspell:words acme", "// disable",
-		"// cspell:ignoreRegExp a.me",
+		"// cspell:ignoreRegExp a.me", "// cspell:include_RegExp /x/", "// cspell:include_Reg_Exp /x/", "// cspell:flag !acme",
+		"// cspell:forbid-words acme", "// cspell:flagWords x !acme", "// cspell-checker: disable", "// cspellchecker:disable",
+		"// cspell:ignore acme cspell:disable-next-line gragas waiver", "// cspell:disable-next-line gragas waiver cspell:disable",
+		"// cspell:disable-next-line cspell:words gragas waiver", "// cspell:", " disable",
 	}, "\n"))
 	cmd := exec.Command(node, bin, placed, file)
 	cmd.Dir = root
 	got, err := cmd.CombinedOutput()
-	if want := "1 true\n2 true\n3 true\n4 true\n8 true\n"; err != nil || string(got) != want {
+	if want := "1 true\n2 true\n3 true\n4 true\n8 true\n9 true\n10 true\n11 true\n13 true\n14 true\n15 true\n16 true\n17 true\n18 true\n19 true\n"; err != nil || string(got) != want {
 		t.Errorf("the reporter said %q (%v), want %q", got, err, want)
+	}
+}
+
+func TestABuildSaysWhereAListWillNotHold(t *testing.T) {
+	off := wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: entryKey, Target: "source", Off: true, Rules: []string{"r.9"}}}
+	broken := []wire.File{own("cspell.json", "{")}
+	for name, req := range map[string]wire.BuildRequest{
+		"no import line":      {Packages: rootOf(twoLists[0]), Own: broken},
+		"the language is off": {Packages: rootOf(off, twoLists[0])},
+	} {
+		res := built(t, req)
+		if !slices.ContainsFunc(res.NotDone, func(n wire.NotDone) bool { return n.Rule == "r.1" }) {
+			t.Errorf("%s: the list is not named: %+v", name, res.NotDone)
+		}
+	}
+}
+
+// gragas reads a release's built file by its name alone.
+func TestABuiltFileIsReadByItsName(t *testing.T) {
+	data := wire.Bytes{Data: []byte(builtOf(t, twoLists...))}
+	s, err := readConfig([]wire.Config{{Path: presetName, Data: &data}})
+	if err != nil || len(s.lists) != 2 {
+		t.Errorf("%+v %v", s.lists, err)
+	}
+}
+
+func TestAPlanPlacesTheReporterBesideTheBuiltFile(t *testing.T) {
+	res, err := Cspell{}.Plan(wire.PlanRequest{Target: "source", Config: listedConfig(t), Fixtures: []string{"core/a.go"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := res.Steps[len(res.Steps)-1].Run
+	if !slices.ContainsFunc(run.Place, func(f wire.File) bool { return f.Path == ".gragas/presets/cspell/gragas-reporter.mjs" }) {
+		t.Errorf("the run places %d files, none beside the built file", len(run.Place))
+	}
+}
+
+// TestAProjectsOwnRunIsRedOnAHidingComment runs the built reporter as the built file names it, with a stand-in for
+// cspell: a plain run, with no reporter on its command line.
+func TestAProjectsOwnRunIsRedOnAHidingComment(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := built(t, wire.BuildRequest{Mark: "# m", Packages: rootOf(twoLists...)})
+	i := slices.IndexFunc(out.Files, func(f wire.BuiltFile) bool { return f.Path == "gragas-reporter.mjs" })
+	if i < 0 || !strings.HasPrefix(out.Files[i].Text, "// # m\n") {
+		t.Fatalf("no marked reporter is built: %d files", len(out.Files))
+	}
+	keys, err := parseJSONC(out.Files[0].Text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	named, err := json.Marshal(keys["reporters"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	placed := filepath.Join(root, ".gragas", "presets", "cspell", "gragas-reporter.mjs")
+	write(t, placed, out.Files[i].Text)
+	bin := filepath.Join(root, "bin.mjs")
+	write(t, bin, "import { pathToFileURL } from 'node:url';\n"+
+		"const { getReporter } = await import(pathToFileURL(process.argv[2]).href);\n"+
+		"const reporter = await getReporter(JSON.parse(process.argv[3])[1][1]);\n"+
+		"reporter.progress({ type: 'ProgressFileComplete', filename: process.argv[4] });\n")
+	for file, red := range map[string]bool{"core/deep/a.go": true, "web/a.go": true, "web/a.ts": false} {
+		write(t, filepath.Join(root, file), "// cspell:disable\n")
+		cmd := exec.Command(node, bin, placed, string(named), filepath.Join(root, file))
+		got, err := cmd.CombinedOutput()
+		said := strings.Contains(string(got), file+":1:4 - a cspell comment hides words")
+		if (err != nil) != red || said != red {
+			t.Errorf("%s: the run said %q (%v), red wanted: %t", file, got, err, red)
+		}
 	}
 }

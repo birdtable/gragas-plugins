@@ -161,14 +161,25 @@ func (Cspell) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	if err != nil {
 		return wire.BuildResponse{}, err
 	}
-	out.Files = append(out.Files, wire.BuiltFile{Path: presetName, Text: text, Role: wire.RoleBuilt})
+	// The reporter is built with or without a list, since the manifest places it.
+	out.Files = append(out.Files, wire.BuiltFile{Path: presetName, Text: text, Role: wire.RoleBuilt},
+		wire.BuiltFile{Path: reporterName, Text: "// " + req.Mark + "\n" + string(reporter), Role: wire.RoleBuilt})
 
 	line, why := importLine(req.Own)
-	switch {
-	case why == "":
+	if why == "" {
 		out.Lines = append(out.Lines, line)
-	case root != nil:
-		missed.add(root.Rules, whatEntry, nil, why)
+	} else {
+		if root != nil {
+			missed.add(root.Rules, whatEntry, nil, why)
+		}
+		for _, l := range lists.rows {
+			missed.add(l.Rules, whatEntry, nil, why)
+		}
+	}
+	if root != nil && root.Off && !allLeft(root.Rules, left) {
+		for _, l := range lists.rows {
+			missed.add(l.Rules, whatEntry, nil, "the language entry is off, which switches cspell off and the lists with it")
+		}
 	}
 
 	if len(report)+len(req.Shown) > 0 {
@@ -346,7 +357,7 @@ func sharedFile(mark string, entries []wire.PresetEntry) (string, error) {
 		}
 	}
 	if len(lists) > 0 {
-		keys["globRoot"], keys["overrides"] = listedRoot, lists
+		keys["globRoot"], keys["overrides"], keys["reporters"] = listedRoot, lists, reportersOf(lists)
 	}
 	if mark == "" {
 		mark = markGenerated

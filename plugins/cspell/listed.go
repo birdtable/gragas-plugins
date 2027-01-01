@@ -33,6 +33,8 @@ var (
 	listedWord = regexp.MustCompile(`^[\p{L}\p{N}]+([_.-][\p{L}\p{N}]+)*$`)
 	// A glob of one meaning to cspell and to covers: *, ** and a list in braces, below the project's root.
 	listedGlob = regexp.MustCompile(`^([A-Za-z0-9_*.{},-]+/)+[A-Za-z0-9_*.{},-]+$`)
+	// covers reads one level of braces.
+	nestedBraces = regexp.MustCompile(`\{[^}]*\{`)
 )
 
 // listedEntry is the list an entry asks for.
@@ -57,7 +59,7 @@ func listedEntry(e wire.PresetEntry, at string) (listed, error) {
 		return l, plugin.Refusedf(at+"/options", "the options of %s are files and words, each a list with something in it", e.Key)
 	}
 	for _, f := range options.Files {
-		if !listedGlob.MatchString(f) || slices.Contains(strings.Split(f, "/"), "..") {
+		if !listedGlob.MatchString(f) || nestedBraces.MatchString(f) || slices.Contains(strings.Split(f, "/"), "..") {
 			return l, plugin.Refusedf(at+"/options", "%q is no glob of %s: write it from the project's root with a /, as **/*.go", f, e.Key)
 		}
 	}
@@ -88,6 +90,18 @@ func listedIn(v any) ([]listed, bool) {
 		}
 	}
 	return out, true
+}
+
+// reportersOf is the reporters the built file names for its lists: cspell's own report, and the placed reporter, which
+// fails a run on a comment that hides words in a listed file.
+func reportersOf(lists []listed) []any {
+	var globs []string
+	for _, l := range lists {
+		for _, f := range l.Files {
+			globs = append(globs, globPattern(f).String())
+		}
+	}
+	return []any{"default", []any{"./" + reporterName, map[string][]string{"lists": globs}}}
 }
 
 // covers is whether the list holds in file, a path from the project's root.

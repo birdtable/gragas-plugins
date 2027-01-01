@@ -30,6 +30,8 @@ const (
 	noFile = "gragas-none-*.md"
 	// reporterName is the file every run places and names as its reporter: see reporter.mjs.
 	reporterName = "gragas-reporter.mjs"
+	// besideBuilt is where build writes it in a project.
+	besideBuilt = ".gragas/presets/cspell/" + reporterName
 )
 
 //go:embed reporter.mjs
@@ -56,6 +58,11 @@ func (Cspell) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		"lint", "--reporter", "{scratch}/" + reporterName, "--no-progress", "--no-cache", "--no-config-search",
 		"--no-gitignore", "--no-must-find-files", "--dot",
 	}, Place: []wire.File{{Path: reporterName, Data: wire.Bytes{Data: reporter}}}}
+	// A built file with lists names the reporter beside it, and cspell loads what a config names even where the command
+	// names another.
+	if s.unlisted || len(s.lists) > 0 {
+		run.Place = append(run.Place, wire.File{Path: besideBuilt, Data: wire.Bytes{Data: reporter}})
+	}
 	if s.main != "" {
 		run.Argv = append(run.Argv, "--config", s.main)
 	}
@@ -79,7 +86,7 @@ func (Cspell) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is one of the config files", f)
 		}
 		// In any case: on a file system that folds case, the fixture and the placed reporter would be one file.
-		if strings.EqualFold(f, reporterName) {
+		if strings.EqualFold(f, reporterName) || strings.EqualFold(f, besideBuilt) {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is the reporter the run places", f)
 		}
 		run.Argv = append(run.Argv, f)

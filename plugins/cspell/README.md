@@ -39,10 +39,15 @@ cspell takes a listed word in any case, and one word inside a longer name (`util
 word with a dash, a `_` or a capital inside is found as it is written, not inside a longer name. It finds no name of two
 words, so `build` refuses one.
 
-A comment that switches the check off or takes words or text out of it (`cspell:disable`, `ignore`, `includeRegExp`,
-and the `spell-checker:` forms) hides listed words too, so in a file that has them it is a finding. A `disable-next-line`
-with a gragas waiver is gragas's to judge. `compare` says a project's config is weaker where `ignoreWords`, a `!word`,
-`ignorePaths`, `ignoreRegExpList` or the like takes a listed word out.
+A comment that switches the check off, takes words or text out of it or unflags a word (`cspell:disable`, `ignore`,
+`includeRegExp`, `flag !word`, and the `spell-checker:` forms) hides listed words too, so in a file that has them it is a
+finding. A `disable-next-line` with a gragas waiver is gragas's to judge. `compare` says a project's config is weaker
+where `ignoreWords`, a `!word`, `ignorePaths`, `maxFileSize` or the like takes a listed word out.
+
+`build` also writes `gragas-reporter.mjs` beside the shared settings file, and with lists the settings file names it, so
+the project's own `cspell lint` fails on such a comment too.
+
+A `build` that cannot add the import line, or whose language entry is off, names each list's rule as not done.
 
 `compare` ranks each setting of the project's config, and of the files it imports, against the entry. Words and
 dictionaries of the project's own are listed as its own. What takes words out of the check, such as `ignorePaths`,

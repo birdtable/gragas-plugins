@@ -222,14 +222,16 @@ func parseConfig(c wire.Config, i int) (parsed, error) {
 		return p, plugin.Refusedf(data, "the config does not parse as a mapping: %v", err)
 	}
 	p.keys = keys
-	if v, set := keys["overrides"]; set && p.path == builtPath {
+	// gragas reads a release's own built file by its name alone.
+	if v, set := keys["overrides"]; set && (p.path == builtPath || p.path == presetName) {
 		lists, ok := listedIn(v)
-		if !ok || keys["globRoot"] != listedRoot {
+		if !ok || keys["globRoot"] != listedRoot || !same(keys["reporters"], reportersOf(lists)) {
 			return p, plugin.Refusedf(data, "the built file's overrides are not the ones build writes: build it again")
 		}
 		p.lists = lists
 		delete(keys, "overrides")
 		delete(keys, "globRoot")
+		delete(keys, "reporters")
 	}
 	for _, k := range slices.Sorted(maps.Keys(keys)) {
 		if why, refused := refusedKeys[k]; refused {
