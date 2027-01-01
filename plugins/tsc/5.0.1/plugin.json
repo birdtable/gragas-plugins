@@ -1,6 +1,6 @@
 {
   "contract": 4,
-  "needs": ["entry-except", "read-names", "run-line-shown"],
+  "needs": ["entry-except", "read-names", "run-line-shown", "installed-at", "installed-link", "version-ends-at"],
   "kind": "tool",
   "name": "tsc",
   "version": "5.0.1",
@@ -22,6 +22,9 @@
     "run_line": "node_modules/.bin/tsc --noEmit", "run_line_shown": "node_modules/.bin/tsc --noEmit @{shown}",
     "install": ["npm", "install", "--save-dev", "--save-exact", "typescript@6.0.3"]
   },
+  "installed_at": ["node_modules/.pnpm/typescript@{version}/node_modules/typescript"],
+  "installed_link": "node_modules/typescript",
+  "version_ends_at": "_",
   "resolve_from": "node_modules",
   "locate": {"manifest": "package.json", "name": "/name", "version": "/version"},
   "programs": [

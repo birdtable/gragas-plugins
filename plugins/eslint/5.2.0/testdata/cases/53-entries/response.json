@@ -1,1 +1,57 @@
-{"ok":{"entries":[{"key":"eqeqeq","on":true,"severity":"error","options":{"scope.notFor":["scripts/"],"scope.options":"always"},"except":[]},{"key":"linterOptions.reportUnusedDisableDirectives","on":true,"severity":"warning","except":[]},{"key":"no-debugger","on":true,"severity":"error","options":{"scope.notJudgedFor":["packages/*/**"]},"except":[]},{"key":"no-var","on":true,"severity":"error","options":{"scope.notFor":["scripts/"]},"except":[]},{"key":"scope.notLookedAt","on":true,"severity":"error","options":{"patterns":["packages/*/**"]},"except":[]}]}}
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "eqeqeq",
+        "on": true,
+        "severity": "error",
+        "options": {
+          "scope.notFor": [
+            "scripts/"
+          ],
+          "scope.options": "always"
+        },
+        "except": []
+      },
+      {
+        "key": "linterOptions.reportUnusedDisableDirectives",
+        "on": true,
+        "severity": "warning",
+        "except": []
+      },
+      {
+        "key": "no-debugger",
+        "on": true,
+        "severity": "error",
+        "options": {
+          "scope.notJudgedFor": [
+            "packages/*/**"
+          ]
+        },
+        "except": []
+      },
+      {
+        "key": "no-var",
+        "on": true,
+        "severity": "error",
+        "options": {
+          "scope.notFor": [
+            "scripts/"
+          ]
+        },
+        "except": []
+      },
+      {
+        "key": "scope.notLookedAt",
+        "on": true,
+        "severity": "error",
+        "options": {
+          "patterns": [
+            "packages/*/**"
+          ]
+        },
+        "except": []
+      }
+    ]
+  }
+}

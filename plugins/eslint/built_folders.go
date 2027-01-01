@@ -54,8 +54,7 @@ func plainReading(config []wire.Config, built []byte, reads int) reading {
 	}
 	named := []wire.Config{{Path: builtRead, Data: &wire.Bytes{Data: built}}}
 	view := append(slices.Clone(config), named...)
-	// the first round holds no more than what was known without the built file
-	room := min(reads+len(out.issued), stepsInARound) + stepsInARound*(rounds-1) - reads - len(out.issued)
+	room := printsHeld(config) - len(out.issued)
 	var more []string
 	for _, probe := range rootProbes(view) {
 		if !slices.Contains(out.root, probe) {

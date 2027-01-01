@@ -8,3 +8,9 @@ Since 3.0.1.
   `--config`.
 - Built on gragas-plugin-sdk at commit 3b464163.
 - What `compare` cannot judge in the project's config is "not judged".
+
+**Added**
+
+- The manifest says where pnpm puts the tool (`installed_at`, `installed_link`, `version_ends_at`), so `check`
+  holds the version the project uses to the versions the plugin serves. With npm or Yarn the version stays not
+  known. An engine without `installed-at`, `installed-link` and `version-ends-at` refuses the plugin.

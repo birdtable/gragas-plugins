@@ -88,12 +88,6 @@ func firstRule(rules []string) string {
 	return slices.Min(rules)
 }
 
-// given is whether a request's value or options hold anything but null.
-func given(v []byte) bool {
-	t := strings.TrimSpace(string(v))
-	return t != "" && t != "null"
-}
-
 // same is whether two JSON texts say the same.
 func same(a, b []byte) bool {
 	var x, y any
@@ -111,14 +105,14 @@ func ruleOf(e wire.PresetEntry, at string) (rule, error) {
 	if e.Off {
 		return rule{Name: e.Key}, nil
 	}
-	if !given(e.Options) || string(e.Options) == "{}" {
+	if !plugin.Given(e.Options) || string(e.Options) == "{}" {
 		return rule{}, plugin.Refusedf(at+"/options", "the rule %q has no options: a dependency-cruiser rule's options are its from, the modules it applies to, and the tool refuses a forbidden rule with none", e.Key)
 	}
 	var from map[string]json.RawMessage
 	if json.Unmarshal(e.Options, &from) == nil && from[saidOptions] != nil {
 		return rule{}, plugin.Refusedf(at+"/options", "the rule %q has %s among its options: it says the options of the config the entry was read from, and is no part of the rule's from", e.Key, saidOptions)
 	}
-	if !given(e.Value) {
+	if !plugin.Given(e.Value) {
 		return rule{}, plugin.Refusedf(at+"/value", "the rule %q has no value: a dependency-cruiser rule's value is its to, the dependencies it forbids, and the tool refuses a forbidden rule with none", e.Key)
 	}
 	level := levels[e.Severity]

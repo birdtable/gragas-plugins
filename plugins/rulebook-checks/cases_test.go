@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/plugintest"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -80,36 +80,10 @@ func cases(t *testing.T) []kase {
 	}
 }
 
-func envelope(t *testing.T, k kase) []byte {
-	t.Helper()
-	req, err := json.MarshalIndent(wire.Request{Contract: 4, Features: []string{}, Op: k.op, Body: mustJSON(t, k.body)}, "", "  ")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return append(req, '\n')
-}
-
-func mustJSON(t *testing.T, v any) json.RawMessage {
-	t.Helper()
-	b, err := json.Marshal(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return b
-}
-
 func answer(t *testing.T, req []byte) []byte {
 	t.Helper()
-	p, err := New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out, errs bytes.Buffer
-	if code := plugin.ServeIO(bytes.NewReader(req), &out, p); code != 0 {
-		t.Fatalf("exit %d: %s%s", code, &out, &errs)
-	}
 	var indented bytes.Buffer
-	if err := json.Indent(&indented, bytes.TrimSpace(out.Bytes()), "", "  "); err != nil {
+	if err := json.Indent(&indented, bytes.TrimSpace(plugintest.Answer(t, New, req)), "", "  "); err != nil {
 		t.Fatal(err)
 	}
 	return append(indented.Bytes(), '\n')
@@ -117,30 +91,11 @@ func answer(t *testing.T, req []byte) []byte {
 
 // TestCases holds testdata/cases to what this package answers, so gragas plugin test judges the same.
 func TestCases(t *testing.T) {
+	var all []plugintest.Case
 	for i, k := range cases(t) {
-		dir := filepath.Join(bundle, "testdata", "cases", fmt.Sprintf("%d-%s", i+1, k.op))
-		req := envelope(t, k)
-		got := map[string][]byte{"request.json": req, "response.json": answer(t, req)}
-		for name, data := range got {
-			path := filepath.Join(dir, name)
-			if *update {
-				if err := os.MkdirAll(dir, 0o755); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(path, data, 0o644); err != nil {
-					t.Fatal(err)
-				}
-				continue
-			}
-			want, err := os.ReadFile(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !bytes.Equal(want, data) {
-				t.Errorf("%s (%s): the answer is not the one kept:\n%s", path, k.name, data)
-			}
-		}
+		all = append(all, plugintest.Case{Name: fmt.Sprintf("%d-%s", i+1, k.op), Op: wire.Op(k.op), Body: k.body})
 	}
+	plugintest.Cases(t, New, filepath.Join(bundle, "testdata", "cases"), all, *update)
 }
 
 // A case may not hold a path that leaves the project (C7), so the refusal is held here.

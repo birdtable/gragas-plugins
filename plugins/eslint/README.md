@@ -65,7 +65,7 @@ project's decisions about them:
   `gragas` prints a line to run. It holds the values that wait for a person too, and no other rule, and nothing of the
   project's own config. A rule at report in one folder of a package runs on the whole package there. It reports no
   disable comment as unused. It registers the plugins the built file loads, with no rule of them; a comment that names a rule
-  of a plugin of the project's own is still reported, as a rule that was not found;
+  of `trial-bans` or of a plugin of the project's own is still reported, as a rule that was not found;
 - a **changed** value is written over the entry's, in the folders the change names.
 
 Three things of the built file are no decision of a project's, and are in it for every project:
@@ -88,6 +88,9 @@ packages the built file imports, with the rules that need each.
 
 `compare` reads what ESLint printed of the project's own config against the same entries, and says for each rule
 whether it is covered, stricter, weaker or extra. A print holds no line numbers, so an answer names the file with line 0.
+Where a line's two sides differ in the value alone, `ours` and `theirs` are the values. Where severity or options
+differ too, each is an object that says them.
+
 With no print the file is unread. `gragas check` does not ask `compare` of this plugin: what it says of a project's
 config comes from the read of its rules.
 
@@ -100,9 +103,10 @@ things are asked of it:
 
 Every other relative import of the config is refused, as is one the built file itself would make.
 
-The folders the built file names are read too, in a second round of prints. A read holds 48 steps, so where a config
-and its built file name more folders than that, the ones left out are listed under `scope.notLookedAt` as
-`not printed: <folder>`.
+The folders the built file names are read too, in the rounds after the first. A read holds 48 steps, one of them the
+built file's. Where the config's own prints fit in one round of 16, that file is read in a round of its own, which
+leaves 32 prints. The folders that get no print are listed under `scope.notLookedAt` as `not printed: <folder>`, and
+`compare` gives a package's folder among them as unread.
 
 ## The built file
 

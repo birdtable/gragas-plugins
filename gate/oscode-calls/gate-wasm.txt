@@ -1,0 +1,10 @@
+gate/wasm/script_test.go	os.Environ	1	found when hatch oscode was first run
+gate/wasm/script_test.go	os/exec.Cmd.CombinedOutput	1	found when hatch oscode was first run
+gate/wasm/script_test.go	os/exec.Cmd.Env	1	found when hatch oscode was first run
+gate/wasm/script_test.go	os/exec.Command	1	found when hatch oscode was first run
+gate/wasm/script_test.go	testing.common.TempDir	1	found when hatch oscode was first run
+gate/wasm/wasm_test.go	os.Environ	1	found when hatch oscode was first run
+gate/wasm/wasm_test.go	os/exec.Cmd.CombinedOutput	2	found when hatch oscode was first run
+gate/wasm/wasm_test.go	os/exec.Cmd.Env	1	found when hatch oscode was first run
+gate/wasm/wasm_test.go	os/exec.Command	2	found when hatch oscode was first run
+gate/wasm/wasm_test.go	testing.common.TempDir	1	found when hatch oscode was first run

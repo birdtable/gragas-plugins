@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -16,6 +17,7 @@ import (
 // config file with line 0. A known difference is a line. What cannot be told is said with the reason, never left out.
 func (h HTMLValidate) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 	out, unseen, err := h.compared(req)
+	bareValues(out.Lines)
 	out.Unseen = unseen
 	return out, err
 }
@@ -45,7 +47,7 @@ func (h HTMLValidate) compared(req wire.CompareRequest) (out wire.CompareRespons
 	}
 	// where html-validate takes a second file, a rule the first does not state may be set there
 	joined := len(unseen) > 0
-	if lastRun(req.Results) == nil {
+	if _, run := plugin.LastRun(req.Results); run == nil {
 		unread(own.Path, "no print of this config was handed over")
 		return out, unseen, nil
 	}

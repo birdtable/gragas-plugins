@@ -47,6 +47,8 @@ type compareRequest struct {
 	// files are the probes each folder's prints are of, in their order, and astro says they are of .astro files.
 	files []string
 	astro bool
+	// unprinted is the folders of the config's reading that got no print for want of room, the root as "".
+	unprinted map[string]bool
 	// reads is set by compare for its own call.
 	reads *comparedPrints
 }
@@ -545,10 +547,10 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 	}
 	for _, pkg := range r.Packages {
 		folders := []string{pkg.Folder}
-		// the root has no folder to begin a row with
-		of := pkg.Folder
-		if of != "" {
-			of += ": "
+		// the root has no folder, so a row names it in gragas's words
+		of := pkg.Folder + ": "
+		if pkg.Folder == "" {
+			of = "the root: "
 		}
 		unread := func(why string) {
 			out.Unread = append(out.Unread, unreadFile{File: file, Why: of + why})
@@ -557,6 +559,11 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 			out.Unseen = append(out.Unseen, unreadFile{File: file, Why: of + why})
 		}
 		prints := r.Printed[pkg.Folder]
+		// no print was asked for, so nothing says what ESLint holds there
+		if len(prints) == 0 && r.astro && r.unprinted[pkg.Folder] {
+			unread("no config of a .astro file was printed, as a read holds no more prints")
+			continue
+		}
 		if len(prints) == 0 && r.astro {
 			// ESLint prints no config for a .astro file that no object names, so nothing of the entries holds there
 			for _, ours := range pkg.Entries {
@@ -903,7 +910,7 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 // printsBy is what the plan for config gave, by the folder of the file each print is of, or why the prints are not
 // all there. The plan prints one probe a step, in the order of the reading that Entries reads them by. half is each
 // folder where one probe has a print and another none: the one that has would speak for both.
-func printsBy(config []wire.Config, results []wire.Result) (out, astro map[string][]wire.Result, half []string, why string) {
+func printsBy(config []wire.Config, results []wire.Result) (out, astro map[string][]wire.Result, half []string, unprinted map[string]bool, why string) {
 	var built []byte
 	reads := 0
 	if takesBuilt(config) {
@@ -915,9 +922,10 @@ func printsBy(config []wire.Config, results []wire.Result) (out, astro map[strin
 			runs = append(runs, result)
 		}
 	}
-	probes := readingOf(config, built, reads).issued
+	read := readingOf(config, built, reads)
+	probes := read.issued
 	if len(runs) < len(probes) {
-		return nil, nil, nil, fmt.Sprintf("%d were handed over and %d are asked for", len(runs), len(probes))
+		return nil, nil, nil, nil, fmt.Sprintf("%d were handed over and %d are asked for", len(runs), len(probes))
 	}
 	out, astro = map[string][]wire.Result{}, map[string][]wire.Result{}
 	none := map[string]bool{}
@@ -948,7 +956,14 @@ func printsBy(config []wire.Config, results []wire.Result) (out, astro map[strin
 			half = append(half, dir)
 		}
 	}
-	return out, astro, half, ""
+	// a folder left out is named with its slash, and one left out of the .astro prints alone with their probe
+	unprinted = map[string]bool{}
+	for _, left := range read.left {
+		if dir, ok := strings.CutPrefix(left, "not printed: "); ok {
+			unprinted[strings.TrimSuffix(strings.TrimSuffix(dir, astroProbe), "/")] = true
+		}
+	}
+	return out, astro, half, unprinted, ""
 }
 
 // Compare holds what ESLint printed of the project's config, which is what the plugin's own plan for the config gave,
@@ -979,7 +994,7 @@ func (e Eslint) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 	}
 	var why string
 	var astroPrinted, astroPlaced map[string][]wire.Result
-	if r.Printed, astroPrinted, r.Half, why = printsBy(r.Config, req.Results); why != "" {
+	if r.Printed, astroPrinted, r.Half, r.unprinted, why = printsBy(r.Config, req.Results); why != "" {
 		return unread("prints of this config: " + why)
 	}
 	if len(req.BuiltResults) > 0 {
@@ -988,7 +1003,7 @@ func (e Eslint) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 			data := f.Data
 			of = append(of, wire.Config{Path: f.Path, Data: &data})
 		}
-		if r.Placed, astroPlaced, _, why = printsBy(of, req.BuiltResults); why != "" {
+		if r.Placed, astroPlaced, _, _, why = printsBy(of, req.BuiltResults); why != "" {
 			return unread("prints of the built file: " + why)
 		}
 	}
@@ -996,7 +1011,9 @@ func (e Eslint) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 	if err != nil {
 		return out, err
 	}
-	return out, json.Unmarshal(data, &out)
+	err = json.Unmarshal(data, &out)
+	bareValues(out.Lines)
+	return out, err
 }
 
 // theirsIn is the project's whole value where there is what is in effect: "off" where the rule is off or set by

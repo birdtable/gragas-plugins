@@ -8,6 +8,12 @@ Since 5.0.0.
 - Added: `report` counts the file of the project's own `ast-grep scan --json` by rule and file.
 - Added: `comments` lists the `ast-grep-ignore` comments of source files.
 
+**Added**
+
+- The manifest says where pnpm puts the tool (`installed_at`, `installed_link`, `version_ends_at`), so `check`
+  holds the version the project uses to the versions the plugin serves. With npm or Yarn the version stays not
+  known. An engine without `installed-at`, `installed-link` and `version-ends-at` refuses the plugin.
+
 ## 5.0.0
 
 Since 4.0.0. A major version: the manifest is of plugin contract 4. It is the only version the folder holds.

@@ -1,0 +1,6 @@
+plugins/zizmor/judges_test.go	os/exec.Cmd.CombinedOutput	1	found when hatch oscode was first run
+plugins/zizmor/judges_test.go	os/exec.Command	1	found when hatch oscode was first run
+plugins/zizmor/judges_test.go	path/filepath.EvalSymlinks	1	found when hatch oscode was first run
+plugins/zizmor/judges_test.go	testing.common.TempDir	1	found when hatch oscode was first run
+plugins/zizmor/tool_test.go	os.Environ	1	found when hatch oscode was first run
+plugins/zizmor/tool_test.go	testing.common.TempDir	1	found when hatch oscode was first run

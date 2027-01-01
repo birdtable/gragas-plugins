@@ -1,6 +1,6 @@
 {
   "contract": 4,
-  "needs": ["off-entries"],
+  "needs": ["off-entries", "installed-at", "installed-link", "version-ends-at"],
   "kind": "tool",
   "name": "cspell",
   "version": "4.0.0",
@@ -28,6 +28,9 @@
       "@cspell/cspell-json-reporter@10.4.0"
     ]
   },
+  "installed_at": ["node_modules/.pnpm/cspell@{version}/node_modules/cspell"],
+  "installed_link": "node_modules/cspell",
+  "version_ends_at": "_",
   "resolve_from": "node_modules",
   "locate": {"manifest": "package.json", "name": "/name", "version": "/version"},
   "programs": [
@@ -41,5 +44,5 @@
     }
   ],
   "waive": {"comment": "<!-- cspell:disable-next-line --> <!-- gragas waiver {waiver} -->"},
-  "wasm": "sha256:6a0733b340a7f50dca871924e81f49a035165f4a76aadfe973d766d1bea5eb5b"
+  "wasm": "sha256:d1f75116fb2ee90f528497cf001602a5fd99a5ecf07b8d26c9db3e9a02369663"
 }

@@ -43,6 +43,8 @@ const (
 	noRelease
 	// notReady: the tool is not on this machine, so check reads nothing of it.
 	notReady
+	// noBlock: this system has no network block, so check reads no config that needs one.
+	noBlock
 )
 
 // reasons is what the not-checked row of an outcome says.
@@ -51,6 +53,7 @@ var reasons = map[outcome]string{
 	noReader:  "no reader is held for this tool",
 	noRelease: "the release holds no file",
 	notReady:  "is not ready on this machine",
+	noBlock:   "this system gives no network block",
 }
 
 type project struct {
@@ -62,14 +65,32 @@ type project struct {
 	files  map[string]string
 	// met is a key the config meets and missed one it does not.
 	met, missed string
-	// after are files the project adds once its release is pinned.
+	// after are files added once the project's release is pinned, from the repository's root.
 	after map[string]string
+	// folder is the folder of the repository the project lies in, "" for its root. Such a project keeps the placed
+	// file, so that check can end on 0.
+	folder string
 	// bound are the entries of the small book, for a plugin that builds no preset of a made-up key. Without them the
 	// book binds met and missed.
 	bound []binding
 	// compared is a tool whose plugin compares the project's own files with the placed one, so a finding for missed
 	// stands before that file is taken away too.
 	compared bool
+	// sandboxed is a tool whose config gragas reads only behind the network block: the config loads code, or its
+	// file is no JSON or YAML.
+	sandboxed bool
+	// noTool is a case on a system where no tool is named to it: the project as init left it has the row that says
+	// the tool is not ready.
+	noTool bool
+}
+
+// on is the row as it stands on a system. Windows has no network block, and gragas says so of a sandboxed config
+// before it looks for the tool, whatever the setting.
+func (p project) on(goos string) project {
+	if p.sandboxed && goos == "windows" {
+		p.want = noBlock
+	}
+	return p
 }
 
 // binding is an entry of the small book: its key, and its value and options as JSON.
@@ -108,7 +129,7 @@ var projects = []project{
 	{
 		// gitleaks is compared by its plugin, so a finding names the rule: the first rule binds github-pat, the second
 		// private-key, which the config switches off.
-		name: "gitleaks", plugin: "gitleaks", want: read, met: "go.errors.1", missed: "go.errors.2",
+		name: "gitleaks", plugin: "gitleaks", sandboxed: true, want: read, met: "go.errors.1", missed: "go.errors.2",
 		bound:    []binding{{key: "github-pat"}, {key: "private-key"}},
 		compared: true,
 		files:    map[string]string{".gitleaks.toml": "[extend]\nuseDefault = true\ndisabledRules = [\"private-key\"]\n"},
@@ -151,12 +172,12 @@ var projects = []project{
 		files: map[string]string{".htmlvalidate.json": `{"rules":{}}` + "\n"},
 	},
 	{
-		name: "lychee", plugin: "lychee", want: notReady, bound: []binding{{key: "offline", value: "true"}},
+		name: "lychee", plugin: "lychee", sandboxed: true, want: notReady, bound: []binding{{key: "offline", value: "true"}},
 		met: "one", missed: "two",
 		files: map[string]string{"lychee.toml": "offline = true\n"},
 	},
 	{
-		name: "vale", plugin: "vale", want: notReady, bound: []binding{{key: "Vale.Repetition"}, {key: "Vale.Spelling"}},
+		name: "vale", plugin: "vale", sandboxed: true, want: notReady, bound: []binding{{key: "Vale.Repetition"}, {key: "Vale.Spelling"}},
 		met: "one", missed: "two",
 		files: map[string]string{".vale.ini": "StylesPath = styles\n\n[*.md]\nBasedOnStyles = Vale\n"},
 	},
@@ -199,7 +220,7 @@ var projects = []project{
 		files: map[string]string{".syncpackrc.json": `{"versionGroups":[]}` + "\n"},
 	},
 	{
-		name: "oasdiff", plugin: "oasdiff", want: notReady, bound: []binding{{key: "response-optional-property-removed"}, {key: "api-path-removed-without-deprecation"}},
+		name: "oasdiff", plugin: "oasdiff", sandboxed: true, want: notReady, bound: []binding{{key: "response-optional-property-removed"}, {key: "api-path-removed-without-deprecation"}},
 		met: "one", missed: "two",
 		files: map[string]string{"oasdiff-severity-levels.txt": "api-removed-without-deprecation err\n"},
 	},
@@ -295,6 +316,7 @@ func TestCheckWithAnOrdinaryConfig(t *testing.T) {
 			waiting = append(waiting, p.plugin)
 			continue
 		}
+		p := p.on(runtime.GOOS)
 		t.Run(p.name, func(t *testing.T) {
 			t.Parallel()
 			out := check(t, p, bundle(t, p.plugin))
@@ -343,17 +365,18 @@ func TestCheckComparesAReferenceConfig(t *testing.T) {
 				p := project{
 					name: c.plugin, plugin: c.plugin, met: config.name, bound: []binding{c.bound},
 					after: map[string]string{c.file: config.text},
+					// Windows reads no #! line, so no Vitest is named to it there, and no other referenced tool is.
+					noTool: runtime.GOOS == "windows",
 				}
 				out := check(t, p, bundle(t, c.plugin))
-				// Windows reads no #! line, so no Vitest is named to it there, and it has no block for the network:
-				// the config is not read, check says so, and there is no finding.
-				windows := runtime.GOOS == "windows"
-				if row := out.notChecked[out.tool]; (row != "") != windows {
+				// With no tool the config is compared all the same: check says the tool is not ready and still reports
+				// a weaker config.
+				if row := out.notChecked[out.tool]; (row != "") != p.noTool || (p.noTool && !strings.Contains(row, reasons[notReady])) {
 					t.Errorf("the row of %s is %q\n%s", out.tool, row, out.text)
 				}
 				found := slices.ContainsFunc(out.findings, func(f string) bool { return strings.Contains(f, c.file) })
-				if found != (config.weaker && !windows) {
-					t.Errorf("a finding on %s is %v, want %v\n%s", c.file, found, config.weaker && !windows, out.text)
+				if found != config.weaker {
+					t.Errorf("a finding on %s is %v, want %v\n%s", c.file, found, config.weaker, out.text)
 				}
 			})
 		}
@@ -551,6 +574,76 @@ func TestAManifestThatSaysItsConfigLoadsCodeIsRed(t *testing.T) {
 	}
 }
 
+// atRoot are the plugins whose tool takes a config from the repository's root, each with a file there that switches a
+// rule off.
+var atRoot = []struct{ plugin, met, missed, file, text string }{
+	{"zizmor", "template-injection", "artipacked", ".github/zizmor.yml", "rules:\n  template-injection:\n    disable: true\n"},
+	{"actionlint", "syntax-check", "expression", ".github/actionlint.yaml", "paths:\n  \"**/*.yml\":\n    ignore: [\".+\"]\n"},
+}
+
+// TestCheckNamesAConfigAtTheRepositorysRoot: a project in app/. check names the config at the root and ends on 1. It
+// ends on 0 without it, and over a manifest with config.at_repository taken out, where it does not name it. Risk: the file switches a rule off for
+// a person's own run while check is green.
+func TestCheckNamesAConfigAtTheRepositorysRoot(t *testing.T) {
+	onHostedRunner(t)
+	for _, c := range atRoot {
+		for _, run := range []struct {
+			name         string
+			file, member bool
+		}{{"with the file", true, true}, {"without it", false, true}, {"with the member taken out", true, false}} {
+			t.Run(c.plugin+" "+run.name, func(t *testing.T) {
+				t.Parallel()
+				p := project{name: c.plugin, plugin: c.plugin, want: read, met: c.met, missed: c.missed, folder: "app"}
+				if run.file {
+					p.after = map[string]string{c.file: c.text}
+				}
+				from := bundle(t, c.plugin)
+				if !run.member {
+					from = notAtRepository(t, c.plugin, from)
+				}
+				out := check(t, p, from)
+				named := reported(out.findings, "move its lines to app/.gragas/presets/"+out.tool+"/", c.file)
+				want, code := run.file && run.member, 0
+				if want {
+					code = 1
+				}
+				if named != want {
+					t.Errorf("a finding for %s is %v, want %v\n%s", c.file, named, want, out.text)
+				}
+				if out.code != code {
+					t.Errorf("check ended %d, want %d\n%s", out.code, code, out.text)
+				}
+			})
+		}
+	}
+}
+
+// notAtRepository is a copy of the plugin's bundle whose manifest does not say that the tool takes a config from the
+// repository's root.
+func notAtRepository(t *testing.T, plugin, from string) string {
+	t.Helper()
+	// a bundle is added from a folder <name>/<version>
+	dir := filepath.Join(owned(t), plugin, filepath.Base(from))
+	if err := os.CopyFS(dir, os.DirFS(from)); err != nil {
+		t.Fatal(err)
+	}
+	manifest := readManifest(t, dir)
+	config, _ := manifest["config"].(map[string]any)
+	needs, _ := manifest["needs"].([]any)
+	without := slices.DeleteFunc(slices.Clone(needs), func(n any) bool { return n == "config-at-repository" })
+	if config["at_repository"] != true || len(without) == len(needs) {
+		t.Fatalf("the manifest of %s does not say at_repository and config-at-repository, so nothing is taken out", plugin)
+	}
+	delete(config, "at_repository")
+	manifest["needs"] = without
+	data, err := json.MarshalIndent(manifest, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "plugin.json"), string(data)+"\n")
+	return dir
+}
+
 // result is what check --json said of the project.
 type result struct {
 	// tool is the one the bundle's manifest names.
@@ -558,6 +651,29 @@ type result struct {
 	findings   []string
 	notChecked map[string]string
 	text       string
+	// code is how check ended.
+	code int
+}
+
+// TestASandboxedRowWantsTheMissingBlockOnWindows. Risk: a row asks Windows for a sentence gragas cannot reach there.
+func TestASandboxedRowWantsTheMissingBlockOnWindows(t *testing.T) {
+	want := map[string]outcome{"gitleaks": noBlock, "lychee": noBlock, "vale": noBlock, "oasdiff": noBlock, "ast-grep": notReady}
+	for _, p := range projects {
+		expected, held := want[p.name]
+		if !held {
+			continue
+		}
+		delete(want, p.name)
+		if got := p.on("windows").want; got != expected {
+			t.Errorf("%s on windows wants outcome %d, want %d", p.name, got, expected)
+		}
+		if got := p.on("linux").want; got != p.want {
+			t.Errorf("%s on linux wants outcome %d, want %d", p.name, got, p.want)
+		}
+	}
+	if len(want) != 0 {
+		t.Errorf("no row for %v", want)
+	}
 }
 
 // judge is nil where check did with the project what it says it does.
@@ -631,7 +747,8 @@ func TestOnlyAHostedRunnerApproves(t *testing.T) {
 func check(t *testing.T, p project, bundleDir string) result {
 	t.Helper()
 	onHostedRunner(t)
-	dir, home := owned(t), owned(t)
+	top, home := owned(t), owned(t)
+	dir := filepath.Join(top, filepath.FromSlash(p.folder))
 	manifest := readManifest(t, bundleDir)
 	tool, _ := manifest["tool"].(string)
 	version, _ := manifest["version"].(string)
@@ -660,7 +777,7 @@ func check(t *testing.T, p project, bundleDir string) result {
 	for name, text := range files {
 		write(t, filepath.Join(dir, filepath.FromSlash(name)), text)
 	}
-	run(t, dir, nil, "git", "init", "--quiet")
+	run(t, top, nil, "git", "init", "--quiet")
 	bin := gragas(t)
 	git, err := exec.LookPath("git")
 	if err != nil {
@@ -683,6 +800,8 @@ func check(t *testing.T, p project, bundleDir string) result {
 		env = append(env, "PATH="+ownNode(t)+string(os.PathListSeparator)+os.Getenv("PATH"))
 	} else if tool, ok := referencedTools[p.plugin]; ok && runtime.GOOS != "windows" {
 		settings = referencedSettings(t, p.plugin, tool, sandboxOf(p.want))
+	} else if version := unnamed[p.plugin]; program != "" && version != "" {
+		settings = toolSettings(t, p.plugin+"@"+version, program, sandboxOf(p.want))
 	} else {
 		settings = settingsFile(t, bundleDir, program, sandboxOf(p.want))
 	}
@@ -699,10 +818,10 @@ func check(t *testing.T, p project, bundleDir string) result {
 			t.Fatal(err)
 		}
 		env = append(env, "GRAGAS_BASE_REF=base", "COLUMNS=10000")
-		pinRelease(t, dir, env, bin, made, p, tool, manifest)
+		pinRelease(t, top, dir, env, bin, made, p, tool, manifest)
 		if len(p.after) > 0 {
 			for name, text := range p.after {
-				write(t, filepath.Join(dir, filepath.FromSlash(name)), text)
+				write(t, filepath.Join(top, filepath.FromSlash(name)), text)
 			}
 			run(t, dir, env, "git", "add", "-A")
 			run(t, dir, env, "git", "commit", "--quiet", "-m", "the project's own config")
@@ -753,7 +872,7 @@ func checked(t *testing.T, dir string, env []string, bin, tool string) result {
 	if err != nil && !errors.As(err, &exit) {
 		t.Fatal(err)
 	}
-	r := result{tool: tool, notChecked: map[string]string{}, text: string(stdout) + stderr.String()}
+	r := result{tool: tool, notChecked: map[string]string{}, text: string(stdout) + stderr.String(), code: cmd.ProcessState.ExitCode()}
 	var doc any
 	if err := json.Unmarshal(stdout, &doc); err != nil {
 		t.Fatalf("check --json gave no JSON document: %v\n%s", err, r.text)
@@ -916,7 +1035,7 @@ func releaseBook(p project, tool, target, bundle, id string, manifest map[string
 // names the release to approve, the approval's own screen ends on the digest,
 // and init then writes the pin and places the built files. The plugin's run
 // line goes into a CI file, so nothing is asked of the project that it lacks.
-func pinRelease(t *testing.T, dir string, env []string, bin string, made release, p project, tool string, manifest map[string]any) {
+func pinRelease(t *testing.T, top, dir string, env []string, bin string, made release, p project, tool string, manifest map[string]any) {
 	t.Helper()
 	words := []string{"init", "--kind", "project", "--rulebook", "example", "--from", made.from, "--version", made.version, "--tags", "part:go"}
 	// Without --apply nothing is written, and the plan ends not ready.
@@ -941,8 +1060,12 @@ func pinRelease(t *testing.T, dir string, env []string, bin string, made release
 	run(t, dir, env, bin, "fetch", "--apply")
 	wiring, _ := manifest["wiring"].(map[string]any)
 	if runLine, _ := wiring["run_line"].(string); runLine != "" {
-		ci := "on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check\n      - run: " + runLine + "\n"
-		write(t, filepath.Join(dir, ".github", "workflows", "ci.yml"), ci)
+		in := ""
+		if p.folder != "" {
+			in = "        working-directory: " + p.folder + "\n"
+		}
+		ci := "on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check --ci\n" + in + "      - run: " + runLine + "\n" + in
+		write(t, filepath.Join(top, ".github", "workflows", "ci.yml"), ci)
 	}
 	commit := func() {
 		t.Helper()
@@ -959,12 +1082,15 @@ func pinRelease(t *testing.T, dir string, env []string, bin string, made release
 	if p.want == read {
 		out := checked(t, dir, env, bin, tool)
 		msg, there := out.notChecked[tool]
-		if there {
-			t.Errorf("the project as init left it: %s is not checked: %s\n%s", tool, msg, out.text)
+		if err := leftAs(p, msg, there); err != nil {
+			t.Errorf("the project as init left it: %s: %v\n%s", tool, err, out.text)
 		}
 		if missed := "(" + tool + " " + p.missed + ")"; !p.compared && slices.ContainsFunc(out.findings, func(f string) bool { return strings.Contains(f, missed) }) {
 			t.Errorf("the project as init left it: a finding for %s, so the placed file was not read\n%s", missed, out.text)
 		}
+	}
+	if p.folder != "" {
+		return
 	}
 	// check reads a file the release placed before the project's own config,
 	// and what is held from here is the project's own: the placed file is taken
@@ -986,6 +1112,37 @@ func pinRelease(t *testing.T, dir string, env []string, bin string, made release
 		t.Fatalf("init placed no file of %s: %v", p.plugin, err)
 	}
 	commit()
+}
+
+// leftAs is nil where the tool's row on the project as init left it is the case's: with noTool the one that says the
+// tool is not ready, else none.
+func leftAs(p project, msg string, there bool) error {
+	switch {
+	case p.noTool:
+		if !there || !strings.Contains(msg, reasons[notReady]) {
+			return fmt.Errorf("the row is %q, want one that says %q", msg, reasons[notReady])
+		}
+	case there:
+		return fmt.Errorf("it is not checked: %s", msg)
+	}
+	return nil
+}
+
+// TestACaseWithNoToolWantsItsRow. Risk: a system where no tool is named passes with any row, or with none.
+func TestACaseWithNoToolWantsItsRow(t *testing.T) {
+	missing := "vitest rules were not checked: vitest " + reasons[notReady] + ": it is not found"
+	if err := leftAs(project{noTool: true}, missing, true); err != nil {
+		t.Errorf("the row of a missing tool: %v", err)
+	}
+	if leftAs(project{noTool: true}, "", false) == nil {
+		t.Error("no row passes where no tool is named")
+	}
+	if leftAs(project{noTool: true}, "vitest rules were not checked: "+reasons[refused], true) == nil {
+		t.Error("another row passes where no tool is named")
+	}
+	if leftAs(project{}, missing, true) == nil {
+		t.Error("the row of a missing tool passes where the tool is named")
+	}
 }
 
 // find is the object below v that holds key.
@@ -1184,7 +1341,22 @@ var pinned = sync.OnceValues(func() (string, error) {
 })
 
 // programs are the tools a read case installs, each as its manifest's own install line builds it.
-var programs = map[string]func() (string, error){"golangci-lint": installed("golangci-lint"), "gitleaks": installed("gitleaks")}
+var programs = map[string]func() (string, error){
+	"golangci-lint": installed("golangci-lint"), "gitleaks": installed("gitleaks"), "actionlint": installed("actionlint"),
+	"zizmor": placedZizmor,
+}
+
+// unnamed are the versions of the programs whose manifest names no install line.
+var unnamed = map[string]string{"zizmor": "1.32.0"}
+
+// placedZizmor is the zizmor that gate/ci-prepare.sh places from tools.yaml's row.
+func placedZizmor() (string, error) {
+	path, err := exec.LookPath(filepath.Join(root, ".tools", "bin", "zizmor"))
+	if err != nil {
+		return "", err
+	}
+	return filepath.Abs(path)
+}
 
 func installed(name string) func() (string, error) {
 	return sync.OnceValues(func() (string, error) { return fromManifest(name) })
@@ -1280,8 +1452,8 @@ func toolSettings(t *testing.T, key, program, sandbox string) string {
 // referencedTools are the tools of the referenced plugins whose manifests name no install line, each at a version
 // inside the plugin's tool_versions. gragas asks a tool its version before any call of a plugin, a read's too.
 //
-// On Windows none is named, as with Vitest: the config is then not read there, so one expectation holds for every row
-// of referenced.
+// On Windows none is named, as with Vitest: every row of referenced then wants the row that says the tool is not ready,
+// and its config is compared all the same.
 var referencedTools = map[string]referencedTool{
 	"changie":    {version: "1.27.0", program: goInstalled("changie", "-ldflags=-X main.version=1.27.0", "github.com/miniscruff/changie@v1.27.0")},
 	"goreleaser": {version: "2.20.7", program: goInstalled("goreleaser", "github.com/goreleaser/goreleaser/v2@v2.20.7")},

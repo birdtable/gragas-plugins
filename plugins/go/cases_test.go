@@ -6,11 +6,10 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
-	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/plugintest"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -124,81 +123,30 @@ func buildOf(r wire.BuildRequest) wire.BuildRequest {
 	return r
 }
 
-func envelope(t *testing.T, k kase) []byte {
-	t.Helper()
-	body, err := json.Marshal(k.body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, err := json.MarshalIndent(wire.Request{Contract: 4, Features: []string{}, Op: k.op, Body: body}, "", "  ")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return append(b, '\n')
-}
-
 func answer(t *testing.T, request []byte) []byte {
 	t.Helper()
-	p, err := New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out bytes.Buffer
-	if code := plugin.ServeIO(bytes.NewReader(request), &out, p); code != 0 {
-		t.Fatalf("ServeIO %d", code)
-	}
-	return out.Bytes()
+	return plugintest.Answer(t, New, request)
 }
 
 // TestCases serves each request this file makes and holds the plugin's answer to the response beside it; -update writes
 // them. TestRecordedCases replays every case of the folder.
 func TestCases(t *testing.T) {
+	var all []plugintest.Case
 	for _, k := range cases() {
-		t.Run(k.name, func(t *testing.T) {
-			req := envelope(t, k)
-			var pretty bytes.Buffer
-			if err := json.Indent(&pretty, bytes.TrimSpace(answer(t, req)), "", "  "); err != nil {
-				t.Fatal(err)
-			}
-			pretty.WriteByte('\n')
-			dir := filepath.Join(bundle, "testdata", "cases", k.name)
-			files := map[string][]byte{"request.json": req, "response.json": pretty.Bytes()}
-			if *update {
-				if err := os.MkdirAll(dir, 0o755); err != nil {
-					t.Fatal(err)
-				}
-				for f, b := range files {
-					if err := os.WriteFile(filepath.Join(dir, f), b, 0o644); err != nil {
-						t.Fatal(err)
-					}
-				}
-				return
-			}
-			for f, b := range files {
-				want, err := os.ReadFile(filepath.Join(dir, f))
-				if err != nil {
-					t.Fatal(err)
-				}
-				if !bytes.Equal(want, b) {
-					t.Errorf("%s/%s differs:\n%s\nwant\n%s", k.name, f, b, want)
-				}
-			}
-		})
+		all = append(all, plugintest.Case{Name: k.name, Op: wire.Op(k.op), Body: k.body})
 	}
-}
-
-func decode(t *testing.T, b []byte) any {
-	t.Helper()
-	var v any
-	if err := json.Unmarshal(b, &v); err != nil {
-		t.Fatalf("not JSON: %v: %s", err, b)
-	}
-	return v
+	plugintest.Cases(t, New, filepath.Join(bundle, "testdata", "cases"), all, *update)
 }
 
 // TestRecordedCases replays every case in testdata/cases: the answer is the committed one, a second run gives the same
 // bytes, and a field the contract does not know changes nothing.
 func TestRecordedCases(t *testing.T) {
+	plugintest.Replay(t, New, filepath.Join(bundle, "testdata", "cases"), *update)
+}
+
+// TestNothingElseChangesAnAnswer: a second run gives the same bytes, and so does a
+// request with a field the plugin does not know.
+func TestNothingElseChangesAnAnswer(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join(bundle, "testdata", "cases", "*"))
 	if err != nil || len(dirs) == 0 {
 		t.Fatalf("no cases (%v)", err)
@@ -209,16 +157,9 @@ func TestRecordedCases(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want, err := os.ReadFile(filepath.Join(d, "response.json"))
-			if err != nil {
-				t.Fatal(err)
-			}
 			got := answer(t, req)
-			if !reflect.DeepEqual(decode(t, got), decode(t, want)) {
-				t.Fatalf("response differs\n got: %s\nwant: %s", got, want)
-			}
 			if again := answer(t, req); !bytes.Equal(got, again) {
-				t.Fatalf("a second run gave other bytes")
+				t.Fatalf("a second run gave other bytes\n first: %s\nsecond: %s", got, again)
 			}
 			var env map[string]any
 			if err := json.Unmarshal(req, &env); err != nil {
@@ -228,7 +169,10 @@ func TestRecordedCases(t *testing.T) {
 			if body, ok := env["body"].(map[string]any); ok {
 				body["unknown_extra"] = true
 			}
-			extra, _ := json.Marshal(env)
+			extra, err := json.Marshal(env)
+			if err != nil {
+				t.Fatal(err)
+			}
 			if more := answer(t, extra); !bytes.Equal(got, more) {
 				t.Fatalf("an unknown field changed the answer\n plain: %s\n extra: %s", got, more)
 			}

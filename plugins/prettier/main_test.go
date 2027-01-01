@@ -8,10 +8,10 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
-	"reflect"
+	"slices"
 	"testing"
 
-	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/plugintest"
 )
 
 const bundle = "4.0.0"
@@ -21,27 +21,18 @@ var update = flag.Bool("update", false, "write each case's response.json from th
 // answer is what the plugin says to one request: the same ServeIO the wasm module runs on its stdin and stdout.
 func answer(t *testing.T, request []byte) []byte {
 	t.Helper()
-	p, err := New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out bytes.Buffer
-	plugin.ServeIO(bytes.NewReader(request), &out, p)
-	return out.Bytes()
-}
-
-func decode(t *testing.T, b []byte) any {
-	t.Helper()
-	var v any
-	if err := json.Unmarshal(b, &v); err != nil {
-		t.Fatalf("not JSON: %v: %s", err, b)
-	}
-	return v
+	return plugintest.Answer(t, New, request)
 }
 
 // TestCases replays each testdata case: the response is the one committed, a second run gives the same bytes, and a
 // field the contract does not know in the request changes nothing.
 func TestCases(t *testing.T) {
+	plugintest.Replay(t, New, filepath.Join(bundle, "testdata", "cases"), *update)
+}
+
+// TestNothingElseChangesAnAnswer: a second run gives the same bytes, and so does a
+// request with a field the plugin does not know.
+func TestNothingElseChangesAnAnswer(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join(bundle, "testdata", "cases", "*"))
 	if err != nil || len(dirs) == 0 {
 		t.Fatalf("no cases (%v)", err)
@@ -52,20 +43,7 @@ func TestCases(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want, err := os.ReadFile(filepath.Join(d, "response.json"))
-			if err != nil {
-				t.Fatal(err)
-			}
 			got := answer(t, req)
-			if *update && !reflect.DeepEqual(decode(t, got), decode(t, want)) {
-				if err := os.WriteFile(filepath.Join(d, "response.json"), got, 0o644); err != nil {
-					t.Fatal(err)
-				}
-				want = got
-			}
-			if !reflect.DeepEqual(decode(t, got), decode(t, want)) {
-				t.Fatalf("response differs\n got: %s\nwant: %s", got, want)
-			}
 			if again := answer(t, req); !bytes.Equal(got, again) {
 				t.Fatalf("a second run gave other bytes\n first: %s\nsecond: %s", got, again)
 			}
@@ -77,7 +55,10 @@ func TestCases(t *testing.T) {
 			if body, ok := env["body"].(map[string]any); ok {
 				body["unknown_extra"] = true
 			}
-			extra, _ := json.Marshal(env)
+			extra, err := json.Marshal(env)
+			if err != nil {
+				t.Fatal(err)
+			}
 			if more := answer(t, extra); !bytes.Equal(got, more) {
 				t.Fatalf("an unknown field changed the answer\n plain: %s\n extra: %s", got, more)
 			}
@@ -114,8 +95,9 @@ func manifest(t *testing.T) map[string]any {
 // TestManifest: the manifest states the versions the plugin takes, and that it runs no config of the project.
 func TestManifest(t *testing.T) {
 	m := manifest(t)
-	if got, ok := m["needs"].([]any); !ok || len(got) != 0 {
-		t.Errorf("needs %v, want an empty list: gragas refuses a manifest without it", m["needs"])
+	// The three say where pnpm puts the tool; gate/installs holds what stands in them.
+	if got, _ := m["needs"].([]any); !slices.Equal(got, []any{"installed-at", "installed-link", "version-ends-at"}) {
+		t.Errorf("needs %v, want the three features of the installed tool's places", m["needs"])
 	}
 	if m["tool_versions"] != toolVersions || m["config_loads_code"] != false {
 		t.Errorf("tool_versions %v, config_loads_code %v", m["tool_versions"], m["config_loads_code"])

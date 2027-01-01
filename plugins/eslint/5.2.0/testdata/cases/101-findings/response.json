@@ -1,1 +1,15 @@
-{"ok":{"findings":[{"column":7,"key":"@eslint-react/no-missing-key","line":4,"message":"Missing 'key' for element when rendering list.","path":"list.jsx","severity":"error"}],"ran":true}}
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "@eslint-react/no-missing-key",
+        "message": "Missing 'key' for element when rendering list.",
+        "path": "list.jsx",
+        "line": 4,
+        "column": 7,
+        "severity": "error"
+      }
+    ]
+  }
+}

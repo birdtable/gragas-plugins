@@ -47,12 +47,14 @@ func (p *plug) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		return p.planRun(req)
 	}
 	if len(req.Config) == 0 {
-		name := presetStem + ".yml"
-		return wire.PlanResponse{Steps: []wire.Step{{Run: &wire.Run{
-			Program: "golangci-lint",
-			Argv:    []string{"linters", "--json", "-c", "{scratch}/" + name},
-			Place:   []wire.File{{Path: name, Data: wire.Bytes{Data: []byte(noConfig)}}},
-		}}}, Final: true}, nil
+		step := func(command, name string) wire.Step {
+			return wire.Step{Run: &wire.Run{
+				Program: "golangci-lint",
+				Argv:    []string{command, "--json", "-c", "{scratch}/" + name},
+				Place:   []wire.File{{Path: name, Data: wire.Bytes{Data: []byte(noConfig)}}},
+			}}
+		}
+		return wire.PlanResponse{Steps: []wire.Step{step("linters", presetStem+".yml"), step("formatters", presetStem+"-formatters.yml")}, Final: true}, nil
 	}
 	c := req.Config[0]
 	data, ok := configData(req.Gathered, c)
@@ -79,6 +81,13 @@ func (p *plug) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	plan, err := p.Plugin.Plan(req)
 	if err != nil {
 		return plan, err
+	}
+	// `linters --json` prints no formatter, so a second run asks for them.
+	if len(plan.Steps) == 1 && plan.Steps[0].Run != nil {
+		second := *plan.Steps[0].Run
+		second.Argv = append([]string{"formatters"}, second.Argv[1:]...)
+		second.Place = slices.Clone(second.Place)
+		plan.Steps = append(plan.Steps, wire.Step{Run: &second})
 	}
 	// The config is read in the engine's scratch folder, which is no repository, so the mode that counts from one is read
 	// on a copy that counts from the working folder. The linters printed are the same.
@@ -138,6 +147,9 @@ func (p *plug) preset(req presetRequest) (presetResponse, error) {
 			return presetResponse{}, werr
 		}
 		resp.Notes = append(resp.Notes, notes...)
+		if joined, werr = formattersOn(joined); werr != nil {
+			return presetResponse{}, werr
+		}
 		if werr = s.runnable(joined); werr != nil {
 			return presetResponse{}, werr
 		}
@@ -296,22 +308,37 @@ func runOnly(root *yaml.Node, f folded) string {
 // same rule.
 func (p *plug) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	var out wire.EntriesResponse
+	// Each run's answer is told by its step: linters at 0, formatters at 1.
 	var printed []byte
+	var second *wire.Result
 	ran, said := false, ""
 	for _, r := range req.Have {
-		if r.Kind == wire.KindRun {
+		switch {
+		case r.Kind != wire.KindRun:
+		case r.Step == 0:
 			printed, ran, said = r.Stdout.Raw(), true, saidBy(r, req.Scratch)
-			break
+		case r.Step == 1:
+			second = &r
 		}
 	}
-	if !ran && len(req.Config) > 0 {
+	if !ran && second == nil && len(req.Config) > 0 {
 		return p.staticEntries(req)
 	}
-	lin, err := lintersOf(printed)
+	lin, err := lintersOf(printed, "linters")
 	if err != nil {
 		return out, plugin.Unreadablef("/have", "%v%s", err, said)
 	}
-	out.Entries = lin
+	if second != nil && second.Exit != nil && *second.Exit != 0 {
+		return out, plugin.Unreadablef("/have", "golangci-lint formatters failed%s", saidBy(*second, req.Scratch))
+	}
+	if second == nil || second.Stdout == nil {
+		return out, plugin.Unreadablef("/have", "the run of golangci-lint formatters was not given")
+	}
+	formatters, err := lintersOf(second.Stdout.Raw(), "formatters")
+	if err != nil {
+		return out, plugin.Unreadablef("/have", "%v%s", err, saidBy(*second, req.Scratch))
+	}
+	out.Entries = append(slices.Clone(lin), formatters...)
 	if len(req.Config) == 0 {
 		return out, nil
 	}
@@ -330,6 +357,7 @@ func (p *plug) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if out.Entries, err = withSettings(lin, root, f); err != nil {
 		return out, plugin.Unreadablef("/config/0", "%v", err)
 	}
+	out.Entries = append(out.Entries, formatters...)
 	return out, nil
 }
 
@@ -383,33 +411,38 @@ func withSettings(entries []wire.Entry, root *yaml.Node, f folded) ([]wire.Entry
 	return entries, nil
 }
 
-// lintersOf reads what `golangci-lint linters --json` printed: one JSON document with nothing after it, an Enabled
+// lintersOf reads what `golangci-lint linters --json`, or `formatters --json`, printed: one JSON document with nothing after it, an Enabled
 // list, and no linter without a name.
-func lintersOf(printed []byte) ([]wire.Entry, error) {
+func lintersOf(printed []byte, of string) ([]wire.Entry, error) {
 	dec := json.NewDecoder(bytes.NewReader(printed))
 	var doc struct {
-		Enabled  *[]struct{ Name string }
+		Enabled  json.RawMessage
 		Disabled []struct{ Name string }
 	}
 	if err := dec.Decode(&doc); err != nil {
-		return nil, fmt.Errorf("the linters print is not one JSON document: %v", err)
+		return nil, fmt.Errorf("the %s print is not one JSON document: %v", of, err)
 	}
 	if _, err := dec.Token(); err != io.EOF {
-		return nil, fmt.Errorf("the linters print holds more than one document")
+		return nil, fmt.Errorf("the %s print holds more than one document", of)
 	}
-	if doc.Enabled == nil {
-		return nil, fmt.Errorf("the linters print has no Enabled list")
+	var enabled []struct{ Name string }
+	if len(doc.Enabled) == 0 || json.Unmarshal(doc.Enabled, &enabled) != nil {
+		return nil, fmt.Errorf("the %s print has no Enabled list", of)
+	}
+	// With no formatter on the tool prints null, and with no linter on an empty list.
+	if enabled == nil && of == "linters" {
+		return nil, fmt.Errorf("the %s print has no Enabled list", of)
 	}
 	var out []wire.Entry
-	for _, l := range *doc.Enabled {
+	for _, l := range enabled {
 		if l.Name == "" {
-			return nil, fmt.Errorf("the linters print names a linter with no name")
+			return nil, fmt.Errorf("the %s print names one of them with no name", of)
 		}
 		out = append(out, wire.Entry{Key: l.Name, On: true})
 	}
 	for _, l := range doc.Disabled {
 		if l.Name == "" {
-			return nil, fmt.Errorf("the linters print names a linter with no name")
+			return nil, fmt.Errorf("the %s print names one of them with no name", of)
 		}
 		out = append(out, wire.Entry{Key: l.Name, On: false})
 	}

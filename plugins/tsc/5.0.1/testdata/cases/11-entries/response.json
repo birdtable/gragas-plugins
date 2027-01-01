@@ -1,1 +1,28 @@
-{"ok":{"entries":[{"key":"strict","on":true,"value":true,"except":[{"outside":["**/*.cjs","**/*.js","**/*.jsx","**/*.mjs","**/node_modules/**",".gragas/**","src/**/*.cts","src/**/*.mts","src/**/*.ts","src/**/*.tsx"],"on":false}]}]}}
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "strict",
+        "on": true,
+        "value": true,
+        "except": [
+          {
+            "outside": [
+              "**/*.cjs",
+              "**/*.js",
+              "**/*.jsx",
+              "**/*.mjs",
+              "**/node_modules/**",
+              ".gragas/**",
+              "src/**/*.cts",
+              "src/**/*.mts",
+              "src/**/*.ts",
+              "src/**/*.tsx"
+            ],
+            "on": false
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -11,6 +11,12 @@ is built on gragas-plugin-sdk at commit 3b464163.
 - The lines of the project's `project.toml` are merged into the built file: a list it writes is the whole list.
 - A rule on trial is named as not done: squawk has no warning level, so it fails a run.
 
+**Added**
+
+- The manifest says where pnpm puts the tool (`installed_at`, `installed_link`, `version_ends_at`), so `check`
+  holds the version the project uses to the versions the plugin serves. With npm or Yarn the version stays not
+  known. An engine without `installed-at`, `installed-link` and `version-ends-at` refuses the plugin.
+
 ## 4.0.1
 
 Update from 4.0.0. The manifest names the config files the tool takes by itself.

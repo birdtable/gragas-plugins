@@ -3,7 +3,7 @@ module github.com/birdtable/gragas-plugins/plugins/ast-grep
 go 1.27.5
 
 require (
-	github.com/birdtable/go-testkit v0.18.0
+	github.com/birdtable/go-testkit v0.21.0
 	github.com/birdtable/gragas-plugin-sdk v0.17.1-0.20261231192034-3b464163ffcb
 	go.yaml.in/yaml/v3 v3.0.6
 )

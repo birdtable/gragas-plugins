@@ -46,7 +46,7 @@ func join(preset, theirs, merged *yaml.Node, at []string) {
 	path := strings.Join(at, ".")
 	var key func(*yaml.Node) string
 	switch {
-	case path == "linters.enable", path == "linters.disable", path == "linters.exclusions.rules":
+	case path == "linters.enable", path == "linters.disable", path == "formatters.enable", path == "linters.exclusions.rules":
 		key = text
 	case len(at) == 6 && strings.Join(at[:4], ".") == "linters.settings.depguard.rules" && at[5] == "deny":
 		key = members("pkg")
@@ -87,6 +87,9 @@ func has(m map[string]int, k string) bool {
 
 // child is the value of the key written exactly so in the mapping m, nil for none.
 func child(m *yaml.Node, key string) *yaml.Node {
+	if m == nil {
+		return nil
+	}
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		if m.Content[i].Value == key {
 			return m.Content[i+1]
@@ -136,6 +139,9 @@ func members(names ...string) func(*yaml.Node) string {
 
 // text is a value as JSON with its keys sorted, for comparing two values and naming one.
 func text(n *yaml.Node) string {
+	if n.Kind == yaml.ScalarNode && n.Tag == "!!str" && bare(n.Value) {
+		return `"` + n.Value + `"`
+	}
 	var v any
 	if err := n.Decode(&v); err != nil {
 		return n.Value
@@ -147,6 +153,53 @@ func text(n *yaml.Node) string {
 		return n.Value
 	}
 	return strings.TrimSuffix(b.String(), "\n")
+}
+
+// bare is whether s is written in JSON as it stands, between quotes: printable ASCII, no quote and no backslash. Most
+// strings of a config are, and an encoder made for each is most of what a build over a long one costs.
+func bare(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c < ' ' || c > '~' || c == '"' || c == '\\' {
+			return false
+		}
+	}
+	return true
+}
+
+// writeIndented is writeJSON as json.Indent lays it out with two spaces, written once: an empty mapping or list
+// stays on its line.
+func writeIndented(b *bytes.Buffer, n *yaml.Node, depth int) {
+	if n.Kind != yaml.MappingNode && n.Kind != yaml.SequenceNode {
+		writeJSON(b, n)
+		return
+	}
+	open, shut := byte('['), byte(']')
+	if n.Kind == yaml.MappingNode {
+		open, shut = '{', '}'
+	}
+	b.WriteByte(open)
+	line := func(depth int) {
+		b.WriteByte('\n')
+		for range depth {
+			b.WriteString("  ")
+		}
+	}
+	for i, c := range n.Content {
+		switch {
+		case n.Kind == yaml.MappingNode && i%2 == 1:
+			b.WriteString(": ")
+		case i > 0:
+			b.WriteByte(',')
+			line(depth + 1)
+		default:
+			line(depth + 1)
+		}
+		writeIndented(b, c, depth+1)
+	}
+	if len(n.Content) > 0 {
+		line(depth)
+	}
+	b.WriteByte(shut)
 }
 
 // writeJSON writes a document that was read from JSON as compact JSON, each mapping's keys in the document's order.
@@ -170,6 +223,12 @@ func writeJSON(b *bytes.Buffer, n *yaml.Node) {
 		b.WriteByte(shut)
 	default:
 		if n.Tag == "!!str" {
+			if bare(n.Value) {
+				b.WriteByte('"')
+				b.WriteString(n.Value)
+				b.WriteByte('"')
+				return
+			}
 			b.WriteString(text(n))
 			return
 		}

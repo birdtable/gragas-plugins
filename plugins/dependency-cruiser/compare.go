@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -73,7 +74,7 @@ func readOwn(text string) (ownConfig, []string, error) {
 		return c, nil, err
 	}
 	var extends []string
-	if given(c.Extends) {
+	if plugin.Given(c.Extends) {
 		var one string
 		if json.Unmarshal(c.Extends, &one) == nil {
 			extends = []string{one}
@@ -215,7 +216,7 @@ func (c Cruiser) Compare(req wire.CompareRequest) (wire.CompareResponse, error) 
 			visit(req.Own[i], false)
 		}
 		for _, name := range slices.Sorted(maps.Keys(cfg.Options)) {
-			if value := cfg.Options[name]; given(value) && !leavesWhole(name, value) {
+			if value := cfg.Options[name]; plugin.Given(value) && !leavesWhole(name, value) {
 				out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: "options." + name + " can change what a check finds, so whether the rules hold is not told"})
 			}
 		}

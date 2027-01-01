@@ -1,1 +1,138 @@
-{"ok":{"entries":[{"key":"module","on":true,"value":"esnext","except":[{"outside":["**/*.cjs","**/*.js","**/*.jsx","**/*.mjs","**/node_modules/**",".gragas/**","fixtures/bad/src/**/*.cts","fixtures/bad/src/**/*.mts","fixtures/bad/src/**/*.ts","fixtures/bad/src/**/*.tsx"],"on":false}]},{"key":"moduleResolution","on":true,"value":"bundler","except":[{"outside":["**/*.cjs","**/*.js","**/*.jsx","**/*.mjs","**/node_modules/**",".gragas/**","fixtures/bad/src/**/*.cts","fixtures/bad/src/**/*.mts","fixtures/bad/src/**/*.ts","fixtures/bad/src/**/*.tsx"],"on":false}]},{"key":"noEmit","on":true,"value":true,"except":[{"outside":["**/*.cjs","**/*.js","**/*.jsx","**/*.mjs","**/node_modules/**",".gragas/**","fixtures/bad/src/**/*.cts","fixtures/bad/src/**/*.mts","fixtures/bad/src/**/*.ts","fixtures/bad/src/**/*.tsx"],"on":false}]},{"key":"strict","on":true,"value":true,"except":[{"outside":["**/*.cjs","**/*.js","**/*.jsx","**/*.mjs","**/node_modules/**",".gragas/**","fixtures/bad/src/**/*.cts","fixtures/bad/src/**/*.mts","fixtures/bad/src/**/*.ts","fixtures/bad/src/**/*.tsx"],"on":false}]},{"key":"target","on":true,"value":"es2022","except":[{"outside":["**/*.cjs","**/*.js","**/*.jsx","**/*.mjs","**/node_modules/**",".gragas/**","fixtures/bad/src/**/*.cts","fixtures/bad/src/**/*.mts","fixtures/bad/src/**/*.ts","fixtures/bad/src/**/*.tsx"],"on":false}]},{"key":"types","on":true,"value":[],"except":[{"outside":["**/*.cjs","**/*.js","**/*.jsx","**/*.mjs","**/node_modules/**",".gragas/**","fixtures/bad/src/**/*.cts","fixtures/bad/src/**/*.mts","fixtures/bad/src/**/*.ts","fixtures/bad/src/**/*.tsx"],"on":false}]}]}}
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "module",
+        "on": true,
+        "value": "esnext",
+        "except": [
+          {
+            "outside": [
+              "**/*.cjs",
+              "**/*.js",
+              "**/*.jsx",
+              "**/*.mjs",
+              "**/node_modules/**",
+              ".gragas/**",
+              "fixtures/bad/src/**/*.cts",
+              "fixtures/bad/src/**/*.mts",
+              "fixtures/bad/src/**/*.ts",
+              "fixtures/bad/src/**/*.tsx"
+            ],
+            "on": false
+          }
+        ]
+      },
+      {
+        "key": "moduleResolution",
+        "on": true,
+        "value": "bundler",
+        "except": [
+          {
+            "outside": [
+              "**/*.cjs",
+              "**/*.js",
+              "**/*.jsx",
+              "**/*.mjs",
+              "**/node_modules/**",
+              ".gragas/**",
+              "fixtures/bad/src/**/*.cts",
+              "fixtures/bad/src/**/*.mts",
+              "fixtures/bad/src/**/*.ts",
+              "fixtures/bad/src/**/*.tsx"
+            ],
+            "on": false
+          }
+        ]
+      },
+      {
+        "key": "noEmit",
+        "on": true,
+        "value": true,
+        "except": [
+          {
+            "outside": [
+              "**/*.cjs",
+              "**/*.js",
+              "**/*.jsx",
+              "**/*.mjs",
+              "**/node_modules/**",
+              ".gragas/**",
+              "fixtures/bad/src/**/*.cts",
+              "fixtures/bad/src/**/*.mts",
+              "fixtures/bad/src/**/*.ts",
+              "fixtures/bad/src/**/*.tsx"
+            ],
+            "on": false
+          }
+        ]
+      },
+      {
+        "key": "strict",
+        "on": true,
+        "value": true,
+        "except": [
+          {
+            "outside": [
+              "**/*.cjs",
+              "**/*.js",
+              "**/*.jsx",
+              "**/*.mjs",
+              "**/node_modules/**",
+              ".gragas/**",
+              "fixtures/bad/src/**/*.cts",
+              "fixtures/bad/src/**/*.mts",
+              "fixtures/bad/src/**/*.ts",
+              "fixtures/bad/src/**/*.tsx"
+            ],
+            "on": false
+          }
+        ]
+      },
+      {
+        "key": "target",
+        "on": true,
+        "value": "es2022",
+        "except": [
+          {
+            "outside": [
+              "**/*.cjs",
+              "**/*.js",
+              "**/*.jsx",
+              "**/*.mjs",
+              "**/node_modules/**",
+              ".gragas/**",
+              "fixtures/bad/src/**/*.cts",
+              "fixtures/bad/src/**/*.mts",
+              "fixtures/bad/src/**/*.ts",
+              "fixtures/bad/src/**/*.tsx"
+            ],
+            "on": false
+          }
+        ]
+      },
+      {
+        "key": "types",
+        "on": true,
+        "value": [],
+        "except": [
+          {
+            "outside": [
+              "**/*.cjs",
+              "**/*.js",
+              "**/*.jsx",
+              "**/*.mjs",
+              "**/node_modules/**",
+              ".gragas/**",
+              "fixtures/bad/src/**/*.cts",
+              "fixtures/bad/src/**/*.mts",
+              "fixtures/bad/src/**/*.ts",
+              "fixtures/bad/src/**/*.tsx"
+            ],
+            "on": false
+          }
+        ]
+      }
+    ]
+  }
+}

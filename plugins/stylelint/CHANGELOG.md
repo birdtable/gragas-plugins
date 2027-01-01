@@ -4,6 +4,13 @@
 
 Since 4.0.1.
 
+Where two sets of files have one key with different settings, `build` names the rules of the earlier set under
+`not_done`: the later set's override holds in the files of both.
+
+`compare` gives a line whose value alone differs from the entry's as the two values, so a project can keep its
+own. An override whose patterns name whole folders is said by the line's folders, from the project's root, with no
+line number, so that gragas records it for each folder.
+
 The manifest names the config files `check` compares, and those that stop the comparison.
 
 A rule bound to some files, where the config takes the built file and the probe is not one of them, is `unseen`, not
@@ -18,6 +25,12 @@ whole is an `unseen` row, and a weaker line carries the project's whole value, a
 override's with its `files`.
 
 `build` no longer names a rule under `not_done` for a folder where the config above switches it off.
+
+**Added**
+
+- The manifest says where pnpm puts the tool (`installed_at`, `installed_link`, `version_ends_at`), so `check`
+  holds the version the project uses to the versions the plugin serves. With npm or Yarn the version stays not
+  known. An engine without `installed-at`, `installed-link` and `version-ends-at` refuses the plugin.
 
 ## 4.0.1
 

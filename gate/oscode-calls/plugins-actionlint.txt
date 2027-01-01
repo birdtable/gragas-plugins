@@ -1,0 +1,7 @@
+plugins/actionlint/judges_test.go	os.Environ	2	found when hatch oscode was first run
+plugins/actionlint/judges_test.go	os/exec.Cmd.CombinedOutput	1	found when hatch oscode was first run
+plugins/actionlint/judges_test.go	os/exec.Cmd.Env	1	found when hatch oscode was first run
+plugins/actionlint/judges_test.go	os/exec.Cmd.Output	1	found when hatch oscode was first run
+plugins/actionlint/judges_test.go	os/exec.Command	2	found when hatch oscode was first run
+plugins/actionlint/judges_test.go	path/filepath.EvalSymlinks	1	found when hatch oscode was first run
+plugins/actionlint/judges_test.go	testing.common.TempDir	1	found when hatch oscode was first run

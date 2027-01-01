@@ -20,7 +20,8 @@
 #   - the allowlist (gate/leaks-plugins.toml): a lowercase linter name in a testdata/cases JSON file is green (the
 #     control); a mixed-case token there, the same lowercase value at another path, the private key at that path
 #     (another rule) and a lowercase value with a digit are each red; exhaustruct_v5 is green at its own path and
-#     red anywhere else;
+#     red anywhere else; a rule name of the ast-grep fixture of untouched rules is green at its own path, and it at
+#     another file, or another value with digits at that path, is red;
 #   - the push tier (task pre-push: secrets-push and leak), whose two members read one config each: a key only
 #     gate/leaks-plugins.toml finds is red in leak, a key only the private-key config finds is red in secrets-push, the
 #     other member green over each, and a clean commit is green. leak runs under a names list the plant makes;
@@ -149,6 +150,13 @@ w_mixed() { put "$cases/response.json" '{"key":"Xk9vQ2mZpL''4nR8tYw3bH"}'; }
 w_elsewhere() { mkdir -p docs && entries > docs/response.json; }
 w_other_rule() { key "$cases/response.json"; }
 w_digit() { put "$cases/response.json" '{"key":"xkqzvbnmlh''gfdsapwrt7"}'; }
+# The twelve names' allowance. One name, spelled in two parts, at its own path, the same name in another file, and a
+# value that is none of the twelve at the own path.
+fixture=plugins/ast-grep/1.0.0/testdata/untouched
+rule=tests-admission-5'-conditional'
+w_named() { put "$fixture/request.json" "{\"key\":\"$rule\"}"; }
+w_named_elsewhere() { put "$fixture/response.json" "{\"key\":\"$rule\"}"; }
+w_unnamed() { put "$fixture/request.json" '{"key":"xkqzvbnmlh''gfdsapwrt7"}'; }
 
 # The base of a push tier case: what leak reads from origin/main, the first config and the gitleaks pin.
 b_push() { mkdir -p gate tools && cp "$here/gate/leaks-plugins.toml" gate/ && cp "$here/tools/gitleaks.mod" "$here/tools/gitleaks.sum" tools/; }
@@ -268,8 +276,8 @@ for c in akia:k.txt allow:k.txt attr:k.txt name:docs/gitleaks.toml name2:k.gitle
 	start "${c%%:*}" both "${c%%:*}" "${c#*:}"
 done
 # The allowlist: the controls are green, and each way past it is red.
-for c in control exhaust exhaust_next; do start "$c" allowed "$c"; done
-for c in mixed elsewhere other_rule digit exhaust_elsewhere; do start "$c" refused "$c"; done
+for c in control exhaust exhaust_next named; do start "$c" allowed "$c"; done
+for c in mixed elsewhere other_rule digit exhaust_elsewhere named_elsewhere unnamed; do start "$c" refused "$c"; done
 wait
 bad=0
 for l in $labels; do

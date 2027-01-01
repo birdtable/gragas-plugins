@@ -8,41 +8,31 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
-	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
-	"github.com/birdtable/gragas-plugin-sdk/plugin"
+	"github.com/birdtable/gragas-plugin-sdk/plugintest"
 )
 
 const bundle = "5.2.0"
 
 var update = flag.Bool("update", false, "write each case's response.json from the plugin's answer; a person reads the diff")
 
-// answer is what the plugin says to one request: the same ServeIO the wasm module runs on its stdin and stdout.
 func answer(t *testing.T, request []byte) []byte {
 	t.Helper()
-	p, err := New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out bytes.Buffer
-	plugin.ServeIO(bytes.NewReader(request), &out, p)
-	return out.Bytes()
+	return plugintest.Answer(t, New, request)
 }
 
-func decode(t *testing.T, b []byte) any {
-	t.Helper()
-	var v any
-	if err := json.Unmarshal(b, &v); err != nil {
-		t.Fatalf("not JSON: %v: %s", err, b)
-	}
-	return v
-}
-
-// TestCases replays each testdata case: the response is the one committed, a second run gives the same bytes, and a
-// field the contract does not know in the request changes nothing.
+// TestCases replays every case in testdata/cases, whether cases() lists it or not: the answer is the saved one,
+// a second run gives the same bytes, and a field the contract does not know changes nothing.
 func TestCases(t *testing.T) {
+	plugintest.Replay(t, New, filepath.Join(bundle, "testdata", "cases"), *update)
+}
+
+// TestNothingElseChangesAnAnswer: a second run gives the same bytes, and so does a
+// request with a field the plugin does not know.
+func TestNothingElseChangesAnAnswer(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join(bundle, "testdata", "cases", "*"))
 	if err != nil || len(dirs) == 0 {
 		t.Fatalf("no cases (%v)", err)
@@ -53,20 +43,7 @@ func TestCases(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want, err := os.ReadFile(filepath.Join(d, "response.json"))
-			if err != nil {
-				t.Fatal(err)
-			}
 			got := answer(t, req)
-			if *update && !reflect.DeepEqual(decode(t, got), decode(t, want)) {
-				if err := os.WriteFile(filepath.Join(d, "response.json"), got, 0o644); err != nil {
-					t.Fatal(err)
-				}
-				want = got
-			}
-			if !reflect.DeepEqual(decode(t, got), decode(t, want)) {
-				t.Fatalf("response differs\n got: %s\nwant: %s", got, want)
-			}
 			if again := answer(t, req); !bytes.Equal(got, again) {
 				t.Fatalf("a second run gave other bytes\n first: %s\nsecond: %s", got, again)
 			}
@@ -78,7 +55,10 @@ func TestCases(t *testing.T) {
 			if body, ok := env["body"].(map[string]any); ok {
 				body["unknown_extra"] = true
 			}
-			extra, _ := json.Marshal(env)
+			extra, err := json.Marshal(env)
+			if err != nil {
+				t.Fatal(err)
+			}
 			if more := answer(t, extra); !bytes.Equal(got, more) {
 				t.Fatalf("an unknown field changed the answer\n plain: %s\n extra: %s", got, more)
 			}
@@ -170,11 +150,13 @@ func TestManifestDeclaresConfigLoadsCode(t *testing.T) {
 // refuses the plugin at open. It needs entry-except too, for the exceptions a read sends, and built-results, without
 // which compare is sent no print, and compare-unseen, without which its answer is refused, and pair-trees,
 // without which no pair of trees is run, and run-line-shown, which gragas holds with
-// wiring.run_line_shown, and entry-checker, without which no entry says where its checker is. A plant with the needs removed must fail the check.
+// wiring.run_line_shown, and entry-checker, without which no entry says where its checker is, and installed-at,
+// installed-link and version-ends-at, which hold the three members that say where pnpm puts the tool. A plant with the
+// needs removed must fail the check.
 func TestManifestNeedsOffEntries(t *testing.T) {
 	needs := func(m map[string]any) bool {
 		list, _ := m["needs"].([]any)
-		return len(list) == 7 && list[0] == "off-entries" && list[1] == "entry-except" && list[2] == "built-results" && list[3] == "compare-unseen" && list[4] == "pair-trees" && list[5] == "run-line-shown" && list[6] == "entry-checker"
+		return slices.Equal(list, []any{"off-entries", "entry-except", "built-results", "compare-unseen", "pair-trees", "run-line-shown", "entry-checker", "installed-at", "installed-link", "version-ends-at"})
 	}
 	m := manifest(t)
 	if !needs(m) {

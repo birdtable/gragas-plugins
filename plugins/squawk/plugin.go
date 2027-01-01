@@ -108,7 +108,7 @@ func (Squawk) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	run := lastRun(req.Have)
+	_, run := plugin.LastRun(req.Have)
 	if run == nil {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "no run of squawk with the config in what was gathered")
 	}
@@ -186,16 +186,6 @@ func (Squawk) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) 
 		out = append(out, wire.Finding{Key: v.Rule, Message: v.Message, Path: p, Line: v.Line + 1, Column: v.Column + 1, Severity: wire.SeverityError})
 	}
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
-}
-
-// lastRun is the last run among the results, nil when there is none.
-func lastRun(have []wire.Result) *wire.Result {
-	for i := len(have) - 1; i >= 0; i-- {
-		if have[i].Kind == wire.KindRun {
-			return &have[i]
-		}
-	}
-	return nil
 }
 
 // report reads a run: its violations, or why it is not a lint that finished. squawk exits 0 with an empty list and 1

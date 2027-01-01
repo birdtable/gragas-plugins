@@ -1,1 +1,38 @@
-{"ok":{"lines":[{"file":"eslint.config.js","line":0,"end_line":0,"rule":"","folders":[""],"verdict":"extra","theirs":{"severity":"warning"}}],"missing":[{"rule":"equality","folders":[""]}],"unread":[],"unseen":[{"file":"eslint.config.js","why":"under the root no config is printed for some files, so what holds for them is not compared"},{"file":"eslint.config.mjs","why":"ESLint reads eslint.config.js in this folder and not this file, so eslint.config.js is judged and nothing set here is"}]}}
+{
+  "ok": {
+    "lines": [
+      {
+        "file": "eslint.config.js",
+        "line": 0,
+        "end_line": 0,
+        "rule": "",
+        "folders": [
+          ""
+        ],
+        "verdict": "extra",
+        "theirs": {
+          "severity": "warning"
+        }
+      }
+    ],
+    "missing": [
+      {
+        "rule": "equality",
+        "folders": [
+          ""
+        ]
+      }
+    ],
+    "unread": [],
+    "unseen": [
+      {
+        "file": "eslint.config.js",
+        "why": "under the root no config is printed for some files, so what holds for them is not compared"
+      },
+      {
+        "file": "eslint.config.mjs",
+        "why": "ESLint reads eslint.config.js in this folder and not this file, so eslint.config.js is judged and nothing set here is"
+      }
+    ]
+  }
+}

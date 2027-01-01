@@ -206,7 +206,7 @@ func (Stylelint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) 
 			return wire.EntriesResponse{}, plugin.Refusedf(at, "%s", why)
 		}
 	}
-	run := lastRun(req.Have)
+	_, run := plugin.LastRun(req.Have)
 	if run == nil {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "no run of Stylelint with the config in what was gathered")
 	}
@@ -294,7 +294,7 @@ func (Stylelint) Findings(req wire.FindingsRequest) (wire.FindingsResponse, erro
 	if _, err := configPath(req.Config); err != nil {
 		return wire.FindingsResponse{}, err
 	}
-	run := lastRun(req.Have)
+	_, run := plugin.LastRun(req.Have)
 	if run == nil {
 		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
 	}
@@ -546,13 +546,4 @@ func relative(file, dir string) (string, bool) {
 	}
 	f = path.Clean(f)
 	return f, !path.IsAbs(f) && f != "." && f != ".." && !strings.HasPrefix(f, "../")
-}
-
-func lastRun(have []wire.Result) *wire.Result {
-	for i := len(have) - 1; i >= 0; i-- {
-		if have[i].Kind == wire.KindRun {
-			return &have[i]
-		}
-	}
-	return nil
 }

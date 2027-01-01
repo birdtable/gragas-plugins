@@ -22,11 +22,11 @@ func withEntry(t *testing.T, key string) error {
 // linters.enable.
 func TestAnEntryTheToolCannotEnableIsRefusedByName(t *testing.T) {
 	for _, key := range []string{
-		"gci", "gofmt", "gofumpt", "goimports", "golines", "swaggo", "typecheck", "nosuchlinter",
+		"typecheck", "nosuchlinter",
 		"Errcheck", "linters.exclusions.paths", "linters.exclusions.rules",
 	} {
 		var we *wire.Error
-		if err := withEntry(t, key); !errors.As(err, &we) || we.Code != wire.CodeRefused || we.Path != "/entries/1/key" || !strings.Contains(we.Message, key+" is not a linter") {
+		if err := withEntry(t, key); !errors.As(err, &we) || we.Code != wire.CodeRefused || we.Path != "/entries/1/key" || !strings.Contains(we.Message, key+" is neither a linter") {
 			t.Errorf("%s: want a refusal by its name at /entries/1/key, got %v", key, err)
 		}
 	}

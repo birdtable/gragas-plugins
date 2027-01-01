@@ -6,6 +6,10 @@
         "on": true
       },
       {
+        "key": "gofumpt",
+        "on": false
+      },
+      {
         "key": "govet",
         "on": true
       },

@@ -156,7 +156,7 @@ func (Actionlint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error)
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	run := lastRun(req.Have)
+	_, run := plugin.LastRun(req.Have)
 	if run == nil {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "no run of actionlint with the config in what was gathered")
 	}
@@ -209,7 +209,7 @@ func (Actionlint) Findings(req wire.FindingsRequest) (wire.FindingsResponse, err
 	if _, _, err := readConfig(req.Config); err != nil {
 		return wire.FindingsResponse{}, err
 	}
-	run := lastRun(req.Have)
+	_, run := plugin.LastRun(req.Have)
 	if run == nil {
 		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
 	}
@@ -226,15 +226,6 @@ func (Actionlint) Findings(req wire.FindingsRequest) (wire.FindingsResponse, err
 
 func notRun(why string) wire.FindingsResponse {
 	return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}
-}
-
-func lastRun(have []wire.Result) *wire.Result {
-	for i := len(have) - 1; i >= 0; i-- {
-		if have[i].Kind == wire.KindRun {
-			return &have[i]
-		}
-	}
-	return nil
 }
 
 // report reads a run over files: its problems, or why it did not finish. actionlint exits 0 when clean and 1 with

@@ -1,5 +1,6 @@
 {
   "ok": {
+    "ran": true,
     "findings": [
       {
         "key": "errcheck",
@@ -7,14 +8,13 @@
         "severity": "error"
       },
       {
-        "column": 2,
         "key": "errcheck",
-        "line": 3,
         "message": "a result is not checked",
         "path": "clean.go",
+        "line": 3,
+        "column": 2,
         "severity": "error"
       }
-    ],
-    "ran": true
+    ]
   }
 }

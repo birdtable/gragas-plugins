@@ -1,6 +1,6 @@
 {
   "contract": 4,
-  "needs": [],
+  "needs": ["installed-at", "installed-link", "version-ends-at"],
   "kind": "tool",
   "name": "knip",
   "version": "4.0.0",
@@ -40,6 +40,9 @@
       "knip@6.56.0"
     ]
   },
+  "installed_at": ["node_modules/.pnpm/knip@{version}/node_modules/knip"],
+  "installed_link": "node_modules/knip",
+  "version_ends_at": "_",
   "resolve_from": "node_modules",
   "locate": {
     "manifest": "package.json",
@@ -86,5 +89,5 @@
     ],
     "project": true
   },
-  "wasm": "sha256:0540d82f5b5e516f4c78feeb179182184f832d31ed006224d02cb3b28260d837"
+  "wasm": "sha256:51e11eda6e0378f947b34222696a2f3b1e62967e8702cc869508c6f2a0b6e276"
 }

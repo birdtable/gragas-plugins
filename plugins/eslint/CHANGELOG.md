@@ -6,6 +6,9 @@ Since 5.1.3. It is the only version the folder holds.
 
 **Added**
 
+- The manifest says where pnpm puts the tool (`installed_at`, `installed_link`, `version_ends_at`), so `check`
+  holds the version the project uses to the versions the plugin serves. With npm or Yarn the version stays not
+  known. An engine without `installed-at`, `installed-link` and `version-ends-at` refuses the plugin.
 - A rule of a prefix the plugin does not register is imported from the code its entry names (`checker`).
 - `report` counts the file of the project's own `eslint --format json` by rule and file.
 - `comments` lists the comments of source files that switch a rule off or set one.
@@ -23,8 +26,14 @@ Since 5.1.3. It is the only version the folder holds.
 - `eslint.shown.mjs` is a config ESLint runs: the rules at report and the values that
   wait, and no other rule. `gragas` prints the line that runs it (`wiring.run_line_shown`).
 - The built file ignores `vendor` and `.venv` folders, at any depth.
+- A config that takes the built file, and whose own prints fit in one round, has that file read in a
+  round of its own: ESLint's prints run side by side after the read. Folders past the limit are
+  named.
+- `compare` gives a line whose value alone differs from the entry's as the two values, so a project can keep its
+  own.
+- `compare` gives a folder whose `.astro` file got no print as unread, and calls no rule missing there.
 - A config that writes out ESLint's own ignore of `.git` counts as no difference.
-- A row `compare` gives for the root package names no folder.
+- A row `compare` gives for the root package begins with `the root: `.
 - Where a folder holds two configs, the one ESLint reads is judged and `compare` says so; the
   other one's lines and folders are not counted.
 - The manifest names the config files `check` compares.

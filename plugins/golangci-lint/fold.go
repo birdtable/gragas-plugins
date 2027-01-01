@@ -33,11 +33,15 @@ type folded map[string]kind
 // onRead is told the size of each config document reads. A test counts them.
 var onRead = func(int) {}
 
+// onYAML is told the size of each text the YAML library reads. A test counts them.
+var onYAML = func(int) {}
+
 // document is the root mapping of a config, or the reason it is not read: the text is no YAML or JSON, is not one
 // document, is not a mapping, or uses a form that makes one place stand for another (an anchor, an alias, a merge
 // key, a tag) or writes a key twice.
 func document(data []byte) (*yaml.Node, error) {
 	onRead(len(data))
+	onYAML(len(data))
 	var doc yaml.Node
 	d := yaml.NewDecoder(bytes.NewReader(data))
 	if err := d.Decode(&doc); err != nil && !errors.Is(err, io.EOF) {
@@ -230,6 +234,11 @@ func readJSON(data []byte) (*yaml.Node, []byte, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	return asRead(root)
+}
+
+// asRead is readJSON for a root that document has given: it is changed into the node its JSON reads as.
+func asRead(root *yaml.Node) (*yaml.Node, []byte, error) {
 	var b bytes.Buffer
 	if err := writeNode(&b, root); err != nil {
 		return nil, nil, err
@@ -278,7 +287,25 @@ func writeNode(b *bytes.Buffer, n *yaml.Node) error {
 	return nil
 }
 
+// copied is n and all below it as nodes of their own. plain has held n to no alias.
+func copied(n *yaml.Node) *yaml.Node {
+	out := *n
+	out.Content = make([]*yaml.Node, len(n.Content))
+	for i, c := range n.Content {
+		out.Content[i] = copied(c)
+	}
+	return &out
+}
+
 func writeScalar(b *bytes.Buffer, n *yaml.Node) error {
+	// A string that stands as it is needs neither a decoder nor an encoder, and is left as asJSON would leave it.
+	if n.Tag == "!!str" && bare(n.Value) {
+		b.WriteByte('"')
+		b.WriteString(n.Value)
+		b.WriteByte('"')
+		n.Style = yaml.DoubleQuotedStyle
+		return nil
+	}
 	var v any
 	if err := n.Decode(&v); err != nil {
 		return fmt.Errorf("%s", firstLine(err.Error()))

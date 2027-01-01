@@ -1,6 +1,8 @@
 package main
 
 import (
+	"go.yaml.in/yaml/v3"
+	"slices"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -203,5 +205,112 @@ func TestADepguardRuleOfTheProjectsOwnOnlyForbidsMore(t *testing.T) {
 	// files, allow and list-mode are not judged; the deny row forbids more whatever the list.
 	if len(bare.Unread) != 3 || len(bare.Lines) != 1 || bare.Lines[0].Verdict != wire.VerdictExtra {
 		t.Errorf("no rule of the rulebook's: lines = %v, unread = %v", bare.Lines, bare.Unread)
+	}
+}
+
+// TestCompareGivesTheWholeOptionsWhereANumberDiffers: gragas keeps a value in place of the linter's whole options, so a
+// line of one number has both objects, with all the project set beside it. Risk: a project is never offered to keep its
+// number, or keeps it and loses the rulebook's other settings or its own.
+func TestCompareGivesTheWholeOptionsWhereANumberDiffers(t *testing.T) {
+	p, err := newPlugin(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const rulebooks = `{"lines":60,"statements":40}`
+	entry := wire.PresetEntry{Key: "funlen", Target: "source", Severity: "error", Rules: []string{"funlen"}, Options: wire.Value(rulebooks)}
+	packages := []wire.BuildPackage{{Entries: []wire.BuildEntry{{PresetEntry: entry}}}}
+	for _, c := range []struct {
+		name, own string
+		want      []string
+	}{
+		{"one number", `{"linters":{"settings":{"funlen":{"lines":500}}}}`,
+			[]string{`weaker {"lines":60,"statements":40} {"lines":500,"statements":40}`}},
+		{"two looser ones and one beside", `{"linters":{"settings":{"funlen":{"lines":500,"statements":90,"ignore-comments":true}}}}`,
+			[]string{
+				`weaker {"lines":60,"statements":40} {"ignore-comments":true,"lines":500,"statements":90}`,
+				`weaker {"lines":60,"statements":40} {"ignore-comments":true,"lines":500,"statements":90}`,
+			}},
+		// the object would hold a string where the entry has a number
+		{"beside a number written as a string", `{"linters":{"settings":{"funlen":{"lines":"500","statements":90}}}}`, []string{`weaker "40" "90"`}},
+		// funlen reads a number below 0 as no check at all
+		{"a check switched off", `{"linters":{"settings":{"funlen":{"lines":-1}}}}`, []string{`weaker "60" "-1"`}},
+		{"a check switched off beside a looser one", `{"linters":{"settings":{"funlen":{"lines":500,"statements":-1}}}}`,
+			[]string{`weaker "40" "-1"`, `weaker "60" "500"`}},
+	} {
+		file := []wire.File{{Path: "project.yml", Data: wire.Bytes{Data: []byte(c.own)}}}
+		built, err := p.Build(wire.BuildRequest{ToolVersion: "2.15.0", Packages: packages, Own: file,
+			Inputs: []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := p.Compare(wire.CompareRequest{Packages: packages, Own: file,
+			Built: []wire.File{{Path: asGragasGives, Data: wire.Bytes{Data: []byte(built.Files[0].Text)}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var sides []string
+		for _, l := range got.Lines {
+			ours := string(l.Ours)
+			if ours == "" {
+				ours = `""`
+			}
+			sides = append(sides, string(l.Verdict)+" "+ours+" "+string(l.Theirs))
+		}
+		slices.Sort(sides)
+		slices.Sort(c.want)
+		if !slices.Equal(sides, c.want) {
+			t.Errorf("%s:\ngot  %q\nwant %q\nunread %v", c.name, sides, c.want, got.Unread)
+		}
+	}
+}
+
+// TestStricterKnowsWhatSwitchesACheckOff: some numbers switch a check off or stand for the tool's default. Risk: a
+// project's line that switches a check off reads as stricter than the rulebook's limit.
+func TestStricterKnowsWhatSwitchesACheckOff(t *testing.T) {
+	for _, c := range []struct {
+		setting string
+		a, b    int
+		side    int
+		known   bool
+	}{
+		{"funlen.lines", -1, 60, 1, true},
+		{"funlen.statements", 40, -1, -1, true},
+		{"funlen.statements", -1, 0, 1, true},
+		{"funlen.lines", -1, -2, 0, true},
+		{"funlen.lines", 0, 60, 0, false},
+		{"funlen.lines", 0, 0, 0, true},
+		{"cyclop.package-average", 0, 5, 1, true},
+		{"cyclop.package-average", 5, -1, -1, true},
+		{"cyclop.max-complexity", 0, 10, 0, false},
+		{"gocyclo.min-complexity", 10, 20, -1, true},
+	} {
+		if side, known := stricter(c.setting, c.a, c.b); side != c.side || known != c.known {
+			t.Errorf("%s %d against %d: got %d %v, want %d %v", c.setting, c.a, c.b, side, known, c.side, c.known)
+		}
+	}
+}
+
+// TestACheckIsSwitchedOffOnlyWhereItWasOn: an entry that names no number has the tool's default, which has some checks
+// on and others off. Risk: a kept object switches such a check off, or none is offered over a check that never ran.
+func TestACheckIsSwitchedOffOnlyWhereItWasOn(t *testing.T) {
+	node := func(text string) *yaml.Node {
+		var doc yaml.Node
+		if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
+			t.Fatal(err)
+		}
+		return doc.Content[0]
+	}
+	for _, c := range []struct {
+		linter, had, held string
+		want              bool
+	}{
+		{"funlen", `{"lines":60}`, `{"lines":60,"statements":-1}`, true},
+		{"funlen", `{"statements":-1}`, `{"statements":-1}`, false},
+		{"cyclop", `{"max-complexity":10}`, `{"max-complexity":10,"package-average":0}`, false},
+		{"cyclop", `{"package-average":5}`, `{"package-average":0}`, true},
+	} {
+		if got := switchesACheckOff(c.linter, node(c.had), node(c.held)); got != c.want {
+			t.Errorf("%s %s to %s: got %v, want %v", c.linter, c.had, c.held, got, c.want)
+		}
 	}
 }

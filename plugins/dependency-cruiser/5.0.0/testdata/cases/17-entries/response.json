@@ -1,1 +1,20 @@
-{"ok":{"entries":[{"key":"no-circular","on":true,"severity":"error","value":{"circular":true},"options":{"config.options":{"combinedDependencies":true},"path":"."}}]}}
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "no-circular",
+        "on": true,
+        "severity": "error",
+        "value": {
+          "circular": true
+        },
+        "options": {
+          "config.options": {
+            "combinedDependencies": true
+          },
+          "path": "."
+        }
+      }
+    ]
+  }
+}

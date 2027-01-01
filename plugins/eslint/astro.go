@@ -85,8 +85,7 @@ func withAstroProbes(read reading, config []wire.Config, built []byte, reads int
 	}
 	room := stepsInARound*rounds - reads - len(read.issued)
 	if reads > 0 {
-		// the first round holds no more than what was known without the built file
-		room = min(reads+len(probed(config)), stepsInARound) + stepsInARound*(rounds-1) - reads - len(read.issued)
+		room = printsHeld(config) - len(read.issued)
 	}
 	for _, dir := range append([]string{""}, read.dirs...) {
 		if room <= 0 {

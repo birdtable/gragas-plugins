@@ -7,7 +7,10 @@
     "compare-unseen",
     "pair-trees",
     "run-line-shown",
-    "entry-checker"
+    "entry-checker",
+    "installed-at",
+    "installed-link",
+    "version-ends-at"
   ],
   "pair_trees": true,
   "kind": "tool",
@@ -164,6 +167,9 @@
       "{name}@{versions}"
     ]
   },
+  "installed_at": ["node_modules/.pnpm/eslint@{version}/node_modules/eslint"],
+  "installed_link": "node_modules/eslint",
+  "version_ends_at": "_",
   "resolve_from": "node_modules",
   "locate": {
     "manifest": "package.json",
@@ -185,5 +191,5 @@
   "waive": {
     "comment": "// eslint-disable-next-line {entry} -- gragas waiver {waiver}"
   },
-  "wasm": "sha256:e103776d8de44d29275d62b9ddff0a75d25825763bd3a4421822efd15108373e"
+  "wasm": "sha256:750f8f5b322df44613096130b63a37411139b2a5b322ab926da913aed4e1374c"
 }

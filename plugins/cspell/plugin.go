@@ -139,7 +139,7 @@ func (Cspell) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	run := lastRun(req.Have)
+	_, run := plugin.LastRun(req.Have)
 	if run == nil {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "no run of cspell with the config in what was gathered")
 	}
@@ -184,7 +184,7 @@ func (Cspell) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 // Findings reads the run's JSON report: each issue is a word, keyed by the one entry. A run that did not exit 0 or 1
 // with a report free of errors did not run, and neither did one that reports a file that is no fixture.
 func (Cspell) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
-	run := lastRun(req.Have)
+	_, run := plugin.LastRun(req.Have)
 	if run == nil {
 		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
 	}
@@ -237,16 +237,6 @@ func (Cspell) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) 
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
 }
 
-// lastRun is the last run among the results, nil when there is none.
-func lastRun(have []wire.Result) *wire.Result {
-	for i := len(have) - 1; i >= 0; i-- {
-		if have[i].Kind == wire.KindRun {
-			return &have[i]
-		}
-	}
-	return nil
-}
-
 func exitOf(run *wire.Result) int {
 	if run.Exit == nil {
 		return -1
@@ -262,12 +252,6 @@ func failure(run *wire.Result, exit int, dir string) string {
 		why += ": " + scratch.Text(line, dir)
 	}
 	return why
-}
-
-// given is whether a request's value or options hold anything but null.
-func given(v wire.Value) bool {
-	t := strings.TrimSpace(string(v))
-	return t != "" && t != "null"
 }
 
 // importKey is the one option that is no setting: the dictionary packages imported.

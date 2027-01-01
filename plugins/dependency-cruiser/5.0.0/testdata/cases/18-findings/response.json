@@ -1,1 +1,13 @@
-{"ok":{"ran":true,"findings":[{"key":"no-circular","message":"no-circular","path":"bad/a.js","severity":"error"}]}}
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "no-circular",
+        "message": "no-circular",
+        "path": "bad/a.js",
+        "severity": "error"
+      }
+    ]
+  }
+}

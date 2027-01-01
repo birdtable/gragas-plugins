@@ -24,5 +24,5 @@
       "path": ".tools/bin/osv-scanner"
     }
   ],
-  "wasm": "sha256:7b629f3c741cdb0cf04e096ed09bef9beb2ce0d60c2f5fba024be6b1e885c6b8"
+  "wasm": "sha256:c05c184ff05b39e2dbeff1fef7a1b65d8f743240c285c58e5c86604a42b16a9f"
 }

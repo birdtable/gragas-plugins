@@ -1,1 +1,23 @@
-{"ok":{"findings":[{"column":1,"key":"no-debugger","path":"bad.js","line":1,"message":"Unexpected 'debugger' statement.","severity":"error"},{"column":20,"key":"eqeqeq","path":"bad.js","line":2,"message":"Expected '===' and instead saw '=='.","severity":"warning"}],"ran":true}}
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "no-debugger",
+        "message": "Unexpected 'debugger' statement.",
+        "path": "bad.js",
+        "line": 1,
+        "column": 1,
+        "severity": "error"
+      },
+      {
+        "key": "eqeqeq",
+        "message": "Expected '===' and instead saw '=='.",
+        "path": "bad.js",
+        "line": 2,
+        "column": 20,
+        "severity": "warning"
+      }
+    ]
+  }
+}

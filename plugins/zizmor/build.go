@@ -179,7 +179,7 @@ func written(e wire.PresetEntry, at string) (map[string]any, error) {
 	if _, ok := slices.BinarySearch(audits, e.Key); !ok {
 		return nil, plugin.Refusedf(at+"/key", "zizmor 1.32.0 has no audit %q", e.Key)
 	}
-	if given(e.Value) {
+	if plugin.Given(e.Value) {
 		return nil, plugin.Refusedf(at+"/value", "a zizmor entry takes no value: an ignore is the project's own, and %s has one", e.Key)
 	}
 	paths, err := listed(e, at+"/options")
@@ -211,7 +211,7 @@ func written(e wire.PresetEntry, at string) (map[string]any, error) {
 
 // listed is the entry's any-ref list. No options, no list and an empty list are the strict form.
 func listed(e wire.PresetEntry, at string) ([]string, error) {
-	if !given(e.Options) {
+	if !plugin.Given(e.Options) {
 		return nil, nil
 	}
 	var options map[string][]*string
@@ -316,10 +316,4 @@ func encoded(v any) (string, error) {
 		return "", plugin.Refusedf("/own/0", "the file cannot be written as JSON: %v", err)
 	}
 	return string(out) + "\n", nil
-}
-
-// given is whether a request's value or options hold anything but null.
-func given(v wire.Value) bool {
-	t := strings.TrimSpace(string(v))
-	return t != "" && t != "null"
 }

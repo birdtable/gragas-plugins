@@ -1,1 +1,19 @@
-{"ok":{"findings":[{"key":"body-empty","message":"body may not be empty","path":"messages/no-body.txt","severity":"error"},{"key":"header-max-length","message":"header must not be longer than 50 characters, current length is 72","path":"messages/no-body.txt","severity":"warning"}],"ran":true}}
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "body-empty",
+        "message": "body may not be empty",
+        "path": "messages/no-body.txt",
+        "severity": "error"
+      },
+      {
+        "key": "header-max-length",
+        "message": "header must not be longer than 50 characters, current length is 72",
+        "path": "messages/no-body.txt",
+        "severity": "warning"
+      }
+    ]
+  }
+}

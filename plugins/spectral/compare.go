@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -181,7 +182,7 @@ func hold(out *wire.CompareResponse, packages []wire.BuildPackage, wants map[str
 		if have.on {
 			theirs = severityNames[wireSeverity(have.severity)]
 		}
-		differs := have.on && have.value != nil && given(want.Value) && !sameDefinition(have.value, want.Value)
+		differs := have.on && have.value != nil && plugin.Given(want.Value) && !sameDefinition(have.value, want.Value)
 		if differs && !lines {
 			out.Unread = append(out.Unread, wire.Unread{File: own.Path, Why: "the definition of " + key + " is not the entry's, and which of the two forbids more is not told"})
 			continue

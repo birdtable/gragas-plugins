@@ -1,0 +1,5 @@
+plugins/eslint/memory_test.go	os.Environ	1	found when hatch oscode was first run
+plugins/eslint/memory_test.go	os/exec.Cmd.CombinedOutput	1	found when hatch oscode was first run
+plugins/eslint/memory_test.go	os/exec.Cmd.Env	1	found when hatch oscode was first run
+plugins/eslint/memory_test.go	os/exec.CommandContext	1	found when hatch oscode was first run
+plugins/eslint/memory_test.go	testing.common.TempDir	1	found when hatch oscode was first run

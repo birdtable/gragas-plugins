@@ -105,7 +105,7 @@ func entryRule(req wire.BuildRequest, e wire.BuildEntry, at string, miss func(id
 	if e.Key != entry {
 		return rule{}, plugin.Refusedf(at+"/key", "%q is no rule this plugin writes: it writes %s alone", e.Key, entry)
 	}
-	if given(e.Options) {
+	if plugin.Given(e.Options) {
 		return rule{}, plugin.Refusedf(at+"/options", "%s takes no option", e.Key)
 	}
 	if e.Off {

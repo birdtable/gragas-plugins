@@ -188,7 +188,7 @@ func (HTMLValidate) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.Round == 0 {
 		return wire.PlanResponse{Steps: []wire.Step{{Run: printing}}}, nil
 	}
-	print := lastRun(req.Have)
+	_, print := plugin.LastRun(req.Have)
 	if print == nil {
 		return wire.PlanResponse{}, plugin.Unreadablef("/have", "no run of html-validate in what was gathered")
 	}
@@ -248,7 +248,7 @@ func (HTMLValidate) Entries(req wire.EntriesRequest) (wire.EntriesResponse, erro
 
 // printedConfig is what the last run printed as the config.
 func printedConfig(have []wire.Result, dir string) ([]byte, error) {
-	run := lastRun(have)
+	_, run := plugin.LastRun(have)
 	if run == nil {
 		return nil, plugin.Unreadablef("/have", "no run of html-validate in what was gathered")
 	}
@@ -304,7 +304,7 @@ func (HTMLValidate) Findings(req wire.FindingsRequest) (wire.FindingsResponse, e
 	if err != nil {
 		return wire.FindingsResponse{}, err
 	}
-	run := lastRun(req.Have)
+	_, run := plugin.LastRun(req.Have)
 	if run == nil {
 		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
 	}
@@ -406,13 +406,4 @@ func relative(file, dir string) (string, bool) {
 	}
 	f = path.Clean(f)
 	return f, !path.IsAbs(f) && f != "." && f != ".." && !strings.HasPrefix(f, "../")
-}
-
-func lastRun(have []wire.Result) *wire.Result {
-	for i := len(have) - 1; i >= 0; i-- {
-		if have[i].Kind == wire.KindRun {
-			return &have[i]
-		}
-	}
-	return nil
 }

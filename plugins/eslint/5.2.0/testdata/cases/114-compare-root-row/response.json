@@ -1,0 +1,12 @@
+{
+  "ok": {
+    "lines": [],
+    "missing": [],
+    "unread": [
+      {
+        "file": "eslint.config.js",
+        "why": "the root: no config was printed"
+      }
+    ]
+  }
+}

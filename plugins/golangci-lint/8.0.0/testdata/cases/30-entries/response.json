@@ -1,0 +1,26 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "errcheck",
+        "on": true
+      },
+      {
+        "key": "gofmt",
+        "on": false
+      },
+      {
+        "key": "gofumpt",
+        "on": true
+      },
+      {
+        "key": "govet",
+        "on": true
+      },
+      {
+        "key": "revive",
+        "on": false
+      }
+    ]
+  }
+}

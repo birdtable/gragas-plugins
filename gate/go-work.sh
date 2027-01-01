@@ -113,7 +113,7 @@ case "$mode" in
       echo "go-work: go test in $d, GOWORK=$w"
       # $go is a command with its arguments, so it is split.
       # shellcheck disable=SC2086
-      env -u GOFLAGS GOWORK="$w" GOPRIVATE=github.com/birdtable $go -C "$root/$d" test -count=1 "${s#*:}" || exit 1
+      env -u GOFLAGS GOWORK="$w" GOPRIVATE=github.com/birdtable $go -C "$root/$d" test -count=1 -v "${s#*:}" || exit 1
     done ;;
   *) echo "go-work: no mode $mode" >&2; exit 1 ;;
 esac

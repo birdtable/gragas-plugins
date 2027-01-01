@@ -129,7 +129,7 @@ func (Knip) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err := ownMember(req.Have); err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	run := lastRun(req.Have)
+	_, run := plugin.LastRun(req.Have)
 	if run == nil {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "no run of knip with the config in what was gathered")
 	}
@@ -204,7 +204,7 @@ func (Knip) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	if err := ownMember(req.Have); err != nil {
 		return wire.FindingsResponse{}, err
 	}
-	run := lastRun(req.Have)
+	_, run := plugin.LastRun(req.Have)
 	if run == nil {
 		return wire.FindingsResponse{}, plugin.Unreadablef("/have", "no run in what was gathered")
 	}
@@ -258,16 +258,6 @@ func readsByItself(f string) bool {
 		return false
 	}
 	return path.Base(f) == manifestName || slices.Contains(sourceExtensions, path.Ext(f))
-}
-
-// lastRun is the last run among the results, nil when there is none.
-func lastRun(have []wire.Result) *wire.Result {
-	for i := len(have) - 1; i >= 0; i-- {
-		if have[i].Kind == wire.KindRun {
-			return &have[i]
-		}
-	}
-	return nil
 }
 
 // report reads a run: its issues, or why it is not a run that finished. knip exits 0 with no issue and 1 with some,

@@ -38,7 +38,7 @@ func TestAnEntryHoldsItsLintersSettings(t *testing.T) {
 		t.Errorf("with no run:\n%s\nwant\n%s", got, want)
 	}
 	run := wire.Result{Kind: wire.KindRun, Stdout: &wire.Bytes{Data: []byte(`{"Enabled":[{"Name":"depguard"},{"Name":"forbidigo"}]}`)}, Exit: new(int), Files: []wire.File{}}
-	if got := shown(t, []wire.Result{run}, config); got != want {
+	if got := shown(t, []wire.Result{run, noFormatters()}, config); got != want {
 		t.Errorf("with a run:\n%s\nwant\n%s", got, want)
 	}
 }

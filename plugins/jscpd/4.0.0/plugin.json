@@ -1,6 +1,6 @@
 {
   "contract": 4,
-  "needs": [],
+  "needs": ["installed-at", "installed-link", "version-ends-at"],
   "kind": "tool",
   "name": "jscpd",
   "version": "4.0.0",
@@ -21,6 +21,9 @@
     "run_line": "node_modules/.bin/jscpd --config .gragas/presets/jscpd/jscpd.json --exit-code=1 .",
     "install": ["npm", "install", "--save-dev", "--save-exact", "jscpd@5.4.4"]
   },
+  "installed_at": ["node_modules/.pnpm/jscpd@{version}/node_modules/jscpd"],
+  "installed_link": "node_modules/jscpd",
+  "version_ends_at": "_",
   "resolve_from": "node_modules",
   "locate": {"manifest": "package.json", "name": "/name", "version": "/version"},
   "programs": [
@@ -33,5 +36,5 @@
       "interpreter": "node"
     }
   ],
-  "wasm": "sha256:ce086fdca97e288343a27a865ca6517058bc35be123a5d496afa4828e638d284"
+  "wasm": "sha256:deef22b49ffc288ccf81e4cf79f9151011d862d57ace7dcc0a4cf41818b66432"
 }

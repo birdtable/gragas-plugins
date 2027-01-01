@@ -53,11 +53,11 @@ func keysOf(at string, e wire.BuildEntry) (map[string]any, error) {
 		return nil, plugin.Refusedf(at+"/severity", "lychee ranks a finding error, and %s asks %q", e.Key, e.Severity)
 	}
 	var offline *bool
-	if !given(e.Value) || json.Unmarshal(e.Value, &offline) != nil {
+	if !plugin.Given(e.Value) || json.Unmarshal(e.Value, &offline) != nil {
 		return nil, plugin.Refusedf(at+"/value", "the value of %s is true or false", e.Key)
 	}
 	keys := map[string]any{entryKey: *offline}
-	if !given(e.Options) {
+	if !plugin.Given(e.Options) {
 		return keys, nil
 	}
 	var options map[string]any
@@ -275,12 +275,6 @@ func (Lychee) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		out.Files = append(out.Files, wire.BuiltFile{Path: shownName, Text: string(s) + "\n", Role: wire.RoleShown})
 	}
 	return out, nil
-}
-
-// given is whether a request's value or options hold anything but null.
-func given(v wire.Value) bool {
-	t := strings.TrimSpace(string(v))
-	return t != "" && t != "null"
 }
 
 // tomlValue is a JSON value as TOML writes it: a whole number stays whole, and a null has no TOML form.

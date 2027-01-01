@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"path"
 	"slices"
 	"strings"
@@ -87,6 +88,40 @@ func TestCompareReadsThePrintsOfTheBuiltFile(t *testing.T) {
 	}
 }
 
+// TestCompareCallsNoRuleMissingForAnAstroPrintLeftOut: ten packages take more prints than a read holds, so the last
+// one's .astro print is not asked for. That says nothing of what ESLint holds there: the folder is named, unread.
+func TestCompareCallsNoRuleMissingForAnAstroPrintLeftOut(t *testing.T) {
+	var packages []packageEntries
+	for n := range 10 {
+		folder := fmt.Sprintf("p%d", n)
+		files := folder + "/**"
+		if n == 9 {
+			files += "/*.astro"
+		}
+		packages = append(packages, packageEntries{Folder: folder, Entries: []packageEntry{ofPackage("no-console", nil, []string{files}, []string{"logs"})}})
+	}
+	built := builtOf(t, "", packages...)
+	config := "import preset from \"" + builtTarget + "\";\n\nexport default [...preset];\n"
+	const rules = `{"no-console":[2]}`
+	out, err := buildPlugin(t).Compare(wire.CompareRequest{
+		ToolVersion:  "10.16.0",
+		Packages:     packages,
+		Built:        []wire.File{{Path: builtRead, Data: wire.Bytes{Data: []byte(built)}}},
+		Own:          []wire.File{{Path: builtPath, Data: wire.Bytes{Data: []byte(config)}}},
+		Results:      planned(t, builtPath, config, built, rules),
+		BuiltResults: planned(t, builtRead, built, built, rules),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Missing) != 0 {
+		t.Errorf("missing = %+v", out.Missing)
+	}
+	if !slices.ContainsFunc(out.Unread, func(u wire.Unread) bool { return strings.HasPrefix(u.Why, "p9: ") }) {
+		t.Errorf("p9 is not named: %+v", out.Unread)
+	}
+}
+
 // TestCompareSaysAWeakerRuleBesideAPackagesObject: the unread takes "covered" away and nothing else.
 func TestCompareSaysAWeakerRuleBesideAPackagesObject(t *testing.T) {
 	packages := []packageEntries{{Folder: "apps/web", Entries: []packageEntry{{PresetEntry: wire.PresetEntry{Key: "no-console", Target: "source", Severity: wire.SeverityError, Rules: []string{"logs"}}}}}}
@@ -140,10 +175,10 @@ func TestCompareSaysFilesOfOneKindThatAreIgnored(t *testing.T) {
 	}
 }
 
-// TestARowOfAPackageBeginsWithItsFolderAndOfTheRootWithNone: the root has no folder to name, so its rows do not begin
-// with a ": " of nothing.
-func TestARowOfAPackageBeginsWithItsFolderAndOfTheRootWithNone(t *testing.T) {
-	for folder, prefix := range map[string]string{"": "", "apps/web": "apps/web: "} {
+// TestARowOfAPackageBeginsWithItsFolderAndOfTheRootWithTheRoot: a row of a package says which one it is about, and the
+// root, which has no folder, in the words gragas names it by.
+func TestARowOfAPackageBeginsWithItsFolderAndOfTheRootWithTheRoot(t *testing.T) {
+	for folder, prefix := range map[string]string{"": "the root: ", "apps/web": "apps/web: "} {
 		packages := []packageEntries{{Folder: folder, Entries: []packageEntry{{PresetEntry: wire.PresetEntry{Key: "no-console", Target: "source", Severity: wire.SeverityError, Rules: []string{"logs"}}}}}}
 		built := builtOf(t, "", packages...)
 		config := "export default [{ rules: { \"no-console\": \"error\" } }, { files: [\"" + path.Join(folder, "**/*.{js,ts}") + "\"] }, { files: [\"" + path.Join(folder, "legacy/**") + "\"], rules: { \"no-console\": \"off\" } }];\n"

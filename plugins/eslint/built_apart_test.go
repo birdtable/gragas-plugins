@@ -68,6 +68,24 @@ func TestEveryGlobCountsFromTheRootAndTheLineSaysSo(t *testing.T) {
 	}
 }
 
+// TestAProjectInAFolderKeepsEveryGlobItWrote: in files and in exempt alike, no glob is cut or dropped for not
+// beginning with the folder the project stands in.
+func TestAProjectInAFolderKeepsEveryGlobItWrote(t *testing.T) {
+	globs := []string{"*/src/**", "{svc,web}/**"}
+	in := ofPackage("no-var", nil, globs, []string{"vars"})
+	out := ofPackage("no-debugger", nil, []string{"lib/**"}, []string{"debug"})
+	out.Exempt = globs
+	text := builtOf(t, "svc", packageEntries{Folder: "", Entries: []packageEntry{in, out}})
+	for _, want := range []string{
+		`["*/src/**", "**/*.`, `["{svc,web}/**", "**/*.`,
+		`"ignores": [` + "\n      " + `"*/src/**",` + "\n      " + `"{svc,web}/**"` + "\n    ]",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("want %s in:\n%s", want, text)
+		}
+	}
+}
+
 // readOver is the read of a project that takes the built text and adds own after it: its entries and the files probed.
 func readOver(t *testing.T, built, own string) (entries []wire.Entry, probed []string) {
 	t.Helper()

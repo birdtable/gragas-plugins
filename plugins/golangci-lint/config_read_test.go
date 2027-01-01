@@ -47,28 +47,30 @@ func TestTheBuiltFilesConfigIsReadOutsideARepository(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			dir := t.TempDir()
-			run := plan.Steps[0].Run
-			// The engine places the config itself, and then what the run asks for.
-			for _, f := range append([]wire.File{{Path: at, Data: wire.Bytes{Data: []byte(text)}}}, run.Place...) {
-				if err := os.WriteFile(filepath.Join(dir, f.Path), f.Data.Raw(), 0o600); err != nil {
-					t.Fatal(err)
+			var have []wire.Result
+			for i, step := range plan.Steps {
+				dir := t.TempDir()
+				run := step.Run
+				// The engine places the config itself, and then what the run asks for.
+				for _, f := range append([]wire.File{{Path: at, Data: wire.Bytes{Data: []byte(text)}}}, run.Place...) {
+					if err := os.WriteFile(filepath.Join(dir, f.Path), f.Data.Raw(), 0o600); err != nil {
+						t.Fatal(err)
+					}
 				}
+				var argv []string
+				for _, a := range run.Argv {
+					argv = append(argv, strings.Replace(a, "{scratch}", dir, 1))
+				}
+				r := tool.Dir(dir).Env("GOWORK=off", "GOLANGCI_LINT_CACHE="+t.TempDir()).Run(argv...)
+				if r.Code < 0 {
+					t.Fatal(r.Stderr)
+				}
+				have = append(have, wire.Result{Step: i, Kind: wire.KindRun, Exit: &r.Code,
+					Stdout: &wire.Bytes{Data: []byte(r.Stdout)}, Stderr: &wire.Bytes{Data: []byte(r.Stderr)}})
 			}
-			var argv []string
-			for _, a := range run.Argv {
-				argv = append(argv, strings.Replace(a, "{scratch}", dir, 1))
-			}
-			r := tool.Dir(dir).Env("GOWORK=off", "GOLANGCI_LINT_CACHE="+t.TempDir()).Run(argv...)
-			if r.Code < 0 {
-				t.Fatal(r.Stderr)
-			}
-			out, err := p.Entries(wire.EntriesRequest{Gathered: wire.Gathered{Config: g.Config, Have: []wire.Result{{
-				Kind: wire.KindRun, Exit: &r.Code,
-				Stdout: &wire.Bytes{Data: []byte(r.Stdout)}, Stderr: &wire.Bytes{Data: []byte(r.Stderr)},
-			}}}, Target: "source"})
+			out, err := p.Entries(wire.EntriesRequest{Gathered: wire.Gathered{Config: g.Config, Have: have}, Target: "source"})
 			if err != nil {
-				t.Fatalf("%v\n%s", err, r.Stderr)
+				t.Fatal(err)
 			}
 			for _, e := range out.Entries {
 				if e.Key == "errcheck" && e.On {

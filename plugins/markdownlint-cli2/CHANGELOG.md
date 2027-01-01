@@ -6,6 +6,12 @@ Since 4.0.0.
 
 - Built on gragas-plugin-sdk at commit 3b464163.
 
+**Added**
+
+- The manifest says where pnpm puts the tool (`installed_at`, `installed_link`, `version_ends_at`), so `check`
+  holds the version the project uses to the versions the plugin serves. With npm or Yarn the version stays not
+  known. An engine without `installed-at`, `installed-link` and `version-ends-at` refuses the plugin.
+
 ## 4.0.0
 
 Since 3.0.2. Plugin contract 4: `build` and `compare` take the place of `preset`. `build` writes

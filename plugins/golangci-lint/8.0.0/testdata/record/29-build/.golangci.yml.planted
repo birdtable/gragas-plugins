@@ -1,0 +1,34 @@
+{
+  "version": "2",
+  "linters": {
+    "enable": [
+      "errcheck"
+    ],
+    "exclusions": {
+      "paths": [
+        "(^|/)node_modules/"
+      ]
+    }
+  },
+  "formatters": {
+    "enable": [
+      "gofumpt"
+    ],
+    "exclusions": {
+      "paths": [
+        "(^|/)node_modules/"
+      ]
+    }
+  },
+  "severity": {
+    "default": "error"
+  },
+  "issues": {
+    "max-issues-per-linter": 0,
+    "max-same-issues": 0,
+    "uniq-by-line": false
+  },
+  "run": {
+    "relative-path-mode": "gitroot"
+  }
+}

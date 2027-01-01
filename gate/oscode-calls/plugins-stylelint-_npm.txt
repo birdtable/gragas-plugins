@@ -1,0 +1,16 @@
+plugins/stylelint/_npm/packages_test.go	os/exec.Cmd.CombinedOutput	1	found when hatch oscode was first run
+plugins/stylelint/_npm/packages_test.go	os/exec.Command	1	found when hatch oscode was first run
+plugins/stylelint/_npm/packages_test.go	testing.common.TempDir	2	found when hatch oscode was first run
+plugins/stylelint/_npm/placed_test.go	os/exec.Cmd.CombinedOutput	1	found when hatch oscode was first run
+plugins/stylelint/_npm/placed_test.go	os/exec.Cmd.Env	1	found when hatch oscode was first run
+plugins/stylelint/_npm/placed_test.go	os/exec.Cmd.Output	1	found when hatch oscode was first run
+plugins/stylelint/_npm/placed_test.go	os/exec.Cmd.Run	1	found when hatch oscode was first run
+plugins/stylelint/_npm/placed_test.go	os/exec.Command	3	found when hatch oscode was first run
+plugins/stylelint/_npm/placed_test.go	testing.common.TempDir	5	found when hatch oscode was first run
+plugins/stylelint/_npm/run_test.go	os/exec.Cmd.CombinedOutput	1	found when hatch oscode was first run
+plugins/stylelint/_npm/run_test.go	os/exec.Cmd.Output	1	found when hatch oscode was first run
+plugins/stylelint/_npm/run_test.go	os/exec.Command	2	found when hatch oscode was first run
+plugins/stylelint/_npm/run_test.go	testing.common.TempDir	2	found when hatch oscode was first run
+plugins/stylelint/_npm/shared_test.go	os/exec.Cmd.CombinedOutput	1	found when hatch oscode was first run
+plugins/stylelint/_npm/shared_test.go	os/exec.Command	1	found when hatch oscode was first run
+plugins/stylelint/_npm/shared_test.go	testing.common.TempDir	2	found when hatch oscode was first run

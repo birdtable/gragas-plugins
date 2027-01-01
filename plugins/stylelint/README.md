@@ -83,6 +83,11 @@ own properties, and it names its rule ids.
 
 `reportDescriptionlessDisables` is an entry too: it has no value, and reports a disable comment with no description.
 
+Where a line of `compare`'s answer differs in the value alone, `ours` and `theirs` are the values; where severity or
+options differ too, each is an object that says them. An override whose patterns name whole folders is said by the
+line's folders. The folders are from the project's root, and such a line has no line number: gragas records it for each
+folder, so an override widened to another folder is new.
+
 ## Not covered
 
 - A rule whose secondary options in the project's own JavaScript config hold a function loses it in `--print-config`,

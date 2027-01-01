@@ -1,6 +1,6 @@
 {
   "contract": 4,
-  "needs": ["compare-unseen", "off-entries"],
+  "needs": ["compare-unseen", "off-entries", "installed-at", "installed-link", "version-ends-at"],
   "kind": "tool",
   "name": "commitlint",
   "version": "4.0.0",
@@ -61,6 +61,9 @@
       "@commitlint/cli@21.3.0"
     ]
   },
+  "installed_at": ["node_modules/.pnpm/@commitlint+cli@{version}/node_modules/@commitlint/cli"],
+  "installed_link": "node_modules/@commitlint/cli",
+  "version_ends_at": "_",
   "resolve_from": "node_modules",
   "locate": {
     "manifest": "package.json",
@@ -87,5 +90,5 @@
     "inputs": [],
     "mark": false
   },
-  "wasm": "sha256:4e4e56525387e2e63ebfc6b980f3b13714230f27aa97403b270913b3c6f39ade"
+  "wasm": "sha256:a6fcc145d6290a0fd4d7a36df665b84d3637ec9a36364f2c66fb64f24a2a798f"
 }

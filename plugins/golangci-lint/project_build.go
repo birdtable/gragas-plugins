@@ -572,26 +572,69 @@ func leaveOutInstalled(root *yaml.Node) {
 	// The formatters' row is written where none is on too: gragas counts exclusions by their text, and the release's
 	// file, built with no project.yml, has to hold as many as the project's.
 	for _, block := range []string{"linters", "formatters"} {
-		// The project may have written the list under a dotted key, and a second spelling of one key is refused.
-		paths := valueAt(root, []string{block, "exclusions", "paths"})
-		if paths == nil {
-			paths = &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
-			put(foldedAt(foldedAt(root, block), "exclusions"), "paths", paths)
-		}
-		if paths.Kind != yaml.SequenceNode {
-			// The tool reads one string as rows parted by commas, and null as no row.
-			row := *paths
-			*paths = yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
-			if row.Tag == "!!str" && row.Value != "" {
-				for _, v := range strings.Split(row.Value, ",") {
-					paths.Content = append(paths.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: v})
-				}
-			}
-		}
+		paths := listMade(root, block, "exclusions", "paths")
 		if !slices.ContainsFunc(paths.Content, func(n *yaml.Node) bool { return n.Value == installedPackages }) {
 			paths.Content = append(paths.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: installedPackages})
 		}
 	}
+}
+
+// listMade is the list at path of the file, made where there is none.
+func listMade(root *yaml.Node, path ...string) *yaml.Node {
+	// The project may have written the list under a dotted key, and a second spelling of one key is refused.
+	list := valueAt(root, path)
+	if list == nil {
+		list = &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+		at := root
+		for _, key := range path[:len(path)-1] {
+			at = foldedAt(at, key)
+		}
+		put(at, path[len(path)-1], list)
+	}
+	if list.Kind != yaml.SequenceNode {
+		// The tool reads one string as rows parted by commas, and null as no row.
+		row := *list
+		*list = yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+		if row.Tag == "!!str" && row.Value != "" {
+			for _, v := range strings.Split(row.Value, ",") {
+				list.Content = append(list.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: v})
+			}
+		}
+	}
+	return list
+}
+
+// formattersOn is the preset with each formatter it has under linters.enable moved to formatters.enable, beside
+// those settings.yml turns on: the tool refuses a file with a formatter among the linters.
+func formattersOn(preset string) (string, error) {
+	root, err := document([]byte(preset))
+	if err != nil {
+		return "", err
+	}
+	enabled := valueAt(root, []string{"linters", "enable"})
+	if enabled == nil {
+		return preset, nil
+	}
+	var moved []*yaml.Node
+	enabled.Content = slices.DeleteFunc(enabled.Content, func(n *yaml.Node) bool {
+		is := slices.Contains(formatterNames, n.Value)
+		if is {
+			moved = append(moved, n)
+		}
+		return is
+	})
+	if len(moved) == 0 {
+		return preset, nil
+	}
+	list := listMade(root, "formatters", "enable")
+	for _, f := range moved {
+		if !slices.ContainsFunc(list.Content, func(n *yaml.Node) bool { return n.Value == f.Value }) {
+			list.Content = append(list.Content, f)
+		}
+	}
+	var b bytes.Buffer
+	writeJSON(&b, root)
+	return b.String(), nil
 }
 
 // foldedAt is mappingAt for a key the project may have written in other capitals: the tool reads both as one.
@@ -608,13 +651,9 @@ func foldedAt(m *yaml.Node, key string) *yaml.Node {
 // lines are checked against the file as preset writes it.
 func rootPaths(root *yaml.Node, mode string) ([]byte, error) {
 	put(mappingAt(root, "run"), "relative-path-mode", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: mode})
-	var b bytes.Buffer
-	writeJSON(&b, root)
 	// People read the built file, so it is indented.
 	var out bytes.Buffer
-	if err := json.Indent(&out, b.Bytes(), "", "  "); err != nil {
-		return nil, err
-	}
+	writeIndented(&out, root, 0)
 	out.WriteByte('\n')
 	return out.Bytes(), nil
 }
@@ -679,6 +718,12 @@ func scoped(root *yaml.Node, exclusions, severities []map[string]any, disabled [
 // withOwn is the file with the project's own lines, which win over the rulebook's: what they weaken, compare answers.
 // What would make the file load code, write, or read paths from elsewhere is still refused.
 func withOwn(base *yaml.Node, own []wire.File) (*yaml.Node, error) {
+	return layOver(base, own, document)
+}
+
+// layOver is withOwn with the reader of the project's file, which may hand on a tree already read. The tree it gives is
+// changed here.
+func layOver(base *yaml.Node, own []wire.File, read func([]byte) (*yaml.Node, error)) (*yaml.Node, error) {
 	for i, f := range own {
 		at := fmt.Sprintf("/own/%d", i)
 		if len(own) > 1 {
@@ -687,7 +732,11 @@ func withOwn(base *yaml.Node, own []wire.File) (*yaml.Node, error) {
 		if bytes.ContainsAny(f.Data.Raw(), lineBreaks) {
 			return nil, plugin.Refusedf(at, "the file holds %s", lineBreakWhy)
 		}
-		theirs, over, err := readJSON(f.Data.Raw())
+		root, err := read(f.Data.Raw())
+		if err != nil {
+			return nil, plugin.Refusedf(at, "%v", err)
+		}
+		theirs, over, err := asRead(root)
 		if err != nil {
 			return nil, plugin.Refusedf(at, "%v", err)
 		}
@@ -699,14 +748,15 @@ func withOwn(base *yaml.Node, own []wire.File) (*yaml.Node, error) {
 			return nil, plugin.Refusedf(at, "%v", err)
 		}
 		// An escaped one is in the JSON as written, and reading it as YAML below would fold it away.
-		if breaksLine(out) {
+		if mayBreak(out) && breaksLine(out) {
 			return nil, plugin.Refusedf(at, "the file holds %s", lineBreakWhy)
 		}
-		merged, err := document(out)
+		merged, err := readMerged(out)
 		if err != nil {
 			return nil, plugin.Refusedf(at, "%v", err)
 		}
-		if _, _, err := settingsBlocks(theirs); err != nil {
+		// Only the reading can fail: what asRead took is written as JSON.
+		if err := readInto(map[string]any{}, theirs); err != nil {
 			return nil, plugin.Refusedf(at, "%v", err)
 		}
 		if movesPaths(theirs, "") {
@@ -732,7 +782,7 @@ func withOwn(base *yaml.Node, own []wire.File) (*yaml.Node, error) {
 		var b bytes.Buffer
 		writeJSON(&b, merged)
 		b.WriteByte('\n')
-		if breaksLine(b.Bytes()) {
+		if mayBreak(b.Bytes()) && breaksLine(b.Bytes()) {
 			return nil, plugin.Refusedf(at, "the file holds %s", lineBreakWhy)
 		}
 		base = merged
@@ -804,8 +854,23 @@ func (p *plug) shownText(r wire.BuildRequest) (string, []wire.NotDone, error) {
 		return "", nil, plugin.Refusedf("/shown", "%v", err)
 	}
 	put(mappingAt(root, "linters"), "default", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "none"})
+	// default: none turns no formatter off, so one that settings.yml turns on and no entry here binds is taken out.
+	// The key may hold a string, which the tool reads as rows: listMade makes the list of it.
+	if valueAt(root, []string{"formatters", "enable"}) != nil {
+		on := listMade(root, "formatters", "enable")
+		on.Content = slices.DeleteFunc(on.Content, func(n *yaml.Node) bool { return !bindsOn(second, n.Value) })
+	}
 	text, err := rootPaths(root, builtPathMode)
 	return string(text), built.NotDone, err
+}
+
+// bindsOn is whether an entry of r holds key on: one of its rules is not left out of its folder.
+func bindsOn(r wire.BuildRequest, key string) bool {
+	return slices.ContainsFunc(r.Packages, func(pkg wire.BuildPackage) bool {
+		return slices.ContainsFunc(pkg.Entries, func(e wire.BuildEntry) bool {
+			return e.Key == key && slices.ContainsFunc(e.Rules, func(rule string) bool { return !off(r, rule, pkg.Folder) })
+		})
+	})
 }
 
 // ofShown is what the second build could not do for a rule at report or a value that waits, less what said holds

@@ -1,0 +1,17 @@
+plugins/golangci-lint/comments_test.go	os/exec.Cmd.CombinedOutput	1	found when hatch oscode was first run
+plugins/golangci-lint/comments_test.go	os/exec.CommandContext	1	found when hatch oscode was first run
+plugins/golangci-lint/comments_test.go	testing.common.TempDir	1	found when hatch oscode was first run
+plugins/golangci-lint/config_read_test.go	testing.common.TempDir	2	found when hatch oscode was first run
+plugins/golangci-lint/layer_test.go	os/exec.Cmd.CombinedOutput	1	found when hatch oscode was first run
+plugins/golangci-lint/layer_test.go	os/exec.CommandContext	1	found when hatch oscode was first run
+plugins/golangci-lint/layer_test.go	testing.common.TempDir	1	found when hatch oscode was first run
+plugins/golangci-lint/module_paths_test.go	os/exec.Cmd.CombinedOutput	1	found when hatch oscode was first run
+plugins/golangci-lint/module_paths_test.go	os/exec.CommandContext	1	found when hatch oscode was first run
+plugins/golangci-lint/module_paths_test.go	testing.common.TempDir	2	found when hatch oscode was first run
+plugins/golangci-lint/node_modules_test.go	os/exec.Cmd.CombinedOutput	1	found when hatch oscode was first run
+plugins/golangci-lint/node_modules_test.go	os/exec.CommandContext	1	found when hatch oscode was first run
+plugins/golangci-lint/node_modules_test.go	testing.common.TempDir	1	found when hatch oscode was first run
+plugins/golangci-lint/tool_test.go	os.Environ	1	found when hatch oscode was first run
+plugins/golangci-lint/tool_test.go	os/exec.Cmd.CombinedOutput	1	found when hatch oscode was first run
+plugins/golangci-lint/tool_test.go	os/exec.CommandContext	1	found when hatch oscode was first run
+plugins/golangci-lint/tool_test.go	testing.common.TempDir	3	found when hatch oscode was first run

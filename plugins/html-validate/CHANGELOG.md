@@ -4,6 +4,8 @@
 
 Since 4.0.0.
 
+- `compare` gives a line whose options alone differ from the entry's as the two option objects, as the rules take no
+  value, so a project can keep its own.
 - The manifest names the config files `check` compares, and the flat configs that stop the comparison.
 - Built on gragas-plugin-sdk at commit 3b464163.
 - `compare` answers each entry of the plan against what html-validate printed of the project's own config. A setting
@@ -13,6 +15,12 @@ Since 4.0.0.
   and the plan prints the built files.
 - What `compare` cannot see whole is an `unseen` row, and a weaker line carries the project's whole value. A flat
   config's rc files and a config below the project's root are `unseen` rows.
+
+**Added**
+
+- The manifest says where pnpm puts the tool (`installed_at`, `installed_link`, `version_ends_at`), so `check`
+  holds the version the project uses to the versions the plugin serves. With npm or Yarn the version stays not
+  known. An engine without `installed-at`, `installed-link` and `version-ends-at` refuses the plugin.
 
 ## 4.0.0
 

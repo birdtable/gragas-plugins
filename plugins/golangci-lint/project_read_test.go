@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -67,4 +68,72 @@ func TestAFileReadAsJSONIsTheNodeItsJSONReadsAs(t *testing.T) {
 		}
 	}
 	walk(got, want)
+}
+
+// longProject is a long file of the project's own: many depguard rows, and after them one line that switches a linter of
+// the rulebook's off, on the line it answers with.
+func longProject() (text []byte, off int) {
+	var own strings.Builder
+	own.WriteString("linters:\n  settings:\n    depguard:\n      rules:\n        widgets:\n          deny:\n")
+	for i := 0; own.Len() < 360<<10; i++ {
+		fmt.Fprintf(&own, "            - pkg: example.test/widget/part%05d\n              desc: a made-up part, take the sprocket instead, é\n", i)
+	}
+	own.WriteString("  disable:\n    - errcheck\n")
+	return []byte(own.String()), strings.Count(own.String(), "\n")
+}
+
+// compareLongProject builds with the long file and asks compare about it. large counts the texts over half its size that
+// the YAML library reads in compare alone.
+func compareLongProject(t *testing.T) (got wire.CompareResponse, off, large int) {
+	t.Helper()
+	own, off := longProject()
+	packages := []wire.BuildPackage{{Tags: []string{}, Entries: []wire.BuildEntry{{
+		PresetEntry: wire.PresetEntry{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1"}},
+		Files:       []string{}, Exempt: []string{},
+	}}}}
+	files := []wire.File{file(mergeFile, own)}
+	p := newTest(t)
+	built, err := p.Build(wire.BuildRequest{ToolVersion: "2.15.0", Inputs: noSettings(), Own: files, Packages: packages})
+	if err != nil {
+		t.Fatal(err)
+	}
+	was := onYAML
+	onYAML = func(n int) {
+		if n > len(own)/2 {
+			large++
+		}
+	}
+	t.Cleanup(func() { onYAML = was })
+	got, err = p.Compare(wire.CompareRequest{Packages: packages, Own: files,
+		Built: []wire.File{file(asGragasGives, []byte(built.Files[0].Text))}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got, off, large
+}
+
+// TestACompareHasTheYAMLLibraryReadOnlyTheProjectsFile holds the reads of a long config, not its time: the built file is
+// JSON and is read as JSON, and the project's file is read once.
+func TestACompareHasTheYAMLLibraryReadOnlyTheProjectsFile(t *testing.T) {
+	if _, _, large := compareLongProject(t); large != 1 {
+		t.Errorf("the YAML library read a long text %d times, want 1", large)
+	}
+}
+
+// TestACompareAnswersTheLinesOfALongFile: what compare lays over the entries it takes from the file it has read, and the
+// lines it answers with are still the file's.
+func TestACompareAnswersTheLinesOfALongFile(t *testing.T) {
+	got, off, _ := compareLongProject(t)
+	var weaker, first []int
+	for _, l := range got.Lines {
+		switch {
+		case l.Verdict == wire.VerdictWeaker:
+			weaker = append(weaker, l.Line)
+		case len(first) == 0:
+			first = append(first, l.Line)
+		}
+	}
+	if !slices.Equal(weaker, []int{off}) || !slices.Equal(first, []int{7}) {
+		t.Errorf("weaker on lines %v and the first other line on %v, want %d and 7", weaker, first, off)
+	}
 }

@@ -14,9 +14,15 @@ Since 7.0.5. It is the only version the folder holds.
 - Where no `go.mod` covers the project, `gragas` prints no run line or hook line of golangci-lint and asks for no CI
   step of it (`wiring.go_module`).
 - `comments` lists the comments of `.go` files that switch a linter off.
+- An entry's key may name a formatter. `build` writes it under `formatters.enable`, and the config read runs
+  `golangci-lint formatters` beside `linters`.
 
 **Changed**
 
+- A line of `compare` that gives a linter's setting another number has the linter's whole options on both sides, as
+  objects.
+- A number that switches a check off (`funlen.lines` or `funlen.statements` below 0, `cyclop.package-average` at 0 or
+  below) is looser than any limit, and a line with one is not offered to keep.
 - The plugin names no warning level, because a finding of any severity fails a run of golangci-lint. The entry of a
   trial rule is written at the level it is bound at, and `not_done` says it fails as an error here. What a project meets: a finding of a trial rule fails golangci-lint's own
   run, and `gragas check` lists it and does not fail on it.

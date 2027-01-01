@@ -1,1 +1,23 @@
-{"ok":{"findings":[{"column":10,"key":"color-no-hex","line":2,"message":"Disallowed hex color \"#fff\" (color-no-hex)","path":"planted.css","severity":"error"},{"column":12,"key":"declaration-property-value-disallowed-list","line":3,"message":"Disallowed value \"none\" for property \"outline\" (declaration-property-value-disallowed-list)","path":"planted.css","severity":"warning"}],"ran":true}}
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "color-no-hex",
+        "message": "Disallowed hex color \"#fff\" (color-no-hex)",
+        "path": "planted.css",
+        "line": 2,
+        "column": 10,
+        "severity": "error"
+      },
+      {
+        "key": "declaration-property-value-disallowed-list",
+        "message": "Disallowed value \"none\" for property \"outline\" (declaration-property-value-disallowed-list)",
+        "path": "planted.css",
+        "line": 3,
+        "column": 12,
+        "severity": "warning"
+      }
+    ]
+  }
+}

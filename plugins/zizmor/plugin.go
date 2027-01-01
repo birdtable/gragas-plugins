@@ -82,7 +82,7 @@ func (Zizmor) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	run := lastRun(req.Have)
+	_, run := plugin.LastRun(req.Have)
 	if run == nil {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "no run of zizmor with the config in what was gathered")
 	}
@@ -204,7 +204,7 @@ func (Zizmor) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) 
 	if err != nil {
 		return wire.FindingsResponse{}, err
 	}
-	run := lastRun(req.Have)
+	_, run := plugin.LastRun(req.Have)
 	if run == nil {
 		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
 	}
@@ -262,16 +262,6 @@ func inScratch(file, dir string) (string, bool) {
 		return f, false
 	}
 	return rest, true
-}
-
-// lastRun is the last run among the results, nil when there is none.
-func lastRun(have []wire.Result) *wire.Result {
-	for i := len(have) - 1; i >= 0; i-- {
-		if have[i].Kind == wire.KindRun {
-			return &have[i]
-		}
-	}
-	return nil
 }
 
 // report reads a run: its rows, or why it is not an audit that finished. The plan turns off the codes by severity,

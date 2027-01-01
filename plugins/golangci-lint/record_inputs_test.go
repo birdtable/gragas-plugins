@@ -36,6 +36,7 @@ func TestTheRecordInputsAreTheBuiltFiles(t *testing.T) {
 		"11-build": {"11-build"},
 		"17-build": {"17-build", "21-build"},
 		"23-build": {"23-build"},
+		"29-build": {"29-build"},
 	} {
 		dir := filepath.Join(bundle, "testdata", "record", folder)
 		var held []string

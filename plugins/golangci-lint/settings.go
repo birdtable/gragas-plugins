@@ -63,8 +63,8 @@ func readSettings(inputs []wire.File) (settings, error) {
 		return s, s.refusef("%v", err)
 	}
 	// The checks here ask for a key by its path, and the placed file is merged key by key: a dotted key in the root or
-	// in linters would pass the first and stand beside the nested one in the second.
-	for _, m := range []*yaml.Node{root, child(root, "linters")} {
+	// in linters or formatters would pass the first and stand beside the nested one in the second.
+	for _, m := range []*yaml.Node{root, child(root, "linters"), child(root, "formatters"), child(child(root, "formatters"), "exclusions")} {
 		if m == nil || m.Kind != yaml.MappingNode {
 			continue
 		}
@@ -80,7 +80,7 @@ func readSettings(inputs []wire.File) (settings, error) {
 		}
 	}
 	// What the plugin writes goes into these mappings, so each is one, under the name the plugin writes.
-	for _, at := range [][]string{{"linters"}, {"linters", "settings"}, {"issues"}, {"run"}} {
+	for _, at := range [][]string{{"linters"}, {"linters", "settings"}, {"formatters"}, {"issues"}, {"run"}} {
 		m := root
 		if len(at) == 2 {
 			m = child(root, at[0])
@@ -113,13 +113,18 @@ func (s settings) joined(preset string) (string, []string, error) {
 	on := standardLinters()
 	if enable := valueAt(root, []string{"linters", "enable"}); enable != nil {
 		for _, e := range enable.Content {
-			on = append(on, e.Value)
+			// A formatter's name stands here until formattersOn moves it, and it is no linter that is on.
+			if !slices.Contains(formatterNames, e.Value) {
+				on = append(on, e.Value)
+			}
 		}
 	}
 	off := map[string]bool{}
 	var notes []string
 	for _, name := range s.blocks {
 		switch {
+		case slices.Contains(formatterNames, name):
+			return "", nil, s.refusef("linters.settings.%s names a formatter, whose settings golangci-lint reads under formatters.settings.%s", name, name)
 		case slices.Contains(on, name):
 		case slices.Contains(enableable, name):
 			off[name] = true

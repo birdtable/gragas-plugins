@@ -1,0 +1,3 @@
+plugins/cspell/reporter_test.go	os/exec.Cmd.CombinedOutput	1	found when hatch oscode was first run
+plugins/cspell/reporter_test.go	os/exec.Command	1	found when hatch oscode was first run
+plugins/cspell/reporter_test.go	testing.common.TempDir	1	found when hatch oscode was first run

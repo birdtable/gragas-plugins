@@ -3,7 +3,10 @@
   "needs": [
     "off-entries",
     "built-results",
-    "compare-unseen"
+    "compare-unseen",
+    "installed-at",
+    "installed-link",
+    "version-ends-at"
   ],
   "kind": "tool",
   "name": "html-validate",
@@ -49,6 +52,9 @@
       "html-validate@11.29.0"
     ]
   },
+  "installed_at": ["node_modules/.pnpm/html-validate@{version}/node_modules/html-validate"],
+  "installed_link": "node_modules/html-validate",
+  "version_ends_at": "_",
   "resolve_from": "node_modules",
   "locate": {
     "manifest": "package.json",
@@ -70,5 +76,5 @@
   "waive": {
     "comment": "<!-- [html-validate-disable-next {entry} -- gragas waiver {waiver}] -->"
   },
-  "wasm": "sha256:48f21edb8558f908b814afe459734276de257e99dc54049a39c2bbc4d951a093"
+  "wasm": "sha256:b6689520dd4834b25fb7c9f868966ffd526c592d437f83439f980e937a0e68d8"
 }
