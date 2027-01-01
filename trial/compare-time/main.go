@@ -25,6 +25,9 @@ import (
 	"github.com/tetratelabs/wazero/sys"
 )
 
+// whole is how the line of funlen ends where it has both whole options.
+const whole = `"rule":"go.fun.1","folders":[],"verdict":"weaker","ours":{"lines":60,"statements":40},"theirs":{"lines":500,"statements":40},"looser":true}`
+
 // gragas's limits of one call. The time limit is only said here, not held: the trial times a call past it too.
 const (
 	timeLimit   = 30 * time.Second
@@ -68,10 +71,11 @@ func trial(module string, size, runs int) error {
 	return nil
 }
 
-// request is a compare of a project file of at least size bytes, all depguard rows, over a small built file.
+// request is a compare of a project file of at least size bytes, depguard rows but for one number of funlen that
+// differs from its entry's, so that compare answers funlen's whole options and merges the file for them.
 func request(size int) ([]byte, error) {
 	var own strings.Builder
-	own.WriteString("linters:\n  settings:\n    depguard:\n      rules:\n        widgets:\n          deny:\n")
+	own.WriteString("linters:\n  settings:\n    funlen:\n      lines: 500\n    depguard:\n      rules:\n        widgets:\n          deny:\n")
 	for i := 0; own.Len() < size; i++ {
 		fmt.Fprintf(&own, "            - pkg: example.test/widget/part%05d\n              desc: a made-up part, take the sprocket instead\n", i)
 	}
@@ -82,8 +86,12 @@ func request(size int) ([]byte, error) {
 		"packages": []object{{"folder": "", "tags": []string{}, "entries": []object{{
 			"key": "errcheck", "target": "source", "severity": "error", "trial": false,
 			"rules": []string{"go.err.1"}, "files": []string{}, "exempt": []string{},
+		}, {
+			"key": "funlen", "target": "source", "severity": "error", "trial": false,
+			"rules": []string{"go.fun.1"}, "files": []string{}, "exempt": []string{},
+			"options": object{"lines": 60, "statements": 40},
 		}}}},
-		"built":   []object{file(".gragas/presets/golangci-lint/.golangci.yml", `{"linters":{"enable":["errcheck"]}}`)},
+		"built":   []object{file(".gragas/presets/golangci-lint/.golangci.yml", `{"linters":{"enable":["errcheck","funlen"],"settings":{"funlen":{"lines":60,"statements":40}}}}`)},
 		"own":     []object{file(".golangci.yml", own.String())},
 		"results": []any{},
 	}})
@@ -137,6 +145,9 @@ func timed(name string, config wazero.RuntimeConfig, wasm, in []byte, runs int) 
 		}
 		if err := json.Unmarshal(out.Bytes(), &answer); err != nil || answer.OK == nil {
 			return fmt.Errorf("call %d answered no lines: %.300s", i, out.String())
+		}
+		if !bytes.Contains(out.Bytes(), []byte(whole)) {
+			return fmt.Errorf("call %d: no line of funlen has its whole options, so the time counts for nothing", i)
 		}
 		fmt.Printf("%s: call %d took %.2f s of %s, %d lines, %d bytes answered, sha256 %x, memory %d MiB\n",
 			name, i, took.Seconds(), timeLimit, len(answer.OK.Lines), out.Len(), sha256.Sum256(out.Bytes()), mem.peak>>20)

@@ -27,12 +27,10 @@ jobs:
           cache: false
       - name: build golangci-lint's module from this source, to be thrown away
         run: go run github.com/go-task/task/v3/cmd/task@v3.54.0 wasm -- plugins/golangci-lint "$RUNNER_TEMP/plugin.wasm"
-      - name: time compare, compiled and interpreted, at each size
+      - name: time compare, compiled and interpreted, where a line asks for the merge
         working-directory: trial/compare-time
         env:
           GOWORK: "off"
         run: |
           nproc
-          for kib in 360 20 60 120; do
-            go run . -module "$RUNNER_TEMP/plugin.wasm" -kib "$kib"
-          done
+          go run . -module "$RUNNER_TEMP/plugin.wasm"
