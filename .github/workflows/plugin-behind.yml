@@ -2,8 +2,9 @@
 # behind it, and the two answers compared (gate/record/behind.go). By hand: a push to a branch behind/<name>.
 # golangci-lint also gets a findings run over a module that imports the standard library, and one over a
 # module that imports a package of the module cache. A call gragas cannot run without the block, such as one
-# whose config is code, has the job for that side (gate/record/open.go). It runs the branch's code, so its token reads the
-# repository and nothing else, and it holds no secret. It pushes nothing and builds no plugin.wasm.
+# whose config is code, has the job for that side (gate/record/open.go). Its job also shows what golangci-lint does
+# with an import that cannot be loaded. It runs the branch's code, so its token reads the repository and nothing else,
+# and it holds no secret. It pushes nothing and builds no plugin.wasm.
 name: plugin-behind
 
 on:
@@ -94,6 +95,33 @@ jobs:
           if [ -e "$OUT/behind.md" ]; then
             cat "$OUT/behind.md" >> "$GITHUB_STEP_SUMMARY"
           fi
+      # What the pinned golangci-lint prints, and how it ends, where one package of a made-up module imports
+      # something that cannot be loaded and another has an ordinary finding: once with the import named in
+      # go.mod, once without. It shows and judges nothing, so it is never red.
+      - name: an import that cannot be loaded
+        if: always() && matrix.plugin == 'golangci-lint'
+        run: |
+          sh gate/hatch.sh tools fetch -C . --pins tools.yaml --bin "$RUNNER_TEMP/unloaded/bin" --platform linux/amd64 golangci-lint
+          for module in named unnamed; do
+            mkdir -p "$RUNNER_TEMP/unloaded/$module/broken" "$RUNNER_TEMP/unloaded/$module/found"
+            printf 'module probe\n\ngo 1.24\n' > "$RUNNER_TEMP/unloaded/$module/go.mod"
+            printf 'package broken\n\nimport _ "example.invalid/missing"\n' > "$RUNNER_TEMP/unloaded/$module/broken/broken.go"
+            printf 'package found\n\nimport "os"\n\nfunc F() {\n\tos.Remove("x")\n}\n' > "$RUNNER_TEMP/unloaded/$module/found/found.go"
+          done
+          printf '\nrequire example.invalid/missing v1.0.0\n' >> "$RUNNER_TEMP/unloaded/named/go.mod"
+          for module in named unnamed; do
+            cd "$RUNNER_TEMP/unloaded/$module"
+            echo "== the import $module in go.mod"
+            if "$RUNNER_TEMP/unloaded/bin/golangci-lint" run ./... > ../stdout 2> ../stderr; then
+              echo "exit 0"
+            else
+              echo "exit $?"
+            fi
+            echo "-- stdout"
+            head -c 8000 ../stdout
+            echo "-- stderr"
+            head -c 8000 ../stderr
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
