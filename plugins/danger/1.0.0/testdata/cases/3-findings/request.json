@@ -1,0 +1,32 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "findings",
+  "body": {
+    "tool_version": "14.2.2",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".gragas/presets/danger/rules.json",
+        "data": {
+          "text": "{\"rules\":{\"supply.bumps.1\":{\"level\":\"error\"}}}"
+        }
+      }
+    ],
+    "have": [
+      {
+        "round": 1,
+        "step": 0,
+        "kind": "run",
+        "exit": 1,
+        "stdout": {
+          "text": "{\"fails\":[{\"message\":\"supply.bumps.1: two bumps\",\"file\":\"package.json\",\"line\":1}],\"warnings\":[]}"
+        },
+        "files": null
+      }
+    ],
+    "fixtures": [
+      "package.json"
+    ]
+  }
+}

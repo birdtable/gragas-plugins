@@ -1,0 +1,14 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "supply.bumps.1",
+        "message": "supply.bumps.1: two bumps",
+        "path": "package.json",
+        "line": 1,
+        "severity": "error"
+      }
+    ]
+  }
+}

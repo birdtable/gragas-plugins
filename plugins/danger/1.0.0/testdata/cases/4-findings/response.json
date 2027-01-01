@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "Danger exited 0 and printed no report",
+    "findings": []
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "rules.json",
+        "text": "{\n  \"rules\": {\n    \"supply.bumps.1\": {\n      \"level\": \"error\"\n    }\n  }\n}\n",
+        "role": "built",
+        "folder": ""
+      }
+    ],
+    "requires": [],
+    "lines": [],
+    "not_done": []
+  }
+}

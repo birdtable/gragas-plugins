@@ -1,0 +1,77 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "danger",
+        "argv": [
+          "local",
+          "--base",
+          "9341294679587eba5022bf166b1b91c8129e7fe0",
+          "--failOnErrors",
+          "--outputJSON",
+          "--dangerfile",
+          "node_modules/gragas-danger/dangerfile.js"
+        ],
+        "place": [
+          {
+            "path": ".git/HEAD",
+            "data": {
+              "text": "ref: refs/heads/main\n"
+            }
+          },
+          {
+            "path": ".git/objects/10/3a1595bfb19d1a67aafc50d5895acb05084cea",
+            "data": {
+              "base64": "eJwAMwDM/2Jsb2IgNDMAeyJkZXBlbmRlbmNpZXMiOnsiYSI6IjEuMC4wIiwiYiI6IjEuMC4wIn19CgMAjDUN0w=="
+            }
+          },
+          {
+            "path": ".git/objects/5c/050c0778130368eb3538d05fdc8257762ae4fd",
+            "data": {
+              "base64": "eJwAMwDM/2Jsb2IgNDMAeyJkZXBlbmRlbmNpZXMiOnsiYSI6IjEuMS4wIiwiYiI6IjEuMS4wIn19CgMAjE8N1Q=="
+            }
+          },
+          {
+            "path": ".git/objects/84/3405cd90752d54e3f69d3e9bdd7e409c478b0e",
+            "data": {
+              "base64": "eJwAMADP/3RyZWUgNDAAMTAwNjQ0IHBhY2thZ2UuanNvbgAQOhWVv7GdGmeq/FDViVrLBQhM6gMActIRdg=="
+            }
+          },
+          {
+            "path": ".git/objects/93/41294679587eba5022bf166b1b91c8129e7fe0",
+            "data": {
+              "base64": "eJyMzTEOAiEQhWFrTjG9zVMGWRJjvAowz0iyuGZF4/Et9AB2f/EnX116b0N2Pm7GSsqkXhGqJcSwt6D0l0Myz1TMIhWpapwK6PJzXJdV+M79PlOOvzi32yvPzU4C2QKA+wqD/7yu5AfdZwBShC5G"
+            }
+          },
+          {
+            "path": ".git/objects/a2/5bef7ecd2180eebe9bd391e707758738b234a0",
+            "data": {
+              "base64": "eJyMzjmKAzEQRuGJdQrlk5RKOwyDr1Lq+kU39EYjGx/fgX0AZy94wTcd27YM60r8GRdgtUhigSTWkDl5oITepavX2JD9FDX2psGccmEftvrguIaUaywZTSIxt+5Saq5VNxXHFbmDjNzHfFwWT9nOFfbvE7dlf8i66L8l+0tEZN6igW9eM0PUvAYABkg8dQ=="
+            }
+          },
+          {
+            "path": ".git/objects/d8/a62aea62d47263ee84ffafd3d5be73c5d5fbd4",
+            "data": {
+              "base64": "eJwAMADP/3RyZWUgNDAAMTAwNjQ0IHBhY2thZ2UuanNvbgBcBQwHeBMDaOs1ONBf3IJXdirk/QMAV0oQXw=="
+            }
+          },
+          {
+            "path": ".git/refs/heads/main",
+            "data": {
+              "text": "a25bef7ecd2180eebe9bd391e707758738b234a0\n"
+            }
+          },
+          {
+            "path": "node_modules/gragas-danger/dangerfile.js",
+            "data": {
+              "text": "// supply.bumps.1: a dependency bump is its own change: one direct bump, and nothing but what belongs to it.\n// A test copy. Danger supplies `danger`, `fail` and `schedule`: so this file loads no module.\nconst ID = \"supply.bumps.1\"\nconst PARTS = [\"dependencies\", \"devDependencies\", \"optionalDependencies\", \"peerDependencies\"]\nconst LOCKS = [\"go.sum\", \"package-lock.json\", \"pnpm-lock.yaml\", \"pnpm-workspace.yaml\", \"yarn.lock\", \"bun.lock\", \"bun.lockb\"]\nconst INDIRECT = /^\\/\\/[^\\S\\ufeff]*indirect(;[^\\S\\ufeff]+\\S[^]*)?$/\nconst isManifest = (path) =\u003e /(^|\\/)(package\\.json|go\\.mod)$/.test(path)\n\n// The modules go.mod names itself, and those it puts in the place of another.\nfunction goModules(text) {\n  const out = []\n  let block = \"\"\n  for (const line of text.split(\"\\n\").map((l) =\u003e l.replace(/^[ \\t\\r]+|[ \\t\\r]+$/g, \"\"))) {\n    const code = line.replace(/\\s*\\/\\/[^]*$/, \"\")\n    const opens = /^(require|replace|exclude|retract)\\s*\\($/.exec(code)\n    if (code === \")\") block = \"\"\n    else if (opens) block = opens[1]\n    else {\n      const words = code.split(/\\s+/).map((word) =\u003e word.replace(/^[\"`]|[\"`]$/g, \"\"))\n      const directive = block || words.shift()\n      if (directive === \"require\" \u0026\u0026 /^v\\S/.test(words[1] ?? \"\")) {\n        if (!INDIRECT.test(/\\/\\/[^]*$/.exec(line)?.[0] ?? \"\")) out.push(words[0])\n      } else if (directive === \"replace\" \u0026\u0026 words.includes(\"=\u003e\")) {\n        const [module, version] = words.slice(words.indexOf(\"=\u003e\") + 1)\n        if (/^v\\S/.test(version ?? \"\")) out.push(module)\n      }\n    }\n  }\n  return [...new Set(out)]\n}\n\n// The versions a manifest gives each dependency it names itself, one set for each name.\nfunction versions(path, text) {\n  let pairs\n  if (path.endsWith(\"go.mod\")) {\n    pairs = goModules(text).flatMap((name) =\u003e {\n      const literal = name.replace(/[.+?^${}()|[\\]\\\\*]/g, \"\\\\$\u0026\")\n      return [...text.matchAll(new RegExp(`(?:^|\\\\s)${literal}\\\\s+(v\\\\S+)`, \"gm\"))].map((m) =\u003e [name, m[1]])\n    })\n  } else {\n    const manifest = JSON.parse(text)\n    pairs = PARTS.flatMap((part) =\u003e Object.entries(manifest?.[part] ?? {})).filter(([, range]) =\u003e !/^(workspace|file|link):/.test(String(range)))\n  }\n  const all = new Map()\n  for (const [name, version] of pairs) all.set(name, (all.get(name) ?? new Set()).add(version))\n  return all\n}\n\nconst same = (a, b) =\u003e a.size === b.size \u0026\u0026 [...a].every((v) =\u003e b.has(v))\n\nschedule(async () =\u003e {\n  const { modified_files: modified, created_files: created, deleted_files: deleted } = danger.git\n  const moved = new Set()\n  const manifests = modified.filter(isManifest).sort()\n  for (const path of manifests) {\n    const text = await danger.git.diffForFile(path)\n    // Danger reads a file it could not read as \"\": that is no run, never no bump.\n    if (!text || !text.before || !text.after) throw new Error(`${path} was read as empty before or after the change`)\n    const [now, was] = [versions(path, text.after), versions(path, text.before)]\n    for (const name of now.keys()) if (was.has(name) \u0026\u0026 !same(now.get(name), was.get(name))) moved.add(name)\n  }\n  const bumped = [...moved].sort()\n  if (!bumped.length) return\n  if (bumped.length \u003e 1) fail(`${ID}: ${bumped.length} direct dependencies are bumped in one change (${bumped.join(\", \")}): bump one in each change`, manifests[0], 1)\n  const beside = [...new Set([...modified, ...created, ...deleted])].sort()\n  for (const path of beside) {\n    if (isManifest(path) || LOCKS.includes(path.split(\"/\").at(-1)) || /(^|\\/)vendor\\//.test(path)) continue\n    fail(`${ID}: ${path} changes beside the bump of ${bumped.join(\", \")}: a bump is its own change`, path, 1)\n  }\n})\n"
+            }
+          }
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}
