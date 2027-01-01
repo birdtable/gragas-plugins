@@ -73,7 +73,18 @@ grep -q 'PNPMFILE RAN' <<<"$said" && { echo 'TRIAL pnpmfile-kept-out: WRONG, the
 # A workspace file written as one mapping in braces, which the script's look for "only" does not find.
 project "$work/braces" "$mit" '"semver":"7.6.3"'
 printf '{packages: [a, b], only: dev}\n' >"$work/braces/pnpm-workspace.yaml"
-ask braces-only-dev "$work/braces" red 'declares semver, which the list does not hold'
+# pnpm 11 narrows the list by "only", so the policy misses the package; pnpm 12 lists it and sees its licence.
+case $(pnpm --version) in
+11.*) only_dev='declares semver, which the list does not hold' only_prod='declares semver, which the list does not hold' ;;
+*) only_dev='licence ISC: semver' only_prod='licence ISC: semver' ;;
+esac
+ask braces-only-dev "$work/braces" red "$only_dev"
+
+project "$work/bracesprod" "$mit" "$mit"
+printf '{"name":"b","version":"1.0.0","devDependencies":{"semver":"7.6.3"}}\n' >"$work/bracesprod/b/package.json"
+(cd "$work/bracesprod" && pnpm install --silent --no-frozen-lockfile)
+printf '{packages: [a, b], only: prod}\n' >"$work/bracesprod/pnpm-workspace.yaml"
+ask braces-only-prod "$work/bracesprod" red "$only_prod"
 
 # Many named files: Windows takes about 32,000 characters on a command line.
 many() { # many <dir> <count>
