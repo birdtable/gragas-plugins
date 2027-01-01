@@ -180,7 +180,9 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 		Msg string `json:"msg"`
 	}
 	member(t, doc, "not_checked", &rows)
+	t.Logf("check shows %q", shown)
 	for _, row := range rows {
+		t.Logf("check says not checked: %s", row.Msg)
 		if strings.Contains(row.Msg, "on lib/tsconfig.json") {
 			t.Errorf("check says that lib's config is not run: %s", row.Msg)
 		}
