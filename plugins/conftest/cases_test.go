@@ -244,7 +244,7 @@ func TestTheRunLineIsTheProofsRun(t *testing.T) {
 	if filled := strings.Join(words, " "); filled == "" || !strings.Contains(" "+line+" ", " "+filled+" ") {
 		t.Errorf("run_line does not hold the setting's words %q", filled)
 	}
-	_, exec, ok := strings.Cut(script("", []string{"a"}), "\nexec conftest ")
+	_, exec, ok := strings.Cut(script("", []scripted{{"a", []string{"a.yml"}}}), "\nexec conftest ")
 	flags, files, cut := strings.Cut(exec, " -- ")
 	if !ok || !cut || files != "\"$@\"\n" {
 		t.Fatalf("the script ends %q", exec)

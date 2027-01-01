@@ -14,7 +14,7 @@ const good = "package gragas.pinned\n\nimport rego.v1\n\ndeny contains msg if {\
 
 func ruled(key string, options any, rules ...string) wire.BuildEntry {
 	text, _ := json.Marshal(options)
-	return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "config", Severity: wire.SeverityError,
+	return wire.BuildEntry{Files: []string{"**/*.yml"}, PresetEntry: wire.PresetEntry{Key: key, Target: "config", Severity: wire.SeverityError,
 		Options: wire.Value(text), Rules: rules}}
 }
 
@@ -98,9 +98,13 @@ func TestTheScriptHoldsTheMarkAndThePolicyNamesAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "# made by us\n" + scriptHead + "exec conftest test --config-file .gragas/presets/conftest/c.toml --capabilities .gragas/presets/conftest/caps.json" +
+	list := "git -c core.quotePath=false ls-files --"
+	want := "# made by us\nset -euf\nnames=$(" + list + " ':(glob)**/*.yml')\n" +
+		"[ -n \"$(" + list + " ':(glob)**/*.yml')\" ] || echo 'conftest: no file git tracks is one of the policy also' >&2\n" +
+		"[ -n \"$(" + list + " ':(glob)**/*.yml')\" ] || echo 'conftest: no file git tracks is one of the policy pinned' >&2\n" +
+		scriptHead + "exec conftest test --config-file .gragas/presets/conftest/c.toml --capabilities .gragas/presets/conftest/caps.json" +
 		" --policy .gragas/presets/conftest/also.rego --policy .gragas/presets/conftest/pinned.rego" +
-		" --parser ignore --combine --all-namespaces --show-builtin-errors --no-fail=false --ignore= --data= --update= -- \"$@\"\n"
+		" --parser= --combine --all-namespaces --show-builtin-errors --no-fail=false --ignore= --data= --update= -- \"$@\"\n"
 	last := got.Files[len(got.Files)-1]
 	if last.Path != "run.sh" || last.Text != want {
 		t.Errorf("%s:\n%s", last.Path, last.Text)
@@ -121,12 +125,12 @@ func TestBuildNamesARuleOnTrialThatStillDenies(t *testing.T) {
 	}
 }
 
-// TestBuildNamesWhatAnEntryNarrows: a policy judges every tracked file, so files, exempt and a package's folder are
-// said as not done.
+// TestBuildNamesWhatAnEntryNarrows: a policy judges every file of the run, so exempt and a package's folder are said as
+// not done.
 func TestBuildNamesWhatAnEntryNarrows(t *testing.T) {
 	entry := ruled("pinned", policy{Rego: good}, "r.1")
-	files, exempt := entry, entry
-	files.Files, exempt.Exempt = []string{"a/*"}, []string{"b/*"}
+	exempt := entry
+	exempt.Exempt = []string{"b/*"}
 	web := func(e wire.BuildEntry) wire.BuildPackage {
 		return wire.BuildPackage{Folder: "web", Entries: []wire.BuildEntry{e}}
 	}
@@ -135,7 +139,6 @@ func TestBuildNamesWhatAnEntryNarrows(t *testing.T) {
 		want     string
 	}{
 		"nothing":                 {[]wire.BuildPackage{{Entries: []wire.BuildEntry{entry}}, web(entry)}, ""},
-		"files":                   {[]wire.BuildPackage{{Entries: []wire.BuildEntry{files}}}, "r.1 files []"},
 		"exempt":                  {[]wire.BuildPackage{{Entries: []wire.BuildEntry{exempt}}}, "r.1 exempt []"},
 		"exempt in a package":     {[]wire.BuildPackage{{Entries: []wire.BuildEntry{entry}}, web(exempt)}, "r.1 exempt [web]"},
 		"one package's own entry": {[]wire.BuildPackage{web(entry)}, "r.1 entry [web]"},
@@ -148,6 +151,43 @@ func TestBuildNamesWhatAnEntryNarrows(t *testing.T) {
 		if err != nil || strings.Join(said, "; ") != c.want {
 			t.Errorf("%s: %q, %v, want %q", name, said, err, c.want)
 		}
+	}
+}
+
+func TestBuildRefusesAPatternThatCouldNameMore(t *testing.T) {
+	for _, p := range []string{"", "/a.yml", ".", "a/./b.yml", "../a.yml", "a//b.yml", "a/", "a'b", "a b", "a\nb", "$a", ":(top)a", "!a", "a?", "[a]", "{a,b}"} {
+		e := ruled("pinned", policy{Rego: good}, "r.1")
+		e.Files = []string{"ok/*.yml", p}
+		if _, err := buildOf(wire.BuildRequest{}, e); err == nil || !strings.Contains(err.Error(), "pattern") {
+			t.Errorf("%q: %v", p, err)
+		}
+	}
+	e := ruled("pinned", policy{Rego: good}, "r.1")
+	e.Files = nil
+	if _, err := buildOf(wire.BuildRequest{}, e); err == nil || !strings.Contains(err.Error(), "names no files") {
+		t.Errorf("no files: %v", err)
+	}
+}
+
+func TestAPackagesPatternsAreHeldToItsFolder(t *testing.T) {
+	e := ruled("pinned", policy{Rego: good}, "r.1")
+	e.Files = []string{"**/a.yml", "web/b.yml", "other/c.yml"}
+	build := func(folder string) (wire.BuildResponse, error) {
+		return Conftest{}.Build(wire.BuildRequest{Packages: []wire.BuildPackage{{Folder: folder, Entries: []wire.BuildEntry{e}}}})
+	}
+	out, err := build("web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "':(glob)other/c.yml' ':(glob)web/**/a.yml' ':(glob)web/b.yml'"; !strings.Contains(out.Files[len(out.Files)-1].Text, want) {
+		t.Errorf("no %s in %s", want, out.Files[len(out.Files)-1].Text)
+	}
+	if !slices.ContainsFunc(out.NotDone, func(n wire.NotDone) bool { return n.What == "files" && strings.Contains(n.Why, "other/c.yml") }) {
+		t.Errorf("%+v", out.NotDone)
+	}
+	// The folder is a project's own word and stands in the script.
+	if _, err := build("we b"); err == nil || !strings.Contains(err.Error(), "pattern") {
+		t.Errorf("a folder with a space: %v", err)
 	}
 }
 

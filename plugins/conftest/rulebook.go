@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -14,9 +15,10 @@ import (
 )
 
 // The rulebook's policies run apart from the project's own, in one run with every setting as a flag, so the project's
-// conftest.toml changes nothing there. Conftest reads every file as lines of text and all of them as one input. The
-// manifest's run line starts the script build writes, which is the same run over the files git tracks, with the config
-// and capabilities file build writes; a proof places its own copies of both, and never takes an example's.
+// conftest.toml changes nothing there. Conftest reads each JSON or YAML file by its ending and hands all of them to a
+// policy as one input. The manifest's run line starts the script build writes, which is the same run over the files git
+// tracks of those the entries name, with the config and capabilities file build writes; a proof places its own copies of
+// both, and never takes an example's.
 
 // capabilities is what a policy of the rulebook may call: OPA 1.21.1's list, without what reaches the network, the
 // process, the clock or chance, and with none of Conftest's own functions, two of which read any file.
@@ -53,15 +55,14 @@ func runFlags(config, caps string, policies []string) []string {
 	for _, p := range policies {
 		argv = append(argv, "--policy", p)
 	}
-	return append(argv, "--parser", "ignore", "--combine", "--all-namespaces", "--show-builtin-errors",
+	return append(argv, "--parser=", "--combine", "--all-namespaces", "--show-builtin-errors",
 		"--no-fail=false", "--ignore=", "--data=", "--update=")
 }
 
-// scriptHead is the project's run up to Conftest. A name is split from the next at a line's end alone, no pattern is
-// expanded, and "./" before it keeps "-" and "--no-fail" names. Whatever cannot be judged ends the run red.
-const scriptHead = `set -euf
-names=$(git -c core.quotePath=false ls-files)
-[ -n "$names" ] || { echo 'conftest: git names no file' >&2; exit 1; }
+// scriptHead is the project's run from git's list up to Conftest. A name is split from the next at a line's end alone,
+// no pattern is expanded, and "./" before it keeps "-" and "--no-fail" names. Whatever cannot be judged ends the run red:
+// also a file of another ending, which Conftest would read by another parser, one of them a program.
+const scriptHead = `[ -n "$names" ] || { echo 'conftest: git names no file of the policies' >&2; exit 1; }
 nl='
 '
 case "$nl$names" in *"$nl\""*) echo 'conftest: git quotes a file name, which is not judged' >&2; exit 1 ;; esac
@@ -70,22 +71,61 @@ IFS=$nl
 set -- $names
 for n; do
 	[ ! -d "$n" ] || { printf 'conftest: %s is a folder, which is not judged\n' "$n" >&2; exit 1; }
+	case $n in
+	*.json | *.yaml | *.yml) ;;
+	*) printf 'conftest: %s is not JSON or YAML by its ending, and is not judged\n' "$n" >&2; exit 1 ;;
+	esac
 done
 `
 
-// script is the start script build writes. Nothing stands in it but the mark and the policies' names, which hold no
-// sign a shell reads.
-func script(mark string, names []string) string {
-	policies := make([]string, len(names))
-	for i, n := range names {
-		policies[i] = presetsDir + "/" + n + ".rego"
+const listed = "git -c core.quotePath=false ls-files --"
+
+// scripted is a policy as the script names it: its entries' patterns, each checked by patterned.
+type scripted struct {
+	name     string
+	patterns []string
+}
+
+// patternRe is what a pattern may hold: between single quotes in the script none of these ends them, and after
+// ":(glob)" none adds another of git's magic words.
+var patternRe = regexp.MustCompile(`^[A-Za-z0-9/._*-]+$`)
+
+// patterned is whether p names files below the project's folder: "." or an empty part would name more, ".." others.
+func patterned(p string) bool {
+	return patternRe.MatchString(p) && !slices.ContainsFunc(strings.Split(p, "/"), func(part string) bool {
+		return part == "" || part == "." || part == ".."
+	})
+}
+
+func pathspecs(patterns []string) string {
+	var out strings.Builder
+	for _, p := range slices.Compact(slices.Sorted(slices.Values(patterns))) {
+		out.WriteString(" ':(glob)" + p + "'")
 	}
-	head := ""
+	return out.String()
+}
+
+// script is the start script build writes. Nothing stands in it but the mark, the policies' names and their patterns,
+// none of which holds a sign a shell reads between single quotes.
+func script(mark string, ours []scripted) string {
+	var policies, patterns []string
+	for _, p := range ours {
+		policies = append(policies, presetsDir+"/"+p.name+".rego")
+		patterns = append(patterns, p.patterns...)
+	}
+	text := ""
 	if mark != "" {
-		head = "# " + mark + "\n"
+		text = "# " + mark + "\n"
+	}
+	text += "set -euf\nnames=$(" + listed + pathspecs(patterns) + ")\n"
+	// A policy with no file would be green over the other policies' files, without a word.
+	if len(ours) > 1 {
+		for _, p := range ours {
+			text += "[ -n \"$(" + listed + pathspecs(p.patterns) + ")\" ] || echo 'conftest: no file git tracks is one of the policy " + p.name + "' >&2\n"
+		}
 	}
 	flags := runFlags(presetsDir+"/"+builtConfig, presetsDir+"/"+builtCapabilities, policies)
-	return head + scriptHead + "exec " + program + " " + strings.Join(flags, " ") + " -- \"$@\"\n"
+	return text + scriptHead + "exec " + program + " " + strings.Join(flags, " ") + " -- \"$@\"\n"
 }
 
 // said is what build writes above a policy, for the findings to read.
@@ -197,6 +237,14 @@ func rulebookSteps(ours []built, fixtures []string) []wire.Step {
 // something checked, since a result of nothing is a policy that never fired; and every finding names, as its file, one
 // of the files asked, since the input is all of them at once.
 func rulebookFindings(ours []built, runs []wire.Result, dir string, fixtures []string) ([]wire.Finding, string) {
+	// The script judges no other file, so a proof over one would show what no project sees.
+	if len(ours) > 0 {
+		for _, f := range fixtures {
+			if !slices.Contains([]string{".json", ".yaml", ".yml"}, path.Ext(f)) {
+				return nil, fmt.Sprintf("the rulebook's policies read .json, .yaml and .yml, and %s is none", f)
+			}
+		}
+	}
 	want := min(len(ours), 1)
 	if len(runs) != want {
 		return nil, fmt.Sprintf("the rulebook's policies need %d runs, and %d were gathered", want, len(runs))

@@ -50,6 +50,7 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		}
 	}
 	built := map[string]policy{}
+	patterns := map[string][]string{}
 	atRoot := map[string]bool{}
 	for _, pkg := range req.Packages {
 		for _, e := range pkg.Entries {
@@ -74,7 +75,7 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 				return wire.BuildResponse{}, plugin.Refusedf(fmt.Sprintf("/packages/%d/entries/%d/options", i, j), "the policy %q has two texts, and one project holds one", e.Key)
 			}
 			built[e.Key] = p
-			// A policy gets every file git tracks, whatever its entry narrows.
+			// A run hands every policy the files of all the patterns, whatever one entry narrows.
 			where := []string{}
 			if pkg.Folder != "" {
 				where = []string{pkg.Folder}
@@ -86,11 +87,18 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 					}
 				}
 			}
-			if len(e.Files) > 0 {
-				said("files", "a policy judges every file it is given, not the entry's files alone")
+			for _, f := range e.Files {
+				in, ok := inside(f, pkg.Folder)
+				if !ok {
+					said("files", f+" cannot be held to the package's folder, and names files outside it too")
+				}
+				if !patterned(in) {
+					return wire.BuildResponse{}, plugin.Refusedf(fmt.Sprintf("/packages/%d/entries/%d/files", i, j), "the policy %q has the pattern %q: a pattern holds letters, digits and / . _ - * alone, and no empty part, . or ..", e.Key, in)
+				}
+				patterns[e.Key] = append(patterns[e.Key], in)
 			}
 			if len(e.Exempt) > 0 {
-				said("exempt", "a policy judges every file it is given, the exempt ones too")
+				said("exempt", "a policy judges every file of the run, the exempt ones too")
 			}
 			if pkg.Folder != "" && !atRoot[e.Key] {
 				said("entry", "one run holds for the whole project, so the policy of this folder judges every folder")
@@ -114,8 +122,9 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			out.NotDone = append(out.NotDone, wire.NotDone{Rule: l.Rule, What: "level-warn", Folders: l.Folders, Why: "the policy's deny rule ends the run red whatever level the project sets"})
 		}
 	}
-	keys := slices.Sorted(maps.Keys(built))
-	for _, key := range keys {
+	var ours []scripted
+	for _, key := range slices.Sorted(maps.Keys(built)) {
+		ours = append(ours, scripted{key, patterns[key]})
 		p := built[key]
 		text := p.Rego
 		if !strings.HasSuffix(text, "\n") {
@@ -135,9 +144,21 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		out.Files = append(out.Files,
 			wire.BuiltFile{Path: builtConfig, Text: config, Role: wire.RoleBuilt},
 			wire.BuiltFile{Path: builtCapabilities, Text: marked(req.Mark), Role: wire.RoleBuilt},
-			wire.BuiltFile{Path: builtScript, Text: script(req.Mark, keys), Role: wire.RoleBuilt})
+			wire.BuiltFile{Path: builtScript, Text: script(req.Mark, ours), Role: wire.RoleBuilt})
 	}
 	return out, nil
+}
+
+// inside is a pattern of an entry, counted from the root, as it holds in a package's folder: one that names the folder
+// first, or one at any depth, which the folder is put before. It answers false for any other, and gives it as it is.
+func inside(pattern, folder string) (string, bool) {
+	switch {
+	case folder == "" || strings.HasPrefix(pattern, folder+"/"):
+		return pattern, true
+	case strings.HasPrefix(pattern, "**/"):
+		return folder + "/" + pattern, true
+	}
+	return pattern, false
 }
 
 // readEntry is an entry's policy. It refuses what would make a policy of ours pass in silence: a package that is not
@@ -167,6 +188,9 @@ func readEntry(e wire.BuildEntry, at string) (policy, error) {
 		return p, plugin.Refusedf(at+"/options", "the policy %q has no deny, violation or warn rule, so it would check nothing", e.Key)
 	}
 	// Conftest exits 0 where there are warnings alone, so the rule's word is the entry's severity.
+	if len(e.Files) == 0 {
+		return p, plugin.Refusedf(at+"/files", "the policy %q names no files, and it is run over the files its entry names alone", e.Key)
+	}
 	// Conftest runs such a rule wherever it stands, so the word is refused anywhere after the package line.
 	switch rest := withoutPackage(blanked); {
 	case e.Severity == wire.SeverityWarning && denyRe.MatchString(rest):

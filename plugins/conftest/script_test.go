@@ -50,7 +50,7 @@ func TestTheScriptHandsConftestEveryNameWhole(t *testing.T) {
 			}
 		}
 		// Files that a shell's pattern of another name would find.
-		for _, f := range []string{"i/page.tsx", "x", "y"} {
+		for _, f := range []string{"i/page.json", "x.yml", "y.yml"} {
 			if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(f)), 0o700); err != nil {
 				t.Fatal(err)
 			}
@@ -58,7 +58,7 @@ func TestTheScriptHandsConftestEveryNameWhole(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := os.WriteFile(filepath.Join(dir, builtScript), []byte(script("made by us", []string{"a"})), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, builtScript), []byte(script("made by us", []scripted{{"a", []string{"**/*.json", "**/*.yml", "**/*.yaml", "sub", "ok.toml"}}, {"b", []string{"none/*.yml"}}})), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		cmd := exec.Command(sh, builtScript)
@@ -67,12 +67,18 @@ func TestTheScriptHandsConftestEveryNameWhole(t *testing.T) {
 		return string(out), err
 	}
 	path := stub + string(os.PathListSeparator) + os.Getenv("PATH")
-	names := []string{"--no-fail", "-", "[id]/page.tsx", "i/page.tsx", "x y", "x", "y", "é.yml", "*"}
-	out, err := run(t, path, nil, names...)
+	names := []string{"--no-fail.json", "-.json", "[id]/page.json", "i/page.json", "x y.yml", "x.yml", "y.yml", "é.yaml", "*.yml"}
+	// A file no policy names is not handed over.
+	out, err := run(t, path, nil, append(slices.Clone(names), "tsconfig.txt")...)
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	got := strings.Split(strings.TrimSpace(strings.ReplaceAll(out, "\r", "")), "\n")
+	said := "conftest: no file git tracks is one of the policy b"
+	if !slices.Contains(got, said) {
+		t.Errorf("a policy with no file is not said: %q", got)
+	}
+	got = slices.DeleteFunc(got, func(l string) bool { return l == said })
 	want := make([]string, len(names))
 	for i, n := range names {
 		want[i] = "<./" + n + ">"
@@ -88,11 +94,12 @@ func TestTheScriptHandsConftestEveryNameWhole(t *testing.T) {
 		names   []string
 		why     string
 	}{
-		"no file":                {path, nil, nil, "names no file"},
-		"a line's end in a name": {path, nil, []string{"ok", "a\nb"}, "quotes a file name"},
-		"a quote in a name":      {path, nil, []string{"ok", `a"b`}, "quotes a file name"},
-		"a folder on the list":   {path, []string{"sub"}, []string{"ok", "sub"}, "is a folder"},
-		"no git":                 {stub, nil, []string{"ok"}, "git"},
+		"no file":                {path, nil, []string{"a.txt"}, "names no file"},
+		"a line's end in a name": {path, nil, []string{"ok.yml", "a\nb.yml"}, "quotes a file name"},
+		"a quote in a name":      {path, nil, []string{"ok.yml", `a"b.yml`}, "quotes a file name"},
+		"a folder on the list":   {path, []string{"sub"}, []string{"ok.yml", "sub"}, "is a folder"},
+		"another ending":         {path, nil, []string{"ok.yml", "ok.toml"}, "not JSON or YAML"},
+		"no git":                 {stub, nil, []string{"ok.yml"}, "git"},
 	} {
 		out, err := run(t, c.path, c.folders, c.names...)
 		if err == nil || !strings.Contains(out, c.why) || strings.Contains(out, "<./") {

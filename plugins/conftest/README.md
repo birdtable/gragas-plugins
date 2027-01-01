@@ -48,34 +48,40 @@ line, not even as a variable's name; comments and strings are free. A project th
 `.gragas/presets/conftest/<name>.rego`, with an empty config `c.toml`, a capabilities file `caps.json` and the start script
 `run.sh`, which the run line `sh .gragas/presets/conftest/run.sh` starts. The script takes git's list of files and starts
 Conftest once, naming each policy file: a file added to that folder is not loaded, and a missing one ends the run red.
-A rule on trial whose policy has a `deny` is told it is not done, since it ends the run red. So are an entry's `files`
-and `exempt`, and an entry that one package alone has: a policy judges every file git tracks. A policy of
-the project's own takes another package than `gragas`, and runs apart, as above.
+A rule on trial whose policy has a `deny` is told it is not done, since it ends the run red. So are an entry's
+`exempt`, and an entry that one package alone has. A policy of the project's own takes another package than `gragas`,
+and runs apart, as above.
 
-One run judges every policy. Conftest reads each file as lines of text, and all of them as one input:
-`[{"path": ..., "contents": [[{"Value": ..., "Original": ...}]]}]`. So a policy:
+An entry names its files in `files`: patterns as git's `:(glob)` reads them, counted from the root, of letters, digits
+and `/ . _ - *` alone, with no empty part, `.` or `..`. A build refuses an entry without one and any other pattern. In a
+package, a pattern starting `**/` is held to the package's folder, and the folder takes the same signs.
 
-- picks its files by the end of `path` after a `/`: it starts `./` in a project and with another folder in a proof, so
-  "only at the root" can't be proven and run alike;
-- reads `Original`, never `Value`, which has lost backslashes and spaces at the end, and takes a `\r` off the end;
-- reads YAML or JSON itself. `yaml.unmarshal` gives the first document alone, so the text is cut at each line that
-  begins one (`---`). A file the policy is for that `yaml.is_valid` or `json.is_valid` refuses is a finding;
+One run judges every policy, over the files git tracks that any pattern names. Conftest reads each by its ending,
+`.json`, `.yaml` or `.yml`, and hands all of them to every policy as one input, `[{"path": ..., "contents": ...}]`, a
+document to an item. So a policy:
+
+- picks its own files by the end of `path` after a `/`: it starts `./` in a project and with another folder in a proof,
+  so "only at the root" can't be proven and run alike;
+- gets one item for each document of a YAML file and for each element of a file whose top is an array. A file that is
+  `[]` is not in the input at all, so a policy that needs a file denies where its `path` is missing;
+- reads YAML as version 1.1: the key `on` of a workflow arrives as `true`;
 - puts the path and the rule into `msg`, since Conftest prints `Combined` for the file;
 - gives each finding as `{"msg": ..., "file": <path>}`. Without a file of those asked, a proof did not run;
 - gives `msg` as text: Conftest drops an entry of `deny` that is neither text nor an object without a word.
 
-TOML and HCL are not read. The capabilities file leaves out what reaches the network, the process, the clock or chance,
-and every function of Conftest's own.
+The capabilities file leaves out what reaches the network, the process, the clock or chance, and every function of
+Conftest's own.
 
 The limits:
 
 - A proof holds that every policy checked something and that no exception was reported. In a project, gragas prints the
   run line and the gate that runs it sees Conftest's exit code alone.
-- The run takes every file git tracks. A name git quotes (a line's end, a quote, a backslash or a control character), a
-  tracked submodule or link to a folder, an empty list and a list too long for the system each end the run red, so a
-  project with one can't be green. The list is never split over several runs: a policy would see a part of the files.
+- A named file of another ending, and one that does not parse, end the run red. A policy whose patterns name no file,
+  while another's do, is said on standard error and does not end the run red.
+- Conftest starts a new document only at a line that is `---` and nothing else, in the file's own line ends. After a
+  separator written otherwise it reads the first document alone.
+- A name git quotes (a line's end, a quote, a backslash or a control character), a named submodule or link to a folder,
+  an empty list and a list too long for the system each end the run red. The list is never split over several runs: a
+  policy would see a part of the files.
 - A rulebook with no policy builds no script, so a printed run line ends red.
 - The script needs `sh`, `git` and `sed`; on Windows, Git's own shell has them.
-- Conftest's time for a line of text grows with the square of its length, so a minified file of some MB holds the run
-  for minutes.
-- A file that is not UTF-8 reaches a policy as broken text.

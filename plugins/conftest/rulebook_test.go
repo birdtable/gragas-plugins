@@ -22,19 +22,19 @@ func ran(stdout string) wire.Result {
 func TestTheRulebooksRunStandsApartFromTheProjects(t *testing.T) {
 	config := []wire.Config{conf(configFile, "policy = \".gragas/presets/conftest\"\nno-fail = true\n")}
 	got, err := Conftest{}.Plan(wire.PlanRequest{Gathered: gathered(config, read(0, 0, written("a"), written("b"))),
-		For: wire.ForRun, Target: "config", Round: 1, Fixtures: []string{"--no-fail", "f.yml"}})
+		For: wire.ForRun, Target: "config", Round: 1, Fixtures: []string{"--no-fail.json", "f.yml"}})
 	if err != nil || len(got.Steps) != 1 {
 		t.Fatalf("%+v, %v", got, err)
 	}
 	argv := got.Steps[0].Run.Argv
 	for _, want := range []string{"--capabilities", "--show-builtin-errors", "--no-fail=false", "--suppress-exceptions=false",
-		"--quiet=false", "--ignore=", "--data=", "--update=", "--all-namespaces", "ignore", "--combine",
+		"--quiet=false", "--ignore=", "--data=", "--update=", "--all-namespaces", "--parser=", "--combine",
 		"{scratch}/" + presetsDir + "/a.rego", "{scratch}/" + presetsDir + "/b.rego"} {
 		if !slices.Contains(argv, want) {
 			t.Errorf("no %s in %v", want, argv)
 		}
 	}
-	if end := slices.Index(argv, "--"); end < 0 || !slices.Equal(argv[end+1:], []string{"{scratch}/--no-fail", "{scratch}/f.yml"}) {
+	if end := slices.Index(argv, "--"); end < 0 || !slices.Equal(argv[end+1:], []string{"{scratch}/--no-fail.json", "{scratch}/f.yml"}) {
 		t.Errorf("the files do not stand after --: %v", argv)
 	}
 	if len(got.Steps[0].Run.Place) != 2 {
@@ -42,10 +42,16 @@ func TestTheRulebooksRunStandsApartFromTheProjects(t *testing.T) {
 	}
 }
 
+func TestAProofOverAFileTheScriptLeavesOutDidNotRun(t *testing.T) {
+	if got, why := rulebookFindings([]built{{name: "a", severity: wire.SeverityError}}, nil, "/s", []string{"f.yml", "f.toml"}); !strings.Contains(why, "f.toml is none") {
+		t.Errorf("%+v, %q", got, why)
+	}
+}
+
 func TestAFailureOfAPolicyAtWarningDidNotRun(t *testing.T) {
 	ours := []built{{name: "a", severity: wire.SeverityWarning}}
 	runs := []wire.Result{ran(`[{"filename":"Combined","namespace":"gragas.a","successes":0,"failures":[{"msg":"bad","metadata":{"file":"/s/f"}}]}]`)}
-	if got, why := rulebookFindings(ours, runs, "/s", []string{"f"}); !strings.Contains(why, "a failure") {
+	if got, why := rulebookFindings(ours, runs, "/s", []string{"f.yml"}); !strings.Contains(why, "a failure") {
 		t.Errorf("%+v, %q", got, why)
 	}
 }
