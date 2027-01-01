@@ -1,0 +1,2 @@
+# This repository's own rows for hatch oscode words, beside hatch's own (hatch oscode words -h says the form).
+tool | shellcheck | the plugin's own tool: its run script starts it, and is red where it isn't there
