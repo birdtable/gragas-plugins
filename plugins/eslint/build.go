@@ -518,7 +518,7 @@ func (e Eslint) build(req wire.BuildRequest, builtLoads map[string]loaded) (wire
 	if slices.ContainsFunc(config.objects, func(o string) bool { return strings.Contains(o, projectService) }) {
 		config.head += "// " + tsconfigNote + "\n"
 	}
-	out.Files = append(out.Files, wire.BuiltFile{Path: builtPath, Text: config.assemble(), Role: wire.RoleBuilt})
+	out.Files = append(out.Files, wire.BuiltFile{Path: builtPath, Text: config.summed(), Role: wire.RoleBuilt})
 	if len(config.objects) > 0 {
 		file := builtPath
 		if len(req.Own) == 1 {
