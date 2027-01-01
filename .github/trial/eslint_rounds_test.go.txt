@@ -195,7 +195,8 @@ func trialOnce(t *testing.T, dir string, env map[string]string, cache string) tr
 		if err != nil {
 			return err
 		}
-		// the answer is the JSON object in the file, whatever the file holds around it
+		// the file holds a JSON object, whatever stands around it, and its member "answer" is the plugin's answer as a
+		// string, which is read as JSON once more
 		var members map[string]json.RawMessage
 		from := max(bytes.IndexByte(data, '{'), 0)
 		object := json.NewDecoder(bytes.NewReader(data[from:]))
@@ -206,7 +207,16 @@ func trialOnce(t *testing.T, dir string, env map[string]string, cache string) tr
 		if outside := len(data) - int(object.InputOffset()); outside != 0 {
 			t.Logf("kept file %s: %d bytes are outside the object, the file begins %q", filepath.Base(path), outside, data[:min(len(data), 200)])
 		}
-		data = data[from : from+int(object.InputOffset())]
+		var answer string
+		if err := json.Unmarshal(members["answer"], &answer); err != nil {
+			t.Logf("kept file %s holds no answer as a string: %v", filepath.Base(path), err)
+			return nil
+		}
+		data, members = []byte(answer), nil
+		if err := json.Unmarshal(data, &members); err != nil {
+			t.Logf("kept file %s: its answer is no JSON object, %d bytes, beginning %q", filepath.Base(path), len(data), data[:min(len(data), 200)])
+			return nil
+		}
 		keys := slices.Sorted(maps.Keys(members))
 		t.Logf("kept answer %s: members %v, %d bytes", filepath.Base(path), keys, len(data))
 		if _, ok := members["entries"]; ok {
