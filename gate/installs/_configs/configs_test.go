@@ -161,7 +161,7 @@ var projects = []project{
 		files: map[string]string{"sgconfig.yml": "ruleDirs: [rules]\n"},
 	},
 	{
-		name: "conftest", plugin: "conftest", want: refused, met: "one", missed: "two",
+		name: "conftest", plugin: "conftest", want: refused, met: "one", missed: "two", glob: "**/*.yml",
 		bound: []binding{
 			{key: "one", scoped: true, options: `{"rego":"package gragas.one\n\nimport rego.v1\n\ndeny contains msg if {\n\tinput.one\n\tmsg := \"one\"\n}\n"}`},
 			{key: "two", scoped: true, options: `{"rego":"package gragas.two\n\nimport rego.v1\n\ndeny contains msg if {\n\tinput.two\n\tmsg := \"two\"\n}\n"}`},
@@ -293,7 +293,7 @@ var projects = []project{
 	},
 	{
 		name: "shellcheck", plugin: "shellcheck", want: refused, met: "SC2086", missed: "SC2154",
-		files: map[string]string{".shellcheckrc": "shell=sh\n"},
+		files: map[string]string{".shellcheckrc": "shell=sh\n", "run.sh": "printf '%s\\n' \"$1\"\n"},
 	},
 }
 
