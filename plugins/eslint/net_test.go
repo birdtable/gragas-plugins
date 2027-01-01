@@ -378,7 +378,7 @@ func TestCompareFollowsAClosedListOfKeys(t *testing.T) {
 // TestCompareTakesAPluginByItsPackagesName: a stand-in registered under a plugin's prefix costs that prefix's rules alone.
 func TestCompareTakesAPluginByItsPackagesName(t *testing.T) {
 	ask := func(text string) []string {
-		files, unsure := notFollowed([]wire.Config{{Path: "eslint.config.mjs", Data: &wire.Bytes{Data: []byte(text)}}})
+		files, unsure := notFollowed([]wire.Config{{Path: "eslint.config.mjs", Data: &wire.Bytes{Data: []byte(text)}}}, nil)
 		if len(files) != 0 {
 			t.Errorf("%s: not followed %v", text, files)
 		}

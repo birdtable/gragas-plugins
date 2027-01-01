@@ -20,6 +20,8 @@ type sources struct {
 	// asks for.
 	asks, pending []string
 	first         int
+	// levels is how many files each link of the longest chain of imports asks for, a round each.
+	levels []int
 }
 
 // sourcesOf is the sources of a config, as far as the read steps of have tell them. The steps ask for the built file,
@@ -55,6 +57,7 @@ func sourcesOf(config []wire.Config, have []wire.Result) (sources, error) {
 		level := next
 		next = nil
 		s.asks = append(s.asks, level...)
+		s.levels = append(s.levels, len(level))
 		imports := len(s.asks)
 		if takesBuilt(config) {
 			imports--

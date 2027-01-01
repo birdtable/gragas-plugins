@@ -28,10 +28,30 @@ type reading struct {
 	issued, root, dirs, left []string
 }
 
-// readingOf is the reading of a config, with named the files it takes in that are read, and held how many prints the
-// plan's rounds hold.
-func readingOf(config, named []wire.Config, held int) reading {
-	return withAstroProbes(plainReading(config, named, held), config, named, held)
+// readingOf is the reading of a config with what is read of the files it takes in, and held how many prints the plan's
+// rounds hold. What a file read in the last round names is known once every print is asked for, so it gets none and is
+// listed as not looked at.
+func readingOf(config []wire.Config, in sources, held int) reading {
+	named, late := in.files, []wire.Config(nil)
+	if len(in.levels) == rounds {
+		if early := len(in.asks) - in.levels[rounds-1]; len(named) > early {
+			named, late = named[:early], named[early:]
+		}
+	}
+	out := plainReading(config, named, held)
+	for _, dir := range folders(late) {
+		if !slices.Contains(out.dirs, dir) {
+			out.left = append(out.left, "not printed: "+dir)
+		}
+	}
+	out = withAstroProbes(out, config, named, held)
+	// where a file read last is the first to name astro, its probes are left too
+	if !namesAstroIn(config, named) && namesAstroIn(late, nil) {
+		for _, dir := range append([]string{""}, out.dirs...) {
+			out.left = append(out.left, "not printed: "+dir+astroProbe)
+		}
+	}
+	return out
 }
 
 // plainReading is the reading of the JavaScript and TypeScript probes, and storybook's.

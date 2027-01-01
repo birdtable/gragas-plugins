@@ -70,6 +70,10 @@ func TestAReadTakesInWhatTheConfigImports(t *testing.T) {
 		{"two files that import each other", `import a from "./a.js"; export default a;`,
 			map[string]string{"a.js": `import b from "./b.js"; export default b;`, "b.js": `import a from "./a.js"; export default [];`},
 			[]string{"a.js", "b.js"}},
+		{"a spread of a require", `module.exports = [...require("./a.cjs")];`,
+			map[string]string{"a.cjs": `module.exports = [];`}, []string{"a.cjs"}},
+		{"module.require", `module.exports = module.require("./a.cjs");`,
+			map[string]string{"a.cjs": `module.exports = [];`}, []string{"a.cjs"}},
 		{"named in a comment and in a text", "// import a from \"./a.js\";\nexport default [{ name: 'import \"./b.js\"' }];", nil, nil},
 	} {
 		asked, prints, err := readOut(t, c.config, c.files, rules)
@@ -98,6 +102,7 @@ func TestWhatAReadIsNotGivenRefusesTheConfig(t *testing.T) {
 			map[string]string{"a.js": `import "./b.js";`, "b.js": `import "./c.js";`, "c.js": `import "./d.js";`, "d.js": ""},
 			[]string{"d.js", "deeper than a read follows"}},
 		{"too many", strings.Join(many, "\n"), all, []string{"f12.js", "more than 12 files"}},
+		{"a spread of a require of no text", `module.exports = [...require(name)];`, nil, []string{"not one literal text"}},
 		{"refused in an imported file", `import "./a.js";`, map[string]string{"a.js": `import "../b.js";`},
 			[]string{"a.js", "../b.js", "leads out of the config's folder"}},
 	} {
@@ -177,8 +182,20 @@ func TestTheFilesTakenInAreFollowedAsTheConfigIs(t *testing.T) {
 		{"one name of a file", `import { a } from "./a.js"; export default [a];`,
 			[]wire.Config{of("a.js", `export default [];`)}, []string{"a from ./a.js"}},
 		{"not taken in", `import a from "./a.js"; export default a;`, nil, []string{"a from ./a.js"}},
+		{"more done to a require", `const a = require("./a.js").concat(require("other")); module.exports = [...a];`,
+			[]wire.Config{of("a.js", `module.exports = [];`)}, []string{"...a from ./a.js"}},
+		{"a member of a require", "const a = require(\"./a.js\")\n  .strict;\nmodule.exports = a;",
+			[]wire.Config{of("a.js", `module.exports = [];`)}, []string{"a from ./a.js"}},
+		{"changed and then spread", `const a = require("./a.js"); a.push(require("other")); module.exports = [...a];`,
+			[]wire.Config{of("a.js", `module.exports = [];`)}, []string{"...a from ./a.js"}},
+		{"a spread of a require", `module.exports = [...require("./a.js")];`,
+			[]wire.Config{of("a.js", `module.exports = [x()];`)}, []string{"x()"}},
+		{"a file with a config's name", `import a from "./conf/eslint.config.base.js"; export default [...a];`,
+			[]wire.Config{of("conf/eslint.config.base.js", `export default [{ files: ["src/**"] }];`)}, nil},
+		{"a file with a config's name, not followed", `import { a } from "./conf/eslint.config.base.js"; export default [a];`,
+			[]wire.Config{of("conf/eslint.config.base.js", `export default [x()];`)}, []string{"a from ./conf/eslint.config.base.js"}},
 	} {
-		found, _ := notFollowed(append([]wire.Config{of("eslint.config.mjs", c.config)}, c.files...))
+		found, _ := notFollowed([]wire.Config{of("eslint.config.mjs", c.config)}, c.files)
 		want := slices.Clone(c.found)
 		slices.Sort(want)
 		if !slices.Equal(found, want) {
@@ -187,11 +204,46 @@ func TestTheFilesTakenInAreFollowedAsTheConfigIs(t *testing.T) {
 	}
 }
 
+// TestABuiltLineWithMoreDoneToItIsNotThePlacedFile: a name stands for the placed file only where the statement ends
+// after the require.
+func TestABuiltLineWithMoreDoneToItIsNotThePlacedFile(t *testing.T) {
+	text := `const preset = require("` + builtTarget + `").concat(require("other")); module.exports = [...preset];`
+	found, _ := notFollowed([]wire.Config{{Path: "eslint.config.cjs", Data: &wire.Bytes{Data: []byte(text)}}}, nil)
+	if want := []string{"...preset from " + builtTarget}; !slices.Equal(found, want) {
+		t.Errorf("not followed %q, want %q", found, want)
+	}
+}
+
+// TestAChainTakesARoundFromThePrints: the read says why it holds too few, and holds what it says.
+func TestAChainTakesARoundFromThePrints(t *testing.T) {
+	folders := func(n int) string {
+		var out []string
+		for i := range n {
+			out = append(out, fmt.Sprintf(`"p%d/**"`, i))
+		}
+		return "export default [{ files: [" + strings.Join(out, ", ") + "] }];"
+	}
+	chain := map[string]string{"a.js": `import b from "./b.js"; export default b;`, "b.js": `export default [];`}
+	config := "import a from \"./a.js\";\n" + folders(8)
+	_, _, err := readOut(t, config, chain, `{"no-var":[2]}`)
+	for _, why := range []string{"a read holds 16 then", "a chain of 2", "fewer folders"} {
+		if err == nil || !strings.Contains(err.Error(), why) {
+			t.Errorf("a chain of two: %v, want %q", err, why)
+		}
+	}
+	chain["b.js"] = `import c from "./c.js"; export default c;`
+	chain["c.js"] = `export default [{ files: ["q/**"] }];`
+	_, prints, err := readOut(t, "import a from \"./a.js\";\n"+folders(2), chain, `{"no-var":[2]}`)
+	if err != nil || prints > stepsInARound-1 {
+		t.Errorf("a chain of three with a folder in its last file: %d prints, %v", prints, err)
+	}
+}
+
 // TestAFolderAFileTakenInNamesIsTheConfigsOwn: ESLint reads every pattern from the config's folder, so one written in a
 // file further down is no folder below that file.
 func TestAFolderAFileTakenInNamesIsTheConfigsOwn(t *testing.T) {
 	file := wire.Config{Path: "conf/x.js", Data: &wire.Bytes{Data: []byte(`export default [{ files: ["src/**"] }];`)}}
-	if got := named([]wire.Config{file}, "", nil); !slices.Equal(got, []string{"src"}) {
+	if got := named(nil, []wire.Config{file}, "", nil); !slices.Equal(got, []string{"src"}) {
 		t.Errorf("named = %q, want src", got)
 	}
 }

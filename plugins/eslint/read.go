@@ -35,10 +35,14 @@ func (e Eslint) printSteps(req wire.PlanRequest) (wire.PlanResponse, error) {
 	held := printsHeld(req.Config, in)
 	if len(in.asks) > 0 {
 		if n := len(probed(req.Config)); n > held {
-			return out, plugin.Refusedf("/config/0/data/text", "the config asks for %d prints beside the %d files it takes in, and a read holds %d then", n, len(in.asks), held)
+			why := ""
+			if len(in.levels) > 1 {
+				why = fmt.Sprintf(": the files are a chain of %d, each imported by the one before, which leaves fewer prints, so name fewer folders under files and ignores, or import each file from the config itself", len(in.levels))
+			}
+			return out, plugin.Refusedf("/config/0/data/text", "the config asks for %d prints beside the %d files it takes in, and a read holds %d then%s", n, len(in.asks), held, why)
 		}
 	}
-	files := readingOf(req.Config, in.files, held).issued
+	files := readingOf(req.Config, in, held).issued
 	// with nothing to read every round holds prints alone, and otherwise the results say how many are done
 	done := round * stepsInARound
 	if len(in.asks) > 0 {
@@ -149,7 +153,7 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 			runs = append(runs, i)
 		}
 	}
-	read := readingOf(req.Config, in.files, held)
+	read := readingOf(req.Config, in, held)
 	asked := len(read.issued)
 	if len(runs) < asked {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "the read holds %d prints and asks for %d, so it is not read", len(runs), asked)

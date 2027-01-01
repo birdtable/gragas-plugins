@@ -235,7 +235,7 @@ func netted(r compareRequest, file string, out compareResponse) compareResponse 
 		}
 		out.Unseen = append(out.Unseen, unreadFile{File: file, Why: "under " + dir + " no config is printed for some files, so what holds for them is not compared"})
 	}
-	expressions, unsure := notFollowed(r.Config)
+	expressions, unsure := notFollowed(r.own(), r.TakenIn)
 	for _, expression := range expressions {
 		out.Unseen = append(out.Unseen, unreadFile{File: file, Why: "the config holds " + expression + ", which is not followed, so it may switch a rule off for some files"})
 	}

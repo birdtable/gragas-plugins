@@ -16,9 +16,9 @@ import (
 var (
 	// importedText is an import, an export from, or a call of import or require with one text, which stands in the code
 	// as its number between two signs no source holds.
-	importedText = regexp.MustCompile("(?:^|[^.\\w$])(?:(?:from|import)\\s*\x00([0-9]+)\x00|(?:import|require)\\s*\\(\\s*\x00([0-9]+)\x00\\s*,?\\s*\\))")
+	importedText = regexp.MustCompile("(?:^|[^.\\w$]|\\.\\.\\.|\\bmodule\\s*\\.\\s*)(?:(?:from|import)\\s*\x00([0-9]+)\x00|(?:import|require)\\s*\\(\\s*\x00([0-9]+)\x00\\s*,?\\s*\\))")
 	// called is a call of import or require, whatever it is given.
-	called = regexp.MustCompile(`(?:^|[^.\w$])(?:import|require)\s*\(`)
+	called = regexp.MustCompile(`(?:^|[^.\w$]|\.\.\.|\bmodule\s*\.\s*)(?:import|require)\s*\(`)
 	// substituted is a call of import or require inside a template text.
 	substituted = regexp.MustCompile(`\$\{[^}]*\b(?:import|require)\s*\(`)
 )

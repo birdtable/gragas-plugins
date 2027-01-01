@@ -447,11 +447,19 @@ func printsHeld(config []wire.Config, in sources) int {
 	if len(in.asks) == 0 {
 		return stepsInARound * rounds
 	}
-	held := stepsInARound*(rounds-1) - (len(in.asks) - in.first)
+	held := 0
 	if !readsAlone(config) {
-		held += stepsInARound - in.first
+		held = stepsInARound - in.first
 	}
-	return held
+	// a round that asks for files prints nothing, the first and the last apart, so each link of a chain of imports past
+	// the first takes a round from the prints
+	switch len(in.levels) {
+	case 1:
+		return held + stepsInARound*(rounds-1)
+	case 2:
+		return held + stepsInARound
+	}
+	return held + stepsInARound - in.levels[len(in.levels)-1]
 }
 
 // refuseTooManyFolders refuses a config that names more folders than a plan's rounds hold.

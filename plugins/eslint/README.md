@@ -115,7 +115,9 @@ by the one before. `gragas check` then says that ESLint's rules are not checked 
 name is not read: it is judged by what ESLint prints with it.
 
 A name the config binds to all that a file gives, by `import team from` or `require`, is followed into that file.
-`compare` says a name taken one by one, as in `import { rules } from`, as not followed.
+A `require` gives a name all of a file only where the statement ends after it, and a name of a file taken in is followed
+where it is only spread or stands in a list. `compare` says a name taken one by one, as in `import { rules } from`, as not
+followed.
 
 Once the config imports the built file, the read of the project's own config for its rules reads that file first. Two
 things are asked of it:
@@ -126,9 +128,11 @@ things are asked of it:
 
 The built file itself imports no file.
 
-The folders the built file names are read too, in the rounds after the first. A read holds 48 steps. Each file taken in, the built file too, takes one, and where the
-config's own prints fit in one round of 16, the files are read in rounds of their own, which leaves 32 prints less one
-for each file beyond the first round's. The folders that get no print are listed under `scope.notLookedAt` as
+The folders the built file names are read too, in the rounds after the first. A read has three rounds of 16 steps, and
+each file taken in, the built file too, takes one. Files the config imports itself leave 32 prints; a chain of two
+files, one imported by the other, leaves 16, and a chain of three leaves 16 less one for each file at its end. A config
+that takes in the built file alone and asks for more than 16 prints has 47. A config whose own folders ask for more
+prints than are left is refused with the reason. The folders that get no print are listed under `scope.notLookedAt` as
 `not printed: <folder>`, and `compare` gives a package's folder among them as unread.
 
 ## The built file

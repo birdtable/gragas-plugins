@@ -73,13 +73,17 @@ func untypedIn(entries []wire.PresetEntry, at scope) ([]wire.PresetEntry, []wire
 	return kept, lost, nil
 }
 
+// namesAstroIn is whether one of these files names astro.
+func namesAstroIn(config, named []wire.Config) bool {
+	return slices.ContainsFunc(append(slices.Clone(config), named...), func(f wire.Config) bool {
+		return f.Data != nil && strings.Contains(f.Data.Text(), "astro")
+	})
+}
+
 // withAstroProbes adds, where the config or the built file names astro, a print of an .astro file at the root and in
 // each folder of the reading. They come after every other probe, so that the order of those stands as it was.
 func withAstroProbes(read reading, config, named []wire.Config, held int) reading {
-	astro := slices.ContainsFunc(append(slices.Clone(config), named...), func(f wire.Config) bool {
-		return f.Data != nil && strings.Contains(f.Data.Text(), "astro")
-	})
-	if !astro {
+	if !namesAstroIn(config, named) {
 		return read
 	}
 	room := held - len(read.issued)

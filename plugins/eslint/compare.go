@@ -32,8 +32,10 @@ type (
 type compareRequest struct {
 	ToolVersion string
 	Config      []wire.Config
-	Packages    []packageEntries
-	Own         []wire.File
+	// TakenIn is the files the config takes in, which stand last in Config.
+	TakenIn  []wire.Config
+	Packages []packageEntries
+	Own      []wire.File
 	// Printed is, by folder, the prints of the config in effect there: one, or one for a JavaScript file and one for a
 	// TypeScript file. It holds each package's folder and each folder below one that the config names.
 	Printed map[string][]wire.Result
@@ -51,6 +53,11 @@ type compareRequest struct {
 	unprinted map[string]bool
 	// reads is set by compare for its own call.
 	reads *comparedPrints
+}
+
+// own is the config files that are not taken in.
+func (r compareRequest) own() []wire.Config {
+	return r.Config[:len(r.Config)-len(r.TakenIn)]
 }
 
 // comparedPrints is what a compare call has read: a print is a whole ESLint config, reading one takes longer than
@@ -415,12 +422,12 @@ func beside(ours wire.PresetEntry, rule string, plain []wire.Entry, prints []wir
 
 // named is the folders below a package's that the config's files and ignores name, which the print of one file in the
 // package does not speak for.
-func named(config []wire.Config, pkg string, packages []packageEntries) []string {
+func named(config, takenIn []wire.Config, pkg string, packages []packageEntries) []string {
 	var out []string
-	for _, f := range config {
+	for i, f := range slices.Concat(config, takenIn) {
 		// what a file the config takes in names is read from the config's folder, as the config's own patterns are
 		base := "."
-		if strings.HasPrefix(path.Base(f.Path), "eslint.config.") {
+		if i < len(config) && strings.HasPrefix(path.Base(f.Path), "eslint.config.") {
 			base = path.Dir(f.Path)
 		}
 		for _, dir := range folders([]wire.Config{f}) {
@@ -598,7 +605,7 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 		}
 		// below is what is in effect in each folder the config names, nil where no file there was printed.
 		below := map[string]map[string][]wire.Entry{}
-		for _, dir := range named(r.Config, pkg.Folder, r.Packages) {
+		for _, dir := range named(r.own(), r.TakenIn, pkg.Folder, r.Packages) {
 			below[dir] = nil
 			if there := r.Printed[dir]; len(there) > 0 {
 				if below[dir], err = e.inEffect(r, there, dir, pkg.Entries); err != nil {
@@ -939,7 +946,7 @@ func printsBy(config []wire.Config, results []wire.Result) (out, astro map[strin
 			runs = append(runs, result)
 		}
 	}
-	read := readingOf(config, in.files, printsHeld(config, in))
+	read := readingOf(config, in, printsHeld(config, in))
 	probes := read.issued
 	if len(runs) < len(probes) {
 		return nil, nil, nil, nil, fmt.Sprintf("%d were handed over and %d are asked for", len(runs), len(probes))
@@ -1021,7 +1028,7 @@ func (e Eslint) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 	}
 	for _, f := range in.files {
 		if f.Path != builtRead {
-			r.Config = append(r.Config, f)
+			r.Config, r.TakenIn = append(r.Config, f), append(r.TakenIn, f)
 		}
 	}
 	if len(req.BuiltResults) > 0 {
