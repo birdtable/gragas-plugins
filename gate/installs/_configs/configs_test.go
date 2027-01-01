@@ -29,6 +29,9 @@ import (
 	"github.com/birdtable/go-files/confine"
 )
 
+// onWindows says whether the tests run on Windows: the folder asks for the system in one place.
+const onWindows = runtime.GOOS == "windows"
+
 const root = "../../.."
 
 // outcome is what check does with a tool's config.
@@ -375,7 +378,7 @@ func TestCheckComparesAReferenceConfig(t *testing.T) {
 					name: c.plugin, plugin: c.plugin, met: config.name, bound: []binding{c.bound},
 					after: map[string]string{c.file: config.text},
 					// Windows reads no #! line, so no Vitest is named to it there, and no other referenced tool is.
-					noTool: runtime.GOOS == "windows",
+					noTool: onWindows,
 				}
 				out := check(t, p, bundle(t, c.plugin))
 				// With no tool the config is compared all the same: check says the tool is not ready and still reports
@@ -804,10 +807,10 @@ func check(t *testing.T, p project, bundleDir string) result {
 		}
 	}
 	settings := ""
-	if p.plugin == "vitest" && runtime.GOOS != "windows" {
+	if p.plugin == "vitest" && !onWindows {
 		settings = vitestSettings(t, sandboxOf(p.want))
 		env = append(env, "PATH="+ownNode(t)+string(os.PathListSeparator)+os.Getenv("PATH"))
-	} else if tool, ok := referencedTools[p.plugin]; ok && runtime.GOOS != "windows" {
+	} else if tool, ok := referencedTools[p.plugin]; ok && !onWindows {
 		settings = referencedSettings(t, p.plugin, tool, sandboxOf(p.want))
 	} else if version := unnamed[p.plugin]; program != "" && version != "" {
 		settings = toolSettings(t, p.plugin+"@"+version, program, sandboxOf(p.want))
@@ -1416,7 +1419,7 @@ func gragas(t *testing.T) string {
 // the linter unrun behind netblock, so it is none there, on a hosted runner and
 // for a program the test installs.
 func sandboxOf(want outcome) string {
-	if want == refused || (want == read && runtime.GOOS == "windows") {
+	if want == refused || (want == read && onWindows) {
 		return "none"
 	}
 	return "netblock"
