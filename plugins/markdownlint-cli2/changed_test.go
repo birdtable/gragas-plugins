@@ -23,7 +23,7 @@ func TestAChangeNoEntryHoldsIsNamed(t *testing.T) {
 		}
 		n := 0
 		for _, d := range got.NotDone {
-			if d.Rule == "z" && d.What == whatChange && d.Why == "no entry of "+c.Key+" holds the rule" {
+			if d.Rule == "z" && d.What == whatChangeFolder && d.Why == "no entry of "+c.Key+" holds the rule" {
 				n++
 			} else if d.Rule == "z" {
 				n += 100
