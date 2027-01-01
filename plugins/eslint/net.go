@@ -257,14 +257,10 @@ func netted(r compareRequest, file string, out compareResponse) compareResponse 
 			if rule, _, ban := splitBan(key); ban {
 				key = rule
 			}
-			// Where ours only warns, "warn" with no options is the same setting. A rule on trial is held at any warn: its
-			// options are judged by the prints, as those of an error are.
-			held := warnAlone
-			if ours.Trial {
-				held = warnValue
-			}
+			// Where ours only warns, "warn" with no options is the same setting, on trial too: no print answers here, so a
+			// "warn" with options may let more through.
 			warns := ours.Trial || ours.Severity == wire.SeverityWarning
-			same := warns && len(values[key]) > 0 && !slices.ContainsFunc(values[key], func(v string) bool { return !held.MatchString(v) })
+			same := warns && len(values[key]) > 0 && !slices.ContainsFunc(values[key], func(v string) bool { return !warnAlone.MatchString(v) })
 			if ours.Off || len(quiet[key]) == 0 || same {
 				continue
 			}

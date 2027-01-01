@@ -80,16 +80,17 @@ func TestARuleOnTrialIsHeldAtWarn(t *testing.T) {
 		written, built, print string
 		want                  string
 	}{
-		"on trial, at warn":                {plain(true), "", `{"no-console":[1]}`, `{"no-console":[1]}`, "r.1 covered"},
-		"on trial, at error":               {plain(true), "", `{"no-console":[1]}`, `{"no-console":[2]}`, "r.1 covered"},
-		"on trial, off":                    {plain(true), "", `{"no-console":[1]}`, `{"no-console":[0]}`, "r.1 missing"},
-		"on trial, a looser limit":         {limit, "", `{"max-depth":[1,3]}`, `{"max-depth":[1,5]}`, "r.1 weaker"},
-		"not on trial, at warn":            {plain(false), "", `{"no-console":[2]}`, `{"no-console":[1]}`, "r.1 weaker"},
-		"on trial, warn written":           {plain(true), `{files: ["**/*.test.ts"], rules: {"no-console": "warn"}}`, `{"no-console":[1]}`, `{"no-console":[1]}`, "r.1 covered"},
-		"on trial, warn written, options":  {plain(true), `{files: ["**/*.test.ts"], rules: {"no-console": ["warn", {allow: []}]}}`, `{"no-console":[1]}`, `{"no-console":[1]}`, "r.1 covered"},
-		"on trial, off written for a part": {plain(true), `{files: ["**/*.test.ts"], rules: {"no-console": "off"}}`, `{"no-console":[1]}`, `{"no-console":[1]}`, "r.1 weaker"},
-		"a ban on trial, as built":         {ban, "", banned, banned, "r.1 covered"},
-		"a ban on trial beside another":    {ban, "", both, both, "r.2 covered; r.1 covered"},
+		"on trial, at warn":                   {plain(true), "", `{"no-console":[1]}`, `{"no-console":[1]}`, "r.1 covered"},
+		"on trial, at error":                  {plain(true), "", `{"no-console":[1]}`, `{"no-console":[2]}`, "r.1 covered"},
+		"on trial, off":                       {plain(true), "", `{"no-console":[1]}`, `{"no-console":[0]}`, "r.1 missing"},
+		"on trial, a looser limit":            {limit, "", `{"max-depth":[1,3]}`, `{"max-depth":[1,5]}`, "r.1 weaker"},
+		"not on trial, at warn":               {plain(false), "", `{"no-console":[2]}`, `{"no-console":[1]}`, "r.1 weaker"},
+		"on trial, warn written":              {plain(true), `{files: ["**/*.test.ts"], rules: {"no-console": "warn"}}`, `{"no-console":[1]}`, `{"no-console":[1]}`, "r.1 covered"},
+		"on trial, warn written, options":     {plain(true), `{files: ["**/*.test.ts"], rules: {"no-console": ["warn", {allow: []}]}}`, `{"no-console":[1]}`, `{"no-console":[1]}`, "r.1 weaker"},
+		"on trial, a looser limit for a part": {limit, `{files: ["**/*.test.ts"], rules: {"max-depth": ["warn", 10]}}`, `{"max-depth":[1,3]}`, `{"max-depth":[1,3]}`, "r.1 weaker"},
+		"on trial, off written for a part":    {plain(true), `{files: ["**/*.test.ts"], rules: {"no-console": "off"}}`, `{"no-console":[1]}`, `{"no-console":[1]}`, "r.1 weaker"},
+		"a ban on trial, as built":            {ban, "", banned, banned, "r.1 covered"},
+		"a ban on trial beside another":       {ban, "", both, both, "r.2 covered; r.1 covered"},
 	} {
 		packages := []packageEntries{{Folder: "apps/web", Entries: []packageEntry{c.entry}}}
 		if c.built == both {
