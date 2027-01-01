@@ -303,10 +303,9 @@ than the root has the folder under `scope.notFor` too, and options that are a te
 no `scope.notJudgedFor`: what the built file's own objects leave unjudged is the release's. A project that says the
 same in an object of its own has the member, and so differs. The read knows the file by the line `build` writes above
 its code, `// Checksum of every other line, sha256: ...`, and only where the config is that file whole and the sum
-fits. The line finds a changed copy. It is no seal: whoever changes a copy can write a new sum as well. Nor does it say which release the file is of: an unchanged
-file of another build fits its sum, and reads as the release's own does. A release built
-without the line reads as any config does, and `gragas check` calls the rules its objects name not judged until it is
-built again.
+fits. The line finds a changed copy. It is no seal: whoever changes a copy can write a new sum as well. The sum says
+that a file is as some build wrote it, not that it is this release's. A copy of another release's file, kept outside
+`.gragas`, reads as the release does; `gragas check` holds only the placed file to the release's bytes.
 
 Each folder that is named plainly is read, and the rest is listed in the read under the entry `scope.notLookedAt`: a
 pattern with a wildcard or another sign among its folders, one that names files other than by `js` or `ts`,
