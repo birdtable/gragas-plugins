@@ -358,6 +358,7 @@ func TestCheckWithAnOrdinaryConfig(t *testing.T) {
 		t.Run(p.name, func(t *testing.T) {
 			t.Parallel()
 			out := check(t, p, bundle(t, p.plugin))
+			t.Logf("row of %s: %q", out.tool, out.notChecked[out.tool])
 			if err := judge(p, out); err != nil {
 				t.Errorf("%v\n%s", err, out.text)
 			}

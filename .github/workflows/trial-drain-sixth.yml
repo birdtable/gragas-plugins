@@ -1,0 +1,38 @@
+# A trial, never merged: one job of the full run, on GitHub-hosted runners.
+name: trial-drain-sixth
+
+on:
+  push:
+    branches: [trial-drain-sixth-8]
+
+permissions:
+  contents: read
+
+env:
+  GOPRIVATE: github.com/birdtable
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plugins-configs-ordinary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: prepare
+        run: bash gate/ci-prepare.sh
+      - name: task plugins-configs-ordinary
+        run: |
+          set -euo pipefail
+          GOBIN="$RUNNER_TEMP/bin" GOWORK=off go install github.com/go-task/task/v3/cmd/task@v3.54.0
+          "$RUNNER_TEMP/bin/task" plugins-configs-ordinary
