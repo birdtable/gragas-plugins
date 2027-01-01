@@ -57,7 +57,7 @@
       "path": ".tools/bin/conftest"
     }
   ],
-  "wasm": "sha256:20d937e10efb2c7170e6bc36a9cb85a3cf8517e47e4706453a3db2d8bcf9e74a",
+  "wasm": "sha256:a33eb6035f6ee29f401cde5cc5e3823fd7837e638d2fb744a854ab38174c9ff1",
   "wiring": {
     "run_line": "sh .gragas/presets/conftest/run.sh",
     "install": [

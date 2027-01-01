@@ -30,5 +30,5 @@
       "path": ".tools/bin/shellcheck"
     }
   ],
-  "wasm": "sha256:785f5cd8f4b27119b6946661553121ee25983258281903c07cb85cbabf28b19c"
+  "wasm": "sha256:be39a289b8e90a37d01850f49adae95a73bca33571660a54d639405312a4a299"
 }
