@@ -1,0 +1,71 @@
+# A trial, read by a person and never merged: web, cli and goparts, each from an empty folder, with the
+# shellcheck plugin of the checked-out commit, built here, and supply.workflows.4 in force. It holds no token that could write and uploads nothing.
+name: trial-walk-shellcheck
+
+on:
+  push:
+    branches: [trial-walk-shellcheck-1]
+
+permissions:
+  contents: read
+
+env:
+  # What is walked: the checked-out commit, its modules as name@version (space separated), each built on the
+  # runner from that commit, and the gragas under trial.
+  HEAD_SHA: ${{ github.sha }}
+  PLUGINS: shellcheck@1.0.0
+  GRAGAS_SHA: 13120e1d999b8d8e2fccf82eed7246bca3758807
+  # The rulebook that sets the projects up.
+  RULEBOOK_SHA: 915764b64e6b68a768c7d5cf6a2fd54a597ed8f2
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  walk:
+    name: ${{ matrix.project }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [web, cli, goparts]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: the rulebook at its commit
+        run: |
+          git clone --quiet --no-checkout https://github.com/birdtable/rulebook.git "$RUNNER_TEMP/rulebook-src"
+          cd "$RUNNER_TEMP/rulebook-src"
+          git checkout --quiet --detach "$RULEBOOK_SHA"
+          # a tag made after that commit would be taken for the last release: dropped, in this clone alone
+          declared=$(jq -r .version rulebook/rulebook.json)
+          for tag in $(git tag --list 'v*'); do
+            highest=$(printf '%s\n%s\n' "v$declared" "$tag" | sort -V | tail -n 1)
+            [ "$highest" = "v$declared" ] || git tag -d "$tag"
+          done
+      # the block needs a user namespace, which this image restricts by default
+      - name: user namespaces for the block
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: ShellCheck 0.12.0
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o sc.tar.gz https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.gz
+          echo "11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e  sc.tar.gz" | sha256sum -c -
+          tar -xzf sc.tar.gz
+          echo "$RUNNER_TEMP/shellcheck-v0.12.0" >>"$GITHUB_PATH"
+      - name: the walk
+        working-directory: ${{ runner.temp }}/rulebook-src
+        run: bash "$GITHUB_WORKSPACE/trial/walk-empty.sh" ${{ matrix.project }} "$GRAGAS_SHA"
