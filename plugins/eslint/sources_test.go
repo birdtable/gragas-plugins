@@ -1,7 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -201,5 +204,73 @@ func TestWhatAPassedOverConfigImportsIsNotAskedFor(t *testing.T) {
 	in, err := sourcesOf([]wire.Config{of("eslint.config.js", `import "./a.js";`), of("eslint.config.mjs", `import "./b.js";`)}, nil)
 	if err != nil || !slices.Equal(in.asks, []string{"a.js"}) {
 		t.Errorf("asks = %q, %v; want a.js alone", in.asks, err)
+	}
+}
+
+// TestEveryReadOfEveryRecordedPlanIsAFileTheCodeNames. The manifest lets a plan ask for any tracked file, so the plugin
+// alone holds itself to these: the built file, and the paths imported finds in the config and in the files read so far,
+// none with a sign that reads more than it names.
+func TestEveryReadOfEveryRecordedPlanIsAFileTheCodeNames(t *testing.T) {
+	p, made := New()
+	if made != nil {
+		t.Fatal(made)
+	}
+	requests, err := filepath.Glob("5.2.0/testdata/cases/*/request.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := 0
+	for _, path := range requests {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var request struct {
+			Op   string
+			Body json.RawMessage
+		}
+		if err := json.Unmarshal(data, &request); err != nil {
+			t.Fatal(err)
+		}
+		if request.Op != "plan" {
+			continue
+		}
+		var req wire.PlanRequest
+		if err := json.Unmarshal(request.Body, &req); err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		plan, err := p.Plan(req)
+		if err != nil {
+			continue // a refused plan asks for nothing
+		}
+		named := []string{builtRead}
+		add := func(from, code string) {
+			found, _ := imported(from, code)
+			named = append(named, found...)
+		}
+		for _, f := range req.Config {
+			if f.Data != nil {
+				add("", f.Data.Text())
+			}
+		}
+		for _, r := range req.Have {
+			if r.Kind == wire.KindRead {
+				for _, f := range r.Files {
+					add(f.Path, string(f.Data.Data))
+				}
+			}
+		}
+		for _, s := range plan.Steps {
+			if s.Read == nil {
+				continue
+			}
+			read++
+			if !slices.Contains(named, s.Read.Glob) || s.Read.Glob != builtRead && strings.ContainsAny(s.Read.Glob, readSigns) {
+				t.Errorf("%s: a read step names %q, which is not a file the code names", path, s.Read.Glob)
+			}
+		}
+	}
+	if read == 0 {
+		t.Fatal("no recorded plan holds a read step")
 	}
 }
