@@ -49,7 +49,7 @@ The run line for a hook or CI is
 the analyzers whose command takes `--config`.
 
 The plugin imports `golang.org/x/mod` (BSD-3-Clause, see `NOTICES`) and copies nothing from gragas. The fixture
-analyzers in `5.0.0/testdata/analyzers` are used by the tests only.
+analyzers in `5.0.1/testdata/analyzers` are used by the tests only.
 
 `go vet` exits 0 over the files it has when it leaves others out, so a `.go` or `.s` fixture that `go list` does not name (left
 out by a build line or its name, in a `testdata` folder or in a nested module) ends the run as not run, with the file's

@@ -1,5 +1,12 @@
 # Changelog of the go plugin
 
+## 5.0.1
+
+Since 5.0.0.
+
+- The manifest says how gragas reads the version in what `go version` prints, which must be a release
+  major.minor.patch. The module is the same as 5.0.0's.
+
 ## 5.0.0
 
 Since 4.0.0.

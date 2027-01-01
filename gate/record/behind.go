@@ -205,7 +205,7 @@ func probes(root string, p plan) ([]probe, error) {
 // goPlan is the plan of go, which has no record.json: no recorded call, and the runner's Go as its tool.
 func goPlan() (plan, error) {
 	version, _, err := execute("", nil, nil, false, "go", "env", "GOVERSION")
-	return plan{Name: "go", Version: "5.0.0", Bundle: "plugins/go/5.0.0",
+	return plan{Name: "go", Version: "5.0.1", Bundle: "plugins/go/5.0.1",
 		Calls: calls{Tool: "go", Version: strings.TrimPrefix(strings.TrimSpace(string(version)), "go")}}, err
 }
 
