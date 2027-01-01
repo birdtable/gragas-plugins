@@ -16,6 +16,7 @@ import (
 // asked are the plugins whose version is asked alone, each with its bundle's version, the folder of its
 // package below node_modules and the version of it. The tree pins no program of another plugin without a run.
 var asked = map[string]struct{ bundle, locked, tool string }{
+	"knip":              {"4.0.0", "node_modules/knip", "6.56.0"},
 	"markdownlint-cli2": {"4.0.1", "node_modules/markdownlint-cli2", "0.24.0"},
 }
 
