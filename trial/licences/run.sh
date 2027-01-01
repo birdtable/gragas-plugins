@@ -64,4 +64,27 @@ printf 'module.exports = { hooks: { updateConfig: (c) => { process.stderr.write(
 ask pnpmfile-kept-out "$work/hook" red 'licence ISC: semver'
 grep -q 'PNPMFILE RAN' <<<"$said" && { echo 'TRIAL pnpmfile-kept-out: WRONG, the hook ran'; bad=1; }
 
+# A workspace file written as one mapping in braces, which the script's look for "only" does not find.
+project "$work/braces" "$mit" '"semver":"7.6.3"'
+printf '{packages: [a, b], only: dev}\n' >"$work/braces/pnpm-workspace.yaml"
+ask braces-only-dev "$work/braces" red 'licence ISC: semver'
+
+# Many named files: Windows takes about 32,000 characters on a command line.
+many() { # many <dir> <count>
+  project "$1" "$mit" "$mit"
+  for i in $(seq "$2"); do
+    mkdir -p "$1/many/p$i"
+    echo '{}' >"$1/many/p$i/package.json"
+  done
+  git -C "$1" add many
+}
+many "$work/many800" 800
+ask many-800 "$work/many800" green
+many "$work/many3000" 3000
+if [ "${OS:-}" = Windows_NT ]; then
+  ask many-3000 "$work/many3000" red 'Argument list too long'
+else
+  ask many-3000 "$work/many3000" green
+fi
+
 exit "$bad"

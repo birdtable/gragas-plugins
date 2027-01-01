@@ -6,7 +6,7 @@ allowed := {"MIT"}
 
 lists := [f |
 	some f in input
-	startswith(f.path, "/")
+	regex.match(`^([A-Za-z]:)?/`, f.path)
 	endswith(f.path, "/pnpm-licences.json")
 ]
 
@@ -21,7 +21,12 @@ listed := {p.name |
 	some p in lists[0].contents[l]
 }
 
-deny contains {"msg": sprintf("not one licence list: %d", [count(lists)]), "file": "package.json"} if count(lists) != 1
+named := {f.path |
+	some f in input
+	endswith(f.path, "pnpm-licences.json")
+}
+
+deny contains {"msg": sprintf("not one licence list: %d of %v", [count(lists), named]), "file": "package.json"} if count(lists) != 1
 
 deny contains {"msg": "the licence list is empty", "file": "package.json"} if count(lists[0].contents) == 0
 
