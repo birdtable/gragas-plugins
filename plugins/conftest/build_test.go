@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -117,6 +118,36 @@ func TestBuildNamesARuleOnTrialThatStillDenies(t *testing.T) {
 	got, err := buildOf(wire.BuildRequest{}, entry)
 	if err != nil || len(got.NotDone) != 1 || got.NotDone[0].Rule != "r.1" || got.NotDone[0].What != "level" {
 		t.Errorf("%+v, %v", got.NotDone, err)
+	}
+}
+
+// TestBuildNamesWhatAnEntryNarrows: a policy judges every tracked file, so files, exempt and a package's folder are
+// said as not done.
+func TestBuildNamesWhatAnEntryNarrows(t *testing.T) {
+	entry := ruled("pinned", policy{Rego: good}, "r.1")
+	files, exempt := entry, entry
+	files.Files, exempt.Exempt = []string{"a/*"}, []string{"b/*"}
+	web := func(e wire.BuildEntry) wire.BuildPackage {
+		return wire.BuildPackage{Folder: "web", Entries: []wire.BuildEntry{e}}
+	}
+	for name, c := range map[string]struct {
+		packages []wire.BuildPackage
+		want     string
+	}{
+		"nothing":                 {[]wire.BuildPackage{{Entries: []wire.BuildEntry{entry}}, web(entry)}, ""},
+		"files":                   {[]wire.BuildPackage{{Entries: []wire.BuildEntry{files}}}, "r.1 files []"},
+		"exempt":                  {[]wire.BuildPackage{{Entries: []wire.BuildEntry{exempt}}}, "r.1 exempt []"},
+		"exempt in a package":     {[]wire.BuildPackage{{Entries: []wire.BuildEntry{entry}}, web(exempt)}, "r.1 exempt [web]"},
+		"one package's own entry": {[]wire.BuildPackage{web(entry)}, "r.1 entry [web]"},
+	} {
+		got, err := Conftest{}.Build(wire.BuildRequest{Packages: c.packages})
+		said := []string{}
+		for _, n := range got.NotDone {
+			said = append(said, fmt.Sprintf("%s %s %v", n.Rule, n.What, n.Folders))
+		}
+		if err != nil || strings.Join(said, "; ") != c.want {
+			t.Errorf("%s: %q, %v, want %q", name, said, err, c.want)
+		}
 	}
 }
 

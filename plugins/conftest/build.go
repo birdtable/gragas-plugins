@@ -50,6 +50,14 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		}
 	}
 	built := map[string]policy{}
+	atRoot := map[string]bool{}
+	for _, pkg := range req.Packages {
+		for _, e := range pkg.Entries {
+			if pkg.Folder == "" {
+				atRoot[e.Key] = true
+			}
+		}
+	}
 	severity := map[string]wire.Severity{}
 	// denies is the rules of an entry at error: its policy ends the gate red.
 	denies := map[string]bool{}
@@ -66,6 +74,27 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 				return wire.BuildResponse{}, plugin.Refusedf(fmt.Sprintf("/packages/%d/entries/%d/options", i, j), "the policy %q has two texts, and one project holds one", e.Key)
 			}
 			built[e.Key] = p
+			// A policy gets every file git tracks, whatever its entry narrows.
+			where := []string{}
+			if pkg.Folder != "" {
+				where = []string{pkg.Folder}
+			}
+			said := func(what, why string) {
+				for _, r := range e.Rules {
+					if !gone[r] {
+						out.NotDone = append(out.NotDone, wire.NotDone{Rule: r, What: what, Folders: where, Why: why})
+					}
+				}
+			}
+			if len(e.Files) > 0 {
+				said("files", "a policy judges every file it is given, not the entry's files alone")
+			}
+			if len(e.Exempt) > 0 {
+				said("exempt", "a policy judges every file it is given, the exempt ones too")
+			}
+			if pkg.Folder != "" && !atRoot[e.Key] {
+				said("entry", "one run holds for the whole project, so the policy of this folder judges every folder")
+			}
 			severity[e.Key] = wire.SeverityError
 			if e.Severity == wire.SeverityWarning {
 				severity[e.Key] = wire.SeverityWarning
