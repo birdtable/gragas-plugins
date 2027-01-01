@@ -1,0 +1,139 @@
+# A trial, never merged: what needs the real tools, on GitHub-hosted runners. It holds no token that could write.
+name: trial-drain-sixth
+
+on:
+  push:
+    branches: [trial-drain-sixth-9]
+
+permissions:
+  contents: read
+
+env:
+  GOPRIVATE: github.com/birdtable
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  text:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: conftest 0.71.1
+        run: |
+          go install -ldflags=-X=github.com/open-policy-agent/conftest/internal/version.Version=0.71.1 github.com/open-policy-agent/conftest@v0.71.1
+          echo "$(go env GOPATH)/bin" >>"$GITHUB_PATH"
+      - run: bash trial/conftest-mode3/run.sh
+      - name: the two report words
+        if: ${{ !cancelled() }}
+        run: bash trial/conftest-mode3/words.sh
+
+  licences:
+    strategy:
+      fail-fast: false
+      matrix:
+        pnpm: ["11", "12"]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: conftest 0.71.1
+        run: |
+          go install -ldflags=-X=github.com/open-policy-agent/conftest/internal/version.Version=0.71.1 github.com/open-policy-agent/conftest@v0.71.1
+          echo "$(go env GOPATH)/bin" >>"$GITHUB_PATH"
+      - run: npm install --global --no-audit --no-fund "pnpm@${{ matrix.pnpm }}"
+      - run: bash trial/licences/run.sh
+
+  reports:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: conftest 0.71.1
+        run: |
+          go install -ldflags=-X=github.com/open-policy-agent/conftest/internal/version.Version=0.71.1 github.com/open-policy-agent/conftest@v0.71.1
+          echo "$(go env GOPATH)/bin" >>"$GITHUB_PATH"
+      - name: lychee 0.24.2
+        run: |
+          cd "$RUNNER_TEMP"
+          asset=lychee-x86_64-unknown-linux-gnu.tar.gz
+          curl -fsSLO "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/$asset"
+          echo "1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a  $asset" | sha256sum -c -
+          tar -xzf "$asset"
+          dirname "$(find "$PWD" -type f -name lychee)" >>"$GITHUB_PATH"
+      - run: bash trial/reports/run.sh
+
+  tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Spectral over two casings
+        run: bash trial/spectral-options.sh
+      - name: ShellCheck 0.12.0
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o sc.tar.gz https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.gz
+          echo "11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e  sc.tar.gz" | sha256sum -c -
+          tar -xzf sc.tar.gz
+          echo "$RUNNER_TEMP/shellcheck-v0.12.0" >>"$GITHUB_PATH"
+      - name: the readings of 0.11.0, with 0.12.0
+        if: ${{ !cancelled() }}
+        run: bash trial/shellcheck-readings.sh
+      - name: gragas prove for ShellCheck
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          env -u GOWORK -u GOFLAGS go -C gate/installs test -count=1 -v -run '^TestTrialProveShellCheck$' ./_configs 2>&1 | tee "$RUNNER_TEMP/out"
+          grep '^--- PASS: TestTrialProveShellCheck ' "$RUNNER_TEMP/out"
+      - name: gragas prove for Conftest
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          env -u GOWORK -u GOFLAGS go -C gate/installs test -count=1 -v -run '^TestTrialProveConftest$' ./_configs 2>&1 | tee "$RUNNER_TEMP/out"
+          grep '^--- PASS: TestTrialProveConftest ' "$RUNNER_TEMP/out"
