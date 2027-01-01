@@ -187,7 +187,7 @@ func TestTheFilesTakenInAreFollowedAsTheConfigIs(t *testing.T) {
 		{"a member of a require", "const a = require(\"./a.js\")\n  .strict;\nmodule.exports = a;",
 			[]wire.Config{of("a.js", `module.exports = [];`)}, []string{"a from ./a.js"}},
 		{"changed and then spread", `const a = require("./a.js"); a.push(require("other")); module.exports = [...a];`,
-			[]wire.Config{of("a.js", `module.exports = [];`)}, []string{"...a from ./a.js"}},
+			[]wire.Config{of("a.js", `module.exports = [];`)}, []string{"a from ./a.js"}},
 		{"a spread of a require", `module.exports = [...require("./a.js")];`,
 			[]wire.Config{of("a.js", `module.exports = [x()];`)}, []string{"x()"}},
 		{"a file with a config's name", `import a from "./conf/eslint.config.base.js"; export default [...a];`,
@@ -207,14 +207,10 @@ func TestTheFilesTakenInAreFollowedAsTheConfigIs(t *testing.T) {
 // TestABuiltLineWithMoreDoneToItIsNotThePlacedFile: a name stands for the placed file only where the statement ends
 // after the require.
 func TestABuiltLineWithMoreDoneToItIsNotThePlacedFile(t *testing.T) {
-	for _, text := range []string{
-		`const preset = require("` + builtTarget + `").concat(require("other")); module.exports = [...preset];`,
-		`const preset = require("` + builtTarget + `"); preset.push(require("other")); module.exports = [...preset];`,
-	} {
-		found, _ := notFollowed([]wire.Config{{Path: "eslint.config.cjs", Data: &wire.Bytes{Data: []byte(text)}}}, nil)
-		if want := []string{"...preset from " + builtTarget}; !slices.Equal(found, want) {
-			t.Errorf("%s: not followed %q, want %q", text, found, want)
-		}
+	text := `const preset = require("` + builtTarget + `").concat(require("other")); module.exports = [...preset];`
+	found, _ := notFollowed([]wire.Config{{Path: "eslint.config.cjs", Data: &wire.Bytes{Data: []byte(text)}}}, nil)
+	if want := []string{"...preset from " + builtTarget}; !slices.Equal(found, want) {
+		t.Errorf("not followed %q, want %q", found, want)
 	}
 }
 

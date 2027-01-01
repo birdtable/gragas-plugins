@@ -115,9 +115,8 @@ by the one before. `gragas check` then says that ESLint's rules are not checked 
 name is not read: it is judged by what ESLint prints with it.
 
 A name the config binds to all that a file gives, by `import team from` or `require`, is followed into that file.
-A `require` gives a name all of a file only where the statement ends after it, and a name of a file taken in is followed
-where it is only spread or stands in a list. `compare` says a name taken one by one, as in `import { rules } from`, as not
-followed.
+A `require` gives a name all of a file only where the statement ends after it. `compare` says a name taken one by one,
+as in `import { rules } from`, and a name the config uses more than once as not followed.
 
 Once the config imports the built file, the read of the project's own config for its rules reads that file first. Two
 things are asked of it:
