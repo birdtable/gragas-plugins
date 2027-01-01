@@ -1,0 +1,38 @@
+# .github/workflows/windows-three.yml: a trial on the branch trial/windows-three, which is never merged: three tests
+# that were red on Windows, by name, on a Windows runner. By hand: a push to that branch. It runs the branch's code,
+# so its token reads the repository and nothing else, and it holds no secret. It pushes nothing.
+name: windows-three
+
+on:
+  push:
+    branches: [trial/windows-three]
+
+permissions:
+  contents: read
+
+jobs:
+  three:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - name: the pinned tool
+        run: sh gate/ci-prepare.sh golangci-lint
+      - name: the three tests
+        env:
+          GOPRIVATE: github.com/birdtable
+        run: |
+          go test -count=1 -timeout 15m -v -run '^(TestTheLayerRowIsRed|TestARecordingOfAnEarlierRunIsRefused|TestTheReleaseTagsOnlyExpectedDigests)$' ./plugins/golangci-lint ./gate/record ./gate/workflows | tee three.log
+          test "$(grep -cE -e '^--- PASS: (TestTheLayerRowIsRed|TestARecordingOfAnEarlierRunIsRefused|TestTheReleaseTagsOnlyExpectedDigests) ' three.log)" = 3
