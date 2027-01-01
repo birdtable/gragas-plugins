@@ -27,7 +27,7 @@ const (
 	// The parts of a rule that may not be done.
 	whatEntry  = "the entry"
 	whatWarn   = "the warning level"
-	whatChange = "the changed value"
+	whatChange = "change"
 	oneConfig  = "dependency-cruiser reads one rule set for every file"
 )
 

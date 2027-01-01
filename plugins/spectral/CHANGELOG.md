@@ -10,6 +10,8 @@ Since 3.0.1.
 - A ruleset in JavaScript is always "not judged".
 - The ruleset is found under each name Spectral takes, with or without the leading dot.
 - A rule on trial is written at `warn`, and `compare` asks a warning of it.
+- A changed value that `build` cannot give is named under `not_done` as `change`, so `check`
+  says that the rule is not checked at that value.
 
 **Added**
 

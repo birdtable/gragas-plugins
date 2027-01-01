@@ -20,6 +20,10 @@ on:
         description: 'The folder names under plugins/ of the plugins to release, a comma between them, no space'
         required: true
         type: string
+      expect:
+        description: 'The digest of each bundle to tag, <name>/v<version>@<the 64 hex after sha256:>, a comma between them, no space'
+        required: true
+        type: string
 # birdtable/ci's standard concurrency block, skein's: a newer run of a drain's ready pull request, or of
 # a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
 # group starts with this file's name. A run that pushes is never cancelled by it. What it reads:
@@ -68,8 +72,11 @@ jobs:
       records: |
         RELEASES
       pr-title: Record the release in RELEASES
-      # task release-tags PLUGIN=<name>[,<name>...]: those plugins' folders alone.
-      task-vars: PLUGIN=${{ inputs.plugin }}
+      # task release-tags PLUGIN=<name>[,<name>...]: those plugins' folders alone. EXPECT: the digests the
+      # releaser counted; a bundle planned that differs stops the run before any tag.
+      task-vars: |
+        PLUGIN=${{ inputs.plugin }}
+        EXPECT=${{ inputs.expect }}
       # After the tags are pushed, with contents: read and no token: each tag rebuilt from the tag origin holds,
       # then the ledger. A red task cannot undo the push.
       verify-tasks: |

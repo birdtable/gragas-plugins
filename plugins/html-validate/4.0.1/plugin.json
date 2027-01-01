@@ -76,5 +76,5 @@
   "waive": {
     "comment": "<!-- [html-validate-disable-next {entry} -- gragas waiver {waiver}] -->"
   },
-  "wasm": "sha256:b6689520dd4834b25fb7c9f868966ffd526c592d437f83439f980e937a0e68d8"
+  "wasm": "sha256:339f7d9a8e64cfdff0341ee7f0742fee37d3b38cf0fbdd98886a3054d52130c6"
 }

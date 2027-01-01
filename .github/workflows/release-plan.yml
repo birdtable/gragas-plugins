@@ -1,0 +1,39 @@
+# .github/workflows/release-plan.yml: the digest of each bundle a release would tag, counted on the runners and
+# nothing else. A person with write access dispatches it on main and names the plugins as release.yml takes
+# them. gate/release-plan-job.sh runs gate/release.sh plan for each bundle the ledger has no line for; its token
+# only reads, and it makes no tag. The digests are in the run's summary. birdtable/ci's ref-against-base.yml
+# runs the command twice: the ref side, the run's own commit, is the answer; the base side is main again.
+# Off main it is red, since plan takes origin's main alone, and a digest of a red run is not used.
+name: release-plan
+on:
+  workflow_dispatch:
+    inputs:
+      plugin:
+        description: 'The folder names under plugins/ of the plugins to plan, a comma between them, no space'
+        required: true
+        type: string
+# birdtable/ci's standard concurrency block, skein's: a newer run of a drain's ready pull request, or of
+# a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
+# group starts with this file's name. A run that pushes is never cancelled by it. What it reads:
+# birdtable/ci docs/own-ci.md
+concurrency:
+  group: >-
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('release-plan-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('release-plan-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('release-plan-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('release-plan-unread-{0}', github.run_id)
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('release-plan-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('release-plan-ci-full-{0}', github.ref)
+    || format('release-plan-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+permissions:
+  contents: read
+jobs:
+  plan:
+    uses: birdtable/ci/.github/workflows/ref-against-base.yml@eeb3a86031759224322e1755caff9dff2558b907
+    with:
+      # One fixed text, with no expression in it: bash runs it as it stands.
+      command: sh gate/release-plan-job.sh
+      marker: '^release-plan: the plan follows$'
+      title: 'release plan: the ref side is the answer'
+      go-version-file: go.work

@@ -8,6 +8,8 @@ Since 3.0.1.
   `--config`.
 - Built on gragas-plugin-sdk at commit 3b464163.
 - What `compare` cannot judge in the project's config is "not judged".
+- A changed value that `build` cannot give is named under `not_done` as `change`, so `check`
+  says that the rule is not checked at that value.
 
 **Added**
 

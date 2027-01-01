@@ -5,6 +5,10 @@
 Since 4.0.0.
 
 - Built on gragas-plugin-sdk at commit 3b464163.
+- `compare` finds the config of a project that lies in a folder of the repository, such as
+  `svc/.markdownlint.jsonc`, and compares it.
+- A changed value that `build` cannot give is named under `not_done` as `change` or `change-folder`, so `check`
+  says that the rule is not checked at that value.
 
 **Added**
 

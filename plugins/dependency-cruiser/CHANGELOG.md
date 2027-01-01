@@ -9,6 +9,8 @@ Since 4.0.0.
 - A project's config with an option off its default that can change what a check finds (`exclude`, `includeOnly`,
   `focus`, `maxDepth`, `moduleSystems` and any other, but for a `doNotFollow` of `node_modules`), and a JavaScript
   config, are "not judged".
+- A changed value that `build` cannot give is named under `not_done` as `change`, so `check`
+  says that the rule is not checked at that value.
 
 **Added**
 

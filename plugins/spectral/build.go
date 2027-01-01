@@ -15,7 +15,7 @@ import (
 const (
 	whatEntry  = "the entry"
 	whatWarn   = "the warning level"
-	whatChange = "the changed value"
+	whatChange = "change"
 	shownName  = "shown.json"
 	// ownName is the file of a project's own lines, the manifest's build.own.
 	ownName    = "project.yaml"

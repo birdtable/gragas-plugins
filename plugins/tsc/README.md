@@ -114,13 +114,15 @@ hold its rule; `not_done` names a rule that shares the option, and a change no e
 
 A rule on trial fails as an error, since a compiler option has no warning level, and is named under `not_done`.
 
-A rule at report is in no built file. For each package that has one, or a value that waits for a person, `build` writes
-`tsc.shown.rsp`, which `gragas` prints a line to run: `tsc --noEmit @<that file>`. It names the package's
-`tsconfig.json` and sets the options over it, so the run reads the files the project's own run reads, and **it also
-reports what the project already reports**, since `tsc` cannot run some options alone. A rule at report in a folder
-below a package is run on the whole package. A config that holds only `references` reads no file in either run.
-`paths`, `plugins` and `rootDirs`, and `composite` and the `disable*` options at `true`, `tsc` takes in a config alone:
-`not_done` names them.
+A rule at report is in no built file: its option is said there neither on nor off, so the built file does not change
+what the project's own run says of it, save where another rule holds the option on, or a rule left out turns it off (by
+its own name, or through `strict`): `not_done` says both. A rule that is also left out counts as left out. For each
+package that has one, or a value that waits for a person, `build` writes `tsc.shown.rsp`, which `gragas` prints a line
+to run: `tsc --noEmit @<that file>`. It names the package's `tsconfig.json` and sets the options over it, so the run
+reads the files the project's own run reads, and **it also reports what the project already reports**, since `tsc`
+cannot run some options alone. A rule at report in a folder below a package is run on the whole package. A config that
+holds only `references` reads no file in either run. `paths`, `plugins` and `rootDirs`, and `composite` and the
+`disable*` options at `true`, `tsc` takes in a config alone: `not_done` names them.
 
 Some values stand in no response file and are named under `not_done` too: one that `tsc` would split in two or read as
 an option (a control character, a double quote, a leading `-`, the word `null`), one that is not of the option's kind,

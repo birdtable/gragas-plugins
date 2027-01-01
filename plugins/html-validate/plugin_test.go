@@ -207,6 +207,47 @@ func asking(e wire.PresetEntry) wire.BuildRequest {
 	return wire.BuildRequest{ToolVersion: "11.29.0", Packages: []wire.BuildPackage{{Entries: []wire.BuildEntry{{PresetEntry: e}}}}}
 }
 
+// TestChangedOptions: a changed value that is an options object is what the built file holds for the rule, which is
+// what compare offers the project to keep. Any other changed value is named as not done.
+func TestChangedOptions(t *testing.T) {
+	req := asking(wire.PresetEntry{Key: "long-title", Target: "source", Severity: wire.SeverityError, Options: wire.Value(`{"maxlength":70}`)})
+	req.Packages[0].Entries[0].Rules = []string{"r.title"}
+	for value, want := range map[string]string{`{"maxlength":90}`: `"maxlength": 90`, "90": `"maxlength": 70`} {
+		req.Changed = []wire.RuleChange{{Rule: "r.title", Key: "long-title", Target: "source", Value: wire.Value(value), Folders: []string{}}}
+		got, err := HTMLValidate{}.Build(req)
+		if err != nil || len(got.Files) != 1 || !strings.Contains(got.Files[0].Text, want) {
+			t.Fatalf("changed to %s: %+v, %v", value, got.Files, err)
+		}
+		if object := value != "90"; object != (len(got.NotDone) == 0) {
+			t.Errorf("changed to %s: not done %+v", value, got.NotDone)
+		}
+	}
+}
+
+// TestChangeWords: a change build can't make is named in the word gragas reads: change where the plugin can give it
+// nowhere, change-folder where it can't in the folder named or no entry holds the rule. Risk: check does not say the
+// rule is not checked at the pin's value.
+func TestChangeWords(t *testing.T) {
+	object := wire.Value(`{"maxlength":90}`)
+	for name, c := range map[string]struct {
+		change wire.RuleChange
+		want   string
+	}{
+		"no options object": {wire.RuleChange{Rule: "r.title", Value: wire.Value("90"), Folders: []string{}}, "change"},
+		"a folder below":    {wire.RuleChange{Rule: "r.title", Value: object, Folders: []string{"sub"}}, "change-folder"},
+		"no entry":          {wire.RuleChange{Rule: "r.other", Value: object, Folders: []string{}}, "change-folder"},
+	} {
+		req := asking(wire.PresetEntry{Key: "long-title", Target: "source", Severity: wire.SeverityError})
+		req.Packages[0].Entries[0].Rules = []string{"r.title"}
+		c.change.Key, c.change.Target = "long-title", "source"
+		req.Changed = []wire.RuleChange{c.change}
+		got, err := HTMLValidate{}.Build(req)
+		if err != nil || len(got.NotDone) != 1 || got.NotDone[0].What != c.want {
+			t.Errorf("%s: not done %+v, %v, want %s", name, got.NotDone, err, c.want)
+		}
+	}
+}
+
 // TestPlanOfBuilt: a config that names a built file has it read for the print, and a findings run refuses it.
 func TestPlanOfBuilt(t *testing.T) {
 	for name, text := range map[string]string{
