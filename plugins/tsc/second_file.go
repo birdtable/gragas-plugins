@@ -71,6 +71,24 @@ func shownFiles(req wire.BuildRequest) ([]wire.BuiltFile, []wire.NotDone) {
 				continue
 			}
 			options[e.Key] = value
+			// a rule at report for the whole package is none leaveOut looks at, so the folders below it is left out in are
+			// said here
+			for _, rule := range report {
+				everywhere := slices.ContainsFunc(req.Level, func(l wire.RuleLevel) bool {
+					whole, _ := decided(l.Folders, pkg.Folder)
+					return l.Level == wire.SetReport && l.Rule == rule && whole
+				})
+				var folders []string
+				for _, d := range req.LeftOut {
+					if d.Rule == rule {
+						_, below := decided(d.Folders, pkg.Folder)
+						folders = append(folders, below...)
+					}
+				}
+				if everywhere && len(folders) > 0 {
+					missed = append(missed, wire.NotDone{Rule: rule, What: "leave-out-folder", Folders: folders, Why: "a compiler option holds for every file of one tsconfig"})
+				}
+			}
 		}
 		if len(options) == 0 {
 			continue

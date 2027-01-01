@@ -1,9 +1,9 @@
 {
   "contract": 4,
-  "needs": ["entry-except", "read-names", "run-line-shown", "installed-at", "installed-link", "version-ends-at"],
+  "needs": ["entry-except", "read-names", "run-line-shown", "run-line-config", "installed-at", "installed-link", "version-ends-at"],
   "kind": "tool",
   "name": "tsc",
-  "version": "5.0.1",
+  "version": "5.0.2",
   "tool": "tsc",
   "tool_versions": ">=6.0.3 <7.0.0",
   "targets": ["source"],
@@ -20,6 +20,7 @@
   "build": {"names": ["tsconfig.json", "tsc.shown.rsp"], "inputs": [], "mark": true, "readback": {"severity": false}},
   "wiring": {
     "run_line": "node_modules/.bin/tsc --noEmit", "run_line_shown": "node_modules/.bin/tsc --noEmit @{shown}",
+    "run_line_config": "node_modules/.bin/tsc --noEmit -p {config}",
     "install": ["npm", "install", "--save-dev", "--save-exact", "typescript@6.0.3"]
   },
   "installed_at": ["node_modules/.pnpm/typescript@{version}/node_modules/typescript"],

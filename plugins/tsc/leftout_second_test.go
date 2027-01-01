@@ -56,5 +56,14 @@ func TestARuleLeftOutIsNotInTheSecondFile(t *testing.T) {
 			t.Errorf("a rule left out is named as at report: %+v", n)
 		}
 	}
-	t.Logf("not done: %+v", got.NotDone)
+	// The rule left out below is run there all the same, so one row names the folder.
+	var below [][]string
+	for _, n := range got.NotDone {
+		if n.Rule == "below" && n.What == "leave-out-folder" {
+			below = append(below, n.Folders)
+		}
+	}
+	if len(below) != 1 || !slices.Equal(below[0], []string{"web/sub"}) {
+		t.Errorf("the rows of the rule left out below are of %v, want one of web/sub; not done %+v", below, got.NotDone)
+	}
 }

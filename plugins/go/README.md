@@ -47,10 +47,12 @@ the `go` line of `tools/go.mod` at 1.24 or later, which `go get -tool` raises it
 
 The run line for a hook or CI is
 `go tool -modfile=tools/go.mod go-analyzers --config .gragas/presets/go/go-analyzers.json ./...`. It needs a release of
-the analyzers whose command takes `--config`.
+the analyzers whose command takes `--config`. It ends on `./...`, which `go` answers only inside a module and which
+leaves out a module below, so the manifest says the tool needs one (`wiring.go_module`): where no `go.mod` lies in the
+project's folder or above it, `gragas` prints neither line and says why.
 
 The plugin imports `golang.org/x/mod` (BSD-3-Clause, see `NOTICES`) and copies nothing from gragas. The fixture
-analyzers in `5.0.1/testdata/analyzers` are used by the tests only.
+analyzers in `5.0.2/testdata/analyzers` are used by the tests only.
 
 `go vet` exits 0 over the files it has when it leaves others out, so a `.go` or `.s` fixture that `go list` does not name (left
 out by a build line or its name, in a `testdata` folder or in a nested module) ends the run as not run, with the file's
