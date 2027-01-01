@@ -139,8 +139,9 @@ func members(names ...string) func(*yaml.Node) string {
 
 // text is a value as JSON with its keys sorted, for comparing two values and naming one.
 func text(n *yaml.Node) string {
-	if n.Kind == yaml.ScalarNode && n.Tag == "!!str" && bare(n.Value) {
-		return `"` + n.Value + `"`
+	var plainly bytes.Buffer
+	if writeSorted(&plainly, n) {
+		return plainly.String()
 	}
 	var v any
 	if err := n.Decode(&v); err != nil {
@@ -153,6 +154,59 @@ func text(n *yaml.Node) string {
 		return n.Value
 	}
 	return strings.TrimSuffix(b.String(), "\n")
+}
+
+// writeSorted writes n as text's decode and encode would, and is whether it can: a string written as it stands, or
+// a list or mapping of such, each key a string written once. That is most of a long config, and needs no decode. It
+// leaves anything else to them, with b half written.
+func writeSorted(b *bytes.Buffer, n *yaml.Node) bool {
+	switch {
+	case n.Kind == yaml.ScalarNode && n.Tag == "!!str" && bare(n.Value):
+		b.WriteByte('"')
+		b.WriteString(n.Value)
+		b.WriteByte('"')
+		return true
+	case n.Kind == yaml.SequenceNode && n.Tag == "!!seq":
+		b.WriteByte('[')
+		for i, c := range n.Content {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			if !writeSorted(b, c) {
+				return false
+			}
+		}
+		b.WriteByte(']')
+		return true
+	case n.Kind == yaml.MappingNode && n.Tag == "!!map":
+		keys := make([]int, 0, len(n.Content)/2)
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			if k := n.Content[i]; k.Kind != yaml.ScalarNode || k.Tag != "!!str" {
+				return false
+			}
+			keys = append(keys, i)
+		}
+		slices.SortFunc(keys, func(i, j int) int { return strings.Compare(n.Content[i].Value, n.Content[j].Value) })
+		b.WriteByte('{')
+		for at, i := range keys {
+			if at > 0 {
+				if n.Content[keys[at-1]].Value == n.Content[i].Value {
+					return false
+				}
+				b.WriteByte(',')
+			}
+			if !writeSorted(b, n.Content[i]) {
+				return false
+			}
+			b.WriteByte(':')
+			if !writeSorted(b, n.Content[i+1]) {
+				return false
+			}
+		}
+		b.WriteByte('}')
+		return true
+	}
+	return false
 }
 
 // bare is whether s is written in JSON as it stands, between quotes: printable ASCII, no quote and no backslash. Most

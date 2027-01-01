@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"go.yaml.in/yaml/v3"
 
@@ -22,8 +23,9 @@ import (
 // built file has the project's own lines in it, and a value of theirs would be compared with itself.
 type comparison struct {
 	ours *yaml.Node
-	// joined is ours with this own file merged in as build merges it, nil where build would refuse the file.
-	joined   *yaml.Node
+	// joined is ours with this own file merged in as build merges it, nil where build would refuse the file. The merge
+	// is made at the first line that asks for it, and kept: most files have none.
+	joined   func() *yaml.Node
 	file     string
 	on       []string
 	rules    map[string][]string
@@ -102,10 +104,13 @@ func (p *plug) Compare(r wire.CompareRequest) (wire.CompareResponse, error) {
 		// Each own file is in force where it stands, so a line is twice only within its own.
 		// Not the built file: it need not hold these lines yet.
 		// A copy: laying it over sets every line to 1, and theirs is walked for its lines.
-		joined, err := layOver(ours, []wire.File{read[i]}, func([]byte) (*yaml.Node, error) { return copied(theirs), nil })
-		if err != nil {
-			joined = nil
-		}
+		joined := sync.OnceValue(func() *yaml.Node {
+			merged, err := layOver(ours, []wire.File{read[i]}, func([]byte) (*yaml.Node, error) { return copied(theirs), nil })
+			if err != nil {
+				return nil
+			}
+			return merged
+		})
 		c := comparison{ours: ours, joined: joined, file: read[i].Path, on: on, rules: rules, severity: severity, seen: map[string]bool{}, resp: &resp, added: added}
 		c.walk(theirs, nil)
 	}
@@ -165,11 +170,12 @@ func unquoted(s string) string {
 // and no default of the tool's. There is none where the second holds something else than a number where the first holds one,
 // since gragas keeps the object as it is given.
 func (c comparison) whole(linter string) (ours, theirs wire.Value, ok bool) {
-	if c.joined == nil {
+	joined := c.joined()
+	if joined == nil {
 		return nil, nil, false
 	}
 	at := []string{"linters", "settings", linter}
-	had, held := valueAt(c.ours, at), valueAt(c.joined, at)
+	had, held := valueAt(c.ours, at), valueAt(joined, at)
 	if had == nil || held == nil || !numbersStay(had, held) || switchesACheckOff(linter, had, held) {
 		return nil, nil, false
 	}
@@ -349,8 +355,9 @@ func (c comparison) walk(n *yaml.Node, at []string) {
 	}
 }
 
-// twice is whether the own files have said this already.
-func (c comparison) twice(n *yaml.Node, linter, said string) bool {
+// twice is whether the own files have said this already, at the folded path at: written is the value's text.
+func (c comparison) twice(n *yaml.Node, linter, at, written string) bool {
+	said := at + "\x00" + written
 	if c.seen[said] {
 		c.line(n, linter, wire.VerdictTwice, "", text(n), "")
 		return true
@@ -380,7 +387,8 @@ func (c comparison) item(n *yaml.Node, path []string) {
 	if at == "linters.enable" || at == "linters.disable" {
 		named = linterName(n.Value)
 	}
-	if c.twice(n, named, at+"\x00"+text(n)) {
+	written := text(n)
+	if c.twice(n, named, at, written) {
 		return
 	}
 	switch at {
@@ -413,16 +421,16 @@ func (c comparison) item(n *yaml.Node, path []string) {
 			c.line(n, name, wire.VerdictWeaker, "on", "off", "theirs")
 			return
 		}
-		c.line(n, name, wire.VerdictExtra, "", text(n), "")
+		c.line(n, name, wire.VerdictExtra, "", written, "")
 	case "linters.exclusions.rules", "severity.rules":
-		c.row(n, at)
+		c.row(n, at, written)
 	case "linters.exclusions.paths", "linters.exclusions.paths-except", "linters.exclusions.presets":
 		// The build leaves installed packages out itself (project_build.go).
 		if at == "linters.exclusions.paths" && n.Value == installedPackages {
 			c.line(n, "", wire.VerdictCovered, n.Value, n.Value, "")
 			return
 		}
-		c.line(n, "", wire.VerdictWeaker, "", text(n), "theirs")
+		c.line(n, "", wire.VerdictWeaker, "", written, "theirs")
 	case "formatters.exclusions.paths":
 		if n.Value == installedPackages {
 			c.line(n, "", wire.VerdictCovered, n.Value, n.Value, "")
@@ -430,31 +438,31 @@ func (c comparison) item(n *yaml.Node, path []string) {
 		}
 		// A path a bound formatter does not check is one the rule is not held on.
 		if c.formats() {
-			c.line(n, "", wire.VerdictWeaker, "", text(n), "theirs")
+			c.line(n, "", wire.VerdictWeaker, "", written, "theirs")
 			return
 		}
-		c.line(n, "", wire.VerdictExtra, "", text(n), "")
+		c.line(n, "", wire.VerdictExtra, "", written, "")
 	default:
 		if linter == "" {
-			c.line(n, "", wire.VerdictExtra, "", text(n), "")
+			c.line(n, "", wire.VerdictExtra, "", written, "")
 			return
 		}
 		had := valueAt(c.ours, path)
 		switch {
 		case c.newRule(path):
-			c.line(n, linter, wire.VerdictExtra, "", text(n), "")
+			c.line(n, linter, wire.VerdictExtra, "", written, "")
 		case had == nil && (denies(at) || !c.held(linter)):
-			c.line(n, linter, wire.VerdictExtra, "", text(n), "")
+			c.line(n, linter, wire.VerdictExtra, "", written, "")
 		case had == nil:
 			// The list may take findings out, and the entries say nothing of it.
-			c.line(n, linter, "", "", text(n), "")
-		case slices.ContainsFunc(had.Content, func(h *yaml.Node) bool { return text(h) == text(n) }):
-			c.line(n, linter, wire.VerdictCovered, text(n), text(n), "")
+			c.line(n, linter, "", "", written, "")
+		case slices.ContainsFunc(had.Content, func(h *yaml.Node) bool { return text(h) == written }):
+			c.line(n, linter, wire.VerdictCovered, written, written, "")
 		case denies(at):
 			// Another thing forbidden takes nothing from what the rulebook forbids.
-			c.line(n, linter, wire.VerdictExtra, "", text(n), "")
+			c.line(n, linter, wire.VerdictExtra, "", written, "")
 		default:
-			c.line(n, linter, "", "", text(n), "")
+			c.line(n, linter, "", "", written, "")
 		}
 	}
 }
@@ -546,10 +554,10 @@ func denies(at string) bool {
 var rowFolder = regexp.MustCompile(`^\^([A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*)/(?:\.\*)?$`)
 
 // row is one row of exclusions or severities.
-func (c comparison) row(n *yaml.Node, at string) {
+func (c comparison) row(n *yaml.Node, at, written string) {
 	named := valueAt(n, []string{"linters"})
 	if named == nil || named.Kind != yaml.SequenceNode || len(named.Content) == 0 {
-		c.line(n, "", wire.VerdictWeaker, "", text(n), "theirs")
+		c.line(n, "", wire.VerdictWeaker, "", written, "theirs")
 		return
 	}
 	// A row of another path is answered for everywhere, which says more than it does and never less.
@@ -567,16 +575,16 @@ func (c comparison) row(n *yaml.Node, at string) {
 		any = true
 		if sev := valueAt(n, []string{"severity"}); at == "severity.rules" && sev != nil && sev.Value == defaultSeverity {
 			if c.severity[name] == "error" {
-				c.line(n, name, wire.VerdictCovered, defaultSeverity, text(n), "")
+				c.line(n, name, wire.VerdictCovered, defaultSeverity, written, "")
 			} else {
-				c.line(n, name, wire.VerdictStricter, "", text(n), "ours")
+				c.line(n, name, wire.VerdictStricter, "", written, "ours")
 			}
 			continue
 		}
-		c.line(n, name, wire.VerdictWeaker, "", text(n), "theirs")
+		c.line(n, name, wire.VerdictWeaker, "", written, "theirs")
 	}
 	if !any {
-		c.line(n, "", wire.VerdictExtra, "", text(n), "")
+		c.line(n, "", wire.VerdictExtra, "", written, "")
 	}
 }
 
@@ -592,14 +600,14 @@ var fixed = map[string]string{
 func (c comparison) value(key, n *yaml.Node, path []string) {
 	at := strings.Join(path, ".")
 	linter := linterOf(path)
-	if c.twice(key, linter, at+"\x00"+text(n)) {
+	now := text(n)
+	if c.twice(key, linter, at, now) {
 		return
 	}
 	// The version of the file's own format is no rule.
 	if at == "version" {
 		return
 	}
-	now := text(n)
 	had := valueAt(c.ours, path)
 	switch {
 	case had != nil && text(had) == now:
