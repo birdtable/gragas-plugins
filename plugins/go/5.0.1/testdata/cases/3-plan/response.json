@@ -12,20 +12,6 @@
           "-vetlint.allow=a,b",
           "./..."
         ],
-        "place": [
-          {
-            "path": "tools/go.mod",
-            "data": {
-              "text": "module example.test/tools\n\ngo 1.27\n\ntool example.test/analyzers/cmd/vetlint\n"
-            }
-          },
-          {
-            "path": "tools/go.sum",
-            "data": {
-              "text": "example.test/analyzers v1.2.3 h1:abc=\n"
-            }
-          }
-        ],
         "level": "isolated"
       }
     ],
