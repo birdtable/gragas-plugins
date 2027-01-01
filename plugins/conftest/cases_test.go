@@ -260,7 +260,11 @@ func TestTheRunLineIsTheProofsRun(t *testing.T) {
 			got[i] = to
 		}
 	}
-	proof := rulebookSteps([]built{{name: "a", path: presetsDir + "/a.rego"}}, nil)[0].Run.Argv
+	steps, err := rulebookSteps([]built{{name: "a", path: presetsDir + "/a.rego"}}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proof := steps[0].Run.Argv
 	printing := []string{"--suppress-exceptions=false", "--quiet=false", "--output", "json", "--no-color", "--"}
 	want := slices.DeleteFunc(slices.Clone(proof), func(w string) bool { return slices.Contains(printing, w) })
 	if !slices.Equal(got, want) {

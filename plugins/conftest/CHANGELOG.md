@@ -12,6 +12,7 @@ Since 4.0.1.
 - A policy's options may ask for `"report"`, one of `go`, `lychee`, `node`, `playwright` and `vitest`, and for
   `"today": true`: the script then hands the run that test or link report, refused where it is absent, in git or older
   than the code, and the day in UTC.
+- A policy's options may hold `"read": "lines"`: it judges the whole text of its files, of any ending.
 
 ## 4.0.1
 
