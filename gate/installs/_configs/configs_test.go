@@ -159,6 +159,10 @@ var projects = []project{
 	},
 	{
 		name: "conftest", plugin: "conftest", want: refused, met: "one", missed: "two",
+		bound: []binding{
+			{key: "one", options: `{"rego": "package gragas.one\n\nimport rego.v1\n\ndeny contains msg if {\n\tinput.one\n\tmsg := \"one\"\n}\n"}`},
+			{key: "two", options: `{"rego": "package gragas.two\n\nimport rego.v1\n\ndeny contains msg if {\n\tinput.two\n\tmsg := \"two\"\n}\n"}`},
+		},
 		files: map[string]string{"conftest.toml": "policy = \"policy\"\n"},
 	},
 	{
@@ -275,6 +279,18 @@ var projects = []project{
 	{
 		name: "knip", plugin: "knip", want: refused, met: "dependencies", missed: "files",
 		files: map[string]string{"knip.json": `{"entry":["index.js"]}` + "\n"},
+	},
+	{
+		// publint reads no config of its own: what is read is the release's script, which loads the package.
+		name: "publint", plugin: "publint", want: refused, met: "targets", missed: "USE_LICENSE",
+		files: map[string]string{
+			"node_modules/.keep": "",
+			"package.json":       `{"name":"example","private":true}` + "\n",
+		},
+	},
+	{
+		name: "shellcheck", plugin: "shellcheck", want: refused, met: "SC2086", missed: "SC2154",
+		files: map[string]string{".shellcheckrc": "shell=sh\n"},
 	},
 }
 
