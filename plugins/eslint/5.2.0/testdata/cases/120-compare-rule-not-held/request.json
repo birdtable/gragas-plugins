@@ -11,23 +11,31 @@
   "built_results": [
    {
     "exit": 0,
-    "files": null,
+    "files": [],
     "kind": "run",
     "round": 0,
     "stdout": {
      "text": "{\"rules\":{\"no-console\":[2]}}"
     },
-    "step": 0
+    "step": 0,
+    "stderr": {
+     "text": ""
+    },
+    "cut": false
    },
    {
     "exit": 0,
-    "files": null,
+    "files": [],
     "kind": "run",
     "round": 0,
     "stdout": {
      "text": "{\"rules\":{\"no-console\":[2]}}"
     },
-    "step": 0
+    "step": 0,
+    "stderr": {
+     "text": ""
+    },
+    "cut": false
    }
   ],
   "own": [
@@ -60,23 +68,31 @@
   "results": [
    {
     "exit": 0,
-    "files": null,
+    "files": [],
     "kind": "run",
     "round": 0,
     "stdout": {
      "text": "{\"rules\":{}}"
     },
-    "step": 0
+    "step": 0,
+    "stderr": {
+     "text": ""
+    },
+    "cut": false
    },
    {
     "exit": 0,
-    "files": null,
+    "files": [],
     "kind": "run",
     "round": 0,
     "stdout": {
      "text": "{\"rules\":{}}"
     },
-    "step": 0
+    "step": 0,
+    "stderr": {
+     "text": ""
+    },
+    "cut": false
    }
   ],
   "tool_version": "10.16.0"

@@ -78,9 +78,19 @@ func TestAProjectKeepsItsRulesAtOff(t *testing.T) {
 	}
 	commit()
 
-	plan := strings.Join(strings.Fields(pinRelease(t, dir, dir, env, bin, made, p, tool, manifest)), " ")
-	if next := "type gragas upgrade: it runs " + tool + " and records your lines that are weaker than a rule"; !strings.Contains(plan, next) {
-		t.Fatalf("init's plan does not say %q\n%s", next, plan)
+	// the next step is named by the init that follows the approval: the plan before it compares nothing
+	var said string
+	p.initAt = func(words []string) {
+		out, code := try(dir, env, bin, append(words, "--apply")...)
+		if code != 0 {
+			t.Fatalf("init ended %d\n%s", code, out)
+		}
+		said = out
+	}
+	pinRelease(t, dir, dir, env, bin, made, p, tool, manifest)
+	said = strings.Join(strings.Fields(said), " ")
+	if next := "type gragas upgrade: it runs " + tool + " and records your lines that are weaker than a rule"; !strings.Contains(said, next) {
+		t.Fatalf("init, after the approval, does not say %q\n%s", next, said)
 	}
 	write(t, filepath.Join(dir, c.own), config(true, ""))
 	commit()
