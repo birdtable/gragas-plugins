@@ -118,7 +118,8 @@ A rule at report is in no built file: its option is said there neither on nor of
 what the project's own run says of it, save where another rule holds the option on, or a rule left out turns it off (by
 its own name, or through `strict`): `not_done` says both. A rule that is also left out counts as left out. For each
 package that has one, or a value that waits for a person, `build` writes `tsc.shown.rsp`, which `gragas` prints a line
-to run: `tsc --noEmit @<that file>`. It names the package's `tsconfig.json` and sets the options over it, so the run
+to run: `tsc --noEmit @<that file>`. A rule left out of a whole package asks for nothing in it: its option stands
+there only where another rule needs it. One left out in a folder below alone still counts for the package. It names the package's `tsconfig.json` and sets the options over it, so the run
 reads the files the project's own run reads, and **it also reports what the project already reports**, since `tsc`
 cannot run some options alone. A rule at report in a folder below a package is run on the whole package. A config that
 holds only `references` reads no file in either run. `paths`, `plugins` and `rootDirs`, and `composite` and the
