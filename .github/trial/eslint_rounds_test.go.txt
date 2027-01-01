@@ -44,6 +44,37 @@ type trialCheck struct {
 	span, sum, whole time.Duration
 	entries          []trialAnswer
 	marked, plans    int
+	// a check with no rule checked is no figure: it is repeated, and its time is not counted
+	noRule bool
+}
+
+// The words of a check with no rule checked, and how often such a check is repeated.
+const (
+	trialNoRule  = "no rule was checked"
+	trialRepeats = 5
+)
+
+// trialOwnNode is a folder that holds a copy of node, for the head of every run's PATH, as gragas-plugins' own walk
+// of gate/installs takes it: the runner keeps node in a folder its group can write, which a run leaves out, and a link
+// would lead back there.
+func trialOwnNode(t *testing.T) string {
+	t.Helper()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(node)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := newFolder(t)
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "node"), data, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }
 
 // dropAnswers removes the folders of kept answers under cache, and nothing else of it.
@@ -67,11 +98,25 @@ func dropAnswers(t *testing.T, cache string) {
 	}
 }
 
-// trialRun is one check by the timed gragas with no answer kept from before.
+// trialRun is one check by the timed gragas with no answer kept from before. A check with no rule checked is no figure:
+// it is repeated, and its time is not counted.
 func trialRun(t *testing.T, dir string, env map[string]string, cache string) trialCheck {
 	t.Helper()
+	r := trialOnce(t, dir, env, cache)
+	for i := 1; i <= trialRepeats && r.noRule; i++ {
+		t.Logf("REPEAT %d of %d: no rule was checked, no time is counted", i, trialRepeats)
+		r = trialOnce(t, dir, env, cache)
+	}
+	if r.noRule {
+		t.Errorf("NO FIGURE after %d repeats", trialRepeats)
+	}
+	return r
+}
+
+// trialOnce is one such check, its answers dropped before it.
+func trialOnce(t *testing.T, dir string, env map[string]string, cache string) trialCheck {
+	t.Helper()
 	dropAnswers(t, cache)
-	// a check after the answers were removed has found the release gone from the cache, and why is not known
 	ends(t, "fetch --apply before a check", run(t, dir, env, "fetch", "--apply"), 0, "done")
 	c := commandOf(t, trialGragas, dir, env, "check")
 	var out strings.Builder
@@ -112,6 +157,9 @@ func trialRun(t *testing.T, dir string, env map[string]string, cache string) tri
 		r.code = exit.ExitCode()
 	}
 	r.whole, r.starts = time.Since(began), len(spans)
+	if r.noRule = strings.Contains(out.String()+strings.Join(said, "\n"), trialNoRule); r.noRule {
+		return r
+	}
 	t.Logf("check ended %d\n%s%s", r.code, out.String(), strings.Join(said, "\n"))
 	var first, last time.Time
 	if len(spans) == 0 {
@@ -194,12 +242,17 @@ func trialSum(data []byte) string {
 func trialProject(t *testing.T, plugins string) (dir, cache string, env map[string]string) {
 	t.Helper()
 	dir, env = eslintProjectSetUp(t, plugins)
+	env["PATH"] = os.Getenv("PATH")
 	cache = newFolder(t)
 	env["XDG_CACHE_HOME"] = cache
 	ends(t, "fetch --apply into that cache", run(t, dir, env, "fetch", "--apply"), 0, "done")
 	// the first run is not counted: node and the disk are cold in it
 	first := run(t, dir, env, "check")
-	t.Logf("%s: the first check ended %d\n%s%s", plugins, first.code, first.stdout, first.stderr)
+	if strings.Contains(first.stdout+first.stderr, trialNoRule) {
+		t.Logf("%s: the first check: no rule was checked", plugins)
+	} else {
+		t.Logf("%s: the first check ended %d\n%s%s", plugins, first.code, first.stdout, first.stderr)
+	}
 	return dir, cache, env
 }
 
@@ -207,10 +260,16 @@ func TestTrialEslintRounds(t *testing.T) {
 	if trialGragas == "" || trialBefore == "" || trialAfter == "" {
 		t.Fatalf("not handed over: gragas %q, before %q, after %q", trialGragas, trialBefore, trialAfter)
 	}
+	// before the projects are set up, so that the setup and every check find the copy first
+	t.Setenv("PATH", trialOwnNode(t)+string(os.PathListSeparator)+os.Getenv("PATH"))
 	beforeDir, beforeCache, beforeEnv := trialProject(t, trialBefore)
 	afterDir, afterCache, afterEnv := trialProject(t, trialAfter)
 	var table []string
 	row := func(what string, r trialCheck) {
+		if r.noRule {
+			table = append(table, what+": NO FIGURE after "+strconv.Itoa(trialRepeats)+" repeats")
+			return
+		}
 		table = append(table, what+
 			": ESLint's runs "+strconv.FormatInt(r.span.Milliseconds(), 10)+" ms from first start to last end, "+
 			strconv.Itoa(r.starts)+" starts, at most "+strconv.Itoa(r.peak)+" at a time, their times added "+
@@ -226,7 +285,7 @@ func TestTrialEslintRounds(t *testing.T) {
 		row("before "+n, before)
 		after := trialRun(t, afterDir, afterEnv, afterCache)
 		row("after  "+n, after)
-		if after.code != 0 {
+		if !after.noRule && after.code != 0 {
 			t.Errorf("after %d: check ended %d, want 0", i, after.code)
 		}
 	}
@@ -243,6 +302,9 @@ func TestTrialEslintRounds(t *testing.T) {
 			what := way.name + " " + strconv.Itoa(i)
 			got := trialRun(t, afterDir, way.env, afterCache)
 			row(what, got)
+			if got.noRule {
+				continue
+			}
 			sums := make([]string, 0, len(got.entries))
 			for _, a := range got.entries {
 				sums = append(sums, a.sum+" ("+strconv.Itoa(len(a.data))+" bytes)")

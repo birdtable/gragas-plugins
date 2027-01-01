@@ -44,8 +44,8 @@ jobs:
           pin="$(sh gate/read-pins.sh GRAGAS_PIN)"
           export GOTOOLCHAIN
 
-          # The runner's own Node, as gragas's CI takes it: one set up by an action lies below /opt, which gragas does
-          # not trust and so does not start.
+          # The runner's own Node. It lies in a folder its group can write, which gragas leaves out, so the program
+          # puts a copy of it at the head of PATH.
           command -v node
           node --version
 
