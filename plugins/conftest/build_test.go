@@ -1,0 +1,84 @@
+package main
+
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+const good = "package gragas.pinned\n\nimport rego.v1\n\ndeny contains msg if {\n\tinput.image == \"latest\"\n\tmsg := \"pin it\"\n}\n"
+
+func ruled(key string, options any, rules ...string) wire.BuildEntry {
+	text, _ := json.Marshal(options)
+	return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "config", Severity: wire.SeverityError,
+		Options: wire.Value(text), Rules: rules}}
+}
+
+func buildOf(req wire.BuildRequest, entries ...wire.BuildEntry) (wire.BuildResponse, error) {
+	req.Packages = []wire.BuildPackage{{Entries: entries}}
+	return Conftest{}.Build(req)
+}
+
+func paths(files []wire.BuiltFile) []string {
+	var out []string
+	for _, f := range files {
+		out = append(out, f.Path)
+	}
+	return out
+}
+
+func TestBuildWritesOnePolicyFileAnEntry(t *testing.T) {
+	entry := ruled("pinned", policy{Rego: strings.TrimSuffix(good, "\n")}, "r.1")
+	got, err := buildOf(wire.BuildRequest{}, entry, entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Files) != 1 || got.Files[0].Path != "pinned.rego" || got.Files[0].Text != `# gragas-run: {"severity":"error"}`+"\n"+good {
+		t.Errorf("files = %+v", got.Files)
+	}
+	if len(got.Lines) != 1 || got.Lines[0].File != configFile || got.Lines[0].Target != presetsDir {
+		t.Errorf("lines = %+v", got.Lines)
+	}
+}
+
+func TestBuildLeavesOutWhatTheProjectDecided(t *testing.T) {
+	entry := ruled("pinned", policy{Rego: good}, "r.1")
+	for name, req := range map[string]wire.BuildRequest{
+		"left out": {LeftOut: []wire.RuleLeftOut{{Rule: "r.1"}}},
+		"report":   {Level: []wire.RuleLevel{{Rule: "r.1", Level: wire.SetReport}}},
+	} {
+		got, err := buildOf(req, entry)
+		if err != nil || len(got.Files) != 0 || len(got.Lines) != 0 {
+			t.Errorf("%s: %+v, %v", name, got, err)
+		}
+	}
+	got, err := buildOf(wire.BuildRequest{LeftOut: []wire.RuleLeftOut{{Rule: "r.1", Folders: []string{"a"}}}}, entry)
+	if err != nil || !slices.Equal(paths(got.Files), []string{"pinned.rego"}) || len(got.NotDone) != 1 {
+		t.Errorf("left out of a folder: %+v, %v", got, err)
+	}
+}
+
+func TestBuildRefusesAPolicyThatWouldPassInSilence(t *testing.T) {
+	text := func(rego string) wire.BuildEntry { return ruled("pinned", policy{Rego: rego}, "r.1") }
+	for name, c := range map[string]struct {
+		entries []wire.BuildEntry
+		why     string
+	}{
+		"a name with a dot":     {[]wire.BuildEntry{ruled("a.b", policy{Rego: good}, "r.1")}, "lower-case"},
+		"a name in two cases":   {[]wire.BuildEntry{ruled("Pinned", policy{Rego: good}, "r.1")}, "lower-case"},
+		"no text":               {[]wire.BuildEntry{ruled("pinned", policy{}, "r.1")}, "needs its options"},
+		"an unknown option":     {[]wire.BuildEntry{ruled("pinned", map[string]any{"rego": good, "data": "x"}, "r.1")}, "needs its options"},
+		"another package":       {[]wire.BuildEntry{text(strings.Replace(good, "gragas.pinned", "main", 1))}, "package gragas.pinned"},
+		"an exception":          {[]wire.BuildEntry{text(good + "\nexception contains rules if {\n\trules := [\"\"]\n}\n")}, "exceptions"},
+		"no rule conftest runs": {[]wire.BuildEntry{text(strings.Replace(good, "deny contains", "forbid contains", 1))}, "check nothing"},
+		"two texts for a name":  {[]wire.BuildEntry{text(good), text(good + "warn contains \"w\" if input.x\n")}, "two texts"},
+	} {
+		_, err := buildOf(wire.BuildRequest{}, c.entries...)
+		if err == nil || !strings.Contains(err.Error(), c.why) {
+			t.Errorf("%s: %v, want %q", name, err, c.why)
+		}
+	}
+}
