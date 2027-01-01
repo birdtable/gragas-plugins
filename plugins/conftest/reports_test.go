@@ -187,3 +187,23 @@ func TestBuildTakesTheReportAndTodayOptions(t *testing.T) {
 		}
 	}
 }
+
+// Each example policy under testdata/reports, which a rulebook takes word for word, is one build accepts.
+func TestBuildTakesTheReportPolicies(t *testing.T) {
+	files, err := filepath.Glob("testdata/reports/*.rego")
+	if err != nil || len(files) != 6 {
+		t.Fatalf("%d policies: %v", len(files), err)
+	}
+	for _, f := range files {
+		text, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		name := strings.TrimSuffix(filepath.Base(f), ".rego")
+		e := ruled(name, map[string]any{"rego": string(text)}, "r")
+		e.Files = []string{"**/package.json"}
+		if _, err := buildOf(wire.BuildRequest{}, e); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
