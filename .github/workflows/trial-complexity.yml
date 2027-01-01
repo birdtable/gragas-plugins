@@ -1,0 +1,24 @@
+# A trial run, not to be merged: how two linters count the cognitive complexity of the same made-up functions. Both
+# are installed from a lock with integrity values, without their install scripts.
+name: trial-complexity
+on:
+  push:
+    branches: [trial/complexity-count]
+permissions:
+  contents: read
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: install from the locks
+        run: |
+          set -eu
+          for tool in biome sonar; do
+            (cd "trial/complexity/$tool" && npm ci --ignore-scripts --no-audit --no-fund)
+          done
+      - name: count
+        run: node trial/complexity/compare.mjs
