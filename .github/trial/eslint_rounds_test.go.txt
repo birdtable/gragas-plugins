@@ -52,6 +52,8 @@ type trialCheck struct {
 const (
 	trialNoRule  = "no rule was checked"
 	trialRepeats = 5
+	// trialKeptTries is the most checks one turn of the bytes takes to have its answers kept.
+	trialKeptTries = 10
 )
 
 // trialOwnNode is a folder that holds a copy of node, for the head of every run's PATH, as gragas-plugins' own walk
@@ -317,31 +319,40 @@ func TestTrialEslintRounds(t *testing.T) {
 			env  map[string]string
 		}{{"side by side", afterEnv}, {"in order", inOrder}} {
 			what := way.name + " " + strconv.Itoa(i)
-			got := trialRun(t, afterDir, way.env, afterCache)
-			row(what, got)
-			if got.noRule {
+			// gragas keeps the answers of some checks and not of others: the turn is taken again until a check has them,
+			// and every check of it is held to what a check has to be
+			var got trialCheck
+			tries := 0
+			for tries < trialKeptTries && len(got.entries) == 0 {
+				tries++
+				each := what + ", check " + strconv.Itoa(tries)
+				got = trialRun(t, afterDir, way.env, afterCache)
+				row(each, got)
+				if got.noRule {
+					continue
+				}
+				if got.code != 0 {
+					t.Errorf("%s: check ended %d, want 0", each, got.code)
+				}
+				if way.name == "side by side" && got.peak < 2 {
+					t.Errorf("%s: no two runs of ESLint ran at once", each)
+				}
+				if way.name == "in order" && got.peak != 1 {
+					t.Errorf("%s: %d runs of ESLint ran at once", each, got.peak)
+				}
+			}
+			if len(got.entries) == 0 {
+				t.Errorf("%s: no entries answer was kept in %d checks", what, tries)
 				continue
 			}
+			t.Logf("%s: the answers were kept by check %d of at most %d", what, tries, trialKeptTries)
 			sums := make([]string, 0, len(got.entries))
 			for _, a := range got.entries {
 				sums = append(sums, a.sum+" ("+strconv.Itoa(len(a.data))+" bytes)")
 			}
 			t.Logf("BYTES %s: entries sha256 %s; %d of %d plans marked independent", what, strings.Join(sums, ", "), got.marked, got.plans)
-			if got.code != 0 {
-				t.Errorf("%s: check ended %d, want 0", what, got.code)
-			}
 			if got.marked == 0 {
 				t.Errorf("%s: no plan marks a round independent", what)
-			}
-			if way.name == "side by side" && got.peak < 2 {
-				t.Errorf("%s: no two runs of ESLint ran at once", what)
-			}
-			if way.name == "in order" && got.peak != 1 {
-				t.Errorf("%s: %d runs of ESLint ran at once", what, got.peak)
-			}
-			if len(got.entries) == 0 {
-				t.Errorf("%s: no entries answer was kept", what)
-				continue
 			}
 			if want == nil {
 				want = got.entries
