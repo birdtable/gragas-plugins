@@ -368,6 +368,9 @@ func TestAGoProjectWithNoModuleIsTold(t *testing.T) {
 	if !strings.Contains(said, why) || strings.Contains(said, "go-analyzers --config") {
 		t.Errorf("init gives a line of go, or no reason for none\n%s", out.init)
 	}
+	if !strings.Contains(said, why+": run it in the module's folder") {
+		t.Errorf("init does not say why no hook line runs go\n%s", out.init)
+	}
 	rows := slices.Collect(maps.Values(out.notChecked))
 	if !slices.ContainsFunc(rows, func(msg string) bool {
 		return strings.Contains(msg, "whether CI runs go,") && strings.Contains(msg, why)
@@ -1069,13 +1072,9 @@ func releaseBook(p project, tool, target, bundle, id string, manifest map[string
 	return release{from: bare, version: made[0].Name()}, nil
 }
 
-// pinRelease has the project in dir pin made the way a user does: init's plan
-// names the release to approve, the approval's own screen ends on the digest,
-// and init then writes the pin and places the built files. The plugin's run
-// line goes into a CI file, so nothing is asked of the project that it lacks.
-func pinRelease(t *testing.T, top, dir string, env []string, bin string, made release, p project, tool string, manifest map[string]any) string {
+// approveRelease approves the release made as init's plan says to, and gives that plan.
+func approveRelease(t *testing.T, dir string, env []string, bin string, made release, words []string) string {
 	t.Helper()
-	words := []string{"init", "--kind", "project", "--rulebook", "example", "--from", made.from, "--version", made.version, "--tags", "part:go"}
 	// Without --apply nothing is written, and the plan ends not ready.
 	plan, _ := try(dir, env, bin, words...)
 	line := regexp.MustCompile(`plugin approve --from \S+ --version \S+ --content-hash (t2:[0-9a-f]{64})(?: --digest (sha256:[0-9a-f]{64}))?`).
@@ -1094,6 +1093,17 @@ func pinRelease(t *testing.T, top, dir string, env []string, bin string, made re
 		t.Fatalf("the approval of the release ends on no line to type\n%s", shown)
 	}
 	run(t, dir, env, bin, append(approval, "--digest", digests[len(digests)-1][1], "--apply")...)
+	return plan
+}
+
+// pinRelease has the project in dir pin made the way a user does: init's plan
+// names the release to approve, the approval's own screen ends on the digest,
+// and init then writes the pin and places the built files. The plugin's run
+// line goes into a CI file, so nothing is asked of the project that it lacks.
+func pinRelease(t *testing.T, top, dir string, env []string, bin string, made release, p project, tool string, manifest map[string]any) string {
+	t.Helper()
+	words := []string{"init", "--kind", "project", "--rulebook", "example", "--from", made.from, "--version", made.version, "--tags", "part:go"}
+	plan := approveRelease(t, dir, env, bin, made, words)
 	applied, code := try(dir, env, bin, append(words, "--apply")...)
 	if code != 0 {
 		t.Fatalf("init --apply ended %d\n%s", code, applied)
