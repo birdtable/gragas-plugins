@@ -1,0 +1,49 @@
+# A trial on a branch that never lands: two real runs of pinned tools, for the tests of `report`.
+name: trial-report-runs
+on:
+  push:
+    branches: [trial-report-runs]
+permissions:
+  contents: read
+jobs:
+  runs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - name: the locked tsc's own run through report
+        working-directory: plugins/tsc
+        run: go test -count=1 -v ./_npm -run '^TestTheLockedTypeScriptsOwnRunIsCounted$'
+      - name: the pinned lychee, offline, on two made-up files
+        if: ${{ !cancelled() }}
+        run: |
+          set -eu
+          mkdir "$RUNNER_TEMP/tool" "$RUNNER_TEMP/site" "$RUNNER_TEMP/site/docs"
+          cd "$RUNNER_TEMP/tool"
+          curl -sSfL -o lychee.tar.gz https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz
+          echo "1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a  lychee.tar.gz" | sha256sum -c -
+          tar -xzf lychee.tar.gz
+          lychee="$(find "$PWD" -type f -name lychee)"
+          cd "$RUNNER_TEMP/site"
+          printf '# Broken\n\nA [link](missing.md) to a file that is not there.\n' > docs/broken.md
+          printf '# Clean\n\nA [link](broken.md) to a file that is there.\n' > docs/clean.md
+          run() {
+            want="$1"
+            shift
+            code=0
+            "$lychee" --offline --format json --no-progress "$@" > ../report.json 2> ../stderr.txt || code=$?
+            echo "lychee over $* exited $code"
+            echo '--- report.json'
+            cat ../report.json
+            echo '--- stderr'
+            cat ../stderr.txt
+            test "$code" = "$want"
+          }
+          run 2 docs/broken.md
+          run 0 docs/clean.md
