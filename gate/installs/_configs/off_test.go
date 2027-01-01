@@ -13,10 +13,17 @@ import (
 // TestAProjectKeepsItsRulesAtOff. Risk: a project that switched a rule off before gragas came, in its own config or in
 // one it shares, has no line that records it, so check is red on the day gragas comes, or a rule switched off later
 // passes with the old ones. A config imported from a file is not judged, and the risk there is that nothing says so.
+//
+// Windows has no network block, and gragas runs an npm tool's print behind one alone. There both cases want the tool
+// named as left out of the record with that reason, and no weaker line of it: the recorded off is shown on Linux alone.
 func TestAProjectKeepsItsRulesAtOff(t *testing.T) {
 	onHostedRunner(t)
 	t.Run("shared as a package", func(t *testing.T) {
 		o := projectAtOff(t, sharedPackage)
+		if onWindows {
+			leftOutWithNoBlock(t, o)
+			return
+		}
 		// a comparison that did not run leaves upgrade at 0
 		upgraded, code := try(o.dir, o.env, o.bin, "upgrade", "--apply")
 		if code != 0 {
@@ -42,6 +49,10 @@ func TestAProjectKeepsItsRulesAtOff(t *testing.T) {
 	})
 	t.Run("imported from a file", func(t *testing.T) {
 		o := projectAtOff(t, sharedFile)
+		if onWindows {
+			leftOutWithNoBlock(t, o)
+			return
+		}
 		refused := `it imports "` + sharedFile + `"`
 
 		// the plan that is only shown ends declined
@@ -65,6 +76,23 @@ func TestAProjectKeepsItsRulesAtOff(t *testing.T) {
 			t.Errorf("check ended %d and says of %s %q, want an end that is not 0 and why %s is not checked", out.code, o.tool, out.notChecked[o.tool], o.tool)
 		}
 	})
+}
+
+// leftOutWithNoBlock applies the upgrade and wants what is true without a network block: the tool named as left out
+// with that reason, and no weaker line of it in the record.
+func leftOutWithNoBlock(t *testing.T, o atOff) {
+	t.Helper()
+	upgraded, code := try(o.dir, o.env, o.bin, "upgrade", "--apply")
+	if code != 0 {
+		t.Fatalf("upgrade ended %d\n%s", code, upgraded)
+	}
+	const why = "the sandboxed level is go-proc's network block, and the sandbox setting is not netblock"
+	said := strings.Join(strings.Fields(upgraded), " ")
+	_, leftOut, there := strings.Cut(said, "Tools left out of the record of your weaker lines")
+	if !there || !strings.Contains(leftOut, o.tool+": ") || !strings.Contains(leftOut, why) {
+		t.Errorf("upgrade does not leave %s out of the record because %s\n%s", o.tool, why, upgraded)
+	}
+	recordsAtOff(t, o.dir, o.tool, upgraded)
 }
 
 // What the project's config imports its shared config by: a package in its node_modules, or a file beside it.
