@@ -48,7 +48,8 @@ line, not even as a variable's name; comments and strings are free. A project th
 `.gragas/presets/conftest/<name>.rego`, with an empty config `c.toml`, a capabilities file `caps.json` and the start script
 `run.sh`, which the run line `sh .gragas/presets/conftest/run.sh` starts. The script takes git's list of files and starts
 Conftest once, naming each policy file: a file added to that folder is not loaded, and a missing one ends the run red.
-A rule on trial whose policy has a `deny` is told it is not done, since it ends the run red. So are an entry's `files`\nand `exempt`, and an entry that one package alone has: a policy judges every file git tracks. A policy of
+A rule on trial whose policy has a `deny` is told it is not done, since it ends the run red. So are an entry's `files`
+and `exempt`, and an entry that one package alone has: a policy judges every file git tracks. A policy of
 the project's own takes another package than `gragas`, and runs apart, as above.
 
 One run judges every policy. Conftest reads each file as lines of text, and all of them as one input:
