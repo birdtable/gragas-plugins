@@ -56,6 +56,19 @@ An entry names its files in `files`: patterns as git's `:(glob)` reads them, cou
 and `/ . _ - *` alone, with no empty part, `.` or `..`. A build refuses an entry without one and any other pattern. In a
 package, a pattern starting `**/` is held to the package's folder, and the folder takes the same signs.
 
+A policy's options may also hold `list`, and the one word served is `pnpm-licences`: the script then makes pnpm's list
+of the licences of every project's packages (`pnpm -r licenses list --json`) in a folder of its own, and hands it to the
+run as one more input, which every policy of the run sees. The policy that judges it takes exactly one path that starts
+with `/` and ends with `/pnpm-licences.json`, so no file git tracks stands in for it, and it denies an empty list, the
+licence `Unknown`, and a dependency a `package.json` declares that the list does not hold. The script keeps the
+project's `.pnpmfile.cjs` out, sets `optional`, `dev` and `production` over the project's settings, and ends red where
+`pnpm-workspace.yaml` starts a line with `only`. It ends with Conftest's own exit code, and red where pnpm fails or
+writes nothing. So:
+
+- the project needs pnpm, and its installed packages; pnpm may fetch the release that `packageManager` names;
+- packages made for another system than the one it runs on are not in the list;
+- a proof judges its fixture, named `pnpm-licences.json`, and does not start pnpm.
+
 One run judges every policy, over the files git tracks that any pattern names. Conftest reads each by its ending,
 `.json`, `.yaml` or `.yml`, and hands all of them to every policy as one input, `[{"path": ..., "contents": ...}]`, a
 document to an item. So a policy:
@@ -88,4 +101,5 @@ The limits:
   an empty list and a list too long for the system each end the run red. The list is never split over several runs: a
   policy would see a part of the files.
 - A rulebook with no policy builds no script, so a printed run line ends red.
-- The script needs `sh`, `git`, `sed`, `awk` and `tail`; on Windows, Git's own shell has them.
+- The script needs `sh`, `git`, `sed`, `awk` and `tail`; on Windows, Git's own shell has them. With a list it also
+  needs `grep`, `mktemp`, `rm` and pnpm.

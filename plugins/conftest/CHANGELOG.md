@@ -7,6 +7,8 @@ Since 4.0.1.
 - The plugin has `build` and `compare`: a rulebook can carry Rego policies. `build` writes them to
   `.gragas/presets/conftest`, and one run, which the run line starts with the built `run.sh`, judges by
   all of them the JSON and YAML files their entries name, of those git tracks.
+- A policy's options may ask for `"list": "pnpm-licences"`: the script then hands the run pnpm's list of the
+  licences of the installed packages.
 
 ## 4.0.1
 

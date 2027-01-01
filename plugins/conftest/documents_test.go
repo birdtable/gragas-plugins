@@ -59,7 +59,7 @@ func TestTheScriptRefusesADocumentConftestWouldDrop(t *testing.T) {
 				// e.yml is read first, and nothing of it counts for f.yml.
 				"e.yml":     "a: 1\r\n---\r\nb: 2\r\n",
 				"f.yml":     c.text,
-				builtScript: script("made by us", []scripted{{"a", []string{"*.yml"}}}),
+				builtScript: script("made by us", []scripted{{name: "a", patterns: []string{"*.yml"}}}),
 			} {
 				if err := os.WriteFile(filepath.Join(dir, file), []byte(text), 0o600); err != nil {
 					t.Fatal(err)

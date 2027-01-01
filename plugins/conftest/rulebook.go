@@ -133,11 +133,29 @@ done
 
 const listed = "git -c core.quotePath=false ls-files --"
 
-// scripted is a policy as the script names it: its entries' patterns, each checked by patterned.
+// scripted is a policy as the script names it: its entries' patterns, each checked by patterned, and the list it asks.
 type scripted struct {
 	name     string
 	patterns []string
+	list     string
 }
+
+// pnpmLicences is the one list the script makes: a fixed word, so no project's or rulebook's text gets into the script.
+const pnpmLicences = "pnpm-licences"
+
+// licenceList makes pnpm's list of every project's packages in a folder of its own, which the policy knows by its
+// whole path: git's files all start with "./". The project's .pnpmfile.cjs stays out, and no setting of the project's
+// narrows the list: pnpm reads these variables over pnpm-workspace.yaml, but for "only", which it takes from no
+// variable.
+const licenceList = `[ ! -f pnpm-workspace.yaml ] || ! grep -q -E "^[\"']?only[\"']?[[:space:]]*:" pnpm-workspace.yaml ||
+	{ echo 'conftest: pnpm-workspace.yaml sets only, which narrows the licence list: take it out' >&2; exit 1; }
+export pnpm_config_ignore_pnpmfile=true pnpm_config_optional=true pnpm_config_dev=null pnpm_config_production=null
+lists=$(mktemp -d) || exit 1
+trap 'rm -rf "$lists"' EXIT
+pnpm -r licenses list --json >"$lists/pnpm-licences.json" ||
+	{ echo 'conftest: pnpm did not list the licences' >&2; exit 1; }
+[ -s "$lists/pnpm-licences.json" ] || { echo 'conftest: pnpm listed nothing' >&2; exit 1; }
+`
 
 // patternRe is what a pattern may hold: between single quotes in the script none of these ends them, and after
 // ":(glob)" none adds another of git's magic words.
@@ -178,7 +196,12 @@ func script(mark string, ours []scripted) string {
 		}
 	}
 	flags := runFlags(presetsDir+"/"+builtConfig, presetsDir+"/"+builtCapabilities, policies)
-	return text + scriptHead + "exec " + program + " " + strings.Join(flags, " ") + " -- \"$@\"\n"
+	run := program + " " + strings.Join(flags, " ") + " -- \"$@\""
+	if !slices.ContainsFunc(ours, func(p scripted) bool { return p.list == pnpmLicences }) {
+		return text + scriptHead + "exec " + run + "\n"
+	}
+	// No exec: the folder goes when the shell ends, which ends with Conftest's own code.
+	return text + scriptHead + licenceList + run + " \"$lists/pnpm-licences.json\"\n"
 }
 
 // said is what build writes above a policy, for the findings to read.

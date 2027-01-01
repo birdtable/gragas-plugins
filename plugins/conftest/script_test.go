@@ -58,7 +58,7 @@ func TestTheScriptHandsConftestEveryNameWhole(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := os.WriteFile(filepath.Join(dir, builtScript), []byte(script("made by us", []scripted{{"a", []string{"**/*.json", "**/*.yml", "**/*.yaml", "sub", "ok.toml"}}, {"b", []string{"none/*.yml"}}})), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, builtScript), []byte(script("made by us", []scripted{{name: "a", patterns: []string{"**/*.json", "**/*.yml", "**/*.yaml", "sub", "ok.toml"}}, {name: "b", patterns: []string{"none/*.yml"}}})), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		cmd := exec.Command(sh, builtScript)
