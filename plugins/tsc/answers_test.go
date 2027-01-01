@@ -33,9 +33,10 @@ func TestTscAnswers(t *testing.T) {
 		// false: tsc loads no code from its config, and a config that names compiler plugins is refused.
 		"config_loads_code": false,
 		"wiring": map[string]any{
-			"run_line":       "node_modules/.bin/tsc --noEmit",
-			"run_line_shown": "node_modules/.bin/tsc --noEmit @{shown}",
-			"install":        []any{"npm", "install", "--save-dev", "--save-exact", "typescript@6.0.3"},
+			"run_line":        "node_modules/.bin/tsc --noEmit",
+			"run_line_shown":  "node_modules/.bin/tsc --noEmit @{shown}",
+			"run_line_config": "node_modules/.bin/tsc --noEmit -p {config}",
+			"install":         []any{"npm", "install", "--save-dev", "--save-exact", "typescript@6.0.3"},
 		},
 		"locate": map[string]any{"manifest": "package.json", "name": "/name", "version": "/version"},
 	}
