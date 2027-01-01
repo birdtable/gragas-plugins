@@ -27,7 +27,7 @@ var digestLine = regexp.MustCompile(`--digest (sha256:[0-9a-f]{64}) --apply`)
 func execute(dir string, env []string, stdin []byte, joined bool, name string, args ...string) (out, errs []byte, err error) {
 	c := exec.Command(name, args...)
 	c.Dir = dir
-	c.Env = append(os.Environ(), env...)
+	c.Env = env
 	c.Stdin = bytes.NewReader(stdin)
 	if joined {
 		out, err = c.CombinedOutput()
@@ -52,7 +52,7 @@ func piped(dir string, env []string, stdin []byte, name string, args ...string) 
 
 // run runs a program in dir with env over the process's own, and returns what it printed.
 func run(dir string, env []string, name string, args ...string) (string, error) {
-	out, _, err := execute(dir, env, nil, true, name, args...)
+	out, _, err := execute(dir, append(os.Environ(), env...), nil, true, name, args...)
 	fmt.Printf("record: %s %s\n%s", filepath.Base(name), strings.Join(args, " "), out)
 	if err != nil {
 		return string(out), fmt.Errorf("%s %s: %w", filepath.Base(name), strings.Join(args, " "), err)

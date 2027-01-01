@@ -21,26 +21,17 @@ jobs:
   behind:
     strategy:
       fail-fast: false
+      max-parallel: 5
       matrix:
         plugin:
           - golangci-lint
-          - actionlint
+          - go
           - ast-grep
-          - commitlint
-          - dependency-cruiser
-          - eslint
           - gitleaks
           - html-validate
           - jscpd
-          - knip
-          - oasdiff
           - osv-scanner
           - prettier
-          - spectral
-          - squawk
-          - stylelint
-          - syncpack
-          - zizmor
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

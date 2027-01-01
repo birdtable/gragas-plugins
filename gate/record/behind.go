@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -47,6 +48,9 @@ func judge(op string, open, held side) string {
 		return "does not run with no block either: " + open.Failed
 	}
 	if !open.Unblocked {
+		if held.Failed != "" && !held.Unblocked {
+			return "cannot answer behind the block: " + held.Failed
+		}
 		return "no run with no block: this one did not say it ran without it (a config that is code always runs behind it), so nothing is compared"
 	}
 	if held.Unblocked {
@@ -151,6 +155,25 @@ type probe struct {
 // that imports the standard library, and one that imports a package from the module cache too. The second
 // takes the package by a replace line to the folder in the cache, since a lint run is given no go.sum.
 func probes(root string, p plan) ([]probe, error) {
+	// osv-scanner's and gitleaks' recorded calls name no config here, so the block is never reached: these do.
+	switch p.Name {
+	case "osv-scanner":
+		return []probe{{"with a config", call{Op: "findings", Config: []string{"osv-scanner.toml"}, Fixtures: []string{"src/go.mod", "osv-db/osv-scalibr/Go/all.zip"}, Case: 901},
+			map[string]string{"osv-scanner.toml": "[[IgnoredVulns]]\nid = \"GO-0000-0000\"\n"}}}, nil
+	case "go":
+		// go has no record.json. One module that imports the standard library alone, with Go's own vet as the
+		// project's build of analyzers.
+		files := map[string]string{
+			"go.mod":                               "module probe\n\ngo 1.24\n",
+			"main.go":                              "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Printf(\"%d\\n\", \"x\")\n}\n",
+			"tools/go.mod":                         "module probe/tools\n\ngo 1.24\n\ntool cmd/vet\n",
+			".gragas/presets/go/go-analyzers.json": "{\"on\": [\"printf\"]}\n",
+		}
+		return []probe{{"standard library", call{Op: "findings", Fixtures: []string{"go.mod", "main.go"}, Case: 901}, files}}, nil
+	case "gitleaks":
+		return []probe{{"clean, with a config", call{Op: "findings", Config: []string{".gitleaks.toml"}, Fixtures: []string{"clean.txt"}, Case: 901},
+			map[string]string{".gitleaks.toml": "[extend]\nuseDefault = true\n"}}}, nil
+	}
 	if p.Name != "golangci-lint" {
 		return nil, nil
 	}
@@ -179,6 +202,13 @@ func probes(root string, p plan) ([]probe, error) {
 			"main.go":       "package main\n\nimport (\n\t\"os\"\n\n\t\"" + dep + "\"\n)\n\nfunc main() {\n\tvar v int\n\tyaml.Unmarshal(nil, &v)\n\tos.Remove(\"x\")\n}\n",
 		}},
 	}, nil
+}
+
+// goPlan is the plan of go, which has no record.json: no recorded call, and the runner's Go as its tool.
+func goPlan() (plan, error) {
+	version, _, err := execute("", nil, nil, false, "go", "env", "GOVERSION")
+	return plan{Name: "go", Version: "5.0.0", Bundle: "plugins/go/5.0.0",
+		Calls: calls{Tool: "go", Version: strings.TrimPrefix(strings.TrimSpace(string(version)), "go")}}, err
 }
 
 // notCompared writes the table of a plugin none of whose calls can be run, with why, so it is named beside
@@ -244,7 +274,12 @@ func behind(dir, plugin, out string) error {
 	if err != nil {
 		return err
 	}
-	p, err := readPlan(root, plugin)
+	p, err := plan{}, error(nil)
+	if plugin == "go" {
+		p, err = goPlan()
+	} else {
+		p, err = readPlan(root, plugin)
+	}
 	// A tool with no pin here is run from the file the workflow fetched and checked.
 	given := os.Getenv("BEHIND_TOOL")
 	if errors.Is(err, errNoPin) && given != "" {
@@ -275,7 +310,10 @@ func behind(dir, plugin, out string) error {
 		return err
 	}
 	tool := filepath.Join(bin, p.Calls.Tool)
-	if given == "" {
+	if plugin == "go" {
+		// The runner's own Go, where it stands: a copy would not find its root.
+		tool, err = exec.LookPath("go")
+	} else if given == "" {
 		tool, err = install(root, bin, p)
 	} else if _, err = copyFile(given, tool); err == nil {
 		err = os.Chmod(tool, 0o700)
@@ -311,6 +349,13 @@ func behind(dir, plugin, out string) error {
 		env, err := setUp(root, base, work, state, bundle, installed, p, tool, gragas)
 		if err != nil {
 			return err
+		}
+		// ast-grep's configs resolve from node_modules, which gragas asks to be there for a config that loads
+		// code; its calls need nothing in it.
+		if p.Name == "ast-grep" {
+			if err := os.MkdirAll(filepath.Join(work, "node_modules"), 0o700); err != nil {
+				return err
+			}
 		}
 		if at == 1 {
 			behindIt = opener{gragas: gragas, tool: tool, work: work, installed: installed, bundle: bundle, base: base, env: env, plan: p}
@@ -360,11 +405,14 @@ func behind(dir, plugin, out string) error {
 		} else {
 			verdict = judge(c.call.Op, got[i][0], got[i][1])
 		}
-		if verdict != "" && verdict != noTool {
+		if verdict != "" && verdict != noTool && verdict != refusedBoth {
 			red++
 		}
 		fmt.Fprintf(&table, "| %s | %s | %s | %s | %s | %s |\n", c.name, c.call.Op, open, cell(got[i][1]), by,
 			strings.ReplaceAll(strings.ReplaceAll(cmp.Or(verdict, "same"), "\n", " "), "|", `\|`))
+	}
+	for _, l := range leftOut[p.Name] {
+		fmt.Fprintf(&table, "\nLeft out of the comparison in %s: %s.\n", l.stream, l.what)
 	}
 	fmt.Print(table.String())
 	if err := os.MkdirAll(out, 0o700); err != nil {
@@ -399,8 +447,8 @@ func judgeByTheJob(op string, held side, diffs []string, compared int, err error
 		if err := json.Unmarshal(held.Response, &h); err != nil {
 			return "an answer is not JSON: " + err.Error()
 		}
-		if h.OK != nil && h.OK.Ran != nil && !*h.OK.Ran {
-			return "cannot answer behind the block: " + h.OK.Why
+		if h.OK != nil && h.OK.Ran != nil && !*h.OK.Ran && compared > 0 {
+			return refusedBoth
 		}
 	}
 	// With no run step there is nothing the block could have changed.
@@ -444,7 +492,10 @@ func runSide(work string, env []string, gragas, bundle, installed string, p plan
 func withCall(work, bundle string, p plan, c probe, do func() error) error {
 	return inFolder(work, bundle, p, c.call, func() (err error) {
 		for name, text := range c.files {
-			file := filepath.Join(work, name)
+			file := filepath.Join(work, filepath.FromSlash(name))
+			if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+				return err
+			}
 			if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
 				return err
 			}

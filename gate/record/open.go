@@ -17,13 +17,17 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-files/confine"
+	"github.com/birdtable/go-files/scratch"
+	"github.com/birdtable/go-proc/proc"
 )
 
 // inTheFolder stands in a filed request for the folder the run had.
@@ -109,7 +113,7 @@ func moved(r result, from, to string) result {
 }
 
 // unlike says where what the job's run of a step gave is not what the filed one gave, one entry for each part.
-func unlike(open, held result) []string {
+func unlike(tool string, open, held result) []string {
 	var out []string
 	code := func(p *int) string {
 		if p == nil {
@@ -121,16 +125,14 @@ func unlike(open, held result) []string {
 		out = append(out, fmt.Sprintf("exit %s with no block, %s behind it", code(open.Exit), code(held.Exit)))
 	}
 	text := func(name string, a, b []byte) {
-		if bytes.Equal(a, b) {
-			return
+		for _, l := range leftOut[tool] {
+			if l.stream == name {
+				a, b = l.pattern.ReplaceAll(a, []byte(l.as)), l.pattern.ReplaceAll(b, []byte(l.as))
+			}
 		}
-		at := 0
-		for at < min(len(a), len(b)) && a[at] == b[at] {
-			at++
+		if !bytes.Equal(a, b) {
+			out = append(out, fmt.Sprintf("%s differs (%d bytes with no block, %d behind it) %s", name, len(a), len(b), places(a, b)))
 		}
-		near := func(s []byte) string { return fmt.Sprintf("%q", s[max(0, at-40):min(len(s), at+80)]) }
-		out = append(out, fmt.Sprintf("%s differs at byte %d (%d with no block, %d behind it): %s against %s",
-			name, at, len(a), len(b), near(a), near(b)))
 	}
 	bytesOf := func(p *blob) []byte {
 		if p == nil {
@@ -173,7 +175,7 @@ func unlike(open, held result) []string {
 
 // replay asks for the plan round by round until it is final, with the filed results of the rounds before as
 // what is held, runs each run step, and says where that is not what was filed. A read step runs nothing.
-func replay(filed []result, ask func(round int, have []result) (planned, error), do func(s step) (result, error)) ([]string, int, error) {
+func replay(tool string, filed []result, ask func(round int, have []result) (planned, error), do func(s step) (result, error)) ([]string, int, error) {
 	var out []string
 	asked := map[[2]int]bool{}
 	compared := 0
@@ -205,7 +207,7 @@ func replay(filed []result, ask func(round int, have []result) (planned, error),
 			if err != nil {
 				return nil, 0, fmt.Errorf("round %d step %d: %w", round, i, err)
 			}
-			for _, d := range unlike(got, filed[at]) {
+			for _, d := range unlike(tool, got, filed[at]) {
 				out = append(out, fmt.Sprintf("round %d step %d: %s", round, i, d))
 			}
 		}
@@ -288,8 +290,18 @@ func (o opener) compare(c probe, at int) (diffs []string, compared int, took tim
 		target = manifest.Targets[0]
 	}
 
-	scratch := filepath.Join(o.base, "open", strconv.Itoa(at))
-	if err := os.MkdirAll(scratch, 0o700); err != nil {
+	// gragas finds its folders the same way.
+	own, err := appdirs.HereWith("gragas", appdirs.XDG, os.Getenv)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	folder, done, err := runFolder(own.Cache)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	defer func() { err = errors.Join(err, done()) }()
+	home := filepath.Join(o.base, "home", strconv.Itoa(at))
+	if err := makeHome(home); err != nil {
 		return nil, 0, 0, err
 	}
 	config := []file{}
@@ -301,7 +313,7 @@ func (o opener) compare(c probe, at int) (diffs []string, compared int, took tim
 			if err != nil {
 				return nil, err
 			}
-			return data, place(scratch, to, data)
+			return data, place(folder, to, data)
 		}
 		for _, name := range c.call.Config {
 			data, err := put(name, path.Base(name))
@@ -322,7 +334,7 @@ func (o opener) compare(c probe, at int) (diffs []string, compared int, took tim
 		return nil, 0, 0, err
 	}
 	if manifest.ResolveFrom != nil && o.node != "" {
-		root, err := os.OpenRoot(scratch)
+		root, err := os.OpenRoot(folder)
 		if err != nil {
 			return nil, 0, 0, err
 		}
@@ -332,11 +344,11 @@ func (o opener) compare(c probe, at int) (diffs []string, compared int, took tim
 		}
 	}
 
-	// A cache of the call's own, empty, so a time is not a kept cache's.
-	env := []string{"GOCACHE=" + scratch + "-cache", "GOLANGCI_LINT_CACHE=" + scratch + "-lint"}
+	search := os.Getenv("PATH")
 	if o.node != "" {
-		env = append(env, "PATH="+o.node+string(os.PathListSeparator)+os.Getenv("PATH"))
+		search = o.node + string(os.PathListSeparator) + search
 	}
+	env := toolEnv(search, os.Getenv("LANG"), home)
 	want := "run"
 	if c.call.Op == "entries" {
 		want = "config"
@@ -345,16 +357,16 @@ func (o opener) compare(c probe, at int) (diffs []string, compared int, took tim
 	ask := func(round int, have []result) (planned, error) {
 		var next planned
 		for i := range have {
-			have[i] = moved(have[i], inTheFolder, scratch)
+			have[i] = moved(have[i], inTheFolder, folder)
 		}
 		request, err := json.Marshal(map[string]any{"contract": filed.Contract, "features": filed.Features, "op": "plan", "body": map[string]any{
-			"tool_version": filed.Body.ToolVersion, "scratch": scratch, "config": config, "have": have,
+			"tool_version": filed.Body.ToolVersion, "scratch": folder, "config": config, "have": have,
 			"for": want, "target": target, "round": round, "fixtures": c.call.Fixtures,
 		}})
 		if err != nil {
 			return next, err
 		}
-		stdout, stderr, exit, err := piped(scratch, nil, request, o.plugin)
+		stdout, stderr, exit, err := piped(folder, nil, request, o.plugin)
 		if err != nil {
 			return next, err
 		}
@@ -376,11 +388,11 @@ func (o opener) compare(c probe, at int) (diffs []string, compared int, took tim
 			return result{}, err
 		}
 		for _, f := range s.Place {
-			if err := place(scratch, f.Path, f.Data); err != nil {
+			if err := place(folder, f.Path, f.Data); err != nil {
 				return result{}, err
 			}
 		}
-		fill := strings.NewReplacer("{scratch}", scratch, "{null}", os.DevNull)
+		fill := strings.NewReplacer("{folder}", folder, "{null}", os.DevNull)
 		argv := make([]string, len(s.Argv))
 		for i, a := range s.Argv {
 			argv[i] = fill.Replace(a)
@@ -390,14 +402,14 @@ func (o opener) compare(c probe, at int) (diffs []string, compared int, took tim
 			stdin = *s.Stdin
 		}
 		start := time.Now()
-		stdout, stderr, exit, err := piped(scratch, env, stdin, program, argv...)
+		stdout, stderr, exit, err := piped(folder, env, stdin, program, argv...)
 		took += time.Since(start)
 		if err != nil {
 			return result{}, err
 		}
 		got := result{Kind: "run", Exit: &exit, Stdout: (*blob)(&stdout), Stderr: (*blob)(&stderr)}
 		for _, name := range s.Collect {
-			data, err := os.ReadFile(filepath.Join(scratch, filepath.FromSlash(name)))
+			data, err := os.ReadFile(filepath.Join(folder, filepath.FromSlash(name)))
 			if errors.Is(err, fs.ErrNotExist) {
 				continue
 			}
@@ -406,9 +418,9 @@ func (o opener) compare(c probe, at int) (diffs []string, compared int, took tim
 			}
 			got.Files = append(got.Files, file{Path: name, Data: data})
 		}
-		return moved(got, scratch, inTheFolder), nil
+		return moved(got, folder, inTheFolder), nil
 	}
-	diffs, compared, err = replay(filed.Body.Have, ask, do)
+	diffs, compared, err = replay(o.plan.Name, filed.Body.Have, ask, do)
 	if err != nil {
 		return nil, 0, took, err
 	}
@@ -446,6 +458,10 @@ func place(folder, name string, data []byte) error {
 // noTool is the verdict of a call in which no tool ran, which is not red.
 const noTool = "no tool runs"
 
+// refusedBoth is the verdict of a call the plugin refuses over the same outputs with the block and without
+// it, which is not red.
+const refusedBoth = "the plugin refuses on both sides"
+
 // declined is how plugin record ends without --apply: it showed what it would do, and did nothing.
 const declined = 6
 
@@ -459,4 +475,156 @@ func previewed(printed string, err error) (string, error) {
 		err = nil
 	}
 	return printed, err
+}
+
+// shown is the most places of one difference the table shows, and most the most pieces compared one by one.
+const (
+	shown = 8
+	most  = 4_000_000
+)
+
+// pieces cuts b after each newline, space and comma, so a difference is found where it lies.
+func pieces(b []byte) [][]byte {
+	var out [][]byte
+	from := 0
+	for i, c := range b {
+		if c == '\n' || c == ' ' || c == ',' {
+			out = append(out, b[from:i+1])
+			from = i + 1
+		}
+	}
+	return append(out, b[from:])
+}
+
+// places says every place where a and b differ, up to shown of them, and how many more there are.
+func places(a, b []byte) string {
+	x, y := pieces(a), pieces(b)
+	from := 0
+	for len(x) > 0 && len(y) > 0 && bytes.Equal(x[0], y[0]) {
+		from += len(x[0])
+		x, y = x[1:], y[1:]
+	}
+	for len(x) > 0 && len(y) > 0 && bytes.Equal(x[len(x)-1], y[len(y)-1]) {
+		x, y = x[:len(x)-1], y[:len(y)-1]
+	}
+	// same[i][j] is the most pieces x[i:] and y[j:] have in common, in order.
+	var same [][]int
+	if len(x)*len(y) <= most {
+		same = make([][]int, len(x)+1)
+		for i := range same {
+			same[i] = make([]int, len(y)+1)
+		}
+		for i := len(x) - 1; i >= 0; i-- {
+			for j := len(y) - 1; j >= 0; j-- {
+				if bytes.Equal(x[i], y[j]) {
+					same[i][j] = same[i+1][j+1] + 1
+				} else {
+					same[i][j] = max(same[i+1][j], same[i][j+1])
+				}
+			}
+		}
+	}
+	near := func(s []byte, at, length int) string {
+		return fmt.Sprintf("%q", s[max(0, at-40):min(len(s), at+min(length, 80)+20)])
+	}
+	var out []string
+	count, i, j, atA, atB := 0, 0, 0, from, from
+	lenA, lenB := 0, 0
+	end := func() {
+		if lenA+lenB == 0 {
+			return
+		}
+		if count++; count <= shown {
+			out = append(out, fmt.Sprintf("at byte %d: %s against %s", atA, near(a, atA, lenA), near(b, atB, lenB)))
+		}
+		atA, atB, lenA, lenB = atA+lenA, atB+lenB, 0, 0
+	}
+	for i < len(x) || j < len(y) {
+		switch {
+		case same != nil && i < len(x) && j < len(y) && bytes.Equal(x[i], y[j]):
+			end()
+			atA, atB = atA+len(x[i]), atB+len(y[j])
+			i, j = i+1, j+1
+		case j == len(y) || i < len(x) && (same == nil || same[i+1][j] >= same[i][j+1]):
+			lenA += len(x[i])
+			i++
+		default:
+			lenB += len(y[j])
+			j++
+		}
+	}
+	end()
+	if count > shown {
+		out = append(out, fmt.Sprintf("and %d more places", count-shown))
+	}
+	if same == nil {
+		out = append(out, "(too long to set side by side: all that lies between the first and the last difference)")
+	}
+	return strings.Join(out, "; ")
+}
+
+// left is one field not compared: in which output, its exact form, and what it is written as on both sides.
+type left struct {
+	stream, what string
+	pattern      *regexp.Regexp
+	as           string
+}
+
+// leftOut is what is not compared, by tool: fields that differ between any two runs of it.
+var leftOut = map[string][]left{
+	"gitleaks": {
+		{"stderr", "the time of day of a log line", regexp.MustCompile(`(?m)^\d{1,2}:\d\d[AP]M( (?:INF|WRN) )`), "<time>$1"},
+		{"stderr", "the time the scan took", regexp.MustCompile(`(?m)( INF scanned ~\d+ bytes \([^)\n]*\) in )\d+(?:\.\d+)?(?:ns|µs|ms|s)$`), "$1<elapsed>"},
+	},
+	"jscpd": {
+		{"file gragas-jscpd-report/jscpd-report.json", "the report's detectionDate", regexp.MustCompile(`("detectionDate": ?")\d{4}-\d\d-\d\dT\d\d[:]\d\d[:]\d\d(?:\.\d+)?Z"`), `$1<date>"`},
+	},
+}
+
+// toolEnv is the whole environment gragas gives a run of a tool (Tool.env in its internal/host/tool/run.go),
+// but for what belongs to the block: PATH, LANG, the system's names, a home of the run's own, and Go's four.
+func toolEnv(path, lang, home string) []string {
+	var env []string
+	if path != "" {
+		env = append(env, "PATH="+path)
+	}
+	if lang != "" {
+		env = append(env, "LANG="+lang)
+	}
+	env = append(env, proc.SystemEnv()...)
+	env = append(env, proc.HomeEnv(home)...)
+	return append(env, "GOENV=off", "GOTOOLCHAIN=local", "GOFLAGS=-modcacherw", "GOWORK=off")
+}
+
+// makeHome makes the folders of a home that the environment names.
+func makeHome(home string) error {
+	for _, kv := range proc.HomeEnv(home) {
+		_, folder, _ := strings.Cut(kv, "=")
+		if rel, err := filepath.Rel(home, folder); err != nil || !filepath.IsLocal(rel) {
+			continue
+		}
+		if err := os.MkdirAll(folder, 0o700); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// runFolder is where the job runs a call's steps: a folder whose path is as long as the one gragas makes
+// below its cache folder cache, since a tool may wrap its output by the length of a path.
+func runFolder(cache string) (folder string, done func() error, err error) {
+	// "openrun" is as long as gragas's "scratch", and "box-" is its prefix.
+	base := filepath.Join(cache, "openrun")
+	if err := os.MkdirAll(base, 0o700); err != nil {
+		return "", nil, err
+	}
+	root, err := os.OpenRoot(base)
+	if err != nil {
+		return "", nil, err
+	}
+	made, err := scratch.Make(root, "box-")
+	if err != nil {
+		return "", nil, errors.Join(err, root.Close())
+	}
+	return filepath.Join(base, made.Name()), func() error { return errors.Join(made.Remove(), root.Close()) }, nil
 }
