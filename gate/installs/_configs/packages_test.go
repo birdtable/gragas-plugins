@@ -281,7 +281,7 @@ func TestEachPrintedLineGoesWhereItsPlaceSays(t *testing.T) {
 		{line("run", "tsc", "command", "", "node_modules/.bin/tsc --noEmit"), skipped, "node_modules/.bin/tsc --noEmit"},
 		{line("ci", "tsc", "entry", ".github/workflows/gragas.yml", "node_modules/.bin/tsc --noEmit"), toCI, "node_modules/.bin/tsc --noEmit"},
 		{line("ci", "", "entry", ".github/workflows/gragas.yml", "gragas check --ci"), skipped, "gragas check --ci"},
-		{line("hook", "", "head", ".git/hooks/pre-push", "#!/bin/sh"), skipped, "#!/bin/sh"},
+		{line("hook", "", "head", ".git/hooks/pre-push", "set -eu"), skipped, "set -eu"},
 		{line("env", "", "command", "", "set GRAGAS_BASE_REF"), skipped, "set GRAGAS_BASE_REF"},
 		{line("pointer", "", "line", "AGENTS.md", pointer), toFile, pointer},
 		{line("install", "tsc", "command", "", "npm install <a package>"), unfilled, "npm install <a package>"},
