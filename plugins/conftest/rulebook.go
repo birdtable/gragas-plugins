@@ -75,7 +75,41 @@ for n; do
 	*.json | *.yaml | *.yml) ;;
 	*) printf 'conftest: %s is not JSON or YAML by its ending, and is not judged\n' "$n" >&2; exit 1 ;;
 	esac
-done
+	case $n in *.json) continue ;; esac
+	# A file that is not there fails Conftest by itself.
+	[ -f "$n" ] || continue
+	last=$(tail -c 1 "$n")
+` + documents + `done
+`
+
+// documents ends the run red for a YAML file of which Conftest 0.71.1 would read a part alone, without a word. It
+// splits documents at "---" with the file's line end, CRLF where the file holds one, on both sides, so any other
+// marker or line end leaves what follows unread. A CR is kept on Windows, where an awk may drop it.
+const documents = `	FILE=$n LAST=$last LC_ALL=C awk -v BINMODE=3 '
+	function red(at, why) { printf "conftest: %s:%d: %s\n", ENVIRON["FILE"], at, why; bad = 1; exit 1 }
+	function mixed(at) { red(at, "the file mixes line ends, and Conftest would leave a document unread: end every line alike") }
+	NR == 1 {
+		if (/^\377\376/ || /^\376\377/) red(1, "the file is UTF-16, which Conftest does not split into documents: save it as UTF-8")
+		sub(/^\357\273\277/, "")
+	}
+	{
+		cr = sub(/\r$/, "")
+		if (NR == 1) first = cr
+		else if (before != first) mixed(NR - 1)
+		before = cr
+		if (index($0, "\r")) red(NR, "a CR alone ends a line here, and Conftest would leave a document unread: end every line alike")
+		if (index($0, "\302\205") || index($0, "\342\200\250") || index($0, "\342\200\251"))
+			red(NR, "a Unicode line end stands here, and Conftest would leave a document unread: write it as an escape")
+	}
+	/^---./ && content { red(NR, "Conftest sees no new document at this line: write a bare --- alone on its line") }
+	/^---$/ { content = 1; ended = 0; next }
+	/^\.\.\.([ \t]|$)/ { ended = 1; next }
+	!/^[ \t]*(#|$)/ {
+		if (ended) red(NR, "Conftest would leave this document unread: write a bare --- on the line before it")
+		content = 1
+	}
+	END { if (!bad && NR > 1 && ENVIRON["LAST"] == "" && before != first) mixed(NR) }
+	' <"$n" >&2 || exit 1
 `
 
 const listed = "git -c core.quotePath=false ls-files --"
