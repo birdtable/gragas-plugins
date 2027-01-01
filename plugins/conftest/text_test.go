@@ -231,38 +231,39 @@ func TestAProofOfAPolicyThatReadsLines(t *testing.T) {
 
 // GNU mktemp answers a relative TMPDIR with a relative folder, and no policy's pattern takes a path in one.
 func TestTheScriptEndsRedOnAFolderNamedFromNoRoot(t *testing.T) {
-	t.Parallel()
-	sh, err := exec.LookPath("sh")
-	if err != nil {
-		t.Fatal(err)
-	}
-	stub, dir := t.TempDir(), t.TempDir()
-	for name, text := range map[string]string{"mktemp": "#!/bin/sh\nmkdir -p rel && echo rel\n", program: "#!/bin/sh\necho ran\n"} {
-		if err := os.WriteFile(filepath.Join(stub, name), []byte(text), 0o700); err != nil {
+	for _, answer := range []string{"rel", "D:x"} {
+		sh, err := exec.LookPath("sh")
+		if err != nil {
 			t.Fatal(err)
 		}
-	}
-	if err := os.WriteFile(filepath.Join(dir, builtScript), []byte(script("made by us", []scripted{{name: "a", patterns: []string{"*.yml"}, today: true}})), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	env := append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "PATH="+stub+string(os.PathListSeparator)+os.Getenv("PATH"))
-	cmd := exec.Command("git", "init", "--quiet")
-	cmd.Dir, cmd.Env = dir, env
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("%v: %s", err, out)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "a.yml"), []byte("a: 1\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cmd = exec.Command("git", "add", "a.yml")
-	cmd.Dir, cmd.Env = dir, env
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("%v: %s", err, out)
-	}
-	cmd = exec.Command(sh, builtScript)
-	cmd.Dir, cmd.Env = dir, env
-	out, err := cmd.CombinedOutput()
-	if err == nil || strings.Contains(string(out), "ran\n") || !strings.Contains(string(out), "set TMPDIR") {
-		t.Errorf("%v: %q", err, out)
+		stub, dir := t.TempDir(), t.TempDir()
+		for name, text := range map[string]string{"mktemp": "#!/bin/sh\necho '" + answer + "'\n", program: "#!/bin/sh\necho ran\n"} {
+			if err := os.WriteFile(filepath.Join(stub, name), []byte(text), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.WriteFile(filepath.Join(dir, builtScript), []byte(script("made by us", []scripted{{name: "a", patterns: []string{"*.yml"}, today: true}})), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		env := append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "PATH="+stub+string(os.PathListSeparator)+os.Getenv("PATH"))
+		cmd := exec.Command("git", "init", "--quiet")
+		cmd.Dir, cmd.Env = dir, env
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "a.yml"), []byte("a: 1\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cmd = exec.Command("git", "add", "a.yml")
+		cmd.Dir, cmd.Env = dir, env
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		cmd = exec.Command(sh, builtScript)
+		cmd.Dir, cmd.Env = dir, env
+		out, err := cmd.CombinedOutput()
+		if err == nil || strings.Contains(string(out), "ran\n") || !strings.Contains(string(out), "set TMPDIR") {
+			t.Errorf("%s: %v: %q", answer, err, out)
+		}
 	}
 }

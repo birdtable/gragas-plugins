@@ -20,7 +20,7 @@ func TestTheScriptsTwoForms(t *testing.T) {
 		"": head + "exec " + flags + "\n",
 		pnpmLicences: head + `lists=$(mktemp -d) || exit 1
 trap 'rm -rf "$lists"' EXIT
-case $lists in /* | [A-Za-z]:*) ;; *) echo 'conftest: the temporary folder is not named from the root: set TMPDIR to a full path' >&2; exit 1 ;; esac
+case $lists in /* | [A-Za-z]:/*) ;; *) echo 'conftest: the temporary folder is not named from the root: set TMPDIR to a full path' >&2; exit 1 ;; esac
 [ ! -f pnpm-workspace.yaml ] || ! grep -q -E "^[\"']?(only|dev|production)[\"']?[[:space:]]*:" pnpm-workspace.yaml ||
 	{ echo 'conftest: pnpm-workspace.yaml sets only, dev or production, which narrows the licence list: take it out' >&2; exit 1; }
 export pnpm_config_ignore_pnpmfile=true pnpm_config_optional=true pnpm_config_dev=null pnpm_config_production=null

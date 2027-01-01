@@ -160,7 +160,7 @@ The limits:
 - A proof holds that every policy checked something and that no exception was reported. In a project, gragas prints the
   run line and the gate that runs it sees Conftest's exit code alone.
 - A named file of another ending, and one that does not parse, end the run red, unless its policy reads lines. A policy whose patterns name no file,
-  while another's do, is said on standard error and does not end the run red.
+  while another's of its kind (reading lines, or parsed) do, is said on standard error and does not end the run red.
 - Conftest starts a new document only at a line that is `---` and nothing else, in the file's own line ends, and reads
   the first document alone where one is written otherwise. So the script looks at every YAML file first, and ends red,
   with file and line, at: a line starting `---` that holds anything more (unless only blank lines and comments stand

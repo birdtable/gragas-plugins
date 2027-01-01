@@ -164,7 +164,7 @@ pnpm -r licenses list --json >"$lists/pnpm-licences.json" ||
 // ownFolder makes the folder for what a run makes itself. A policy knows each file there by its whole path.
 const ownFolder = `lists=$(mktemp -d) || exit 1
 trap 'rm -rf "$lists"' EXIT
-case $lists in /* | [A-Za-z]:*) ;; *) echo 'conftest: the temporary folder is not named from the root: set TMPDIR to a full path' >&2; exit 1 ;; esac
+case $lists in /* | [A-Za-z]:/*) ;; *) echo 'conftest: the temporary folder is not named from the root: set TMPDIR to a full path' >&2; exit 1 ;; esac
 `
 
 // reportFiles is where each report a policy may ask for stands, below the folder the script runs in.
