@@ -1,14 +1,14 @@
 package main
 
 import (
+	"os"
 	"reflect"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// block is the end of a run with --extendedDiagnostics, written by hand after TypeScript 6.0.3's source: no run of
-// the pinned tsc with that flag is recorded yet.
+// block is the end of a run with --extendedDiagnostics, cut to the lines the plugin reads.
 const block = "Files:          71\nCheck time:  0.40s\nTotal time:  0.62s\n"
 
 const faulty = "src/a.ts(1,14): error TS2322: no.\n  Type 'x' is not assignable.\nsrc/a.ts(2,1): error TS6133: unused.\n" +
@@ -40,6 +40,19 @@ func TestEveryDiagnosticCountsUnderStrict(t *testing.T) {
 	clean, err := countedOf(block, packages)
 	if err != nil || len(clean.Counts) != 0 || len(clean.Unknown) != 0 {
 		t.Errorf("a clean report: %+v, %v", clean, err)
+	}
+}
+
+// TestTheRecordedCleanRunCountsNothing: testdata/report/clean.txt is all that TypeScript 6.0.3 printed with
+// --noEmit --pretty false --extendedDiagnostics over one file without a fault.
+func TestTheRecordedCleanRunCountsNothing(t *testing.T) {
+	report, err := os.ReadFile("testdata/report/clean.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := countedOf(string(report), []wire.BuildPackage{{Entries: []wire.BuildEntry{reportEntry("strict", true, "ts.compiler.1")}}})
+	if err != nil || len(got.Counts) != 0 || len(got.Unknown) != 0 {
+		t.Errorf("%+v, %v", got, err)
 	}
 }
 

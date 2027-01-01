@@ -41,6 +41,10 @@ func TestTheLockedTypeScriptsOwnRunIsCounted(t *testing.T) {
 		// Both are errors under strict alone: a parameter with no type, and null as a number.
 		bad  = "export function one(x) {\n  return x;\n}\nexport const two: number = null;\n"
 		good = "export const one: number = 1;\n"
+		// An error only under noUncheckedIndexedAccess, one of the strictest options: strict alone passes it.
+		indexed = "export function first(all: string[]): string {\n  return all[0];\n}\n"
+		alone   = `{"compilerOptions": {"strict": true}, "files": ["src/a.ts"]}`
+		most    = `{"compilerOptions": {"strict": true, "noUncheckedIndexedAccess": true}, "files": ["src/a.ts"]}`
 	)
 	packages := []wire.BuildPackage{{Tags: []string{}, Entries: []wire.BuildEntry{{PresetEntry: wire.PresetEntry{
 		Key: "strict", Target: "source", Severity: wire.SeverityError, Value: json.RawMessage("true"),
@@ -50,10 +54,16 @@ func TestTheLockedTypeScriptsOwnRunIsCounted(t *testing.T) {
 		name, config, source string
 		code                 string // a code the output must hold, or ""
 		refused, unchecked   bool
-		counts               []wire.RuleCount
+		// quiet is a run that has no diagnostic at all.
+		quiet  bool
+		counts []wire.RuleCount
 	}{
 		{name: "faulty", config: strict, source: bad, code: "TS7006", counts: []wire.RuleCount{{Rule: "ts.compiler.1", Path: "src/a.ts", Count: 2}}},
-		{name: "clean", config: strict, source: good, counts: []wire.RuleCount{}},
+		{name: "clean", config: alone, source: good, quiet: true, counts: []wire.RuleCount{}},
+		{name: "under the strictest options", config: most, source: indexed, code: "TS2322", counts: []wire.RuleCount{{Rule: "ts.compiler.1", Path: "src/a.ts", Count: 1}}},
+		// The control: without them the same file is clean and counts nothing, and the report does not say which it was.
+		{name: "without the strictest options", config: alone, source: indexed, quiet: true, counts: []wire.RuleCount{}},
+		{name: "only .sst has a fault", config: strict, source: good, counts: []wire.RuleCount{}},
 		{name: "syntax error", config: strict, source: "export const one: number = ;\n", code: "TS1109", refused: true, unchecked: true},
 		{name: "composite without incremental", config: `{"compilerOptions": {"composite": true, "incremental": false}, "files": ["src/a.ts", ".sst/platform/b.ts"]}`,
 			source: good, code: "TS6379", refused: true},
@@ -68,7 +78,7 @@ func TestTheLockedTypeScriptsOwnRunIsCounted(t *testing.T) {
 		write(t, filepath.Join(project, ".sst", "platform", "b.ts"), "export const three: number = \"three\";\n")
 		_, out := run(t, project, home, "node", bin, "--noEmit", "--pretty", "false", "--extendedDiagnostics")
 		t.Logf("%s: tsc printed\n%s", c.name, out)
-		if !strings.Contains(out, c.code) || !strings.Contains(out, "TS2322") && !c.refused {
+		if !strings.Contains(out, c.code) || c.quiet == strings.Contains(out, "error TS") && !c.refused {
 			t.Errorf("%s: the output does not hold what the case is about", c.name)
 		}
 
