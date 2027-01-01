@@ -3,7 +3,8 @@
 # golangci-lint also gets a findings run over a module that imports the standard library, and one over a
 # module that imports a package of the module cache. A call gragas cannot run without the block, such as one
 # whose config is code, has the job for that side (gate/record/open.go). Its job also shows what golangci-lint does
-# with an import that cannot be loaded. It runs the branch's code, so its token reads the repository and nothing else,
+# with an import that cannot be loaded. markdownlint-cli2 has gragas ask its version alone (gate/record/ask.go),
+# and the matrix holds the plugins whose rows are still open. It runs the branch's code, so its token reads the repository and nothing else,
 # and it holds no secret. It pushes nothing and builds no plugin.wasm.
 name: plugin-behind
 
@@ -27,12 +28,8 @@ jobs:
         plugin:
           - golangci-lint
           - go
-          - ast-grep
-          - gitleaks
-          - html-validate
-          - jscpd
           - osv-scanner
-          - prettier
+          - markdownlint-cli2
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -86,7 +83,10 @@ jobs:
         run: |
           export PATH="/opt/behind-go/bin:$PATH"
           go version
-          go run ./gate/record behind "$PLUGIN" "$OUT"
+          # markdownlint-cli2 is not compared: gragas asks it its version, which no run has shown yet.
+          mode=behind
+          if [ "$PLUGIN" = markdownlint-cli2 ]; then mode=version; fi
+          go run ./gate/record "$mode" "$PLUGIN" "$OUT"
       - name: show the comparison
         if: always()
         env:
