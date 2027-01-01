@@ -145,14 +145,15 @@ const pnpmLicences = "pnpm-licences"
 
 // licenceList makes pnpm's list of every project's packages in a folder of its own, which the policy knows by its
 // whole path: git's files all start with "./". The project's .pnpmfile.cjs stays out, and no setting of the project's
-// narrows the list: pnpm reads these variables over pnpm-workspace.yaml, but for "only", which it takes from no
-// variable. The two flags ask for both kinds of dependency, since pnpm 11 keeps a "dev" of that file over the variable.
-const licenceList = `[ ! -f pnpm-workspace.yaml ] || ! grep -q -E "^[\"']?only[\"']?[[:space:]]*:" pnpm-workspace.yaml ||
-	{ echo 'conftest: pnpm-workspace.yaml sets only, which narrows the licence list: take it out' >&2; exit 1; }
+// narrows the list: the variables keep optional packages in, and a line of pnpm-workspace.yaml starting with "only",
+// "dev" or "production" ends the run red, since pnpm 11 keeps that file's "dev" over the variable. No flag asks for
+// both kinds of dependency: "--production --dev" leaves one kind out on pnpm 11 and both on pnpm 12.
+const licenceList = `[ ! -f pnpm-workspace.yaml ] || ! grep -q -E "^[\"']?(only|dev|production)[\"']?[[:space:]]*:" pnpm-workspace.yaml ||
+	{ echo 'conftest: pnpm-workspace.yaml sets only, dev or production, which narrows the licence list: take it out' >&2; exit 1; }
 export pnpm_config_ignore_pnpmfile=true pnpm_config_optional=true pnpm_config_dev=null pnpm_config_production=null
 lists=$(mktemp -d) || exit 1
 trap 'rm -rf "$lists"' EXIT
-pnpm -r licenses list --json --production --dev >"$lists/pnpm-licences.json" ||
+pnpm -r licenses list --json >"$lists/pnpm-licences.json" ||
 	{ echo 'conftest: pnpm did not list the licences' >&2; exit 1; }
 [ -s "$lists/pnpm-licences.json" ] || { echo 'conftest: pnpm listed nothing' >&2; exit 1; }
 `
