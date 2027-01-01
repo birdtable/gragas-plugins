@@ -125,6 +125,7 @@ func TestTheSharedWorkflowRunsThePluginsMemberHard(t *testing.T) {
 	for name, p := range map[string][2]string{
 		"the halves skip another pattern": {"-skip '^(TestCheckWithAnOrdinaryConfig|TestAWeakerLineIsKeptWithItsNumber)$'", "-skip '^TestCheck'"},
 		"the walk run in the rest too":    {"-skip '^(TestCheckWithAnOrdinaryConfig|TestAWeakerLineIsKeptWithItsNumber)$'", "-skip '^TestCheckWithAnOrdinaryConfig$'"},
+		"the walk run in the night's too": {"-timeout 15m -v -skip '^TestAWeakerLineIsKeptWithItsNumber$' ./_configs", "-timeout 15m -v ./_configs"},
 		"the walk run by no check":        {"-run '^TestAWeakerLineIsKeptWithItsNumber$'", "-run '^TestNone$'"},
 		"the night's check cut to a half": {"-timeout 15m -v -skip '^TestAWeakerLineIsKeptWithItsNumber$' ./_configs", "-timeout 15m -v -run '^TestCheckWithAnOrdinaryConfig$' ./_configs"},
 		"the member with the red switch":  {"env -u PLUGINS_RED PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}}", "env PLUGINS_RED=1 PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}}"},
