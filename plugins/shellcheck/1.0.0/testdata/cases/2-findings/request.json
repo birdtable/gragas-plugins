@@ -25,7 +25,8 @@
         "stderr": {
           "text": ""
         },
-        "files": null
+        "cut": false,
+        "files": []
       }
     ],
     "fixtures": [

@@ -36,7 +36,7 @@ func TestCases(t *testing.T) {
 		return wire.Gathered{ToolVersion: "0.12.0", Scratch: "/scratch", Config: append([]wire.Config{}, config...), Have: append([]wire.Result{}, have...)}
 	}
 	ran := func(exit int, stdout string) wire.Result {
-		return wire.Result{Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte(stdout)}, Stderr: &wire.Bytes{Data: []byte{}}}
+		return wire.Result{Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte(stdout)}, Stderr: &wire.Bytes{Data: []byte{}}, Cut: new(bool), Files: []wire.File{}}
 	}
 	findingsOf := func(run wire.Result) wire.FindingsRequest {
 		return wire.FindingsRequest{Gathered: gathered(placed, run), Fixtures: []string{"publish"}}
