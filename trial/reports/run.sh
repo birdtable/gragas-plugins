@@ -89,6 +89,7 @@ start lychee-broken links_lychee && echo '[a](gone.md)' >a.md && gate red 'a lin
 line=true
 start date-open exemption_dates && echo '[{"rule":"r","until":"2999-12-31"}]' >exemptions.json && gate green
 start date-past exemption_dates && echo '[{"rule":"r","until":"2000-02-29"}]' >exemptions.json && gate red 'ended on 2000-02-29'
+start date-past-no-rule exemption_dates && echo '[{"until":"2000-02-29"}]' >exemptions.json && gate red 'the exemption of ? ended on 2000-02-29'
 start date-none exemption_dates && echo '[{"rule":"r","until":"2999-02-31"}]' >exemptions.json && gate red 'has no day'
 
 exit "$bad"
