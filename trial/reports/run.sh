@@ -45,6 +45,8 @@ gate() {
 		cat reports/* 2>/dev/null
 		bad=1
 	fi
+	# Why a Playwright case is red has to be read from its report: the policy's words are one for every cause.
+	[ ! -f reports/playwright.json ] || grep -E '"(message|expected|skipped|unexpected|flaky)":' reports/playwright.json
 	cat "$logs/gate.log"
 	cd "$root" || exit 1
 }
