@@ -92,6 +92,7 @@ the script runs in, written by the project's own line before the gate, in CI in 
 | `agnix` | `reports/agnix.json` | `agnix --format json . > reports/agnix.json` |
 
 dependency-cruiser's `summary.totalCruised` counts modules, not files; agnix's `files_checked` counts the files it knows.
+The `depcruise` line reads the project's own `.dependency-cruiser.js`; a project without one adds `--no-config`.
 
 The folder `reports` is in no folder's place by a link and has no `.git`. A run ends red where an asked report is not
 there, is empty, is a link, is in git, is dated later than now, or is older than a file git tracks or would take (the
