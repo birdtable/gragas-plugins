@@ -1,7 +1,7 @@
 package main
 
-// A plugin whose tool no run has had gragas ask its version, and which has no record.json, so the comparison
-// does not run it: the job installs the tool and the bundle, and has gragas's dry run of plugin record ask the
+// A plugin whose tool no run has had gragas ask its version as its manifest stands now: it has no record.json, or its
+// tool's floor has moved since a run. The job installs the tool and the bundle, and has gragas's dry run of plugin record ask the
 // version alone. gragas refuses there a program whose version it cannot read or that the plugin does not take.
 
 import (
@@ -14,7 +14,7 @@ import (
 )
 
 // asked are the plugins whose version is asked alone, each with its bundle's version, the folder of its
-// package below node_modules and the version of it. The tree pins no program of another plugin without a run.
+// package below node_modules and the version of it. No other such plugin has a tool the tree pins.
 var asked = map[string]struct{ bundle, locked, tool string }{
 	"knip":              {"4.0.0", "node_modules/knip", "6.56.0"},
 	"markdownlint-cli2": {"4.0.1", "node_modules/markdownlint-cli2", "0.24.0"},

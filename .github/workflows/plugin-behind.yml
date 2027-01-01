@@ -4,7 +4,7 @@
 # module that imports a package of the module cache. A call gragas cannot run without the block, such as one
 # whose config is code, has the job for that side (gate/record/open.go). Its job also shows what golangci-lint does
 # with an import that cannot be loaded. knip and markdownlint-cli2 have gragas ask the version alone (gate/record/ask.go),
-# and the matrix holds the plugins whose open rows a run can show today. It runs the branch's code, so its token reads the repository and nothing else,
+# and the matrix holds the plugins whose rows are still open: go and golangci-lint answer from their built plugin.wasm. It runs the branch's code, so its token reads the repository and nothing else,
 # and it holds no secret. It pushes nothing and builds no plugin.wasm.
 name: plugin-behind
 
@@ -26,6 +26,8 @@ jobs:
       max-parallel: 5
       matrix:
         plugin:
+          - go
+          - golangci-lint
           - knip
     runs-on: ubuntu-latest
     timeout-minutes: 30
