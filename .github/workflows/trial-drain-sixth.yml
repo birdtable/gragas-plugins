@@ -1,0 +1,130 @@
+# A trial, never merged: five jobs of the full run, on GitHub-hosted runners.
+name: trial-drain-sixth
+
+on:
+  push:
+    branches: [trial-drain-sixth-5]
+
+permissions:
+  contents: read
+
+env:
+  GOPRIVATE: github.com/birdtable
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  deps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: prepare
+        run: bash gate/ci-prepare.sh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: birdtable/ci
+          ref: 23ab9da15230034597954c1ae34acf5f6237cfa5
+          path: .birdtable-ci
+          persist-credentials: false
+      - name: go mod tidy, download and verify, then govulncheck
+        run: |
+          set -euo pipefail
+          mv .birdtable-ci "$RUNNER_TEMP/birdtable-ci"
+          MODULES="$(go work edit -json | jq -c '[.Use[].DiskPath]')"
+          export MODULES
+          bash "$RUNNER_TEMP/birdtable-ci/go-lib/deps.sh"
+
+  go-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: prepare
+        run: bash gate/ci-prepare.sh
+      - name: task go-tests
+        run: |
+          set -euo pipefail
+          GOBIN="$RUNNER_TEMP/bin" GOWORK=off go install github.com/go-task/task/v3/cmd/task@v3.54.0
+          "$RUNNER_TEMP/bin/task" go-tests
+
+  go-tests-alone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: prepare
+        run: bash gate/ci-prepare.sh
+      - name: task go-tests-alone
+        run: |
+          set -euo pipefail
+          GOBIN="$RUNNER_TEMP/bin" GOWORK=off go install github.com/go-task/task/v3/cmd/task@v3.54.0
+          "$RUNNER_TEMP/bin/task" go-tests-alone
+
+  plugins-configs-rest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: prepare
+        run: bash gate/ci-prepare.sh
+      - name: task plugins-configs-rest
+        run: |
+          set -euo pipefail
+          GOBIN="$RUNNER_TEMP/bin" GOWORK=off go install github.com/go-task/task/v3/cmd/task@v3.54.0
+          "$RUNNER_TEMP/bin/task" plugins-configs-rest
+
+  plugins-configs-ordinary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: prepare
+        run: bash gate/ci-prepare.sh
+      - name: task plugins-configs-ordinary
+        run: |
+          set -euo pipefail
+          GOBIN="$RUNNER_TEMP/bin" GOWORK=off go install github.com/go-task/task/v3/cmd/task@v3.54.0
+          "$RUNNER_TEMP/bin/task" plugins-configs-ordinary
