@@ -291,3 +291,65 @@ func TestOpenGoHasAFindingsCallOfItsOwn(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A recorded call that showed no difference and has no finding is not red; a call of the job's own is there
+// to show an answer, and is.
+func TestOpenNoFindingOnEitherSideIsRedForTheJobsOwnCallAlone(t *testing.T) {
+	none := side{Response: []byte(`{"ok":{"ran":true,"findings":[]}}`)}
+	without := none
+	without.Unblocked = true
+	own := probe{call: call{Op: "findings"}}
+	for _, c := range []probe{callOf("findings"), own} {
+		for by, judged := range map[string]func() (string, bool){
+			"the job": func() (string, bool) { return judgeByTheJob(c, none, nil, 1, nil) },
+			"gragas":  func() (string, bool) { return judgeByGragas(c, without, none) },
+		} {
+			got, red := judged()
+			if red != !c.recorded || c.recorded && got != "same, no finding on either side" {
+				t.Fatalf("%s, recorded %t: %q, red %t", by, c.recorded, got, red)
+			}
+		}
+	}
+	refused := side{Response: []byte(`{"error":{"code":"input"}}`)}
+	if got, red := judgeByTheJob(callOf("findings"), refused, nil, 1, nil); !red {
+		t.Fatalf("an error on both sides: %q", got)
+	}
+}
+
+// A recorded call that names no config runs without the block on both sides, which is not red. One that
+// names a config is held to the block.
+func TestOpenACallWithNoConfigMayRunWithoutTheBlock(t *testing.T) {
+	ran := side{Unblocked: true, Response: []byte(`{"ok":{}}`)}
+	if got, red := judgeByGragas(callOf("entries"), ran, ran); red || got != "names no config, so it runs without the block: nothing is compared" {
+		t.Fatalf("%q, red %t", got, red)
+	}
+	configured := callOf("findings")
+	configured.call.Config = []string{"a.toml"}
+	for _, c := range []probe{configured, {call: call{Op: "findings"}}} {
+		if got, red := judgeByGragas(c, ran, ran); !red || !strings.HasPrefix(got, "the block was not reached") {
+			t.Fatalf("recorded %t: %q, red %t", c.recorded, got, red)
+		}
+	}
+	failed := side{Unblocked: true, Failed: "exit status 3"}
+	if got, red := judgeByGragas(callOf("findings"), ran, failed); !red {
+		t.Fatalf("a failed run: %q", got)
+	}
+}
+
+// The osv-scanner plugin refuses an ignore with no reason.
+func TestOpenTheIgnoreOfOsvScannerSaysWhy(t *testing.T) {
+	calls, err := probes("", plan{Name: "osv-scanner"})
+	if err != nil || len(calls) != 1 {
+		t.Fatalf("%v, %v", calls, err)
+	}
+	if got := calls[0].files["osv-scanner.toml"]; !strings.Contains(got, "\nreason = \"") {
+		t.Fatalf("%q", got)
+	}
+}
+
+// gitleaks' recorded calls reach the block, so the job adds none.
+func TestOpenGitleaksHasNoCallOfTheJobsOwn(t *testing.T) {
+	if calls, err := probes("", plan{Name: "gitleaks"}); err != nil || len(calls) != 0 {
+		t.Fatalf("%v, %v", calls, err)
+	}
+}

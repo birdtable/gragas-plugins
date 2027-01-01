@@ -71,7 +71,7 @@ func judge(op string, open, held side) string {
 	}
 	if op == "findings" {
 		if o.OK == nil || o.OK.Ran == nil || !*o.OK.Ran || len(o.OK.Findings) == 0 {
-			return "no finding with no block either, so the run shows nothing"
+			return nothingShown
 		}
 		if h.OK != nil && h.OK.Ran != nil && !*h.OK.Ran {
 			return "cannot answer behind the block: " + h.OK.Why
@@ -156,11 +156,11 @@ type probe struct {
 // that imports the standard library, and one that imports a package from the module cache too. The second
 // takes the package by a replace line to the folder in the cache, since a lint run is given no go.sum.
 func probes(root string, p plan) ([]probe, error) {
-	// osv-scanner's and gitleaks' recorded calls name no config here, so the block is never reached: these do.
+	// osv-scanner's recorded calls name no config here, so the block is never reached: this one does.
 	switch p.Name {
 	case "osv-scanner":
 		return []probe{{"with a config", call{Op: "findings", Config: []string{"osv-scanner.toml"}, Fixtures: []string{"src/go.mod", "osv-db/osv-scalibr/Go/all.zip"}, Case: 901},
-			map[string]string{"osv-scanner.toml": "[[IgnoredVulns]]\nid = \"GO-0000-0000\"\n"}, false}}, nil
+			map[string]string{"osv-scanner.toml": "[[IgnoredVulns]]\nid = \"GO-0000-0000\"\nreason = \"an ignore of no real advisory\"\n"}, false}}, nil
 	case "go":
 		// go has no record.json. One module that imports the standard library alone, with Go's own vet as the
 		// project's build of analyzers.
@@ -171,9 +171,6 @@ func probes(root string, p plan) ([]probe, error) {
 			".gragas/presets/go/go-analyzers.json": "{\"on\": [\"printf\"]}\n",
 		}
 		return []probe{{"standard library", call{Op: "findings", Fixtures: []string{"go.mod", "main.go"}, Case: 901}, files, false}}, nil
-	case "gitleaks":
-		return []probe{{"clean, with a config", call{Op: "findings", Config: []string{".gitleaks.toml"}, Fixtures: []string{"clean.txt"}, Case: 901},
-			map[string]string{".gitleaks.toml": "[extend]\nuseDefault = true\n"}, false}}, nil
 	}
 	if p.Name != "golangci-lint" {
 		return nil, nil
@@ -405,8 +402,7 @@ func behind(dir, plugin, out string) error {
 			open = took.Round(time.Millisecond).String()
 			verdict, isRed = judgeByTheJob(c, got[i][1], diffs, compared, err)
 		} else {
-			verdict = judge(c.call.Op, got[i][0], got[i][1])
-			isRed = verdict != ""
+			verdict, isRed = judgeByGragas(c, got[i][0], got[i][1])
 		}
 		if isRed {
 			red++
@@ -465,6 +461,9 @@ func judgeByTheJob(c probe, held side, diffs []string, compared int, err error) 
 		return verdict, !c.recorded
 	}
 	if op == "findings" && (h.OK == nil || h.OK.Ran == nil || len(h.OK.Findings) == 0) {
+		if c.recorded && h.OK != nil && h.OK.Ran != nil {
+			return noFinding, false
+		}
 		return "no finding, so the run shows nothing", true
 	}
 	return "", false
@@ -512,4 +511,37 @@ func withCall(work, bundle string, p plan, c probe, do func() error) error {
 		}
 		return do()
 	})
+}
+
+// noConfig is the verdict of a recorded call that names no config: nothing takes it behind the block.
+const noConfig = "names no config, so it runs without the block: nothing is compared"
+
+// noFinding is the verdict of a recorded call that showed no difference and has no finding.
+const noFinding = "same, no finding on either side"
+
+// judgeByGragas is judge for a call gragas ran on both sides: what it says, and whether the row is red.
+func judgeByGragas(c probe, open, held side) (string, bool) {
+	verdict := judge(c.call.Op, open, held)
+	if c.recorded && open.Failed == "" && held.Failed == "" {
+		if len(c.call.Config) == 0 && open.Unblocked && held.Unblocked {
+			return noConfig, false
+		}
+		if verdict == nothingShown && sameWithNoFinding(open.Response, held.Response) {
+			return noFinding, false
+		}
+	}
+	return verdict, verdict != ""
+}
+
+// nothingShown is judge's verdict where the run with no block has no finding.
+const nothingShown = "no finding with no block either, so the run shows nothing"
+
+// sameWithNoFinding is true where both responses are one answer of a tool that ran and found nothing.
+func sameWithNoFinding(a, b []byte) bool {
+	var h answer
+	var all [2]any
+	if errors.Join(json.Unmarshal(a, &h), json.Unmarshal(a, &all[0]), json.Unmarshal(b, &all[1])) != nil {
+		return false
+	}
+	return h.OK != nil && h.OK.Ran != nil && *h.OK.Ran && len(h.OK.Findings) == 0 && reflect.DeepEqual(all[0], all[1])
 }
