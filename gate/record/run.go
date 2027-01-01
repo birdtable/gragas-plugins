@@ -22,8 +22,8 @@ import (
 
 var digestLine = regexp.MustCompile(`--digest (sha256:[0-9a-f]{64}) --apply`)
 
-// execute runs name in dir on stdin, with env over the job's own. Joined, out holds both outputs in the
-// order written; else it is stdout, and errs takes stderr.
+// execute runs name in dir on stdin, with env as its whole environment, nil for the job's own. Joined,
+// out holds both outputs in the order written; else it is stdout, and errs takes stderr.
 func execute(dir string, env []string, stdin []byte, joined bool, name string, args ...string) (out, errs []byte, err error) {
 	c := exec.Command(name, args...)
 	c.Dir = dir

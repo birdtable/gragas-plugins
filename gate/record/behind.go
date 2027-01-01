@@ -146,9 +146,10 @@ func say(manifest []byte, loads bool) ([]byte, error) {
 // probe is a call the comparison makes besides the recorded ones, with the files it lays at the project's
 // root.
 type probe struct {
-	name  string
-	call  call
-	files map[string]string
+	name     string
+	call     call
+	files    map[string]string
+	recorded bool // one of record.json's calls, not one of the job's own
 }
 
 // probes are a plugin's own calls. golangci-lint's recorded calls load no Go code, so it lints a module
@@ -159,7 +160,7 @@ func probes(root string, p plan) ([]probe, error) {
 	switch p.Name {
 	case "osv-scanner":
 		return []probe{{"with a config", call{Op: "findings", Config: []string{"osv-scanner.toml"}, Fixtures: []string{"src/go.mod", "osv-db/osv-scalibr/Go/all.zip"}, Case: 901},
-			map[string]string{"osv-scanner.toml": "[[IgnoredVulns]]\nid = \"GO-0000-0000\"\n"}}}, nil
+			map[string]string{"osv-scanner.toml": "[[IgnoredVulns]]\nid = \"GO-0000-0000\"\n"}, false}}, nil
 	case "go":
 		// go has no record.json. One module that imports the standard library alone, with Go's own vet as the
 		// project's build of analyzers.
@@ -169,10 +170,10 @@ func probes(root string, p plan) ([]probe, error) {
 			"tools/go.mod":                         "module probe/tools\n\ngo 1.24\n\ntool cmd/vet\n",
 			".gragas/presets/go/go-analyzers.json": "{\"on\": [\"printf\"]}\n",
 		}
-		return []probe{{"standard library", call{Op: "findings", Fixtures: []string{"go.mod", "main.go"}, Case: 901}, files}}, nil
+		return []probe{{"standard library", call{Op: "findings", Fixtures: []string{"go.mod", "main.go"}, Case: 901}, files, false}}, nil
 	case "gitleaks":
 		return []probe{{"clean, with a config", call{Op: "findings", Config: []string{".gitleaks.toml"}, Fixtures: []string{"clean.txt"}, Case: 901},
-			map[string]string{".gitleaks.toml": "[extend]\nuseDefault = true\n"}}}, nil
+			map[string]string{".gitleaks.toml": "[extend]\nuseDefault = true\n"}, false}}, nil
 	}
 	if p.Name != "golangci-lint" {
 		return nil, nil
@@ -195,12 +196,12 @@ func probes(root string, p plan) ([]probe, error) {
 		{"standard library", lint(901), map[string]string{
 			".golangci.yml": config, "go.mod": module(""),
 			"main.go": "package main\n\nimport \"os\"\n\nfunc main() {\n\tos.Remove(\"x\")\n}\n",
-		}},
+		}, false},
 		{"module cache", lint(902), map[string]string{
 			".golangci.yml": config,
 			"go.mod":        module("\nrequire " + dep + " v3.0.0\n\nreplace " + dep + " => " + strconv.Quote(strings.TrimSpace(out)) + "\n"),
 			"main.go":       "package main\n\nimport (\n\t\"os\"\n\n\t\"" + dep + "\"\n)\n\nfunc main() {\n\tvar v int\n\tyaml.Unmarshal(nil, &v)\n\tos.Remove(\"x\")\n}\n",
-		}},
+		}, false},
 	}, nil
 }
 
@@ -328,7 +329,7 @@ func behind(dir, plugin, out string) error {
 	bundle := filepath.Join(root, filepath.FromSlash(p.Bundle))
 	calls := []probe{}
 	for _, c := range numbered(p.Calls.Calls) {
-		calls = append(calls, probe{name: "recorded " + strconv.Itoa(c.Case), call: c})
+		calls = append(calls, probe{name: "recorded " + strconv.Itoa(c.Case), call: c, recorded: true})
 	}
 	calls = append(calls, extra...)
 
@@ -391,6 +392,7 @@ func behind(dir, plugin, out string) error {
 		}
 		open, by := cell(got[i][0]), "gragas"
 		var verdict string
+		var isRed bool
 		if needsTheJob(got[i]) {
 			by = "the job"
 			var diffs []string
@@ -401,11 +403,12 @@ func behind(dir, plugin, out string) error {
 				diffs, compared, took, err = behindIt.compare(c, i)
 			}
 			open = took.Round(time.Millisecond).String()
-			verdict = judgeByTheJob(c.call.Op, got[i][1], diffs, compared, err)
+			verdict, isRed = judgeByTheJob(c, got[i][1], diffs, compared, err)
 		} else {
 			verdict = judge(c.call.Op, got[i][0], got[i][1])
+			isRed = verdict != ""
 		}
-		if verdict != "" && verdict != noTool && verdict != refusedBoth {
+		if isRed {
 			red++
 		}
 		fmt.Fprintf(&table, "| %s | %s | %s | %s | %s | %s |\n", c.name, c.call.Op, open, cell(got[i][1]), by,
@@ -434,31 +437,33 @@ func needsTheJob(got [2]side) bool {
 	return open.Failed == "" && !open.Unblocked && held.Failed == "" && !held.Unblocked
 }
 
-// judgeByTheJob is judge for a call whose side with no block was the job's own run of the steps.
-func judgeByTheJob(op string, held side, diffs []string, compared int, err error) string {
+// judgeByTheJob is judge for a call whose side with no block was the job's own run of the steps. It says
+// the verdict, "" where the sides are the same, and whether the row is red.
+func judgeByTheJob(c probe, held side, diffs []string, compared int, err error) (string, bool) {
+	op := c.call.Op
 	if err != nil {
-		return "not compared: " + err.Error()
+		return "not compared: " + err.Error(), true
 	}
 	if len(diffs) > 0 {
-		return strings.Join(diffs, "; ")
+		return strings.Join(diffs, "; "), true
 	}
 	var h answer
 	if op == "findings" {
 		if err := json.Unmarshal(held.Response, &h); err != nil {
-			return "an answer is not JSON: " + err.Error()
+			return "an answer is not JSON: " + err.Error(), true
 		}
 		if h.OK != nil && h.OK.Ran != nil && !*h.OK.Ran && compared > 0 {
-			return refusedBoth
+			return refusedBoth + ": " + h.OK.Why, !c.recorded
 		}
 	}
 	// With no run step there is nothing the block could have changed.
 	if compared == 0 {
-		return noTool
+		return noTool, false
 	}
 	if op == "findings" && (h.OK == nil || h.OK.Ran == nil || len(h.OK.Findings) == 0) {
-		return "no finding, so the run shows nothing"
+		return "no finding, so the run shows nothing", true
 	}
-	return ""
+	return "", false
 }
 
 // runSide runs one call in work and reads the answer it filed in the installed copy.

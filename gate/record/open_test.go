@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -28,7 +29,7 @@ func TestOpenFewerFindingsAtExitZeroAreRed(t *testing.T) {
 	if err != nil || len(diffs) != 1 || !strings.Contains(diffs[0], "stdout differs (") || !strings.Contains(diffs[0], "at byte 2") {
 		t.Fatalf("%q, %v", diffs, err)
 	}
-	if judgeByTheJob("findings", side{}, diffs, 1, nil) == "" {
+	if _, red := judgeByTheJob(callOf("findings"), side{}, diffs, 1, nil); !red {
 		t.Fatal("the row is not red")
 	}
 }
@@ -74,7 +75,7 @@ func TestOpenEachRoundHoldsTheRoundsBefore(t *testing.T) {
 
 func TestOpenAPlanThatFailsIsNotCompared(t *testing.T) {
 	_, _, err := replay("", nil, func(int, []result) (planned, error) { return planned{}, errors.New("no") }, nil)
-	if err == nil || !strings.HasPrefix(judgeByTheJob("entries", side{}, nil, 0, err), "not compared") {
+	if got, red := judgeByTheJob(callOf("entries"), side{}, nil, 0, err); err == nil || !red || !strings.HasPrefix(got, "not compared") {
 		t.Fatal(err)
 	}
 }
@@ -93,6 +94,14 @@ func TestOpenTheFolderIsEvenedOut(t *testing.T) {
 	got := moved(ran(0, "here/a/x.js"), "here/a", inTheFolder)
 	if string(*got.Stdout) != "/scratch/x.js" {
 		t.Fatalf("%s", *got.Stdout)
+	}
+}
+
+func TestOpenAStepsArgvIsFilled(t *testing.T) {
+	argv := []string{"--config", "{scratch}/.gitleaks.toml", "{null}"}
+	want := []string{"--config", "f/.gitleaks.toml", os.DevNull}
+	if got := filled(argv, "f"); !slices.Equal(got, want) {
+		t.Fatalf("%q", got)
 	}
 }
 
@@ -118,7 +127,7 @@ func TestOpenThePreviewEndsDeclined(t *testing.T) {
 func TestOpenACallWithNoRunStepSaysNoToolRuns(t *testing.T) {
 	none := func(int, []result) (planned, error) { return planned{Final: true}, nil }
 	diffs, compared, err := replay("", nil, none, nil)
-	if got := judgeByTheJob("entries", side{}, diffs, compared, err); got != noTool {
+	if got, red := judgeByTheJob(callOf("entries"), side{}, diffs, compared, err); got != noTool || red {
 		t.Fatalf("%q", got)
 	}
 }
@@ -169,6 +178,36 @@ func TestOpenTimesAreLeftOutForTheirToolAlone(t *testing.T) {
 	}
 }
 
+// The recorded stderr of gitleaks at another minute is the same, with its coloured and its DBG lines, and a
+// line that loses its colour still shows.
+func TestOpenARecordedGitleaksRunAtAnotherMinuteIsTheSame(t *testing.T) {
+	recorded, err := filepath.Glob("../../plugins/gitleaks/6.0.0/testdata/recordings/8.30.1/*.stderr")
+	if err != nil || len(recorded) == 0 {
+		t.Fatalf("%v, %v", recorded, err)
+	}
+	of := func(text []byte) result {
+		r := ran(0, "")
+		r.Stderr = (*blob)(&text)
+		return r
+	}
+	for _, name := range recorded {
+		b, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		later := bytes.ReplaceAll(b, []byte("9:40AM"), []byte("12:05PM"))
+		if bytes.Equal(b, later) {
+			t.Fatalf("%s: no time to move", name)
+		}
+		if got := unlike("gitleaks", of(b), of(later)); len(got) != 0 {
+			t.Fatalf("%s: %q", name, got)
+		}
+		if got := unlike("gitleaks", of(b), of(bytes.Replace(later, []byte("\x1b[90m"), nil, 1))); len(got) == 0 {
+			t.Fatalf("%s: a difference in colour does not show", name)
+		}
+	}
+}
+
 func TestOpenEveryPlaceOfADifferenceIsShown(t *testing.T) {
 	got := places([]byte("a1 b c d1 e"), []byte("a2 b c d2 e"))
 	if !strings.Contains(got, "at byte 0:") || !strings.Contains(got, "at byte 7:") {
@@ -199,12 +238,21 @@ func TestOpenTheRunFolderIsAsLongAsGragasOne(t *testing.T) {
 	}
 }
 
-func TestOpenARefusalOnBothSidesIsNotRed(t *testing.T) {
-	held := side{Response: []byte(`{"ok":{"ran":false,"why":"no"}}`)}
-	if got := judgeByTheJob("findings", held, nil, 1, nil); got != refusedBoth {
-		t.Fatal(got)
+// callOf is a recorded call of op.
+func callOf(op string) probe { return probe{call: call{Op: op}, recorded: true} }
+
+// A refusal on both sides is green for a recorded call, and red for a call of the job's own, which is there
+// to show an answer. The row gives the plugin's reason either way.
+func TestOpenARefusalOnBothSidesIsRedForTheJobsOwnCall(t *testing.T) {
+	held := side{Response: []byte(`{"ok":{"ran":false,"why":"no config"}}`)}
+	own := probe{call: call{Op: "findings"}}
+	for _, c := range []probe{callOf("findings"), own} {
+		got, red := judgeByTheJob(c, held, nil, 1, nil)
+		if got != refusedBoth+": no config" || red != !c.recorded {
+			t.Fatalf("recorded %t: %q, red %t", c.recorded, got, red)
+		}
 	}
-	if got := judgeByTheJob("findings", held, []string{"stdout differs"}, 1, nil); got == refusedBoth {
+	if got, red := judgeByTheJob(callOf("findings"), held, []string{"stdout differs"}, 1, nil); !red || got != "stdout differs" {
 		t.Fatal(got)
 	}
 	if got := judge("findings", side{}, side{Failed: "no node_modules"}); got != "cannot answer behind the block: no node_modules" {

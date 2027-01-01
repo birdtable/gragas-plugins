@@ -392,11 +392,7 @@ func (o opener) compare(c probe, at int) (diffs []string, compared int, took tim
 				return result{}, err
 			}
 		}
-		fill := strings.NewReplacer("{folder}", folder, "{null}", os.DevNull)
-		argv := make([]string, len(s.Argv))
-		for i, a := range s.Argv {
-			argv[i] = fill.Replace(a)
-		}
+		argv := filled(s.Argv, folder)
 		var stdin []byte
 		if s.Stdin != nil {
 			stdin = *s.Stdin
@@ -430,6 +426,16 @@ func (o opener) compare(c probe, at int) (diffs []string, compared int, took tim
 	return diffs, compared, took, nil
 }
 
+// filled is argv with the contract's words filled in: {scratch} is the run's folder, {null} reads as empty.
+func filled(argv []string, folder string) []string {
+	fill := strings.NewReplacer("{scratch}", folder, "{null}", os.DevNull)
+	out := make([]string, len(argv))
+	for i, a := range argv {
+		out[i] = fill.Replace(a)
+	}
+	return out
+}
+
 // program is the file a run step's program stands for.
 func (o opener) program(id string) (string, error) {
 	switch {
@@ -458,8 +464,9 @@ func place(folder, name string, data []byte) error {
 // noTool is the verdict of a call in which no tool ran, which is not red.
 const noTool = "no tool runs"
 
-// refusedBoth is the verdict of a call the plugin refuses over the same outputs with the block and without
-// it, which is not red.
+// refusedBoth starts the verdict of a call the plugin refuses over the same outputs with the block and
+// without it, before the plugin's why. It is not red for a recorded call, and red for a call of the job's
+// own, which is there to show an answer.
 const refusedBoth = "the plugin refuses on both sides"
 
 // declined is how plugin record ends without --apply: it showed what it would do, and did nothing.
@@ -573,7 +580,7 @@ type left struct {
 // leftOut is what is not compared, by tool: fields that differ between any two runs of it.
 var leftOut = map[string][]left{
 	"gitleaks": {
-		{"stderr", "the time of day of a log line", regexp.MustCompile(`(?m)^\d{1,2}:\d\d[AP]M( (?:INF|WRN) )`), "<time>$1"},
+		{"stderr", "the time of day of a log line", regexp.MustCompile(`(?m)^((?:\x1b\[90m)?)\d{1,2}:\d\d[AP]M((?:\x1b\[0m)? (?:DBG|INF|WRN) )`), "${1}<time>$2"},
 		{"stderr", "the time the scan took", regexp.MustCompile(`(?m)( INF scanned ~\d+ bytes \([^)\n]*\) in )\d+(?:\.\d+)?(?:ns|µs|ms|s)$`), "$1<elapsed>"},
 	},
 	"jscpd": {
