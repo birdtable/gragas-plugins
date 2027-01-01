@@ -35,11 +35,11 @@ func TestCompareGivesAnotherNumberAsTheValue(t *testing.T) {
 		`number weaker 300 500`,
 		`severity-too weaker {"severity":"error","value":3} {"severity":"warning","value":5}`,
 	}
-	// a rule switched off has no line, so no value of it is given
 	for _, m := range out.Missing {
 		got = append(got, m.Rule+" missing")
 	}
-	want = append(want, "off missing")
+	// a rule switched off is held, so its line says so
+	want = append(want, `off weaker {"severity":"error","value":3} {"severity":"off"}`)
 	if !slices.Equal(got, want) {
 		t.Errorf("got  %q\nwant %q\nmissing %v unread %v unseen %v", got, want, out.Missing, out.Unread, out.Unseen)
 	}

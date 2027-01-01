@@ -643,8 +643,12 @@ func TestCompareChangesTheirsWhenLoosenedFurther(t *testing.T) {
 func TestCompareSaysNoLineBesideAMissingRule(t *testing.T) {
 	const on, off = `{"no-debugger":[2]}`, `{"no-debugger":[0]}`
 	config := "export default [{ rules: {} }, { files: [\"**/*.bench.ts\"], rules: { \"no-debugger\": \"off\" } }];\n"
-	got := printedIn(t, config, map[string]string{"": off})
+	got := printedIn(t, config, map[string]string{"": `{}`})
 	if len(got.Missing) != 1 || len(got.Lines) != 0 {
+		t.Errorf("not held at the root: missing %+v, lines %+v", got.Missing, got.Lines)
+	}
+	// held as off it is not missing, so its own line and the one of what is written out both stand
+	if got = printedIn(t, config, map[string]string{"": off}); len(got.Missing) != 0 || len(got.Lines) != 2 {
 		t.Errorf("off at the root: missing %+v, lines %+v", got.Missing, got.Lines)
 	}
 	if got = printedIn(t, config, map[string]string{"": on}); len(got.Lines) != 1 {

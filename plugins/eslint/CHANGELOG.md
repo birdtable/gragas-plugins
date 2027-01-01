@@ -51,6 +51,11 @@ Since 5.1.3. It is the only version the folder holds.
 - What `compare` cannot see whole is an `unseen` row, and a weaker line carries the project's whole value: each
   file kind's where the two differ, and each written value with the `files`, `ignores` and
   `basePath` of every object around it.
+- A rule or ban the config holds as off is a `weaker` line, with its file, its folders and the value in force.
+  `missing` is for one the config does not hold.
+- A config that ignores `node_modules` is judged, with no print asked for there. A pattern that takes a folder below
+  it back in is named as not looked at.
+- The `theirs` of an extra setting holds its `name`.
 - `compare` reads a long config once.
 - The prints of a config read are marked as ones that may run side by side, and the garbage
   collector runs only near 128 MiB.

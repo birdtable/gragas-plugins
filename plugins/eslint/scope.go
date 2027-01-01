@@ -177,6 +177,10 @@ func followed(pattern string, ignored bool) bool {
 	for strings.HasPrefix(p, "**/") {
 		p = p[3:]
 	}
+	// what takes a folder below node_modules back in is looked at by no print
+	if strings.HasPrefix(pattern, "!") && inNodeModules(p) {
+		return false
+	}
 	if ignored && slices.ContainsFunc(strings.Split(p, "/"), func(s string) bool { return slices.Contains(madeFolders, s) }) {
 		return true
 	}
@@ -359,7 +363,7 @@ func withNotLookedAt(whole []string, resp wire.EntriesResponse, left ...string) 
 func folders(config []wire.Config) []string {
 	var out []string
 	for _, p := range patterns(config) {
-		if dir := folder(p); dir != "" && !slices.Contains(ownIgnored, p) {
+		if dir := folder(p); dir != "" && !inNodeModules(dir) && !slices.Contains(ownIgnored, p) {
 			out = append(out, dir)
 		}
 	}
@@ -368,6 +372,12 @@ func folders(config []wire.Config) []string {
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
+}
+
+// inNodeModules says whether a folder or a pattern is node_modules or lies below one. ESLint ignores it by itself, so
+// no print is asked for there.
+func inNodeModules(p string) bool {
+	return slices.Contains(strings.Split(p, "/"), "node_modules")
 }
 
 // ownIgnored is what build's own ignore names.

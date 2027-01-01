@@ -42,13 +42,13 @@ func TestProjectDecisions(t *testing.T) {
 	for _, l := range got.Lines {
 		said = append(said, l.Rule+" "+l.Verdict+" "+strconv.FormatBool(l.Looser != nil && *l.Looser))
 	}
-	want := []string{"vars covered false", "modern covered false", "logs weaker true", "size weaker true", " extra false"}
+	want := []string{"vars covered false", "modern covered false", "logs weaker true", "size weaker true", "debug weaker true", " extra false"}
 	if !slices.Equal(said, want) {
 		b, _ := json.Marshal(got)
 		t.Errorf("compare = %q, want %q: %s", said, want, b)
 	}
-	if len(got.Missing) != 1 || got.Missing[0].Rule != "debug" {
-		t.Errorf("missing = %+v, want debug alone", got.Missing)
+	if len(got.Missing) != 0 {
+		t.Errorf("missing = %+v, want none: debug is held as off", got.Missing)
 	}
 
 	kept, blocks, missed := leaveOut(packages, []wire.RuleLeftOut{
