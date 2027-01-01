@@ -66,7 +66,8 @@ func calls(set rules) [][]string {
 }
 
 // Plan lints the example files with the flags of the project's run, and for the config reads a built file that came
-// without its bytes. It does not run the script: which files a project's run takes is not proven by an example.
+// without its bytes and refuses one given that build does not write. It does not run the script: which files a
+// project's run takes is not proven by an example.
 func (Shellcheck) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.Target != target {
 		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin serves the %s target, not %s", target, req.Target)
@@ -76,9 +77,17 @@ func (Shellcheck) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	}
 	if req.For == wire.ForConfig {
 		out := wire.PlanResponse{Steps: []wire.Step{}, Final: true}
-		for _, c := range req.Config {
+		for i, c := range req.Config {
 			if c.Data == nil {
 				out.Steps = append(out.Steps, wire.Step{Read: &wire.Read{Glob: c.Path}})
+				continue
+			}
+			if path.Base(c.Path) != scriptName {
+				continue
+			}
+			at := fmt.Sprintf("/config/%d/data", i)
+			if _, err := scriptRules(at, c.Path, string(c.Data.Raw())); err != nil {
+				return wire.PlanResponse{}, plugin.Refusedf(at, "%s is not the script build writes", c.Path)
 			}
 		}
 		return out, nil
