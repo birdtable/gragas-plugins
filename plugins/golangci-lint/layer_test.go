@@ -33,7 +33,7 @@ func TestTheLayerRowIsRed(t *testing.T) {
 	}
 	// The folder in its long form. Windows can name a temp folder in the short one, git answers with the long one,
 	// and the tool then writes each path as a walk up from one to the other.
-	dir, err := confine.Resolve(t.TempDir())
+	dir, err := confine.Final(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
