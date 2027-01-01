@@ -7,6 +7,10 @@ on:
     branches: [trial/package-config]
 permissions:
   contents: read
+# bash on both systems: Windows else runs each step in PowerShell, where "$RUNNER_TEMP" is empty.
+defaults:
+  run:
+    shell: bash
 jobs:
   check:
     if: ${{ !github.event.repository.private }}

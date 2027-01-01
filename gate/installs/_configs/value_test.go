@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -126,7 +125,7 @@ func TestAWeakerLineIsKeptWithItsNumber(t *testing.T) {
 // and check. offered says whether the project's number differs from the release's.
 func keeps(t *testing.T, c keeping, own string, offered bool) {
 	onHostedRunner(t)
-	leftOut := c.script != "" && runtime.GOOS == "windows"
+	leftOut := c.script != "" && onWindows
 	if leftOut {
 		offered = false
 	}
@@ -289,7 +288,7 @@ func toolEnv(t *testing.T, c keeping, bundleDir, dir, tool string, install []any
 		t.Fatalf("the install line of %s names no version of %s: %v", c.plugin, tool, line)
 	}
 	sandbox := sandboxOf(read)
-	if runtime.GOOS == "windows" {
+	if onWindows {
 		// the default, as a person who wrote no setting has it
 		sandbox = ""
 	}
