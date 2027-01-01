@@ -205,6 +205,13 @@ func readEntry(e wire.BuildEntry, at string) (policy, error) {
 	if err := dec.Decode(&p); err != nil || p.Rego == "" {
 		return p, plugin.Refusedf(at+"/options", "the policy %q needs its options to hold rego, and beside it list, report, today and read alone", e.Key)
 	}
+	// The decoder takes a key in any casing, and entries reads back the exact words alone.
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(e.Options), &keys); err != nil || slices.ContainsFunc(slices.Collect(maps.Keys(keys)), func(k string) bool {
+		return k != "rego" && !slices.Contains(statedKeys, k)
+	}) {
+		return p, plugin.Refusedf(at+"/options", "the policy %q needs its options to hold rego, and beside it list, report, today and read alone", e.Key)
+	}
 	if why := unserved(p); why != "" {
 		return p, plugin.Refusedf(at+"/options", "the policy %q %s", e.Key, why)
 	}

@@ -259,3 +259,17 @@ func sameOptions(a, b wire.Value) bool {
 	var x, y map[string]any
 	return json.Unmarshal([]byte(a), &x) == nil && json.Unmarshal([]byte(b), &y) == nil && reflect.DeepEqual(x, y)
 }
+
+// TestBuildTakesNoOtherSpelling: Go's decoder takes a key in any casing, and the header would then state one that
+// Entries refuses.
+func TestBuildTakesNoOtherSpelling(t *testing.T) {
+	for _, options := range []map[string]any{
+		{"Rego": pinnedText},
+		{"rego": pinnedText, "Today": true},
+		{"rego": pinnedText, "READ": readLines},
+	} {
+		if _, err := buildOf(wire.BuildRequest{}, ruled("pinned", options, "r.1")); err == nil || !strings.Contains(err.Error(), "beside it") {
+			t.Errorf("%v: %v, want refused", options, err)
+		}
+	}
+}
