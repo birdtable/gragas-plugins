@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"path"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -23,7 +22,7 @@ const program = "conftest"
 //
 //	round 0 (only if conftest.toml came with no bytes): read conftest.toml
 //	next round: read each policy folder's .rego files (final for a config read)
-//	next round (run only): conftest test, with the policy files placed
+//	next round (run only): conftest test, over the policy files where they were read
 func (Conftest) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.Target != "config" {
 		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin serves the config target, not %s", req.Target)
@@ -78,7 +77,8 @@ func policyGlob(p string) string {
 	return p + "/**/*.rego"
 }
 
-// runPlan is the run: the policy files, placed where the policy flags name them, and the fixtures.
+// runPlan is the run: the policy files, which the policy flags name in the folder they were read in, and the fixtures.
+// No file is placed: a step places a file only where none is.
 func runPlan(req wire.PlanRequest, s settings) (wire.PlanResponse, error) {
 	if len(req.Fixtures) == 0 {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a file to test")
@@ -135,26 +135,8 @@ func runPlan(req wire.PlanRequest, s settings) (wire.PlanResponse, error) {
 		}
 		argv = append(argv, "{scratch}/"+f)
 	}
-	var place []wire.File
-	// A file of the config set is in the scratch folder already, and a step places a file only where none is.
-	seen := map[string]bool{}
-	for _, c := range req.Config {
-		seen[c.Path] = true
-	}
-	for _, r := range req.Have {
-		if r.Kind != wire.KindRead {
-			continue
-		}
-		for _, f := range r.Files {
-			if strings.HasSuffix(f.Path, ".rego") && !seen[f.Path] {
-				seen[f.Path] = true
-				place = append(place, f)
-			}
-		}
-	}
-	sort.Slice(place, func(i, j int) bool { return place[i].Path < place[j].Path })
 	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: &wire.Run{
-		Program: program, Argv: argv, Place: place, Level: wire.LevelIsolated,
+		Program: program, Argv: argv, Level: wire.LevelIsolated,
 	}}}}, nil
 }
 
