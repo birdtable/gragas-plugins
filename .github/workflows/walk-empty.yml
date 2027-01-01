@@ -1,5 +1,5 @@
 # A trial, read by a person and never merged: web, cli and goparts, each from an empty folder, with the
-# built modules of the head named below. It holds no token that could write and uploads nothing.
+# modules of the checked-out commit, built here. It holds no token that could write and uploads nothing.
 name: trial-walk-empty
 
 on:
@@ -10,9 +10,9 @@ permissions:
   contents: read
 
 env:
-  # What is walked: the head, its modules as name@version (space separated), and the gragas that
-  # gate/pins.conf names there.
-  HEAD_SHA: 50d57fafaaf59ba83f23a426e5b1140abe85e4a1
+  # What is walked: the checked-out commit, its modules as name@version (space separated), each built on the
+  # runner from that commit, and the gragas under trial.
+  HEAD_SHA: ${{ github.sha }}
   PLUGINS: eslint@5.2.0
   GRAGAS_SHA: cc80a14f7350fbdb798fe215bd6fe24c97f8043d
   # The rulebook that sets the projects up.

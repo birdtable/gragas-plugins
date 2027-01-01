@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A trial, never merged: one project set up from an empty folder as a user would, on the rulebook at its
-# commit with the modules of PLUGINS at HEAD_SHA in place of the ones it holds. The first check has to end 0 and
+# commit with the modules of PLUGINS, built from HEAD_SHA, the checked-out commit, in place of the ones it holds. The first check has to end 0 and
 # the first commit has to go through the hook init prints. It approves plugins, so it runs on a hosted
 # runner alone.
 #   usage, from the rulebook checkout's root: bash walk-empty.sh <web|cli|goparts> <gragas sha>
@@ -16,6 +16,24 @@ work=${RUNNER_TEMP:?}/walk
 mkdir "$work"
 p=$work/project
 
+# The committed module is older than its source: each module is built here from the checked-out commit, with the
+# pinned Go, and stands with its sum in the runner's checkout alone.
+[ "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" = "$head" ] && [ -z "$(git -C "$GITHUB_WORKSPACE" status --porcelain)" ] ||
+	{ echo "::error::the checkout is not the clean commit $head"; exit 1; }
+go_pin=$(sed -n 's/^GOTOOLCHAIN=//p' "$GITHUB_WORKSPACE/gate/pins.conf")
+for ref in ${PLUGINS:?}; do
+	name=${ref%@*} version=${ref#*@}
+	folder=$GITHUB_WORKSPACE/plugins/$name/$version
+	GO_PIN=${go_pin:?} sh "$GITHUB_WORKSPACE/gate/build-wasm.sh" "$GITHUB_WORKSPACE/plugins/$name" "$work/$name.wasm"
+	cp "$work/$name.wasm" "$folder/plugin.wasm"
+	sum=$(sha256sum "$folder/plugin.wasm" | cut -d' ' -f1)
+	echo "WALK built $ref from $head: sha256 $sum"
+	grep -qaF 'Checksum of every other line' "$folder/plugin.wasm" ||
+		{ echo "::error::the built module of $name does not hold the checksum line"; exit 1; }
+	jq --arg s "sha256:$sum" '.wasm = $s' "$folder/plugin.json" >"$work/plugin.json"
+	cp "$work/plugin.json" "$folder/plugin.json"
+done
+
 # Each module under trial goes into this throwaway clone of the rulebook in place of the version it holds,
 # with its pin, its lock entry and the digest of its folder.
 for ref in ${PLUGINS:?}; do
@@ -23,7 +41,7 @@ for ref in ${PLUGINS:?}; do
 	plugin=plugins/$name/$version
 	git rm -rq "plugins/$name"
 	mkdir -p "$plugin"
-	git -C "$GITHUB_WORKSPACE" archive "$head:$plugin" | tar -x -C "$plugin"
+	cp -R "$GITHUB_WORKSPACE/$plugin/." "$plugin"
 	digest=$(cd "$plugin" && find . -type f | sed 's|^\./||' | bundle_sum .)
 	row="  $ref: {tag: $name/v$version, object: untagged, commit: $head, digest: \"$digest\"}"
 	sed -E "s#^  $name@[^:]+: \{.*\}\$#$row#" tools.yaml >"$work/tools.yaml"
