@@ -50,6 +50,23 @@ sed -E "s#^gragas: \{commit: [0-9a-f]{40}\}\$#$row#" tools.yaml >"$work/tools.ya
 cp "$work/tools.yaml" tools.yaml
 grep -Fx "$row" tools.yaml
 git add tools.yaml
+# That gragas also wants a built checker's dist/ in the clone's own checkers/<name>, and release.sh builds it
+# beside the clone: in this clone alone, build() copies it there once the checkers are built.
+after=$'\tcheckers "$n"'
+[ "$(grep -cFx -e "$after" .github/ci/release.sh)" = 1 ] ||
+	{ echo "::error::release.sh does not hold the one line that builds the checkers"; exit 1; }
+cat >"$work/dist.sh" <<'EOF'
+	for dist in "$work/b$n"/checkers/*/dist; do
+		name=$(basename "${dist%/dist}")
+		cp -R "$dist" "$work/b$n/clone/checkers/$name/dist"
+		echo "/checkers/$name/dist/" >>"$work/b$n/clone/.git/info/exclude"
+	done
+EOF
+AFTER=$after awk -v add="$work/dist.sh" '{ print } $0 == ENVIRON["AFTER"] { while ((getline line <add) > 0) print line }' \
+	.github/ci/release.sh >"$work/release.sh"
+cp "$work/release.sh" .github/ci/release.sh
+grep -F '/checkers/$name/dist/' .github/ci/release.sh
+git add .github/ci/release.sh
 git -c user.name=try -c user.email=try@example.invalid commit -q -m "the modules under trial"
 # The release is built from a commit shared with origin/main, which in this clone is now that one.
 git update-ref refs/remotes/origin/main HEAD
