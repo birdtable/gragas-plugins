@@ -125,18 +125,18 @@ func TestTheSharedWorkflowRunsThePluginsMemberHard(t *testing.T) {
 		t.Fatalf("Taskfile.yml: %s", strings.Join(p, "; "))
 	}
 	for name, p := range map[string][2]string{
-		"the halves skip another pattern": {"-skip '^(TestCheckWithAnOrdinaryConfig|TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$'", "-skip '^TestCheck'"},
-		"the walk run in the rest too":    {"-skip '^(TestCheckWithAnOrdinaryConfig|TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$'", "-skip '^(TestCheckWithAnOrdinaryConfig|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$'"},
-		"init's tests run in the rest too": {"-skip '^(TestCheckWithAnOrdinaryConfig|TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$'", "-skip '^(TestCheckWithAnOrdinaryConfig|TestAWeakerLineIsKeptWithItsNumber)$'"},
-		"the walk run in the night's too": {"-timeout 15m -v -skip '^(TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$' ./_configs", "-timeout 15m -v -skip '^(TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$' ./_configs"},
+		"the halves skip another pattern":     {"-skip '^(TestCheckWithAnOrdinaryConfig|TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$'", "-skip '^TestCheck'"},
+		"the walk run in the rest too":        {"-skip '^(TestCheckWithAnOrdinaryConfig|TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$'", "-skip '^(TestCheckWithAnOrdinaryConfig|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$'"},
+		"init's tests run in the rest too":    {"-skip '^(TestCheckWithAnOrdinaryConfig|TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$'", "-skip '^(TestCheckWithAnOrdinaryConfig|TestAWeakerLineIsKeptWithItsNumber)$'"},
+		"the walk run in the night's too":     {"-timeout 15m -v -skip '^(TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$' ./_configs", "-timeout 15m -v -skip '^(TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$' ./_configs"},
 		"init's tests run in the night's too": {"-timeout 15m -v -skip '^(TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$' ./_configs", "-timeout 15m -v -skip '^TestAWeakerLineIsKeptWithItsNumber$' ./_configs"},
-		"the walk run by no check":        {"-run '^TestAWeakerLineIsKeptWithItsNumber$'", "-run '^TestNone$'"},
-		"init's tests run by no check":    {"-run '^(TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$'", "-run '^TestNone$'"},
-		"the night's check cut to a half": {"-timeout 15m -v -skip '^(TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$' ./_configs", "-timeout 15m -v -run '^TestCheckWithAnOrdinaryConfig$' ./_configs"},
-		"the member with the red switch":  {"env -u PLUGINS_RED PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}}", "env PLUGINS_RED=1 PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}}"},
-		"a shard run as another":          {"PLUGINS_SHARD=3 GO_PIN", "PLUGINS_SHARD=1 GO_PIN"},
-		"the member run and ignored":      {"PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .", "PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh . || true"},
-		"a failure ignored":               {"PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .\n        timeout: 20m", "PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .\n        ignore_error: true\n        timeout: 20m"},
+		"the walk run by no check":            {"-run '^TestAWeakerLineIsKeptWithItsNumber$'", "-run '^TestNone$'"},
+		"init's tests run by no check":        {"-run '^(TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$'", "-run '^TestNone$'"},
+		"the night's check cut to a half":     {"-timeout 15m -v -skip '^(TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$' ./_configs", "-timeout 15m -v -run '^TestCheckWithAnOrdinaryConfig$' ./_configs"},
+		"the member with the red switch":      {"env -u PLUGINS_RED PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}}", "env PLUGINS_RED=1 PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}}"},
+		"a shard run as another":              {"PLUGINS_SHARD=3 GO_PIN", "PLUGINS_SHARD=1 GO_PIN"},
+		"the member run and ignored":          {"PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .", "PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh . || true"},
+		"a failure ignored":                   {"PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .\n        timeout: 20m", "PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .\n        ignore_error: true\n        timeout: 20m"},
 	} {
 		if n := strings.Count(taskfile, p[0]); n != 1 {
 			t.Fatalf("plant %q: its text is in Taskfile.yml %d times, not once", name, n)
