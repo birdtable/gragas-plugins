@@ -1,0 +1,44 @@
+# A trial, read by a person and never merged: the built script of a licence policy in a workspace of two
+# projects, with real pnpm and Conftest. It holds no token that could write and uploads nothing.
+name: trial-pnpm-licences
+
+on:
+  push:
+    branches: [trial/pnpm-licences-1]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  list:
+    name: ${{ matrix.os }} pnpm ${{ matrix.pnpm }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        pnpm: ["11", "12"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: Conftest and pnpm
+        env:
+          PNPM: ${{ matrix.pnpm }}
+        run: |
+          go install -ldflags=-X=github.com/open-policy-agent/conftest/internal/version.Version=0.71.1 github.com/open-policy-agent/conftest@v0.71.1
+          npm install --global --no-audit --no-fund "pnpm@$PNPM"
+      - run: bash trial/licences/run.sh

@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# A trial, never merged: the built script in a workspace of two projects, with real pnpm and Conftest.
+set -uo pipefail
+
+work=$(mktemp -d)
+built="$work/built"
+mkdir -p "$built"
+out="$built"
+command -v cygpath >/dev/null && out=$(cygpath -m "$built")
+(cd plugins/conftest && TRIAL_OUT="$out" GOWORK=off go test -count=1 -v -run '^TestTrialWritesTheLicencePolicy$' .) || exit 1
+pnpm --version
+bad=0
+
+project() { # project <dir> <dependency of a> <dependency of b> [line of the workspace file]
+  mkdir -p "$1/a" "$1/b" "$1/.gragas/presets/conftest"
+  cp "$built"/* "$1/.gragas/presets/conftest/"
+  echo '{"name":"root","private":true}' >"$1/package.json"
+  printf 'packages:\n  - a\n  - b\n%s\n' "${4:-}" >"$1/pnpm-workspace.yaml"
+  printf '{"name":"a","version":"1.0.0","dependencies":{%s}}\n' "$2" >"$1/a/package.json"
+  printf '{"name":"b","version":"1.0.0","dependencies":{%s}}\n' "$3" >"$1/b/package.json"
+  printf 'node_modules/\n' >"$1/.gitignore"
+  (cd "$1" && git init --quiet && pnpm install --silent --no-frozen-lockfile && git add -A)
+}
+
+ask() { # ask <name> <dir> <green|red> [what the output holds]
+  code=0
+  said=$(cd "$2" && sh .gragas/presets/conftest/run.sh 2>&1) || code=$?
+  got=red
+  [ "$code" -eq 0 ] && got=green
+  verdict=ok
+  [ "$got" = "$3" ] || verdict=WRONG
+  grep -q -F -- "${4:-}" <<<"$said" || verdict=WRONG
+  echo "TRIAL $1: $verdict, ended $code, wanted $3 ${4:-}"
+  echo "$said"
+  [ "$verdict" = ok ] || bad=1
+}
+
+mit='"ms":"2.1.3"'
+project "$work/good" "$mit" "$mit"
+ask good "$work/good" green
+
+project "$work/licence" "$mit" '"semver":"7.6.3"'
+ask bad-licence-in-b "$work/licence" red 'licence ISC: semver'
+
+project "$work/missing" "$mit" "$mit"
+printf '{"name":"b","version":"1.0.0","dependencies":{"ms":"2.1.3","is-number":"7.0.0"}}\n' >"$work/missing/b/package.json"
+ask declared-not-installed "$work/missing" red
+
+project "$work/none" "" ""
+ask no-package "$work/none" red
+
+project "$work/optional" "$mit" "$mit" 'optional: false'
+printf '{"name":"b","version":"1.0.0","optionalDependencies":{"semver":"7.6.3"}}\n' >"$work/optional/b/package.json"
+(cd "$work/optional" && pnpm install --silent --no-frozen-lockfile --optional)
+ask optional-false-in-workspace "$work/optional" red 'licence ISC: semver'
+
+project "$work/dev" "$mit" "$mit" 'dev: true'
+printf '{"name":"b","version":"1.0.0","optionalDependencies":{"semver":"7.6.3"}}\n' >"$work/dev/b/package.json"
+(cd "$work/dev" && pnpm install --silent --no-frozen-lockfile)
+ask dev-true-in-workspace "$work/dev" red 'licence ISC: semver'
+
+project "$work/hook" "$mit" '"semver":"7.6.3"'
+printf 'module.exports = { hooks: { updateConfig: (c) => { process.stderr.write("PNPMFILE RAN\\n"); return c } } }\n' >"$work/hook/.pnpmfile.cjs"
+ask pnpmfile-kept-out "$work/hook" red 'licence ISC: semver'
+grep -q 'PNPMFILE RAN' <<<"$said" && { echo 'TRIAL pnpmfile-kept-out: WRONG, the hook ran'; bad=1; }
+
+exit "$bad"
