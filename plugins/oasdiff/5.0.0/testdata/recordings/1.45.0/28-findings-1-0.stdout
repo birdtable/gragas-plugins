@@ -1,1 +1,0 @@
-[{"id":"response-optional-property-removed","text":"removed the optional property `tag` from the response with the `200` status","level":3,"operation":"GET","path":"/pets","section":"paths","baseSource":{"file":"/scratch/oasdiff-base.yaml","line":16,"column":19,"endLine":16,"endColumn":38},"fingerprint":"bfa93b27a5f7"}]
