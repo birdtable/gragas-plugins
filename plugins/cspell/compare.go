@@ -6,8 +6,10 @@ import (
 	"maps"
 	"path"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -274,9 +276,9 @@ func judge(a ask, key string, theirs any) (verdict wire.Verdict, ours any, unrea
 	switch key {
 	case entryKey:
 		text, _ := theirs.(string)
-		list := strings.Split(text, ",")
-		for i := range list {
-			list[i] = strings.TrimSpace(list[i])
+		list := languages(text)
+		if v := varieties(ours.(string), list); v != "" {
+			return v, ours, ""
 		}
 		// A list that holds ours and more accepts the words of each.
 		if len(list) > 1 && slices.Contains(list, ours.(string)) {
@@ -326,6 +328,45 @@ func judge(a ask, key string, theirs any) (verdict wire.Verdict, ours any, unrea
 		return "", nil, key + " is not the rulebook's, and which is tighter cannot be told"
 	}
 	return wire.VerdictExtra, nil, ""
+}
+
+// languages is the names a language setting lists, split as cspell splits them.
+func languages(text string) []string {
+	return strings.FieldsFunc(text, func(r rune) bool { return unicode.IsSpace(r) || r == ',' || r == ';' || r == '|' })
+}
+
+// localeForm is the form cspell reads a locale by: two letters of a language, then a script of four and a region of two,
+// each one optional, with "-", "_" or nothing before it, in either case.
+var localeForm = regexp.MustCompile(`^(?i)([a-z]{2})(?:[-_]?[a-z]{4})?(?:[-_]?[a-z]{2})?$`)
+
+// languageOf is the language a locale is a variety of, "" where the name has no form cspell reads.
+func languageOf(name string) string {
+	m := localeForm.FindStringSubmatch(name)
+	if m == nil {
+		return ""
+	}
+	return strings.ToLower(m[1])
+}
+
+// varieties is the verdict of the languages a project names against the one asked: held where each is a variety of it,
+// which one being the project's choice, and weaker where another language stands in its place or beside it. "" where
+// none is named, or one of the names has no form cspell reads.
+func varieties(ours string, theirs []string) wire.Verdict {
+	want := languageOf(ours)
+	if want == "" || len(theirs) == 0 {
+		return ""
+	}
+	verdict := wire.VerdictCovered
+	for _, name := range theirs {
+		switch languageOf(name) {
+		case "":
+			return ""
+		case want:
+		default:
+			verdict = wire.VerdictWeaker
+		}
+	}
+	return verdict
 }
 
 // ranked is the verdict of a number against the one held: more is looser where moreIsLooser, and tighter otherwise.

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"slices"
 	"strconv"
 	"strings"
@@ -127,8 +128,53 @@ func TestCompare(t *testing.T) {
 		t.Errorf("lines: %q, missing %v, unread %v", got, out.Missing, out.Unread)
 	}
 	out, err = Cspell{}.Compare(wire.CompareRequest{Packages: rootOf(entry), Own: []wire.File{own("cspell.json", `{"language":"de"}`)}})
-	if err != nil || len(out.Unread) != 1 || len(out.Missing) != 1 {
+	if err != nil || len(out.Unread) != 0 || len(out.Missing) != 1 || len(out.Lines) != 1 || out.Lines[0].Verdict != wire.VerdictWeaker {
 		t.Errorf("another language, no built file: %+v (%v)", out, err)
+	}
+}
+
+// TestAVarietyOfTheLanguageHoldsIt: en, en-US and en-GB are one language, by the name's form.
+func TestAVarietyOfTheLanguageHoldsIt(t *testing.T) {
+	for _, c := range []struct {
+		ours, theirs string
+		want         wire.Verdict // "" for a setting that cannot be told
+	}{
+		{"en-GB", "en", wire.VerdictCovered},
+		{"en-GB", "en-US", wire.VerdictCovered},
+		{"en-GB", "EN_gb", wire.VerdictCovered},
+		{"en-GB", "en,en-US en-GB", wire.VerdictCovered},
+		{"en", "en-GB", wire.VerdictCovered},
+		{"pt-BR", "pt_PT;pt", wire.VerdictCovered},
+		{"sr-Latn-RS", "sr", wire.VerdictCovered},
+		{"en-GB", "de", wire.VerdictWeaker},
+		{"en-GB", "en,de-DE", wire.VerdictWeaker},
+		{"en-GB", "en-GB|fr", wire.VerdictWeaker},
+		{"en-GB", "", ""},
+		{"en-GB", "english", ""},
+		{"en-GB", "en,lorem-ipsum", ""},
+		{"en-GB", "en-GB,*", wire.VerdictWeaker},
+	} {
+		entry := spelling(c.ours, "", "R1")
+		theirs, err := json.Marshal(c.theirs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := Cspell{}.Compare(wire.CompareRequest{Packages: rootOf(entry),
+			Own: []wire.File{own("cspell.json", `{"language":`+string(theirs)+`}`)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.want == "" {
+			if len(out.Lines) != 0 || len(out.Unread) != 1 {
+				t.Errorf("%s against %q: %+v %+v, want it not told", c.ours, c.theirs, out.Lines, out.Unread)
+			}
+			continue
+		}
+		// The one line says which variety the project runs.
+		if len(out.Unread) != 0 || len(out.Lines) != 1 || out.Lines[0].Verdict != c.want ||
+			string(out.Lines[0].Ours) != `"`+c.ours+`"` || string(out.Lines[0].Theirs) != string(theirs) {
+			t.Errorf("%s against %q: %+v %+v, want %s", c.ours, c.theirs, out.Lines, out.Unread, c.want)
+		}
 	}
 }
 

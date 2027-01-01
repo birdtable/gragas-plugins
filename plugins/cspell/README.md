@@ -51,9 +51,11 @@ A `build` that cannot add the import line, or whose language entry is off, names
 
 `compare` ranks each setting of the project's config, and of the files it imports, against the entry. Words and
 dictionaries of the project's own are listed as its own. What takes words out of the check, such as `ignorePaths`,
-`ignoreRegExpList` or a longer `minWordLength`, is weaker. A setting that cannot be ranked, such as another language, is
-named as not compared. On a disk that keeps letter case, a config
-named `.cSpell.json` or `cSpell.json` is not compared yet.
+`ignoreRegExpList` or a longer `minWordLength`, is weaker. Every variety of the entry's language holds it, `en`,
+`en-US` and `en-GB` alike: a name's form says its language, and the line says which the project runs. Another
+language, in its place or beside it, is weaker. A setting that cannot be ranked, such as a language named in another
+form, is named as not compared. On a disk that keeps letter case, a config named `.cSpell.json` or `cSpell.json` is
+not compared yet.
 
 A run names each fixture by `--file`, so a file the config ignores is passed over. cspell exits 0 then, so a run whose
 report does not count every fixture as read, or calls one skipped, did not run: a config with `enabled: false` too. A dictionary package a config imports
