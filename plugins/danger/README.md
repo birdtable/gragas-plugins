@@ -1,0 +1,29 @@
+# danger
+
+The plugin for Danger 14.2.2, run with `danger local`: the rules judge what a branch changes against its base.
+`git` must be on the PATH.
+
+## An example
+
+One file, named as the manifest it stands for (`package.json`, `go.mod`), holds the manifest before the change, a
+line `---`, and the manifest after it. The plugin writes a repository of two commits from it and runs Danger on that.
+
+A run with no report, a report cut short, a line that is no rule's finding, or an example with no change is a run that
+did not happen, never a clean one.
+
+## Limits
+
+- Danger compares commits: what is not committed is not judged, so a hook before a commit sees nothing of it.
+- A project's run is its own gate step, and the step sees only the exit code.
+- The rule file does not read `rules.json`: a project's run judges the rule at error whatever the built file says.
+- The run line names a rule file in the rules package, which no release of it holds yet.
+- A `.gitattributes` in a project can hide a change's lines. The rule reads whole files.
+- In a partial clone `git` may fetch a missing object over the network.
+- A file over 1 MiB reads as empty in this release of Danger; the rule then ends the run.
+- A renamed manifest reads as empty before the change, and ends the run too.
+
+## supply.bumps.1
+
+The test copy of the rule does not see: the cooldown and the trial counts; a version written in a catalog or workspace
+file; which change of a range is one commit; a project's own list of manifests, lock files or package families (it
+takes every `package.json` and `go.mod`, and counts each package on its own).

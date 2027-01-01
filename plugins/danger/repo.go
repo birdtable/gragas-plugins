@@ -1,4 +1,3 @@
-// Command danger is the Danger plugin of plugin contract 4.
 package main
 
 import (
@@ -137,5 +136,3 @@ func repository(base, head map[string]string) ([]wire.File, string, error) {
 	}
 	return out, before, nil
 }
-
-func main() {}

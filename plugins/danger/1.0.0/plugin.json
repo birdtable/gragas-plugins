@@ -1,0 +1,34 @@
+{
+  "contract": 4,
+  "needs": ["off-entries"],
+  "kind": "tool",
+  "name": "danger",
+  "version": "1.0.0",
+  "tool": "danger",
+  "tool_versions": ">=14.2.2 <14.2.3",
+  "targets": ["config"],
+  "provides": ["plan", "entries", "findings", "build"],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": false,
+  "code_configs": [],
+  "build": {"own": "project.json", "names": ["rules.json", "shown.json"], "inputs": [], "mark": false},
+  "place": ["rules.json"],
+  "wiring": {
+    "install": ["npm", "install", "--save-dev", "--save-exact", "danger@14.2.2"],
+    "run_line": "node node_modules/danger/distribution/commands/danger.js local --base base-0-g$(git merge-base origin/main HEAD) --failOnErrors --dangerfile node_modules/{build}/checkers/danger/dangerfile.js"
+  },
+  "resolve_from": "node_modules",
+  "locate": {"manifest": "package.json", "name": "/name", "version": "/version"},
+  "programs": [
+    {
+      "id": "danger",
+      "versions": ">=14.2.2 <14.2.3",
+      "version_argv": ["--version"],
+      "manifest": "node_modules/danger/package.json",
+      "script_at": "/distribution/commands/danger.js",
+      "interpreter": "node"
+    }
+  ]
+}
