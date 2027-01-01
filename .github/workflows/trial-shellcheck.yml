@@ -1,0 +1,62 @@
+# A trial run, not to be merged: the script the shellcheck plugin builds, run with the real ShellCheck 0.12.0 on a
+# made-up repository. A planted bad script must be red by the named code and the mended one green.
+name: trial-shellcheck
+on:
+  push:
+    branches: [trial/shellcheck-hosted]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: place ShellCheck 0.12.0 by its sha256
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o sc.tar.gz https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.gz
+          echo "11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e  sc.tar.gz" | sha256sum -c -
+          tar -xzf sc.tar.gz
+          echo "$RUNNER_TEMP/shellcheck-v0.12.0" >>"$GITHUB_PATH"
+      - name: the planted pairs
+        run: |
+          set -u
+          shellcheck --version
+          scripts="$GITHUB_WORKSPACE/trial/shellcheck"
+          bad=0
+          # one NAME SCRIPT WANT CODE TEXT: a new repository with one script that has no ending.
+          one() {
+            repo=$(mktemp -d)
+            mkdir -p "$repo/bin" "$repo/.gragas/presets/shellcheck"
+            cp "$scripts/$2" "$repo/.gragas/presets/shellcheck/run.sh"
+            printf '%b' "$5" >"$repo/bin/publish"
+            git -C "$repo" init -q
+            git -C "$repo" add .
+            status=0
+            (cd "$repo" && sh .gragas/presets/shellcheck/run.sh) >"$repo.log" 2>&1 || status=$?
+            echo "== $1: exit $status"
+            cat "$repo.log"
+            if [ "$3" = red ]; then
+              if [ "$status" -eq 0 ] || ! grep -q "$4" "$repo.log"; then
+                echo "::error::$1 is not red by $4"
+                bad=1
+              fi
+            elif [ "$status" -ne 0 ]; then
+              echo "::error::$1 is not green"
+              bad=1
+            fi
+            if ! grep -q '1 by their first line' "$repo.log"; then
+              echo "::error::$1 did not take the script"
+              bad=1
+            fi
+          }
+          one "a warning, bad" severity.sh red SC2034 '#!/bin/bash\nunused=1\n'
+          one "a warning, mended" severity.sh green - '#!/bin/bash\nused=1\necho "$used"\n'
+          one "a code alone, bad" codes.sh red SC2086 '#!/bin/bash\necho $1\n'
+          one "a code alone, mended" codes.sh green - '#!/bin/bash\necho "$1"\n'
+          one "codes alone, a stray fi" codes.sh red 'SC10[78][0-9]' '#!/bin/bash\necho "$1"\nfi\n'
+          exit "$bad"
