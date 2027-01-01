@@ -335,9 +335,9 @@ func languages(text string) []string {
 	return strings.FieldsFunc(text, func(r rune) bool { return unicode.IsSpace(r) || r == ',' || r == ';' || r == '|' })
 }
 
-// localeForm is the form cspell reads a locale by: two letters of a language, then a script of four and a region of two,
-// each one optional, with "-", "_" or nothing before it, in either case.
-var localeForm = regexp.MustCompile(`^(?i)([a-z]{2})(?:[-_]?[a-z]{4})?(?:[-_]?[a-z]{2})?$`)
+// localeForm is a locale as cspell names one: two letters of a language, then a script of four and a region of two, each
+// one optional, in either case. "-" or "_" stands before a script, so that a word such as "french" is no locale.
+var localeForm = regexp.MustCompile(`^(?i)([a-z]{2})(?:[-_][a-z]{4})?(?:[-_]?[a-z]{2})?$`)
 
 // languageOf is the language a locale is a variety of, "" where the name has no form cspell reads.
 func languageOf(name string) string {
