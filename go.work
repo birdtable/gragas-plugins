@@ -10,12 +10,13 @@ use (
 	./plugins/actionlint
 	./plugins/agnix
 	./plugins/ast-grep
+	./plugins/changie
 	./plugins/claude-code
 	./plugins/claude-review
-	./plugins/changie
 	./plugins/commitlint
 	./plugins/conftest
 	./plugins/cspell
+	./plugins/danger
 	./plugins/dependency-cruiser
 	./plugins/eslint
 	./plugins/gitleaks
