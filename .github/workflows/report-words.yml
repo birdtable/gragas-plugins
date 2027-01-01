@@ -1,0 +1,36 @@
+# A trial, read by a person and never merged: the built script and example policy of each report, over reports real
+# runners wrote. It holds no token that could write and uploads nothing.
+name: trial-report-words
+
+on:
+  push:
+    branches: [trial/report-words-1]
+
+permissions:
+  contents: read
+
+jobs:
+  reports:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: Conftest and lychee
+        run: |
+          go install -ldflags=-X=github.com/open-policy-agent/conftest/internal/version.Version=0.71.1 github.com/open-policy-agent/conftest@v0.71.1
+          cd "$RUNNER_TEMP"
+          curl -fsSLO https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz
+          echo '1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a  lychee-x86_64-unknown-linux-gnu.tar.gz' | sha256sum -c -
+          tar -xzf lychee-x86_64-unknown-linux-gnu.tar.gz
+          dirname "$(find "$PWD" -type f -name lychee)" >>"$GITHUB_PATH"
+      - run: bash trial/reports/run.sh
