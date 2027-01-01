@@ -94,9 +94,13 @@ func TestAProjectKeepsItsRulesAtOff(t *testing.T) {
 	}
 	write(t, filepath.Join(dir, c.own), config(true, ""))
 	commit()
-	run(t, dir, env, bin, "upgrade", "--apply")
+	// a comparison that did not run leaves upgrade at 0 and says why in what it prints
+	upgraded, code := try(dir, env, bin, "upgrade", "--apply")
+	if code != 0 {
+		t.Fatalf("upgrade ended %d\n%s", code, upgraded)
+	}
 	// check can end 0 over a rule it could not see, so the record itself is read
-	recordsAtOff(t, dir, tool, "go.errors.1", "go.errors.2")
+	recordsAtOff(t, dir, tool, upgraded, "go.errors.1", "go.errors.2")
 	commit()
 
 	out := checked(t, dir, env, bin, tool)
@@ -115,7 +119,8 @@ func TestAProjectKeepsItsRulesAtOff(t *testing.T) {
 }
 
 // recordsAtOff fails unless the record holds one weaker line at off for each of rules, and none of another rule.
-func recordsAtOff(t *testing.T, dir, tool string, rules ...string) {
+// upgraded is what the upgrade that wrote it printed.
+func recordsAtOff(t *testing.T, dir, tool, upgraded string, rules ...string) {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(dir, ".gragas", "baseline.jsonl"))
 	if err != nil {
@@ -138,6 +143,6 @@ func recordsAtOff(t *testing.T, dir, tool string, rules ...string) {
 	}
 	slices.Sort(recorded)
 	if !slices.Equal(recorded, rules) {
-		t.Fatalf("the record holds weaker lines of %q, want one each of %q\n%s", recorded, rules, data)
+		t.Fatalf("the record holds weaker lines of %q, want one each of %q\n%s\nupgrade printed:\n%s", recorded, rules, data, upgraded)
 	}
 }
