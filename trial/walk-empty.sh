@@ -18,7 +18,7 @@ work=${RUNNER_TEMP:?}/walk
 mkdir "$work"
 p=$work/project
 
-# The committed module is older than its source: each module is built here from the checked-out commit, with the
+# Each module is built here from the checked-out commit, with the
 # pinned Go, and stands with its sum in the runner's checkout alone.
 [ "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" = "$head" ] && [ -z "$(git -C "$GITHUB_WORKSPACE" status --porcelain)" ] ||
 	{ echo "::error::the checkout is not the clean commit $head"; exit 1; }
@@ -30,8 +30,8 @@ for ref in ${PLUGINS:?}; do
 	cp "$work/$name.wasm" "$folder/plugin.wasm"
 	sum=$(sha256sum "$folder/plugin.wasm" | cut -d' ' -f1)
 	echo "WALK built $ref from $head: sha256 $sum"
-	grep -qaF 'Checksum of every other line' "$folder/plugin.wasm" ||
-		{ echo "::error::the built module of $name does not hold the checksum line"; exit 1; }
+	grep -qaF 'this run takes shellcheck 0.12' "$folder/plugin.wasm" ||
+		{ echo "::error::the built module of $name does not hold its run script"; exit 1; }
 	jq --arg s "sha256:$sum" '.wasm = $s' "$folder/plugin.json" >"$work/plugin.json"
 	cp "$work/plugin.json" "$folder/plugin.json"
 done
@@ -58,7 +58,7 @@ done
 
 # The rule is in force here: every finding from warnings up, active, an error.
 rows=rulebook/base/supply/rules/workflows.jsonl
-jq -c 'if .id == "supply.workflows.4" then .status = "active" | .bindings[0] |= (.entry = "severity" | .value = "warning") else . end' \
+jq -c 'if .id == "supply.workflows.4" then .status = "active" | .bindings[0] |= ({tool, target, entry: "severity", value: "warning"} + del(.tool, .target, .entry)) else . end' \
 	"$rows" >"$work/rows.jsonl"
 cp "$work/rows.jsonl" "$rows"
 grep -F '"id":"supply.workflows.4"' "$rows" | grep -F '"status":"active"' | grep -F '"entry":"severity"'
