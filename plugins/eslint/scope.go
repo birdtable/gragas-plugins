@@ -428,21 +428,30 @@ func probed(config []wire.Config) []string {
 	return out
 }
 
-// readsAlone is whether the first round of this config's plan is the read of the built file and nothing else. A config
-// whose own prints need more than one round prints in the first round too, so that a whole round is always left for the
-// folders the built file alone names.
+// readsAlone is whether the first round of this config's plan is its reads and nothing else. A config that takes in the
+// built file alone and whose own prints need more than one round prints in the first round too, so that a whole round is
+// always left for the folders the built file alone names.
 func readsAlone(config []wire.Config) bool {
-	return takesBuilt(config) && len(probed(config)) <= stepsInARound
+	return len(probed(config)) <= stepsInARound || slices.ContainsFunc(config, func(f wire.Config) bool {
+		if f.Data == nil {
+			return false
+		}
+		found, err := imported("", f.Data.Text())
+		return err == nil && len(found) > 0
+	})
 }
 
-// printsHeld is how many prints the rounds of a plan hold for a config that takes the built file. The folders that file
-// alone names are known after the first round, so no more of them follow than the later rounds hold.
-func printsHeld(config []wire.Config) int {
-	first := 0
-	if !readsAlone(config) {
-		first = stepsInARound - 1
+// printsHeld is how many prints the rounds of a plan hold for a config with these sources. The folders its files name
+// are known after the first round, so no more of them follow than the later rounds hold.
+func printsHeld(config []wire.Config, in sources) int {
+	if len(in.asks) == 0 {
+		return stepsInARound * rounds
 	}
-	return first + stepsInARound*(rounds-1)
+	held := stepsInARound*(rounds-1) - (len(in.asks) - in.first)
+	if !readsAlone(config) {
+		held += stepsInARound - in.first
+	}
+	return held
 }
 
 // refuseTooManyFolders refuses a config that names more folders than a plan's rounds hold.

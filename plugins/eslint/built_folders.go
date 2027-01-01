@@ -22,39 +22,26 @@ const configsPrefix = `(?:(?:[^"\\\n/!*?\[\]{}()+@|#]|\\\\(?:[!*?\[\]{}()+@|]|\\
 var ownObjects = regexp.MustCompile(regexp.QuoteMeta(ignorePlaced) + `|  \{\n    "files": \[\n(?:      "` + configsPrefix +
 	regexp.QuoteMeta(configFiles) + `",?\n)+    \],\n    "rules": \{\n      "` + regexp.QuoteMeta(defaultExportRule) + `": "off"\n    \}\n  \}`)
 
-// builtText is the built file as a read step of have gave it, or nil, with an empty object on two lines for each that ownObjects
-// takes, so what stands on either side does not join, and a "//" before it ends with its first line. Those objects name no file of the project's source, so no probe is placed
-// for them and no pattern of theirs is named as not followed.
-func builtText(have []wire.Result) []byte {
-	for _, r := range have {
-		if r.Kind == wire.KindRead && len(r.Files) > 0 {
-			return ownObjects.ReplaceAll(r.Files[0].Data.Data, []byte("{\n}"))
-		}
-	}
-	return nil
-}
-
 // reading is what a read prints: the probes in the order of the plan's steps, the probes at the root, the folders
 // probed, and what the built file names that no probe is left for.
 type reading struct {
 	issued, root, dirs, left []string
 }
 
-// readingOf is the reading of a config, with the built file's text where the config imports it and it is read. reads is
-// how many read steps stand before the probes.
-func readingOf(config []wire.Config, built []byte, reads int) reading {
-	return withAstroProbes(plainReading(config, built, reads), config, built, reads)
+// readingOf is the reading of a config, with named the files it takes in that are read, and held how many prints the
+// plan's rounds hold.
+func readingOf(config, named []wire.Config, held int) reading {
+	return withAstroProbes(plainReading(config, named, held), config, named, held)
 }
 
 // plainReading is the reading of the JavaScript and TypeScript probes, and storybook's.
-func plainReading(config []wire.Config, built []byte, reads int) reading {
+func plainReading(config, named []wire.Config, held int) reading {
 	out := reading{issued: probed(config), root: rootProbes(config), dirs: probedFolders(config)}
-	if built == nil {
+	if len(named) == 0 {
 		return out
 	}
-	named := []wire.Config{{Path: builtRead, Data: &wire.Bytes{Data: built}}}
 	view := append(slices.Clone(config), named...)
-	room := printsHeld(config) - len(out.issued)
+	room := held - len(out.issued)
 	var more []string
 	for _, probe := range rootProbes(view) {
 		if !slices.Contains(out.root, probe) {

@@ -74,6 +74,8 @@ func importedFile(from, spec string) (string, error) {
 	switch {
 	case from == "" && spec == builtTarget:
 		return "", nil
+	case from == "" && strings.HasPrefix(spec, "../") && strings.HasSuffix(spec, builtTarget[1:]):
+		return refused("the built file from above its folder, and only what is in the config's own folder is read")
 	case strings.HasPrefix(spec, "/"), strings.HasPrefix(spec, "file:"):
 		return refused("an absolute path, and only what is in the config's own folder is read")
 	case strings.HasPrefix(spec, "#"):

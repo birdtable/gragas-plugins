@@ -10,7 +10,7 @@ import (
 
 // TestAProjectThatTookTheLineIsStillRead: once a project's config imports the built file, the read for its entries
 // reads that file and then prints. The built file it cannot read, or that reaches further, is said by name, and a
-// findings plan, or any other relative import, is refused as before.
+// findings plan is refused as before. A config read asks for another file the config imports by its path.
 func TestAProjectThatTookTheLineIsStillRead(t *testing.T) {
 	p, err := New()
 	if err != nil {
@@ -40,13 +40,16 @@ func TestAProjectThatTookTheLineIsStillRead(t *testing.T) {
 		purpose wire.For
 		say     string
 	}{
-		"a findings run":          {builtTarget, wire.ForRun, "reaches beyond its one file"},
-		"another relative import": {"./shared.mjs", wire.ForConfig, "reaches beyond its one file"},
-		"the built file above":    {"../" + builtTarget[2:], wire.ForConfig, "above its folder"},
+		"a findings run":       {builtTarget, wire.ForRun, "reaches beyond its one file"},
+		"the built file above": {"../" + builtTarget[2:], wire.ForConfig, "above its folder"},
 	} {
 		if _, err := plan(c.spec, c.purpose); err == nil || !strings.Contains(err.Error(), c.say) {
 			t.Errorf("%s: %v, want %q", name, err, c.say)
 		}
+	}
+
+	if other, err := plan("./shared.mjs", wire.ForConfig); err != nil || len(other.Steps) == 0 || other.Steps[0].Read == nil || other.Steps[0].Read.Glob != "shared.mjs" {
+		t.Errorf("another relative import: %+v, %v", other, err)
 	}
 
 	print := wire.Bytes{Data: []byte(`{"rules":{"no-var":[2]}}`)}

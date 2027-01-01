@@ -28,35 +28,38 @@ func (e Eslint) printSteps(req wire.PlanRequest) (wire.PlanResponse, error) {
 		return out, err
 	}
 	round := req.Round
-	files := probed(req.Config)
-	// a config that imports the built file has it read before the first print
-	reads := 0
-	if takesBuilt(req.Config) {
-		reads = 1
+	in, err := sourcesOf(req.Config, req.Have)
+	if err != nil {
+		return out, err
 	}
-	if reads == 0 {
-		files = readingOf(req.Config, nil, 0).issued
-	}
-	from := round * stepsInARound
-	// after the first round the built file is in hand, and the folders it alone names follow
-	if reads > 0 && round > 0 {
-		files = readingOf(req.Config, builtText(req.Have), reads).issued
-		if builtText(req.Have) == nil {
-			files = nil
+	held := printsHeld(req.Config, in)
+	if len(in.asks) > 0 {
+		if n := len(probed(req.Config)); n > held {
+			return out, plugin.Refusedf("/config/0/data/text", "the config asks for %d prints beside the %d files it takes in, and a read holds %d then", n, len(in.asks), held)
 		}
-		from = len(req.Have)
 	}
-	all := reads + len(files)
-	from = min(from, all)
-	to := min(from+stepsInARound, all)
-	// the read has a round of its own, so that the next holds prints alone and they run side by side
-	if round == 0 && readsAlone(req.Config) {
-		to = reads
+	files := readingOf(req.Config, in.files, held).issued
+	// with nothing to read every round holds prints alone, and otherwise the results say how many are done
+	done := round * stepsInARound
+	if len(in.asks) > 0 {
+		done = 0
+		for _, r := range req.Have {
+			if r.Kind == wire.KindRun {
+				done++
+			}
+		}
 	}
-	if from < reads {
-		out.Steps = append(out.Steps, wire.Step{Read: &wire.Read{Glob: builtRead}})
+	for _, glob := range in.pending {
+		out.Steps = append(out.Steps, wire.Step{Read: &wire.Read{Glob: glob}})
 	}
-	for _, probe := range files[max(from-reads, 0):max(to-reads, 0)] {
+	// what a file just asked for imports is not known yet, so a round that asks for one prints nothing; the first round
+	// of a config with more prints than a round holds, and the last round, print all the same
+	room := stepsInARound - len(in.pending)
+	if len(in.pending) > 0 && round < rounds-1 && (round > 0 || readsAlone(req.Config)) {
+		room = 0
+	}
+	to := min(done+room, len(files))
+	for _, probe := range files[min(done, to):to] {
 		req.Fixtures, req.Round, req.Have = []string{probe}, 0, []wire.Result{}
 		resp, err := e.Plugin.Plan(req)
 		if err != nil {
@@ -70,8 +73,8 @@ func (e Eslint) printSteps(req wire.PlanRequest) (wire.PlanResponse, error) {
 		}
 		out.Steps = append(out.Steps, resp.Steps...)
 	}
-	// the first round of a config that imports the built file cannot know what that file names
-	out.Final = to == all && (reads == 0 || round > 0)
+	// the first round of a config that takes a file in cannot know what that file names
+	out.Final = to == len(files) && (len(in.asks) == 0 || round > 0)
 	// the prints look at the config and at the probe of their own alone and collect nothing
 	out.Independent = !slices.ContainsFunc(out.Steps, func(s wire.Step) bool { return s.Run == nil }) && apartSteps(out.Steps)
 	return out, nil
@@ -128,23 +131,25 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 			"where gragas looks for it, and one in a folder below does not stand in for it: "+
 			"where .gragas is at that root, add eslint.config.mjs there with the lines `gragas init` prints")
 	}
-	var built []byte
-	reads := 0
-	if takesBuilt(req.Config) {
-		built, reads = builtText(req.Have), 1
-		have, err := readBuilt(req.Have)
-		if err != nil {
-			return wire.EntriesResponse{}, err
-		}
-		req.Have = have
+	in, err := sourcesOf(req.Config, req.Have)
+	if err != nil {
+		return wire.EntriesResponse{}, err
 	}
+	if len(in.pending) > 0 {
+		if in.pending[0] == builtRead {
+			return wire.EntriesResponse{}, missing(builtRead)
+		}
+		return wire.EntriesResponse{}, plugin.Refusedf("/config/0/data/text", "the config takes in %s, which is deeper than a read follows", in.pending[0])
+	}
+	held := printsHeld(req.Config, in)
+	req.Have = slices.DeleteFunc(slices.Clone(req.Have), func(r wire.Result) bool { return r.Kind == wire.KindRead })
 	var runs []int
 	for i, r := range req.Have {
 		if r.Kind == wire.KindRun {
 			runs = append(runs, i)
 		}
 	}
-	read := readingOf(req.Config, built, reads)
+	read := readingOf(req.Config, in.files, held)
 	asked := len(read.issued)
 	if len(runs) < asked {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "the read holds %d prints and asks for %d, so it is not read", len(runs), asked)
@@ -187,10 +192,7 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err != nil {
 		return scoped, err
 	}
-	config := req.Config
-	if built != nil {
-		config = append(slices.Clone(config), wire.Config{Path: builtRead, Data: &wire.Bytes{Data: built}})
-	}
+	config := append(slices.Clone(req.Config), in.files...)
 	// what no probe answers is read from the config once, for both entries that name it
 	whole := unseen(config)
 	if scoped, err = withNotJudged(config, whole, scoped, differ); err != nil {

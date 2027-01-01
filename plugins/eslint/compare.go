@@ -418,8 +418,13 @@ func beside(ours wire.PresetEntry, rule string, plain []wire.Entry, prints []wir
 func named(config []wire.Config, pkg string, packages []packageEntries) []string {
 	var out []string
 	for _, f := range config {
+		// what a file the config takes in names is read from the config's folder, as the config's own patterns are
+		base := "."
+		if strings.HasPrefix(path.Base(f.Path), "eslint.config.") {
+			base = path.Dir(f.Path)
+		}
 		for _, dir := range folders([]wire.Config{f}) {
-			dir = path.Join(path.Dir(f.Path), dir)
+			dir = path.Join(base, dir)
 			made := slices.ContainsFunc(strings.Split(dir, "/"), func(s string) bool { return slices.Contains(madeFolders, s) })
 			own := slices.ContainsFunc(packages, func(p packageEntries) bool { return p.Folder == dir })
 			if !made && !own && dir != pkg && under(dir, pkg) {
@@ -924,10 +929,9 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 // all there. The plan prints one probe a step, in the order of the reading that Entries reads them by. half is each
 // folder where one probe has a print and another none: the one that has would speak for both.
 func printsBy(config []wire.Config, results []wire.Result) (out, astro map[string][]wire.Result, half []string, unprinted map[string]bool, why string) {
-	var built []byte
-	reads := 0
-	if takesBuilt(config) {
-		built, reads = builtText(results), 1
+	in, err := sourcesOf(config, results)
+	if err != nil {
+		return nil, nil, nil, nil, err.Error()
 	}
 	var runs []wire.Result
 	for _, result := range results {
@@ -935,7 +939,7 @@ func printsBy(config []wire.Config, results []wire.Result) (out, astro map[strin
 			runs = append(runs, result)
 		}
 	}
-	read := readingOf(config, built, reads)
+	read := readingOf(config, in.files, printsHeld(config, in))
 	probes := read.issued
 	if len(runs) < len(probes) {
 		return nil, nil, nil, nil, fmt.Sprintf("%d were handed over and %d are asked for", len(runs), len(probes))
@@ -1009,6 +1013,16 @@ func (e Eslint) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 	var astroPrinted, astroPlaced map[string][]wire.Result
 	if r.Printed, astroPrinted, r.Half, r.unprinted, why = printsBy(r.Config, req.Results); why != "" {
 		return unread("prints of this config: " + why)
+	}
+	// what the config takes in is its own text too; printsBy has read the results, so the error is none
+	in, err := sourcesOf(r.Config, req.Results)
+	if err != nil {
+		return unread(err.Error())
+	}
+	for _, f := range in.files {
+		if f.Path != builtRead {
+			r.Config = append(r.Config, f)
+		}
 	}
 	if len(req.BuiltResults) > 0 {
 		var of []wire.Config
