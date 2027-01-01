@@ -65,8 +65,11 @@ func TestTheScriptHoldsAReport(t *testing.T) {
 	}{
 		"go": {report: "go", files: map[string]string{"reports/go.json": "{\"a\":1}\n{\"b\":2}\n"},
 			says: []string{"<report-go.json>\n[\n{\"a\":1}\n,\n{\"b\":2}\n]"}},
-		"node":             {report: "node", files: map[string]string{"reports/node.xml": node}, says: []string{"<report-node.xml>", "</testsuites>"}},
-		"node cut":         {report: "node", files: map[string]string{"reports/node.xml": "<testsuites>\n</testsuites>\n<more"}, why: "is cut off"},
+		"node":     {report: "node", files: map[string]string{"reports/node.xml": node}, says: []string{"<report-node.xml>", "</testsuites>"}},
+		"node cut": {report: "node", files: map[string]string{"reports/node.xml": "<testsuites>\n</testsuites>\n<more"}, why: "is cut off"},
+		"dependency-cruiser": {report: "dependency-cruiser", files: map[string]string{"reports/dependency-cruiser.json": "{}\n"},
+			says: []string{"<report-dependency-cruiser.json>"}},
+		"agnix":            {report: "agnix", files: map[string]string{"reports/agnix.json": "{}\n"}, says: []string{"<report-agnix.json>"}},
 		"vitest and today": {report: "vitest", today: true, files: map[string]string{"reports/vitest.json": "{}\n"}, says: []string{"<report-vitest.json>", "<today.json>\n{\"today\":\""}},
 		"today alone":      {today: true, says: []string{"<today.json>"}},
 		"absent":           {report: "go", why: "reports is no folder"},
@@ -191,7 +194,7 @@ func TestBuildTakesTheReportAndTodayOptions(t *testing.T) {
 // Each example policy under testdata/reports, which a rulebook takes word for word, is one build accepts.
 func TestBuildTakesTheReportPolicies(t *testing.T) {
 	files, err := filepath.Glob("testdata/reports/*.rego")
-	if err != nil || len(files) != 6 {
+	if err != nil || len(files) != 8 {
 		t.Fatalf("%d policies: %v", len(files), err)
 	}
 	for _, f := range files {

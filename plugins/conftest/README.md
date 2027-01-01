@@ -74,7 +74,8 @@ writes nothing. So:
 - packages made for another system than the one it runs on are not in the list;
 - a proof judges its fixture, named `pnpm-licences.json`, and does not start pnpm.
 
-A policy's options may also hold `report`, one of `go`, `lychee`, `node`, `playwright` and `vitest`, and `today: true`.
+A policy's options may also hold `report`, one of `agnix`, `dependency-cruiser`, `go`, `lychee`, `node`, `playwright` and
+`vitest`, and `today: true`.
 The script then hands the run one more input for each: a copy of the report named `report-<word>.json` (`.xml` for
 Node), and `today.json`, `{"today": "YYYY-MM-DD"}`, the day in UTC. As with the licence list, a policy takes exactly one
 path that starts with `/`, or on Windows with a drive letter and `/` (`^([A-Za-z]:)?/`), and ends with that name. One report serves a whole project, at a fixed path below the folder
@@ -87,10 +88,14 @@ the script runs in, written by the project's own line before the gate, in CI in 
 | `playwright` | `reports/playwright.json` | `PLAYWRIGHT_JSON_OUTPUT_NAME=reports/playwright.json playwright test --reporter=json` |
 | `node` | `reports/node.xml` | `node --test --test-reporter=junit --test-reporter-destination=reports/node.xml` |
 | `lychee` | `reports/lychee.json` | `lychee --format json --output reports/lychee.json .` |
+| `dependency-cruiser` | `reports/dependency-cruiser.json` | `depcruise src --output-type json --output-to reports/dependency-cruiser.json` |
+| `agnix` | `reports/agnix.json` | `agnix --format json . > reports/agnix.json` |
+
+dependency-cruiser's `summary.totalCruised` counts modules, not files; agnix's `files_checked` counts the files it knows.
 
 The folder `reports` is in no folder's place by a link and has no `.git`. A run ends red where an asked report is not
 there, is empty, is a link, is in git, is dated later than now, or is older than a file git tracks or would take (the
-five report paths left out), or where a tracked file is gone. Go's lines reach a policy as the elements of one array,
+report paths left out), or where a tracked file is gone. Go's lines reach a policy as the elements of one array,
 so each is an item of the input. A Node report whose last line is not `</testsuites>` is red. What the report says is
 the policy's to judge: a policy without those lines proves less.
 

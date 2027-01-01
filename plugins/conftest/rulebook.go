@@ -164,15 +164,18 @@ pnpm -r licenses list --json >"$lists/pnpm-licences.json" ||
 // ownFolder makes the folder for what a run makes itself. A policy knows each file there by its whole path.
 const ownFolder = `lists=$(mktemp -d) || exit 1
 trap 'rm -rf "$lists"' EXIT
+case $lists in /* | [A-Za-z]:*) ;; *) echo 'conftest: the temporary folder is not named from the root: set TMPDIR to a full path' >&2; exit 1 ;; esac
 `
 
 // reportFiles is where each report a policy may ask for stands, below the folder the script runs in.
 var reportFiles = map[string]string{
-	"go":         "reports/go.json",
-	"lychee":     "reports/lychee.json",
-	"node":       "reports/node.xml",
-	"playwright": "reports/playwright.json",
-	"vitest":     "reports/vitest.json",
+	"agnix":              "reports/agnix.json",
+	"dependency-cruiser": "reports/dependency-cruiser.json",
+	"go":                 "reports/go.json",
+	"lychee":             "reports/lychee.json",
+	"node":               "reports/node.xml",
+	"playwright":         "reports/playwright.json",
+	"vitest":             "reports/vitest.json",
 }
 
 // freshReports is the script's look at the reports asked, before it copies them: each is a file of the project's own
