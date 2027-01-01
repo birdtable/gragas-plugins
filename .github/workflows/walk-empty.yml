@@ -1,0 +1,61 @@
+# A trial, read by a person and never merged: web, cli and goparts, each from an empty folder, with the
+# built eslint module of this branch. It holds no token that could write and uploads nothing.
+name: trial-walk-empty
+
+on:
+  push:
+    branches: [trial/eslint-empty-1]
+
+permissions:
+  contents: read
+
+env:
+  # The commit that built the module, and the gragas that gate/pins.conf names at it.
+  MODULE_SHA: 50d57fafaaf59ba83f23a426e5b1140abe85e4a1
+  GRAGAS_SHA: 13120e1d999b8d8e2fccf82eed7246bca3758807
+  # The rulebook that sets the projects up.
+  RULEBOOK_SHA: b7cf0fdfb6b6c8c08729611cb950ce8694d4a742
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  walk:
+    name: ${{ matrix.project }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [web, cli, goparts]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: the rulebook at its commit
+        run: |
+          git clone --quiet --no-checkout https://github.com/birdtable/rulebook.git "$RUNNER_TEMP/rulebook-src"
+          cd "$RUNNER_TEMP/rulebook-src"
+          git checkout --quiet --detach "$RULEBOOK_SHA"
+          # a tag made after that commit would be taken for the last release: dropped, in this clone alone
+          declared=$(jq -r .version rulebook/rulebook.json)
+          for tag in $(git tag --list 'v*'); do
+            highest=$(printf '%s\n%s\n' "v$declared" "$tag" | sort -V | tail -n 1)
+            [ "$highest" = "v$declared" ] || git tag -d "$tag"
+          done
+      # the block needs a user namespace, which this image restricts by default
+      - name: user namespaces for the block
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: the walk
+        working-directory: ${{ runner.temp }}/rulebook-src
+        run: bash "$GITHUB_WORKSPACE/trial/walk-empty.sh" ${{ matrix.project }} "$GRAGAS_SHA"
