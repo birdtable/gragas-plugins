@@ -817,16 +817,26 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 				continue
 			}
 			if len(found) == 0 || !found[0].On {
-				if len(ours.Files) == 0 && len(ours.Exempt) == 0 {
-					missing()
-					continue
-				}
 				key := ours.Key
 				rule, _, ban := splitBan(key)
 				if ban {
 					key = rule
 				}
-				if len(have[key]) == 0 && nowhere(r.Config, below, key) {
+				// A rule the config holds as off has a line that switched it off, so it is weaker. One of no files that is not
+				// held at all is missing. A ban's print may keep marked members beside the severity, each under a key of its own.
+				heldOff := len(have[key]) > 0 && !have[key][0].On
+				if ban && !heldOff {
+					heldOff, err = e.printsOff(r, prints, key)
+					if err != nil {
+						unread(err.Error())
+						continue
+					}
+				}
+				if len(ours.Files) == 0 && len(ours.Exempt) == 0 && !heldOff {
+					missing()
+					continue
+				}
+				if !heldOff && len(have[key]) == 0 && nowhere(r.Config, below, key) {
 					missing()
 					continue
 				}
@@ -900,7 +910,10 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 				}
 			}
 			if theirs.On && !asked[key] && !r.astro {
-				out.Lines = append(out.Lines, comparedLine{File: file, Folders: folders, Verdict: verdictExtra, Theirs: shownEntry(theirs.Severity, theirs.Value, theirs.Options)})
+				// no rule of ours is on the line, so the setting's own name says which one is meant
+				named := shownEntry(theirs.Severity, theirs.Value, theirs.Options)
+				named["name"] = key
+				out.Lines = append(out.Lines, comparedLine{File: file, Folders: folders, Verdict: verdictExtra, Theirs: named})
 			}
 		}
 	}
@@ -1133,6 +1146,24 @@ func nowhere(config []wire.Config, below map[string]map[string][]wire.Entry, key
 	return !slices.ContainsFunc(config, func(f wire.Config) bool {
 		return f.Data != nil && !placed(f.Path) && strings.Contains(f.Data.Text(), key)
 	})
+}
+
+// printsOff says whether one of prints holds rule as off, under its own key or a ban's: the severity is the whole
+// rule's.
+func (e Eslint) printsOff(r compareRequest, prints []wire.Result, rule string) (bool, error) {
+	for i := range prints {
+		one, err := e.printedAt(r, prints, i)
+		if err != nil {
+			return false, err
+		}
+		if slices.ContainsFunc(one.Entries, func(x wire.Entry) bool {
+			of, _, _ := splitBan(x.Key)
+			return of == rule && !x.On
+		}) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // shownOff says whether a probed file lies in the entry's scope, and whether one that does shows the rule off or not at
