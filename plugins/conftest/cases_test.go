@@ -113,6 +113,12 @@ func cases() []kase {
 				Key: "pinned", Target: "config", Severity: wire.SeverityError, Rules: []string{"r.1"},
 				Options: wire.Value(`{"rego":"package gragas.pinned\n\nimport rego.v1\n\ndeny contains msg if {\n\tinput.image == \"latest\"\n\tmsg := \"pin it\"\n}\n","today":false}`),
 			}}}}}, Own: []wire.File{}, LeftOut: []wire.RuleLeftOut{}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}}},
+		// A policy with no rule would check nothing, so its options are refused.
+		{"28-build", "build", wire.BuildRequest{ToolVersion: "0.71.1", VersionFrom: "manifest", Mark: "made", Inputs: []wire.File{}, Places: map[string]wire.Value{},
+			Packages: []wire.BuildPackage{{Tags: []string{}, Entries: []wire.BuildEntry{{Exempt: []string{}, Files: []string{"**/*.yml"}, PresetEntry: wire.PresetEntry{
+				Key: "pinned", Target: "config", Severity: wire.SeverityError, Rules: []string{"r.1"},
+				Options: wire.Value(`{"rego":"package gragas.pinned\n"}`),
+			}}}}}, Own: []wire.File{}, LeftOut: []wire.RuleLeftOut{}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}}},
 	}
 }
 
