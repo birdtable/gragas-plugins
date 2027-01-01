@@ -1,0 +1,71 @@
+# A trial, read by a person and never merged: the danger plugin with Danger 14.2.2 itself. The pinned gragas
+# opens its manifest, proves one rule's bad and good example with it, and the start script the plugin builds runs
+# in made-up projects. It installs npm packages and approves the plugin, so it runs on a hosted runner alone. It
+# holds no token that could write and uploads nothing.
+name: trial-danger-hosted
+
+on:
+  push:
+    branches: [trial/danger-hosted]
+
+permissions:
+  contents: read
+
+env:
+  GO_PIN: go1.27.5
+  GRAGAS_PIN: dc459a01e4a4eaf849cba58407038649ffb38f3c
+  DANGER_VERSION: 14.2.2
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  opens:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      - name: gragas plugin test on the bundle
+        run: bash trial/danger/opens.sh
+
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      # the sandbox needs a user namespace, which this image restricts by default
+      - name: user namespaces for the sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: the bad example is red and the good one green, under the sandbox
+        run: bash trial/danger/proof.sh
+
+  script:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: the built start script in made-up projects
+        run: bash trial/danger/script.sh
