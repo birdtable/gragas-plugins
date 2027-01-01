@@ -1,7 +1,7 @@
-# .github/workflows/compare-time.yml: how long one compare of golangci-lint's built module takes over a large
-# made-up config, compiled and interpreted. A trial, not to land. By hand: a push to the branch trial/compare-time.
-# It runs the branch's code, so its token reads the repository and nothing else, and it holds no secret. It pushes
-# nothing: the module it builds from the branch's source stays on the runner and goes with it.
+# .github/workflows/compare-time.yml: how long one build of golangci-lint's module takes over a large made-up config,
+# in ASCII and with one é, compiled and interpreted. A trial, not to land. By hand: a push to the branch
+# trial/compare-time. It runs the branch's code, so its token reads the repository and nothing else, and it holds no
+# secret. It builds no module: it takes the one committed at the sha below, and pushes nothing.
 name: compare-time
 
 on:
@@ -25,12 +25,16 @@ jobs:
         with:
           go-version-file: go.work
           cache: false
-      - name: build golangci-lint's module from this source, to be thrown away
-        run: go run github.com/go-task/task/v3/cmd/task@v3.54.0 wasm -- plugins/golangci-lint "$RUNNER_TEMP/plugin.wasm"
-      - name: time compare, compiled and interpreted, where a line asks for the merge
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 5740c3d08419baae551c7856d59afa13e78c6a2a
+          path: shipped
+          sparse-checkout: plugins/golangci-lint/8.0.0
+          persist-credentials: false
+      - name: time build, compiled and interpreted
         working-directory: trial/compare-time
         env:
           GOWORK: "off"
         run: |
           nproc
-          go run . -module "$RUNNER_TEMP/plugin.wasm"
+          go run . -module "$GITHUB_WORKSPACE/shipped/plugins/golangci-lint/8.0.0/plugin.wasm"
