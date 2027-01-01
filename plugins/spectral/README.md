@@ -46,6 +46,13 @@ definition (`given`, `then` and the rest, without `severity`) as the value; its 
 to warning is written at `warn`, one left out or set to report is not on, and what only some folders ask is named as not
 done. Two entries of one key in a folder are refused.
 
+The entry of a declared rule may hold `options`, which `build` writes as the `functionOptions` of its definition's one
+`then`, so that a project says a choice of its own, such as the casing of a kind of name, and the rulebook holds the
+rest. For `casing`, `type` is one of `flat`, `camel`, `pascal`, `kebab`, `cobol`, `snake` and `macro`. Refused, with the
+entry's name: options on a rule of `spectral:oas` or on one Spectral reports itself, on a definition whose `then` is a
+list or holds `functionOptions` already, options that are no mapping, and another casing. Spectral itself judges the
+options of the other functions. A folder whose options differ from the root's is named as not done.
+
 A rule on trial is written at `warn`. A folder that has a rule on trial where the root enforces it, or the other way
 round, is named as not done.
 

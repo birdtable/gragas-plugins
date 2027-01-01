@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -32,8 +33,8 @@ func setting(e wire.PresetEntry, at string) (any, error) {
 		severity = severityNames[wire.SeverityWarning] // a rule on trial warns
 	}
 	switch {
-	case plugin.Given(e.Options):
-		return nil, plugin.Refusedf(at, "a spectral rule has no options apart from its definition, and %s holds some", e.Key)
+	case plugin.Given(e.Options) && (builtIn || reported):
+		return nil, plugin.Refusedf(at, "spectral's own rules take no options here, and %s holds some", e.Key)
 	case !e.Off && !ok:
 		return nil, plugin.Refusedf(at+"/severity", "%s is on with no severity spectral has", e.Key)
 	case reported:
@@ -77,8 +78,39 @@ func setting(e wire.PresetEntry, at string) (any, error) {
 			return nil, plugin.Refusedf(at+"/value", "the definition of %s holds %s, which the entry itself says", e.Key, k)
 		}
 	}
+	if plugin.Given(e.Options) {
+		if err := optioned(def, e.Options); err != nil {
+			return nil, plugin.Refusedf(at+"/options", "the options of %s %v", e.Key, err)
+		}
+	}
 	def["severity"] = severity
 	return def, nil
+}
+
+// casings are the words the type of Spectral's casing takes.
+var casings = []string{"flat", "camel", "pascal", "kebab", "cobol", "snake", "macro"}
+
+// optioned writes an entry's options as the functionOptions of its definition's one step.
+func optioned(def map[string]any, options wire.Value) error {
+	step, one := def["then"].(map[string]any)
+	if !one {
+		return errors.New("belong to one step, and it has a then of several steps")
+	}
+	if _, has := step["functionOptions"]; has {
+		return errors.New("would take the place of others: its definition holds functionOptions already")
+	}
+	var theirs map[string]any
+	if json.Unmarshal([]byte(options), &theirs) != nil || theirs == nil {
+		return errors.New("are no mapping")
+	}
+	if err := keys(theirs); err != nil {
+		return fmt.Errorf("are refused: %w", err)
+	}
+	if word, _ := theirs["type"].(string); step["function"] == "casing" && !slices.Contains(casings, word) {
+		return fmt.Errorf("name no casing of Spectral's as type: it takes %s", strings.Join(casings, ", "))
+	}
+	step["functionOptions"] = theirs
+	return nil
 }
 
 // notDone gathers what is not done, each thing once.
@@ -197,7 +229,7 @@ func (Spectral) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		}
 		for _, e := range pkg.Entries {
 			r, ok := root[e.Key]
-			if ok && r.Off == e.Off && r.Severity == e.Severity && r.Trial == e.Trial && string(r.Value) == string(e.Value) || !ok && e.Off {
+			if ok && r.Off == e.Off && r.Severity == e.Severity && r.Trial == e.Trial && string(r.Value) == string(e.Value) && string(r.Options) == string(e.Options) || !ok && e.Off {
 				continue
 			}
 			missed.add(e.Rules, whatEntry, []string{pkg.Folder}, oneRuleset)

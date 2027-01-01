@@ -5,6 +5,8 @@
 Since 3.0.1.
 
 - `build` writes the config and `compare` reads the project's own.
+- The entry of a declared rule may hold `options`, written as the rule's `functionOptions`; `compare` holds the
+  project's own lines to them.
 - The lines of the project's `project.yaml` are merged into the built ruleset, rule by rule.
 - Built on gragas-plugin-sdk at commit 3b464163.
 - A ruleset in JavaScript is always "not judged".
