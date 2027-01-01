@@ -5,7 +5,9 @@ work=$(mktemp -d)
 built=$(mktemp -d)
 # Outside the projects: a log written there would be a file newer than the report.
 logs=$(mktemp -d)
-(cd plugins/conftest && TRIAL_OUT=$built GOWORK=off go test -count=1 -v -run '^TestTrialWritesTheReportPolicies$' .) || exit 1
+out=$built
+command -v cygpath >/dev/null && out=$(cygpath -m "$built")
+(cd plugins/conftest && TRIAL_OUT="$out" GOWORK=off go test -count=1 -v -run '^TestTrialWritesTheReportPolicies$' .) || exit 1
 (cd "$work" && npm install --no-audit --no-fund vitest@5.1.2 @playwright/test@1.66.1 >/dev/null) || exit 1
 PATH=$work/node_modules/.bin:$PATH
 node --version

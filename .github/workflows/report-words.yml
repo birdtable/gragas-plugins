@@ -9,9 +9,18 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   reports:
-    runs-on: ubuntu-24.04
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -29,8 +38,13 @@ jobs:
         run: |
           go install -ldflags=-X=github.com/open-policy-agent/conftest/internal/version.Version=0.71.1 github.com/open-policy-agent/conftest@v0.71.1
           cd "$RUNNER_TEMP"
-          curl -fsSLO https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz
-          echo '1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a  lychee-x86_64-unknown-linux-gnu.tar.gz' | sha256sum -c -
-          tar -xzf lychee-x86_64-unknown-linux-gnu.tar.gz
-          dirname "$(find "$PWD" -type f -name lychee)" >>"$GITHUB_PATH"
+          if [ "$RUNNER_OS" = Windows ]; then
+            asset=lychee-x86_64-pc-windows-msvc.zip sum=32975d1493ee1a975d6bb41e4fb56fe419cb442ded628bb772ba2e614acfacad
+          else
+            asset=lychee-x86_64-unknown-linux-gnu.tar.gz sum=1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a
+          fi
+          curl -fsSLO "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/$asset"
+          echo "$sum  $asset" | sha256sum -c -
+          case $asset in *.zip) unzip -q "$asset" ;; *) tar -xzf "$asset" ;; esac
+          dirname "$(find "$PWD" -type f \( -name lychee -o -name lychee.exe \))" >>"$GITHUB_PATH"
       - run: bash trial/reports/run.sh
