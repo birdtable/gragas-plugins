@@ -38,7 +38,8 @@ own: with `.gragas/presets/go/project.json` there, the build is refused.
 The plan has three rounds: read `tools/go.mod`, `tools/go.sum` and the placed file; ask `go list` for the files go
 analyses and `go tool -modfile=tools/go.mod -n <tool line>`, by its whole path, for the installed build; then run
 `go vet -json -vettool=<that path> <analyzers and flags> ./...`, with `-<name>=true` for each analyzer in `on`, so no
-other of the build runs. A flag with an empty value is refused. An analyzer that needs a flag which is not there checks
+other of the build runs. The runs take `tools/go.mod` and `tools/go.sum` from the folder the plan read them in: no step
+places a file. A flag with an empty value is refused. An analyzer that needs a flag which is not there checks
 nothing: the plan's run does not tell it, since the plugin can't know which flags an analyzer needs, and the run line
 does. A project with no placed file, or with one that does not read, is refused. The install needs
 the `go` line of `tools/go.mod` at 1.24 or later, which `go get -tool` raises it to, and the tool range is
@@ -49,7 +50,7 @@ The run line for a hook or CI is
 the analyzers whose command takes `--config`.
 
 The plugin imports `golang.org/x/mod` (BSD-3-Clause, see `NOTICES`) and copies nothing from gragas. The fixture
-analyzers in `5.0.0/testdata/analyzers` are used by the tests only.
+analyzers in `5.0.1/testdata/analyzers` are used by the tests only.
 
 `go vet` exits 0 over the files it has when it leaves others out, so a `.go` or `.s` fixture that `go list` does not name (left
 out by a build line or its name, in a `testdata` folder or in a nested module) ends the run as not run, with the file's

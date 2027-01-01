@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "House.EmDash",
+        "message": "Use a comma or a full stop, not an em dash.",
+        "path": "planted.md",
+        "line": 3,
+        "column": 20,
+        "severity": "error"
+      }
+    ]
+  }
+}

@@ -31,6 +31,8 @@ override's with its `files`.
 - The manifest says where pnpm puts the tool (`installed_at`, `installed_link`, `version_ends_at`), so `check`
   holds the version the project uses to the versions the plugin serves. With npm or Yarn the version stays not
   known. An engine without `installed-at`, `installed-link` and `version-ends-at` refuses the plugin.
+- A changed value that `build` cannot give is named under `not_done` as `change-folder`, so `check`
+  says that the rule is not checked at that value.
 
 ## 4.0.1
 

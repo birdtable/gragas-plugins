@@ -11,6 +11,8 @@ project. It is built on gragas-plugin-sdk at commit 3b464163.
 - The lines of the project's `project.txt` are merged into the built file, one check id at a time.
 - A `.oasdiff.*` or `oasdiff.*` config at the project's root, which oasdiff takes by itself, is a finding of
   `gragas check`.
+- The entry `default-levels` keeps the levels oasdiff gives its checks by itself, and `gragas check` holds a
+  project's own line to them.
 
 ## 4.0.0
 

@@ -92,7 +92,7 @@ func readConfig(config []wire.Config) (settings, error) {
 	}
 	read := make([]parsed, len(config))
 	for i, c := range config {
-		p, err := parseConfig(c, i)
+		p, err := parseConfig(c, i, "")
 		if err != nil {
 			return s, err
 		}
@@ -164,8 +164,9 @@ func readConfig(config []wire.Config) (settings, error) {
 	return s, nil
 }
 
-// parseConfig reads one config file by its name.
-func parseConfig(c wire.Config, i int) (parsed, error) {
+// parseConfig reads one config file by its name. folder is the project's, where the paths are from the repository's
+// root: a config markdownlint finds by its name may stand there as at the root.
+func parseConfig(c wire.Config, i int, folder string) (parsed, error) {
 	at := fmt.Sprintf("/config/%d/path", i)
 	p := parsed{path: path.Clean(c.Path), rules: newObject()}
 	base := strings.ToLower(path.Base(p.path))
@@ -180,7 +181,7 @@ func parseConfig(c wire.Config, i int) (parsed, error) {
 	default:
 		return p, plugin.Refusedf(at, "%s is not a markdownlint config name, which ends in .markdownlint.jsonc, .json, .yaml or .yml, or .markdownlint-cli2.jsonc or .yaml", c.Path)
 	}
-	if slices.Contains(discovered, path.Base(p.path)) && p.path != path.Base(p.path) {
+	if slices.Contains(discovered, path.Base(p.path)) && p.path != path.Join(folder, path.Base(p.path)) && p.path != path.Base(p.path) {
 		return p, plugin.Refusedf(at, "%s is below the root: markdownlint would read it for the files beside it alone, and the plugin reads one config for every file", c.Path)
 	}
 	data := fmt.Sprintf("/config/%d/data", i)

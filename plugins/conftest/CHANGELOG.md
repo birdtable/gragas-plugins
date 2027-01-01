@@ -1,5 +1,11 @@
 # Changelog of the Conftest plugin
 
+## 4.0.1
+
+Since 4.0.0.
+
+- The run places no policy file: Conftest takes the policy files from the folder the plan read them in.
+
 ## 4.0.0
 
 Since 3.0.4.

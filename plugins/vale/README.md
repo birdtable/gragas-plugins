@@ -43,6 +43,13 @@ rule of a style other than `Vale` needs that style in `styles/` beside the file.
 from a project's vocabulary, which the plugin does not write, so it refuses them, as it refuses a rule `Vale` does not
 have.
 
+An entry may carry its Vale rule in its options, as Vale writes it: `extends`, `message`, `level` and what that kind of
+rule takes. The plugin writes it to `styles/<Style>/<Rule>.yml` beside the built file, for every rule whose line is not
+`NO`. It takes the kinds that are data: `existence`, `substitution`, `occurrence`, `repetition`, `consistency`,
+`conditional`, `capitalization`, `sequence` and `readability`. It refuses, by name, `script`, `spelling`, `metric` and a
+rule that extends another, any key a kind does not read or that names a file (`action`, `affix`, `model`), the styles
+`Vale` and `config`, and two entries of one rule that differ. An entry takes no value.
+
 It writes one section for every file, so a rule is on in every folder or in none: what a folder asks otherwise is
 named as not done. A trial rule, and a rule whose every asking is given a warning, is written as a warning. What is at
 report, or waits for a person, is written to `shown.json`.

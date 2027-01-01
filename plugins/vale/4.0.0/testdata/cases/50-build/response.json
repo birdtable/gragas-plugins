@@ -1,0 +1,21 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "shared.vale.ini",
+        "text": "# Made by a test.\nStylesPath = styles\n\n[*.md]\nHouse.EmDash = error\n",
+        "role": "built",
+        "folder": ""
+      },
+      {
+        "path": "styles/House/EmDash.yml",
+        "text": "# Made by a test.\n{\n  \"extends\": \"existence\",\n  \"level\": \"error\",\n  \"message\": \"Use a comma or a full stop, not an em dash.\",\n  \"nonword\": true,\n  \"tokens\": [\n    \"—\"\n  ]\n}\n",
+        "role": "built",
+        "folder": ""
+      }
+    ],
+    "requires": [],
+    "lines": [],
+    "not_done": []
+  }
+}

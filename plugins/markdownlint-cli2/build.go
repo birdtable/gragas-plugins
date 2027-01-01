@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"path"
 	"reflect"
 	"slices"
 	"strconv"
@@ -21,9 +22,10 @@ const (
 	// builtPath is where the built file lies in the project.
 	builtPath = presetsDir + "/" + presetName
 	// whatEntry, whatWarn and whatChange are the parts of a rule that may not be done.
-	whatEntry  = "the entry"
-	whatWarn   = "the warning level"
-	whatChange = "the changed value"
+	whatEntry        = "the entry"
+	whatWarn         = "the warning level"
+	whatChange       = "change"
+	whatChangeFolder = "change-folder"
 )
 
 // everywhere is whether a decision is of the whole project.
@@ -123,7 +125,7 @@ func (Markdownlint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 				return e.Key == c.Key && e.Target == c.Target && slices.Contains(e.Rules, c.Rule)
 			})
 		}) {
-			missed.add([]string{c.Rule}, whatChange, c.Folders, "no entry of "+c.Key+" holds the rule")
+			missed.add([]string{c.Rule}, whatChangeFolder, c.Folders, "no entry of "+c.Key+" holds the rule")
 		}
 	}
 
@@ -248,7 +250,7 @@ func joined(a, b wire.BuildEntry, missed *notDone) wire.BuildEntry {
 // extendsLine is the line that names the built file in the config that wins, or why no line can be added.
 func extendsLine(own []wire.File) (wire.AddLine, string) {
 	line := wire.AddLine{File: ".markdownlint.jsonc", At: "/extends", Form: wire.FormString, Target: builtPath}
-	f, i, found := winningConfig(own)
+	f, i, found := winningConfig(own, "")
 	if !found {
 		return line, ""
 	}
@@ -256,7 +258,7 @@ func extendsLine(own []wire.File) (wire.AddLine, string) {
 	if strings.Contains(f.Path, ".markdownlint-cli2.") {
 		line.At = "/config/extends"
 	}
-	p, err := parseConfig(wire.Config{Path: f.Path, Data: &f.Data}, i)
+	p, err := parseConfig(wire.Config{Path: f.Path, Data: &f.Data}, i, "")
 	switch {
 	case err != nil:
 		return line, f.Path + " is not read, so no line is added to it"
@@ -266,12 +268,12 @@ func extendsLine(own []wire.File) (wire.AddLine, string) {
 	return line, ""
 }
 
-// winningConfig is the own file whose rules count at the root, and where it stands among the own files: a
+// winningConfig is the own file whose rules count in folder ("" is the root), and where it stands among the own files: a
 // .markdownlint.* file overrides the config object of a .markdownlint-cli2.* file beside it, and of each kind the
 // tool reads the first it finds.
-func winningConfig(own []wire.File) (wire.File, int, bool) {
+func winningConfig(own []wire.File, folder string) (wire.File, int, bool) {
 	for _, name := range slices.Concat(discovered[cli2Names:], discovered[:cli2Names]) {
-		if i := slices.IndexFunc(own, func(f wire.File) bool { return f.Path == name }); i >= 0 {
+		if i := slices.IndexFunc(own, func(f wire.File) bool { return f.Path == path.Join(folder, name) }); i >= 0 {
 			return own[i], i, true
 		}
 	}

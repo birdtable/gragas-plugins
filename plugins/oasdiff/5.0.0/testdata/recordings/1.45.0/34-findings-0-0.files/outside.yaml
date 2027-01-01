@@ -1,0 +1,31 @@
+openapi: 3.0.3
+info: {title: pets, version: "1"}
+paths:
+  /pets:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string, maxLength: 64}
+      responses:
+        "200":
+          description: a pet
+---
+openapi: 3.0.3
+info: {title: pets, version: "1"}
+paths:
+  /pets:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string, maxLength: 8}
+      responses:
+        "200":
+          description: a pet

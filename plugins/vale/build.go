@@ -14,8 +14,8 @@ import (
 
 // The built file is one for the whole run, at the root: a line for each rule of the entries under [*.md]. It names no
 // BasedOnStyles, so it runs those rules and no other. A style other than Vale's own comes from the styles folder
-// beside the file, which the plugin does not write. A rule is on in every folder or in none; what a folder or the
-// project asks otherwise is in not_done.
+// beside the file, where the plugin writes the rules the entries carry. A rule is on in every folder or in none; what
+// a folder or the project asks otherwise is in not_done.
 
 const (
 	builtName = "shared.vale.ini"
@@ -77,8 +77,8 @@ func checkEntry(at string, e wire.BuildEntry) error {
 	if !ruleKey.MatchString(e.Key) {
 		return plugin.Refusedf(at+"/key", "%s is no Vale rule: a key is Style.Rule", e.Key)
 	}
-	if plugin.Given(e.Value) || plugin.Given(e.Options) {
-		return plugin.Refusedf(at+"/value", "a Vale rule's definition is its style's file, and the plugin writes no value or options of %s", e.Key)
+	if plugin.Given(e.Value) {
+		return plugin.Refusedf(at+"/value", "a Vale rule takes no value: the rule of %s is its options", e.Key)
 	}
 	switch {
 	case e.Off:
@@ -103,6 +103,7 @@ type gathering struct {
 	off   map[string]bool
 	held  map[string][]string
 	has   map[string][]string
+	rules styleFiles
 }
 
 func (g *gathering) miss(rule, what, why string, folders ...string) {
@@ -179,7 +180,7 @@ func (Vale) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	g := &gathering{
 		req:   req,
 		res:   wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}},
-		lines: map[string]string{}, off: map[string]bool{}, held: map[string][]string{}, has: map[string][]string{},
+		lines: map[string]string{}, off: map[string]bool{}, held: map[string][]string{}, has: map[string][]string{}, rules: styleFiles{},
 	}
 	for i, pkg := range req.Packages {
 		asked := map[string]string{}
@@ -196,6 +197,9 @@ func (Vale) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 				return wire.BuildResponse{}, plugin.Refusedf(at+"/key", "two entries of %s differ, and the plugin writes one line", e.Key)
 			}
 			asked[e.Key] = what
+			if err := g.rules.add(at, e); err != nil {
+				return wire.BuildResponse{}, err
+			}
 			g.entry(pkg.Folder, e)
 		}
 	}
@@ -219,11 +223,12 @@ func (Vale) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	if err != nil {
 		return wire.BuildResponse{}, err
 	}
-	text, err := g.write(own)
+	text, lines, err := g.write(own)
 	if err != nil {
 		return wire.BuildResponse{}, err
 	}
 	g.res.Files = append(g.res.Files, wire.BuiltFile{Path: builtName, Text: text, Role: wire.RoleBuilt})
+	g.res.Files = append(g.res.Files, g.rules.files(g.mark(), lines)...)
 	if err := g.shown(); err != nil {
 		return wire.BuildResponse{}, err
 	}
@@ -252,16 +257,21 @@ func ownSettings(own []wire.File) (settings, error) {
 	return s, nil
 }
 
-// write is the built file: the mark, StylesPath where a style other than Vale's own is named, and the lines, the
-// project's own over the rulebook's.
-func (g *gathering) write(own settings) (string, error) {
-	mark := g.req.Mark
-	if mark == "" {
-		mark = markGenerated
+// mark is the request's, or the plugin's own.
+func (g *gathering) mark() string {
+	if g.req.Mark == "" {
+		return markGenerated
 	}
+	return g.req.Mark
+}
+
+// write is the built file and the level of each rule's line in it: the mark, StylesPath where a style other than Vale's
+// own is named, and the lines, the project's own over the rulebook's.
+func (g *gathering) write(own settings) (string, map[string]string, error) {
+	mark := g.mark()
 	// The mark is a line comment, which a line break would end.
-	if strings.ContainsFunc(mark, func(r rune) bool { return r < 0x20 || r == 0x7f || r == 0x2028 || r == 0x2029 }) {
-		return "", plugin.Refusedf("/mark", "the mark is written as a comment on one line, and holds a control character")
+	if strings.ContainsFunc(mark, func(r rune) bool { return r < 0x20 || r >= 0x7f && r <= 0x9f || r == 0x2028 || r == 0x2029 }) {
+		return "", nil, plugin.Refusedf("/mark", "the mark is written as a comment on one line, and holds a control character")
 	}
 	lines := maps.Clone(g.lines)
 	for key := range g.off {
@@ -294,7 +304,7 @@ func (g *gathering) write(own settings) (string, error) {
 	for _, key := range slices.Sorted(maps.Keys(lines)) {
 		b.WriteString(key + " = " + lines[key] + "\n")
 	}
-	return b.String(), nil
+	return b.String(), lines, nil
 }
 
 // shown writes what is at report or waits for a person, which Vale is not given.

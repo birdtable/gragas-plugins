@@ -1,5 +1,14 @@
 # Changelog of the go plugin
 
+## 5.0.1
+
+Since 5.0.0.
+
+- The manifest says how gragas reads the version in what `go version` prints, which must be a release
+  major.minor.patch.
+- No step of the plan places a file: the runs take `tools/go.mod` and `tools/go.sum` from the folder the plan read
+  them in.
+
 ## 5.0.0
 
 Since 4.0.0.
