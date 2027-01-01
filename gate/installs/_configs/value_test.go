@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -107,6 +108,10 @@ func jsonConfig(wired bool, placed, rule string) string {
 // still finds the rule once the project's own line is gone. The second row of each case is the control: with the
 // release's own number nothing is offered and the pin gets no change.
 //
+// Windows has no network block, and gragas runs an npm tool's print of the placed files behind one alone. There both
+// rows of those tools, on the default settings, want nothing offered, no change and the tool named as left out with
+// the reason.
+//
 // It does not claim that value is offered for a number that already stands in a file gragas placed, which is no line of
 // the project's, nor for a line that covers only some of the files the rule holds in, which is not the same setting.
 func TestAWeakerLineIsKeptWithItsNumber(t *testing.T) {
@@ -121,6 +126,10 @@ func TestAWeakerLineIsKeptWithItsNumber(t *testing.T) {
 // and check. offered says whether the project's number differs from the release's.
 func keeps(t *testing.T, c keeping, own string, offered bool) {
 	onHostedRunner(t)
+	leftOut := c.script != "" && runtime.GOOS == "windows"
+	if leftOut {
+		offered = false
+	}
 	bundleDir := bundle(t, c.plugin)
 	manifest := readManifest(t, bundleDir)
 	tool, _ := manifest["tool"].(string)
@@ -206,6 +215,14 @@ func keeps(t *testing.T, c keeping, own string, offered bool) {
 		t.Fatalf("gragas ended %d and offered value: %v, want %v\n%s", code, asked, offered, said)
 	}
 	changes := pinChanges(t, dir)
+	if leftOut {
+		why := "Tools left out of the record of your weaker lines " + tool + ": " + tool + " did not print the placed files: " +
+			"the scratch folder for " + tool + " could not be made: the sandboxed level is go-proc's network block, and " +
+			"the sandbox setting is not netblock"
+		if after := strings.Join(strings.Fields(said), " "); !strings.Contains(after, why) {
+			t.Errorf("gragas does not say %q\n%s", why, said)
+		}
+	}
 	if !asked {
 		if len(changes) != 0 {
 			t.Fatalf("the pin records a change nobody answered for: %v\n%s", changes, said)
@@ -271,7 +288,12 @@ func toolEnv(t *testing.T, c keeping, bundleDir, dir, tool string, install []any
 	if i < 0 {
 		t.Fatalf("the install line of %s names no version of %s: %v", c.plugin, tool, line)
 	}
-	return []string{"GRAGAS_CONFIG=" + npmSettings(t, line[i], c.script, sandboxOf(read), c.before),
+	sandbox := sandboxOf(read)
+	if runtime.GOOS == "windows" {
+		// the default, as a person who wrote no setting has it
+		sandbox = ""
+	}
+	return []string{"GRAGAS_CONFIG=" + npmSettings(t, line[i], c.script, sandbox, c.before),
 		// as for every tool that runs on node here: ownNode says why
 		"PATH=" + ownNode(t) + string(os.PathListSeparator) + os.Getenv("PATH")}
 }

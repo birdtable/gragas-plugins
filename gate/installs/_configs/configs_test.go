@@ -1507,7 +1507,7 @@ func vitestSettings(t *testing.T, sandbox string) string {
 }
 
 // npmSettings is a settings file whose tools file names, under tool@version, the script of that npm package installed
-// outside the project.
+// outside the project. With sandbox "" the file does not name one.
 func npmSettings(t *testing.T, tool, script, sandbox, before string) string {
 	t.Helper()
 	dir := owned(t)
@@ -1518,7 +1518,11 @@ func npmSettings(t *testing.T, tool, script, sandbox, before string) string {
 		tool: filepath.Join(dir, "node_modules", filepath.FromSlash(script)),
 	}})
 	name := filepath.Join(dir, "settings.json")
-	writeJSON(t, name, map[string]any{"version": 1, "sandbox": sandbox, "tools": tools})
+	settings := map[string]any{"version": 1, "tools": tools}
+	if sandbox != "" {
+		settings["sandbox"] = sandbox
+	}
+	writeJSON(t, name, settings)
 	return name
 }
 
