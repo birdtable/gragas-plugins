@@ -45,6 +45,6 @@ jobs:
           fi
           curl -fsSLO "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/$asset"
           echo "$sum  $asset" | sha256sum -c -
-          case $asset in *.zip) unzip -q "$asset" ;; *) tar -xzf "$asset" ;; esac
+          case $asset in *.zip) 7z x -y "$asset" >/dev/null ;; *) tar -xzf "$asset" ;; esac
           dirname "$(find "$PWD" -type f \( -name lychee -o -name lychee.exe \))" >>"$GITHUB_PATH"
       - run: bash trial/reports/run.sh
