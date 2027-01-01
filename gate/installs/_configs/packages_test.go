@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -69,8 +70,9 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	settings := settingsFile(t, bundleDir, "", "none")
 	env := append(freshHome(home), "GRAGAS_GIT="+git, "GRAGAS_BASE_REF=base", "COLUMNS=10000",
-		"GRAGAS_CONFIG="+settingsFile(t, bundleDir, "", "none"),
+		"GRAGAS_CONFIG="+settings,
 		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.invalid",
 		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.invalid")
 
@@ -90,23 +92,36 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 
 	// What init prints for the project and for tsc is followed to the letter. A hook line and gragas's own CI steps call
 	// gragas by name, which is on no PATH here, and the workflow below has a check of its own. The line that runs tsc by
-	// hand is one of the CI's, run below once the rule is waived.
+	// hand is one of the CI's, run below once the rule is waived. The env line names the base ref, which env has above.
+	outside, tools := owned(t), map[string]string{}
 	var ci []string
 	for _, l := range lines {
+		t.Logf("init prints %s %s, %s %s: %s", l.Kind, l.Tool, l.Place.How, l.Place.File, l.Text)
+		if l.Kind == "hook" || l.Kind == "run" || l.Kind == "env" || l.Kind == "ci" && l.Tool != "tsc" {
+			continue
+		}
+		text := filledIn(t, l.Text, outside)
 		switch {
 		case l.Kind == "ci":
-			if l.Tool == "tsc" {
-				ci = append(ci, l.Text)
-			}
-		case l.Kind == "hook" || l.Kind == "run":
+			ci = append(ci, text)
 		case l.Place.How == "command":
-			run(t, dir, env, "bash", "-c", l.Text)
-		case l.Place.How == "value" || l.Place.How == "entry":
-			setAt(t, filepath.Join(dir, filepath.FromSlash(l.Place.File)), l.Place.At, l.Text, l.Place.How == "entry")
+			run(t, dir, env, "bash", "-c", text)
+		// the entry of a tools file for the program installed outside the project
+		case l.Kind == "install" && l.Place.How == "entry" && l.Place.File == "":
+			key, program, ok := strings.Cut(text, ": ")
+			if !ok {
+				t.Fatalf("no entry of a tools file in %q", text)
+			}
+			tools[key] = program
+			file := filepath.Join(outside, "tools.json")
+			writeJSON(t, file, map[string]any{"version": 1, "tools": tools})
+			writeJSON(t, settings, map[string]any{"version": 1, "sandbox": "none", "tools": file})
+		case (l.Place.How == "value" || l.Place.How == "entry") && l.Place.File != "":
+			setAt(t, filepath.Join(dir, filepath.FromSlash(l.Place.File)), l.Place.At, text, l.Place.How == "entry")
 		case l.Place.How == "line" && l.Place.File != "":
-			addLine(t, filepath.Join(dir, filepath.FromSlash(l.Place.File)), l.Text)
+			addLine(t, filepath.Join(dir, filepath.FromSlash(l.Place.File)), text)
 		default:
-			t.Errorf("init prints a line this test does not follow: %s, %s: %s", l.Kind, l.Place.How, l.Text)
+			t.Errorf("init prints a line this test does not follow: %s, %s: %s", l.Kind, l.Place.How, text)
 		}
 	}
 	const libLine = "node_modules/.bin/tsc --noEmit -p lib/tsconfig.json"
@@ -162,7 +177,7 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 	if len(shown) != 1 {
 		t.Fatalf("check names %d second lines, want one: %q", len(shown), shown)
 	}
-	second := strings.TrimPrefix(shown[0], "tsc: ")
+	second := filledIn(t, strings.TrimPrefix(shown[0], "tsc: "), outside)
 	out, code := try(dir, env, "bash", "-c", second)
 	if code != 0 || strings.Contains(out, "TS7030") {
 		t.Errorf("%q ends %d and must not report the rule left out\n%s", second, code, out)
@@ -173,6 +188,17 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 	if code == 0 || !strings.Contains(out, "lib/index.ts") || !strings.Contains(out, "TS2322") {
 		t.Errorf("%q ends %d on a type error planted in lib, want it red at lib/index.ts\n%s", libLine, code, out)
 	}
+}
+
+// filledIn is text with outside in place of the folder init leaves a person to pick. A part in angle brackets that is
+// left ends the test, so no shell reads it.
+func filledIn(t *testing.T, text, outside string) string {
+	t.Helper()
+	text = strings.ReplaceAll(text, "<folder-outside-the-project>", outside)
+	if regexp.MustCompile(`<[^<>]+>`).MatchString(text) {
+		t.Fatalf("init prints a line with a part left to fill in: %s", text)
+	}
+	return text
 }
 
 // document is the JSON document a run of name writes, whatever it ends on.
