@@ -1,0 +1,42 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "0.71.1",
+    "version_from": "manifest",
+    "mark": "made",
+    "inputs": [],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "pinned",
+            "target": "config",
+            "severity": "error",
+            "options": {
+              "rego": "package gragas.pinned\n\nimport rego.v1\n\ndeny contains msg if {\n\tinput.image == \"latest\"\n\tmsg := \"pin it\"\n}\n",
+              "today": false
+            },
+            "trial": false,
+            "rules": [
+              "r.1"
+            ],
+            "files": [
+              "**/*.yml"
+            ],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [],
+    "left_out": [],
+    "level": [],
+    "changed": [],
+    "shown": []
+  }
+}
