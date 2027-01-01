@@ -98,9 +98,13 @@ With no print the file is unread. `gragas check` does not ask `compare` of this 
 config comes from the read of its rules.
 
 The record of your weaker lines is written from these answers. A config you share as a package, imported by its name
-from your `node_modules`, is judged with the rest of your config. One your config imports from a file, by a path such
-as `./team.config.js`, is not: the plan that `gragas upgrade` shows names `eslint` under "Tools left out of the record
-of your weaker lines", with the import it refused, and `gragas check` says ESLint's rules are not checked, and why.
+from your `node_modules`, is judged by what ESLint prints with it. What it sets for some folders or files alone may not
+be seen: see "Folders with other rules".
+
+A config your own imports from a file, by a path such as `./team.config.js`, is not judged. `gragas check` says that
+ESLint's rules are not checked, names the import, and does not pass. Until your ESLint config has been recorded once,
+`gragas upgrade` at the release you hold shows it in its plan too, under "Tools left out of the record of your weaker
+lines". An upgrade to another release runs no tool and does not say it.
 
 Once the config imports the built file, the read of the project's own config for its rules reads that file first. Two
 things are asked of it:
