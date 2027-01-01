@@ -187,6 +187,10 @@ func (Conftest) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
+	given, err := handed(req.Config, ours)
+	if err != nil {
+		return wire.EntriesResponse{}, err
+	}
 	j := judgedBy(s, theirs)
 	byKey, options := map[string]wire.Severity{}, map[string]wire.Value{}
 	for _, f := range theirs {
@@ -205,7 +209,7 @@ func (Conftest) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 			}
 		}
 	}
-	for _, p := range ours {
+	for _, p := range slices.Concat(ours, given) {
 		byKey[p.name] = p.severity
 		options[p.name] = p.options
 	}

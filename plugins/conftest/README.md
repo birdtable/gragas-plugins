@@ -52,6 +52,9 @@ A rule on trial whose policy has a `deny` is told it is not done, since it ends 
 `exempt`, and an entry that one package alone has. A policy of the project's own takes another package than `gragas`,
 and runs apart, as above.
 
+`entries` reads a placed policy back with its options. It does the same for a bare `<name>.rego` among the files of a
+config that starts with the header `build` writes; no run takes a policy from there.
+
 An entry names its files in `files`: patterns as git's `:(glob)` reads them, counted from the root, of letters, digits
 and `/ . _ - *` alone, with no empty part, `.` or `..`. A build refuses an entry without one and any other pattern. In a
 package, a pattern starting `**/` is held to the package's folder, and the folder takes the same signs.

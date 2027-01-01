@@ -324,7 +324,7 @@ func split(have []wire.Result, fixtures []string) ([]wire.File, []built, error) 
 				theirs = append(theirs, f)
 				continue
 			}
-			p, err := readBuilt(f.Path, f.Data.Text())
+			p, err := readBuilt("/have", presetsDir+"/", f.Path, f.Data.Text())
 			if err != nil {
 				return nil, nil, err
 			}
@@ -335,15 +335,47 @@ func split(have []wire.Result, fixtures []string) ([]wire.File, []built, error) 
 	return theirs, ours, nil
 }
 
-func readBuilt(name, text string) (built, error) {
+// handed is the rulebook's policies among the files of a config, as gragas hands a built file back to entries: a bare
+// <name>.rego that starts with the header build writes. Each is held to what a placed one is held to, and a name
+// stands once among them and the placed files. Entries alone asks: no run takes a policy from there.
+func handed(config []wire.Config, placed []built) ([]built, error) {
+	seen := map[string]bool{}
+	for _, p := range placed {
+		seen[p.name] = true
+	}
+	var out []built
+	for i, c := range config {
+		if c.Data == nil || c.Path != path.Base(c.Path) || !strings.HasSuffix(c.Path, ".rego") {
+			continue
+		}
+		text := c.Data.Text()
+		if _, below, _ := strings.Cut(text, "\n"); !strings.HasPrefix(text, headerStart) && !strings.HasPrefix(below, headerStart) {
+			continue
+		}
+		at := fmt.Sprintf("/config/%d/data", i)
+		p, err := readBuilt(at, "", c.Path, text)
+		if err != nil {
+			return nil, err
+		}
+		if seen[p.name] {
+			return nil, plugin.Refusedf(at, "the policy %s is handed in twice", p.name)
+		}
+		seen[p.name] = true
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+// readBuilt is the policy file at name, which is to stand in the folder dir. at is where a refusal points.
+func readBuilt(at, dir, name, text string) (built, error) {
 	p := built{path: name, name: strings.TrimSuffix(path.Base(name), ".rego")}
 	blanked, line, why := blank(text)
 	if why != "" {
-		return p, plugin.Refusedf("/have", "%s line %d: %s", name, line, why)
+		return p, plugin.Refusedf(at, "%s line %d: %s", name, line, why)
 	}
 	h, body, found := readHeader(text)
-	if !found || name != presetsDir+"/"+p.name+".rego" || !policyName.MatchString(p.name) || regoPackage(blanked) != "gragas."+p.name {
-		return p, plugin.Refusedf("/have", "%s is not a policy the rulebook wrote; gragas preset --apply writes its files again", name)
+	if !found || name != dir+p.name+".rego" || !policyName.MatchString(p.name) || regoPackage(blanked) != "gragas."+p.name {
+		return p, plugin.Refusedf(at, "%s is not a policy the rulebook wrote; gragas preset --apply writes its files again", name)
 	}
 	if h.Added {
 		body = strings.TrimSuffix(body, "\n")
@@ -358,7 +390,7 @@ func readBuilt(name, text string) (built, error) {
 		err = json.Unmarshal(written, &stated)
 	}
 	if err != nil || unserved(stated) != "" {
-		return p, plugin.Refusedf("/have", "%s states options the rulebook does not write; gragas preset --apply writes its files again", name)
+		return p, plugin.Refusedf(at, "%s states options the rulebook does not write; gragas preset --apply writes its files again", name)
 	}
 	p.severity, p.lines, p.options = h.Severity, stated.Read == readLines, wire.Value(written)
 	return p, nil

@@ -197,3 +197,65 @@ func TestAnEditedPlacedPolicyReadsBackOtherwise(t *testing.T) {
 		}
 	}
 }
+
+// TestAPolicyOfTheConfigReadsBack: gragas hands a built file to entries in config, at its bare name, where no glob of
+// the plan matches it. One that starts with the header build writes is the rulebook's, and gives its entry back.
+func TestAPolicyOfTheConfigReadsBack(t *testing.T) {
+	given := `{"rego":` + strconv.Quote(pinnedText) + `}`
+	entry := ruled("pinned", nil, "r.1")
+	entry.Options = wire.Value(given)
+	made, err := buildOf(wire.BuildRequest{Mark: "made"}, entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var config []wire.Config
+	for _, f := range made.Files {
+		config = append(config, conf(f.Path, f.Text))
+	}
+	entries := func(config []wire.Config, have ...wire.Result) ([]wire.Entry, error) {
+		got, err := Conftest{}.Entries(wire.EntriesRequest{Gathered: gathered(config, have...), Target: "config"})
+		return got.Entries, err
+	}
+	want := wire.Value(given)
+	got, err := entries(config)
+	if err != nil || len(got) != 1 || got[0].Key != "pinned" || got[0].Severity != wire.SeverityError || !sameOptions(got[0].Options, want) {
+		t.Errorf("the built files: %+v, %v, want %+v", got, err, want)
+	}
+
+	text := made.Files[0].Text
+	edited := strings.Replace(text, "input.bad", "input.bat", 1)
+	if got, err := entries([]wire.Config{conf("pinned.rego", edited)}); err != nil || len(got) != 1 || sameOptions(got[0].Options, want) {
+		t.Errorf("an edited text: %+v, %v", got, err)
+	}
+	// Neither a file without the header nor one in a folder is the rulebook's.
+	for _, c := range []wire.Config{conf("pinned.rego", pinnedText), conf("x/pinned.rego", text), conf("pinned.txt", text)} {
+		if got, err := entries([]wire.Config{c}); err != nil || len(got) != 0 {
+			t.Errorf("%s: %+v, %v, want no entry", c.Path, got, err)
+		}
+	}
+	for name, c := range map[string][]wire.Config{
+		"another name":                   {conf("other.rego", text)},
+		"no policy name":                 {conf("Pinned.rego", text)},
+		"another package":                {conf("pinned.rego", strings.Replace(text, "gragas.pinned", "gragas.other", 1))},
+		"a header build did not write":   {conf("pinned.rego", strings.Replace(text, `"error",`, `"error","more":1,`, 1))},
+		"an option build does not write": {conf("pinned.rego", strings.Replace(text, `"error",`, `"error","options":{"list":"all"},`, 1))},
+		"twice":                          {conf("pinned.rego", text), conf("pinned.rego", text)},
+	} {
+		if got, err := entries(c); err == nil || !strings.Contains(err.Error(), "pinned") && !strings.Contains(err.Error(), "other") && !strings.Contains(err.Error(), "Pinned") {
+			t.Errorf("%s: %+v, %v, want refused", name, got, err)
+		}
+	}
+	placed := read(0, 0, file(presetsDir+"/pinned.rego", text))
+	if got, err := entries([]wire.Config{conf("pinned.rego", text)}, placed); err == nil || !strings.Contains(err.Error(), "twice") {
+		t.Errorf("handed in and placed: %+v, %v, want refused", got, err)
+	}
+	// A read at a bare path stays the project's own, whose package may not be the rulebook's.
+	if got, err := entries(nil, read(0, 0, file("pinned.rego", text))); err == nil || !strings.Contains(err.Error(), "is the rulebook's") {
+		t.Errorf("a read at a bare path: %+v, %v", got, err)
+	}
+}
+
+func sameOptions(a, b wire.Value) bool {
+	var x, y map[string]any
+	return json.Unmarshal([]byte(a), &x) == nil && json.Unmarshal([]byte(b), &y) == nil && reflect.DeepEqual(x, y)
+}
