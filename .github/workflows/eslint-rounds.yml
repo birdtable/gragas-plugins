@@ -28,10 +28,6 @@ jobs:
         with:
           go-version-file: go.work
           cache: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22.23.4
-          package-manager-cache: false
       # Where the runner has this setting, it refuses the namespaces the sandbox is made of.
       - name: allow the sandbox
         run: |
@@ -47,6 +43,11 @@ jobs:
           GOTOOLCHAIN="$(sh gate/read-pins.sh GOTOOLCHAIN)"
           pin="$(sh gate/read-pins.sh GRAGAS_PIN)"
           export GOTOOLCHAIN
+
+          # The runner's own Node, as gragas's CI takes it: one set up by an action lies below /opt, which gragas does
+          # not trust and so does not start.
+          command -v node
+          node --version
 
           git clone --quiet --no-checkout . "$RUNNER_TEMP/before"
           git -C "$RUNNER_TEMP/before" checkout --quiet --detach "$BEFORE"

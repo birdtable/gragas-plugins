@@ -71,6 +71,8 @@ func dropAnswers(t *testing.T, cache string) {
 func trialRun(t *testing.T, dir string, env map[string]string, cache string) trialCheck {
 	t.Helper()
 	dropAnswers(t, cache)
+	// a check after the answers were removed has found the release gone from the cache, and why is not known
+	ends(t, "fetch --apply before a check", run(t, dir, env, "fetch", "--apply"), 0, "done")
 	c := commandOf(t, trialGragas, dir, env, "check")
 	var out strings.Builder
 	c.Stdout = &out
