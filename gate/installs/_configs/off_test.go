@@ -12,7 +12,8 @@ import (
 
 // TestAProjectKeepsItsRulesAtOff. Risk: a project that switched a rule off before gragas came, in its own config or in
 // one it shares, has no line that records it, so check is red on the day gragas comes, or a rule switched off later
-// passes with the old ones. A config imported from a file is not judged, and the risk there is that nothing says so.
+// passes with the old ones. A config imported from a file is read file by file, and the risk there is that an off in
+// that file is not seen.
 //
 // Windows has no network block, and gragas runs an npm tool's print behind one alone. There both cases want the tool
 // named as left out of the record with that reason, and no weaker line of it: the recorded off is shown on Linux alone.
@@ -20,62 +21,49 @@ func TestAProjectKeepsItsRulesAtOff(t *testing.T) {
 	onHostedRunner(t)
 	t.Run("shared as a package", func(t *testing.T) {
 		o := projectAtOff(t, sharedPackage)
-		if onWindows {
-			leftOutWithNoBlock(t, o)
-			return
-		}
-		// a comparison that did not run leaves upgrade at 0
-		upgraded, code := try(o.dir, o.env, o.bin, "upgrade", "--apply")
-		if code != 0 {
-			t.Fatalf("upgrade ended %d\n%s", code, upgraded)
-		}
-		// check can end 0 over a rule it could not see, so the record itself is read
-		recordsAtOff(t, o.dir, o.tool, upgraded, "go.errors.1", "go.errors.2")
-		o.commit(t)
-
-		out := checked(t, o.dir, o.env, o.bin, o.tool)
-		if msg, there := out.notChecked[o.tool]; there {
-			t.Errorf("check did not check %s: %s\n%s", o.tool, msg, out.text)
-		}
-		if out.code != 0 {
-			t.Fatalf("the first check ended %d, want 0\n%s", out.code, out.text)
-		}
-
-		write(t, filepath.Join(o.dir, o.own), o.config(true, ", \"eqeqeq\": \"off\""))
-		out = checked(t, o.dir, o.env, o.bin, o.tool)
-		if out.code != 1 || !strings.Contains(strings.Join(out.findings, "\n"), `"rule":"go.errors.3"`) {
-			t.Errorf("a later off ended %d, want 1 with a finding of go.errors.3\n%s", out.code, out.text)
-		}
+		keptAtOff(t, o, func() {
+			write(t, filepath.Join(o.dir, o.own), o.config(true, ", \"eqeqeq\": \"off\""))
+		})
 	})
 	t.Run("imported from a file", func(t *testing.T) {
 		o := projectAtOff(t, sharedFile)
-		if onWindows {
-			leftOutWithNoBlock(t, o)
-			return
-		}
-		refused := `it imports "` + sharedFile + `"`
-
-		// the plan that is only shown ends declined
-		plan, code := try(o.dir, o.env, o.bin, "upgrade")
-		said := strings.Join(strings.Fields(plan), " ")
-		_, leftOut, there := strings.Cut(said, "Tools left out of the record of your weaker lines")
-		if code != 6 || !there || !strings.Contains(leftOut, o.tool+": ") || !strings.Contains(leftOut, refused) {
-			t.Errorf("the plan of upgrade ended %d, want 6 with %s left out of the record because %s\n%s", code, o.tool, refused, plan)
-		}
-		upgraded, code := try(o.dir, o.env, o.bin, "upgrade", "--apply")
-		if code != 0 {
-			t.Fatalf("upgrade ended %d\n%s", code, upgraded)
-		}
-		t.Logf("upgrade --apply printed:\n%s", upgraded)
-		notCompared(t, o.dir, o.tool)
-		o.commit(t)
-
-		out := checked(t, o.dir, o.env, o.bin, o.tool)
-		t.Logf("check printed:\n%s", out.text)
-		if out.code == 0 || !strings.Contains(out.notChecked[o.tool], sharedFile) {
-			t.Errorf("check ended %d and says of %s %q, want an end that is not 0 and why %s is not checked", out.code, o.tool, out.notChecked[o.tool], o.tool)
-		}
+		keptAtOff(t, o, func() {
+			write(t, filepath.Join(o.dir, sharedFile), "export default [{ rules: { \"no-console\": \"off\", \"eqeqeq\": \"off\" } }];\n")
+		})
 	})
+}
+
+// keptAtOff records the project's offs, wants check green over them, and wants the off that later writes found.
+func keptAtOff(t *testing.T, o atOff, later func()) {
+	t.Helper()
+	if onWindows {
+		leftOutWithNoBlock(t, o)
+		return
+	}
+	// a comparison that did not run leaves upgrade at 0
+	upgraded, code := try(o.dir, o.env, o.bin, "upgrade", "--apply")
+	if code != 0 {
+		t.Fatalf("upgrade ended %d\n%s", code, upgraded)
+	}
+	t.Logf("upgrade --apply printed:\n%s", upgraded)
+	// check can end 0 over a rule it could not see, so the record itself is read
+	recordsAtOff(t, o.dir, o.tool, upgraded, "go.errors.1", "go.errors.2")
+	o.commit(t)
+
+	out := checked(t, o.dir, o.env, o.bin, o.tool)
+	t.Logf("check printed:\n%s", out.text)
+	if msg, there := out.notChecked[o.tool]; there {
+		t.Errorf("check did not check %s: %s\n%s", o.tool, msg, out.text)
+	}
+	if out.code != 0 {
+		t.Fatalf("the first check ended %d, want 0\n%s", out.code, out.text)
+	}
+
+	later()
+	out = checked(t, o.dir, o.env, o.bin, o.tool)
+	if out.code != 1 || !strings.Contains(strings.Join(out.findings, "\n"), `"rule":"go.errors.3"`) {
+		t.Errorf("a later off ended %d, want 1 with a finding of go.errors.3\n%s", out.code, out.text)
+	}
 }
 
 // leftOutWithNoBlock applies the upgrade and wants what is true without a network block: the tool named as left out
@@ -230,23 +218,5 @@ func recordsAtOff(t *testing.T, dir, tool, upgraded string, rules ...string) {
 	slices.Sort(recorded)
 	if !slices.Equal(recorded, rules) {
 		t.Fatalf("the record holds weaker lines of %q, want one each of %q\n%s\nupgrade printed:\n%s", recorded, rules, data, upgraded)
-	}
-}
-
-// notCompared fails where the record says that tool's config was compared: a row that names it, or a line of it.
-func notCompared(t *testing.T, dir, tool string) {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join(dir, ".gragas", "baseline.jsonl"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for line := range strings.Lines(string(data)) {
-		var row struct{ Kind, Tool string }
-		if err := json.Unmarshal([]byte(line), &row); err != nil {
-			t.Fatalf("a line of the record is no JSON: %v\n%s", err, data)
-		}
-		if row.Tool == tool && (row.Kind == "tool" || row.Kind == "weaker" || row.Kind == "weaker-value") {
-			t.Errorf("the record says %s was compared\n%s", tool, data)
-		}
 	}
 }
