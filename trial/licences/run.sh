@@ -57,7 +57,13 @@ ask optional-false-in-workspace "$work/optional" red 'licence ISC: semver'
 project "$work/dev" "$mit" "$mit" 'dev: true'
 printf '{"name":"b","version":"1.0.0","optionalDependencies":{"semver":"7.6.3"}}\n' >"$work/dev/b/package.json"
 (cd "$work/dev" && pnpm install --silent --no-frozen-lockfile)
-ask dev-true-in-workspace "$work/dev" red 'licence ISC: semver'
+ask dev-true-in-workspace "$work/dev" red 'sets only, dev or production'
+
+# A forbidden licence in devDependencies alone: a list of one kind would not hold it.
+project "$work/devonly" "$mit" "$mit"
+printf '{"name":"b","version":"1.0.0","devDependencies":{"semver":"7.6.3"}}\n' >"$work/devonly/b/package.json"
+(cd "$work/devonly" && pnpm install --silent --no-frozen-lockfile)
+ask bad-licence-in-dev-dependencies "$work/devonly" red 'licence ISC: semver'
 
 project "$work/hook" "$mit" '"semver":"7.6.3"'
 printf 'module.exports = { hooks: { updateConfig: (c) => { process.stderr.write("PNPMFILE RAN\\n"); return c } } }\n' >"$work/hook/.pnpmfile.cjs"
@@ -67,7 +73,7 @@ grep -q 'PNPMFILE RAN' <<<"$said" && { echo 'TRIAL pnpmfile-kept-out: WRONG, the
 # A workspace file written as one mapping in braces, which the script's look for "only" does not find.
 project "$work/braces" "$mit" '"semver":"7.6.3"'
 printf '{packages: [a, b], only: dev}\n' >"$work/braces/pnpm-workspace.yaml"
-ask braces-only-dev "$work/braces" red 'licence ISC: semver'
+ask braces-only-dev "$work/braces" red 'declares semver, which the list does not hold'
 
 # Many named files: Windows takes about 32,000 characters on a command line.
 many() { # many <dir> <count>
