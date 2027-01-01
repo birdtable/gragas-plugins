@@ -57,9 +57,10 @@ and `/ . _ - *` alone, with no empty part, `.` or `..`. A build refuses an entry
 package, a pattern starting `**/` is held to the package's folder, and the folder takes the same signs.
 
 A policy's options may also hold `list`, and the one word served is `pnpm-licences`: the script then makes pnpm's list
-of the licences of every project's packages (`pnpm -r licenses list --json`) in a folder of its own, and hands it to the
+of the licences of every project's packages (`pnpm -r licenses list --json --production --dev`) in a folder of its own, and hands it to the
 run as one more input, which every policy of the run sees. The policy that judges it takes exactly one path that starts
-with `/` and ends with `/pnpm-licences.json`, so no file git tracks stands in for it, and it denies an empty list, the
+with `/`, or on Windows with a drive letter and `/` (`^([A-Za-z]:)?/`, since Git's shell hands Conftest `C:/...`),
+and ends with `/pnpm-licences.json`, so no file git tracks stands in for it, and it denies an empty list, the
 licence `Unknown`, and a dependency a `package.json` declares that the list does not hold. The script keeps the
 project's `.pnpmfile.cjs` out, sets `optional`, `dev` and `production` over the project's settings, and ends red where
 `pnpm-workspace.yaml` starts a line with `only`. It ends with Conftest's own exit code, and red where pnpm fails or
@@ -72,7 +73,7 @@ writes nothing. So:
 A policy's options may also hold `report`, one of `go`, `lychee`, `node`, `playwright` and `vitest`, and `today: true`.
 The script then hands the run one more input for each: a copy of the report named `report-<word>.json` (`.xml` for
 Node), and `today.json`, `{"today": "YYYY-MM-DD"}`, the day in UTC. As with the licence list, a policy takes exactly one
-path that starts with `/` and ends with that name. One report serves a whole project, at a fixed path below the folder
+path that starts with `/`, or on Windows with a drive letter and `/` (`^([A-Za-z]:)?/`), and ends with that name. One report serves a whole project, at a fixed path below the folder
 the script runs in, written by the project's own line before the gate, in CI in the same job:
 
 | word | path | the line that writes it |
@@ -95,6 +96,7 @@ new file.
 What stays unseen:
 
 - a file deleted or renamed, where git was told of it, and a file put back with an older time;
+- a file changed inside a submodule, since git lists the submodule's folder alone;
 - a report brought by a cache or an artifact, a run narrowed to some tests or packages, and that a report is whatever
   the project's own line wrote;
 - Vitest's report leaves out errors outside a test, so the test line's own exit code has to end the job;
