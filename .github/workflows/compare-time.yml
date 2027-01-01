@@ -1,7 +1,7 @@
 # .github/workflows/compare-time.yml: how long one compare of golangci-lint's built module takes over a large
 # made-up config, compiled and interpreted. A trial, not to land. By hand: a push to the branch trial/compare-time.
 # It runs the branch's code, so its token reads the repository and nothing else, and it holds no secret. It pushes
-# nothing and builds no plugin.wasm: the module beside the program is golangci-lint 8.0.0 as it was built.
+# nothing: the module it builds from the branch's source stays on the runner and goes with it.
 name: compare-time
 
 on:
@@ -25,10 +25,14 @@ jobs:
         with:
           go-version-file: go.work
           cache: false
-      - name: time compare, compiled and interpreted
+      - name: build golangci-lint's module from this source, to be thrown away
+        run: go run github.com/go-task/task/v3/cmd/task@v3.54.0 wasm -- plugins/golangci-lint "$RUNNER_TEMP/plugin.wasm"
+      - name: time compare, compiled and interpreted, at each size
         working-directory: trial/compare-time
         env:
           GOWORK: "off"
         run: |
           nproc
-          go run . -module plugin.wasm
+          for kib in 360 20 60 120; do
+            go run . -module "$RUNNER_TEMP/plugin.wasm" -kib "$kib"
+          done

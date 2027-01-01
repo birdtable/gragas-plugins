@@ -138,8 +138,8 @@ func timed(name string, config wazero.RuntimeConfig, wasm, in []byte, runs int) 
 		if err := json.Unmarshal(out.Bytes(), &answer); err != nil || answer.OK == nil {
 			return fmt.Errorf("call %d answered no lines: %.300s", i, out.String())
 		}
-		fmt.Printf("%s: call %d took %.2f s of %s, %d lines, %d bytes answered, memory %d MiB\n",
-			name, i, took.Seconds(), timeLimit, len(answer.OK.Lines), out.Len(), mem.peak>>20)
+		fmt.Printf("%s: call %d took %.2f s of %s, %d lines, %d bytes answered, sha256 %x, memory %d MiB\n",
+			name, i, took.Seconds(), timeLimit, len(answer.OK.Lines), out.Len(), sha256.Sum256(out.Bytes()), mem.peak>>20)
 	}
 	return nil
 }
