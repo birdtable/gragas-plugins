@@ -103,7 +103,8 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 
 	// What init prints for the project and for tsc is followed to the letter. The line that runs tsc by hand is one of
 	// the CI's, run below once the rule is waived.
-	outside, tools := owned(t), map[string]string{}
+	// with slashes, as bash reads a backslash of a Windows path as its own sign
+	outside, tools := filepath.ToSlash(owned(t)), map[string]string{}
 	var ci []string
 	for _, l := range lines {
 		t.Logf("init prints %s %s, %s %s: %s", l.Kind, l.Tool, l.Place.How, l.Place.File, l.Text)
