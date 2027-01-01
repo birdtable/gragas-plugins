@@ -2,7 +2,7 @@ package gragas.tests_playwright
 
 mine contains item if {
 	some item in input
-	startswith(item.path, "/")
+	regex.match(`^([A-Za-z]:)?/`, item.path)
 	endswith(item.path, "/report-playwright.json")
 }
 

@@ -3,7 +3,7 @@ package gragas.tests_go
 # The report is taken by its whole path, which no file git tracks has.
 mine contains item if {
 	some item in input
-	startswith(item.path, "/")
+	regex.match(`^([A-Za-z]:)?/`, item.path)
 	endswith(item.path, "/report-go.json")
 }
 

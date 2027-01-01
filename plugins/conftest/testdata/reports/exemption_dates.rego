@@ -3,7 +3,7 @@ package gragas.exemption_dates
 # exemptions.json is [{"rule": "...", "until": "YYYY-MM-DD"}], and until is the last day an exemption holds.
 todays contains item if {
 	some item in input
-	startswith(item.path, "/")
+	regex.match(`^([A-Za-z]:)?/`, item.path)
 	endswith(item.path, "/today.json")
 }
 
@@ -47,7 +47,7 @@ deny contains {"msg": sprintf("the exemption of %s has no day it ends", [object.
 	not real(object.get(item.contents, "until", ""))
 }
 
-deny contains {"msg": sprintf("the exemption of %s ended on %s", [item.contents.rule, item.contents.until]), "file": item.path} if {
+deny contains {"msg": sprintf("the exemption of %s ended on %s", [object.get(item.contents, "rule", "?"), item.contents.until]), "file": item.path} if {
 	some item in exemptions
 	real(item.contents.until)
 	item.contents.until < today
