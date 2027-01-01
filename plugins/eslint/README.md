@@ -88,11 +88,23 @@ packages the built file imports, with the rules that need each.
 
 `compare` reads what ESLint printed of the project's own config against the same entries, and says for each rule
 whether it is covered, stricter, weaker or extra. A print holds no line numbers, so an answer names the file with line 0.
+A rule that the project's config holds as off is weaker, whether or not its entry names files: the line gives the file,
+the folders and the value in force, which is what recording it needs. Only a rule that the config does not hold at all
+is missing. An extra line is a setting that no rule explains, and its `theirs` holds the setting's `name`.
 Where a line's two sides differ in the value alone, `ours` and `theirs` are the values. Where severity or options
 differ too, each is an object that says them.
 
 With no print the file is unread. `gragas check` does not ask `compare` of this plugin: what it says of a project's
 config comes from the read of its rules.
+
+The record of your weaker lines is written from these answers. A config you share as a package, imported by its name
+from your `node_modules`, is judged by what ESLint prints with it. What it sets for some folders or files alone may not
+be seen: see "Folders with other rules".
+
+A config your own imports from a file, by a path such as `./team.config.js`, is not judged. `gragas check` says that
+ESLint's rules are not checked, names the import, and does not pass. Until your ESLint config has been recorded once,
+`gragas upgrade` at the release you hold shows it in its plan too, under "Tools left out of the record of your weaker
+lines". An upgrade to another release runs no tool and does not say it.
 
 Once the config imports the built file, the read of the project's own config for its rules reads that file first. Two
 things are asked of it:
@@ -224,10 +236,12 @@ storybook takes them from the prints of such files, and then takes 21 folders at
 A config read prints the config of a JavaScript and a TypeScript file at the root, and of one in each folder that
 `files`, `ignores` and `globalIgnores` name plainly. A pattern names the folders written before its first glob sign, a
 leading `**/` passed over: `src/te*/**` names `src/`. With no glob sign, a last part with a dot after its first
-character is taken for a file, so `.storybook` is a folder, and the pattern then names the folder that holds the file. A
+character is taken for a file, so `.storybook` is a folder, and the pattern then names the folder that holds the file.
+No print is asked for in `node_modules` or below it: ESLint ignores it by itself. A pattern that takes a folder below it
+back in, as `!node_modules/ours/`, is said not to be looked at, and no rule then reads covered. A
 rule that is on at the root and not on in such a folder has the folder under `scope.notFor` in its options. A rule that is on in such folders and not at the root has an entry that names them under `scope.onlyFor`, and each of
 them where it is on for one of JavaScript and TypeScript alone under `scope.notFor` too. A
-folder of made files that the config ignores as a whole is left out: `node_modules`, `dist`, `build`, `out`, `coverage`,
+folder of made files that the config ignores as a whole is left out: `dist`, `build`, `out`, `coverage`,
 `.next`, `.nuxt`, `.output`, `.svelte-kit`, `.turbo`, `.cache`, `.vercel`, `storybook-static`. So is
 `.gragas/presets`, where gragas puts its built presets. The built file's own ignore of that folder, of `vendor` and of
 `.venv` names no folder.

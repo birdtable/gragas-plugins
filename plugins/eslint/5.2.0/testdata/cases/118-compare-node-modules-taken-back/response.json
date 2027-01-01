@@ -1,0 +1,17 @@
+{
+  "ok": {
+    "lines": [],
+    "missing": [],
+    "unread": [],
+    "unseen": [
+      {
+        "file": "eslint.config.mjs",
+        "why": "the config ignores !**/node_modules/, and no print shows what is off there"
+      },
+      {
+        "file": "eslint.config.mjs",
+        "why": "the config ignores !node_modules/ours/, and no print shows what is off there"
+      }
+    ]
+  }
+}

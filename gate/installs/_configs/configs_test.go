@@ -109,7 +109,11 @@ func (p project) on(goos string) project {
 }
 
 // binding is an entry of the small book: its key, and its value and options as JSON.
-type binding struct{ key, value, options string }
+type binding struct {
+	key, value, options string
+	// noFiles is a rule that names no files, so it holds in every file; any other takes the project's glob.
+	noFiles bool
+}
 
 func golangci(name, file, text string, want outcome) project {
 	return project{
@@ -1296,7 +1300,11 @@ func tables(p project, tool, target string) map[string]string {
 		if b.options != "" {
 			more += `,"options":` + b.options
 		}
-		rules += fmt.Sprintf(`{"id":"go.errors.%d","statement":"Hold the key.","strength":"must","status":"active","origin":"authored","files":[%q],"tags":["go","go.errors","lang"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":%q,"target":%q,"entry":%q,"severity":"error","rung":0,"run_point":"push"%s}]}`+"\n", i+1, glob, tool, target, b.key, more)
+		files := fmt.Sprintf(`"files":[%q],`, glob)
+		if b.noFiles {
+			files = ""
+		}
+		rules += fmt.Sprintf(`{"id":"go.errors.%d","statement":"Hold the key.","strength":"must","status":"active","origin":"authored",%s"tags":["go","go.errors","lang"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":%q,"target":%q,"entry":%q,"severity":"error","rung":0,"run_point":"push"%s}]}`+"\n", i+1, files, tool, target, b.key, more)
 	}
 	return map[string]string{
 		"rulebook/rulebook.json": `{

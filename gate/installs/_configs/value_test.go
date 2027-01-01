@@ -215,11 +215,13 @@ func keeps(t *testing.T, c keeping, own string, offered bool) {
 	}
 	changes := pinChanges(t, dir)
 	if leftOut {
-		why := "Tools left out of the record of your weaker lines " + tool + ": " + tool + " did not print the placed files: " +
-			"the scratch folder for " + tool + " could not be made: the sandboxed level is go-proc's network block, and " +
-			"the sandbox setting is not netblock"
-		if after := strings.Join(strings.Fields(said), " "); !strings.Contains(after, why) {
-			t.Errorf("gragas does not say %q\n%s", why, said)
+		// the words between the two differ from one gragas to the next
+		left := "Tools left out of the record of your weaker lines " + tool + ": " + tool + " did not print the placed files: " +
+			"the scratch folder for " + tool + " could not be made:"
+		const why = "the sandbox setting is not netblock"
+		_, after, there := strings.Cut(strings.Join(strings.Fields(said), " "), left)
+		if !there || !strings.Contains(after, why) {
+			t.Errorf("gragas does not say %q and after it %q\n%s", left, why, said)
 		}
 	}
 	if !asked {

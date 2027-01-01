@@ -1,0 +1,25 @@
+{
+  "ok": {
+    "lines": [
+      {
+        "file": "eslint.config.mjs",
+        "line": 0,
+        "end_line": 0,
+        "rule": "logs",
+        "folders": [
+          ""
+        ],
+        "verdict": "weaker",
+        "ours": {
+          "severity": "error"
+        },
+        "theirs": {
+          "severity": "off"
+        },
+        "looser": true
+      }
+    ],
+    "missing": [],
+    "unread": []
+  }
+}
