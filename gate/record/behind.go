@@ -168,7 +168,7 @@ func probes(root string, p plan) ([]probe, error) {
 			"go.mod":                               "module probe\n\ngo 1.24\n",
 			"main.go":                              "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Printf(\"%d\\n\", \"x\")\n}\n",
 			"tools/go.mod":                         "module probe/tools\n\ngo 1.24\n\ntool cmd/vet\n",
-			".gragas/presets/go/go-analyzers.json": "{\"on\": [\"printf\"]}\n",
+			".gragas/presets/go/go-analyzers.json": "{\"on\": [\"printf\"], \"flags\": {}}\n",
 		}
 		return []probe{{"standard library", call{Op: "findings", Fixtures: []string{"go.mod", "main.go", "tools/go.mod", ".gragas/presets/go/go-analyzers.json"}, Case: 901}, files, false}}, nil
 	}

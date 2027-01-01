@@ -4,9 +4,9 @@
 # module that imports a package of the module cache. A call gragas cannot run without the block, such as one
 # whose config is code, has the job for that side (gate/record/open.go). Its job also shows what golangci-lint does
 # with an import that cannot be loaded. markdownlint-cli2 has gragas ask its version alone (gate/record/ask.go),
-# and the matrix holds the plugins whose rows are still open: go and golangci-lint answer from their built
-# plugin.wasm. The go job also runs the pinned gragas's plugin test on the committed go and conftest
-# bundles. It runs the branch's code, so its token reads the repository and nothing else,
+# and the matrix holds the plugins whose rows are still open: go alone, which answers from its built
+# plugin.wasm. Its job also runs the pinned gragas's plugin test on the committed golangci-lint bundle.
+# It runs the branch's code, so its token reads the repository and nothing else,
 # and it holds no secret. It pushes nothing and builds no plugin.wasm.
 name: plugin-behind
 
@@ -29,7 +29,6 @@ jobs:
       matrix:
         plugin:
           - go
-          - golangci-lint
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -131,10 +130,9 @@ jobs:
             echo "-- stderr"
             head -c 8000 ../stderr
           done
-      # The committed bundles, with the plugin.wasm each carries: nothing is built for them. gragas is installed, and
-      # given a state folder and a settings file of its own, as gate/plugins.sh does it. Both bundles are run, and
-      # the step is red if one is.
-      - name: plugin test of the committed go and conftest bundles
+      # The committed bundle, with the plugin.wasm it carries: nothing is built for it. gragas is installed, and
+      # given a state folder and a settings file of its own, as gate/plugins.sh does it.
+      - name: plugin test of the committed golangci-lint bundle
         if: always() && matrix.plugin == 'go'
         run: |
           go_pin="$(sh gate/read-pins.sh GOTOOLCHAIN)"
@@ -145,17 +143,11 @@ jobs:
           mkdir -m 700 "$tmp/state"
           printf '{"version": 1, "programs": {"git": "%s"}, "sandbox": "netblock"}\n' "$(command -v git)" > "$tmp/settings.json"
           chmod 600 "$tmp/settings.json"
-          bad=0
-          for ref in plugins/go/5.0.1 plugins/conftest/4.0.1; do
-            mkdir -p "$tmp/$ref"
-            cp -R "$ref/." "$tmp/$ref/"
-            echo "== $ref"
-            rc=0
-            (cd "$tmp" && GRAGAS_CONFIG="$tmp/settings.json" XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin test "$ref") || rc=$?
-            echo "plugin test of $ref ended $rc"
-            [ "$rc" = 0 ] || bad=1
-          done
-          exit "$bad"
+          ref=plugins/golangci-lint/8.0.0
+          mkdir -p "$tmp/$ref"
+          cp -R "$ref/." "$tmp/$ref/"
+          cd "$tmp"
+          GRAGAS_CONFIG="$tmp/settings.json" XDG_STATE_HOME="$tmp/state" "$tmp/bin/gragas" plugin test "$ref"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

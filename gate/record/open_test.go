@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -287,6 +288,17 @@ func TestOpenGoHasAFindingsCallOfItsOwn(t *testing.T) {
 		if !slices.Contains(calls[0].call.Fixtures, name) {
 			t.Errorf("%s is laid and is no fixture, so no read of the plan finds it", name)
 		}
+	}
+	// The plugin reads its preset strictly and refuses one with no flags key, so the file laid here is read so too.
+	var preset struct {
+		Build any
+		On    []string
+		Flags map[string]any
+	}
+	dec := json.NewDecoder(strings.NewReader(calls[0].files[".gragas/presets/go/go-analyzers.json"]))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&preset); err != nil || len(preset.On) == 0 || preset.Flags == nil {
+		t.Errorf("go-analyzers.json is not one the plugin takes: %v, on %q, flags %v", err, preset.On, preset.Flags)
 	}
 	work := testkit.TempDir(t)
 	err = withCall(work, work, plan{}, calls[0], func() error {
