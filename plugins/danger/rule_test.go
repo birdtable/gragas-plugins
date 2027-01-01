@@ -72,7 +72,8 @@ func TestTheRuleFileJudgesABump(t *testing.T) {
 			t.Errorf("%s fails %v, want %v", name, got, c.want)
 		}
 	}
-	given := `{"package.json":["M","","{}"]}`
+	// An empty go.mod parses as one with no module, so only the rule file's own check ends this one.
+	given := `{"go.mod":["M","","require x.test/a v1.0.0"]}`
 	if out, err := exec.Command(node, script, given, rule).CombinedOutput(); err == nil {
 		t.Errorf("a side read as empty ends well: %s", out)
 	}

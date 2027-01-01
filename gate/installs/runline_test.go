@@ -19,6 +19,11 @@ const presets = ".gragas/presets/"
 // it, given the placed file, which says the analyzers that run and their flags.
 const vetLine = "go tool -modfile=tools/go.mod go-analyzers --config .gragas/presets/go/go-analyzers.json ./..."
 
+// dangerLine is the one line Danger may be run by. The base is written so that an empty merge-base ends the run, where
+// an empty argument would have Danger compare with a local master.
+const dangerLine = "node node_modules/danger/distribution/commands/danger.js local --base base-0-g$(git merge-base origin/main HEAD) " +
+	"--failOnErrors --dangerfile node_modules/{build}/checkers/danger/dangerfile.js"
+
 // starts is each line's first word: a tool a package manager installs is named at its place in the project, and any
 // other by its name alone.
 var starts = map[string]string{
@@ -26,6 +31,7 @@ var starts = map[string]string{
 	"agnix":         "agnix",
 	"ast-grep":      "node_modules/.bin/ast-grep",
 	"cspell":        "node_modules/.bin/cspell",
+	"danger":        "node",
 	"eslint":        "node_modules/.bin/eslint",
 	"gitleaks":      "gitleaks",
 	"go":            "go",
@@ -107,6 +113,11 @@ func judgeRunLine(name string, m runLined) []string {
 	case name == "go":
 		if line != vetLine {
 			return []string{name + ": the line is not " + vetLine}
+		}
+		return nil
+	case name == "danger":
+		if line != dangerLine {
+			return []string{name + ": the line is not " + dangerLine}
 		}
 		return nil
 	}
@@ -197,6 +208,7 @@ func TestEachBadRunLineIsRefused(t *testing.T) {
 		{"gitleaks", "", "gitleaks git --staged"},
 		{"jscpd", "", "node_modules/.bin/jscpd ."},
 		{"zizmor", "", "zizmor ."},
+		{"danger", "", "node node_modules/danger/distribution/commands/danger.js local --base $(git merge-base origin/main HEAD) --failOnErrors"},
 		{"go", "", "go vet ./..."},
 		{"go", "", "go vet -vettool $(go tool -modfile=tools/go.mod -n go-analyzers) ./..."},
 		{"go", "", "go tool -modfile=tools/go.mod go-analyzers ./..."},

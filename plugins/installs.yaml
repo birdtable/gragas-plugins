@@ -24,6 +24,13 @@ packages:
     clear: "2026-12-05"
     licence: MIT
     source: https://www.npmjs.com/package/@commitlint/cli/v/21.3.0
+  - plugin: danger
+    package: danger
+    version: 14.2.2
+    released: "2026-12-22"
+    clear: "2026-12-29"
+    licence: MIT
+    source: https://www.npmjs.com/package/danger/v/14.2.2
   - plugin: dependency-cruiser
     package: dependency-cruiser
     version: 18.9.0
