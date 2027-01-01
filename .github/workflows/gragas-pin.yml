@@ -1,0 +1,86 @@
+# .github/workflows/gragas-pin.yml: a trial, not for main. The tasks that use the pinned gragas, each
+# a job of its own, with the steps of birdtable/ci's go-lib extra-check job. It runs on a push to
+# trial/gragas-pin alone.
+name: gragas-pin
+on:
+  push:
+    branches: [trial/gragas-pin]
+permissions:
+  contents: read
+jobs:
+  check:
+    if: ${{ !github.event.repository.private }}
+    name: ${{ matrix.task }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        task:
+          - plugins-first
+          - plugins-second
+          - plugins-third
+          - plugins-fourth
+          - plugins-fifth
+          - plugins-sixth
+          - plugins-seventh
+          - plugins-eighth
+          - plugins-ninth
+          - plugins-tenth
+          - plugins-eleventh
+          - plugins-twelfth
+          - plugins-thirteenth
+          - plugins-fourteenth
+          - plugins-fifteenth
+          - plugins-sixteenth
+          - plugins-seventeenth
+          - plugins-eighteenth
+          - plugins-nineteenth
+          - plugins-twentieth
+          - plugins-twenty-first
+          - plugins-twenty-second
+          - plugins-twenty-third
+          - plugins-twenty-fourth
+          - plugins-twenty-fifth
+          - plugins-plants
+          - plugins-oasdiff-rules
+          - plugins-configs-ordinary
+          - plugins-configs-rest
+          - plugins-load-first
+          - plugins-load-second
+    steps:
+      - name: check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: check out birdtable/ci
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: birdtable/ci
+          ref: 695821616b66ac2a3e59712ccff9e13c1e54dc90
+          path: .birdtable-ci
+          persist-credentials: false
+      - name: move birdtable/ci out of the tree
+        run: mv .birdtable-ci "$RUNNER_TEMP/birdtable-ci"
+      - name: set up Go, the cache (read) and the tools
+        uses: birdtable/ci/actions/setup-go-lib@695821616b66ac2a3e59712ccff9e13c1e54dc90
+        with:
+          cache: read
+          scope: unit
+      - name: prepare
+        run: bash gate/ci-prepare.sh
+      - name: let a test make a user namespace
+        env:
+          LABEL: ubuntu-latest
+          RUNNER_OS: ${{ runner.os }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash "$RUNNER_TEMP/birdtable-ci/go-lib/userns.sh"
+      - name: the check
+        timeout-minutes: 10
+        env:
+          JOB: ${{ matrix.task }}
+          TASK: ${{ matrix.task }}
+          MINUTES: 10
+          CI_FULL: "true"
+        run: bash "$RUNNER_TEMP/birdtable-ci/go-lib/extra-check.sh"
