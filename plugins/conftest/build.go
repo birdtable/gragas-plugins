@@ -25,10 +25,14 @@ type policy struct {
 	Rego string `json:"rego"`
 }
 
-// Build writes one policy file for each entry that runs, and beside them the config and the capabilities file the run
-// line names. A rule at report, and a rule left out everywhere, is in no file. One left out of some folders alone runs there too, and is said as not done.
+// Build writes one policy file for each entry that runs, and beside them the config, the capabilities file and the
+// start script of the run line. A rule at report, and a rule left out everywhere, is in no file. One left out of some folders alone runs there too, and is said as not done.
 func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	out := wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}}
+	// The mark is the one foreign text in the start script.
+	if strings.ContainsAny(req.Mark, "\r\n") {
+		return wire.BuildResponse{}, plugin.Refusedf("/mark", "the mark is not one line")
+	}
 	gone := map[string]bool{}
 	leave := func(rule string, folders []string) {
 		if len(folders) == 0 {
@@ -69,6 +73,9 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			}
 			for _, r := range e.Rules {
 				denies[r] = true
+				if e.Trial && !gone[r] {
+					out.NotDone = append(out.NotDone, wire.NotDone{Rule: r, What: "level", Folders: []string{pkg.Folder}, Why: "the policy's deny rule ends the run red, also for a rule on trial"})
+				}
 			}
 		}
 	}
@@ -78,7 +85,8 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			out.NotDone = append(out.NotDone, wire.NotDone{Rule: l.Rule, What: "level-warn", Folders: l.Folders, Why: "the policy's deny rule ends the run red whatever level the project sets"})
 		}
 	}
-	for _, key := range slices.Sorted(maps.Keys(built)) {
+	keys := slices.Sorted(maps.Keys(built))
+	for _, key := range keys {
 		p := built[key]
 		text := p.Rego
 		if !strings.HasSuffix(text, "\n") {
@@ -97,7 +105,8 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		}
 		out.Files = append(out.Files,
 			wire.BuiltFile{Path: builtConfig, Text: config, Role: wire.RoleBuilt},
-			wire.BuiltFile{Path: builtCapabilities, Text: marked(req.Mark), Role: wire.RoleBuilt})
+			wire.BuiltFile{Path: builtCapabilities, Text: marked(req.Mark), Role: wire.RoleBuilt},
+			wire.BuiltFile{Path: builtScript, Text: script(req.Mark, keys), Role: wire.RoleBuilt})
 	}
 	return out, nil
 }

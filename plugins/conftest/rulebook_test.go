@@ -29,7 +29,7 @@ func TestTheRulebooksRunStandsApartFromTheProjects(t *testing.T) {
 	argv := got.Steps[0].Run.Argv
 	for _, want := range []string{"--capabilities", "--show-builtin-errors", "--no-fail=false", "--suppress-exceptions=false",
 		"--quiet=false", "--ignore=", "--data=", "--update=", "--all-namespaces", "ignore", "--combine",
-		"{scratch}/" + presetsDir} {
+		"{scratch}/" + presetsDir + "/a.rego", "{scratch}/" + presetsDir + "/b.rego"} {
 		if !slices.Contains(argv, want) {
 			t.Errorf("no %s in %v", want, argv)
 		}

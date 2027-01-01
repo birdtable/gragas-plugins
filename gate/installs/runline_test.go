@@ -19,12 +19,16 @@ const presets = ".gragas/presets/"
 // it, given the placed file, which says the analyzers that run and their flags.
 const vetLine = "go tool -modfile=tools/go.mod go-analyzers --config .gragas/presets/go/go-analyzers.json ./..."
 
+// conftestLine is held letter for letter: it starts the script the plugin's build writes, which gragas's lock holds.
+const conftestLine = "sh .gragas/presets/conftest/run.sh"
+
 // starts is each line's first word: a tool a package manager installs is named at its place in the project, and any
 // other by its name alone.
 var starts = map[string]string{
 	"actionlint":    "actionlint",
 	"agnix":         "agnix",
 	"ast-grep":      "node_modules/.bin/ast-grep",
+	"conftest":      "sh",
 	"cspell":        "node_modules/.bin/cspell",
 	"eslint":        "node_modules/.bin/eslint",
 	"gitleaks":      "gitleaks",
@@ -48,7 +52,6 @@ var noLine = map[string]string{
 	"claude-code":        "a harness, not a linter",
 	"claude-review":      "a harness, not a linter",
 	"commitlint":         "it reads a commit message, not the tree",
-	"conftest":           "only the project knows its inputs",
 	"dependency-cruiser": "only the project knows its source folders",
 	"goreleaser":         "nothing runs it before a release",
 	"lychee":             "asks the network",
@@ -107,6 +110,11 @@ func judgeRunLine(name string, m runLined) []string {
 	case name == "go":
 		if line != vetLine {
 			return []string{name + ": the line is not " + vetLine}
+		}
+		return nil
+	case name == "conftest":
+		if line != conftestLine {
+			return []string{name + ": the line is not " + conftestLine}
 		}
 		return nil
 	}
@@ -202,6 +210,8 @@ func TestEachBadRunLineIsRefused(t *testing.T) {
 		{"go", "", "go tool -modfile=tools/go.mod go-analyzers ./..."},
 		{"go", "", "go run example.com/x@latest ./..."},
 		{"lychee", "", "lychee ."},
+		{"conftest", "", "sh run.sh"},
+		{"conftest", "", "conftest test ."},
 		{"a-new-plugin", "", ""},
 	} {
 		var m runLined

@@ -41,7 +41,7 @@ func TestBuildWritesOnePolicyFileAnEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(paths(got.Files), []string{"pinned.rego", "c.toml", "caps.json"}) || len(got.Lines) != 0 {
+	if !slices.Equal(paths(got.Files), []string{"pinned.rego", "c.toml", "caps.json", "run.sh"}) || len(got.Lines) != 0 {
 		t.Fatalf("files = %v, lines = %+v", paths(got.Files), got.Lines)
 	}
 	if got.Files[0].Text != `# gragas-run: {"severity":"error"}`+"\n"+good || got.Files[1].Text != "" || strings.TrimSuffix(got.Files[2].Text, "\n") != strings.TrimSuffix(string(capabilities), "\n") {
@@ -74,7 +74,7 @@ func TestBuildLeavesOutWhatTheProjectDecided(t *testing.T) {
 		}
 	}
 	got, err := buildOf(wire.BuildRequest{LeftOut: []wire.RuleLeftOut{{Rule: "r.1", Folders: []string{"a"}}}}, entry)
-	if err != nil || !slices.Equal(paths(got.Files), []string{"pinned.rego", "c.toml", "caps.json"}) || len(got.NotDone) != 1 {
+	if err != nil || !slices.Equal(paths(got.Files), []string{"pinned.rego", "c.toml", "caps.json", "run.sh"}) || len(got.NotDone) != 1 {
 		t.Errorf("left out of a folder: %+v, %v", got, err)
 	}
 	// A deny ends the gate red whatever level the project sets, so the level is said as not done.
@@ -87,6 +87,36 @@ func TestBuildLeavesOutWhatTheProjectDecided(t *testing.T) {
 	got, err = buildOf(wire.BuildRequest{Level: []wire.RuleLevel{{Rule: "r.1", Level: wire.SetWarn}}}, warning)
 	if err != nil || len(got.NotDone) != 0 || !strings.HasPrefix(got.Files[0].Text, `# gragas-run: {"severity":"warning"}`) {
 		t.Errorf("a warn policy set to warn: %+v, %v", got.NotDone, err)
+	}
+}
+
+// TestTheScriptHoldsTheMarkAndThePolicyNamesAlone: a rule's text, its name and a project's folders stand nowhere in it.
+func TestTheScriptHoldsTheMarkAndThePolicyNamesAlone(t *testing.T) {
+	other := ruled("also", policy{Rego: strings.Replace(good, "gragas.pinned", "gragas.also", 1)}, "r.$(x)")
+	got, err := buildOf(wire.BuildRequest{Mark: "made by us", LeftOut: []wire.RuleLeftOut{{Rule: "r.1", Folders: []string{"$(y)"}}}}, ruled("pinned", policy{Rego: good}, "r.1"), other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "# made by us\n" + scriptHead + "exec conftest test --config-file .gragas/presets/conftest/c.toml --capabilities .gragas/presets/conftest/caps.json" +
+		" --policy .gragas/presets/conftest/also.rego --policy .gragas/presets/conftest/pinned.rego" +
+		" --parser ignore --combine --all-namespaces --show-builtin-errors --no-fail=false --ignore= --data= --update= -- \"$@\"\n"
+	last := got.Files[len(got.Files)-1]
+	if last.Path != "run.sh" || last.Text != want {
+		t.Errorf("%s:\n%s", last.Path, last.Text)
+	}
+	for _, mark := range []string{"a\nrm x", "a\rb"} {
+		if _, err := buildOf(wire.BuildRequest{Mark: mark}, ruled("pinned", policy{Rego: good}, "r.1")); err == nil || !strings.Contains(err.Error(), "one line") {
+			t.Errorf("mark %q: %v", mark, err)
+		}
+	}
+}
+
+func TestBuildNamesARuleOnTrialThatStillDenies(t *testing.T) {
+	entry := ruled("pinned", policy{Rego: good}, "r.1")
+	entry.Trial = true
+	got, err := buildOf(wire.BuildRequest{}, entry)
+	if err != nil || len(got.NotDone) != 1 || got.NotDone[0].Rule != "r.1" || got.NotDone[0].What != "level" {
+		t.Errorf("%+v, %v", got.NotDone, err)
 	}
 }
 

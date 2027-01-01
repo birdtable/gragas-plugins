@@ -44,13 +44,17 @@ rules yet: when a rule binds conftest, it names those rules as not checked.
 An entry of the rulebook is one policy: its key is `<name>`, and its options hold `rego`, a text in package
 `gragas.<name>` with no `exception`, and with `deny` or `violation` rules where the entry is at error, or `warn` rules where it is
 at warning: the run line's exit code comes from that word alone. A project that sets such an error to `warn` is told it is not done. `build` writes it to
-`.gragas/presets/conftest/<name>.rego`, with an empty config `c.toml` and a capabilities file `caps.json`. A policy of
+`.gragas/presets/conftest/<name>.rego`, with an empty config `c.toml`, a capabilities file `caps.json` and the start script
+`run.sh`, which the run line `sh .gragas/presets/conftest/run.sh` starts. The script takes git's list of files and starts
+Conftest once, naming each policy file: a file added to that folder is not loaded, and a missing one ends the run red.
+A rule on trial whose policy has a `deny` is told it is not done, since it ends the run red. A policy of
 the project's own takes another package than `gragas`, and runs apart, as above.
 
 One run judges every policy. Conftest reads each file as lines of text, and all of them as one input:
 `[{"path": ..., "contents": [[{"Value": ..., "Original": ...}]]}]`. So a policy:
 
-- picks its files by `path`;
+- picks its files by the end of `path` after a `/`: it starts `./` in a project and with another folder in a proof, so
+  "only at the root" can't be proven and run alike;
 - reads `Original`, never `Value`, which has lost backslashes and spaces at the end, and takes a `\r` off the end;
 - reads YAML or JSON itself. `yaml.unmarshal` gives the first document alone, so the text is cut at each line that
   begins one (`---`). A file the policy is for that `yaml.is_valid` or `json.is_valid` refuses is a finding;
@@ -65,11 +69,11 @@ The limits:
 
 - A proof holds that every policy checked something and that no exception was reported. In a project, gragas prints the
   run line and the gate that runs it sees Conftest's exit code alone.
-- The line names every file git tracks, as the shell splits the list. A name with a space, `*`, `?` or `[...]` is passed
-  over in silence where its pieces name other files (`[id]/page.tsx` beside `i/page.tsx`, `x y` beside `x` and `y`), and
-  otherwise ends the run with an error. A file named `-` is read from standard input instead. A name git quotes, and a
-  list too long for the system, end the run with an error. The list is never split over several runs: a policy would see
-  a part of the files.
+- The run takes every file git tracks. A name git quotes (a line's end, a quote, a backslash or a control character), a
+  tracked submodule or link to a folder, an empty list and a list too long for the system each end the run red, so a
+  project with one can't be green. The list is never split over several runs: a policy would see a part of the files.
+- A rulebook with no policy builds no script, so a printed run line ends red.
+- The script needs `sh`, `git` and `sed`; on Windows, Git's own shell has them.
 - Conftest's time for a line of text grows with the square of its length, so a minified file of some MB holds the run
   for minutes.
 - A file that is not UTF-8 reaches a policy as broken text.

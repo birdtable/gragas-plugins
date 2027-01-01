@@ -5,7 +5,8 @@
 Since 4.0.1.
 
 - The plugin has `build` and `compare`: a rulebook can carry Rego policies. `build` writes them to
-  `.gragas/presets/conftest`, and one run, printed as the run line, judges the files git tracks by all of them.
+  `.gragas/presets/conftest`, and one run, which the run line starts with the built `run.sh`, judges the
+  files git tracks by all of them.
 
 ## 4.0.1
 

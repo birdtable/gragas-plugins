@@ -15,8 +15,8 @@ import (
 
 // The rulebook's policies run apart from the project's own, in one run with every setting as a flag, so the project's
 // conftest.toml changes nothing there. Conftest reads every file as lines of text and all of them as one input. The
-// manifest's run line is the same run over the files git tracks, with the config and capabilities file build writes;
-// a proof places its own copies of both, and never takes an example's.
+// manifest's run line starts the script build writes, which is the same run over the files git tracks, with the config
+// and capabilities file build writes; a proof places its own copies of both, and never takes an example's.
 
 // capabilities is what a policy of the rulebook may call: OPA 1.21.1's list, without what reaches the network, the
 // process, the clock or chance, and with none of Conftest's own functions, two of which read any file.
@@ -27,6 +27,7 @@ var capabilities []byte
 const (
 	builtConfig        = "c.toml"
 	builtCapabilities  = "caps.json"
+	builtScript        = "run.sh"
 	placedCapabilities = ".gragas-conftest/capabilities.json"
 	placedConfig       = ".gragas-conftest/conftest.toml"
 )
@@ -42,6 +43,49 @@ func marked(mark string) string {
 	enc.SetEscapeHTML(false)
 	_ = enc.Encode(mark)
 	return `{"//":` + strings.TrimSuffix(quoted.String(), "\n") + ",\n" + strings.TrimPrefix(text, "{")
+}
+
+// runFlags is the words of the rulebook's run, the proof's and the project's alike, but for "--" and what follows.
+// Each policy is named by its file: Conftest loads every .rego below a folder, and one a project adds there could take
+// the rulebook's failures out with an exception.
+func runFlags(config, caps string, policies []string) []string {
+	argv := []string{"test", "--config-file", config, "--capabilities", caps}
+	for _, p := range policies {
+		argv = append(argv, "--policy", p)
+	}
+	return append(argv, "--parser", "ignore", "--combine", "--all-namespaces", "--show-builtin-errors",
+		"--no-fail=false", "--ignore=", "--data=", "--update=")
+}
+
+// scriptHead is the project's run up to Conftest. A name is split from the next at a line's end alone, no pattern is
+// expanded, and "./" before it keeps "-" and "--no-fail" names. Whatever cannot be judged ends the run red.
+const scriptHead = `set -euf
+names=$(git -c core.quotePath=false ls-files)
+[ -n "$names" ] || { echo 'conftest: git names no file' >&2; exit 1; }
+nl='
+'
+case "$nl$names" in *"$nl\""*) echo 'conftest: git quotes a file name, which is not judged' >&2; exit 1 ;; esac
+names=$(printf '%s\n' "$names" | sed 's,^,./,')
+IFS=$nl
+set -- $names
+for n; do
+	[ ! -d "$n" ] || { printf 'conftest: %s is a folder, which is not judged\n' "$n" >&2; exit 1; }
+done
+`
+
+// script is the start script build writes. Nothing stands in it but the mark and the policies' names, which hold no
+// sign a shell reads.
+func script(mark string, names []string) string {
+	policies := make([]string, len(names))
+	for i, n := range names {
+		policies[i] = presetsDir + "/" + n + ".rego"
+	}
+	head := ""
+	if mark != "" {
+		head = "# " + mark + "\n"
+	}
+	flags := runFlags(presetsDir+"/"+builtConfig, presetsDir+"/"+builtCapabilities, policies)
+	return head + scriptHead + "exec " + program + " " + strings.Join(flags, " ") + " -- \"$@\"\n"
 }
 
 // said is what build writes above a policy, for the findings to read.
@@ -132,11 +176,13 @@ func rulebookSteps(ours []built, fixtures []string) []wire.Step {
 	if len(ours) == 0 {
 		return nil
 	}
-	argv := []string{"test", "--config-file", "{scratch}/" + placedConfig, "--capabilities", "{scratch}/" + placedCapabilities,
-		"--policy", "{scratch}/" + presetsDir, "--parser", "ignore", "--combine", "--all-namespaces", "--show-builtin-errors",
-		"--no-fail=false", "--ignore=", "--data=", "--update=",
-		// These change what is printed, which only a proof reads.
-		"--suppress-exceptions=false", "--quiet=false", "--output", "json", "--no-color", "--"}
+	policies := make([]string, len(ours))
+	for i, p := range ours {
+		policies[i] = "{scratch}/" + p.path
+	}
+	// The words added change what is printed, which only a proof reads.
+	argv := append(runFlags("{scratch}/"+placedConfig, "{scratch}/"+placedCapabilities, policies),
+		"--suppress-exceptions=false", "--quiet=false", "--output", "json", "--no-color", "--")
 	for _, f := range fixtures {
 		argv = append(argv, "{scratch}/"+f)
 	}

@@ -206,9 +206,9 @@ func TestManifestAnswers(t *testing.T) {
 	}
 	want := map[string]any{
 		"delivery": "place", "extends": false,
-		"place":    []any{builtConfig, builtCapabilities},
-		"setting":  map[string]any{"file": builtConfig, "argv": []any{"-c", "{file}"}},
-		"build":    map[string]any{"names": []any{"*.rego", builtConfig, builtCapabilities}, "inputs": []any{}, "mark": true},
+		"place":    []any{builtConfig, builtCapabilities, builtScript},
+		"setting":  map[string]any{"file": builtScript, "argv": []any{"{file}"}},
+		"build":    map[string]any{"names": []any{"*.rego", builtConfig, builtCapabilities, builtScript}, "inputs": []any{}, "mark": true},
 		"provides": []any{"plan", "entries", "findings", "build", "compare"},
 	}
 	for key, w := range want {
@@ -226,14 +226,13 @@ func TestManifestAnswers(t *testing.T) {
 	}
 }
 
-// TestTheRunLineIsTheProofsRun holds the manifest's run line to the run a proof makes: the same words up to "--", but
-// for where the files lie and what only changes the print.
+// TestTheRunLineIsTheProofsRun holds the manifest's run line to the script build writes, and the script's words up to
+// "--" to the run a proof makes, but for where the files lie and what only changes the print.
 func TestTheRunLineIsTheProofsRun(t *testing.T) {
 	wiring, _ := manifest(t)["wiring"].(map[string]any)
 	line, _ := wiring["run_line"].(string)
-	flags, files, ok := strings.Cut(line, " -- ")
-	if !ok || files != "$(git ls-files)" || len(line) > 256 {
-		t.Fatalf("run_line %d long, files %q", len(line), files)
+	if want := "sh " + presetsDir + "/" + builtScript; line != want {
+		t.Fatalf("run_line %q, want %q", line, want)
 	}
 	// gragas takes a run line only where it holds the setting's words as they stand (check_project_ci_tools.go).
 	setting, _ := manifest(t)["setting"].(map[string]any)
@@ -242,30 +241,30 @@ func TestTheRunLineIsTheProofsRun(t *testing.T) {
 	for _, w := range argv {
 		words = append(words, strings.ReplaceAll(fmt.Sprint(w), "{file}", presetsDir+"/"+fmt.Sprint(setting["file"])))
 	}
-	if filled := strings.Join(words, " "); filled == "" || !strings.Contains(line, " "+filled+" ") {
+	if filled := strings.Join(words, " "); filled == "" || !strings.Contains(" "+line+" ", " "+filled+" ") {
 		t.Errorf("run_line does not hold the setting's words %q", filled)
 	}
-	short := map[string]string{"-c": "--config-file", "-p": "--policy"}
+	_, exec, ok := strings.Cut(script("", []string{"a"}), "\nexec conftest ")
+	flags, files, cut := strings.Cut(exec, " -- ")
+	if !ok || !cut || files != "\"$@\"\n" {
+		t.Fatalf("the script ends %q", exec)
+	}
 	placed := map[string]string{
 		presetsDir + "/" + builtConfig:       "{scratch}/" + placedConfig,
 		presetsDir + "/" + builtCapabilities: "{scratch}/" + placedCapabilities,
-		presetsDir:                           "{scratch}/" + presetsDir,
+		presetsDir + "/a.rego":               "{scratch}/" + presetsDir + "/a.rego",
 	}
-	var got []string
-	for _, w := range strings.Fields(flags)[1:] {
-		if to, ok := short[w]; ok {
-			w = to
-		}
+	got := strings.Fields(flags)
+	for i, w := range got {
 		if to, ok := placed[w]; ok {
-			w = to
+			got[i] = to
 		}
-		got = append(got, w)
 	}
-	proof := rulebookSteps([]built{{name: "a"}}, nil)[0].Run.Argv
+	proof := rulebookSteps([]built{{name: "a", path: presetsDir + "/a.rego"}}, nil)[0].Run.Argv
 	printing := []string{"--suppress-exceptions=false", "--quiet=false", "--output", "json", "--no-color", "--"}
 	want := slices.DeleteFunc(slices.Clone(proof), func(w string) bool { return slices.Contains(printing, w) })
 	if !slices.Equal(got, want) {
-		t.Errorf("run_line %v\n proof %v", got, want)
+		t.Errorf("script %v\n proof %v", got, want)
 	}
 }
 
