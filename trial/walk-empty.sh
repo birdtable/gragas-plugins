@@ -64,6 +64,13 @@ cp "$work/rows.jsonl" "$rows"
 grep -F '"id":"supply.workflows.4"' "$rows" | grep -F '"status":"active"' | grep -F '"entry":"severity"'
 [ "$(git diff --numstat -- "$rows" | cut -f1,2)" = $'1\t1' ] || { echo "::error::more than the one row changed"; exit 1; }
 git add "$rows"
+# The plugin writes this tool's preset, so in this clone the tool's presets are not written by hand.
+tools=rulebook/tools.jsonl
+sed -E '/"tool_id":"shellcheck"/s/"hand_written_presets":true/"hand_written_presets":false/' "$tools" >"$work/tools.jsonl"
+cp "$work/tools.jsonl" "$tools"
+[ "$(git diff --numstat -- "$tools" | cut -f1,2)" = $'1\t1' ] || { echo "::error::not one line of the tools changed"; exit 1; }
+grep -F '"tool_id":"shellcheck"' "$tools" | grep -F '"hand_written_presets":false'
+git add "$tools"
 # release.sh approves and releases with the gragas that the rulebook pins, which may not know a manifest member of
 # a module under trial: in this clone the pin is the gragas under trial.
 row="gragas: {commit: $sha}"
