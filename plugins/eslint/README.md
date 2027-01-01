@@ -97,6 +97,11 @@ differ too, each is an object that says them.
 With no print the file is unread. `gragas check` does not ask `compare` of this plugin: what it says of a project's
 config comes from the read of its rules.
 
+The record of your weaker lines is written from these answers. A config you share as a package, imported by its name
+from your `node_modules`, is judged with the rest of your config. One your config imports from a file, by a path such
+as `./team.config.js`, is not: the plan that `gragas upgrade` shows names `eslint` under "Tools left out of the record
+of your weaker lines", with the import it refused, and `gragas check` says ESLint's rules are not checked, and why.
+
 Once the config imports the built file, the read of the project's own config for its rules reads that file first. Two
 things are asked of it:
 
