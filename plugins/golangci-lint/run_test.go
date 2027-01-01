@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"slices"
 	"strings"
@@ -291,5 +292,30 @@ func TestAFixtureRunsCopyCountsFromTheRunsFolder(t *testing.T) {
 	}
 	if want := []string{`"relative-path-mode": "gitroot" -> "relative-path-mode": "wd"`}; len(was) != len(is) || !slices.Equal(differ, want) {
 		t.Errorf("the copy differs by %q", differ)
+	}
+}
+
+// TestAnImportThatCannotBeLoadedDidNotRun: the tool reports it as one typecheck result and no other finding of any
+// package, so the answer is not clean, whatever else it holds. The two messages are golangci-lint's own, over a module
+// whose go.mod names the import and over one whose go.mod does not.
+func TestAnImportThatCannotBeLoadedDidNotRun(t *testing.T) {
+	for _, said := range []string{
+		`could not import example.invalid/missing (broken/broken.go:3:8: unrecognized import path \"example.invalid/missing\": https fetch: Get \"https://example.invalid/missing?go-get=1\": dial tcp: lookup example.invalid on 127.0.0.53:53: no such host)`,
+		`could not import example.invalid/missing (broken/broken.go:3:8: no required module provides package example.invalid/missing; to add it:\n\tgo get example.invalid/missing)`,
+	} {
+		for _, files := range [][]string{nil, {"broken/broken.go", "found/found.go"}} {
+			res := ran(0, 1, "", [2]string{"typecheck", "broken/broken.go"}, [2]string{"errcheck", "found/found.go"})
+			res.Stdout.Data = bytes.Replace(res.Stdout.Data, []byte(`"text":"m"`), []byte(`"text":"`+said+`"`), 1)
+			r := findingsOf(t, files, res)
+			if r.Ran || len(r.Findings) != 0 || r.Why != "typecheck: could not import example.invalid/missing (broken/broken.go)" {
+				t.Fatalf("%d files: %+v", len(files), r)
+			}
+		}
+	}
+	// An ordinary type error beside another finding stays a finding, and so does another linter's message of these words.
+	res := ran(0, 1, "", [2]string{"typecheck", "a/bad.go"}, [2]string{"revive", "a/bad.go"})
+	res.Stdout.Data = bytes.Replace(res.Stdout.Data, []byte(`"ruleId":"revive","level":"error","message":{"text":"m"}`), []byte(`"ruleId":"revive","level":"error","message":{"text":"could not import x"}`), 1)
+	if r := findingsOf(t, nil, res); !r.Ran || len(r.Findings) != 2 {
+		t.Fatalf("%+v", r)
 	}
 }

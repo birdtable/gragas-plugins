@@ -97,24 +97,28 @@ jobs:
           fi
       # What the pinned golangci-lint prints, and how it ends, where one package of a made-up module imports
       # something that cannot be loaded and another has an ordinary finding: once with the import named in
-      # go.mod and go.sum, once without. The linter's flags are adapter.yaml's. It shows and judges
+      # go.mod and go.sum, once without. The control has the package with the finding alone, so it shows that the
+      # finding is one the run reports where every import loads. The linter's flags are adapter.yaml's. It shows and judges
       # nothing, so it is never red.
       - name: an import that cannot be loaded
         if: always() && matrix.plugin == 'golangci-lint'
         run: |
           sh gate/hatch.sh tools fetch -C . --pins tools.yaml --bin "$RUNNER_TEMP/unloaded/bin" --platform linux/amd64 golangci-lint
-          for module in named unnamed; do
-            mkdir -p "$RUNNER_TEMP/unloaded/$module/broken" "$RUNNER_TEMP/unloaded/$module/found"
+          for module in named unnamed control; do
+            mkdir -p "$RUNNER_TEMP/unloaded/$module/found"
             printf 'module probe\n\ngo 1.24\n' > "$RUNNER_TEMP/unloaded/$module/go.mod"
-            printf 'package broken\n\nimport _ "example.invalid/missing"\n' > "$RUNNER_TEMP/unloaded/$module/broken/broken.go"
+            if [ "$module" != control ]; then
+              mkdir -p "$RUNNER_TEMP/unloaded/$module/broken"
+              printf 'package broken\n\nimport _ "example.invalid/missing"\n' > "$RUNNER_TEMP/unloaded/$module/broken/broken.go"
+            fi
             printf 'package found\n\nimport "os"\n\nfunc F() {\n\tos.Remove("x")\n}\n' > "$RUNNER_TEMP/unloaded/$module/found/found.go"
           done
           printf '\nrequire example.invalid/missing v1.0.0\n' >> "$RUNNER_TEMP/unloaded/named/go.mod"
           # Made-up sums: with none Go stops before it tries to get the module, and no download can succeed.
           printf 'example.invalid/missing v1.0.0 %s\nexample.invalid/missing v1.0.0/go.mod %s\n' h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= > "$RUNNER_TEMP/unloaded/named/go.sum"
-          for module in named unnamed; do
+          for module in named unnamed control; do
             cd "$RUNNER_TEMP/unloaded/$module"
-            echo "== the import $module in go.mod"
+            echo "== the module $module"
             if "$RUNNER_TEMP/unloaded/bin/golangci-lint" run --show-stats=false --max-issues-per-linter=0 \
               --max-same-issues=0 --uniq-by-line=false --output.text.path /dev/null --output.sarif.path stdout \
               ./... > ../stdout 2> ../stderr; then
