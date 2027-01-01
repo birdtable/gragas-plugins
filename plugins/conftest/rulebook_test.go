@@ -323,3 +323,30 @@ func TestAProofsPlanAndFindingsTakeThePoliciesOfTheConfig(t *testing.T) {
 		}
 	}
 }
+
+// A proof leaves a fixture with the name of a config file out of its folder, where the policy then stands.
+func TestAFixtureNamedAsAHandedPolicyIsRefused(t *testing.T) {
+	for _, read := range []string{"", readLines} {
+		entry := ruled("pinned", nil, "r.1")
+		entry.Options = wire.Value(`{"rego":` + strconv.Quote(pinnedText) + `,"read":` + strconv.Quote(read) + `}`)
+		made, err := buildOf(wire.BuildRequest{}, entry)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var config []wire.Config
+		for _, f := range made.Files {
+			config = append(config, conf(f.Path, f.Text))
+		}
+		for _, name := range []string{"pinned.rego", "Pinned.rego"} {
+			round, have := 1, []wire.Result{}
+			if read == readLines {
+				round, have = 2, []wire.Result{{Round: 1, Kind: wire.KindRead, Files: []wire.File{file(name, pinnedText)}}}
+			}
+			got, err := Conftest{}.Plan(wire.PlanRequest{Gathered: gathered(config, have...), For: wire.ForRun, Target: "config",
+				Round: round, Fixtures: []string{name}})
+			if err == nil || !strings.Contains(err.Error(), "loads policy files from") {
+				t.Errorf("%q, %s: %+v, %v, want refused", read, name, got, err)
+			}
+		}
+	}
+}

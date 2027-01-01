@@ -141,7 +141,12 @@ func runPlan(req wire.PlanRequest, s settings) (wire.PlanResponse, error) {
 		if !plain(f) {
 			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/body/fixtures/%d", i), "the fixture %q is not a plain relative path inside the project", f)
 		}
-		if loadsAsPolicy(f, append(slices.Clone(s.policy), presetsDir)) {
+		// A proof leaves out a fixture with the name of a config file, so a handed policy would be judged in its place.
+		from := append(slices.Clone(s.policy), presetsDir)
+		for _, p := range ours {
+			from = append(from, p.path)
+		}
+		if loadsAsPolicy(f, from) {
 			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/body/fixtures/%d", i), "the fixture %q lies where Conftest loads policy files from", f)
 		}
 		argv = append(argv, "{scratch}/"+f)
