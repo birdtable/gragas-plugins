@@ -1,9 +1,9 @@
 # .github/workflows/eslint-rounds.yml: a trial on the branch trial/eslint-rounds, which is never merged. Over a
 # new TypeScript project it takes the time of ESLint's own runs under the eslint plugin of c779d70f and under this
 # tree's, and holds this tree's `entries` answer side by side to the one in order, byte for byte. The program is
-# .github/trial/eslint_rounds_test.go.txt. gragas is the commit gate/pins.conf names; the helpers that set the
-# project up are the test files of birdtable/gragas f62be1df0, which is that commit with tests added. It runs the
-# branch's code, so its token reads the repository and nothing else, and it holds no secret. It pushes nothing.
+# .github/trial/eslint_rounds_test.go.txt. gragas is the commit gate/pins.conf names, and its own test files set the
+# project up. It runs the branch's code, so its token reads the repository and nothing else, and it holds no secret.
+# It pushes nothing.
 name: eslint-rounds
 
 on:
@@ -41,7 +41,6 @@ jobs:
       - name: ESLint's runs timed, and its entries compared
         env:
           GOPRIVATE: github.com/birdtable
-          HELPERS: f62be1df00d90566c41a6c91e542f0cf26596a1a
           BEFORE: c779d70fe27246cbb008b8041b6d7be997aa617f
         run: |
           set -eu
@@ -62,9 +61,6 @@ jobs:
             -ldflags "-X main.version=v1.2.3 -X main.commit=abc1234 -X main.callLimit=4m0s -X main.callReport=$RUNNER_TEMP/slowest-call" \
             ./cmd/gragas)
 
-          [ "$(git -C "$RUNNER_TEMP/gragas" merge-base "$pin" "$HELPERS")" = "$pin" ]
-          git -C "$RUNNER_TEMP/gragas" diff --stat "$pin" "$HELPERS"
-          git -C "$RUNNER_TEMP/gragas" checkout --quiet "$HELPERS" -- internal/journeys
           cp .github/trial/eslint_rounds_test.go.txt "$RUNNER_TEMP/gragas/internal/journeys/zz_eslint_rounds_test.go"
 
           export TRIAL_GRAGAS="$RUNNER_TEMP/gragas-timed"
