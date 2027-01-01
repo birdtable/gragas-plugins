@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -121,6 +122,11 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 			ci = append(ci, text)
 		case toShell:
 			if out, code := try(dir, env, "bash", "-c", text); code != 0 {
+				t.Errorf("%q ends %d\n%s", text, code, out)
+			}
+		case toWords:
+			words, _ := programWords(text)
+			if out, code := try(dir, env, words[0], words[1:]...); code != 0 {
 				t.Errorf("%q ends %d\n%s", text, code, out)
 			}
 		case toTools:
@@ -246,6 +252,7 @@ const (
 	skipped  = "skipped"
 	toCI     = "ci"
 	toShell  = "shell"
+	toWords  = "program and words"
 	toTools  = "tools file"
 	toConfig = "config"
 	toFile   = "file"
@@ -283,7 +290,43 @@ func followedAs(l wiringLine, outside string) (to, text string) {
 	if !whole {
 		return unfilled, text
 	}
+	if to == toShell && strings.HasPrefix(text, inWords) {
+		if _, ok := programWords(text); !ok {
+			return unknown, text
+		}
+		return toWords, text
+	}
 	return to, text
+}
+
+// inWords begins the sentence gragas prints for a command where the shell has no safe line for its program.
+const inWords = "run the program "
+
+// programWords is the program and its words out of that sentence, each word as %q writes it, and whether text is the
+// whole of such a sentence.
+func programWords(text string) (words []string, ok bool) {
+	rest, starts := strings.CutPrefix(text, inWords)
+	rest, ends := strings.CutSuffix(rest, " (the program, then its words), by hand")
+	if !starts || !ends {
+		return nil, false
+	}
+	for {
+		quoted, err := strconv.QuotedPrefix(rest)
+		if err != nil {
+			return nil, false
+		}
+		word, err := strconv.Unquote(quoted)
+		if err != nil {
+			return nil, false
+		}
+		words = append(words, word)
+		if rest = rest[len(quoted):]; rest == "" {
+			return words, true
+		}
+		if rest, ok = strings.CutPrefix(rest, " "); !ok {
+			return nil, false
+		}
+	}
 }
 
 // filledIn is text with outside in place of the folder init leaves a person to pick, and whether no part in angle
@@ -309,6 +352,8 @@ func TestEachPrintedLineGoesWhereItsPlaceSays(t *testing.T) {
 	}{
 		{line("import", "tsc", "value", "tsconfig.json", "./built.json"), toConfig, "./built.json"},
 		{line("install", "tsc", "command", "", "npm install --prefix "+folder+"/tsc typescript@6.0.3"), toShell, "npm install --prefix /o/tsc typescript@6.0.3"},
+		{line("install", "tsc", "command", "", `run the program "npm" "--prefix" "`+folder+`/t s" "a\"b" (the program, then its words), by hand`), toWords, `run the program "npm" "--prefix" "/o/t s" "a\"b" (the program, then its words), by hand`},
+		{line("install", "tsc", "command", "", `run the program "npm" install (the program, then its words), by hand`), unknown, `run the program "npm" install (the program, then its words), by hand`},
 		{line("install", "tsc", "entry", "", "tsc@6.0.3: "+folder+"/tsc/bin/tsc"), toTools, "tsc@6.0.3: /o/tsc/bin/tsc"},
 		{line("run", "tsc", "command", "", "node_modules/.bin/tsc --noEmit"), skipped, "node_modules/.bin/tsc --noEmit"},
 		{line("ci", "tsc", "entry", ".github/workflows/gragas.yml", "node_modules/.bin/tsc --noEmit"), toCI, "node_modules/.bin/tsc --noEmit"},
