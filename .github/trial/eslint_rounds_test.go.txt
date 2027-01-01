@@ -217,6 +217,13 @@ func trialOnce(t *testing.T, dir string, env map[string]string, cache string) tr
 			t.Logf("kept file %s: its answer is no JSON object, %d bytes, beginning %q", filepath.Base(path), len(data), data[:min(len(data), 200)])
 			return nil
 		}
+		// what the plugin gave stands under "ok"
+		ok := members["ok"]
+		members = nil
+		if err := json.Unmarshal(ok, &members); err != nil {
+			t.Logf("kept file %s: its answer holds no object ok, %d bytes, beginning %q", filepath.Base(path), len(data), data[:min(len(data), 200)])
+			return nil
+		}
 		keys := slices.Sorted(maps.Keys(members))
 		t.Logf("kept answer %s: members %v, %d bytes", filepath.Base(path), keys, len(data))
 		if _, ok := members["entries"]; ok {
