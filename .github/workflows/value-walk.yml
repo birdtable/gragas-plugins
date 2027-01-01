@@ -1,0 +1,43 @@
+# .github/workflows/value-walk.yml: a trial on the branch trial/value-walk: the walk of a project that keeps its
+# own number of a rule, every row of it. By hand: a push to that branch. It runs the branch's code, so its token
+# reads the repository and nothing else, and it holds no secret. It pushes nothing and builds no plugin.wasm.
+name: value-walk
+
+on:
+  push:
+    branches: [trial/value-walk]
+
+permissions:
+  contents: read
+
+jobs:
+  walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.4
+          package-manager-cache: false
+      # Where the runner has this setting, it refuses the namespaces the sandbox is made of.
+      - name: allow the sandbox
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+      - name: the tools the tests run
+        run: sh gate/ci-prepare.sh
+      - name: a project keeps its own number of a rule
+        env:
+          GOPRIVATE: github.com/birdtable
+        run: go -C gate/installs test -count=1 -timeout 25m -v -run '^TestAWeakerLineIsKeptWithItsNumber$' ./_configs
