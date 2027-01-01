@@ -229,9 +229,9 @@ func TestTrialProveConftestKinds(t *testing.T) {
 		key, path, asks, body, good, bad string
 	}{
 		{"plain", "config.json", "", "some f in input\n\tf.contents.plain\n\tat := f.path", `{"plain":false}`, `{"plain":true}`},
-		{"words", "notes.txt", `,"read":"lines"`, of("gragas-text.json") + "some g in f.contents\n\tcontains(g.contents, \"forbidden\")\n\tat := g.path", "allowed", "forbidden"},
+		{"words", "notes.txt", `,"read":"lines"`, of("gragas-text.json") + "contains(f.contents.contents, \"forbidden\")\n\tat := f.contents.path", "allowed", "forbidden"},
 		{"licences", "pnpm-licences.json", `,"list":"pnpm-licences"`, of("pnpm-licences.json") + "f.contents[\"GPL-3.0\"]\n\tat := f.path", `{"MIT":[]}`, `{"GPL-3.0":[]}`},
-		{"report", "report-go.json", `,"report":"go"`, of("report-go.json") + "some e in f.contents\n\te.Action == \"fail\"\n\tat := f.path", `[{"Action":"pass"}]`, `[{"Action":"fail"}]`},
+		{"report", "report-go.json", `,"report":"go"`, of("report-go.json") + "f.contents.Action == \"fail\"\n\tat := f.path", `[{"Action":"pass"}]`, `[{"Action":"fail"}]`},
 		{"dated", "today.json", `,"today":true`, of("today.json") + "f.contents.today > \"2000-01-01\"\n\tat := f.path", `{"today":"1999-01-01"}`, `{"today":"2001-01-01"}`},
 	}
 	files := tables(project{glob: "**/*.json", bound: []binding{{key: "one", scoped: true}}}, "conftest", "config")
