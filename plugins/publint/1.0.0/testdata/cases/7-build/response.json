@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "\"targets\" takes no option",
+    "path": "/packages/0/entries/0/options"
+  }
+}
