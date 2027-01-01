@@ -1,5 +1,5 @@
 # A trial, read by a person and never merged: web, cli and goparts, each from an empty folder, with the
-# built eslint module of this branch. It holds no token that could write and uploads nothing.
+# built modules of the head named below. It holds no token that could write and uploads nothing.
 name: trial-walk-empty
 
 on:
@@ -10,8 +10,10 @@ permissions:
   contents: read
 
 env:
-  # The commit that built the module, and the gragas that gate/pins.conf names at it.
-  MODULE_SHA: 50d57fafaaf59ba83f23a426e5b1140abe85e4a1
+  # What is walked: the head, its modules as name@version (space separated), and the gragas that
+  # gate/pins.conf names there.
+  HEAD_SHA: 50d57fafaaf59ba83f23a426e5b1140abe85e4a1
+  PLUGINS: eslint@5.2.0
   GRAGAS_SHA: 13120e1d999b8d8e2fccf82eed7246bca3758807
   # The rulebook that sets the projects up.
   RULEBOOK_SHA: b7cf0fdfb6b6c8c08729611cb950ce8694d4a742

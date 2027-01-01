@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A trial, never merged: one project set up from an empty folder as a user would, on the rulebook at its
-# commit with this checkout's eslint module in place of the one it holds. The first check has to end 0 and
+# commit with the modules of PLUGINS at HEAD_SHA in place of the ones it holds. The first check has to end 0 and
 # the first commit has to go through the hook init prints. It approves plugins, so it runs on a hosted
 # runner alone.
 #   usage, from the rulebook checkout's root: bash walk-empty.sh <web|cli|goparts> <gragas sha>
@@ -11,28 +11,33 @@ guard walk-empty.sh
 . .github/ci/release-checks.sh
 
 project=$1 sha=$2
-head=$(git -C "${GITHUB_WORKSPACE:?}" rev-parse "${MODULE_SHA:?}")
+head=$(git -C "${GITHUB_WORKSPACE:?}" rev-parse "${HEAD_SHA:?}")
 work=${RUNNER_TEMP:?}/walk
 mkdir "$work"
 p=$work/project
 
-# The module under trial goes into this throwaway clone of the rulebook, with its pin and its digest.
-plugin=plugins/eslint/5.2.0
-git rm -rq "$plugin"
-mkdir -p "$plugin"
-git -C "$GITHUB_WORKSPACE" archive "$head:$plugin" | tar -x -C "$plugin"
-digest=$(cd "$plugin" && find . -type f | sed 's|^\./||' | bundle_sum .)
-sed -E "s#^(  eslint@5\.2\.0: \{tag: [^,]+, object: untagged, commit: )[0-9a-f]{40}(, digest: \")sha256:[0-9a-f]{64}#\1$head\2$digest#" \
-	tools.yaml >"$work/tools.yaml"
-cp "$work/tools.yaml" tools.yaml
-grep -F "commit: $head, digest: \"$digest\"" tools.yaml
-jq --arg d "$digest" '(.plugins[] | select(.name == "eslint")).digest = $d' plugins/lock.json >"$work/lock.json"
-cp "$work/lock.json" plugins/lock.json
-git add tools.yaml plugins/lock.json "$plugin"
-git -c user.name=try -c user.email=try@example.invalid commit -q -m "the module under trial"
+# Each module under trial goes into this throwaway clone of the rulebook in place of the version it holds,
+# with its pin, its lock entry and the digest of its folder.
+for ref in ${PLUGINS:?}; do
+	name=${ref%@*} version=${ref#*@}
+	plugin=plugins/$name/$version
+	git rm -rq "plugins/$name"
+	mkdir -p "$plugin"
+	git -C "$GITHUB_WORKSPACE" archive "$head:$plugin" | tar -x -C "$plugin"
+	digest=$(cd "$plugin" && find . -type f | sed 's|^\./||' | bundle_sum .)
+	row="  $ref: {tag: $name/v$version, object: untagged, commit: $head, digest: \"$digest\"}"
+	sed -E "s#^  $name@[^:]+: \{.*\}\$#$row#" tools.yaml >"$work/tools.yaml"
+	cp "$work/tools.yaml" tools.yaml
+	grep -Fx "$row" tools.yaml
+	jq --arg n "$name" --arg v "$version" --arg d "$digest" \
+		'(.plugins[] | select(.name == $n)) |= (.version = $v | .digest = $d)' plugins/lock.json >"$work/lock.json"
+	cp "$work/lock.json" plugins/lock.json
+	git add tools.yaml plugins/lock.json "$plugin"
+	sha256sum "$plugin/plugin.wasm"
+done
+git -c user.name=try -c user.email=try@example.invalid commit -q -m "the modules under trial"
 # The release is built from a commit shared with origin/main, which in this clone is now that one.
 git update-ref refs/remotes/origin/main HEAD
-sha256sum "$plugin/plugin.wasm"
 
 root=$PWD
 build_gragas "$sha"
