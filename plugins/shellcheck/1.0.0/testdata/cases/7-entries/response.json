@@ -1,0 +1,12 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "severity",
+        "on": true,
+        "severity": "error",
+        "value": "warning"
+      }
+    ]
+  }
+}

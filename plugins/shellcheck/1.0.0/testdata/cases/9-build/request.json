@@ -1,0 +1,40 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "0.12.0",
+    "version_from": "manifest",
+    "inputs": [],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "severity",
+            "target": "source",
+            "severity": "error",
+            "value": "warning",
+            "options": {
+              "x": 1
+            },
+            "trial": false,
+            "rules": [
+              "supply.workflows.4"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [],
+    "left_out": [],
+    "level": [],
+    "changed": [],
+    "shown": [],
+    "stands_at": ".gragas/presets/shellcheck"
+  }
+}
