@@ -55,6 +55,12 @@ func TestTheBuiltFileSetsTheRulesAndTheirLevel(t *testing.T) {
 	if err != nil || len(out.Files) != 1 || len(out.NotDone) != 1 || out.NotDone[0].What != "level" {
 		t.Fatalf("%+v %v", out, err)
 	}
+	off := entry
+	off.Off = true
+	unsaid, err := Danger{}.Build(wire.BuildRequest{Packages: []wire.BuildPackage{{Entries: []wire.BuildEntry{off}}}})
+	if err != nil || len(unsaid.NotDone) != 1 || unsaid.NotDone[0].What != "leave-out" {
+		t.Errorf("a rule that is off: %+v %v", unsaid.NotDone, err)
+	}
 	back, err := Danger{}.Entries(wire.EntriesRequest{Gathered: wire.Gathered{Config: conf(out.Files[0].Text)}, Target: "config"})
 	if err != nil || len(back.Entries) != 1 || back.Entries[0].Severity != wire.SeverityWarning {
 		t.Fatalf("%+v %v", back, err)

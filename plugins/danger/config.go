@@ -97,6 +97,12 @@ func (Danger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 				return wire.BuildResponse{}, plugin.Refusedf(at, "%q takes no value and no option", e.Key)
 			}
 			if e.Off {
+				// A project's run judges the rule all the same. One the request lists as left out is named below.
+				for _, r := range e.Rules {
+					if !slices.ContainsFunc(req.LeftOut, func(l wire.RuleLeftOut) bool { return l.Rule == r }) {
+						miss(r, "leave-out", "a project's run judges this rule though it is off", []string{pkg.Folder})
+					}
+				}
 				continue
 			}
 			level := e.Severity

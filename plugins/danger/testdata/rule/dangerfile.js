@@ -50,6 +50,9 @@ const same = (a, b) => a.size === b.size && [...a].every((v) => b.has(v))
 
 schedule(async () => {
   const { modified_files: modified, created_files: created, deleted_files: deleted } = danger.git
+  // Danger starts this only over a diff with text. No file in it then means it could not read that text, as with an
+  // external diff program: no run, never no bump.
+  if (!modified.length && !created.length && !deleted.length) throw new Error("Danger read no changed file from git's diff")
   const moved = new Set()
   const manifests = modified.filter(isManifest).sort()
   for (const path of manifests) {

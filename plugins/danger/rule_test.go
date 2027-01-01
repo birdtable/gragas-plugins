@@ -26,7 +26,7 @@ Promise.all(tasks.map((f) => f())).then(() => console.log(JSON.stringify(fails))
 func TestTheRuleFileJudgesABump(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		t.Skip("no node on the PATH")
+		t.Skip("did not run: no node on the PATH")
 	}
 	script := filepath.Join(t.TempDir(), "stub.js")
 	if err := os.WriteFile(script, []byte(stub), 0o600); err != nil {
@@ -76,6 +76,9 @@ func TestTheRuleFileJudgesABump(t *testing.T) {
 	given := `{"go.mod":["M","","require x.test/a v1.0.0"]}`
 	if out, err := exec.Command(node, script, given, rule).CombinedOutput(); err == nil {
 		t.Errorf("a side read as empty ends well: %s", out)
+	}
+	if out, err := exec.Command(node, script, `{}`, rule).CombinedOutput(); err == nil {
+		t.Errorf("a diff with no file ends well: %s", out)
 	}
 	if strings.Contains(string(ruleFile), "require(") || strings.Contains(string(ruleFile), "import ") {
 		t.Error("the rule file requires or imports a module")

@@ -16,7 +16,9 @@ did not happen, never a clean one.
 - Danger compares commits: what is not committed is not judged, so a hook before a commit sees nothing of it.
 - A project's run is its own gate step, and the step sees only the exit code.
 - The rule file does not read `rules.json`: a project's run judges the rule at error whatever the built file says.
-  `build` names a rule at warning or on trial under `not_done`.
+  `build` names a rule that is off, at warning or on trial under `not_done`.
+- With an external diff program set (`diff.external`, `GIT_EXTERNAL_DIFF`), Danger reads no changed file; the rule then
+  ends the run.
 - The run line names a rule file in the rules package, which no release of it holds yet.
 - A `.gitattributes` in a project can hide a change's lines. The rule reads whole files.
 - In a partial clone `git` may fetch a missing object over the network.
@@ -27,4 +29,5 @@ did not happen, never a clean one.
 
 The test copy of the rule does not see: the cooldown and the trial counts; a version written in a catalog or workspace
 file; which change of a range is one commit; a project's own list of manifests, lock files or package families (it
-takes every `package.json` and `go.mod`, and counts each package on its own).
+takes every `package.json` and `go.mod`, and counts each package on its own); a dependency added or removed beside a
+bump. Any line of `go.mod` that gives a module a version counts, an `exclude` too.
