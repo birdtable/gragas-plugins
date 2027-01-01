@@ -45,19 +45,10 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			leave(l.Rule, l.Folders)
 		}
 	}
-	warned := map[string]bool{}
-	for _, l := range req.Level {
-		if l.Level != wire.SetWarn {
-			continue
-		}
-		if len(l.Folders) == 0 {
-			warned[l.Rule] = true
-			continue
-		}
-		out.NotDone = append(out.NotDone, wire.NotDone{Rule: l.Rule, What: "level-warn", Folders: l.Folders, Why: "a policy has one level for the whole project"})
-	}
 	built := map[string]policy{}
 	severity := map[string]wire.Severity{}
+	// denies is the rules of an entry at error: its policy ends the gate red.
+	denies := map[string]bool{}
 	for i, pkg := range req.Packages {
 		for j, e := range pkg.Entries {
 			if !slices.ContainsFunc(e.Rules, func(r string) bool { return !gone[r] }) {
@@ -71,14 +62,20 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 				return wire.BuildResponse{}, plugin.Refusedf(fmt.Sprintf("/packages/%d/entries/%d/options", i, j), "the policy %q has two texts, and one project holds one", e.Key)
 			}
 			built[e.Key] = p
-			// A policy is a warning where its entry is, or where every rule of it is set to warn.
-			sev := wire.SeverityError
-			if e.Severity == wire.SeverityWarning || !slices.ContainsFunc(e.Rules, func(r string) bool { return !warned[r] && !gone[r] }) {
-				sev = wire.SeverityWarning
+			severity[e.Key] = wire.SeverityError
+			if e.Severity == wire.SeverityWarning {
+				severity[e.Key] = wire.SeverityWarning
+				continue
 			}
-			if severity[e.Key] != wire.SeverityError {
-				severity[e.Key] = sev
+			for _, r := range e.Rules {
+				denies[r] = true
 			}
+		}
+	}
+	// The run line's exit code comes from the rule's word in the policy, so no level the project sets makes a deny pass.
+	for _, l := range req.Level {
+		if l.Level == wire.SetWarn && denies[l.Rule] {
+			out.NotDone = append(out.NotDone, wire.NotDone{Rule: l.Rule, What: "level-warn", Folders: l.Folders, Why: "the policy's deny rule ends the run red whatever level the project sets"})
 		}
 	}
 	for _, key := range slices.Sorted(maps.Keys(built)) {
@@ -130,6 +127,15 @@ func readEntry(e wire.BuildEntry, at string) (policy, error) {
 	}
 	if len(heads(blanked)) == 0 {
 		return p, plugin.Refusedf(at+"/options", "the policy %q has no deny, violation or warn rule, so it would check nothing", e.Key)
+	}
+	// Conftest exits 0 where there are warnings alone, so the rule's word is the entry's severity.
+	for _, r := range heads(blanked) {
+		switch warning := e.Severity == wire.SeverityWarning; {
+		case r.severity == wire.SeverityWarning && !warning:
+			return p, plugin.Refusedf(at+"/options", "the policy %q has a warn rule, which never ends the run red, in an entry at error", e.Key)
+		case r.severity == wire.SeverityError && warning:
+			return p, plugin.Refusedf(at+"/options", "the policy %q has a deny rule, which ends the run red, in an entry at warning", e.Key)
+		}
 	}
 	return p, nil
 }

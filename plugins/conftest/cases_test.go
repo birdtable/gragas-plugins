@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -206,7 +207,7 @@ func TestManifestAnswers(t *testing.T) {
 	want := map[string]any{
 		"delivery": "place", "extends": false,
 		"place":    []any{builtConfig, builtCapabilities},
-		"setting":  map[string]any{"file": builtConfig, "argv": []any{"--config-file", "{file}"}},
+		"setting":  map[string]any{"file": builtConfig, "argv": []any{"-c", "{file}"}},
 		"build":    map[string]any{"names": []any{"*.rego", builtConfig, builtCapabilities}, "inputs": []any{}, "mark": true},
 		"provides": []any{"plan", "entries", "findings", "build", "compare"},
 	}
@@ -234,6 +235,16 @@ func TestTheRunLineIsTheProofsRun(t *testing.T) {
 	if !ok || files != "$(git ls-files)" || len(line) > 256 {
 		t.Fatalf("run_line %d long, files %q", len(line), files)
 	}
+	// gragas takes a run line only where it holds the setting's words as they stand (check_project_ci_tools.go).
+	setting, _ := manifest(t)["setting"].(map[string]any)
+	argv, _ := setting["argv"].([]any)
+	words := make([]string, 0, len(argv))
+	for _, w := range argv {
+		words = append(words, strings.ReplaceAll(fmt.Sprint(w), "{file}", presetsDir+"/"+fmt.Sprint(setting["file"])))
+	}
+	if filled := strings.Join(words, " "); filled == "" || !strings.Contains(line, " "+filled+" ") {
+		t.Errorf("run_line does not hold the setting's words %q", filled)
+	}
 	short := map[string]string{"-c": "--config-file", "-p": "--policy"}
 	placed := map[string]string{
 		presetsDir + "/" + builtConfig:       "{scratch}/" + placedConfig,
@@ -250,9 +261,9 @@ func TestTheRunLineIsTheProofsRun(t *testing.T) {
 		}
 		got = append(got, w)
 	}
-	argv := rulebookSteps([]built{{name: "a"}}, nil)[0].Run.Argv
+	proof := rulebookSteps([]built{{name: "a"}}, nil)[0].Run.Argv
 	printing := []string{"--suppress-exceptions=false", "--quiet=false", "--output", "json", "--no-color", "--"}
-	want := slices.DeleteFunc(slices.Clone(argv), func(w string) bool { return slices.Contains(printing, w) })
+	want := slices.DeleteFunc(slices.Clone(proof), func(w string) bool { return slices.Contains(printing, w) })
 	if !slices.Equal(got, want) {
 		t.Errorf("run_line %v\n proof %v", got, want)
 	}

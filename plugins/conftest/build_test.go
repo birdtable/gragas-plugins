@@ -22,6 +22,11 @@ func buildOf(req wire.BuildRequest, entries ...wire.BuildEntry) (wire.BuildRespo
 	return Conftest{}.Build(req)
 }
 
+func atWarning(e wire.BuildEntry) wire.BuildEntry {
+	e.Severity = wire.SeverityWarning
+	return e
+}
+
 func paths(files []wire.BuiltFile) []string {
 	var out []string
 	for _, f := range files {
@@ -72,6 +77,17 @@ func TestBuildLeavesOutWhatTheProjectDecided(t *testing.T) {
 	if err != nil || !slices.Equal(paths(got.Files), []string{"pinned.rego", "c.toml", "caps.json"}) || len(got.NotDone) != 1 {
 		t.Errorf("left out of a folder: %+v, %v", got, err)
 	}
+	// A deny ends the gate red whatever level the project sets, so the level is said as not done.
+	got, err = buildOf(wire.BuildRequest{Level: []wire.RuleLevel{{Rule: "r.1", Level: wire.SetWarn}}}, entry)
+	if err != nil || len(got.NotDone) != 1 || got.NotDone[0].What != "level-warn" ||
+		!strings.HasPrefix(got.Files[0].Text, `# gragas-run: {"severity":"error"}`) {
+		t.Errorf("set to warn: %+v, %v", got.NotDone, err)
+	}
+	warning := atWarning(ruled("pinned", policy{Rego: strings.Replace(good, "deny contains", "warn contains", 1)}, "r.1"))
+	got, err = buildOf(wire.BuildRequest{Level: []wire.RuleLevel{{Rule: "r.1", Level: wire.SetWarn}}}, warning)
+	if err != nil || len(got.NotDone) != 0 || !strings.HasPrefix(got.Files[0].Text, `# gragas-run: {"severity":"warning"}`) {
+		t.Errorf("a warn policy set to warn: %+v, %v", got.NotDone, err)
+	}
 }
 
 func TestBuildRefusesAPolicyThatWouldPassInSilence(t *testing.T) {
@@ -87,7 +103,9 @@ func TestBuildRefusesAPolicyThatWouldPassInSilence(t *testing.T) {
 		"another package":       {[]wire.BuildEntry{text(strings.Replace(good, "gragas.pinned", "main", 1))}, "package gragas.pinned"},
 		"an exception":          {[]wire.BuildEntry{text(good + "\nexception contains rules if {\n\trules := [\"\"]\n}\n")}, "exceptions"},
 		"no rule conftest runs": {[]wire.BuildEntry{text(strings.Replace(good, "deny contains", "forbid contains", 1))}, "check nothing"},
-		"two texts for a name":  {[]wire.BuildEntry{text(good), text(good + "warn contains \"w\" if input.x\n")}, "two texts"},
+		"a warn rule at error":  {[]wire.BuildEntry{text(good + "warn contains \"w\" if input.x\n")}, "warn rule"},
+		"a deny rule at warn":   {[]wire.BuildEntry{atWarning(text(good))}, "deny rule"},
+		"two texts for a name":  {[]wire.BuildEntry{text(good), text(good + "# more\n")}, "two texts"},
 	} {
 		_, err := buildOf(wire.BuildRequest{}, c.entries...)
 		if err == nil || !strings.Contains(err.Error(), c.why) {

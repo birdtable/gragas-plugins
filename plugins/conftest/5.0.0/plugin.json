@@ -42,7 +42,7 @@
   "setting": {
     "file": "c.toml",
     "argv": [
-      "--config-file",
+      "-c",
       "{file}"
     ]
   },

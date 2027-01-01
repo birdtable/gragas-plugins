@@ -42,7 +42,8 @@ rules yet: when a rule binds conftest, it names those rules as not checked.
 ## The rulebook's policies
 
 An entry of the rulebook is one policy: its key is `<name>`, and its options hold `rego`, a text in package
-`gragas.<name>` with a `deny`, `violation` or `warn` rule and no `exception`. `build` writes it to
+`gragas.<name>` with no `exception`, and with `deny` or `violation` rules where the entry is at error, or `warn` rules where it is
+at warning: the run line's exit code comes from that word alone. A project that sets such an error to `warn` is told it is not done. `build` writes it to
 `.gragas/presets/conftest/<name>.rego`, with an empty config `c.toml` and a capabilities file `caps.json`. A policy of
 the project's own takes another package than `gragas`, and runs apart, as above.
 
@@ -53,6 +54,7 @@ One run judges every policy. Conftest reads each file as lines of text, and all 
 - reads `Original`, never `Value`, which has lost backslashes and spaces at the end, and takes a `\r` off the end;
 - reads YAML or JSON itself. `yaml.unmarshal` gives the first document alone, so the text is cut at each line that
   begins one (`---`). A file the policy is for that `yaml.is_valid` or `json.is_valid` refuses is a finding;
+- puts the path and the rule into `msg`, since Conftest prints `Combined` for the file;
 - gives each finding as `{"msg": ..., "file": <path>}`. Without a file of those asked, a proof did not run;
 - gives `msg` as text: Conftest drops an entry of `deny` that is neither text nor an object without a word.
 
@@ -63,8 +65,11 @@ The limits:
 
 - A proof holds that every policy checked something and that no exception was reported. In a project, gragas prints the
   run line and the gate that runs it sees Conftest's exit code alone.
-- The line names every file git tracks. A name with a space, or one git quotes, ends the run with an error, and so does
-  a list too long for the system. It is never split over several runs: a policy would see a part of the files.
+- The line names every file git tracks, as the shell splits the list. A name with a space, `*`, `?` or `[...]` is passed
+  over in silence where its pieces name other files (`[id]/page.tsx` beside `i/page.tsx`, `x y` beside `x` and `y`), and
+  otherwise ends the run with an error. A file named `-` is read from standard input instead. A name git quotes, and a
+  list too long for the system, end the run with an error. The list is never split over several runs: a policy would see
+  a part of the files.
 - Conftest's time for a line of text grows with the square of its length, so a minified file of some MB holds the run
   for minutes.
 - A file that is not UTF-8 reaches a policy as broken text.
