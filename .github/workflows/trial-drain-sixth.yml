@@ -1,0 +1,153 @@
+# A trial, never merged: what needs the real tools, on GitHub-hosted runners.
+name: trial-drain-sixth
+
+on:
+  push:
+    branches: [trial-drain-sixth]
+
+permissions:
+  contents: read
+
+env:
+  GOPRIVATE: github.com/birdtable
+  # The commit under trial. The branch adds the two trial files to it and nothing else.
+  TRIAL_HEAD: 49f0dedd2c3c53c4e225f53ed3dd954ee1f129ee
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  head:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: the tree is the commit under trial
+        run: |
+          set -euo pipefail
+          git diff --name-only "$TRIAL_HEAD" HEAD | tee "$RUNNER_TEMP/changed"
+          printf '%s\n' .github/workflows/trial-drain-sixth.yml gate/installs/_configs/trial_sixth_test.go |
+            diff - "$RUNNER_TEMP/changed"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - name: back to the commit under trial
+        run: git checkout --quiet --detach "$TRIAL_HEAD"
+      - name: the word check
+        run: sh gate/oscode.sh words
+      - name: the call check over the mended modules
+        run: sh gate/oscode.sh calls plugins/conftest plugins/publint plugins/shellcheck plugins/tsc
+
+  installed-run-script:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: check over the placed script, as built, edited, put back and removed
+        run: |
+          set -euo pipefail
+          env -u GOWORK -u GOFLAGS go -C gate/installs test -count=1 -v -run '^TestTrialInstalledRunScript$' ./_configs 2>&1 | tee "$RUNNER_TEMP/out"
+          grep '^--- PASS: TestTrialInstalledRunScript ' "$RUNNER_TEMP/out"
+
+  prove-shellcheck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: ShellCheck 0.12.0
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o sc.tar.gz https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.gz
+          echo "11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e  sc.tar.gz" | sha256sum -c -
+          tar -xzf sc.tar.gz
+          echo "$RUNNER_TEMP/shellcheck-v0.12.0" >>"$GITHUB_PATH"
+      - name: good and bad examples through gragas prove
+        run: |
+          set -euo pipefail
+          env -u GOWORK -u GOFLAGS go -C gate/installs test -count=1 -v -run '^TestTrialProveShellCheck$' ./_configs 2>&1 | tee "$RUNNER_TEMP/out"
+          grep '^--- PASS: TestTrialProveShellCheck ' "$RUNNER_TEMP/out"
+
+  ast-grep-hidden-folders:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: red without the flag, found with it
+        run: |
+          set -euo pipefail
+          manifest=$PWD/plugins/ast-grep/5.0.1/plugin.json
+          read -ra install <<<"$(jq -r '.wiring.install | join(" ")' "$manifest")"
+          read -ra line <<<"$(jq -r .wiring.run_line "$manifest")"
+          case "${line[*]}" in
+            *' --no-ignore hidden') ;;
+            *) echo "the run line is: ${line[*]}"; exit 1 ;;
+          esac
+          before=("${line[@]:0:${#line[@]}-2}")
+
+          mkdir -p "$RUNNER_TEMP/project/rules" "$RUNNER_TEMP/project/.github/workflows"
+          cd "$RUNNER_TEMP/project"
+          "${install[@]}"
+          printf 'ruleDirs:\n  - rules\n' >sgconfig.yml
+          printf 'id: no-planted\nlanguage: Yaml\nseverity: error\nfiles:\n  - .github/**\nrule:\n  pattern: planted\n' >rules/no-planted.yml
+          printf 'name: planted\n' >.github/workflows/ci.yml
+
+          echo "without the flag: ${before[*]}"
+          code=0; "${before[@]}" >before.txt 2>&1 || code=$?
+          cat before.txt
+          echo "ended $code"
+          [ "$code" = 0 ]
+          if grep -q no-planted before.txt; then echo 'found without the flag'; exit 1; fi
+
+          echo "the run line: ${line[*]}"
+          code=0; "${line[@]}" >after.txt 2>&1 || code=$?
+          cat after.txt
+          echo "ended $code"
+          [ "$code" = 1 ]
+          grep -q no-planted after.txt
+
+  publint-examples:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: the built script over a good package and bad ones
+        run: |
+          set -euo pipefail
+          go -C plugins/publint test -count=1 -v ./_npm 2>&1 | tee "$RUNNER_TEMP/out"
+          grep '^--- PASS: TestTheBuiltScriptJudgesAPack ' "$RUNNER_TEMP/out"
