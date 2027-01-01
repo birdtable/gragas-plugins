@@ -178,18 +178,10 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 // document is the JSON document a run of name writes, whatever it ends on.
 func document(t *testing.T, dir string, env []string, name string, args ...string) any {
 	t.Helper()
-	cmd := exec.Command(name, args...)
-	cmd.Dir, cmd.Env = dir, env
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	stdout, err := cmd.Output()
-	var exit *exec.ExitError
-	if err != nil && !errors.As(err, &exit) {
-		t.Fatal(err)
-	}
+	stdout, stderr, _ := output(t, dir, env, name, args...)
 	var doc any
 	if err := json.Unmarshal(stdout, &doc); err != nil {
-		t.Fatalf("%s %s gave no JSON document: %v\n%s%s", name, strings.Join(args, " "), err, stdout, stderr.String())
+		t.Fatalf("%s %s gave no JSON document: %v\n%s%s", name, strings.Join(args, " "), err, stdout, stderr)
 	}
 	return doc
 }

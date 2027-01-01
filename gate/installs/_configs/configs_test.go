@@ -899,21 +899,28 @@ func ownNode(t *testing.T) string {
 	return dir
 }
 
-// checked runs gragas check in dir and reads its document for the tool.
-func checked(t *testing.T, dir string, env []string, bin, tool string) result {
+// output runs name in dir and gives what it wrote and its exit code, which is the caller's to judge.
+func output(t *testing.T, dir string, env []string, name string, args ...string) (stdout []byte, stderr string, code int) {
 	t.Helper()
-	// The exit code is the findings' and the unchecked rows' business: the
-	// document is what is judged.
-	cmd := exec.Command(bin, "check", "--json")
+	cmd := exec.Command(name, args...)
 	cmd.Dir, cmd.Env = dir, env
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
+	var errs strings.Builder
+	cmd.Stderr = &errs
 	stdout, err := cmd.Output()
 	var exit *exec.ExitError
 	if err != nil && !errors.As(err, &exit) {
 		t.Fatal(err)
 	}
-	r := result{tool: tool, notChecked: map[string]string{}, text: string(stdout) + stderr.String(), code: cmd.ProcessState.ExitCode()}
+	return stdout, errs.String(), cmd.ProcessState.ExitCode()
+}
+
+// checked runs gragas check in dir and reads its document for the tool.
+func checked(t *testing.T, dir string, env []string, bin, tool string) result {
+	t.Helper()
+	// The exit code is the findings' and the unchecked rows' business: the
+	// document is what is judged.
+	stdout, stderr, code := output(t, dir, env, bin, "check", "--json")
+	r := result{tool: tool, notChecked: map[string]string{}, text: string(stdout) + stderr, code: code}
 	var doc any
 	if err := json.Unmarshal(stdout, &doc); err != nil {
 		t.Fatalf("check --json gave no JSON document: %v\n%s", err, r.text)
