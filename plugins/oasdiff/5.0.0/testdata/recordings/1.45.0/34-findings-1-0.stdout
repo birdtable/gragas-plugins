@@ -1,0 +1,1 @@
+[{"id":"request-property-max-length-decreased","text":"the `name` request property's maxLength was decreased to `8`","level":3,"operation":"POST","path":"/pets","section":"paths","baseSource":{"file":"/scratch/oasdiff-base.yaml","line":12,"column":38},"revisionSource":{"file":"/scratch/oasdiff-revision.yaml","line":12,"column":38},"fingerprint":"dd69f4e60a1d"}]
