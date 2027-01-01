@@ -56,7 +56,7 @@ func (Conftest) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		steps = append(steps, wire.Step{Read: &wire.Read{Glob: policyGlob(presetsDir)}})
 		return wire.PlanResponse{Steps: steps, Final: req.For == wire.ForConfig}, nil
 	case req.Round == policyRound+1 && req.For == wire.ForRun:
-		_, ours, err := split(req.Have, req.Fixtures)
+		_, ours, err := rulebooks(req.Config, req.Have, req.Fixtures)
 		if err != nil {
 			return wire.PlanResponse{}, err
 		}
@@ -98,7 +98,7 @@ func runPlan(req wire.PlanRequest, s settings) (wire.PlanResponse, error) {
 	if len(req.Fixtures) == 0 {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a file to test")
 	}
-	theirs, ours, err := split(req.Have, req.Fixtures)
+	theirs, ours, err := rulebooks(req.Config, req.Have, req.Fixtures)
 	if err != nil {
 		return wire.PlanResponse{}, err
 	}
@@ -141,7 +141,13 @@ func runPlan(req wire.PlanRequest, s settings) (wire.PlanResponse, error) {
 		if !plain(f) {
 			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/body/fixtures/%d", i), "the fixture %q is not a plain relative path inside the project", f)
 		}
-		if loadsAsPolicy(f, append(slices.Clone(s.policy), presetsDir)) {
+		// gragas refuses a fixture with the name of a config file before it asks; this is the second wall, since the
+		// handed policy's own text would be judged in the fixture's place.
+		from := append(slices.Clone(s.policy), presetsDir)
+		for _, p := range ours {
+			from = append(from, p.path)
+		}
+		if loadsAsPolicy(f, from) {
 			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/body/fixtures/%d", i), "the fixture %q lies where Conftest loads policy files from", f)
 		}
 		argv = append(argv, "{scratch}/"+f)
@@ -183,11 +189,7 @@ func (Conftest) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	theirs, ours, err := split(req.Have, nil)
-	if err != nil {
-		return wire.EntriesResponse{}, err
-	}
-	given, err := handed(req.Config, ours)
+	theirs, ours, err := rulebooks(req.Config, req.Have, nil)
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
@@ -209,7 +211,7 @@ func (Conftest) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 			}
 		}
 	}
-	for _, p := range slices.Concat(ours, given) {
+	for _, p := range ours {
 		byKey[p.name] = p.severity
 		options[p.name] = p.options
 	}
@@ -310,7 +312,7 @@ func (Conftest) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 	if err != nil {
 		return wire.FindingsResponse{}, err
 	}
-	theirs, ours, err := split(req.Have, req.Fixtures)
+	theirs, ours, err := rulebooks(req.Config, req.Have, req.Fixtures)
 	if err != nil {
 		return wire.FindingsResponse{}, err
 	}

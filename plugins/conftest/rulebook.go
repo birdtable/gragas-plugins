@@ -335,9 +335,33 @@ func split(have []wire.Result, fixtures []string) ([]wire.File, []built, error) 
 	return theirs, ours, nil
 }
 
-// handed is the rulebook's policies among the files of a config, as gragas hands a built file back to entries: a bare
+// rulebooks parts what was gathered as split does, and adds the rulebook's policies that the config hands in to the
+// placed ones, by name. Entries, a proof's plan and its findings all ask here, so they hold the same policies.
+//
+// The policy folders are read in round 0, or in round 1 after a config with no bytes. Where round 0 read them, no
+// policy is taken from a later round: a read of the files' folder gives the handed policies too, which split would take
+// for the project's own.
+func rulebooks(config []wire.Config, have []wire.Result, fixtures []string) ([]wire.File, []built, error) {
+	if !bareConfig(config) {
+		have = slices.DeleteFunc(slices.Clone(have), func(r wire.Result) bool { return r.Round > 0 })
+	}
+	theirs, placed, err := split(have, fixtures)
+	if err != nil {
+		return nil, nil, err
+	}
+	given, err := handed(config, placed)
+	if err != nil {
+		return nil, nil, err
+	}
+	ours := slices.Concat(placed, given)
+	slices.SortFunc(ours, func(a, b built) int { return strings.Compare(a.name, b.name) })
+	return theirs, ours, nil
+}
+
+// handed is the rulebook's policies among the files of a config, as gragas hands a built file back: a bare
 // <name>.rego that starts with the header build writes. Each is held to what a placed one is held to, and a name
-// stands once among them and the placed files. Entries alone asks: no run takes a policy from there.
+// stands once among them and the placed files. A proof places its config beside its files, so a run takes the policy
+// from that name.
 func handed(config []wire.Config, placed []built) ([]built, error) {
 	seen := map[string]bool{}
 	for _, p := range placed {

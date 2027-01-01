@@ -273,3 +273,159 @@ func TestBuildTakesNoOtherSpelling(t *testing.T) {
 		}
 	}
 }
+
+// TestAProofsPlanAndFindingsTakeThePoliciesOfTheConfig: prove hands the built files as config and places no policy, so
+// the reads of the policies' folders give nothing.
+func TestAProofsPlanAndFindingsTakeThePoliciesOfTheConfig(t *testing.T) {
+	for name, read := range map[string]string{"parsed": "", "lines": readLines} {
+		entry := ruled("pinned", nil, "r.1")
+		entry.Options = wire.Value(`{"rego":` + strconv.Quote(pinnedText) + `,"read":` + strconv.Quote(read) + `}`)
+		made, err := buildOf(wire.BuildRequest{Mark: "made"}, entry)
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		var config []wire.Config
+		for _, f := range made.Files {
+			config = append(config, conf(f.Path, f.Text))
+		}
+		fixtures := []string{"f.yml"}
+		plan := func(round int, have ...wire.Result) []wire.Step {
+			t.Helper()
+			got, err := Conftest{}.Plan(wire.PlanRequest{Gathered: gathered(config, have...), For: wire.ForRun, Target: "config",
+				Round: round, Fixtures: fixtures})
+			if err != nil {
+				t.Fatal(name, err)
+			}
+			return got.Steps
+		}
+		var steps []wire.Step
+		if read == readLines {
+			if first := plan(1); len(first) != 1 || first[0].Read == nil || first[0].Read.Glob != "f.yml" {
+				t.Fatalf("%s: the round that reads the fixtures: %+v", name, first)
+			}
+			steps = plan(2, wire.Result{Round: 1, Kind: wire.KindRead, Files: []wire.File{file("f.yml", "a: 1\n")}})
+		} else {
+			steps = plan(1)
+		}
+		if len(steps) != 1 || steps[0].Run == nil || !slices.Contains(steps[0].Run.Argv, "{scratch}/pinned.rego") ||
+			slices.ContainsFunc(steps[0].Run.Argv, func(a string) bool { return strings.HasSuffix(a, "/policy") }) {
+			t.Fatalf("%s: the run over the handed policy: %+v", name, steps)
+		}
+		got, err := Conftest{}.Findings(wire.FindingsRequest{Gathered: gathered(config, ran(
+			`[{"filename":"Combined","namespace":"gragas.pinned","successes":0,"failures":[{"msg":"bad","metadata":{"file":"/scratch/f.yml"}}]}]`)),
+			Fixtures: fixtures})
+		if err != nil || !got.Ran || len(got.Findings) != 1 || got.Findings[0].Key != "pinned" {
+			t.Errorf("%s: %+v, %v", name, got, err)
+		}
+		got, err = Conftest{}.Findings(wire.FindingsRequest{Gathered: gathered(config, ran(`[]`)), Fixtures: []string{"notes.toml"}})
+		if read == "" && (err != nil || got.Ran || !strings.Contains(got.Why, "notes.toml is none")) {
+			t.Errorf("%s over TOML: %+v, %v", name, got, err)
+		}
+	}
+}
+
+// A proof leaves a fixture with the name of a config file out of its folder, where the policy then stands.
+func TestAFixtureNamedAsAHandedPolicyIsRefused(t *testing.T) {
+	for _, read := range []string{"", readLines} {
+		entry := ruled("pinned", nil, "r.1")
+		entry.Options = wire.Value(`{"rego":` + strconv.Quote(pinnedText) + `,"read":` + strconv.Quote(read) + `}`)
+		made, err := buildOf(wire.BuildRequest{}, entry)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var config []wire.Config
+		for _, f := range made.Files {
+			config = append(config, conf(f.Path, f.Text))
+		}
+		for _, name := range []string{"pinned.rego", "Pinned.rego"} {
+			round, have := 1, []wire.Result{}
+			if read == readLines {
+				round, have = 2, []wire.Result{{Round: 1, Kind: wire.KindRead, Files: []wire.File{file(name, pinnedText)}}}
+			}
+			got, err := Conftest{}.Plan(wire.PlanRequest{Gathered: gathered(config, have...), For: wire.ForRun, Target: "config",
+				Round: round, Fixtures: []string{name}})
+			if err == nil || !strings.Contains(err.Error(), "loads policy files from") {
+				t.Errorf("%q, %s: %+v, %v, want refused", read, name, got, err)
+			}
+		}
+	}
+}
+
+// A round holds 16 steps, so more fixtures are read by their folders. The root's read gives the handed files too, which
+// gragas wrote there.
+func TestAProofOverMoreFilesThanARoundReadsThemByFolder(t *testing.T) {
+	entry := ruled("pinned", nil, "r.1")
+	entry.Options = wire.Value(`{"rego":` + strconv.Quote(pinnedText) + `,"read":"lines"}`)
+	made, err := buildOf(wire.BuildRequest{}, entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var config []wire.Config
+	var atRoot, below []wire.File
+	var fixtures []string
+	for _, f := range made.Files {
+		config = append(config, conf(f.Path, f.Text))
+		atRoot = append(atRoot, file(f.Path, f.Text))
+	}
+	for i := range 17 {
+		name, in := "f"+strconv.Itoa(i)+".yml", &atRoot
+		if i >= 9 {
+			name, in = "sub/"+name, &below
+		}
+		*in = append(*in, file(name, "a: 1\n"))
+		fixtures = append(fixtures, name)
+	}
+	plan := func(round int, have ...wire.Result) []wire.Step {
+		t.Helper()
+		got, err := Conftest{}.Plan(wire.PlanRequest{Gathered: gathered(config, have...), For: wire.ForRun, Target: "config",
+			Round: round, Fixtures: fixtures})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.Steps
+	}
+	first := plan(1)
+	if len(first) != 2 || first[0].Read == nil || first[0].Read.Glob != "*" || first[1].Read == nil || first[1].Read.Glob != "sub/*" {
+		t.Fatalf("the reads: %+v", first)
+	}
+	have := []wire.Result{{Round: 1, Kind: wire.KindRead, Files: atRoot}, {Round: 1, Step: 1, Kind: wire.KindRead, Files: below}}
+	steps := plan(2, have...)
+	if len(steps) != 1 || steps[0].Run == nil {
+		t.Fatalf("one run: %+v", steps)
+	}
+	var doc []struct {
+		Path string `json:"path"`
+	}
+	for _, p := range steps[0].Run.Place {
+		if p.Path == placedDocument {
+			if err := json.Unmarshal(p.Data.Data, &doc); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	var held, want []string
+	for _, d := range doc {
+		held = append(held, d.Path)
+	}
+	for _, f := range fixtures {
+		want = append(want, "./"+f)
+	}
+	slices.Sort(want)
+	if !slices.Equal(held, want) {
+		t.Errorf("the document holds %v", held)
+	}
+	result := ran(`[{"filename":"Combined","namespace":"gragas.pinned","successes":1}]`)
+	result.Round = 2
+	got, err := Conftest{}.Findings(wire.FindingsRequest{Gathered: gathered(config, append(have, result)...), Fixtures: fixtures})
+	if err != nil || !got.Ran || len(got.Findings) != 0 {
+		t.Errorf("findings: %+v, %v", got, err)
+	}
+
+	folders := []string{}
+	for i := range 17 {
+		folders = append(folders, "d"+strconv.Itoa(i)+"/f.yml")
+	}
+	if got, err := fixtureReads(folders); err == nil || !strings.Contains(err.Error(), "16 folders at most") {
+		t.Errorf("17 folders: %+v, %v", got, err)
+	}
+}

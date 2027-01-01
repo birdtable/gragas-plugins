@@ -136,8 +136,9 @@ handed to the run as they are, and stand in no document.
 
 The document lies in the system's temporary folder, which is gone when the script ends. It ends red where the patterns
 name no file, and where a file is not read whole. A proof of such a policy writes the same document from its fixtures,
-16 at most, each a plain path without `* ? [ ] { } !`; where `conftest.toml` comes to the plugin with no bytes, such a
-proof is refused. Over 8,213 files of 105 MB, all read this way, the script took 15 s on a Mac, and 2 s for one line
+each a plain path without `* ? [ ] { } !`. Up to 16 it reads one by one; more, it reads the folders they lie in, 16 at
+most, and gragas holds such a read to 256 files and 8 MiB a folder, 1 MiB a file. Where `conftest.toml` comes to the
+plugin with no bytes, such a proof is refused. Over 8,213 files of 105 MB, all read this way, the script took 15 s on a Mac, and 2 s for one line
 of 5 MB.
 
 Two things a policy can do beyond one parsed file:
