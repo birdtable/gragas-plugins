@@ -350,16 +350,17 @@ func behind(dir, plugin, out string) error {
 			by = "the job"
 			var diffs []string
 			var took time.Duration
+			var compared int
 			err := unbuilt
 			if err == nil {
-				diffs, took, err = behindIt.compare(c, i)
+				diffs, compared, took, err = behindIt.compare(c, i)
 			}
 			open = took.Round(time.Millisecond).String()
-			verdict = judgeByTheJob(c.call.Op, got[i][1], diffs, err)
+			verdict = judgeByTheJob(c.call.Op, got[i][1], diffs, compared, err)
 		} else {
 			verdict = judge(c.call.Op, got[i][0], got[i][1])
 		}
-		if verdict != "" {
+		if verdict != "" && verdict != noTool {
 			red++
 		}
 		fmt.Fprintf(&table, "| %s | %s | %s | %s | %s | %s |\n", c.name, c.call.Op, open, cell(got[i][1]), by,
@@ -386,21 +387,28 @@ func needsTheJob(got [2]side) bool {
 }
 
 // judgeByTheJob is judge for a call whose side with no block was the job's own run of the steps.
-func judgeByTheJob(op string, held side, diffs []string, err error) string {
+func judgeByTheJob(op string, held side, diffs []string, compared int, err error) string {
 	if err != nil {
 		return "not compared: " + err.Error()
 	}
 	if len(diffs) > 0 {
 		return strings.Join(diffs, "; ")
 	}
+	var h answer
 	if op == "findings" {
-		var h answer
 		if err := json.Unmarshal(held.Response, &h); err != nil {
 			return "an answer is not JSON: " + err.Error()
 		}
-		if h.OK == nil || h.OK.Ran == nil || !*h.OK.Ran || len(h.OK.Findings) == 0 {
-			return "no finding, so the run shows nothing"
+		if h.OK != nil && h.OK.Ran != nil && !*h.OK.Ran {
+			return "cannot answer behind the block: " + h.OK.Why
 		}
+	}
+	// With no run step there is nothing the block could have changed.
+	if compared == 0 {
+		return noTool
+	}
+	if op == "findings" && (h.OK == nil || h.OK.Ran == nil || len(h.OK.Findings) == 0) {
+		return "no finding, so the run shows nothing"
 	}
 	return ""
 }

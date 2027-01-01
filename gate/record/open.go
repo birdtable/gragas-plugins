@@ -173,12 +173,13 @@ func unlike(open, held result) []string {
 
 // replay asks for the plan round by round until it is final, with the filed results of the rounds before as
 // what is held, runs each run step, and says where that is not what was filed. A read step runs nothing.
-func replay(filed []result, ask func(round int, have []result) (planned, error), do func(s step) (result, error)) ([]string, error) {
+func replay(filed []result, ask func(round int, have []result) (planned, error), do func(s step) (result, error)) ([]string, int, error) {
 	var out []string
 	asked := map[[2]int]bool{}
+	compared := 0
 	for round := 0; ; round++ {
 		if round == 16 {
-			return nil, errors.New("the plan is not final after 16 rounds")
+			return nil, 0, errors.New("the plan is not final after 16 rounds")
 		}
 		have := []result{}
 		for _, r := range filed {
@@ -188,20 +189,21 @@ func replay(filed []result, ask func(round int, have []result) (planned, error),
 		}
 		next, err := ask(round, have)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		for i, s := range next.Steps {
 			asked[[2]int{round, i}] = true
 			at := slices.IndexFunc(filed, func(r result) bool { return r.Round == round && r.Step == i })
 			if at < 0 || filed[at].Kind != s.Kind {
-				return append(out, fmt.Sprintf("round %d step %d: the plan asks for a %s step that was not filed behind the block", round, i, s.Kind)), nil
+				return append(out, fmt.Sprintf("round %d step %d: the plan asks for a %s step that was not filed behind the block", round, i, s.Kind)), compared, nil
 			}
 			if s.Kind != "run" {
 				continue
 			}
+			compared++
 			got, err := do(s)
 			if err != nil {
-				return nil, fmt.Errorf("round %d step %d: %w", round, i, err)
+				return nil, 0, fmt.Errorf("round %d step %d: %w", round, i, err)
 			}
 			for _, d := range unlike(got, filed[at]) {
 				out = append(out, fmt.Sprintf("round %d step %d: %s", round, i, d))
@@ -216,7 +218,7 @@ func replay(filed []result, ask func(round int, have []result) (planned, error),
 			out = append(out, fmt.Sprintf("round %d step %d: filed behind the block, and the plan here does not ask for it", r.Round, r.Step))
 		}
 	}
-	return out, nil
+	return out, compared, nil
 }
 
 // printedOtherwise holds round 0 of the job's plan to what `plugin record` prints without --apply: "" where
@@ -257,10 +259,10 @@ type manifestOf struct {
 }
 
 // compare runs one call with no block and says where it is unlike the run behind it, "" where it is the same.
-func (o opener) compare(c probe, at int) (diffs []string, took time.Duration, err error) {
+func (o opener) compare(c probe, at int) (diffs []string, compared int, took time.Duration, err error) {
 	b, err := os.ReadFile(filepath.Join(o.installed, "testdata", "cases", strconv.Itoa(c.call.Case)+"-"+c.call.Op, "request.json"))
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 	var filed struct {
 		Contract json.RawMessage `json:"contract"`
@@ -271,15 +273,15 @@ func (o opener) compare(c probe, at int) (diffs []string, took time.Duration, er
 		} `json:"body"`
 	}
 	if err := json.Unmarshal(b, &filed); err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 	b, err = os.ReadFile(filepath.Join(o.installed, "plugin.json"))
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 	var manifest manifestOf
 	if err := json.Unmarshal(b, &manifest); err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 	target := "source"
 	if len(manifest.Targets) > 0 {
@@ -288,7 +290,7 @@ func (o opener) compare(c probe, at int) (diffs []string, took time.Duration, er
 
 	scratch := filepath.Join(o.base, "open", strconv.Itoa(at))
 	if err := os.MkdirAll(scratch, 0o700); err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 	config := []file{}
 	var preview string
@@ -313,20 +315,20 @@ func (o opener) compare(c probe, at int) (diffs []string, took time.Duration, er
 				return err
 			}
 		}
-		preview, err = run(o.work, o.env, o.gragas, recordArgs(o.installed, c.call)...)
+		preview, err = previewed(run(o.work, o.env, o.gragas, recordArgs(o.installed, c.call)...))
 		return err
 	})
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 	if manifest.ResolveFrom != nil && o.node != "" {
 		root, err := os.OpenRoot(scratch)
 		if err != nil {
-			return nil, 0, err
+			return nil, 0, 0, err
 		}
 		defer func() { _ = root.Close() }()
 		if err := confine.LinkFolder(root, filepath.Join(o.work, *manifest.ResolveFrom), *manifest.ResolveFrom); err != nil {
-			return nil, 0, err
+			return nil, 0, 0, err
 		}
 	}
 
@@ -406,14 +408,14 @@ func (o opener) compare(c probe, at int) (diffs []string, took time.Duration, er
 		}
 		return moved(got, scratch, inTheFolder), nil
 	}
-	diffs, err = replay(filed.Body.Have, ask, do)
+	diffs, compared, err = replay(filed.Body.Have, ask, do)
 	if err != nil {
-		return nil, took, err
+		return nil, 0, took, err
 	}
 	if otherwise := printedOtherwise(preview, first); otherwise != "" {
 		diffs = append([]string{otherwise}, diffs...)
 	}
-	return diffs, took, nil
+	return diffs, compared, took, nil
 }
 
 // program is the file a run step's program stands for.
@@ -439,4 +441,22 @@ func place(folder, name string, data []byte) error {
 		return err
 	}
 	return os.WriteFile(to, data, 0o600)
+}
+
+// noTool is the verdict of a call in which no tool ran, which is not red.
+const noTool = "no tool runs"
+
+// declined is how plugin record ends without --apply: it showed what it would do, and did nothing.
+const declined = 6
+
+// previewed is what a run of plugin record without --apply printed.
+func previewed(printed string, err error) (string, error) {
+	var ended interface {
+		error
+		ExitCode() int
+	}
+	if errors.As(err, &ended) && ended.ExitCode() == declined {
+		err = nil
+	}
+	return printed, err
 }
