@@ -446,6 +446,39 @@ func TestCheckComparesAReferenceConfig(t *testing.T) {
 	}
 }
 
+// TestCheckHoldsAShellcheckrcAgainstTheRules. Risk: a project's own .shellcheckrc switches a code off that a rule
+// holds, and check passes it. The run reads no rc file, but a run by hand or by an editor does.
+func TestCheckHoldsAShellcheckrcAgainstTheRules(t *testing.T) {
+	onHostedRunner(t)
+	for _, c := range []struct {
+		name, rc string
+		red      bool
+	}{
+		{"loosens nothing", "extended-analysis=true\n", false},
+		{"switches a held code off", "disable=SC2086\n", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			p := project{
+				name: "shellcheck", plugin: "shellcheck", want: refused, met: "SC2086", missed: "SC2154",
+				after: map[string]string{".shellcheckrc": c.rc},
+			}
+			out := check(t, p, bundle(t, p.plugin))
+			named := func(f string) bool { return strings.Contains(f, ".shellcheckrc") }
+			if !c.red {
+				if slices.ContainsFunc(out.findings, named) {
+					t.Errorf("a finding on an rc file that loosens nothing\n%s", out.text)
+				}
+				return
+			}
+			fails := func(f string) bool { return named(f) && strings.Contains(f, `"fails":true`) }
+			if !slices.ContainsFunc(out.findings, fails) || out.code == 0 {
+				t.Errorf("check ended %d with no failing finding on the rc file\n%s", out.code, out.text)
+			}
+		})
+	}
+}
+
 // ownConfigs are projects that keep a config the tool takes by itself. Each file of named is a finding, whatever it
 // sets, and no file of quiet is one: the tool does not read it.
 var ownConfigs = []struct {
