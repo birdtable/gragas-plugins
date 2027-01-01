@@ -28,6 +28,22 @@ built file has it read before the run.
 
 A rule on trial fails a run like any other, and is named as not done.
 
+## Words listed for some files
+
+A rule may list words for some files alone: an entry `flagWords/<name>` with the options `files`, globs from the
+project's root with a `/` (`**/*.go`), and `words`. `build` writes it as an override of the built file, cspell adds the
+lists of two entries that hold in one file, and a listed word is a finding of each entry that lists it there. The
+project's own `overrides` stay refused.
+
+cspell takes a listed word in any case, and one word inside a longer name (`util` in `myUtil` and `util_x`). A listed
+word with a dash, a `_` or a capital inside is found as it is written, not inside a longer name. It finds no name of two
+words, so `build` refuses one.
+
+A comment that switches the check off or takes words or text out of it (`cspell:disable`, `ignore`, `includeRegExp`,
+and the `spell-checker:` forms) hides listed words too, so in a file that has them it is a finding. A `disable-next-line`
+with a gragas waiver is gragas's to judge. `compare` says a project's config is weaker where `ignoreWords`, a `!word`,
+`ignorePaths`, `ignoreRegExpList` or the like takes a listed word out.
+
 `compare` ranks each setting of the project's config, and of the files it imports, against the entry. Words and
 dictionaries of the project's own are listed as its own. What takes words out of the check, such as `ignorePaths`,
 `ignoreRegExpList` or a longer `minWordLength`, is weaker. A setting that cannot be ranked, such as another language, is

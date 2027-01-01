@@ -23,6 +23,8 @@ type settings struct {
 	keys map[string]any
 	// dictionaries are the imported dictionary packages' settings files, each once, in the order imported.
 	dictionaries []string
+	// lists is the words the built file lists for some files alone.
+	lists []listed
 	// names is every config path, which no fixture may take.
 	names []string
 	// unlisted is whether the config imports the built file and it was not given, so a run reads it first.
@@ -102,6 +104,7 @@ type parsed struct {
 	keys         map[string]any
 	imports      []string
 	dictionaries []string
+	lists        []listed
 }
 
 // readConfig reads the request's config: none, or one data file and the project files it imports, one level deep.
@@ -153,6 +156,7 @@ func readConfig(config []wire.Config) (settings, error) {
 			return s, plugin.Refusedf(fmt.Sprintf("/config/%d/data", i), "%s is imported and itself imports another file: the plugin reads one level", name)
 		}
 		merge(s.keys, read[i].keys)
+		s.lists = append(s.lists, read[i].lists...)
 		s.addDictionaries(read[i].dictionaries)
 	}
 	for _, p := range read {
@@ -161,6 +165,7 @@ func readConfig(config []wire.Config) (settings, error) {
 		}
 	}
 	merge(s.keys, m.keys)
+	s.lists = append(s.lists, m.lists...)
 	s.addDictionaries(m.dictionaries)
 	return s, nil
 }
@@ -217,6 +222,15 @@ func parseConfig(c wire.Config, i int) (parsed, error) {
 		return p, plugin.Refusedf(data, "the config does not parse as a mapping: %v", err)
 	}
 	p.keys = keys
+	if v, set := keys["overrides"]; set && p.path == builtPath {
+		lists, ok := listedIn(v)
+		if !ok || keys["globRoot"] != listedRoot {
+			return p, plugin.Refusedf(data, "the built file's overrides are not the ones build writes: build it again")
+		}
+		p.lists = lists
+		delete(keys, "overrides")
+		delete(keys, "globRoot")
+	}
 	for _, k := range slices.Sorted(maps.Keys(keys)) {
 		if why, refused := refusedKeys[k]; refused {
 			if v := keys[k]; v != nil && v != false {

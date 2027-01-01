@@ -124,6 +124,8 @@ type issue struct {
 	Row       int    `json:"row"`
 	Col       int    `json:"col"`
 	IsFlagged bool   `json:"isFlagged"`
+	// Hides is a comment the placed reporter found, not a word cspell did.
+	Hides bool `json:"hides"`
 }
 
 // Entries is the one entry, the language the words are checked against, with the settings that shape the check. The
@@ -178,7 +180,15 @@ func (Cspell) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 			}
 		}
 	}
-	return wire.EntriesResponse{Entries: []wire.Entry{e}}, nil
+	entries := []wire.Entry{e}
+	for _, l := range s.lists {
+		le, err := l.entry(e.On)
+		if err != nil {
+			return wire.EntriesResponse{}, err
+		}
+		entries = append(entries, le)
+	}
+	return wire.EntriesResponse{Entries: entries}, nil
 }
 
 // Findings reads the run's JSON report: each issue is a word, keyed by the one entry. A run that did not exit 0 or 1
@@ -203,6 +213,13 @@ func (Cspell) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) 
 	if r.Result == nil || r.Result.Files == nil || *r.Result.Files != len(req.Fixtures) || r.Result.SkippedFiles > 0 {
 		return notRun("cspell did not read every fixture: ignorePaths, files, maxFileSize or enabled in the config can do that")
 	}
+	s, err := readConfig(req.Config)
+	if err == nil && s.unlisted {
+		s, err = withBuilt(req.Config, req.Have)
+	}
+	if err != nil {
+		return wire.FindingsResponse{}, err
+	}
 	out := []wire.Finding{}
 	for _, is := range r.Issues {
 		file := sarif.Path(is.URI, req.Scratch)
@@ -213,8 +230,25 @@ func (Cspell) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) 
 		if is.IsFlagged {
 			message = fmt.Sprintf("%q is a flagged word", is.Text)
 		}
-		out = append(out, wire.Finding{Key: entryKey, Message: message, Path: file, Line: max(is.Row, 0),
-			Column: max(is.Col, 0), Severity: wire.SeverityError})
+		var keys []string
+		for _, l := range s.lists {
+			switch {
+			case !l.covers(file):
+			case is.Hides:
+				keys = append(keys, listedPrefix+l.Name)
+				message = "a cspell comment hides words in a file that has listed words: take it out"
+			case is.IsFlagged && l.holds(is.Text):
+				keys = append(keys, listedPrefix+l.Name)
+			}
+		}
+		// A comment in a file with no listed words is the project's to write.
+		if len(keys) == 0 && !is.Hides {
+			keys = []string{entryKey}
+		}
+		for _, key := range keys {
+			out = append(out, wire.Finding{Key: key, Message: message, Path: file, Line: max(is.Row, 0),
+				Column: max(is.Col, 0), Severity: wire.SeverityError})
+		}
 	}
 	slices.SortStableFunc(out, func(a, b wire.Finding) int {
 		if c := strings.Compare(a.Path, b.Path); c != 0 {
