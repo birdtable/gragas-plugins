@@ -27,6 +27,7 @@
 #   - the ledger: with a release landed in RELEASES, a tag deleted and made again on another
 #     commit is red at tagged, at plan and in gate/ledger.sh; a ledger line edited to match it, and a change
 #     to the released folder, are red in gate/ledger.sh; the ledger of the control passes.
+#     a new line one digit off its tag's digest, and a line of a tag that carries none, are red with the folder there;
 #     a released folder gone from the tree passes with its tag on origin, and is red with the tag away;
 #     the four unpublished lines gate/ledger.sh exempts may leave main's ledger, and a fifth line that leaves is red.
 # And two that must pass: harness, a harness bundle released through plugin test; and workspace, a go.work at the root naming a module the tree lacks, which the
@@ -301,9 +302,26 @@ commit5="$(git rev-parse HEAD)"
 released="$(rel tagged fixture/v0.0.5)" || fail "the release of 0.0.5 is red: $released"
 want5="fixture/v0.0.5 $obj5 $commit5 sha256:${line5#bundle: sha256:}"
 printf '%s\n' "$released" | grep -F -q -- "land this one in RELEASES on main: $want5" || { echo "$released" >&2; fail "tagged did not print the ledger line $want5"; }
+led() { env -u GIT_CONFIG_GLOBAL -u GIT_CONFIG_NOSYSTEM sh gate/ledger.sh; }
+
+# digest and no digest, the released folder in the tree: a new line, not on main yet, one digit off its tag's
+# digest, and a line of a tag whose message carries none.
+sum5="${line5#bundle: sha256:}"
+case "$sum5" in 0*) off5="1${sum5#?}" ;; *) off5="0${sum5#?}" ;; esac
+printf 'fixture/v0.0.5 %s %s sha256:%s\n' "$obj5" "$commit5" "$off5" > RELEASES
+if out="$(led 2>&1)"; then echo "$out" >&2; fail "ledger-digest passed, and it must be red"; fi
+printf '%s\n' "$out" | grep -F -q -- "not the ledger's sha256:$off5" || { echo "$out" >&2; fail "ledger-digest is red, but not for the digest"; }
+echo "release-plants: ledger-digest is red as planted: $(printf '%s\n' "$out" | head -n 1 | cut -c1-120)"
+tag fixture/v0.0.2 HEAD "fixture 0.0.2"
+printf 'fixture/v0.0.2 %s %s sha256:%s\n' "$(git rev-parse refs/tags/fixture/v0.0.2)" "$commit5" "$sum5" > RELEASES
+if out="$(led 2>&1)"; then echo "$out" >&2; fail "ledger-no-digest passed, and it must be red"; fi
+printf '%s\n' "$out" | grep -F -q -- "the tag fixture/v0.0.2 carries 'no digest'" || { echo "$out" >&2; fail "ledger-no-digest is red, but not for the missing digest"; }
+echo "release-plants: ledger-no-digest is red as planted: $(printf '%s\n' "$out" | head -n 1 | cut -c1-120)"
+untag fixture/v0.0.2
+git checkout -q -- RELEASES
+
 printf '%s\n' "$want5" >> RELEASES
 git add RELEASES && git commit -q -m "the ledger line of 0.0.5" && git push -q origin main
-led() { env -u GIT_CONFIG_GLOBAL -u GIT_CONFIG_NOSYSTEM sh gate/ledger.sh; }
 ledout="$(led 2>&1)" || { echo "$ledout" >&2; fail "the ledger control is red"; }
 echo "release-plants: the ledger control passes: $ledout"
 released="$(rel tagged fixture/v0.0.5)" || fail "the release of 0.0.5 with its line landed is red: $released"

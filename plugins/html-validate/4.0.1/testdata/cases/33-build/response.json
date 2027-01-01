@@ -40,7 +40,7 @@
     "not_done": [
       {
         "rule": "r.lang",
-        "what": "the changed value",
+        "what": "change",
         "folders": [],
         "why": "an html-validate rule has no value beside its options"
       },

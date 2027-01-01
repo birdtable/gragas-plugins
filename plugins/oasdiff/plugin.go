@@ -169,6 +169,10 @@ func (Oasdiff) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		}
 		out = append(out, e)
 	}
+	if showsDefaults(s.levels) {
+		out = append(out, wire.Entry{Key: defaultsKey, On: true, Severity: defaultsSeverity(s.levels)})
+		slices.SortFunc(out, func(a, b wire.Entry) int { return strings.Compare(a.Key, b.Key) })
+	}
 	return wire.EntriesResponse{Entries: out}, nil
 }
 
@@ -191,7 +195,8 @@ type change struct {
 // Findings reads the run's report: each change is a finding of the example file keyed by its rule's id. A change
 // oasdiff places in the revision is at that line of the example file; one it places only in the base has no line.
 func (Oasdiff) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
-	if _, err := readConfig(req.Config); err != nil {
+	s, err := readConfig(req.Config)
+	if err != nil {
 		return wire.FindingsResponse{}, err
 	}
 	name, err := fixture(req.Fixtures)
@@ -240,6 +245,11 @@ func (Oasdiff) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error)
 			f.Line, f.Column = c.Revision.Line+revision.offset, c.Revision.Column
 		}
 		out = append(out, f)
+		// gragas counts a finding for a binding by its key, so a check at its default is the entry's finding too.
+		if atDefault(s, c.ID) {
+			f.Key = defaultsKey
+			out = append(out, f)
+		}
 	}
 	return wire.FindingsResponse{Ran: true, Findings: out}, nil
 }

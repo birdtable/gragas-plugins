@@ -1,0 +1,28 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "go",
+        "argv": [
+          "list",
+          "-json=Dir,GoFiles,CgoFiles,TestGoFiles,XTestGoFiles,SFiles",
+          "./..."
+        ],
+        "level": "isolated"
+      },
+      {
+        "kind": "run",
+        "program": "go",
+        "argv": [
+          "tool",
+          "-modfile=tools/go.mod",
+          "-n",
+          "example.test/analyzers/cmd/vetlint"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": false
+  }
+}

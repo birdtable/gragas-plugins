@@ -4,6 +4,8 @@
 
 Since 5.0.0.
 
+- A rule at report has its option said in the built file neither on nor off. A rule left out has its option set the
+  other way, and `not_done` names a rule at report whose option that turns off.
 - The refusal of a config that extends a file git does not track says what to do: add the file to git, then
   check again.
 - Built on gragas-plugin-sdk at commit 3b464163.

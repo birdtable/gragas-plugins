@@ -592,18 +592,19 @@ tasks:
         timeout: 10m
 
   ledger:
-    desc: "RELEASES, the release ledger: origin holds each recorded tag at the recorded object, the released folder is as its commit has it, and the ledger only grows (gate/ledger.sh)"
+    desc: "RELEASES, the release ledger: origin holds each recorded tag at the recorded object, the line's digest is the one the tag carries, the released folder is as its commit has it, and the ledger only grows (gate/ledger.sh)"
     cmds:
       - cmd: sh gate/ledger.sh
         timeout: 5m
 
   release-tags:
-    desc: "The tags of a release for birdtable/ci's tag-push.yml: each bundle of the plugins PLUGIN names (a comma between them) that the ledger has no line for planned, tagged on HEAD, and its RELEASES line appended; an empty PLUGIN is refused; it pushes nothing (gate/release-tags.sh)"
+    desc: "The tags of a release for birdtable/ci's tag-push.yml: each bundle of the plugins PLUGIN names (a comma between them) that the ledger has no line for planned, tagged on HEAD, and its RELEASES line appended; an empty PLUGIN is refused, and no tag is made unless EXPECT (<name>/v<version>@<64 hex>, a comma between) is exactly what was planned; it pushes nothing (gate/release-tags.sh)"
     env:
       # through the environment: a name is never written into the command's text
       PLUGIN_LIST: '{{default "" .PLUGIN}}'
+      EXPECT_LIST: '{{default "" .EXPECT}}'
     cmds:
-      - cmd: sh gate/release-tags.sh "$PLUGIN_LIST"
+      - cmd: sh gate/release-tags.sh "$PLUGIN_LIST" "$EXPECT_LIST"
         timeout: 50m
 
   release-verify:

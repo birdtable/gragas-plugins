@@ -30,8 +30,10 @@ const (
 	whatExempt = "exempt"
 	whatWarn   = "the warning level"
 	whatReport = "the report level"
-	whatChange = "the changed value"
-	whatLeft   = "leaving out"
+	// gragas knows a change that was not made by these two words: nowhere in the project, and not in a folder
+	whatChange       = "change"
+	whatChangeFolder = "change-folder"
+	whatLeft         = "leaving out"
 
 	oneConfig = "html-validate's config names no files, and build writes one config for a package"
 )
@@ -187,9 +189,15 @@ func standing(req wire.BuildRequest, pkg wire.BuildPackage, missed *notDone) ([]
 			continue
 		}
 		for _, c := range req.Changed {
-			if c.Key == e.Key && c.Target == e.Target && slices.Contains(live, c.Rule) && holds(c.Folders, pkg.Folder) {
-				missed.add([]string{c.Rule}, whatChange, named(pkg.Folder), "an html-validate rule has no value beside its options")
+			if c.Key != e.Key || c.Target != e.Target || !slices.Contains(live, c.Rule) || !holds(c.Folders, pkg.Folder) {
+				continue
 			}
+			// compare gives the options object as the value of a line, so a changed object is the rule's options
+			if !bytes.HasPrefix(bytes.TrimSpace(c.Value), []byte("{")) {
+				missed.add([]string{c.Rule}, whatChange, named(pkg.Folder), "an html-validate rule has no value beside its options")
+				continue
+			}
+			e.Options = json.RawMessage(c.Value)
 		}
 		// an entry goes to warning where every rule that needs it does
 		quiet := slices.DeleteFunc(slices.Clone(live), func(rule string) bool { return !levelled(req, rule, wire.SetWarn, pkg.Folder) })
@@ -366,7 +374,7 @@ func decidedBelow(req wire.BuildRequest, missed *notDone) {
 		}
 	}
 	for _, c := range req.Changed {
-		say(c.Rule, whatChange, c.Folders)
+		say(c.Rule, whatChangeFolder, c.Folders)
 	}
 }
 
@@ -433,7 +441,7 @@ func (HTMLValidate) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 				return e.Key == c.Key && e.Target == c.Target && slices.Contains(e.Rules, c.Rule)
 			})
 		}) {
-			missed.add([]string{c.Rule}, whatChange, c.Folders, "no entry of "+c.Key+" holds the rule")
+			missed.add([]string{c.Rule}, whatChangeFolder, c.Folders, "no entry of "+c.Key+" holds the rule")
 		}
 	}
 	order := make([]int, len(req.Packages))

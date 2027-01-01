@@ -43,7 +43,7 @@ func TestPlanReadsToolsGoMod(t *testing.T) {
 	}
 }
 
-// TestPlanAsksGoToolForTheBuild: round 1 asks go list for the files go analyses, then runs `go tool -n <name>` with the two files placed, the name the last element
+// TestPlanAsksGoToolForTheBuild: round 1 asks go list for the files go analyses, then runs `go tool -n <name>` with no file placed, the name the whole path
 // of the one tool line.
 func TestPlanAsksGoToolForTheBuild(t *testing.T) {
 	got, err := GoVet{}.Plan(plan(1, read(file("tools/go.mod", mod), file("tools/go.sum", "example.test/analyzers v1.2.3 h1:abc=\n"), file(placedAt, `{"on": ["vetlint"], "flags": {}}`))))
@@ -51,12 +51,12 @@ func TestPlanAsksGoToolForTheBuild(t *testing.T) {
 		t.Fatalf("round 1 is %+v, %v", got, err)
 	}
 	list := got.Steps[0].Run
-	if want := "go list -json=Dir,GoFiles,CgoFiles,TestGoFiles,XTestGoFiles,SFiles ./..."; list.Program+" "+strings.Join(list.Argv, " ") != want || len(list.Place) != 2 || list.Level != wire.LevelIsolated {
+	if want := "go list -json=Dir,GoFiles,CgoFiles,TestGoFiles,XTestGoFiles,SFiles ./..."; list.Program+" "+strings.Join(list.Argv, " ") != want || len(list.Place) != 0 || list.Level != wire.LevelIsolated {
 		t.Fatalf("round 1 first runs %s %v at %s, placing %d files; want %s, as the vet", list.Program, list.Argv, list.Level, len(list.Place), want)
 	}
 	run := got.Steps[1].Run
-	if want := "go tool -modfile=tools/go.mod -n example.test/analyzers/cmd/vetlint"; run.Program+" "+strings.Join(run.Argv, " ") != want || len(run.Place) != 2 {
-		t.Fatalf("round 1 runs %s %v, placing %d files; want %s and two", run.Program, run.Argv, len(run.Place), want)
+	if want := "go tool -modfile=tools/go.mod -n example.test/analyzers/cmd/vetlint"; run.Program+" "+strings.Join(run.Argv, " ") != want || len(run.Place) != 0 {
+		t.Fatalf("round 1 runs %s %v, placing %d files; want %s and none", run.Program, run.Argv, len(run.Place), want)
 	}
 }
 

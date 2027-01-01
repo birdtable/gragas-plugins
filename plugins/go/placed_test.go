@@ -78,8 +78,8 @@ func TestPlanTakesTheFileOnAndItsFlags(t *testing.T) {
 	if got := strings.Join(first.Steps[1].Run.Argv, " "); got != "tool -modfile=tools/go.mod -n example.test/b/cmd/one" {
 		t.Errorf("asked %q", got)
 	}
-	if n := len(first.Steps[1].Run.Place); n != 1 {
-		t.Errorf("%d files placed, want go.mod alone", n)
+	if n := len(first.Steps[1].Run.Place); n != 0 {
+		t.Errorf("%d files placed, want none", n)
 	}
 	then, err := GoVet{}.Plan(plan(2, have, ran(0, "/cache/one\n", "")))
 	if err != nil {

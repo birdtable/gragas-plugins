@@ -24,7 +24,7 @@ const (
 	// whatEntry, whatWarn and whatChange are the parts of a rule that may not be done.
 	whatEntry  = "the entry"
 	whatWarn   = "the warning level"
-	whatChange = "the changed value"
+	whatChange = "change-folder"
 	whatLeft   = "leaving out"
 )
 
@@ -134,6 +134,31 @@ func (b built) valued(e wire.PresetEntry, live []string, folder string) wire.Pre
 		}
 	}
 	return e
+}
+
+// withheld says what an entry of some files has in folder that those files cannot be given there: a value the project
+// changed in that folder, and a level of warning. An entry nothing was asked of has neither.
+func (b built) withheld(e wire.PresetEntry, folder, why string) {
+	at := b.req.Packages[b.pkg].Folder
+	live, _ := b.live(e, folder)
+	if string(b.valued(e, live, folder).Value) != string(e.Value) {
+		asked := slices.DeleteFunc(slices.Clone(live), func(rule string) bool {
+			return !slices.ContainsFunc(b.req.Changed, func(c wire.RuleChange) bool {
+				return c.Rule == rule && c.Key == e.Key && c.Target == e.Target &&
+					len(c.Folders) > 0 && !slices.Contains(c.Folders, "") && holds(c.Folders, folder)
+			})
+		})
+		b.missed.add(asked, whatChange, []string{folder}, why)
+	}
+	// a part has no severity of its own, which in says
+	_, _, isPart := splitPart(e.Key)
+	quiet := func(f string) bool {
+		rules, _ := b.live(e, f)
+		return len(rules) > 0 && !slices.ContainsFunc(rules, func(r string) bool { return !warned(b.req, r, f) })
+	}
+	if !e.Off && !e.Trial && !isPart && e.Severity != wire.SeverityWarning && quiet(folder) && !quiet(at) {
+		b.missed.add(live, whatWarn, []string{folder}, why)
+	}
 }
 
 // stands is a group as the project's decisions leave it in the package's folder. What is left out there is left out
@@ -404,7 +429,13 @@ func (b built) config() (map[string]any, error) {
 				if rule, _ := sets(e.Key); slices.Contains(mine, rule) {
 					continue
 				}
-				b.missed.add(e.Rules, whatChange, []string{f}, e.Key+" holds in some files only, and Stylelint cannot name those files within a folder")
+				why := e.Key + " holds in some files only, and Stylelint cannot name those files within a folder"
+				// no override and no stays say that the directives' setting is still on here
+				if _, there := b.live(e, f); !there && e.Key == directives {
+					b.missed.add(e.Rules, whatLeft, []string{f}, why)
+					continue
+				}
+				b.withheld(e, f, why)
 			}
 		}
 	}

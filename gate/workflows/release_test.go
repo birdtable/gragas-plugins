@@ -25,7 +25,7 @@ const (
 	releaseTask    = "release-tags"
 	releaseScript  = "gate/release-tags.sh"
 	releaseRecords = "RELEASES"
-	releaseVars    = "PLUGIN=${{ inputs.plugin }}"
+	releaseVars    = "PLUGIN=${{ inputs.plugin }}\nEXPECT=${{ inputs.expect }}"
 	releaseVerify  = "release-verify\nledger"
 	verifyScript   = "gate/release-verify.sh"
 )
@@ -145,8 +145,12 @@ func TestTheReleaseWorkflowTagsOnlyWhatPlanPassed(t *testing.T) {
 			job(t, w, "release-verdict").Permissions = map[string]string{"contents": "write"}
 		}},
 		{"no proof job", func(t *testing.T, w *callerWorkflow) { delete(w.Jobs, "proof") }},
-		{"the plugin not required", releaseInput("required", false)},
-		{"the plugin with a default", releaseInput("default", "")},
+		{"the plugin not required", releaseInput("plugin", "required", false)},
+		{"the plugin with a default", releaseInput("plugin", "default", "")},
+		{"the digests not required", releaseInput("expect", "required", false)},
+		{"the digests with a default", releaseInput("expect", "default", "")},
+		{"the digests not passed on", tagsWith("task-vars", "PLUGIN=${{ inputs.plugin }}")},
+		{"the digests from another input", tagsWith("task-vars", "PLUGIN=${{ inputs.plugin }}\nEXPECT=${{ inputs.plugin }}")},
 		{"the proof runs with no plugin named", func(t *testing.T, w *callerWorkflow) { job(t, w, "proof").If = "" }},
 		{"a job more", func(t *testing.T, w *callerWorkflow) { w.Jobs["extra"] = &callerJob{} }},
 		{"the proof by another branch", func(t *testing.T, w *callerWorkflow) { job(t, w, "proof").Uses = releaseProofCall + "dev" }},
@@ -206,7 +210,9 @@ func TestTheReleaseWorkflowTagsOnlyWhatPlanPassed(t *testing.T) {
 	}
 	for name, p := range map[string][2]string{
 		"the task runs another script":    {"sh gate/release-tags.sh", "sh gate/release-plants.sh"},
-		"a failure ignored":               {"sh gate/release-tags.sh \"$PLUGIN_LIST\"\n        timeout", "sh gate/release-tags.sh \"$PLUGIN_LIST\"\n        ignore_error: true\n        timeout"},
+		"a failure ignored":               {"sh gate/release-tags.sh \"$PLUGIN_LIST\" \"$EXPECT_LIST\"\n        timeout", "sh gate/release-tags.sh \"$PLUGIN_LIST\" \"$EXPECT_LIST\"\n        ignore_error: true\n        timeout"},
+		"the digests not handed on":       {"sh gate/release-tags.sh \"$PLUGIN_LIST\" \"$EXPECT_LIST\"", "sh gate/release-tags.sh \"$PLUGIN_LIST\""},
+		"the digests not compared":        {`[ -z "$differs" ] || red`, `true || red`},
 		"no plan before the tags":         {`sh gate/release.sh plan "$tag"`, `true "$tag"`},
 		"a tag pushed by the script":      {`done < "$plans"`, "git push origin --tags\ndone < \"$plans\""},
 		"a token read by the script":      {`red() {`, `GH_TOKEN="${GITHUB_TOKEN:-}"; red() {`},
@@ -240,6 +246,12 @@ func listInEnv(task map[string]any) bool {
 	return env["PLUGIN_LIST"] == listTemplate
 }
 
+// expectInEnv is whether the task hands EXPECT to its command through the environment.
+func expectInEnv(task map[string]any) bool {
+	env, _ := task["env"].(map[string]any)
+	return env["EXPECT_LIST"] == expectTemplate
+}
+
 // releaseTaskProblems is what is wrong with the Taskfile's release-tags task and the script it runs: one
 // command, which runs the script and ignores no failure, and a script that makes no tag before every plan,
 // pushes nothing, reads no token, tags annotated, records each line in RELEASES, and skips a bundle the ledger
@@ -256,7 +268,7 @@ func releaseTaskProblems(taskfile, script string) []string {
 	if len(cmds) != 1 {
 		return append(out, "the "+releaseTask+" task is not one command")
 	}
-	if m, ok := cmds[0].(map[string]any); !ok || m["cmd"] != "sh "+releaseScript+` "$PLUGIN_LIST"` || m["ignore_error"] != nil || !listInEnv(f.Tasks[releaseTask]) {
+	if m, ok := cmds[0].(map[string]any); !ok || m["cmd"] != "sh "+releaseScript+` "$PLUGIN_LIST" "$EXPECT_LIST"` || m["ignore_error"] != nil || !listInEnv(f.Tasks[releaseTask]) || !expectInEnv(f.Tasks[releaseTask]) {
 		out = append(out, fmt.Sprintf("the command is %v, not sh %s alone with no failure ignored", cmds[0], releaseScript))
 	}
 	for _, bad := range []string{"git push", " push ", "GH_TOKEN", "GITHUB_TOKEN", "x-access-token", "http.extraheader"} {
@@ -272,6 +284,9 @@ func releaseTaskProblems(taskfile, script string) []string {
 		out = append(out, "the script makes no tag")
 	case plan > tag:
 		out = append(out, "a tag is made before the plans")
+	}
+	if compare := strings.Index(script, `[ -z "$differs" ] || red`); compare < plan || compare > tag {
+		out = append(out, "the planned digests are not held to the expected ones between the plans and the first tag")
 	}
 	if strings.Count(script, "git tag ") != 1 || !strings.Contains(script, `git tag -a "$tag"`) {
 		out = append(out, "the script's one tag is not annotated, made from the plan's list")

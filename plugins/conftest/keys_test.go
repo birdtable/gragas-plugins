@@ -58,7 +58,7 @@ func TestAKeyThatIsServedOrAtItsDefaultPasses(t *testing.T) {
 	}
 }
 
-// TestARunOverAPolicyWithExceptionsIsRefused: the run places the policy files, and holds each to what entries holds
+// TestARunOverAPolicyWithExceptionsIsRefused: the run takes the policy files as read, and holds each to what entries holds
 // them to.
 func TestARunOverAPolicyWithExceptionsIsRefused(t *testing.T) {
 	const deny = "package main\ndeny_root[msg] { msg := 1 }\n"

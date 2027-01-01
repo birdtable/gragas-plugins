@@ -1,0 +1,23 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "default-levels",
+        "message": "the `name` request property's maxLength was decreased to `8`",
+        "path": "outside.yaml",
+        "line": 28,
+        "column": 38,
+        "severity": "error"
+      },
+      {
+        "key": "request-property-max-length-decreased",
+        "message": "the `name` request property's maxLength was decreased to `8`",
+        "path": "outside.yaml",
+        "line": 28,
+        "column": 38,
+        "severity": "error"
+      }
+    ]
+  }
+}

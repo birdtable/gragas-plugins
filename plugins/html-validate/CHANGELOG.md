@@ -6,6 +6,10 @@ Since 4.0.0.
 
 - `compare` gives a line whose options alone differ from the entry's as the two option objects, as the rules take no
   value, so a project can keep its own.
+- `build` writes a changed value that is an options object as the rule's options, so the number a project keeps is the
+  one its built file holds.
+- `build` names a change it could not make as `change` or `change-folder`, which gragas reads, so `check` says the rule
+  is not checked at the pin's value.
 - The manifest names the config files `check` compares, and the flat configs that stop the comparison.
 - Built on gragas-plugin-sdk at commit 3b464163.
 - `compare` answers each entry of the plan against what html-validate printed of the project's own config. A setting

@@ -1,0 +1,45 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "3.31.0",
+    "version_from": "manifest",
+    "mark": "Made by a test.",
+    "inputs": [],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "House.EmDash",
+            "target": "prose",
+            "trial": false,
+            "rules": [
+              "docs.voice.1"
+            ],
+            "severity": "error",
+            "options": {
+              "extends": "existence",
+              "message": "Use a comma or a full stop, not an em dash.",
+              "level": "error",
+              "nonword": true,
+              "tokens": [
+                "—"
+              ]
+            },
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [],
+    "left_out": [],
+    "level": [],
+    "changed": [],
+    "shown": []
+  }
+}

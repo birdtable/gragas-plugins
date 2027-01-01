@@ -9,7 +9,8 @@ import (
 
 // bareValues gives a line whose two sides differ in their options alone as the two option objects: html-validate's
 // rules take options and no value, so the options are what a project can keep as its own. A line that switches the
-// rule off stays as it is, as its severity is not ours.
+// rule off stays as it is, as its severity is not ours, and so does one whose options hold what show added, which
+// build does not take.
 func bareValues(lines []wire.CompareLine) {
 	for i := range lines {
 		var ours, theirs map[string]any
@@ -19,7 +20,9 @@ func bareValues(lines []wire.CompareLine) {
 		}
 		was, isWas := ours["options"].(map[string]any)
 		is, isIs := theirs["options"].(map[string]any)
-		if isWas && isIs {
+		_, elements := is[shownElements]
+		_, aria := is[shownAria]
+		if isWas && isIs && !elements && !aria {
 			lines[i].Ours, lines[i].Theirs = bare(was), bare(is)
 		}
 	}

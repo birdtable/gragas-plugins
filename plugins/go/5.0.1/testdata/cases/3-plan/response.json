@@ -1,0 +1,20 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "go",
+        "argv": [
+          "vet",
+          "-json",
+          "-vettool=/cache/vetlint",
+          "-vetlint=true",
+          "-vetlint.allow=a,b",
+          "./..."
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "contract": 4,
+  "needs": [],
+  "kind": "tool",
+  "name": "conftest",
+  "version": "4.0.1",
+  "tool": "conftest",
+  "tool_versions": ">=0.71.1 <0.72.0",
+  "targets": [
+    "config"
+  ],
+  "provides": [
+    "plan",
+    "entries",
+    "findings"
+  ],
+  "delivery": "none",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": true,
+  "config": {
+    "files": [
+      "conftest.toml"
+    ],
+    "project": true
+  },
+  "programs": [
+    {
+      "id": "conftest",
+      "versions": ">=0.71.1 <0.72.0",
+      "version_argv": [
+        "--version"
+      ],
+      "path": ".tools/bin/conftest"
+    }
+  ],
+  "wasm": "sha256:532ce8f66baa16a640f9afe925374670ce2e94b45f754e210a21407d2ed39861",
+  "wiring": {
+    "install": [
+      "go",
+      "install",
+      "-ldflags=-X=github.com/open-policy-agent/conftest/internal/version.Version=0.71.1",
+      "github.com/open-policy-agent/conftest@v0.71.1"
+    ]
+  }
+}

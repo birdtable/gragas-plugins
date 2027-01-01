@@ -184,15 +184,12 @@ func (b built) sharedIn(diff, here map[string]any, scoped []group, above, folder
 		default:
 			for _, g := range changed {
 				for _, e := range entriesOf(g, rule) {
-					what := whatChange
+					why := e.Key + " holds in some files only, and Stylelint cannot name those files within a folder"
 					if !slices.ContainsFunc(e.Rules, func(r string) bool { return !without(b.req, r, folder) }) {
-						what = whatLeft
-					} else if !slices.ContainsFunc(b.req.Changed, func(c wire.RuleChange) bool {
-						return c.Key == e.Key && slices.Contains(e.Rules, c.Rule) && holds(c.Folders, folder)
-					}) {
+						b.missed.add(e.Rules, whatLeft, []string{folder}, why)
 						continue
 					}
-					b.missed.add(e.Rules, what, []string{folder}, e.Key+" holds in some files only, and Stylelint cannot name those files within a folder")
+					b.withheld(e, folder, why)
 				}
 			}
 		}

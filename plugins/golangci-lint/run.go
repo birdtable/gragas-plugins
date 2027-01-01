@@ -305,6 +305,9 @@ func (p *plug) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error)
 		for i, f := range r.Findings {
 			r.Findings[i] = placed(f)
 		}
+		if why, ok := unloaded(r.Findings); ok {
+			return didNotRun(why), nil
+		}
 		if len(req.Fixtures) > 0 && len(r.Findings) > 0 && !slices.ContainsFunc(r.Findings, func(f wire.Finding) bool { return f.Key != "typecheck" }) {
 			f := r.Findings[0]
 			why := "typecheck: " + f.Message
@@ -327,6 +330,27 @@ func (p *plug) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error)
 
 func didNotRun(why string) wire.FindingsResponse {
 	return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}
+}
+
+// couldNotImport starts the message of a typecheck finding for an import the tool could not load.
+const couldNotImport = "could not import "
+
+// unloaded names the import the tool could not load, and the file that has it, where one of the findings says so. The
+// tool then reports nothing of the other packages, so no run that holds one is an answer.
+func unloaded(findings []wire.Finding) (string, bool) {
+	for _, f := range findings {
+		rest, ok := strings.CutPrefix(f.Message, couldNotImport)
+		if f.Key != "typecheck" || !ok {
+			continue
+		}
+		name, _, _ := strings.Cut(rest, " ")
+		why := "typecheck: " + couldNotImport + name
+		if f.Path != "" {
+			why += " (" + f.Path + ")"
+		}
+		return why, true
+	}
+	return "", false
 }
 
 // errorText is what the tool said of its failure: its stderr without the warnings and the log's own framing, the cause

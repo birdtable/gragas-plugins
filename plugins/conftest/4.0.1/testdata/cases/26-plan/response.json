@@ -1,0 +1,27 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "conftest",
+        "argv": [
+          "test",
+          "--output",
+          "json",
+          "--no-color",
+          "--config-file",
+          "{scratch}/conftest.toml",
+          "--policy",
+          "{scratch}/policy",
+          "--policy",
+          "{scratch}/extra/rules.rego",
+          "--namespace",
+          "main",
+          "{scratch}/fix/planted.json"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

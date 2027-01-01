@@ -146,14 +146,14 @@ func (t Tsc) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		}
 	}
 
-	// a rule at report is in no built file, as a rule left out is
+	// a rule at report is in no built file, as a rule left out is; only a rule left out has its option set the other way
 	left := slices.Clone(req.LeftOut)
 	for _, l := range req.Level {
 		if l.Level == wire.SetReport {
 			left = append(left, wire.RuleLeftOut{Rule: l.Rule, Folders: l.Folders})
 		}
 	}
-	packages, offs, missed := leaveOut(req.Packages, left)
+	packages, offs, missed := leaveOut(req.Packages, left, req.LeftOut)
 	out.NotDone = append(out.NotDone, missed...)
 
 	// the changes come first: what cannot be narrowed is judged on the values the files will hold
