@@ -9,6 +9,7 @@
 package configs_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,6 +26,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/confine"
 )
 
@@ -85,6 +87,13 @@ type project struct {
 	noTool bool
 	// noModule leaves the go.mod out of the project, which every other case has.
 	noModule bool
+	// glob are the files the small book's rules hold in, "" for Go files.
+	glob string
+	// ownLines is a case that writes the project's own lines itself, after init: its project keeps the placed files.
+	ownLines bool
+	// initAt is how init is answered where a case answers it, given init's words with the release's hash; nil runs it
+	// with --apply.
+	initAt func(words []string)
 }
 
 // on is the row as it stands on a system. Windows has no network block, and gragas says so of a sandboxed config
@@ -982,7 +991,7 @@ type release struct{ from, version string }
 var releases sync.Map
 
 func released(p project, tool, target, bundle, id string, manifest map[string]any) (release, error) {
-	once, _ := releases.LoadOrStore(fmt.Sprint(bundle, p.met, p.missed, p.bound), sync.OnceValues(func() (release, error) {
+	once, _ := releases.LoadOrStore(fmt.Sprint(bundle, p.met, p.missed, p.bound, p.glob), sync.OnceValues(func() (release, error) {
 		return releaseBook(p, tool, target, bundle, id, manifest)
 	}))
 	return once.(func() (release, error))()
@@ -1079,11 +1088,11 @@ func releaseBook(p project, tool, target, bundle, id string, manifest map[string
 	return release{from: bare, version: made[0].Name()}, nil
 }
 
-// approveRelease approves the release made as init's plan says to, and gives that plan.
-func approveRelease(t *testing.T, dir string, env []string, bin string, made release, words []string) string {
+// approveRelease approves the release made as init's plan says to, and gives that plan and the release's content hash.
+func approveRelease(t *testing.T, dir string, env []string, bin string, made release, words []string) (plan, hash string) {
 	t.Helper()
 	// Without --apply nothing is written, and the plan ends not ready.
-	plan, _ := try(dir, env, bin, words...)
+	plan, _ = try(dir, env, bin, words...)
 	line := regexp.MustCompile(`plugin approve --from \S+ --version \S+ --content-hash (t2:[0-9a-f]{64})(?: --digest (sha256:[0-9a-f]{64}))?`).
 		FindStringSubmatch(strings.Join(strings.Fields(plan), " "))
 	if line == nil {
@@ -1100,22 +1109,28 @@ func approveRelease(t *testing.T, dir string, env []string, bin string, made rel
 		t.Fatalf("the approval of the release ends on no line to type\n%s", shown)
 	}
 	run(t, dir, env, bin, append(approval, "--digest", digests[len(digests)-1][1], "--apply")...)
-	return plan
+	return plan, line[1]
 }
 
 // pinRelease has the project in dir pin made the way a user does: init's plan
 // names the release to approve, the approval's own screen ends on the digest,
 // and init then writes the pin and places the built files. The plugin's run
 // line goes into a CI file, so nothing is asked of the project that it lacks.
+// It gives what init's plan said, and what init --apply said where the case does
+// not answer it.
 func pinRelease(t *testing.T, top, dir string, env []string, bin string, made release, p project, tool string, manifest map[string]any) string {
 	t.Helper()
 	words := []string{"init", "--kind", "project", "--rulebook", "example", "--from", made.from, "--version", made.version, "--tags", "part:go"}
-	plan := approveRelease(t, dir, env, bin, made, words)
-	applied, code := try(dir, env, bin, append(words, "--apply")...)
-	if code != 0 {
-		t.Fatalf("init --apply ended %d\n%s", code, applied)
+	said, hash := approveRelease(t, dir, env, bin, made, words)
+	if p.initAt != nil {
+		p.initAt(append(slices.Clone(words), "--content-hash", hash))
+	} else {
+		applied, code := try(dir, env, bin, append(words, "--apply")...)
+		if code != 0 {
+			t.Fatalf("init --apply ended %d\n%s", code, applied)
+		}
+		said += applied
 	}
-	said := plan + applied
 	run(t, dir, env, bin, "fetch", "--apply")
 	wiring, _ := manifest["wiring"].(map[string]any)
 	if runLine, _ := wiring["run_line"].(string); runLine != "" {
@@ -1142,7 +1157,7 @@ func pinRelease(t *testing.T, top, dir string, env []string, bin string, made re
 	// file the tool cannot read the config of. The placed file sets the missed
 	// key and the project's own does not, so no finding for it shows that check
 	// read the placed file.
-	if p.want == read {
+	if p.want == read && !p.ownLines {
 		out := checked(t, dir, env, bin, tool)
 		msg, there := out.notChecked[tool]
 		if err := leftAs(p, msg, there); err != nil {
@@ -1152,7 +1167,7 @@ func pinRelease(t *testing.T, top, dir string, env []string, bin string, made re
 			t.Errorf("the project as init left it: a finding for %s, so the placed file was not read\n%s", missed, out.text)
 		}
 	}
-	if p.folder != "" {
+	if p.folder != "" || p.ownLines {
 		return said
 	}
 	// check reads a file the release placed before the project's own config,
@@ -1262,6 +1277,10 @@ func book(p project, tool, target string) map[string]string {
 // tables is the small book, kept as tables.
 func tables(p project, tool, target string) map[string]string {
 	rules := ""
+	glob := p.glob
+	if glob == "" {
+		glob = "**/*.go"
+	}
 	bound := p.bound
 	if bound == nil {
 		bound = []binding{{key: p.met}, {key: p.missed}}
@@ -1274,7 +1293,7 @@ func tables(p project, tool, target string) map[string]string {
 		if b.options != "" {
 			more += `,"options":` + b.options
 		}
-		rules += fmt.Sprintf(`{"id":"go.errors.%d","statement":"Hold the key.","strength":"must","status":"active","origin":"authored","files":["**/*.go"],"tags":["go","go.errors","lang"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":%q,"target":%q,"entry":%q,"severity":"error","rung":0,"run_point":"push"%s}]}`+"\n", i+1, tool, target, b.key, more)
+		rules += fmt.Sprintf(`{"id":"go.errors.%d","statement":"Hold the key.","strength":"must","status":"active","origin":"authored","files":[%q],"tags":["go","go.errors","lang"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":%q,"target":%q,"entry":%q,"severity":"error","rung":0,"run_point":"push"%s}]}`+"\n", i+1, glob, tool, target, b.key, more)
 	}
 	return map[string]string{
 		"rulebook/rulebook.json": `{
@@ -1377,10 +1396,8 @@ func TestMain(m *testing.M) {
 // program it made, whatever the system names it.
 func install(name string, argv []string) (string, error) {
 	dir := filepath.Join(built, name)
-	cmd := exec.Command(argv[0], argv[1:]...)
-	cmd.Env = childEnv("GOBIN="+dir, "GOWORK=off", "GOFLAGS=")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return "", fmt.Errorf("%s: %w\n%s", strings.Join(argv, " "), err, out)
+	if out, code := try("", childEnv("GOBIN="+dir, "GOWORK=off", "GOFLAGS="), argv[0], argv[1:]...); code != 0 {
+		return "", fmt.Errorf("%s: exit %d\n%s", strings.Join(argv, " "), code, out)
 	}
 	made, err := os.ReadDir(dir)
 	if err != nil || len(made) != 1 {
@@ -1550,15 +1567,26 @@ const vitestVersion = "3.2.4"
 // any package run: gragas takes no tool below the project.
 func vitestSettings(t *testing.T, sandbox string) string {
 	t.Helper()
+	return npmSettings(t, "vitest@"+vitestVersion, "vitest/vitest.mjs", sandbox, "2026-12-01")
+}
+
+// npmSettings is a settings file whose tools file names, under tool@version, the script of that npm package installed
+// outside the project. With sandbox "" the file does not name one.
+func npmSettings(t *testing.T, tool, script, sandbox, before string) string {
+	t.Helper()
 	dir := owned(t)
-	run(t, dir, childEnv(), "npm", "install", "--prefix", dir, "--save-exact", "--ignore-scripts", "--before=2026-12-01",
-		"--no-audit", "--no-fund", "vitest@"+vitestVersion)
+	run(t, dir, childEnv(), "npm", "install", "--prefix", dir, "--save-exact", "--ignore-scripts", "--before="+before,
+		"--no-audit", "--no-fund", tool)
 	tools := filepath.Join(dir, "tools.json")
 	writeJSON(t, tools, map[string]any{"version": 1, "tools": map[string]string{
-		"vitest@" + vitestVersion: filepath.Join(dir, "node_modules", "vitest", "vitest.mjs"),
+		tool: filepath.Join(dir, "node_modules", filepath.FromSlash(script)),
 	}})
 	name := filepath.Join(dir, "settings.json")
-	writeJSON(t, name, map[string]any{"version": 1, "sandbox": sandbox, "tools": tools})
+	settings := map[string]any{"version": 1, "tools": tools}
+	if sandbox != "" {
+		settings["sandbox"] = sandbox
+	}
+	writeJSON(t, name, settings)
 	return name
 }
 
@@ -1607,6 +1635,13 @@ func try(dir string, env []string, name string, args ...string) (string, int) {
 		return err.Error(), -1
 	}
 	return string(out), 0
+}
+
+// startPty starts name in dir with env on a terminal of its own.
+func startPty(ctx context.Context, dir string, env []string, name string, args ...string) (*uitest.Pty, error) {
+	cmd := exec.Command(name, args...)
+	cmd.Dir, cmd.Env = dir, env
+	return uitest.StartPty(ctx, cmd, uitest.PtyScreenCols, 50, false, uitest.PtyScrollback(10000))
 }
 
 func run(t *testing.T, dir string, env []string, name string, args ...string) {

@@ -103,7 +103,8 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 
 	// What init prints for the project and for tsc is followed to the letter. The line that runs tsc by hand is one of
 	// the CI's, run below once the rule is waived.
-	outside, tools := owned(t), map[string]string{}
+	// with slashes, as bash reads a backslash of a Windows path as its own sign
+	outside, tools := filepath.ToSlash(owned(t)), map[string]string{}
 	var ci []string
 	for _, l := range lines {
 		t.Logf("init prints %s %s, %s %s: %s", l.Kind, l.Tool, l.Place.How, l.Place.File, l.Text)
@@ -179,7 +180,9 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 		Msg string `json:"msg"`
 	}
 	member(t, doc, "not_checked", &rows)
+	t.Logf("check shows %q", shown)
 	for _, row := range rows {
+		t.Logf("check says not checked: %s", row.Msg)
 		if strings.Contains(row.Msg, "on lib/tsconfig.json") {
 			t.Errorf("check says that lib's config is not run: %s", row.Msg)
 		}
