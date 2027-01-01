@@ -1,6 +1,9 @@
 package main
 
 import (
+	"encoding/json"
+	"maps"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,7 +14,7 @@ import (
 
 // written is the built file of a policy named name, as a read brings it.
 func written(name string) wire.File {
-	return file(presetsDir+"/"+name+".rego", header(wire.SeverityError, "")+"package gragas."+name+"\n\ndeny contains \"x\" if input.bad\n")
+	return file(presetsDir+"/"+name+".rego", header(said{Severity: wire.SeverityError})+"package gragas."+name+"\n\ndeny contains \"x\" if input.bad\n")
 }
 
 func ran(stdout string) wire.Result {
@@ -113,5 +116,84 @@ func TestThePlanHoldsTheCapabilities(t *testing.T) {
 	}
 	if !strings.Contains(text, `"allow_net":[]`) || !strings.Contains(text, `"name":"count"`) {
 		t.Error("the capabilities hold no empty allow_net, or no count")
+	}
+}
+
+// placedOptions are the options Entries gives for the one policy build writes from given, under a mark line, after
+// edit has changed the placed text.
+func placedOptions(t *testing.T, given map[string]any, edit func(string) string) (map[string]any, error) {
+	t.Helper()
+	options, err := json.Marshal(given)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := ruled("pinned", nil, "r.1")
+	entry.Options = wire.Value(options)
+	built, err := buildOf(wire.BuildRequest{Mark: "made"}, entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	placed := file(presetsDir+"/pinned.rego", edit(built.Files[0].Text))
+	got, err := Conftest{}.Entries(wire.EntriesRequest{Gathered: gathered(nil, read(0, 0, placed)), Target: "config"})
+	if err != nil {
+		return nil, err
+	}
+	if len(got.Entries) != 1 {
+		t.Fatalf("entries = %+v", got.Entries)
+	}
+	var back map[string]any
+	if err := json.Unmarshal([]byte(got.Entries[0].Options), &back); err != nil {
+		t.Fatalf("options = %q: %v", got.Entries[0].Options, err)
+	}
+	return back, nil
+}
+
+const pinnedText = "package gragas.pinned\n\ndeny contains \"<x>\" if input.bad"
+
+func same(text string) string { return text }
+
+// TestAPlacedPolicyReadsBackWithItsOptions: check holds the options of a placed policy against those of the rule's
+// binding, so the entry gives back what build was handed: each key as stated, and none that was left out.
+func TestAPlacedPolicyReadsBackWithItsOptions(t *testing.T) {
+	for _, given := range []map[string]any{
+		{"rego": pinnedText + "\n"},
+		{"rego": pinnedText},
+		{"rego": pinnedText + "\n\n# gragas-run: {}\n"},
+		{"rego": pinnedText, "list": pnpmLicences},
+		{"rego": pinnedText, "report": slices.Sorted(maps.Keys(reportFiles))[0]},
+		{"rego": pinnedText, "today": true},
+		{"rego": pinnedText, "read": readLines},
+		{"rego": pinnedText, "list": "", "report": "", "today": false, "read": ""},
+	} {
+		back, err := placedOptions(t, given, same)
+		if err != nil || !reflect.DeepEqual(back, given) {
+			t.Errorf("options = %#v, %v, want %#v", back, err, given)
+		}
+	}
+}
+
+// TestAnEditedPlacedPolicyReadsBackOtherwise: the text is read from the file, so one changed character under an
+// unchanged header gives other options, and a header build did not write is refused.
+func TestAnEditedPlacedPolicyReadsBackOtherwise(t *testing.T) {
+	given := map[string]any{"rego": pinnedText + "\n"}
+	back, err := placedOptions(t, given, func(s string) string { return strings.Replace(s, "input.bad", "input.bat", 1) })
+	if err != nil || reflect.DeepEqual(back, given) {
+		t.Errorf("an edited text: options = %#v, %v", back, err)
+	}
+	const head = `{"severity":"error"`
+	for _, header := range []string{
+		head + `,"more":1}`,
+		head + `,"options":{"rego":"x"}}`,
+		head + `,"options":{"Today":true}}`,
+		head + `,"options":{"list":"all"}}`,
+		head + `,"options":{"today":"yes"}}`,
+		head + `} {}`,
+		head,
+		`{}`,
+	} {
+		back, err := placedOptions(t, given, func(s string) string { return strings.Replace(s, head+"}", header, 1) })
+		if err == nil {
+			t.Errorf("the header %s: options = %#v, want refused", header, back)
+		}
 	}
 }

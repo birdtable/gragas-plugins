@@ -279,16 +279,19 @@ func script(mark string, ours []scripted) string {
 	return text + made + run + handed + "\n"
 }
 
-// said is what build writes above a policy, for the findings to read.
+// said is what build writes above a policy, for the findings and the entries to read. Options are the entry's options
+// but for the text, each as stated, and Added says that build ended the text's last line. The text is never said here:
+// it is read from below, so that a policy edited under its header gives other options.
 type said struct {
-	Severity wire.Severity `json:"severity"`
-	Read     string        `json:"read,omitempty"`
+	Severity wire.Severity              `json:"severity"`
+	Options  map[string]json.RawMessage `json:"options,omitempty"`
+	Added    bool                       `json:"added,omitempty"`
 }
 
 const headerStart = "# gragas-run: "
 
-func header(severity wire.Severity, read string) string {
-	text, _ := json.Marshal(said{severity, read})
+func header(h said) string {
+	text, _ := json.Marshal(h)
 	return headerStart + string(text) + "\n"
 }
 
@@ -297,6 +300,8 @@ type built struct {
 	path, name string
 	severity   wire.Severity
 	lines      bool
+	// options are the entry's options, as the rulebook's binding holds them.
+	options wire.Value
 }
 
 // split is the policy files that were read: the project's own, and the rulebook's. It refuses a file of the rulebook's
@@ -336,20 +341,56 @@ func readBuilt(name, text string) (built, error) {
 	if why != "" {
 		return p, plugin.Refusedf("/have", "%s line %d: %s", name, line, why)
 	}
-	var h said
-	found := false
-	for l := range strings.Lines(text) {
-		if rest, ok := strings.CutPrefix(l, headerStart); ok {
-			found = json.Unmarshal([]byte(rest), &h) == nil
-			break
-		}
-	}
+	h, body, found := readHeader(text)
 	if !found || name != presetsDir+"/"+p.name+".rego" || !policyName.MatchString(p.name) || regoPackage(blanked) != "gragas."+p.name {
 		return p, plugin.Refusedf("/have", "%s is not a policy the rulebook wrote; gragas preset --apply writes its files again", name)
 	}
-	p.severity, p.lines = h.Severity, h.Read == readLines
+	if h.Added {
+		body = strings.TrimSuffix(body, "\n")
+	}
+	options := map[string]any{"rego": body}
+	for key, v := range h.Options {
+		options[key] = v
+	}
+	written, err := json.Marshal(options)
+	var stated policy
+	if err == nil {
+		err = json.Unmarshal(written, &stated)
+	}
+	if err != nil || unserved(stated) != "" {
+		return p, plugin.Refusedf("/have", "%s states options the rulebook does not write; gragas preset --apply writes its files again", name)
+	}
+	p.severity, p.lines, p.options = h.Severity, stated.Read == readLines, wire.Value(written)
 	return p, nil
 }
+
+// readHeader is what a built policy says above its text, and the text. The header is the first line, or the one below
+// the mark. It is false where there is none, or one with anything build does not write.
+func readHeader(text string) (h said, body string, ok bool) {
+	rest, ok := strings.CutPrefix(text, headerStart)
+	if !ok {
+		_, below, _ := strings.Cut(text, "\n")
+		rest, ok = strings.CutPrefix(below, headerStart)
+	}
+	if !ok {
+		return h, "", false
+	}
+	line, body, _ := strings.Cut(rest, "\n")
+	dec := json.NewDecoder(strings.NewReader(line))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&h); err != nil || dec.InputOffset() != int64(len(line)) {
+		return h, "", false
+	}
+	for key := range h.Options {
+		if !slices.Contains(statedKeys, key) {
+			return h, "", false
+		}
+	}
+	return h, body, h.Severity == wire.SeverityError || h.Severity == wire.SeverityWarning
+}
+
+// statedKeys are the options a header may state: every one of a policy's but its text.
+var statedKeys = []string{"list", "report", "today", "read"}
 
 // own is the policy paths of the config that are the project's.
 func own(policy []string) []string {

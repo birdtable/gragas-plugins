@@ -37,7 +37,7 @@ func paths(files []wire.BuiltFile) []string {
 }
 
 func TestBuildWritesOnePolicyFileAnEntry(t *testing.T) {
-	entry := ruled("pinned", policy{Rego: strings.TrimSuffix(good, "\n")}, "r.1")
+	entry := ruled("pinned", map[string]any{"rego": strings.TrimSuffix(good, "\n")}, "r.1")
 	got, err := buildOf(wire.BuildRequest{}, entry, entry)
 	if err != nil {
 		t.Fatal(err)
@@ -45,7 +45,7 @@ func TestBuildWritesOnePolicyFileAnEntry(t *testing.T) {
 	if !slices.Equal(paths(got.Files), []string{"pinned.rego", "c.toml", "caps.json", "run.sh"}) || len(got.Lines) != 0 {
 		t.Fatalf("files = %v, lines = %+v", paths(got.Files), got.Lines)
 	}
-	if got.Files[0].Text != `# gragas-run: {"severity":"error"}`+"\n"+good || got.Files[1].Text != "" || strings.TrimSuffix(got.Files[2].Text, "\n") != strings.TrimSuffix(string(capabilities), "\n") {
+	if got.Files[0].Text != `# gragas-run: {"severity":"error","added":true}`+"\n"+good || got.Files[1].Text != "" || strings.TrimSuffix(got.Files[2].Text, "\n") != strings.TrimSuffix(string(capabilities), "\n") {
 		t.Errorf("files = %+v", got.Files[:2])
 	}
 	got, err = buildOf(wire.BuildRequest{Mark: `made <by> "x"`}, entry)

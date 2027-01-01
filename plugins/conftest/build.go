@@ -55,6 +55,7 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		}
 	}
 	built := map[string]policy{}
+	beside := map[string]map[string]json.RawMessage{}
 	patterns := map[string][]string{}
 	atRoot := map[string]bool{}
 	for _, pkg := range req.Packages {
@@ -80,6 +81,7 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 				return wire.BuildResponse{}, plugin.Refusedf(fmt.Sprintf("/packages/%d/entries/%d/options", i, j), "the policy %q has two texts, and one project holds one", e.Key)
 			}
 			built[e.Key] = p
+			beside[e.Key] = besideRego(e)
 			// A run hands every policy the files of all the patterns, whatever one entry narrows.
 			where := []string{}
 			if pkg.Folder != "" {
@@ -132,10 +134,11 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		ours = append(ours, scripted{key, patterns[key], built[key].List, built[key].Report, built[key].Today, built[key].Read == readLines})
 		p := built[key]
 		text := p.Rego
-		if !strings.HasSuffix(text, "\n") {
+		added := !strings.HasSuffix(text, "\n")
+		if added {
 			text += "\n"
 		}
-		head := header(severity[key], p.Read)
+		head := header(said{Severity: severity[key], Options: beside[key], Added: added})
 		if req.Mark != "" {
 			head = "# " + req.Mark + "\n" + head
 		}
@@ -166,6 +169,29 @@ func inside(pattern, folder string) (string, bool) {
 	return pattern, false
 }
 
+// unserved says what of a policy's options the script does not serve, "" where it serves them all. build asks it of an
+// entry's options, and readBuilt of those a placed policy states.
+func unserved(p policy) string {
+	switch {
+	case p.Read != "" && p.Read != readLines:
+		return fmt.Sprintf("says read %q, and the one word is %q", p.Read, readLines)
+	case p.List != "" && p.List != pnpmLicences:
+		return fmt.Sprintf("asks for the list %q, and the script makes %q alone", p.List, pnpmLicences)
+	case p.Report != "" && reportFiles[p.Report] == "":
+		return fmt.Sprintf("asks for the report %q, and the script reads those of %s alone", p.Report, strings.Join(slices.Sorted(maps.Keys(reportFiles)), ", "))
+	}
+	return ""
+}
+
+// besideRego is the entry's options but for the policy's text, as given: the header holds them, and the text stands
+// below it, so that a placed policy reads back with the options it was built from. readEntry has read them.
+func besideRego(e wire.BuildEntry) map[string]json.RawMessage {
+	var options map[string]json.RawMessage
+	_ = json.Unmarshal([]byte(e.Options), &options)
+	delete(options, "rego")
+	return options
+}
+
 // readEntry is an entry's policy. It refuses what would make a policy of ours pass in silence: a package that is not
 // its own, an exception, which takes failures out, and a text with no rule Conftest runs, which gives a result with
 // nothing checked and no error.
@@ -179,14 +205,8 @@ func readEntry(e wire.BuildEntry, at string) (policy, error) {
 	if err := dec.Decode(&p); err != nil || p.Rego == "" {
 		return p, plugin.Refusedf(at+"/options", "the policy %q needs its options to hold rego, and beside it list, report, today and read alone", e.Key)
 	}
-	if p.Read != "" && p.Read != readLines {
-		return p, plugin.Refusedf(at+"/options", "the policy %q says read %q, and the one word is %q", e.Key, p.Read, readLines)
-	}
-	if p.List != "" && p.List != pnpmLicences {
-		return p, plugin.Refusedf(at+"/options", "the policy %q asks for the list %q, and the script makes %q alone", e.Key, p.List, pnpmLicences)
-	}
-	if p.Report != "" && reportFiles[p.Report] == "" {
-		return p, plugin.Refusedf(at+"/options", "the policy %q asks for the report %q, and the script reads those of %s alone", e.Key, p.Report, strings.Join(slices.Sorted(maps.Keys(reportFiles)), ", "))
+	if why := unserved(p); why != "" {
+		return p, plugin.Refusedf(at+"/options", "the policy %q %s", e.Key, why)
 	}
 	blanked, line, why := blank(p.Rego)
 	if why != "" {

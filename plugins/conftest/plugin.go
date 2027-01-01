@@ -188,7 +188,7 @@ func (Conftest) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		return wire.EntriesResponse{}, err
 	}
 	j := judgedBy(s, theirs)
-	byKey := map[string]wire.Severity{}
+	byKey, options := map[string]wire.Severity{}, map[string]wire.Value{}
 	for _, f := range theirs {
 		pkg, rules, err := readPolicy(f.Path, f.Data.Text(), j)
 		if err != nil {
@@ -207,10 +207,12 @@ func (Conftest) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	}
 	for _, p := range ours {
 		byKey[p.name] = p.severity
+		options[p.name] = p.options
 	}
 	out := make([]wire.Entry, 0, len(byKey))
 	for key, sev := range byKey {
-		out = append(out, wire.Entry{Key: key, On: true, Severity: sev})
+		// A policy of the project's own has no options: none of its keys is a name of ours.
+		out = append(out, wire.Entry{Key: key, On: true, Severity: sev, Options: options[key]})
 	}
 	return wire.EntriesResponse{Entries: out}, nil
 }
