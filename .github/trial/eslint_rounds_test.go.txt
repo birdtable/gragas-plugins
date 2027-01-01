@@ -1,0 +1,258 @@
+package journeys
+
+// A trial, not a test of gragas: .github/workflows/eslint-rounds.yml of birdtable/gragas-plugins copies this file
+// into a checkout of gragas on a hosted runner. It uses eslintProjectSetUp, the new TypeScript project of
+// TestRealPluginsEslintTimesANewProject.
+
+import (
+	"bufio"
+	"bytes"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"maps"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+// trialRunLine is the line a timed gragas prints as one run of ESLint ends.
+var trialRunLine = regexp.MustCompile(`^gragas: tool run: eslint round=(\d+) step=(\d+) took=([0-9.]+)ms$`)
+
+// trialAnswer is one plan or entries answer a check kept, as the module wrote it.
+type trialAnswer struct {
+	data []byte
+	sum  string
+}
+
+// trialCheck is what one check showed.
+type trialCheck struct {
+	code         int
+	starts, peak int
+	// span is from the first start of a run of ESLint to the last end, sum the runs' own times added up.
+	span, sum, whole time.Duration
+	entries          []trialAnswer
+	marked, plans    int
+}
+
+// dropAnswers removes the folders of kept answers under cache, and nothing else of it.
+func dropAnswers(t *testing.T, cache string) {
+	t.Helper()
+	var found []string
+	err := filepath.WalkDir(cache, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || !d.IsDir() || d.Name() != "answers" {
+			return err
+		}
+		found = append(found, path)
+		return fs.SkipDir
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range found {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// trialRun is one check by the timed gragas with no answer kept from before.
+func trialRun(t *testing.T, dir string, env map[string]string, cache string) trialCheck {
+	t.Helper()
+	dropAnswers(t, cache)
+	c := commandOf(t, os.Getenv("TRIAL_GRAGAS"), dir, env, "check")
+	var out strings.Builder
+	c.Stdout = &out
+	pipe, err := c.StderrPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	began := time.Now()
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	type span struct{ from, to time.Time }
+	var spans []span
+	var said []string
+	lines := bufio.NewScanner(pipe)
+	lines.Buffer(make([]byte, 1<<20), 1<<24)
+	for lines.Scan() {
+		now, line := time.Now(), lines.Text()
+		said = append(said, line)
+		if m := trialRunLine.FindStringSubmatch(line); m != nil {
+			ms, err := strconv.ParseFloat(m[3], 64)
+			if err != nil {
+				t.Fatal(err)
+			}
+			spans = append(spans, span{now.Add(-time.Duration(ms * float64(time.Millisecond))), now})
+		}
+	}
+	if err := lines.Err(); err != nil {
+		t.Fatal(err)
+	}
+	var r trialCheck
+	if err := c.Wait(); err != nil {
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) {
+			t.Fatal(err)
+		}
+		r.code = exit.ExitCode()
+	}
+	r.whole, r.starts = time.Since(began), len(spans)
+	t.Logf("check ended %d\n%s%s", r.code, out.String(), strings.Join(said, "\n"))
+	if len(spans) == 0 {
+		t.Fatal("no run of ESLint was seen")
+	}
+	first, last := spans[0].from, spans[0].to
+	for _, s := range spans {
+		r.sum += s.to.Sub(s.from)
+		if s.from.Before(first) {
+			first = s.from
+		}
+		if s.to.After(last) {
+			last = s.to
+		}
+		// the runs under way 100 ms after this one began; a line read late moves its run later by less than that
+		at, under := s.from.Add(100*time.Millisecond), 0
+		for _, o := range spans {
+			if !o.from.After(at) && o.to.After(at) {
+				under++
+			}
+		}
+		r.peak = max(r.peak, under)
+	}
+	r.span = last.Sub(first)
+
+	// the answers this check kept: entries and plan are told apart by their members
+	err = filepath.WalkDir(cache, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || filepath.Base(filepath.Dir(path)) != "answers" {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		var members map[string]json.RawMessage
+		if err := json.Unmarshal(data, &members); err != nil {
+			t.Logf("a kept file that is no JSON object: %s", path)
+			return nil
+		}
+		keys := slices.Sorted(maps.Keys(members))
+		t.Logf("kept answer %s: members %v, %d bytes", filepath.Base(path), keys, len(data))
+		if _, ok := members["entries"]; ok {
+			r.entries = append(r.entries, trialAnswer{data, trialSum(data)})
+		}
+		if _, ok := members["steps"]; ok {
+			r.plans++
+			if string(members["independent"]) == "true" {
+				r.marked++
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.SortFunc(r.entries, func(a, b trialAnswer) int { return bytes.Compare(a.data, b.data) })
+	return r
+}
+
+func trialSum(data []byte) string {
+	sum := sha256.Sum256(data)
+	const hex = "0123456789abcdef"
+	var s strings.Builder
+	for _, b := range sum {
+		s.WriteByte(hex[b>>4])
+		s.WriteByte(hex[b&15])
+	}
+	return s.String()
+}
+
+// trialProject is a new project under plugins, the folder of its answers, and its environment.
+func trialProject(t *testing.T, plugins string) (dir, cache string, env map[string]string) {
+	t.Helper()
+	dir, env = eslintProjectSetUp(t, plugins)
+	cache = newFolder(t)
+	env["XDG_CACHE_HOME"] = cache
+	ends(t, "fetch --apply into that cache", run(t, dir, env, "fetch", "--apply"), 0, "done")
+	// the first run is not counted: node and the disk are cold in it
+	first := run(t, dir, env, "check")
+	t.Logf("%s: the first check ended %d\n%s%s", plugins, first.code, first.stdout, first.stderr)
+	return dir, cache, env
+}
+
+func TestTrialEslintRounds(t *testing.T) {
+	beforeDir, beforeCache, beforeEnv := trialProject(t, os.Getenv("TRIAL_BEFORE"))
+	afterDir, afterCache, afterEnv := trialProject(t, os.Getenv("TRIAL_AFTER"))
+	var table []string
+	row := func(what string, r trialCheck) {
+		table = append(table, what+
+			": ESLint's runs "+strconv.FormatInt(r.span.Milliseconds(), 10)+" ms from first start to last end, "+
+			strconv.Itoa(r.starts)+" starts, at most "+strconv.Itoa(r.peak)+" at a time, their times added "+
+			strconv.FormatInt(r.sum.Milliseconds(), 10)+" ms; whole check "+
+			strconv.FormatInt(r.whole.Milliseconds(), 10)+" ms, ended "+strconv.Itoa(r.code))
+	}
+	defer func() { t.Logf("TIMES\n%s", strings.Join(table, "\n")) }()
+
+	// box 3: three checks each, taken in turn
+	for i := 1; i <= 3; i++ {
+		n := strconv.Itoa(i)
+		before := trialRun(t, beforeDir, beforeEnv, beforeCache)
+		row("before "+n, before)
+		after := trialRun(t, afterDir, afterEnv, afterCache)
+		row("after  "+n, after)
+		if after.code != 0 {
+			t.Errorf("after %d: check ended %d, want 0", i, after.code)
+		}
+	}
+
+	// the bytes: three checks side by side and three in order, taken in turn
+	inOrder := maps.Clone(afterEnv)
+	inOrder["GOMAXPROCS"] = "1"
+	var want []trialAnswer
+	for i := 1; i <= 3; i++ {
+		for _, way := range []struct {
+			name string
+			env  map[string]string
+		}{{"side by side", afterEnv}, {"in order", inOrder}} {
+			what := way.name + " " + strconv.Itoa(i)
+			got := trialRun(t, afterDir, way.env, afterCache)
+			row(what, got)
+			sums := make([]string, 0, len(got.entries))
+			for _, a := range got.entries {
+				sums = append(sums, a.sum+" ("+strconv.Itoa(len(a.data))+" bytes)")
+			}
+			t.Logf("BYTES %s: entries sha256 %s; %d of %d plans marked independent", what, strings.Join(sums, ", "), got.marked, got.plans)
+			if got.code != 0 {
+				t.Errorf("%s: check ended %d, want 0", what, got.code)
+			}
+			if got.marked == 0 {
+				t.Errorf("%s: no plan marks a round independent", what)
+			}
+			if way.name == "side by side" && got.peak < 2 {
+				t.Errorf("%s: no two runs of ESLint ran at once", what)
+			}
+			if way.name == "in order" && got.peak != 1 {
+				t.Errorf("%s: %d runs of ESLint ran at once", what, got.peak)
+			}
+			if len(got.entries) == 0 {
+				t.Errorf("%s: no entries answer was kept", what)
+				continue
+			}
+			if want == nil {
+				want = got.entries
+				continue
+			}
+			if !slices.EqualFunc(want, got.entries, func(a, b trialAnswer) bool { return bytes.Equal(a.data, b.data) }) {
+				t.Errorf("%s: the entries answers differ from the first side by side", what)
+			}
+		}
+	}
+}
