@@ -134,6 +134,15 @@ open("large.bin", "wb").write(os.urandom(8 << 20))' "$size"
 	tail -n 1 ../out.txt | cut -c1-200
 done
 
+echo "== the 12000 files again, with one minified file of 5 MB on a single line"
+cd "$work/many12000" || exit 1
+python3 -I -c 'open("min.js", "w").write("var a=1;" * (5 * (1 << 20) // 8))'
+git add -A
+# shellcheck disable=SC2046
+/usr/bin/time "${timed[@]}" conftest test "${flags[@]}" --policy "$here/bad" -- $(git ls-files) >../out.txt 2>../time.txt
+echo "exit $?"
+grep -iE 'elapsed|maximum resident| real |too long' ../time.txt
+
 new banned
 for banned in http runtime file; do
 	echo "== banned-$banned"
