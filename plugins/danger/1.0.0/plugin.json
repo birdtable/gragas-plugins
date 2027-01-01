@@ -34,5 +34,6 @@
       "script_at": "/distribution/commands/danger.js",
       "interpreter": "node"
     }
-  ]
+  ],
+  "wasm": "sha256:4252d2d0b4f8e09ee841c50edba39d973e89edd9a40c662a61a0bbef8e710924"
 }
