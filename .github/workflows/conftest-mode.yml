@@ -1,11 +1,11 @@
 # .github/workflows/conftest-mode.yml: the two pairs that read plain text, by Conftest itself, over the built run.sh and
-# the proof's argv. By hand: a push to the branch trial/conftest-mode-3. Its token reads the repository and nothing else,
+# the proof's argv. By hand: a push to the branch trial/conftest-words-1. Its token reads the repository and nothing else,
 # and it holds no secret. It pushes nothing and builds no plugin.wasm.
 name: conftest-mode
 
 on:
   push:
-    branches: [trial/conftest-mode-3]
+    branches: [trial/conftest-words-1]
 
 permissions:
   contents: read
@@ -31,7 +31,14 @@ jobs:
         with:
           go-version-file: go.work
           cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
       - name: conftest 0.71.1
         run: go install -ldflags=-X=github.com/open-policy-agent/conftest/internal/version.Version=0.71.1 github.com/open-policy-agent/conftest@v0.71.1
       - name: the run
         run: PATH="$(go env GOPATH)/bin:$PATH" bash trial/conftest-mode3/run.sh
+      - name: the two report words
+        if: ${{ !cancelled() }}
+        run: PATH="$(go env GOPATH)/bin:$PATH" bash trial/conftest-mode3/words.sh
