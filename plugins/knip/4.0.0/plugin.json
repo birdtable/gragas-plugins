@@ -14,7 +14,8 @@
     "entries",
     "findings",
     "build",
-    "compare"
+    "compare",
+    "report"
   ],
   "delivery": "place",
   "extends": false,
