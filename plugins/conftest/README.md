@@ -61,11 +61,15 @@ of the licences of every project's packages (`pnpm -r licenses list --json`) in 
 run as one more input, which every policy of the run sees. The policy that judges it takes exactly one path that starts
 with `/`, or on Windows with a drive letter and `/` (`^([A-Za-z]:)?/`, since Git's shell hands Conftest `C:/...`),
 and ends with `/pnpm-licences.json`, so no file git tracks stands in for it, and it denies an empty list, the
-licence `Unknown`, and a dependency a `package.json` declares that the list does not hold. The script keeps the
+licence `Unknown`, and a dependency a `package.json` declares, under `dependencies` or `devDependencies`, that the list
+does not hold: a `pnpm-workspace.yaml` written in braces gets past the script's look, and pnpm 11 then leaves a kind
+out, which only that comparison finds. The script keeps the
 project's `.pnpmfile.cjs` out, sets `optional`, `dev` and `production` over the project's settings, and ends red where
 `pnpm-workspace.yaml` starts a line with `only`, `dev` or `production`, so take those out of that file. It ends with Conftest's own exit code, and red where pnpm fails or
 writes nothing. So:
 
+- the named files go to Conftest on one command line, which Windows keeps short: 800 of them passed there, and 3,000
+  ended 126 with `Argument list too long`;
 - the project needs pnpm, and its installed packages; pnpm may fetch the release that `packageManager` names;
 - packages made for another system than the one it runs on are not in the list;
 - a proof judges its fixture, named `pnpm-licences.json`, and does not start pnpm.
