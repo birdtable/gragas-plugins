@@ -30,7 +30,9 @@ type comparison struct {
 	severity map[string]wire.Severity
 	seen     map[string]bool
 	folders  []string
-	resp     *wire.CompareResponse
+	// at is the setting the line in hand is of, as a folded path.
+	at   string
+	resp *wire.CompareResponse
 	// added are the depguard rules that are the project's own (ownRules).
 	added map[string]bool
 }
@@ -118,6 +120,8 @@ func said(s string) wire.Value {
 }
 
 // line answers one line of the own file: a finding for each rule of linter, and one with no rule where it names none.
+// A weaker one with no rule names its setting in theirs, since nothing else tells gragas's record which it is. So does a
+// row of severity.rules: golangci-lint runs it among linters.exclusions.rules too, where it drops what it matches.
 func (c comparison) line(n *yaml.Node, linter string, verdict wire.Verdict, ours, theirs, looser string) {
 	// A line with no verdict is one that cannot be judged, and it is never counted as held.
 	if verdict == "" {
@@ -134,6 +138,9 @@ func (c comparison) line(n *yaml.Node, linter string, verdict wire.Verdict, ours
 	}
 	rules := slices.Clone(c.rules[linter])
 	slices.Sort(rules)
+	if verdict == wire.VerdictWeaker && (len(rules) == 0 || c.at == "severity.rules") {
+		out.Theirs = said(c.at + ": " + unquoted(theirs))
+	}
 	if len(rules) == 0 {
 		c.resp.Lines = append(c.resp.Lines, out)
 		return
@@ -143,6 +150,15 @@ func (c comparison) line(n *yaml.Node, linter string, verdict wire.Verdict, ours
 		one.Rule = r
 		c.resp.Lines = append(c.resp.Lines, one)
 	}
+}
+
+// unquoted is s, or the string it writes where it writes one.
+func unquoted(s string) string {
+	var v string
+	if json.Unmarshal([]byte(s), &v) != nil {
+		return s
+	}
+	return v
 }
 
 // whole is a linter's options as the entries have them and as they are with the project's file, with all it set beside
@@ -314,6 +330,7 @@ func (c comparison) walk(n *yaml.Node, at []string) {
 			continue
 		}
 		path := append(slices.Clone(at), segs...)
+		c.at = strings.Join(path, ".")
 		// A list written as something else is not one the tool reads as the list: a string at disable is split on commas.
 		if v.Kind != yaml.SequenceNode && slices.Contains(lists, strings.Join(path, ".")) {
 			c.line(key, "", "", "", strings.Join(path, "."), "")

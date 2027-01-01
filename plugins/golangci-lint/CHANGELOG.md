@@ -21,6 +21,8 @@ Since 7.0.5. It is the only version the folder holds.
 
 - A line of `compare` that gives a linter's setting another number has the linter's whole options on both sides, as
   objects.
+- A weaker line of `compare` that no rule names has its setting in `theirs`, as
+  `linters.exclusions.paths-except: internal/old/`, and so does a weaker row of `severity.rules`.
 - A number that switches a check off (`funlen.lines` or `funlen.statements` below 0, `cyclop.package-average` at 0 or
   below) is looser than any limit, and a line with one is not offered to keep.
 - The plugin names no warning level, because a finding of any severity fails a run of golangci-lint. The entry of a

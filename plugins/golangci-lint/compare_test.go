@@ -1,8 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"go.yaml.in/yaml/v3"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -311,6 +313,55 @@ func TestACheckIsSwitchedOffOnlyWhereItWasOn(t *testing.T) {
 	} {
 		if got := switchesACheckOff(c.linter, node(c.had), node(c.held)); got != c.want {
 			t.Errorf("%s %s to %s: got %v, want %v", c.linter, c.had, c.held, got, c.want)
+		}
+	}
+}
+
+// TestAWeakerLineOfNoRuleNamesItsSetting: gragas knows a recorded line of no rule by tool, file, text and value.
+// Risk: a record made for one setting excuses the same text under another one.
+func TestAWeakerLineOfNoRuleNamesItsSetting(t *testing.T) {
+	p, err := newPlugin(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const row = `{"linters":["errcheck"],"path":"^a/","severity":"info"}`
+	for _, c := range []struct{ name, key, own, rule, want string }{
+		{"paths", "errcheck", `{"linters":{"exclusions":{"paths":["internal/old/"]}}}`, "", `linters.exclusions.paths: internal/old/`},
+		{"paths-except", "errcheck", `{"linters":{"exclusions":{"paths-except":["internal/old/"]}}}`, "", `linters.exclusions.paths-except: internal/old/`},
+		{"a formatter's paths", "gofumpt", `{"formatters":{"exclusions":{"paths":["internal/old/"]}}}`, "", `formatters.exclusions.paths: internal/old/`},
+		{"generated", "errcheck", `{"linters":{"exclusions":{"generated":"lax"}}}`, "", `linters.exclusions.generated: lax`},
+		{"a formatter's generated", "gofumpt", `{"formatters":{"exclusions":{"generated":"lax"}}}`, "", `formatters.exclusions.generated: lax`},
+		{"other letters, one dotted key", "errcheck", `{"Linters.Exclusions.Paths-Except":["internal/old/"]}`, "", `linters.exclusions.paths-except: internal/old/`},
+		{"a number", "errcheck", `{"issues":{"max-same-issues":3}}`, "", `issues.max-same-issues: 3`},
+		{"a row that names no linter", "errcheck", `{"linters":{"exclusions":{"rules":[{"text":"x"}]}}}`, "", `linters.exclusions.rules: {"text":"x"}`},
+		{"a severity row that names no linter", "errcheck", `{"severity":{"rules":[{"text":"x"}]}}`, "", `severity.rules: {"text":"x"}`},
+		{"an exclusion row of a rule", "errcheck", `{"linters":{"exclusions":{"rules":[` + row + `]}}}`, "errcheck", row},
+		{"a severity row of a rule", "errcheck", `{"severity":{"rules":[` + row + `]}}`, "errcheck", `severity.rules: ` + row},
+		{"a linter switched off keeps its value", "errcheck", `{"linters":{"disable":["errcheck"]}}`, "errcheck", `off`},
+		// The entry's key is not written as the row writes the linter, so no rule is bound to the name.
+		{"a named linter of no rule", "Errcheck", `{"linters":{"disable":["errcheck"]}}`, "", `linters.disable: off`},
+	} {
+		entry := wire.PresetEntry{Key: c.key, Target: "source", Severity: "error", Rules: []string{strings.ToLower(c.key)}}
+		got, err := p.Compare(wire.CompareRequest{
+			Packages: []wire.BuildPackage{{Entries: []wire.BuildEntry{{PresetEntry: entry}}}},
+			Own:      []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(c.own)}}},
+			Built:    []wire.File{{Path: asGragasGives, Data: wire.Bytes{Data: []byte(`{}`)}}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var weaker []string
+		for _, l := range got.Lines {
+			if l.Verdict == wire.VerdictWeaker {
+				var said string
+				if err := json.Unmarshal(l.Theirs, &said); err != nil {
+					t.Fatal(err)
+				}
+				weaker = append(weaker, l.Rule+" | "+said)
+			}
+		}
+		if want := []string{c.rule + " | " + c.want}; !slices.Equal(weaker, want) {
+			t.Errorf("%s: weaker = %q, want %q, unread %v", c.name, weaker, want, got.Unread)
 		}
 	}
 }

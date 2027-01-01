@@ -75,6 +75,28 @@ func cases() []kase {
 			Built:    []wire.File{{Path: asGragasGives, Data: wire.Bytes{Data: []byte(`{"linters":{"enable":["lll"],"settings":{"lll":{"line-length":120}}}}`)}}},
 			Own:      []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte("linters:\n  enable: [lll, godox]\n  settings:\n    lll:\n      line-length: 100\n")}}},
 			Results:  []wire.Result{}}},
+		// The same text under five settings that no rule names, and one row under the two lists that drop a finding.
+		{"32-compare", "compare", wire.CompareRequest{ToolVersion: "2.15.0",
+			Packages: []wire.BuildPackage{{Tags: []string{}, Entries: []wire.BuildEntry{
+				{PresetEntry: wire.PresetEntry{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"go.err.1"}}, Files: []string{}, Exempt: []string{}},
+				{PresetEntry: wire.PresetEntry{Key: "gofumpt", Target: "source", Severity: wire.SeverityError, Rules: []string{"code.format.1"}}, Files: []string{}, Exempt: []string{}}}}},
+			Built: []wire.File{{Path: asGragasGives, Data: wire.Bytes{Data: []byte(`{"linters":{"enable":["errcheck"]},"formatters":{"enable":["gofumpt"]}}`)}}},
+			Own: []wire.File{{Path: mergeFile, Data: wire.Bytes{Data: []byte(`linters:
+  exclusions:
+    paths: [internal/old/]
+    paths-except: [internal/old/]
+    generated: lax
+    rules:
+      - {linters: [errcheck], path: ^a/, severity: info}
+formatters:
+  exclusions:
+    paths: [internal/old/]
+    generated: lax
+severity:
+  rules:
+    - {linters: [errcheck], path: ^a/, severity: info}
+`)}}},
+			Results: []wire.Result{}}},
 		{"13-rank", "rank", wire.RankRequest{ToolVersion: "2.15.0", Pairs: []wire.Pair{
 			{Key: "govet", Aspect: wire.AspectValue, Preset: json.RawMessage(`true`), Found: json.RawMessage(`false`)},
 			{Key: "govet", Aspect: wire.AspectValue, Preset: json.RawMessage(`false`), Found: json.RawMessage(`true`)},
