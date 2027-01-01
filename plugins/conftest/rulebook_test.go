@@ -176,7 +176,7 @@ func TestAPlacedPolicyReadsBackWithItsOptions(t *testing.T) {
 // unchanged header gives other options, and a header build did not write is refused.
 func TestAnEditedPlacedPolicyReadsBackOtherwise(t *testing.T) {
 	given := map[string]any{"rego": pinnedText + "\n"}
-	back, err := placedOptions(t, given, func(s string) string { return strings.Replace(s, "input.bad", "input.bat", 1) })
+	back, err := placedOptions(t, given, func(s string) string { return strings.Replace(s, "input.bad", "input.bar", 1) })
 	if err != nil || reflect.DeepEqual(back, given) {
 		t.Errorf("an edited text: options = %#v, %v", back, err)
 	}
@@ -223,7 +223,7 @@ func TestAPolicyOfTheConfigReadsBack(t *testing.T) {
 	}
 
 	text := made.Files[0].Text
-	edited := strings.Replace(text, "input.bad", "input.bat", 1)
+	edited := strings.Replace(text, "input.bad", "input.bar", 1)
 	if got, err := entries([]wire.Config{conf("pinned.rego", edited)}); err != nil || len(got) != 1 || sameOptions(got[0].Options, want) {
 		t.Errorf("an edited text: %+v, %v", got, err)
 	}

@@ -64,7 +64,7 @@ func TestBuildWritesOnePolicyFileAnEntry(t *testing.T) {
 }
 
 func TestBuildLeavesOutWhatTheProjectDecided(t *testing.T) {
-	entry := ruled("pinned", policy{Rego: good}, "r.1")
+	entry := ruled("pinned", map[string]any{"rego": good}, "r.1")
 	for name, req := range map[string]wire.BuildRequest{
 		"left out": {LeftOut: []wire.RuleLeftOut{{Rule: "r.1"}}},
 		"report":   {Level: []wire.RuleLevel{{Rule: "r.1", Level: wire.SetReport}}},
@@ -84,7 +84,7 @@ func TestBuildLeavesOutWhatTheProjectDecided(t *testing.T) {
 		!strings.HasPrefix(got.Files[0].Text, `# gragas-run: {"severity":"error"}`) {
 		t.Errorf("set to warn: %+v, %v", got.NotDone, err)
 	}
-	warning := atWarning(ruled("pinned", policy{Rego: strings.Replace(good, "deny contains", "warn contains", 1)}, "r.1"))
+	warning := atWarning(ruled("pinned", map[string]any{"rego": strings.Replace(good, "deny contains", "warn contains", 1)}, "r.1"))
 	got, err = buildOf(wire.BuildRequest{Level: []wire.RuleLevel{{Rule: "r.1", Level: wire.SetWarn}}}, warning)
 	if err != nil || len(got.NotDone) != 0 || !strings.HasPrefix(got.Files[0].Text, `# gragas-run: {"severity":"warning"}`) {
 		t.Errorf("a warn policy set to warn: %+v, %v", got.NotDone, err)
