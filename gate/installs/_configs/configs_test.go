@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -87,6 +88,8 @@ type project struct {
 	// noTool is a case on a system where no tool is named to it: the project as init left it has the row that says
 	// the tool is not ready.
 	noTool bool
+	// noModule leaves the go.mod out of the project, which every other case has.
+	noModule bool
 	// glob are the files the small book's rules hold in, "" for Go files.
 	glob string
 	// ownLines is a case that writes the project's own lines itself, after init: its project keeps the placed files.
@@ -361,6 +364,31 @@ var referenced = []struct {
 		plugin: "goreleaser", file: ".goreleaser.yaml", bound: binding{key: "archives", value: `["LICENSE", "NOTICE"]`},
 		good: "archives:\n  - files: [LICENSE, NOTICE]\n", weak: "archives:\n  - files: [LICENSE]\n",
 	},
+}
+
+// TestAGoProjectWithNoModuleIsTold. Risk: a project with no go.mod is given go's lines, which end on ./... and fail
+// there, or is given none and not told why.
+func TestAGoProjectWithNoModuleIsTold(t *testing.T) {
+	onHostedRunner(t)
+	if !moved(t, "go") {
+		t.Fatal("the go plugin is not moved")
+	}
+	p := project{name: "go with no go.mod", plugin: "go", want: notReady, met: "one", missed: "two", noModule: true}
+	out := check(t, p, bundle(t, p.plugin))
+	const why = "no go.mod lies in this folder or above it, and the plugin of go says that its tool needs one"
+	said := strings.Join(strings.Fields(out.init), " ")
+	if !strings.Contains(said, why) || strings.Contains(said, "go-analyzers --config") {
+		t.Errorf("init gives a line of go, or no reason for none\n%s", out.init)
+	}
+	if !strings.Contains(said, why+": run it in the module's folder") {
+		t.Errorf("init does not say why no hook line runs go\n%s", out.init)
+	}
+	rows := slices.Collect(maps.Values(out.notChecked))
+	if !slices.ContainsFunc(rows, func(msg string) bool {
+		return strings.Contains(msg, "whether CI runs go,") && strings.Contains(msg, why)
+	}) {
+		t.Errorf("check does not say why CI is asked no step of go\n%s", out.text)
+	}
 }
 
 // TestCheckComparesAReferenceConfig. Risk: a plugin whose built file the tool never reads and whose rules check then
@@ -665,6 +693,8 @@ type result struct {
 	text       string
 	// code is how check ended.
 	code int
+	// init is what init printed as it planned and wired the project.
+	init string
 }
 
 // TestASandboxedRowWantsTheMissingBlockOnWindows. Risk: a row asks Windows for a sentence gragas cannot reach there.
@@ -690,6 +720,12 @@ func TestASandboxedRowWantsTheMissingBlockOnWindows(t *testing.T) {
 
 // judge is nil where check did with the project what it says it does.
 func judge(p project, r result) error {
+	// Two readers of one tool's config: gragas shuts both out, and the rules go unchecked, whatever else a row says.
+	for _, msg := range r.notChecked {
+		if strings.Contains(msg, "one of the two has to go") {
+			return fmt.Errorf("check holds a reader of its own beside a plugin: %s", msg)
+		}
+	}
 	row, unchecked := r.notChecked[r.tool]
 	// gragas writes "(<tool> <key>)" where it reads a config itself, and names the rule in the finding's entity where
 	// the plugin compares it.
@@ -781,7 +817,9 @@ func check(t *testing.T, p project, bundleDir string) result {
 	if !builds {
 		files = book(p, tool, target)
 	}
-	files["go.mod"] = "module example.invalid/project\n\ngo 1.25\n"
+	if !p.noModule {
+		files["go.mod"] = "module example.invalid/project\n\ngo 1.25\n"
+	}
 	files["main.go"] = "package main\n\nfunc main() {}\n"
 	for name, text := range p.files {
 		files[name] = text
@@ -818,6 +856,7 @@ func check(t *testing.T, p project, bundleDir string) result {
 		settings = settingsFile(t, bundleDir, program, sandboxOf(p.want))
 	}
 	env = append(env, "GRAGAS_CONFIG="+settings)
+	said := ""
 
 	abs, err := filepath.Abs(bundleDir)
 	if err != nil {
@@ -830,7 +869,7 @@ func check(t *testing.T, p project, bundleDir string) result {
 			t.Fatal(err)
 		}
 		env = append(env, "GRAGAS_BASE_REF=base", "COLUMNS=10000")
-		pinRelease(t, top, dir, env, bin, made, p, tool, manifest)
+		said = pinRelease(t, top, dir, env, bin, made, p, tool, manifest)
 		if len(p.after) > 0 {
 			for name, text := range p.after {
 				write(t, filepath.Join(top, filepath.FromSlash(name)), text)
@@ -847,7 +886,9 @@ func check(t *testing.T, p project, bundleDir string) result {
 		}
 	}
 
-	return checked(t, dir, env, bin, tool)
+	out := checked(t, dir, env, bin, tool)
+	out.init = said
+	return out
 }
 
 // ownNode is a folder that holds a copy of node, for the head of a run's PATH.
@@ -870,21 +911,28 @@ func ownNode(t *testing.T) string {
 	return dir
 }
 
-// checked runs gragas check in dir and reads its document for the tool.
-func checked(t *testing.T, dir string, env []string, bin, tool string) result {
+// output runs name in dir and gives what it wrote and its exit code, which is the caller's to judge.
+func output(t *testing.T, dir string, env []string, name string, args ...string) (stdout []byte, stderr string, code int) {
 	t.Helper()
-	// The exit code is the findings' and the unchecked rows' business: the
-	// document is what is judged.
-	cmd := exec.Command(bin, "check", "--json")
+	cmd := exec.Command(name, args...)
 	cmd.Dir, cmd.Env = dir, env
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
+	var errs strings.Builder
+	cmd.Stderr = &errs
 	stdout, err := cmd.Output()
 	var exit *exec.ExitError
 	if err != nil && !errors.As(err, &exit) {
 		t.Fatal(err)
 	}
-	r := result{tool: tool, notChecked: map[string]string{}, text: string(stdout) + stderr.String(), code: cmd.ProcessState.ExitCode()}
+	return stdout, errs.String(), cmd.ProcessState.ExitCode()
+}
+
+// checked runs gragas check in dir and reads its document for the tool.
+func checked(t *testing.T, dir string, env []string, bin, tool string) result {
+	t.Helper()
+	// The exit code is the findings' and the unchecked rows' business: the
+	// document is what is judged.
+	stdout, stderr, code := output(t, dir, env, bin, "check", "--json")
+	r := result{tool: tool, notChecked: map[string]string{}, text: string(stdout) + stderr, code: code}
 	var doc any
 	if err := json.Unmarshal(stdout, &doc); err != nil {
 		t.Fatalf("check --json gave no JSON document: %v\n%s", err, r.text)
@@ -1043,16 +1091,11 @@ func releaseBook(p project, tool, target, bundle, id string, manifest map[string
 	return release{from: bare, version: made[0].Name()}, nil
 }
 
-// pinRelease has the project in dir pin made the way a user does: init's plan
-// names the release to approve, the approval's own screen ends on the digest,
-// and init then writes the pin and places the built files. The plugin's run
-// line goes into a CI file, so nothing is asked of the project that it lacks.
-// It gives what init's plan said.
-func pinRelease(t *testing.T, top, dir string, env []string, bin string, made release, p project, tool string, manifest map[string]any) string {
+// approveRelease approves the release made as init's plan says to, and gives that plan and the release's content hash.
+func approveRelease(t *testing.T, dir string, env []string, bin string, made release, words []string) (plan, hash string) {
 	t.Helper()
-	words := []string{"init", "--kind", "project", "--rulebook", "example", "--from", made.from, "--version", made.version, "--tags", "part:go"}
 	// Without --apply nothing is written, and the plan ends not ready.
-	plan, _ := try(dir, env, bin, words...)
+	plan, _ = try(dir, env, bin, words...)
 	line := regexp.MustCompile(`plugin approve --from \S+ --version \S+ --content-hash (t2:[0-9a-f]{64})(?: --digest (sha256:[0-9a-f]{64}))?`).
 		FindStringSubmatch(strings.Join(strings.Fields(plan), " "))
 	if line == nil {
@@ -1069,10 +1112,27 @@ func pinRelease(t *testing.T, top, dir string, env []string, bin string, made re
 		t.Fatalf("the approval of the release ends on no line to type\n%s", shown)
 	}
 	run(t, dir, env, bin, append(approval, "--digest", digests[len(digests)-1][1], "--apply")...)
+	return plan, line[1]
+}
+
+// pinRelease has the project in dir pin made the way a user does: init's plan
+// names the release to approve, the approval's own screen ends on the digest,
+// and init then writes the pin and places the built files. The plugin's run
+// line goes into a CI file, so nothing is asked of the project that it lacks.
+// It gives what init's plan said, and what init --apply said where the case does
+// not answer it.
+func pinRelease(t *testing.T, top, dir string, env []string, bin string, made release, p project, tool string, manifest map[string]any) string {
+	t.Helper()
+	words := []string{"init", "--kind", "project", "--rulebook", "example", "--from", made.from, "--version", made.version, "--tags", "part:go"}
+	said, hash := approveRelease(t, dir, env, bin, made, words)
 	if p.initAt != nil {
-		p.initAt(append(slices.Clone(words), "--content-hash", line[1]))
+		p.initAt(append(slices.Clone(words), "--content-hash", hash))
 	} else {
-		run(t, dir, env, bin, append(words, "--apply")...)
+		applied, code := try(dir, env, bin, append(words, "--apply")...)
+		if code != 0 {
+			t.Fatalf("init --apply ended %d\n%s", code, applied)
+		}
+		said += applied
 	}
 	run(t, dir, env, bin, "fetch", "--apply")
 	wiring, _ := manifest["wiring"].(map[string]any)
@@ -1082,6 +1142,10 @@ func pinRelease(t *testing.T, top, dir string, env []string, bin string, made re
 			in = "        working-directory: " + p.folder + "\n"
 		}
 		ci := "on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check --ci\n" + in + "      - run: " + runLine + "\n" + in
+		if p.noModule {
+			// gragas asks for no step of a tool that has no module to run in.
+			ci = "on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check --ci\n"
+		}
 		write(t, filepath.Join(top, ".github", "workflows", "ci.yml"), ci)
 	}
 	commit := func() {
@@ -1107,7 +1171,7 @@ func pinRelease(t *testing.T, top, dir string, env []string, bin string, made re
 		}
 	}
 	if p.folder != "" || p.ownLines {
-		return plan
+		return said
 	}
 	// check reads a file the release placed before the project's own config,
 	// and what is held from here is the project's own: the placed file is taken
@@ -1129,7 +1193,7 @@ func pinRelease(t *testing.T, top, dir string, env []string, bin string, made re
 		t.Fatalf("init placed no file of %s: %v", p.plugin, err)
 	}
 	commit()
-	return plan
+	return said
 }
 
 // leftAs is nil where the tool's row on the project as init left it is the case's: with noTool the one that says the

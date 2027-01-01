@@ -1,5 +1,13 @@
 # Changelog of the go plugin
 
+## 5.0.2
+
+Since 5.0.1. The module is the same.
+
+- The manifest says that the tool needs a Go module (`wiring.go_module`): where no `go.mod` lies in the project's
+  folder or above it, `gragas` prints no hook line and no run line of it, and says why. A `gragas` without the
+  `go-module` feature refuses the plugin.
+
 ## 5.0.1
 
 Since 5.0.0.

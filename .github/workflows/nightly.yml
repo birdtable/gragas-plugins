@@ -39,8 +39,8 @@ jobs:
       os-pr: '["ubuntu-latest", "windows-latest"]'
       # macOS is the night's added system.
       os-extra: '["macos-latest"]'
-      # The static checks and the two plugins-configs checks on Windows. A pull request runs them on Linux alone.
-      extra-checks: '[{"task": "static-windows", "timeout": 15, "systems": ["windows-latest"]}, {"task": "plugins-configs", "timeout": 20, "systems": ["windows-latest"]}, {"task": "plugins-configs-value", "timeout": 20, "systems": ["windows-latest"]}]'
+      # The static checks and the three plugins-configs checks on Windows. A pull request runs them on Linux alone.
+      extra-checks: '[{"task": "static-windows", "timeout": 15, "systems": ["windows-latest"]}, {"task": "plugins-configs", "timeout": 20, "systems": ["windows-latest"]}, {"task": "plugins-configs-value", "timeout": 20, "systems": ["windows-latest"]}, {"task": "plugins-configs-init", "timeout": 20, "systems": ["windows-latest"]}]'
       race: legs
   nightly-verdict:
     if: always()

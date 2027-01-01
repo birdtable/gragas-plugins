@@ -17,15 +17,15 @@ import (
 
 // testFile is the workflow that tests every pull request birdtable/ci's test caller runs: it calls go-lib.yml, whose extra check
 // the shards of the plugins member (plugins-first and on), plugins-plants, plugins-pnpm (tools run from npm) and ledger are its extra checks, a job each.
-// The package gate/installs/_configs is three checks, so that each stays under the ten minutes; the night runs it as
-// plugins-configs and plugins-configs-value.
+// The package gate/installs/_configs is four checks, so that each stays under the ten minutes; the night runs it as
+// plugins-configs, plugins-configs-value and plugins-configs-init.
 const testFile = ".github/workflows/test.yml"
 
 // shards are the tasks of Taskfile.yml that run a shard of the plugins member, in the order of their numbers.
 var shards = shardTasks()
 
 // pluginsChecks are the extra checks' tasks in Taskfile.yml, in the order test.yml lists them.
-var pluginsChecks = append(slices.Clone(shards), "plugins-plants", "plugins-pnpm", "plugins-oasdiff-rules", "ledger", "plugins-configs-ordinary", "plugins-configs-rest", "plugins-configs-value")
+var pluginsChecks = append(slices.Clone(shards), "plugins-plants", "plugins-pnpm", "plugins-oasdiff-rules", "ledger", "plugins-configs-ordinary", "plugins-configs-rest", "plugins-configs-value", "plugins-configs-init")
 
 // extraChecks are every extra check test.yml names: the plugins members' and the checks the push left to CI.
 var extraChecks = append(slices.Clone(pluginsChecks), "go-tests", "go-tests-alone", "hosted-forms", "release-plants", "os-words", "os-calls", "os-plants", "plugins-load-first", "plugins-load-second")
@@ -36,11 +36,12 @@ var pluginsTaskLines = withShards(map[string]string{
 	"plugins-plants":        "env GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins-plants.sh",
 	"plugins-pnpm":          `sh gate/go-work.sh test . "{{.GO}}" plugins/dependency-cruiser:./_npm plugins/eslint:./_pnpm plugins/html-validate:./_npm plugins/markdownlint-cli2:./_npm plugins/stylelint:./_npm plugins/tsc:./_npm`,
 	"plugins-oasdiff-rules": `sh gate/ci-prepare.sh oasdiff && sh gate/go-work.sh test . "{{.GO}}" plugins/oasdiff:./_rules`,
-	"plugins-configs":       "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -timeout 15m -v -skip '^TestAWeakerLineIsKeptWithItsNumber$' ./_configs",
+	"plugins-configs":       "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -timeout 15m -v -skip '^(TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$' ./_configs",
 	// Each pattern run in one check is skipped in the others: each test of the package is in exactly one of them.
 	"plugins-configs-ordinary": "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -timeout 15m -v -run '^TestCheckWithAnOrdinaryConfig$' ./_configs",
-	"plugins-configs-rest":     "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -timeout 15m -v -skip '^(TestCheckWithAnOrdinaryConfig|TestAWeakerLineIsKeptWithItsNumber)$' ./_configs",
+	"plugins-configs-rest":     "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -timeout 15m -v -skip '^(TestCheckWithAnOrdinaryConfig|TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$' ./_configs",
 	"plugins-configs-value":    "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -timeout 15m -v -run '^TestAWeakerLineIsKeptWithItsNumber$' ./_configs",
+	"plugins-configs-init":     "env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -timeout 15m -v -run '^(TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$' ./_configs",
 })
 
 // shardTasks reads the shard tasks from Taskfile.yml. With none, or none it can read, it gives one that is not there.
@@ -115,6 +116,7 @@ func TestTheSharedWorkflowRunsThePluginsMemberHard(t *testing.T) {
 		{"the ordinary half of the configs check left out", swap(entry("plugins-configs-ordinary"), "")},
 		{"the other half of the configs check left out", swap(entry("plugins-configs-rest"), "")},
 		{"the walk's check left out", swap(entry("plugins-configs-value"), "")},
+		{"the check of init's two tests left out", swap(entry("plugins-configs-init"), "")},
 		{"a shallow checkout", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "ci").With, "fetch-depth") }},
 	})
 
@@ -123,15 +125,18 @@ func TestTheSharedWorkflowRunsThePluginsMemberHard(t *testing.T) {
 		t.Fatalf("Taskfile.yml: %s", strings.Join(p, "; "))
 	}
 	for name, p := range map[string][2]string{
-		"the halves skip another pattern": {"-skip '^(TestCheckWithAnOrdinaryConfig|TestAWeakerLineIsKeptWithItsNumber)$'", "-skip '^TestCheck'"},
-		"the walk run in the rest too":    {"-skip '^(TestCheckWithAnOrdinaryConfig|TestAWeakerLineIsKeptWithItsNumber)$'", "-skip '^TestCheckWithAnOrdinaryConfig$'"},
-		"the walk run in the night's too": {"-timeout 15m -v -skip '^TestAWeakerLineIsKeptWithItsNumber$' ./_configs", "-timeout 15m -v ./_configs"},
-		"the walk run by no check":        {"-run '^TestAWeakerLineIsKeptWithItsNumber$'", "-run '^TestNone$'"},
-		"the night's check cut to a half": {"-timeout 15m -v -skip '^TestAWeakerLineIsKeptWithItsNumber$' ./_configs", "-timeout 15m -v -run '^TestCheckWithAnOrdinaryConfig$' ./_configs"},
-		"the member with the red switch":  {"env -u PLUGINS_RED PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}}", "env PLUGINS_RED=1 PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}}"},
-		"a shard run as another":          {"PLUGINS_SHARD=3 GO_PIN", "PLUGINS_SHARD=1 GO_PIN"},
-		"the member run and ignored":      {"PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .", "PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh . || true"},
-		"a failure ignored":               {"PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .\n        timeout: 20m", "PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .\n        ignore_error: true\n        timeout: 20m"},
+		"the halves skip another pattern":     {"-skip '^(TestCheckWithAnOrdinaryConfig|TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$'", "-skip '^TestCheck'"},
+		"the walk run in the rest too":        {"-skip '^(TestCheckWithAnOrdinaryConfig|TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$'", "-skip '^(TestCheckWithAnOrdinaryConfig|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$'"},
+		"init's tests run in the rest too":    {"-skip '^(TestCheckWithAnOrdinaryConfig|TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$'", "-skip '^(TestCheckWithAnOrdinaryConfig|TestAWeakerLineIsKeptWithItsNumber)$'"},
+		"the walk run in the night's too":     {"-timeout 15m -v -skip '^(TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$' ./_configs", "-timeout 15m -v -skip '^(TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$' ./_configs"},
+		"init's tests run in the night's too": {"-timeout 15m -v -skip '^(TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$' ./_configs", "-timeout 15m -v -skip '^TestAWeakerLineIsKeptWithItsNumber$' ./_configs"},
+		"the walk run by no check":            {"-run '^TestAWeakerLineIsKeptWithItsNumber$'", "-run '^TestNone$'"},
+		"init's tests run by no check":        {"-run '^(TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$'", "-run '^TestNone$'"},
+		"the night's check cut to a half":     {"-timeout 15m -v -skip '^(TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$' ./_configs", "-timeout 15m -v -run '^TestCheckWithAnOrdinaryConfig$' ./_configs"},
+		"the member with the red switch":      {"env -u PLUGINS_RED PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}}", "env PLUGINS_RED=1 PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}}"},
+		"a shard run as another":              {"PLUGINS_SHARD=3 GO_PIN", "PLUGINS_SHARD=1 GO_PIN"},
+		"the member run and ignored":          {"PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .", "PLUGINS_SHARD=1 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh . || true"},
+		"a failure ignored":                   {"PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .\n        timeout: 20m", "PLUGINS_SHARD=2 GO_PIN={{.GO_PIN}} GRAGAS_PIN={{.GRAGAS_PIN}} sh gate/plugins.sh .\n        ignore_error: true\n        timeout: 20m"},
 	} {
 		if n := strings.Count(taskfile, p[0]); n != 1 {
 			t.Fatalf("plant %q: its text is in Taskfile.yml %d times, not once", name, n)
