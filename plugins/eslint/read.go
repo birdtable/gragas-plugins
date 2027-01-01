@@ -199,8 +199,12 @@ func (e Eslint) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	config := append(slices.Clone(req.Config), in.files...)
 	// what no probe answers is read from the config once, for both entries that name it
 	whole := unseen(config)
-	if scoped, err = withNotJudged(config, whole, scoped, differ); err != nil {
-		return scoped, err
+	// The built file read on its own is what gragas holds a project to: what its objects leave unjudged is the release's,
+	// and a project that says the same in an object of its own has to differ from it.
+	if len(config) != 1 || !asBuilt(config[0]) {
+		if scoped, err = withNotJudged(config, whole, scoped, differ); err != nil {
+			return scoped, err
+		}
 	}
 	out, err = withNotLookedAt(whole, scoped, read.left...)
 	if err != nil {
