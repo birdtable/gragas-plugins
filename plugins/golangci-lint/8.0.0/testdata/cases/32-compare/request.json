@@ -1,0 +1,55 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "compare",
+  "body": {
+    "tool_version": "2.15.0",
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "errcheck",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "go.err.1"
+            ],
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "gofumpt",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "code.format.1"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "built": [
+      {
+        "path": ".gragas/presets/golangci-lint/.golangci.yml",
+        "data": {
+          "text": "{\"linters\":{\"enable\":[\"errcheck\"]},\"formatters\":{\"enable\":[\"gofumpt\"]}}"
+        }
+      }
+    ],
+    "own": [
+      {
+        "path": ".golangci.yml",
+        "data": {
+          "text": "linters:\n  exclusions:\n    paths: [internal/old/]\n    paths-except: [internal/old/]\n    generated: lax\n    rules:\n      - {linters: [errcheck], path: ^a/, severity: info}\nformatters:\n  exclusions:\n    paths: [internal/old/]\n    generated: lax\nseverity:\n  rules:\n    - {linters: [errcheck], path: ^a/, severity: info}\n"
+        }
+      }
+    ],
+    "results": []
+  }
+}

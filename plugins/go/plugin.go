@@ -30,7 +30,7 @@ const (
 //
 //	0: read the project's tools/go.mod, tools/go.sum and placed go-analyzers.json
 //	1: `go list` over ./..., the files go analyses, then `go tool -modfile=tools/go.mod -n <tool line>`, the path of the
-//	   installed build, with the two files placed
+//	   installed build; both run in the folder round 0 read, so no file is placed
 //	2: `go vet -json -vettool=<that path> <analyzers and flags> ./...` over the fixtures
 //
 // The build is the tool line go-analyzers.json names; with none named, it is the one `tool` line of tools/go.mod. Both
@@ -84,13 +84,12 @@ func (GoVet) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		}
 		// The list is asked with the vet's environment and level, so it names the files the vet of round 2 reads; the
 		// tool line comes last, so the run before round 2 is the one that names the build.
-		list := &wire.Run{Program: program, Level: wire.LevelIsolated, Place: files,
+		list := &wire.Run{Program: program, Level: wire.LevelIsolated,
 			Argv: []string{"list", "-json=Dir,GoFiles,CgoFiles,TestGoFiles,XTestGoFiles,SFiles", "./..."}}
-		run := &wire.Run{Program: program, Level: wire.LevelIsolated, Place: files,
+		run := &wire.Run{Program: program, Level: wire.LevelIsolated,
 			Argv: []string{"tool", "-modfile=" + modPath, "-n", name}}
 		return wire.PlanResponse{Steps: []wire.Step{{Run: list}, {Run: run}}}, nil
 	case 2:
-		files, _ := modules(req.Have)
 		exe, why := installed(req.Have, req.Scratch)
 		if why != "" {
 			return wire.PlanResponse{}, plugin.Unreadablef("/body/have", "%s", why)
@@ -100,7 +99,7 @@ func (GoVet) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 			return wire.PlanResponse{}, err
 		}
 		argv := append([]string{"vet", "-json", "-vettool=" + exe}, set.words()...)
-		run := &wire.Run{Program: program, Level: wire.LevelIsolated, Place: files, Argv: append(argv, "./...")}
+		run := &wire.Run{Program: program, Level: wire.LevelIsolated, Argv: append(argv, "./...")}
 		return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: run}}}, nil
 	}
 	return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round 2", req.Round)

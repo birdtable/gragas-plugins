@@ -1,0 +1,36 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "findings",
+  "body": {
+    "tool_version": "3.31.0",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": "shared.vale.ini",
+        "data": {
+          "text": "# Made by a test.\nStylesPath = styles\n\n[*.md]\nHouse.EmDash = error\n"
+        }
+      }
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "run",
+        "exit": 1,
+        "stdout": {
+          "text": "{\n  \"planted.md\": [\n    {\n      \"Action\": {\n        \"Name\": \"\",\n        \"Params\": null\n      },\n      \"Suggestions\": [],\n      \"Span\": [\n        20,\n        20\n      ],\n      \"Check\": \"House.EmDash\",\n      \"Description\": \"\",\n      \"Link\": \"\",\n      \"Message\": \"Use a comma or a full stop, not an em dash.\",\n      \"Severity\": \"error\",\n      \"Match\": \"—\",\n      \"Line\": 3\n    }\n  ]\n}\n"
+        },
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": []
+      }
+    ],
+    "fixtures": [
+      "planted.md"
+    ]
+  }
+}

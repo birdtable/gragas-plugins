@@ -15,7 +15,7 @@ import (
 // The built file is one severity levels file for the whole run, at the root: each rule the entries ask at its level,
 // and none for every other error or warning rule, so only those run. It holds no mark, because oasdiff reads no
 // comment in it. A rule is on for every document or for none; what a folder or the project asks otherwise is in
-// not_done.
+// not_done. With the entry defaultsKey on, an error or warning rule that no entry names keeps its default.
 
 const (
 	builtName = "oasdiff-severity-levels.txt"
@@ -70,7 +70,7 @@ func checkEntry(at string, e wire.BuildEntry) error {
 		return plugin.Refusedf(at+"/target", "oasdiff checks one target, and %s is an entry of the %s target", e.Key, e.Target)
 	case plugin.Given(e.Options) || plugin.Given(e.Value):
 		return plugin.Refusedf(at, "an oasdiff rule has a level and no value or option, as given for %s", e.Key)
-	case (settings{}).level(e.Key) == "":
+	case e.Key != defaultsKey && (settings{}).level(e.Key) == "":
 		return plugin.Refusedf(at+"/key", "%q is no rule of oasdiff 1.45.0", e.Key)
 	case !e.Off && e.Severity != wire.SeverityError && e.Severity != wire.SeverityWarning:
 		return plugin.Refusedf(at+"/severity", "oasdiff breaking reports error and warning, not %q, so %s would report nothing", e.Severity, e.Key)
@@ -86,6 +86,8 @@ type gathering struct {
 	levels map[string]string
 	held   map[string][]string
 	has    map[string][]string
+	// named are the keys an entry has, on or off.
+	named map[string]bool
 }
 
 func (g *gathering) miss(rule, what, why string, folders ...string) {
@@ -158,7 +160,7 @@ func (Oasdiff) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	g := &gathering{
 		req:    req,
 		res:    wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}},
-		levels: map[string]string{}, held: map[string][]string{}, has: map[string][]string{},
+		levels: map[string]string{}, held: map[string][]string{}, has: map[string][]string{}, named: map[string]bool{},
 	}
 	for i, pkg := range req.Packages {
 		off := map[string]bool{}
@@ -167,6 +169,7 @@ func (Oasdiff) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 				return wire.BuildResponse{}, err
 			}
 			off[e.Key] = off[e.Key] || e.Off
+			g.named[e.Key] = true
 		}
 		for _, e := range pkg.Entries {
 			// A package that switches a rule off asks for it nowhere in it.
@@ -194,6 +197,7 @@ func (Oasdiff) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	if err := g.own(req.Own); err != nil {
 		return wire.BuildResponse{}, err
 	}
+	g.lost()
 	g.res.Files = append(g.res.Files, wire.BuiltFile{Path: builtName, Text: g.write(), Role: wire.RoleBuilt})
 	if err := g.shown(); err != nil {
 		return wire.BuildResponse{}, err
@@ -227,10 +231,11 @@ func (g *gathering) write() string {
 	for _, r := range slices.Sorted(slices.Values(slices.Concat(errorRules, warnRules, infoRules))) {
 		level, on := g.levels[r]
 		if !on {
-			if slices.Contains(infoRules, r) {
+			// With the entry on, every info rule has a line too, by which the file shows it.
+			if slices.Contains(infoRules, r) && g.levels[defaultsKey] == "" {
 				continue
 			}
-			level = levelNone
+			level = g.unasked(r)
 		}
 		text.WriteString(r + " " + level + "\n")
 	}

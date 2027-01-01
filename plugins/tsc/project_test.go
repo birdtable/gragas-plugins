@@ -19,9 +19,10 @@ func TestProjectDecisions(t *testing.T) {
 		entry("noImplicitReturns", "true", "returns"),
 		entry("target", `"es2022"`, "target"),
 	}}}
-	kept, offs, missed := leaveOut(packages, []wire.RuleLeftOut{
+	left := []wire.RuleLeftOut{
 		{Rule: "any"}, {Rule: "unused"}, {Rule: "libs", Folders: []string{"apps/web/src/gen"}}, {Rule: "target", Folders: []string{"apps"}},
-	})
+	}
+	kept, offs, missed := leaveOut(packages, left, left)
 	var keys []string
 	for _, k := range kept[0].Entries {
 		keys = append(keys, k.Key)
@@ -42,10 +43,11 @@ func TestProjectDecisions(t *testing.T) {
 	}
 
 	// Two entries of one option, one left out: it stays. So does a member that strict holds for another rule.
+	left = []wire.RuleLeftOut{{Rule: "a"}, {Rule: "any"}}
 	_, offs, missed = leaveOut([]wire.BuildPackage{{Folder: "apps/web", Entries: []wire.BuildEntry{
 		entry("noUnusedLocals", "true", "a"), entry("noUnusedLocals", "true", "b"),
 		entry("strict", "true", "strict"), entry("noImplicitAny", "true", "any"),
-	}}}, []wire.RuleLeftOut{{Rule: "a"}, {Rule: "any"}})
+	}}}, left, left)
 	not = nil
 	for _, n := range missed {
 		not = append(not, n.Rule)
@@ -62,11 +64,13 @@ func TestIsolatedModulesStaysUnderVerbatimModuleSyntax(t *testing.T) {
 		return wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: key, Value: wire.Value("true"), Rules: []string{rule}}}
 	}
 	packages := []wire.BuildPackage{{Entries: []wire.BuildEntry{entry("isolatedModules", "isolated"), entry("verbatimModuleSyntax", "verbatim")}}}
-	_, offs, missed := leaveOut(packages, []wire.RuleLeftOut{{Rule: "isolated"}})
+	one := []wire.RuleLeftOut{{Rule: "isolated"}}
+	_, offs, missed := leaveOut(packages, one, one)
 	if len(offs) != 0 || len(missed) != 1 || missed[0].Rule != "isolated" || missed[0].What != "leave-out-folder" {
 		t.Errorf("one left out: off %+v, not_done %+v", offs, missed)
 	}
-	_, offs, missed = leaveOut(packages, []wire.RuleLeftOut{{Rule: "isolated"}, {Rule: "verbatim"}})
+	both := []wire.RuleLeftOut{{Rule: "isolated"}, {Rule: "verbatim"}}
+	_, offs, missed = leaveOut(packages, both, both)
 	want := []offOption{{Key: "isolatedModules"}, {Key: "verbatimModuleSyntax"}}
 	if !slices.Equal(offs, want) || len(missed) != 0 {
 		t.Errorf("both left out: off %+v, not_done %+v", offs, missed)

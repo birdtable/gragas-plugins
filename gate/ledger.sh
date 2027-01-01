@@ -10,10 +10,11 @@
 # (a blank line or a line that starts with # is skipped). A tag never moves, but a tag ruleset is not on
 # this repository's plan, so a delete and re-push of a tag passes alone. The ledger makes it caught:
 #   - origin holds each ledger tag at the recorded object, and the object here is that tag, on that commit;
+#   - that tag's message carries the line's digest, as release.sh wrote it;
 #   - that commit is an ancestor of the commit checked, and the released folder plugins/<name>/<version>/
 #     is as that commit has it (plugin.wasm apart, which the digest's build writes);
-#     A released folder may leave the tree, and then its tag stays on origin and carries the ledger's digest
-#     in its message, as release.sh wrote it; a folder that is present never changes;
+#     A released folder may leave the tree, and then its tag stays on origin; a folder that is present
+#     never changes;
 #   - the ledger only grows: every line of the ledger on origin's main is a line of this one, so a line
 #     cannot be edited to match a moved tag.
 # gate/release.sh holds a plan and a release to the same line. A signature, when there is one, attaches to
@@ -62,16 +63,14 @@ while read -r tag obj commit digest; do
     continue
   fi
   git merge-base --is-ancestor "$commit" "$head" || { red "the commit $commit of $tag is not an ancestor of $head: merge main"; continue; }
+  # The line's digest is the one the tag's message carries, as release.sh wrote it, whether or not the folder is here.
+  said="$(git cat-file tag "$obj" | sed -n 's/^bundle: //p')"
+  [ "$said" = "$digest" ] ||
+    red "the tag $tag carries '$(printf '%s' "${said:-no digest}" | tr '\n' ' ')', not the ledger's $digest: a line records the digest its tag carries"
   git cat-file -e "$commit:$folder" 2>/dev/null || { red "the ledger records $tag, and $commit holds no $folder"; continue; }
   if git cat-file -e "$head:$folder" 2>/dev/null; then
     git diff --quiet "$commit" "$head" -- "$folder" ":(exclude)$folder/plugin.wasm" ||
       red "$folder is not as $commit, which the ledger records for $tag, has it: a released bundle never changes, and a change is the next version"
-  else
-    # A released folder may leave the tree but never change in place: its tag is on origin (checked above),
-    # and the digest that tag's message carries is the line's.
-    said="$(git cat-file tag "$obj" | sed -n 's/^bundle: //p')"
-    [ "$said" = "$digest" ] ||
-      red "$folder has left the tree, and the tag $tag carries '${said:-no digest}', not the ledger's $digest: a released bundle never changes"
   fi
 done < "$tmp/entries"
 

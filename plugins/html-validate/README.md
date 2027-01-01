@@ -36,7 +36,9 @@ html-validate's config names no files and has no overrides. So these are not don
 - A rule asked of some files, or exempting some, holds in every file of its package. Where two such sets set one key
   differently, one setting is written (on over off, an error over a warning) and the other rule is named.
 - A decision of a folder below a package leaves that folder as the package.
-- A changed value: an html-validate rule has options and no value.
+- A changed value that is no options object: an html-validate rule has options and no value. A changed options object,
+  which is what `compare` gives, is written as the rule's options. The object is the whole of the rule's options: one
+  that is not in it is not set.
 - html-validate merges the configs of the folders above, so a package also holds a rule of the root that it does not
   ask. Where the project left out, or put at report, every rule behind that key, the package's file switches it off.
 - With a flat `html-validate.config.*` in the project no line is added: html-validate then reads no `.htmlvalidate.*`.
@@ -73,7 +75,8 @@ html-validate 11.29.0 crashes on a disable comment where the rule is not loaded.
   naming it.
 
 html-validate's rules take options and no value: where a line of `compare`'s answer differs in the options alone,
-`ours` and `theirs` are the option objects.
+`ours` and `theirs` are the option objects. Where the project sets `aria` or `elements`, the line stays whole, so no
+value is offered.
 
 ## Not covered
 

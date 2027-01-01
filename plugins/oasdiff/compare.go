@@ -15,9 +15,11 @@ import (
 
 // asked is what the entries ask of one rule of oasdiff's.
 type asked struct {
-	level   string // none, warn or err
+	level   string // none, info, warn or err
 	rules   []string
 	folders []string
+	// byDefault is true of a check no entry names, which the entry defaultsKey holds at its default.
+	byDefault bool
 }
 
 // rank orders the levels by what they report: info and none report nothing that fails.
@@ -57,7 +59,7 @@ func asks(packages []wire.BuildPackage) map[string]*asked {
 		slices.Sort(a.folders)
 		a.rules, a.folders = slices.Compact(a.rules), slices.Compact(a.folders)
 	}
-	return out
+	return withDefaults(out, packages)
 }
 
 // Compare is the call compare.
@@ -72,7 +74,7 @@ func (Oasdiff) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 			continue
 		}
 		for _, key := range sortedKeys(s.levels) {
-			if hold(&out, f.Path, lineOf(s.text, key), held[key], s.levels[key]) {
+			if hold(&out, f.Path, lineOf(s.text, key), key, held[key], s.levels[key]) {
 				weakened[key] = true
 			}
 		}
@@ -93,18 +95,22 @@ func (Oasdiff) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 	}
 	for _, key := range sortedKeys(held) {
 		a := held[key]
-		if a.level == levelNone || rank[given[key]] > 0 || weakened[key] {
+		if rank[a.level] == 0 || rank[given[key]] > 0 || weakened[key] || a.byDefault && showsDefaults(given) {
 			continue
 		}
 		for _, rule := range a.rules {
-			out.Missing = append(out.Missing, wire.MissingRule{Rule: rule, Folders: a.folders})
+			m := wire.MissingRule{Rule: rule, Folders: a.folders}
+			// The defaults are many checks and one entry: its rule is missing once.
+			if !a.byDefault || !slices.ContainsFunc(out.Missing, func(had wire.MissingRule) bool { return had.Rule == rule }) {
+				out.Missing = append(out.Missing, m)
+			}
 		}
 	}
 	return out, nil
 }
 
 // hold adds to out how one line of an own file stands against the entries, and says whether it is weaker.
-func hold(out *wire.CompareResponse, file string, line int, a *asked, level string) bool {
+func hold(out *wire.CompareResponse, file string, line int, check string, a *asked, level string) bool {
 	theirs, _ := json.Marshal(level)
 	l := wire.CompareLine{File: file, Line: line, EndLine: line, Folders: []string{}, Theirs: theirs, Verdict: wire.VerdictExtra}
 	if a == nil {
@@ -113,6 +119,11 @@ func hold(out *wire.CompareResponse, file string, line int, a *asked, level stri
 	}
 	l.Folders = a.folders
 	l.Ours, _ = json.Marshal(a.level)
+	// A default's line stands for the entry's rule, which does not say the check, so each value does.
+	if a.byDefault {
+		l.Ours, _ = json.Marshal(map[string]string{check: a.level})
+		l.Theirs, _ = json.Marshal(map[string]string{check: level})
+	}
 	if d := rank[level] - rank[a.level]; d == 0 {
 		l.Verdict = wire.VerdictCovered
 	} else {

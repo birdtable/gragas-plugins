@@ -27,18 +27,23 @@ type said struct {
 func (Markdownlint) Compare(r wire.CompareRequest) (wire.CompareResponse, error) {
 	out := wire.CompareResponse{Lines: []wire.CompareLine{}, Missing: []wire.MissingRule{}, Unread: []wire.Unread{}}
 	given, built := map[string]state{}, newObject()
+	// folder is the project's, from the repository's root, which the built file stands in; "" is the root.
+	folder := ""
 	for _, f := range r.Built {
 		if path.Base(f.Path) != presetName {
 			continue
 		}
-		p, err := parseConfig(wire.Config{Path: f.Path, Data: &f.Data}, 0)
+		if at, under := strings.CutSuffix(path.Dir(f.Path), "/"+presetsDir); under {
+			folder = at
+		}
+		p, err := parseConfig(wire.Config{Path: f.Path, Data: &f.Data}, 0, folder)
 		if err != nil {
 			out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: why(err)})
 			continue
 		}
 		given, built = effective(p.rules), p.rules
 	}
-	own, unread := ownKeys(r.Own, built)
+	own, unread := ownKeys(r.Own, built, folder)
 	out.Unread = append(out.Unread, unread...)
 
 	ids, _ := ruleTable()
@@ -124,18 +129,22 @@ func value(v string) wire.Value {
 }
 
 // ownKeys is, for each rule the project's config sets, the key that counts: of the extended file, then of the main, over
-// the built file's keys.
-func ownKeys(own []wire.File, built *object) (map[string]said, []wire.Unread) {
+// the built file's keys. folder is the project's, where markdownlint finds the config.
+func ownKeys(own []wire.File, built *object, folder string) (map[string]said, []wire.Unread) {
 	out := map[string]said{}
 	var unread []wire.Unread
-	main, i, found := winningConfig(own)
+	main, i, found := winningConfig(own, folder)
 	if !found {
+		where := "at the root"
+		if folder != "" {
+			where = "in " + folder
+		}
 		for _, f := range own {
-			unread = append(unread, wire.Unread{File: f.Path, Why: "no config markdownlint finds by its name stands at the root to extend it"})
+			unread = append(unread, wire.Unread{File: f.Path, Why: "no config markdownlint finds by its name stands " + where + " to extend it"})
 		}
 		return out, unread
 	}
-	m, err := parseConfig(wire.Config{Path: main.Path, Data: &main.Data}, i)
+	m, err := parseConfig(wire.Config{Path: main.Path, Data: &main.Data}, i, folder)
 	if err != nil {
 		return out, []wire.Unread{{File: main.Path, Why: why(err)}}
 	}
@@ -146,7 +155,7 @@ func ownKeys(own []wire.File, built *object) (map[string]said, []wire.Unread) {
 		j := slices.IndexFunc(own, func(f wire.File) bool { return f.Path == name })
 		if j < 0 {
 			unread = append(unread, wire.Unread{File: main.Path, Why: "it extends " + m.extends + ", which was not given"})
-		} else if base, err := parseConfig(wire.Config{Path: own[j].Path, Data: &own[j].Data}, j); err != nil {
+		} else if base, err := parseConfig(wire.Config{Path: own[j].Path, Data: &own[j].Data}, j, folder); err != nil {
 			unread = append(unread, wire.Unread{File: own[j].Path, Why: why(err)})
 			read = append(read, own[j])
 		} else {
