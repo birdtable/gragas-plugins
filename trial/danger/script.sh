@@ -123,10 +123,10 @@ place() {
 	cp -R "$work/tool/node_modules/." "$1/node_modules/"
 }
 mapfile -t argv < <(jq -r '.ok.steps[0].argv[]' "$plan")
-# placed <folder>: the plan's own words to Danger.
+# placed <folder>: the plan's own words to Danger, with no sandbox and without the plugin's reading of the report.
 placed() {
 	code=0
-	(cd "$1" && DANGER_DISABLE_TRANSPILATION=true node node_modules/danger/distribution/commands/danger.js "${argv[@]}") \
+	(cd "$1" && node node_modules/danger/distribution/commands/danger.js "${argv[@]}") \
 		>"$1.out" 2>"$1.err" || code=$?
 	echo "== $(basename "$1"): exit $code"
 	cat "$1.out" "$1.err"

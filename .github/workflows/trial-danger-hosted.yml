@@ -50,9 +50,6 @@ jobs:
         with:
           node-version: 24.23.0
           package-manager-cache: false
-      # the sandbox needs a user namespace, which this image restricts by default
-      - name: user namespaces for the sandbox
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: the bad example is red and the good one green, under the sandbox
         run: bash trial/danger/proof.sh
 

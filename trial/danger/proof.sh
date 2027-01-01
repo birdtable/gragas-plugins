@@ -13,8 +13,13 @@ git init -q "$work/book"
 git -C "$work/book" fetch -q --depth 1 https://github.com/birdtable/rulebook "$book_sha"
 git -C "$work/book" checkout -q --detach FETCH_HEAD
 
-mkdir -p "$HOME/.config/gragas"
-printf 'version: 1\nprograms:\n  git: %s\n' "$(command -v git)" >"$HOME/.config/gragas/settings.yaml"
+# One settings file, as gragas at the pin takes it: the network block on, and where the pinned Danger will stand.
+book=$(cd "$work/book" && pwd -P)
+jq -n --arg git "$(command -v git)" --arg root "$book" --arg tool "danger@$DANGER_VERSION" \
+	--arg at "$work/tool/node_modules/danger/distribution/commands/danger.js" \
+	'{version: 1, programs: {git: $git}, sandbox: "netblock", "tool-paths": {($root): {($tool): $at}}}' >"$work/settings.json"
+chmod 600 "$work/settings.json"
+export GRAGAS_CONFIG="$work/settings.json"
 
 # The bundle, added to an empty folder first, so that gragas states its digest.
 git init -q "$work/added"
@@ -55,8 +60,6 @@ mkdir -p node_modules "$work/bin"
 cp -R "$work/tool/node_modules/." node_modules/
 install -m 755 "$(node -p process.execPath)" "$work/bin/node"
 export PATH="$work/bin:$PATH"
-printf "tool-paths:\n  '%s':\n    danger@%s: '%s'\n" "$PWD" "$DANGER_VERSION" \
-	"$work/tool/node_modules/danger/distribution/commands/danger.js" >>"$HOME/.config/gragas/settings.yaml"
 
 while read -r name version digest; do
 	echo "approve $name@$version $digest"
@@ -64,7 +67,7 @@ while read -r name version digest; do
 done < <(jq -r '.plugins[] | "\(.name) \(.version) \(.digest)"' plugins/lock.json)
 
 code=0
-"$work/gragas" prove "$rule" --level isolated --apply --json >"$work/prove.json" || code=$?
+"$work/gragas" prove "$rule" --level sandboxed --apply --json >"$work/prove.json" || code=$?
 cat "$work/prove.json"
 echo
 echo "TRIAL gragas prove ended $code"
