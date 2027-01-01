@@ -91,7 +91,10 @@ func (r tagsRepo) git(t *testing.T, dir string, args ...string) string {
 // tags the repository then holds and the tags its ledger names.
 func (r tagsRepo) releaseTags(t *testing.T, plugin, expect string) (said string, tags, ledger []string, err error) {
 	t.Helper()
-	said, err = r.sh(t, r.dir, r.env, releaseScript, plugin, expect)
+	// The list goes by the environment, as the task hands it: on Windows an argument whose only blank is a
+	// newline is not quoted, and sh reads it as two.
+	env := append(slices.Clone(r.env), "EXPECT="+expect)
+	said, err = r.sh(t, r.dir, env, "-c", `exec sh "$0" "$1" "$EXPECT"`, releaseScript, plugin)
 	b, readErr := os.ReadFile(filepath.Join(r.dir, releaseRecords))
 	if readErr != nil {
 		t.Fatal(readErr)
