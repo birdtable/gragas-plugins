@@ -137,3 +137,15 @@ jobs:
           set -euo pipefail
           env -u GOWORK -u GOFLAGS go -C gate/installs test -count=1 -v -run '^TestTrialProveConftest$' ./_configs 2>&1 | tee "$RUNNER_TEMP/out"
           grep '^--- PASS: TestTrialProveConftest ' "$RUNNER_TEMP/out"
+      - name: gragas prove for Conftest, one rule of each kind
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          env -u GOWORK -u GOFLAGS go -C gate/installs test -count=1 -v -run '^TestTrialProveConftestKinds$' ./_configs 2>&1 | tee "$RUNNER_TEMP/out"
+          grep '^--- PASS: TestTrialProveConftestKinds ' "$RUNNER_TEMP/out"
+      - name: gragas prove for Conftest, seventeen rules that read lines
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          env -u GOWORK -u GOFLAGS go -C gate/installs test -count=1 -v -run '^TestTrialProveConftestManyLines$' ./_configs 2>&1 | tee "$RUNNER_TEMP/out"
+          grep '^--- PASS: TestTrialProveConftestManyLines ' "$RUNNER_TEMP/out"

@@ -304,3 +304,95 @@ func TestTrialProveConftestKinds(t *testing.T) {
 		}
 	}
 }
+
+// TestTrialProveConftestManyLines: seventeen rules that read lines, more examples in one batch than a round reads one
+// by one, nine of them at the root and eight in a folder.
+func TestTrialProveConftestManyLines(t *testing.T) {
+	onHostedRunner(t)
+	program, err := installed("conftest")()
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := trialEnv(t)
+	dir := owned(t)
+	from, err := filepath.Abs(bundle(t, "conftest"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	version, _ := readManifest(t, from)["version"].(string)
+
+	files := tables(project{glob: "**/*.json", bound: []binding{{key: "one", scoped: true}}}, "conftest", "config")
+	rules := ""
+	const many = 17
+	for i := 1; i <= many; i++ {
+		n := strconv.Itoa(i)
+		key, path := "words"+strconv.Itoa(100+i), "notes"+n+".txt"
+		if i > 9 {
+			path = "deep/" + path
+		}
+		rego, err := json.Marshal("package gragas." + key + "\n\nimport rego.v1\n\ndeny contains {\"msg\": \"" + key +
+			"\", \"file\": at} if {\n\tsome f in input\n\tendswith(f.path, \"/gragas-text.json\")\n\tcontains(f.contents.contents, \"forbidden-" +
+			key + "\")\n\tat := f.contents.path\n}\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		rules += `{"id":"go.errors.` + n + `","statement":"Hold the word.","strength":"must","status":"active","origin":"authored",` +
+			`"scopes":["s-1"],"tags":["go","go.errors","lang"],"sources":[{"ref":"effective-go","backs":"statement"}],` +
+			`"pairs":[{"number":1,"target":"config"}],"bindings":[{"tool":"conftest","target":"config","entry":"` + key + `",` +
+			`"options":{"rego":` + string(rego) + `,"read":"lines"},"severity":"error","rung":1,"run_point":"push","pair":1,"pair_path":"` + path + `"}]}` + "\n"
+		files["rulebook/pairs/go.errors."+n+"/1/good.txt"] = "allowed\n"
+		files["rulebook/pairs/go.errors."+n+"/1/bad.txt"] = "forbidden-" + key + "\n"
+	}
+	files["rulebook/lang/go/rules/errors.jsonl"] = rules
+	for name, text := range files {
+		write(t, filepath.Join(dir, filepath.FromSlash(name)), text)
+	}
+
+	bin := gragas(t)
+	env = append(env, "GRAGAS_CONFIG="+toolSettings(t, "conftest@0.71.1", program, sandboxOf(read)), "COLUMNS=10000")
+	run(t, dir, env, "git", "init", "--quiet")
+	run(t, dir, env, "git", "config", "user.name", "Example Person")
+	run(t, dir, env, "git", "config", "user.email", "person@example.invalid")
+	if err := approve(dir, dir, env, bin, from, "conftest@"+version); err != nil {
+		t.Fatal(err)
+	}
+	run(t, dir, env, bin, "preset", "--apply")
+	run(t, dir, env, "git", "add", "-A")
+	run(t, dir, env, "git", "commit", "--quiet", "-m", "the book of many rules")
+
+	out, code := try(dir, env, bin, "prove", "--apply", "--level", "isolated", "--json")
+	t.Logf("TRIAL many prove ended %d\n%s", code, out)
+	data, err := os.ReadFile(filepath.Join(dir, "rulebook", "proof", "grid.json"))
+	if err != nil {
+		t.Fatalf("prove wrote no grid: %v", err)
+	}
+	t.Logf("TRIAL many grid\n%s", data)
+	var grid struct {
+		Cells []struct {
+			Binding string `json:"binding"`
+			Tool    string `json:"tool"`
+			Result  string `json:"result"`
+			Reason  string `json:"reason"`
+		} `json:"cells"`
+	}
+	if err := json.Unmarshal(data, &grid); err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i <= many; i++ {
+		id := "go.errors." + strconv.Itoa(i)
+		cells := 0
+		for _, c := range grid.Cells {
+			if c.Tool != "conftest" || !strings.HasPrefix(c.Binding, id+"#") {
+				continue
+			}
+			cells++
+			t.Logf("TRIAL many cell %s: %s %s", c.Binding, c.Result, c.Reason)
+			if c.Result != "pass" || c.Reason != "" {
+				t.Errorf("%s: %q %q, want pass", c.Binding, c.Result, c.Reason)
+			}
+		}
+		if cells == 0 {
+			t.Errorf("%s has no cell", id)
+		}
+	}
+}
