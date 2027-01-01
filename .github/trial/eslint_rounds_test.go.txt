@@ -23,6 +23,10 @@ import (
 	"time"
 )
 
+// What the workflow hands over. A package's variables are set before TestMain, which takes these names out of the
+// environment before any test runs.
+var trialGragas, trialBefore, trialAfter = os.Getenv("TRIAL_GRAGAS"), os.Getenv("TRIAL_BEFORE"), os.Getenv("TRIAL_AFTER")
+
 // trialRunLine is the line a timed gragas prints as one run of ESLint ends.
 var trialRunLine = regexp.MustCompile(`^gragas: tool run: eslint round=(\d+) step=(\d+) took=([0-9.]+)ms$`)
 
@@ -67,7 +71,7 @@ func dropAnswers(t *testing.T, cache string) {
 func trialRun(t *testing.T, dir string, env map[string]string, cache string) trialCheck {
 	t.Helper()
 	dropAnswers(t, cache)
-	c := commandOf(t, os.Getenv("TRIAL_GRAGAS"), dir, env, "check")
+	c := commandOf(t, trialGragas, dir, env, "check")
 	var out strings.Builder
 	c.Stdout = &out
 	pipe, err := c.StderrPipe()
@@ -107,10 +111,12 @@ func trialRun(t *testing.T, dir string, env map[string]string, cache string) tri
 	}
 	r.whole, r.starts = time.Since(began), len(spans)
 	t.Logf("check ended %d\n%s%s", r.code, out.String(), strings.Join(said, "\n"))
+	var first, last time.Time
 	if len(spans) == 0 {
-		t.Fatal("no run of ESLint was seen")
+		t.Error("no run of ESLint was seen")
+	} else {
+		first, last = spans[0].from, spans[0].to
 	}
-	first, last := spans[0].from, spans[0].to
 	for _, s := range spans {
 		r.sum += s.to.Sub(s.from)
 		if s.from.Before(first) {
@@ -139,11 +145,18 @@ func trialRun(t *testing.T, dir string, env map[string]string, cache string) tri
 		if err != nil {
 			return err
 		}
+		// the answer is the JSON object in the file, whatever the file holds around it
 		var members map[string]json.RawMessage
-		if err := json.Unmarshal(data, &members); err != nil {
-			t.Logf("a kept file that is no JSON object: %s", path)
+		from := max(bytes.IndexByte(data, '{'), 0)
+		object := json.NewDecoder(bytes.NewReader(data[from:]))
+		if err := object.Decode(&members); err != nil {
+			t.Logf("a kept file that holds no JSON object: %s, %d bytes, beginning %q", path, len(data), data[:min(len(data), 200)])
 			return nil
 		}
+		if outside := len(data) - int(object.InputOffset()); outside != 0 {
+			t.Logf("kept file %s: %d bytes are outside the object, the file begins %q", filepath.Base(path), outside, data[:min(len(data), 200)])
+		}
+		data = data[from : from+int(object.InputOffset())]
 		keys := slices.Sorted(maps.Keys(members))
 		t.Logf("kept answer %s: members %v, %d bytes", filepath.Base(path), keys, len(data))
 		if _, ok := members["entries"]; ok {
@@ -189,8 +202,11 @@ func trialProject(t *testing.T, plugins string) (dir, cache string, env map[stri
 }
 
 func TestTrialEslintRounds(t *testing.T) {
-	beforeDir, beforeCache, beforeEnv := trialProject(t, os.Getenv("TRIAL_BEFORE"))
-	afterDir, afterCache, afterEnv := trialProject(t, os.Getenv("TRIAL_AFTER"))
+	if trialGragas == "" || trialBefore == "" || trialAfter == "" {
+		t.Fatalf("not handed over: gragas %q, before %q, after %q", trialGragas, trialBefore, trialAfter)
+	}
+	beforeDir, beforeCache, beforeEnv := trialProject(t, trialBefore)
+	afterDir, afterCache, afterEnv := trialProject(t, trialAfter)
 	var table []string
 	row := func(what string, r trialCheck) {
 		table = append(table, what+
