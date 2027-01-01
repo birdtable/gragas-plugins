@@ -97,7 +97,8 @@ jobs:
           fi
       # What the pinned golangci-lint prints, and how it ends, where one package of a made-up module imports
       # something that cannot be loaded and another has an ordinary finding: once with the import named in
-      # go.mod, once without. It shows and judges nothing, so it is never red.
+      # go.mod and go.sum, once without. The linter's flags are adapter.yaml's. It shows and judges
+      # nothing, so it is never red.
       - name: an import that cannot be loaded
         if: always() && matrix.plugin == 'golangci-lint'
         run: |
@@ -109,10 +110,14 @@ jobs:
             printf 'package found\n\nimport "os"\n\nfunc F() {\n\tos.Remove("x")\n}\n' > "$RUNNER_TEMP/unloaded/$module/found/found.go"
           done
           printf '\nrequire example.invalid/missing v1.0.0\n' >> "$RUNNER_TEMP/unloaded/named/go.mod"
+          # Made-up sums: with none Go stops before it tries to get the module, and no download can succeed.
+          printf 'example.invalid/missing v1.0.0 %s\nexample.invalid/missing v1.0.0/go.mod %s\n' h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= > "$RUNNER_TEMP/unloaded/named/go.sum"
           for module in named unnamed; do
             cd "$RUNNER_TEMP/unloaded/$module"
             echo "== the import $module in go.mod"
-            if "$RUNNER_TEMP/unloaded/bin/golangci-lint" run ./... > ../stdout 2> ../stderr; then
+            if "$RUNNER_TEMP/unloaded/bin/golangci-lint" run --show-stats=false --max-issues-per-linter=0 \
+              --max-same-issues=0 --uniq-by-line=false --output.text.path /dev/null --output.sarif.path stdout \
+              ./... > ../stdout 2> ../stderr; then
               echo "exit 0"
             else
               echo "exit $?"

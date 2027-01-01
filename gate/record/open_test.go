@@ -260,6 +260,17 @@ func TestOpenARefusalOnBothSidesIsRedForTheJobsOwnCall(t *testing.T) {
 	}
 }
 
+// "no tool runs" is green for a recorded call, and red for a call of the job's own, with the plugin's why.
+func TestOpenNoToolRunsIsRedForTheJobsOwnCall(t *testing.T) {
+	held := side{Response: []byte(`{"ok":{"ran":false,"why":"no config"}}`)}
+	for _, c := range []probe{callOf("findings"), {call: call{Op: "findings"}}} {
+		got, red := judgeByTheJob(c, held, nil, 0, nil)
+		if got != noTool+": no config" || red != !c.recorded {
+			t.Fatalf("recorded %t: %q, red %t", c.recorded, got, red)
+		}
+	}
+}
+
 // go has no record.json, so its one call is the job's own, with every file it needs.
 func TestOpenGoHasAFindingsCallOfItsOwn(t *testing.T) {
 	calls, err := probes("", plan{Name: "go"})

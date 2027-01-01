@@ -458,7 +458,11 @@ func judgeByTheJob(c probe, held side, diffs []string, compared int, err error) 
 	}
 	// With no run step there is nothing the block could have changed.
 	if compared == 0 {
-		return noTool, false
+		verdict := noTool
+		if h.OK != nil && h.OK.Why != "" {
+			verdict += ": " + h.OK.Why
+		}
+		return verdict, !c.recorded
 	}
 	if op == "findings" && (h.OK == nil || h.OK.Ran == nil || len(h.OK.Findings) == 0) {
 		return "no finding, so the run shows nothing", true

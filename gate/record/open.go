@@ -461,7 +461,8 @@ func place(folder, name string, data []byte) error {
 	return os.WriteFile(to, data, 0o600)
 }
 
-// noTool is the verdict of a call in which no tool ran, which is not red.
+// noTool starts the verdict of a call in which no tool ran, before the plugin's why where it gave one. As a
+// refusal on both sides, it is red for a call of the job's own alone.
 const noTool = "no tool runs"
 
 // refusedBoth starts the verdict of a call the plugin refuses over the same outputs with the block and
