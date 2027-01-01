@@ -221,6 +221,13 @@ func rulebookFindings(ours []built, runs []wire.Result, dir string, fixtures []s
 		if r.Successes+len(r.Failures)+len(r.Warnings) > 0 {
 			checked[r.Ns] = true
 		}
+		// The run line's exit code comes from the rule's word, so a finding of the other word is not what a project sees.
+		switch severity := ours[at].severity; {
+		case severity == wire.SeverityWarning && len(r.Failures) > 0:
+			return nil, fmt.Sprintf("the policy %s is at warning and gave a failure", ours[at].name)
+		case severity != wire.SeverityWarning && len(r.Warnings) > 0:
+			return nil, fmt.Sprintf("the policy %s is at error and gave a warning", ours[at].name)
+		}
 		for _, m := range slices.Concat(r.Failures, r.Warnings) {
 			file := scratch.Path(m.Metadata.File, dir)
 			if !slices.Contains(fixtures, file) {

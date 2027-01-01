@@ -42,6 +42,14 @@ func TestTheRulebooksRunStandsApartFromTheProjects(t *testing.T) {
 	}
 }
 
+func TestAFailureOfAPolicyAtWarningDidNotRun(t *testing.T) {
+	ours := []built{{name: "a", severity: wire.SeverityWarning}}
+	runs := []wire.Result{ran(`[{"filename":"Combined","namespace":"gragas.a","successes":0,"failures":[{"msg":"bad","metadata":{"file":"/s/f"}}]}]`)}
+	if got, why := rulebookFindings(ours, runs, "/s", []string{"f"}); !strings.Contains(why, "a failure") {
+		t.Errorf("%+v, %q", got, why)
+	}
+}
+
 func TestARulebookPolicyThatCheckedNothingDidNotRun(t *testing.T) {
 	ours := []built{{name: "a", severity: wire.SeverityError}}
 	result := func(successes int, more string) []wire.Result {
@@ -54,13 +62,14 @@ func TestARulebookPolicyThatCheckedNothingDidNotRun(t *testing.T) {
 		runs []wire.Result
 		why  string
 	}{
-		"passed":         {result(1, ""), ""},
-		"nothing":        {result(0, ""), "checked nothing"},
-		"an exception":   {result(1, `,"exceptions":[{"msg":"e"}]`), "exceptions"},
-		"no result":      {[]wire.Result{ran(`[]`)}, "checked nothing"},
-		"a run too few":  {nil, "runs"},
-		"no file named":  {failed(""), "names no file"},
-		"a file unasked": {failed(`,"metadata":{"file":"/scratch/other.yml"}`), "names no file"},
+		"passed":             {result(1, ""), ""},
+		"a warning at error": {result(0, `,"warnings":[{"msg":"w","metadata":{"file":"/s/f"}}]`), "a warning"},
+		"nothing":            {result(0, ""), "checked nothing"},
+		"an exception":       {result(1, `,"exceptions":[{"msg":"e"}]`), "exceptions"},
+		"no result":          {[]wire.Result{ran(`[]`)}, "checked nothing"},
+		"a run too few":      {nil, "runs"},
+		"no file named":      {failed(""), "names no file"},
+		"a file unasked":     {failed(`,"metadata":{"file":"/scratch/other.yml"}`), "names no file"},
 	} {
 		_, why := rulebookFindings(ours, c.runs, "/scratch", []string{"f.yml"})
 		if (c.why == "") != (why == "") || !strings.Contains(why, c.why) {

@@ -167,13 +167,12 @@ func readEntry(e wire.BuildEntry, at string) (policy, error) {
 		return p, plugin.Refusedf(at+"/options", "the policy %q has no deny, violation or warn rule, so it would check nothing", e.Key)
 	}
 	// Conftest exits 0 where there are warnings alone, so the rule's word is the entry's severity.
-	for _, r := range heads(blanked) {
-		switch warning := e.Severity == wire.SeverityWarning; {
-		case r.severity == wire.SeverityWarning && !warning:
-			return p, plugin.Refusedf(at+"/options", "the policy %q has a warn rule, which never ends the run red, in an entry at error", e.Key)
-		case r.severity == wire.SeverityError && warning:
-			return p, plugin.Refusedf(at+"/options", "the policy %q has a deny rule, which ends the run red, in an entry at warning", e.Key)
-		}
+	// Conftest runs such a rule wherever it stands, so the word is refused anywhere after the package line.
+	switch rest := withoutPackage(blanked); {
+	case e.Severity == wire.SeverityWarning && denyRe.MatchString(rest):
+		return p, plugin.Refusedf(at+"/options", "the policy %q has a deny rule, which ends the run red, in an entry at warning", e.Key)
+	case e.Severity != wire.SeverityWarning && warnRe.MatchString(rest):
+		return p, plugin.Refusedf(at+"/options", "the policy %q has a warn rule, which never ends the run red, in an entry at error", e.Key)
 	}
 	return p, nil
 }

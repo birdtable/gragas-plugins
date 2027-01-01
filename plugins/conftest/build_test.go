@@ -157,16 +157,21 @@ func TestBuildRefusesAPolicyThatWouldPassInSilence(t *testing.T) {
 		entries []wire.BuildEntry
 		why     string
 	}{
-		"a name with a dot":     {[]wire.BuildEntry{ruled("a.b", policy{Rego: good}, "r.1")}, "lower-case"},
-		"a name in two cases":   {[]wire.BuildEntry{ruled("Pinned", policy{Rego: good}, "r.1")}, "lower-case"},
-		"no text":               {[]wire.BuildEntry{ruled("pinned", policy{}, "r.1")}, "needs its options"},
-		"an unknown option":     {[]wire.BuildEntry{ruled("pinned", map[string]any{"rego": good, "parser": "yaml"}, "r.1")}, "needs its options"},
-		"another package":       {[]wire.BuildEntry{text(strings.Replace(good, "gragas.pinned", "main", 1))}, "package gragas.pinned"},
-		"an exception":          {[]wire.BuildEntry{text(good + "\nexception contains rules if {\n\trules := [\"\"]\n}\n")}, "exceptions"},
-		"no rule conftest runs": {[]wire.BuildEntry{text(strings.Replace(good, "deny contains", "forbid contains", 1))}, "check nothing"},
-		"a warn rule at error":  {[]wire.BuildEntry{text(good + "warn contains \"w\" if input.x\n")}, "warn rule"},
-		"a deny rule at warn":   {[]wire.BuildEntry{atWarning(text(good))}, "deny rule"},
-		"two texts for a name":  {[]wire.BuildEntry{text(good), text(good + "# more\n")}, "two texts"},
+		"a name with a dot":        {[]wire.BuildEntry{ruled("a.b", policy{Rego: good}, "r.1")}, "lower-case"},
+		"a name in two cases":      {[]wire.BuildEntry{ruled("Pinned", policy{Rego: good}, "r.1")}, "lower-case"},
+		"no text":                  {[]wire.BuildEntry{ruled("pinned", policy{}, "r.1")}, "needs its options"},
+		"an unknown option":        {[]wire.BuildEntry{ruled("pinned", map[string]any{"rego": good, "parser": "yaml"}, "r.1")}, "needs its options"},
+		"another package":          {[]wire.BuildEntry{text(strings.Replace(good, "gragas.pinned", "main", 1))}, "package gragas.pinned"},
+		"an exception":             {[]wire.BuildEntry{text(good + "\nexception contains rules if {\n\trules := [\"\"]\n}\n")}, "exceptions"},
+		"no rule conftest runs":    {[]wire.BuildEntry{text(strings.Replace(good, "deny contains", "forbid contains", 1))}, "check nothing"},
+		"a warn rule at error":     {[]wire.BuildEntry{text(good + "warn contains \"w\" if input.x\n")}, "warn rule"},
+		"a deny rule at warn":      {[]wire.BuildEntry{atWarning(text(good))}, "deny rule"},
+		"an indented warn":         {[]wire.BuildEntry{text(good + "  warn contains \"w\" if input.x\n")}, "warn rule"},
+		"a warn after a semicolon": {[]wire.BuildEntry{text(good + "a := 1; warn contains \"w\" if input.x\n")}, "warn rule"},
+		"a warn after a brace":     {[]wire.BuildEntry{text(good + "a if { true } warn_x contains \"w\" if input.x\n")}, "warn rule"},
+		"a default warn":           {[]wire.BuildEntry{text(good + "default warn := false\n")}, "warn rule"},
+		"an indented deny at warn": {[]wire.BuildEntry{atWarning(text(strings.Replace(good, "deny contains", "warn contains", 1) + "  violation_x contains \"d\" if input.x\n"))}, "deny rule"},
+		"two texts for a name":     {[]wire.BuildEntry{text(good), text(good + "# more\n")}, "two texts"},
 	} {
 		_, err := buildOf(wire.BuildRequest{}, c.entries...)
 		if err == nil || !strings.Contains(err.Error(), c.why) {

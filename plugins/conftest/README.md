@@ -43,7 +43,8 @@ rules yet: when a rule binds conftest, it names those rules as not checked.
 
 An entry of the rulebook is one policy: its key is `<name>`, and its options hold `rego`, a text in package
 `gragas.<name>` with no `exception`, and with `deny` or `violation` rules where the entry is at error, or `warn` rules where it is
-at warning: the run line's exit code comes from that word alone. A project that sets such an error to `warn` is told it is not done. `build` writes it to
+at warning: the run line's exit code comes from that word alone. The other word stands nowhere after the `package`
+line, not even as a variable's name; comments and strings are free. A project that sets such an error to `warn` is told it is not done. `build` writes it to
 `.gragas/presets/conftest/<name>.rego`, with an empty config `c.toml`, a capabilities file `caps.json` and the start script
 `run.sh`, which the run line `sh .gragas/presets/conftest/run.sh` starts. The script takes git's list of files and starts
 Conftest once, naming each policy file: a file added to that folder is not loaded, and a missing one ends the run red.
