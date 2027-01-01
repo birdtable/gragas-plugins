@@ -53,6 +53,10 @@ entry's name: options on a rule of `spectral:oas` or on one Spectral reports its
 list or holds `functionOptions` already, options that are no mapping, and another casing. Spectral itself judges the
 options of the other functions. A folder whose options differ from the root's is named as not done.
 
+A built ruleset that writes an entry's options names those rules on the line below the mark, so that `entries` gives
+the options back apart from the definition. The options are read from the definition itself; `functionOptions` that a
+definition holds of its own stay in it. A name there that is no declared rule with `functionOptions` is refused.
+
 A rule on trial is written at `warn`. A folder that has a rule on trial where the root enforces it, or the other way
 round, is named as not done.
 

@@ -115,6 +115,7 @@ func cases() []kase {
 		{"25-plan", "plan", pl(wire.ForConfig, one("api{v1}.spectral.yaml", own))},
 		{"26-plan", "plan", wire.PlanRequest{Gathered: gathered(cfg), For: wire.ForConfig, Target: "source"}},
 		{"27-plan", "plan", pl(wire.ForConfig, one(".spectral.yaml", "extends: spectral:oas\n#\u2028rules: {info-license: error}\n"))},
+		{"35-build", "build", buildOf(declared("path-casing", `{"given":"$.paths.*~","then":{"function":"casing"}}`, `{"type":"kebab"}`))},
 	}
 }
 
@@ -188,6 +189,7 @@ func TestAnswers(t *testing.T) {
 		"25-plan":     {`"refused"`, "brace"},
 		"26-plan":     {`"unsupported"`, "api-spec"},
 		"27-plan":     {`"refused"`, "U+2028"},
+		"35-build":    {optionsLine + `[\"path-casing\"]`, `\"functionOptions\": {`},
 	} {
 		got := served(t, name)
 		for _, w := range want {
@@ -551,4 +553,9 @@ func TestCompare(t *testing.T) {
 	if err != nil || len(resp.Missing) != 1 {
 		t.Errorf("nothing built: %v %+v", err, resp)
 	}
+}
+
+// declared is the entry of a rule the rulebook declares, with options of its own.
+func declared(key, value, options string) wire.PresetEntry {
+	return wire.PresetEntry{Key: key, Target: "api-spec", Severity: wire.SeverityError, Rules: []string{"r"}, Value: wire.Value(value), Options: wire.Value(options)}
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -118,4 +119,80 @@ func mustObject(t *testing.T, text string) map[string]any {
 		t.Fatal(err)
 	}
 	return doc
+}
+
+// TestAPlacedRuleReadsBackWithItsOptions: check holds the value and the options of a declared rule against those of
+// its binding, apart, so Entries gives back what build was handed, and what the rulebook wrote as functionOptions of
+// the definition itself stays in the value.
+func TestAPlacedRuleReadsBackWithItsOptions(t *testing.T) {
+	const own = `{"given":"$.paths.*~","then":{"function":"casing","functionOptions":{"type":"kebab"}}}`
+	for name, c := range map[string]struct{ value, options string }{
+		"options":                   {named, `{"type":"camel"}`},
+		"no option in the mapping":  {`{"given":"$.info","then":{"function":"truthy"}}`, `{}`},
+		"a definition with its own": {own, ""},
+		"a definition without any":  {named, ""},
+		"a name that holds a comma": {named, `{"type":"snake"}`},
+	} {
+		key := "path-casing"
+		if name == "a name that holds a comma" {
+			key = "path, casing"
+		}
+		pkg := cased("", c.value, c.options)
+		pkg.Entries[0].Key = key
+		got := entries(t, placed(t, pkg))[key]
+		sameJSON(t, name+": value", got.Value, c.value)
+		sameJSON(t, name+": options", got.Options, c.options)
+	}
+}
+
+func TestAnEditedPlacedRuleReadsBackOtherwise(t *testing.T) {
+	text := placed(t, cased("", named, `{"type":"camel"}`))
+	got := entries(t, strings.Replace(text, `"camel"`, `"kebab"`, 1))["path-casing"]
+	sameJSON(t, "a changed casing", got.Options, `{"type":"kebab"}`)
+	got = entries(t, strings.Replace(text, optionsLine+`["path-casing"]`+"\n", "", 1))["path-casing"]
+	sameJSON(t, "the line taken out", got.Options, "")
+	if !strings.Contains(string(got.Value), "functionOptions") {
+		t.Errorf("the line taken out: value = %s", got.Value)
+	}
+	for _, names := range []string{`["info-contact"]`, `["other"]`, `["path-casing","path-casing"]`, `"path-casing"`, `["path-casing"] []`, `[`} {
+		changed := strings.Replace(text, `["path-casing"]`, names, 1)
+		_, err := Spectral{}.Entries(wire.EntriesRequest{Gathered: gathered([]wire.Config{conf("spectral.yaml", changed)}, asked(), second(ran(0, "[]", ""))), Target: "api-spec"})
+		if err == nil {
+			t.Errorf("the names %s: want refused", names)
+		}
+	}
+}
+
+func TestOnlyOptionsAreNamed(t *testing.T) {
+	const own = `{"given":"$","then":{"function":"casing","functionOptions":{"type":"kebab"}}}`
+	for name, pkg := range map[string]wire.BuildPackage{"without options": cased("", named, ""), "with its own": cased("", own, "")} {
+		if text := placed(t, pkg); strings.Contains(text, optionsLine) {
+			t.Errorf("%s:\n%s", name, text)
+		}
+	}
+}
+
+// placed is the ruleset build writes of one package.
+func placed(t *testing.T, pkg wire.BuildPackage) string {
+	t.Helper()
+	res, err := (Spectral{}).Build(wire.BuildRequest{Mark: "made", Packages: []wire.BuildPackage{pkg}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.Files[0].Text
+}
+
+// sameJSON holds got to want as JSON, where "" is none.
+func sameJSON(t *testing.T, name string, got wire.Value, want string) {
+	t.Helper()
+	var a, b any
+	if want != "" {
+		b = mustObject(t, want)
+	}
+	if len(got) > 0 {
+		a = mustObject(t, string(got))
+	}
+	if !reflect.DeepEqual(a, b) {
+		t.Errorf("%s = %s, want %s", name, got, want)
+	}
 }

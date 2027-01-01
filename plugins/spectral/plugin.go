@@ -111,6 +111,14 @@ func (Spectral) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if _, why := report(run, req.Scratch); why != "" {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "spectral did not load the ruleset: %s", why)
 	}
+	var text string
+	if len(req.Config) == 1 {
+		text = req.Config[0].Data.Text()
+	}
+	optioned, err := optionedRules(text, s.rules)
+	if err != nil {
+		return wire.EntriesResponse{}, plugin.Refusedf("/config/0/data", "%s: %v", s.name, err)
+	}
 	out := []wire.Entry{}
 	for _, k := range slices.Sorted(maps.Keys(always)) {
 		e := wire.Entry{Key: k, On: k != unrecognized || holdsFormat(s.rules)}
@@ -124,7 +132,15 @@ func (Spectral) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 		e := wire.Entry{Key: k, On: r.on}
 		if r.on {
 			e.Severity = wireSeverity(r.severity)
-			if e.Value, err = value(r.value); err != nil {
+			def := r.value
+			if optioned[k] {
+				without, options, _ := functionOptions(k, r)
+				def = without
+				if e.Options, err = value(options); err != nil {
+					return wire.EntriesResponse{}, plugin.Refusedf("/config/0/data", "rule %q holds %v", k, err)
+				}
+			}
+			if e.Value, err = value(def); err != nil {
 				return wire.EntriesResponse{}, plugin.Refusedf("/config/0/data", "rule %q holds %v", k, err)
 			}
 		}

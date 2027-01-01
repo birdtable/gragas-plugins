@@ -240,7 +240,11 @@ func (Spectral) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	if err != nil {
 		return wire.BuildResponse{}, err
 	}
-	text, err := ruleset(req.Mark, doc)
+	optioned := map[string]bool{}
+	for k, e := range root {
+		optioned[k] = plugin.Given(e.Options)
+	}
+	text, err := ruleset(req.Mark, doc, optioned)
 	if err != nil {
 		return wire.BuildResponse{}, err
 	}
@@ -352,7 +356,7 @@ func below(ours, theirs any) any {
 }
 
 // ruleset is the built file: the mark as a comment, then the ruleset.
-func ruleset(mark string, doc map[string]any) (string, error) {
+func ruleset(mark string, doc map[string]any, optioned map[string]bool) (string, error) {
 	if mark == "" {
 		mark = markGenerated
 	}
@@ -369,8 +373,68 @@ func ruleset(mark string, doc map[string]any) (string, error) {
 	// What is written is read back as a project's ruleset would be: an entry's own key, or a number that was rounded on
 	// the way, can make a text the plugin would refuse.
 	text := fmt.Sprintf("# %s\n%s\n", mark, body)
-	if _, err := parse(text); err != nil {
+	rules, err := parse(text)
+	if err != nil {
 		return "", plugin.Refusedf("/packages", "the ruleset as written does not read back: %v", err)
 	}
-	return text, nil
+	// Named are the rules that stand in the file with their entry's options, which the project's own lines may have
+	// switched off.
+	var names []string
+	for _, k := range slices.Sorted(maps.Keys(optioned)) {
+		if _, _, ok := functionOptions(k, rules[k]); ok && optioned[k] {
+			names = append(names, k)
+		}
+	}
+	if len(names) == 0 {
+		return text, nil
+	}
+	line, err := json.Marshal(names)
+	if err != nil {
+		return "", plugin.Bugf("the names of the optioned rules do not marshal: %v", err)
+	}
+	return fmt.Sprintf("# %s\n%s%s\n%s\n", mark, optionsLine, line, body), nil
+}
+
+// optionsLine opens the comment below the mark that names the rules whose functionOptions are their entry's options,
+// as the body looks the same where a definition holds its own. The options are read from the body.
+const optionsLine = "# options of the entry: "
+
+// functionOptions are a declared rule's definition without them, and they, where the rule is on and its one step
+// holds a mapping of them.
+func functionOptions(key string, r rule) (without, options map[string]any, ok bool) {
+	_, builtIn := oasRules[key]
+	_, reported := always[key]
+	step, _ := r.value["then"].(map[string]any)
+	options, ok = step["functionOptions"].(map[string]any)
+	if !ok || !r.on || builtIn || reported {
+		return nil, nil, false
+	}
+	without, step = maps.Clone(r.value), maps.Clone(step)
+	delete(step, "functionOptions")
+	without["then"] = step
+	return without, options, true
+}
+
+// optionedRules are the rules the line below the mark of a ruleset names; a ruleset without that line names none.
+func optionedRules(text string, rules map[string]rule) (map[string]bool, error) {
+	lines := strings.SplitN(text, "\n", 3)
+	if len(lines) < 2 || !strings.HasPrefix(lines[0], "#") {
+		return nil, nil
+	}
+	list, ok := strings.CutPrefix(strings.TrimSuffix(lines[1], "\r"), optionsLine)
+	if !ok {
+		return nil, nil
+	}
+	var names []string
+	if err := json.Unmarshal([]byte(list), &names); err != nil {
+		return nil, fmt.Errorf("the line of the optioned rules is no list of names: %w", err)
+	}
+	out := map[string]bool{}
+	for _, k := range names {
+		if _, _, ok := functionOptions(k, rules[k]); !ok || out[k] {
+			return nil, fmt.Errorf("the line of the optioned rules names %q, which is no declared rule with functionOptions in one step, named once", k)
+		}
+		out[k] = true
+	}
+	return out, nil
 }
