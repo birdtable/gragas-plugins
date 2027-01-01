@@ -94,6 +94,9 @@ is missing. An extra line is a setting that no rule explains, and its `theirs` h
 Where a line's two sides differ in the value alone, `ours` and `theirs` are the values. Where severity or options
 differ too, each is an object that says them.
 
+A rule on trial is built as `warn`, so the project's `warn` and `error` are both the entry. `off` is not, and neither is an
+option that lets more through.
+
 With no print the file is unread. `gragas check` does not ask `compare` of this plugin: what it says of a project's
 config comes from the read of its rules.
 

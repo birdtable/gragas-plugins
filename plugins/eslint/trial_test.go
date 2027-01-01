@@ -58,3 +58,77 @@ func TestTrialBansBesideAnEnforcedOne(t *testing.T) {
 		}
 	}
 }
+
+// TestARuleOnTrialIsHeldAtWarn: a rule on trial is written as warn, so compare takes warn and error as the entry, and
+// off or a looser limit as weaker. An entry that is not on trial is judged as before. Risk: a project that holds the
+// built file alone, or writes its level again, reads as weaker.
+func TestARuleOnTrialIsHeldAtWarn(t *testing.T) {
+	entry := func(key string, trial bool, value, options string) packageEntry {
+		return packageEntry{PresetEntry: wire.PresetEntry{Key: key, Target: "source", Severity: wire.SeverityError, Trial: trial,
+			Value: wire.Value(value), Options: wire.Value(options), Rules: []string{"r.1"}}}
+	}
+	plain := func(trial bool) packageEntry { return entry("no-console", trial, "", "") }
+	limit := entry("max-depth", true, "3", "")
+	ban := entry("no-restricted-imports:moment", true, "", `{"paths":[{"name":"moment"}]}`)
+	const banned = `{"no-restricted-imports":[1,{"paths":[{"name":"moment","message":"[r.1/moment]"}]}]}`
+	enforced := entry("no-restricted-imports:dayjs", false, "", `{"paths":[{"name":"dayjs"}]}`)
+	enforced.Rules = []string{"r.2"}
+	const both = `{"no-restricted-imports":[2,{"paths":[{"name":"dayjs","message":"[r.2/dayjs]"}]}],"trial-bans/no-restricted-imports":[1,{"paths":[{"name":"moment","message":"[r.1/moment]"}]}]}`
+	importing := "import preset from \"" + builtTarget + "\";\n\nexport default [...preset"
+	for name, c := range map[string]struct {
+		entry                 packageEntry
+		written, built, print string
+		want                  string
+	}{
+		"on trial, at warn":                   {plain(true), "", `{"no-console":[1]}`, `{"no-console":[1]}`, "r.1 covered"},
+		"on trial, at error":                  {plain(true), "", `{"no-console":[1]}`, `{"no-console":[2]}`, "r.1 covered"},
+		"on trial, off":                       {plain(true), "", `{"no-console":[1]}`, `{"no-console":[0]}`, "r.1 weaker"},
+		"on trial, a looser limit":            {limit, "", `{"max-depth":[1,3]}`, `{"max-depth":[1,5]}`, "r.1 weaker"},
+		"not on trial, at warn":               {plain(false), "", `{"no-console":[2]}`, `{"no-console":[1]}`, "r.1 weaker"},
+		"on trial, warn written":              {plain(true), `{files: ["**/*.test.ts"], rules: {"no-console": "warn"}}`, `{"no-console":[1]}`, `{"no-console":[1]}`, "r.1 covered"},
+		"on trial, warn written, options":     {plain(true), `{files: ["**/*.test.ts"], rules: {"no-console": ["warn", {allow: []}]}}`, `{"no-console":[1]}`, `{"no-console":[1]}`, "r.1 weaker"},
+		"on trial, a looser limit for a part": {limit, `{files: ["**/*.test.ts"], rules: {"max-depth": ["warn", 10]}}`, `{"max-depth":[1,3]}`, `{"max-depth":[1,3]}`, "r.1 weaker"},
+		"on trial, off written for a part":    {plain(true), `{files: ["**/*.test.ts"], rules: {"no-console": "off"}}`, `{"no-console":[1]}`, `{"no-console":[1]}`, "r.1 weaker"},
+		"a ban on trial, as built":            {ban, "", banned, banned, "r.1 covered"},
+		"a ban on trial beside another":       {ban, "", both, both, "r.2 covered; r.1 covered"},
+	} {
+		packages := []packageEntries{{Folder: "apps/web", Entries: []packageEntry{c.entry}}}
+		if c.built == both {
+			packages[0].Entries = []packageEntry{enforced, c.entry}
+		}
+		built := builtOf(t, "", packages...)
+		config := importing + "];\n"
+		if c.written != "" {
+			config = importing + ", " + c.written + "];\n"
+		}
+		out, err := buildPlugin(t).Compare(wire.CompareRequest{
+			ToolVersion:  "10.16.0",
+			Packages:     packages,
+			Built:        []wire.File{{Path: builtRead, Data: wire.Bytes{Data: []byte(built)}}},
+			Own:          []wire.File{{Path: builtPath, Data: wire.Bytes{Data: []byte(config)}}},
+			Results:      planned(t, builtPath, config, built, c.print),
+			BuiltResults: planned(t, builtRead, built, built, c.built),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, l := range out.Lines {
+			if l.Rule != "" {
+				got = append(got, l.Rule+" "+string(l.Verdict))
+			}
+		}
+		for _, m := range out.Missing {
+			got = append(got, m.Rule+" missing")
+		}
+		for _, u := range out.Unread {
+			got = append(got, "unread "+u.Why)
+		}
+		for _, u := range out.Unseen {
+			got = append(got, "unseen "+u.Why)
+		}
+		if strings.Join(got, "; ") != c.want {
+			t.Errorf("%s: compare = %q, want %q", name, got, c.want)
+		}
+	}
+}
