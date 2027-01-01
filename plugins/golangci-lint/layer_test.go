@@ -4,10 +4,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/go-files/confine"
+	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -72,5 +74,60 @@ func TestTheLayerRowIsRed(t *testing.T) {
 		if strings.Contains(out, green) {
 			t.Errorf("want no finding in %s:\n%s", green, out)
 		}
+	}
+}
+
+// TestAFindingAboveTheRootIsShown: from a shell that stands in a linked folder, the pinned golangci-lint writes a path
+// as a walk up from the repository's root, and the finding is shown.
+func TestAFindingAboveTheRootIsShown(t *testing.T) {
+	tool := pinnedTool(t)
+	entry := wire.PresetEntry{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"r.1"}}
+	built, err := newTest(t).Build(wire.BuildRequest{ToolVersion: "2.15.0",
+		Packages: []wire.BuildPackage{{Folder: "services/api", Entries: []wire.BuildEntry{{PresetEntry: entry}}}},
+		Inputs:   []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	real, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Deeper than the link, so that the walk from one to the other leaves the root.
+	dir := filepath.Join(real, "a", "b", "project")
+	for file, data := range map[string]string{
+		built.Files[0].Path: built.Files[0].Text,
+		"go.mod":            "module example.test/p\n\ngo 1.22\n",
+		"services/api/a.go": "// Package api is a fixture.\npackage api\n\nimport \"os\"\n\n// F is a fixture.\nfunc F() { os.Remove(\"x\") }\n",
+	} {
+		full := filepath.Join(dir, filepath.FromSlash(file))
+		if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out, err := exec.CommandContext(t.Context(), "git", "init", "-q", dir).CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	link := filepath.Join(real, "link")
+	if err := os.Symlink(dir, link); err != nil {
+		t.Skipf("did not run: no link can be made here: %v", err)
+	}
+	// A shell gives PWD as it was entered, the link and not where it points.
+	env := []string{"PWD=" + link, "GOLANGCI_LINT_CACHE=" + t.TempDir(), "GOWORK=off"}
+	for _, name := range []string{"PATH", "HOME", "GOROOT", "GOCACHE", "GOPATH", "SystemRoot", "TEMP", "LocalAppData"} {
+		if v, ok := os.LookupEnv(name); ok {
+			env = append(env, name+"="+v)
+		}
+	}
+	r := testkit.Program(tool.Path()).Dir(link).Env(env...).Run("run", "-c", built.Files[0].Path, "--show-stats=false")
+	out, code := r.Out(), r.Code
+	if code != 1 || !strings.Contains(out, "a.go:") {
+		t.Errorf("want the finding, exit %d:\n%s", code, out)
+	}
+	// Without a walk up in the path this test would hold nothing. Windows has no PWD for the tool to start from.
+	if runtime.GOOS != "windows" && !strings.HasPrefix(out, "../") {
+		t.Errorf("the run did not write the path from above the root:\n%s", out)
 	}
 }

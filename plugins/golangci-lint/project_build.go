@@ -396,7 +396,8 @@ func excludedPaths(r wire.BuildRequest, key string, uses []use) ([]map[string]an
 		}
 	}
 	if !all {
-		rows = append(rows, map[string]any{"path-except": anyOf(held), "linters": []string{key}})
+		// A path that walks up from the root is in none of these folders, and its finding is shown.
+		rows = append(rows, map[string]any{"path-except": anyOf(append(held, `\.\./.*`)), "linters": []string{key}})
 	}
 	silent, unsaid := unbound(r, key, uses)
 	if len(silent) > 0 {
