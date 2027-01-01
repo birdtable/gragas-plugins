@@ -133,11 +133,13 @@ done
 
 const listed = "git -c core.quotePath=false ls-files --"
 
-// scripted is a policy as the script names it: its entries' patterns, each checked by patterned, and the list it asks.
+// scripted is a policy as the script names it: its entries' patterns, each checked by patterned, the list it asks, and
+// whether it reads its files by their lines.
 type scripted struct {
 	name     string
 	patterns []string
 	list     string
+	lines    bool
 }
 
 // pnpmLicences is the one list the script makes: a fixed word, so no project's or rulebook's text gets into the script.
@@ -148,12 +150,19 @@ const pnpmLicences = "pnpm-licences"
 // narrows the list: the variables keep optional packages in, and a line of pnpm-workspace.yaml starting with "only",
 // "dev" or "production" ends the run red, since pnpm 11 keeps that file's "dev" over the variable. No flag asks for
 // both kinds of dependency: "--production --dev" leaves one kind out on pnpm 11 and both on pnpm 12.
-const licenceList = `[ ! -f pnpm-workspace.yaml ] || ! grep -q -E "^[\"']?(only|dev|production)[\"']?[[:space:]]*:" pnpm-workspace.yaml ||
+const licenceList = licenceSettings + tempFolder + licenceMade
+
+// tempFolder is where the script writes what it hands Conftest beside the project's files, gone when the shell ends.
+const tempFolder = `lists=$(mktemp -d) || exit 1
+trap 'rm -rf "$lists"' EXIT
+`
+
+const licenceSettings = `[ ! -f pnpm-workspace.yaml ] || ! grep -q -E "^[\"']?(only|dev|production)[\"']?[[:space:]]*:" pnpm-workspace.yaml ||
 	{ echo 'conftest: pnpm-workspace.yaml sets only, dev or production, which narrows the licence list: take it out' >&2; exit 1; }
 export pnpm_config_ignore_pnpmfile=true pnpm_config_optional=true pnpm_config_dev=null pnpm_config_production=null
-lists=$(mktemp -d) || exit 1
-trap 'rm -rf "$lists"' EXIT
-pnpm -r licenses list --json >"$lists/pnpm-licences.json" ||
+`
+
+const licenceMade = `pnpm -r licenses list --json >"$lists/pnpm-licences.json" ||
 	{ echo 'conftest: pnpm did not list the licences' >&2; exit 1; }
 [ -s "$lists/pnpm-licences.json" ] || { echo 'conftest: pnpm listed nothing' >&2; exit 1; }
 `
@@ -180,16 +189,28 @@ func pathspecs(patterns []string) string {
 // script is the start script build writes. Nothing stands in it but the mark, the policies' names and their patterns,
 // none of which holds a sign a shell reads between single quotes.
 func script(mark string, ours []scripted) string {
-	var policies, patterns []string
+	var policies, parsed, lines []string
+	list := false
 	for _, p := range ours {
 		policies = append(policies, presetsDir+"/"+p.name+".rego")
-		patterns = append(patterns, p.patterns...)
+		if p.lines {
+			lines = append(lines, p.patterns...)
+		} else {
+			parsed = append(parsed, p.patterns...)
+		}
+		list = list || p.list == pnpmLicences
 	}
 	text := ""
 	if mark != "" {
 		text = "# " + mark + "\n"
 	}
-	text += "set -euf\nnames=$(" + listed + pathspecs(patterns) + ")\n"
+	text += "set -euf\n"
+	if parsed != nil {
+		text += "names=$(" + listed + pathspecs(parsed) + ")\n"
+	}
+	if lines != nil {
+		text += "texts=$(" + listed + pathspecs(lines) + ")\n"
+	}
 	// A policy with no file would be green over the other policies' files, without a word.
 	if len(ours) > 1 {
 		for _, p := range ours {
@@ -198,22 +219,41 @@ func script(mark string, ours []scripted) string {
 	}
 	flags := runFlags(presetsDir+"/"+builtConfig, presetsDir+"/"+builtCapabilities, policies)
 	run := program + " " + strings.Join(flags, " ") + " -- \"$@\""
-	if !slices.ContainsFunc(ours, func(p scripted) bool { return p.list == pnpmLicences }) {
-		return text + scriptHead + "exec " + run + "\n"
+	if lines != nil {
+		text += tempFolder + textHead(lines)
 	}
-	// No exec: the folder goes when the shell ends, which ends with Conftest's own code.
-	return text + scriptHead + licenceList + run + " \"$lists/pnpm-licences.json\"\n"
+	if parsed != nil {
+		text += scriptHead
+	} else {
+		text += "set --\n"
+	}
+	if list {
+		made := licenceList
+		if lines != nil {
+			made = licenceSettings + licenceMade
+		}
+		text += made
+		run += " \"$lists/pnpm-licences.json\""
+	}
+	if lines != nil {
+		run += " \"$lists/" + textName + "\""
+	} else if !list {
+		// No exec otherwise: the folder goes when the shell ends, which ends with Conftest's own code.
+		run = "exec " + run
+	}
+	return text + run + "\n"
 }
 
 // said is what build writes above a policy, for the findings to read.
 type said struct {
 	Severity wire.Severity `json:"severity"`
+	Read     string        `json:"read,omitempty"`
 }
 
 const headerStart = "# gragas-run: "
 
-func header(severity wire.Severity) string {
-	text, _ := json.Marshal(said{severity})
+func header(severity wire.Severity, read string) string {
+	text, _ := json.Marshal(said{severity, read})
 	return headerStart + string(text) + "\n"
 }
 
@@ -221,11 +261,12 @@ func header(severity wire.Severity) string {
 type built struct {
 	path, name string
 	severity   wire.Severity
+	lines      bool
 }
 
 // split is the policy files that were read: the project's own, and the rulebook's. It refuses a file of the rulebook's
 // folder that is not what build writes there, since every file of a package is one policy.
-func split(have []wire.Result) ([]wire.File, []built, error) {
+func split(have []wire.Result, fixtures []string) ([]wire.File, []built, error) {
 	var theirs []wire.File
 	var ours []built
 	seen := map[string]bool{}
@@ -234,7 +275,8 @@ func split(have []wire.Result) ([]wire.File, []built, error) {
 			continue
 		}
 		for _, f := range r.Files {
-			if !strings.HasSuffix(f.Path, ".rego") || seen[f.Path] {
+			// A proof's files are no policy, and one that lies where policies load from is refused by the plan.
+			if !strings.HasSuffix(f.Path, ".rego") || seen[f.Path] || slices.Contains(fixtures, f.Path) {
 				continue
 			}
 			seen[f.Path] = true
@@ -270,7 +312,7 @@ func readBuilt(name, text string) (built, error) {
 	if !found || name != presetsDir+"/"+p.name+".rego" || !policyName.MatchString(p.name) || regoPackage(blanked) != "gragas."+p.name {
 		return p, plugin.Refusedf("/have", "%s is not a policy the rulebook wrote; gragas preset --apply writes its files again", name)
 	}
-	p.severity = h.Severity
+	p.severity, p.lines = h.Severity, h.Read == readLines
 	return p, nil
 }
 
@@ -288,10 +330,21 @@ func own(policy []string) []string {
 // projectRuns is false only where the rulebook's policies are the only ones: Conftest fails a run with none.
 func projectRuns(theirs []wire.File, ours []built) bool { return len(theirs) > 0 || len(ours) == 0 }
 
+func readsLines(p built) bool { return p.lines }
+
+func parses(p built) bool { return !p.lines }
+
+// parsedByEnding is whether Conftest reads the file by its ending, as the script holds a project's files to.
+func parsedByEnding(f string) bool {
+	return slices.Contains([]string{".json", ".yaml", ".yml"}, path.Ext(f))
+}
+
 // rulebookSteps is the one run over the rulebook's policies. "--" ends the flags: a file named --no-fail would be one.
-func rulebookSteps(ours []built, fixtures []string) []wire.Step {
+// Where a policy reads lines, the run places the document of the fixtures' text, and Conftest parses the others only
+// for a policy that reads them parsed.
+func rulebookSteps(ours []built, fixtures []string, have []wire.Result) ([]wire.Step, error) {
 	if len(ours) == 0 {
-		return nil
+		return nil, nil
 	}
 	policies := make([]string, len(ours))
 	for i, p := range ours {
@@ -300,14 +353,25 @@ func rulebookSteps(ours []built, fixtures []string) []wire.Step {
 	// The words added change what is printed, which only a proof reads.
 	argv := append(runFlags("{scratch}/"+placedConfig, "{scratch}/"+placedCapabilities, policies),
 		"--suppress-exceptions=false", "--quiet=false", "--output", "json", "--no-color", "--")
-	for _, f := range fixtures {
-		argv = append(argv, "{scratch}/"+f)
+	place := []wire.File{
+		{Path: placedCapabilities, Data: wire.Bytes{Data: capabilities}},
+		{Path: placedConfig, Data: wire.Bytes{Data: []byte{}}},
 	}
-	return []wire.Step{{Run: &wire.Run{Program: program, Argv: argv, Level: wire.LevelIsolated,
-		Place: []wire.File{
-			{Path: placedCapabilities, Data: wire.Bytes{Data: capabilities}},
-			{Path: placedConfig, Data: wire.Bytes{Data: []byte{}}},
-		}}}}
+	lines := slices.ContainsFunc(ours, readsLines)
+	for _, f := range fixtures {
+		if !lines || slices.ContainsFunc(ours, parses) && parsedByEnding(f) {
+			argv = append(argv, "{scratch}/"+f)
+		}
+	}
+	if lines {
+		files, err := fixtureFiles(have, fixtures)
+		if err != nil {
+			return nil, err
+		}
+		place = append(place, wire.File{Path: placedDocument, Data: wire.Bytes{Data: textOf(files)}})
+		argv = append(argv, "{scratch}/"+placedDocument)
+	}
+	return []wire.Step{{Run: &wire.Run{Program: program, Argv: argv, Level: wire.LevelIsolated, Place: place}}}, nil
 }
 
 // rulebookFindings is the findings of the rulebook's run, or why it did not run. Every policy has a result with
@@ -315,9 +379,9 @@ func rulebookSteps(ours []built, fixtures []string) []wire.Step {
 // of the files asked, since the input is all of them at once.
 func rulebookFindings(ours []built, runs []wire.Result, dir string, fixtures []string) ([]wire.Finding, string) {
 	// The script judges no other file, so a proof over one would show what no project sees.
-	if len(ours) > 0 {
+	if len(ours) > 0 && !slices.ContainsFunc(ours, readsLines) {
 		for _, f := range fixtures {
-			if !slices.Contains([]string{".json", ".yaml", ".yml"}, path.Ext(f)) {
+			if !parsedByEnding(f) {
 				return nil, fmt.Sprintf("the rulebook's policies read .json, .yaml and .yml, and %s is none", f)
 			}
 		}
@@ -354,7 +418,8 @@ func rulebookFindings(ours []built, runs []wire.Result, dir string, fixtures []s
 			return nil, fmt.Sprintf("the policy %s is at error and gave a warning", ours[at].name)
 		}
 		for _, m := range slices.Concat(r.Failures, r.Warnings) {
-			file := scratch.Path(m.Metadata.File, dir)
+			// The document names a file as a project's run does, from "./".
+			file := strings.TrimPrefix(scratch.Path(m.Metadata.File, dir), "./")
 			if !slices.Contains(fixtures, file) {
 				return nil, fmt.Sprintf("a finding of the policy %s names no file that was asked about", ours[at].name)
 			}

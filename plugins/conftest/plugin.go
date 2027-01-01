@@ -56,6 +56,20 @@ func (Conftest) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		steps = append(steps, wire.Step{Read: &wire.Read{Glob: policyGlob(presetsDir)}})
 		return wire.PlanResponse{Steps: steps, Final: req.For == wire.ForConfig}, nil
 	case req.Round == policyRound+1 && req.For == wire.ForRun:
+		_, ours, err := split(req.Have, req.Fixtures)
+		if err != nil {
+			return wire.PlanResponse{}, err
+		}
+		if !slices.ContainsFunc(ours, readsLines) {
+			return runPlan(req, s)
+		}
+		// A round is left for the run only where conftest.toml came with its bytes.
+		if policyRound > 0 {
+			return wire.PlanResponse{}, plugin.Refusedf("/config", "%s came with no bytes, and a policy that reads lines needs the round that reading it takes", configFile)
+		}
+		steps, err := fixtureReads(req.Fixtures)
+		return wire.PlanResponse{Steps: steps}, err
+	case req.Round == 2 && policyRound == 0 && req.For == wire.ForRun:
 		return runPlan(req, s)
 	}
 	return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round %d", req.Round, policyRound)
@@ -84,7 +98,7 @@ func runPlan(req wire.PlanRequest, s settings) (wire.PlanResponse, error) {
 	if len(req.Fixtures) == 0 {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a file to test")
 	}
-	theirs, ours, err := split(req.Have)
+	theirs, ours, err := split(req.Have, req.Fixtures)
 	if err != nil {
 		return wire.PlanResponse{}, err
 	}
@@ -136,7 +150,11 @@ func runPlan(req wire.PlanRequest, s settings) (wire.PlanResponse, error) {
 	if projectRuns(theirs, ours) {
 		steps = append(steps, wire.Step{Run: &wire.Run{Program: program, Argv: argv, Level: wire.LevelIsolated}})
 	}
-	return wire.PlanResponse{Final: true, Steps: append(steps, rulebookSteps(ours, req.Fixtures)...)}, nil
+	rulebook, err := rulebookSteps(ours, req.Fixtures, req.Have)
+	if err != nil {
+		return wire.PlanResponse{}, err
+	}
+	return wire.PlanResponse{Final: true, Steps: append(steps, rulebook...)}, nil
 }
 
 // loadsAsPolicy is whether Conftest would load the file at f as a policy: a .rego file that a policy path names, or
@@ -165,7 +183,7 @@ func (Conftest) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	theirs, ours, err := split(req.Have)
+	theirs, ours, err := split(req.Have, nil)
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
@@ -286,7 +304,7 @@ func (Conftest) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 	if err != nil {
 		return wire.FindingsResponse{}, err
 	}
-	theirs, ours, err := split(req.Have)
+	theirs, ours, err := split(req.Have, req.Fixtures)
 	if err != nil {
 		return wire.FindingsResponse{}, err
 	}

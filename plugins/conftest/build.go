@@ -20,10 +20,12 @@ const presetsDir = ".gragas/presets/conftest"
 // never give one package or one file, also where a file system does not tell cases apart.
 var policyName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
-// policy is an entry's options: the policy's text, and the list the script makes for it, if any.
+// policy is an entry's options: the policy's text, the list the script makes for it, if any, and "lines" where it
+// reads its files by their lines.
 type policy struct {
 	Rego string `json:"rego"`
 	List string `json:"list"`
+	Read string `json:"read"`
 }
 
 // Build writes one policy file for each entry that runs, and beside them the config, the capabilities file and the
@@ -125,13 +127,13 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	}
 	var ours []scripted
 	for _, key := range slices.Sorted(maps.Keys(built)) {
-		ours = append(ours, scripted{key, patterns[key], built[key].List})
+		ours = append(ours, scripted{key, patterns[key], built[key].List, built[key].Read == readLines})
 		p := built[key]
 		text := p.Rego
 		if !strings.HasSuffix(text, "\n") {
 			text += "\n"
 		}
-		head := header(severity[key])
+		head := header(severity[key], p.Read)
 		if req.Mark != "" {
 			head = "# " + req.Mark + "\n" + head
 		}
@@ -173,7 +175,10 @@ func readEntry(e wire.BuildEntry, at string) (policy, error) {
 	dec := json.NewDecoder(bytes.NewReader([]byte(e.Options)))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&p); err != nil || p.Rego == "" {
-		return p, plugin.Refusedf(at+"/options", "the policy %q needs its options to hold rego, and beside it a list alone", e.Key)
+		return p, plugin.Refusedf(at+"/options", "the policy %q needs its options to hold rego, and beside it list and read alone", e.Key)
+	}
+	if p.Read != "" && p.Read != readLines {
+		return p, plugin.Refusedf(at+"/options", "the policy %q says read %q, and the one word is %q", e.Key, p.Read, readLines)
 	}
 	if p.List != "" && p.List != pnpmLicences {
 		return p, plugin.Refusedf(at+"/options", "the policy %q asks for the list %q, and the script makes %q alone", e.Key, p.List, pnpmLicences)

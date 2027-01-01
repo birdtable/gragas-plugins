@@ -11,7 +11,7 @@ import (
 
 // written is the built file of a policy named name, as a read brings it.
 func written(name string) wire.File {
-	return file(presetsDir+"/"+name+".rego", header(wire.SeverityError)+"package gragas."+name+"\n\ndeny contains \"x\" if input.bad\n")
+	return file(presetsDir+"/"+name+".rego", header(wire.SeverityError, "")+"package gragas."+name+"\n\ndeny contains \"x\" if input.bad\n")
 }
 
 func ran(stdout string) wire.Result {
@@ -90,7 +90,7 @@ func TestARulebookPolicyThatCheckedNothingDidNotRun(t *testing.T) {
 
 func TestAFileOfTheRulebooksFolderIsTheRulebooks(t *testing.T) {
 	good := written("a")
-	if _, ours, err := split([]wire.Result{read(0, 0, good)}); err != nil || len(ours) != 1 {
+	if _, ours, err := split([]wire.Result{read(0, 0, good)}, nil); err != nil || len(ours) != 1 {
 		t.Fatalf("%+v, %v", ours, err)
 	}
 	for name, f := range map[string]wire.File{
@@ -98,7 +98,7 @@ func TestAFileOfTheRulebooksFolderIsTheRulebooks(t *testing.T) {
 		"no header":     file(presetsDir+"/a.rego", "package gragas.a\n"),
 		"a folder down": file(presetsDir+"/x/a.rego", good.Data.Text()),
 	} {
-		if _, _, err := split([]wire.Result{read(0, 0, f)}); err == nil {
+		if _, _, err := split([]wire.Result{read(0, 0, f)}, nil); err == nil {
 			t.Errorf("%s: no refusal", name)
 		}
 	}

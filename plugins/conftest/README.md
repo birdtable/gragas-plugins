@@ -74,6 +74,24 @@ writes nothing. So:
 - packages made for another system than the one it runs on are not in the list;
 - a proof judges its fixture, named `pnpm-licences.json`, and does not start pnpm.
 
+A policy's options may hold `"read": "lines"`: it judges the text of its files, whatever their ending. Conftest's own
+reader of lines crashes on a line ending in a backslash, so the script writes the files that such a policy's patterns
+name into one document, `gragas-text.json`, and hands it to the run. Each file is one item of the input:
+
+- its `path` is the document's, so the policy takes the items whose `path` matches
+  `^([A-Za-z]:)?/.*/gragas-text\.json$`, and no tracked file stands in for it;
+- its `contents` is `{"path": "./<file>", "contents": "<the whole text>"}`. Line ends stay as they are;
+- a binary file, one with a NUL byte, is `{"path": ..., "binary": true}` with no `contents`, which the policy decides
+  about. A link counts as the file it points at;
+- a byte that is not UTF-8 arrives as U+FFFD, the item says `"not_utf8": true`, and the file is said on standard error;
+- a finding names the file, `"file": item.contents.path`.
+
+The document lies in the system's temporary folder, which is gone when the script ends. It ends red where the patterns
+name no file, and where a file is not read whole. A proof of such a policy writes the same document from its fixtures,
+16 at most, each a plain path without `* ? [ ] { } !`; where `conftest.toml` comes to the plugin with no bytes, such a
+proof is refused. Over 8,213 files of 105 MB, all read this way, the script took 15 s on a Mac, and 2 s for one line
+of 5 MB.
+
 One run judges every policy, over the files git tracks that any pattern names. Conftest reads each by its ending,
 `.json`, `.yaml` or `.yml`, and hands all of them to every policy as one input, `[{"path": ..., "contents": ...}]`, a
 document to an item. So a policy:
@@ -95,7 +113,7 @@ The limits:
 
 - A proof holds that every policy checked something and that no exception was reported. In a project, gragas prints the
   run line and the gate that runs it sees Conftest's exit code alone.
-- A named file of another ending, and one that does not parse, end the run red. A policy whose patterns name no file,
+- A named file of another ending, and one that does not parse, end the run red, unless its policy reads lines. A policy whose patterns name no file,
   while another's do, is said on standard error and does not end the run red.
 - Conftest starts a new document only at a line that is `---` and nothing else, in the file's own line ends, and reads
   the first document alone where one is written otherwise. So the script looks at every YAML file first, and ends red,
@@ -107,4 +125,4 @@ The limits:
   policy would see a part of the files.
 - A rulebook with no policy builds no script, so a printed run line ends red.
 - The script needs `sh`, `git`, `sed`, `awk` and `tail`; on Windows, Git's own shell has them. With a list it also
-  needs `grep`, `mktemp`, `rm` and pnpm.
+  needs `grep`, `mktemp`, `rm` and pnpm, and with a policy that reads lines `wc`, `tr`, `mktemp` and `rm`.

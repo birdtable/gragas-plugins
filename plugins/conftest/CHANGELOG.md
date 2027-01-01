@@ -9,6 +9,7 @@ Since 4.0.1.
   all of them the JSON and YAML files their entries name, of those git tracks.
 - A policy's options may ask for `"list": "pnpm-licences"`: the script then hands the run pnpm's list of the
   licences of the installed packages.
+- A policy's options may hold `"read": "lines"`: it judges the whole text of its files, of any ending.
 
 ## 4.0.1
 
