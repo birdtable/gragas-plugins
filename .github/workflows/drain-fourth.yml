@@ -1,0 +1,117 @@
+# .github/workflows/drain-fourth.yml: a trial, not for main. os-words, os-calls, the static job's gofmt, vet and
+# lint over every module of go.work, and the two shards that hold the rebuilt bundles, by the full run's own tasks
+# and scripts of birdtable/ci. Linux alone. It runs on a push to trial/drain-fourth alone.
+name: drain-fourth
+on:
+  push:
+    branches: [trial/drain-fourth]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  GOPROXY: https://proxy.golang.org
+  CI_OWNER: ${{ github.repository_owner }}
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 60
+jobs:
+  check:
+    if: ${{ !github.event.repository.private }}
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: os-words
+            task: os-words
+          - name: os-calls
+            task: os-calls
+          # tsc/5.0.2 is dealt to shard 24 and go/5.0.2 to shard 25: the plugins member holds each committed
+          # plugin.wasm to the pinned build.
+          - name: rebuilt bundles
+            task: plugins-twenty-fourth
+            second: plugins-twenty-fifth
+    steps:
+      - name: check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: check out birdtable/ci
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: birdtable/ci
+          ref: 695821616b66ac2a3e59712ccff9e13c1e54dc90
+          path: .birdtable-ci
+          persist-credentials: false
+      - name: move birdtable/ci out of the tree
+        run: mv .birdtable-ci "$RUNNER_TEMP/birdtable-ci"
+      - name: set up Go, the cache (read) and the tools
+        uses: birdtable/ci/actions/setup-go-lib@695821616b66ac2a3e59712ccff9e13c1e54dc90
+        with:
+          cache: read
+          scope: unit
+      - name: prepare
+        run: bash gate/ci-prepare.sh
+      - name: let a test make a user namespace
+        env:
+          LABEL: ubuntu-latest
+          RUNNER_OS: ${{ runner.os }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash "$RUNNER_TEMP/birdtable-ci/go-lib/userns.sh"
+      - name: the check
+        timeout-minutes: 10
+        env:
+          JOB: ${{ matrix.task }}
+          TASK: ${{ matrix.task }}
+          MINUTES: 10
+          CI_FULL: "true"
+        run: bash "$RUNNER_TEMP/birdtable-ci/go-lib/extra-check.sh"
+      - name: the second check
+        if: ${{ !cancelled() && matrix.second }}
+        timeout-minutes: 10
+        env:
+          JOB: ${{ matrix.second }}
+          TASK: ${{ matrix.second }}
+          MINUTES: 10
+          CI_FULL: "true"
+        run: bash "$RUNNER_TEMP/birdtable-ci/go-lib/extra-check.sh"
+  static:
+    if: ${{ !github.event.repository.private }}
+    name: static ubuntu-latest all
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: check out birdtable/ci
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: birdtable/ci
+          ref: 695821616b66ac2a3e59712ccff9e13c1e54dc90
+          path: .birdtable-ci
+          persist-credentials: false
+      - name: move birdtable/ci out of the tree
+        run: mv .birdtable-ci "$RUNNER_TEMP/birdtable-ci"
+      - name: set up Go, the cache (read) and the tools
+        uses: birdtable/ci/actions/setup-go-lib@695821616b66ac2a3e59712ccff9e13c1e54dc90
+        with:
+          cache: read
+          scope: unit
+      - name: prepare
+        run: bash gate/ci-prepare.sh
+      - name: gofmt, go vet and golangci-lint
+        env:
+          DOMAIN: all
+          WHOLE: "true"
+          LINT_SCOPE: changed
+        run: |
+          MODULES=$(MODULES_FROM=go.work bash "$RUNNER_TEMP/birdtable-ci/go-lib/modules-from.sh")
+          export MODULES
+          bash "$RUNNER_TEMP/birdtable-ci/go-lib/static.sh"
