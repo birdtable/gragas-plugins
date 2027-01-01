@@ -182,7 +182,8 @@ func TestTrialProveConftest(t *testing.T) {
 	if err := json.Unmarshal(data, &grid); err != nil {
 		t.Fatal(err)
 	}
-	for id, passes := range map[string]bool{"go.errors.1": true, "go.errors.2": true, "go.errors.3": false, "go.errors.4": false} {
+	// 3 and 4 check nothing, so their cells are "did not run", never a plain fail.
+	for id, want := range map[string]string{"go.errors.1": "pass", "go.errors.2": "pass", "go.errors.3": "not run: tool failed", "go.errors.4": "not run: tool failed"} {
 		cells := 0
 		for _, c := range grid.Cells {
 			if c.Tool != "conftest" || !strings.HasPrefix(c.Binding, id+"#") {
@@ -190,8 +191,12 @@ func TestTrialProveConftest(t *testing.T) {
 			}
 			cells++
 			t.Logf("TRIAL cell %s: %s %s", c.Binding, c.Result, c.Reason)
-			if (c.Result == "pass") != passes {
-				t.Errorf("%s: %s %s, want a pass: %v", c.Binding, c.Result, c.Reason, passes)
+			got := c.Result
+			if c.Reason != "" {
+				got += ": " + c.Reason
+			}
+			if got != want {
+				t.Errorf("%s: %q, want %q", c.Binding, got, want)
 			}
 		}
 		if cells == 0 {

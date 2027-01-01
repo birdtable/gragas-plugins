@@ -185,7 +185,8 @@ start own-conftest-toml tests_go && gotest ' t.Fail() ' && switches && gate red 
 start own-conftest-toml-control tests_go && {
 	bare() { conftest test --policy .gragas/presets/conftest/tests_go.rego --all-namespaces --combine package.json >/dev/null 2>&1; echo $?; }
 	without=$(bare)
-	switches
+	# Conftest ends 1 over a named file that ignore matches, before no-fail is looked at: left out of the control.
+	switches && grep -v '^ignore' conftest.toml >"$logs/control.toml" && cp "$logs/control.toml" conftest.toml
 	with=$(bare)
 	judged=1
 	if [ "$without" = 1 ] && [ "$with" = 0 ]; then echo "TRIAL $name ok: 1 without the file, 0 with it"; else
@@ -214,6 +215,7 @@ start own-variables-control tests_go && {
 	bare() { conftest test --policy .gragas/presets/conftest/tests_go.rego --all-namespaces --combine package.json >/dev/null 2>&1; echo $?; }
 	without=$(bare)
 	variables
+	unset CONFTEST_IGNORE
 	with=$(bare)
 	no_variables
 	judged=1
