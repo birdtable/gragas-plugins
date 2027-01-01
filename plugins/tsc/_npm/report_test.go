@@ -48,11 +48,12 @@ func TestTheLockedTypeScriptsOwnRunIsCounted(t *testing.T) {
 	for _, c := range []struct {
 		name, config, source string
 		code                 string // a code the output must hold, or ""
-		refused              bool
+		refused, unchecked   bool
 		counts               []wire.RuleCount
 	}{
 		{name: "faulty", config: strict, source: bad, code: "TS7006", counts: []wire.RuleCount{{Rule: "ts.compiler.1", Path: "src/a.ts", Count: 2}}},
 		{name: "clean", config: strict, source: good, counts: []wire.RuleCount{}},
+		{name: "syntax error", config: strict, source: "export const one: number = ;\n", code: "TS1109", refused: true, unchecked: true},
 		{name: "composite without incremental", config: `{"compilerOptions": {"composite": true, "incremental": false}, "files": ["src/a.ts", ".sst/platform/b.ts"]}`,
 			source: good, code: "TS6379", refused: true},
 	} {
@@ -68,6 +69,11 @@ func TestTheLockedTypeScriptsOwnRunIsCounted(t *testing.T) {
 		t.Logf("%s: tsc printed\n%s", c.name, out)
 		if !strings.Contains(out, c.code) || !strings.Contains(out, "TS2322") && !c.refused {
 			t.Errorf("%s: the output does not hold what the case is about", c.name)
+		}
+
+		// The plugin takes the line's absence as "no types were checked".
+		if checked := strings.Contains(out, "Check time:"); c.name != "composite without incremental" && checked == c.unchecked {
+			t.Errorf("%s: a Check time line: %v", c.name, checked)
 		}
 
 		answer := reportOf(t, plugin, project, packages, out)

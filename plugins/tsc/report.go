@@ -22,6 +22,9 @@ var (
 	// or not (TypeScript 6.0.3, executeCommandLine.ts, reportStatistics).
 	filesRead = regexp.MustCompile(`^Files:\s+(\d+)$`)
 	totalTime = regexp.MustCompile(`^Total time:\s+\d+\.\d+s$`)
+	// checkTime is the line of the block that is there only where tsc checked types: it lists the times it measured
+	// (executeCommandLine.ts), and asks for no type error where there is a syntax, option or global error (watch.ts).
+	checkTime = regexp.MustCompile(`^Check time:\s+\d+\.\d+s$`)
 )
 
 // Report counts them by rule and file, under each rule of the entries of strict that hold the file, in the deepest
@@ -81,6 +84,10 @@ func (Tsc) Report(req wire.ReportRequest) (wire.ReportResponse, error) {
 		for _, rule := range rules {
 			counts[counted{rule, file}]++
 		}
+	}
+	// After the diagnostics, so a fault that has a message of its own is said first.
+	if !slices.ContainsFunc(lines, checkTime.MatchString) {
+		return no("the report has no Check time line, so tsc checked no types: it holds a syntax, option or global error, or an incremental run answered from its .tsbuildinfo (run it with --incremental false, with composite also --composite false)")
 	}
 	for c, n := range counts {
 		out.Counts = append(out.Counts, wire.RuleCount{Rule: c.rule, Path: c.path, Count: n})

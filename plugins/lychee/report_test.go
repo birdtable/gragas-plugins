@@ -35,28 +35,27 @@ func TestAReportIsCounted(t *testing.T) {
 	if err != nil || len(unheld.Counts) != 0 || !reflect.DeepEqual(unheld.Unknown, []string{"offline"}) {
 		t.Errorf("with no entry: %+v, %v", unheld, err)
 	}
-	recorded, err := os.ReadFile("5.0.0/testdata/recordings/0.24.2/0-0.stdout")
+}
+
+// TestAReportThatIsNoRunIsNeverZero: nothing, a run over no file, a cut report, another form, a failure with no link and an input that is
+// no file of the project are errors.
+func TestAReportThatIsNoRunIsNeverZero(t *testing.T) {
+	// The recorded run over no file: a glob that matches nothing.
+	noFile, err := os.ReadFile("5.0.0/testdata/recordings/0.24.2/0-0.stdout")
 	if err != nil {
 		t.Fatal(err)
 	}
-	clean, err := reportOf(recorded, packages)
-	if err != nil || len(clean.Counts) != 0 || len(clean.Unknown) != 0 {
-		t.Errorf("a clean report: %+v, %v", clean, err)
-	}
-}
-
-// TestAReportThatIsNoRunIsNeverZero: nothing, a cut report, another form, a failure with no link and an input that is
-// no file of the project are errors.
-func TestAReportThatIsNoRunIsNeverZero(t *testing.T) {
 	for name, report := range map[string]string{
-		"empty":      "",
-		"cut":        deadLinks[:len(deadLinks)/2],
-		"two":        `{}{}`,
-		"other form": `[]`,
-		"no maps":    `{"total":0,"errors":0}`,
-		"no link":    `{"total":1,"errors":1,"error_map":{},"timeout_map":{}}`,
-		"outside":    `{"total":1,"errors":1,"error_map":{"../a.md":[{}]},"timeout_map":{}}`,
-		"a page":     `{"total":1,"errors":1,"error_map":{"https://example.com":[{}]},"timeout_map":{}}`,
+		"no file":      string(noFile),
+		"no error map": `{"total":2,"errors":1,"timeouts":1,"error_map":{},"timeout_map":{"./a.md":[{}]}}`,
+		"empty":        "",
+		"cut":          deadLinks[:len(deadLinks)/2],
+		"two":          `{}{}`,
+		"other form":   `[]`,
+		"no maps":      `{"total":0,"errors":0}`,
+		"no link":      `{"total":1,"errors":1,"error_map":{},"timeout_map":{}}`,
+		"outside":      `{"total":1,"errors":1,"error_map":{"../a.md":[{}]},"timeout_map":{}}`,
+		"a page":       `{"total":1,"errors":1,"error_map":{"https://example.com":[{}]},"timeout_map":{}}`,
 	} {
 		if got, err := reportOf([]byte(report), nil); err == nil {
 			t.Errorf("%s: counted as %+v", name, got)

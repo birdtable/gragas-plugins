@@ -68,8 +68,15 @@ A file in which Spectral knows no format, an empty one among them, is "did not r
 project's own ruleset it is too, unless a rule that names no format is on: that rule did read the file. A file without
 the part a rule looks at is clean.
 
-`report` counts the results of the project's own `spectral lint --format json` run by rule and file. A report that is
-empty, cut off or of another form is an error, never a count of none.
+`report` counts the results of the project's own run by rule and file. Make it at the repository's root, since the
+report names files from the folder it was started in:
+
+```sh
+spectral lint --format json --fail-on-unmatched-globs <documents> > spectral.json
+```
+
+Without `--fail-on-unmatched-globs` a pattern that matches no document is not refused. A report that is empty, cut off or
+of another form is an error, never a count of none. A report without findings cannot show which files were read.
 
 The release brings `@scarf/scarf` 1.4.0, whose install script reports the install to its maker when the package is
 installed without `--ignore-scripts`.

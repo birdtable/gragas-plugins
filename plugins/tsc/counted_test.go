@@ -44,7 +44,7 @@ func TestEveryDiagnosticCountsUnderStrict(t *testing.T) {
 }
 
 // TestATscReportThatIsNoRunIsNeverZero: no closing block, a cut report, no file read, colour, a fault of the config
-// and a file outside the project are errors.
+// a run that checked no types and a file outside the project are errors.
 func TestATscReportThatIsNoRunIsNeverZero(t *testing.T) {
 	for name, report := range map[string]string{
 		"empty":     "",
@@ -56,6 +56,7 @@ func TestATscReportThatIsNoRunIsNeverZero(t *testing.T) {
 		"colour":    "src/a.ts:1:1 - \x1b[91merror\x1b[0m TS2322: no.\n" + block,
 		"pretty":    "src/a.ts:1:1 - error TS2322: no.\n" + block,
 		"no place":  "error TS18003: No inputs were found.\n" + block,
+		"no check":  "src/a.ts(1,1): error TS1005: ';' expected.\nFiles:          71\nTotal time:  0.62s\n",
 		"composite": "src/a.ts(1,1): error TS6379: composite.\n" + block,
 		"config":    "tsconfig.json(3,5): error TS5023: Unknown compiler option.\n" + block,
 		"outside":   "../a.ts(1,1): error TS2322: no.\n" + block,

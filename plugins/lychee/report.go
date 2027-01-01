@@ -27,8 +27,11 @@ func (Lychee) Report(req wire.ReportRequest) (wire.ReportResponse, error) {
 	if err := json.Unmarshal(req.Report.Data.Raw(), &got); err != nil || got.Total == nil || got.Errors == nil || got.Failed == nil || got.TimedOut == nil {
 		return wire.ReportResponse{}, plugin.Unreadablef("/report", "%s", "no whole JSON report of lychee")
 	}
+	if *got.Total == 0 {
+		return wire.ReportResponse{}, plugin.Unreadablef("/report", "%s", "lychee checked no link, so its report says nothing of the files")
+	}
 	// A report that counts a failure it does not place is not a clean run.
-	if (*got.Errors > 0 || got.Timeouts > 0) && len(got.Failed) == 0 && len(got.TimedOut) == 0 {
+	if *got.Errors > 0 && len(got.Failed) == 0 || got.Timeouts > 0 && len(got.TimedOut) == 0 {
 		return wire.ReportResponse{}, plugin.Unreadablef("/report", "%s", "lychee's report counts a failure and names no link")
 	}
 	type counted struct{ rule, path string }
