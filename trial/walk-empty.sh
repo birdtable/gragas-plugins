@@ -2,8 +2,9 @@
 # A trial, never merged: one project set up from an empty folder as a user would, on the rulebook at its
 # commit with the shellcheck plugin, built from HEAD_SHA, the checked-out commit, added to it and
 # supply.workflows.4 active from warnings up, in this throwaway clone alone. The first check has to end 0, the
-# first commit has to go through the hook init prints, and a planted warning in a script with no ending has to
-# turn check or the project's run red. It approves plugins, so it runs on a hosted runner alone.
+# first commit has to go through the hook init prints. In goparts a planted warning in a script with no ending has
+# to turn check or the project's run red. web and cli don't follow the part of that rule, so no file is placed for
+# shellcheck there, and check has to say so. It approves plugins, so it runs on a hosted runner alone.
 #   usage, from the rulebook checkout's root: bash walk-empty.sh <web|cli|goparts> <gragas sha>
 set -euo pipefail
 . .github/ci/gragas-tries-lib.sh
@@ -109,6 +110,13 @@ stamped "$work/stamped/gragas" ""
 gragas=$work/stamped/gragas
 fetch_tools
 export PATH="$work/stamped:$PATH"
+# The machine's tools file names each tool's program, and the rulebook's has no row for ShellCheck: the program
+# the workflow downloaded gets one. gg keeps a tools file that is there.
+tools_file=$work/home-project/.config/gragas/tools.json
+shellcheck_program=$RUNNER_TEMP/shellcheck-v0.12.0/shellcheck
+machine "$work/home-project"
+jq --arg p "$shellcheck_program" '.tools["shellcheck@0.12.0"] = $p' "$tools_file" >"$work/machine-tools.json"
+cp "$work/machine-tools.json" "$tools_file"
 
 # run_check <stage>: check's screen and its rows that were not checked; its exit code is printed and kept.
 run_check() {
@@ -168,6 +176,8 @@ cat "$work/init.screen"
 committed "$p" walked
 git -C "$p" branch -f base
 
+[ -x "$shellcheck_program" ] && jq -e --arg p "$shellcheck_program" '.tools["shellcheck@0.12.0"] == $p' "$tools_file" ||
+	{ echo "::error::the tools file has no row for ShellCheck"; exit 1; }
 run_check first
 [ "$code" = 0 ] || { echo "::error::$project: the first check ends $code, not 0"; exit 1; }
 
@@ -183,6 +193,15 @@ chmod 755 "$p/.git/hooks/pre-commit"
 printf '%s\n' "$text" >"$p/$added"
 commit_by_hook "the first commit" || { echo "::error::$project: the first commit does not go through"; exit 1; }
 echo "WALK $project: the first commit went through"
+
+# web and cli get no file for shellcheck, so there is no run to be green and no control to be red.
+if [ "$project" != goparts ]; then
+	[ ! -e "$p/.gragas/presets/shellcheck/run.sh" ] || { echo "::error::$project: a run of shellcheck is placed"; exit 1; }
+	cat "$work/first.txt" "$work/first.json" | tr -s '[:space:]' ' ' | grep -F 'no file is placed for shellcheck' >/dev/null ||
+		{ echo "::error::$project: the first check does not say that no file is placed for shellcheck"; exit 1; }
+	echo "WALK $project: no run of shellcheck is placed, and check says so"
+	exit 0
+fi
 
 # The project's run of the plugin, where init and the apply placed it: green before the control, or it proves nothing.
 lint() {
