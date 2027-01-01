@@ -2,6 +2,7 @@
 
 The plugin for ShellCheck 0.12. `build` writes `run.sh`, and a project's run is `sh .gragas/presets/shellcheck/run.sh`.
 `git`, `awk`, `xargs` and `shellcheck` 0.12 must be on the PATH; another minor of ShellCheck ends the run red.
+Windows is not served: the plugin has not been run on it.
 
 ## Which files it lints
 
