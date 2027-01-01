@@ -1,0 +1,84 @@
+# A trial on a branch that never lands: the checks of the joined head that reading
+# the files shows, and the module it changes built again.
+name: trial-drain-fifth
+on:
+  push:
+    branches: [trial-drain-fifth]
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: birdtable/ci
+          ref: main
+          path: .birdtable-ci
+          persist-credentials: false
+      - run: mv .birdtable-ci "$RUNNER_TEMP/birdtable-ci"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - run: go run github.com/go-task/task/v3/cmd/task@v3.54.0 static-windows
+  lists:
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [os-words, os-calls]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - run: go run github.com/go-task/task/v3/cmd/task@v3.54.0 ${{ matrix.task }}
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - run: go run github.com/go-task/task/v3/cmd/task@v3.54.0 wasm -- plugins/eslint "$RUNNER_TEMP/plugin.wasm"
+      - run: sha256sum "$RUNNER_TEMP/plugin.wasm" plugins/eslint/5.2.0/plugin.wasm
+      - run: cmp "$RUNNER_TEMP/plugin.wasm" plugins/eslint/5.2.0/plugin.wasm
+  layer-windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - name: the pinned golangci-lint
+        env:
+          GOPRIVATE: github.com/birdtable
+        run: sh gate/ci-prepare.sh golangci-lint
+      - name: the layer test, which must run and pass
+        env:
+          GOPRIVATE: github.com/birdtable
+        run: |
+          set -o pipefail
+          go test -count=1 -timeout 10m -v -run '^TestTheLayerRowIsRed$' ./plugins/golangci-lint | tee layer.log
+          grep -q -e '^--- PASS: TestTheLayerRowIsRed ' layer.log
