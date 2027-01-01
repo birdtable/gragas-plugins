@@ -1,5 +1,12 @@
 # Changelog of the Conftest plugin
 
+## 5.0.0
+
+Since 4.0.1.
+
+- The plugin has `build` and `compare`: a rulebook can carry Rego policies. `build` writes them to
+  `.gragas/presets/conftest`, and one run, printed as the run line, judges the files git tracks by all of them.
+
 ## 4.0.1
 
 Since 4.0.0.

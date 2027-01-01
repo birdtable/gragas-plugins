@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -18,7 +19,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "4.0.1"
+const bundle = "5.0.0"
 
 var update = flag.Bool("update", false, "write the testdata/cases that this file makes from the plugin's answers; a person reads the diff")
 
@@ -191,9 +192,8 @@ func TestManifestDigest(t *testing.T) {
 	}
 }
 
-// TestManifestAnswers holds what the manifest answers for conftest: there is nothing to place and nothing to extend,
-// so it says delivery none, with no place list and no setting, and it builds nothing. Risk: a bundle that claims a place list or a
-// build the plugin never does, which gragas would then ask it for.
+// TestManifestAnswers holds what the manifest answers for conftest: build writes the rulebook's policies, and gragas
+// places them with the config and capabilities file the run line names.
 func TestManifestAnswers(t *testing.T) {
 	m := manifest(t)
 	if m["contract"] != float64(4) || m["kind"] != "tool" || m["name"] != "conftest" || m["version"] != bundle {
@@ -203,16 +203,17 @@ func TestManifestAnswers(t *testing.T) {
 	if m["config_loads_code"] != true {
 		t.Errorf("plugin.json config_loads_code is %v, want true", m["config_loads_code"])
 	}
-	if m["delivery"] != "none" || m["extends"] != false {
-		t.Errorf("conftest places nothing and extends nothing: delivery %v, extends %v", m["delivery"], m["extends"])
+	want := map[string]any{
+		"delivery": "place", "extends": false,
+		"place":    []any{builtConfig, builtCapabilities},
+		"setting":  map[string]any{"file": builtConfig, "argv": []any{"--config-file", "{file}"}},
+		"build":    map[string]any{"names": []any{"*.rego", builtConfig, builtCapabilities}, "inputs": []any{}, "mark": true},
+		"provides": []any{"plan", "entries", "findings", "build", "compare"},
 	}
-	for _, key := range []string{"place", "setting", "build"} {
-		if _, ok := m[key]; ok {
-			t.Errorf("plugin.json holds %q, which a delivery of none does not", key)
+	for key, w := range want {
+		if !reflect.DeepEqual(m[key], w) {
+			t.Errorf("%s %v, want %v", key, m[key], w)
 		}
-	}
-	if want := []any{"plan", "entries", "findings"}; !reflect.DeepEqual(m["provides"], want) {
-		t.Errorf("provides %v, want %v", m["provides"], want)
 	}
 	if want := []any{"config"}; !reflect.DeepEqual(m["targets"], want) {
 		t.Errorf("targets %v, want %v", m["targets"], want)
@@ -221,6 +222,39 @@ func TestManifestAnswers(t *testing.T) {
 	// drops the tool's rules.
 	if want := map[string]any{"files": []any{configFile}, "project": true}; !reflect.DeepEqual(m["config"], want) {
 		t.Errorf("config %v, want %v", m["config"], want)
+	}
+}
+
+// TestTheRunLineIsTheProofsRun holds the manifest's run line to the run a proof makes: the same words up to "--", but
+// for where the files lie and what only changes the print.
+func TestTheRunLineIsTheProofsRun(t *testing.T) {
+	wiring, _ := manifest(t)["wiring"].(map[string]any)
+	line, _ := wiring["run_line"].(string)
+	flags, files, ok := strings.Cut(line, " -- ")
+	if !ok || files != "$(git ls-files)" || len(line) > 256 {
+		t.Fatalf("run_line %d long, files %q", len(line), files)
+	}
+	short := map[string]string{"-c": "--config-file", "-p": "--policy"}
+	placed := map[string]string{
+		presetsDir + "/" + builtConfig:       "{scratch}/" + placedConfig,
+		presetsDir + "/" + builtCapabilities: "{scratch}/" + placedCapabilities,
+		presetsDir:                           "{scratch}/" + presetsDir,
+	}
+	var got []string
+	for _, w := range strings.Fields(flags)[1:] {
+		if to, ok := short[w]; ok {
+			w = to
+		}
+		if to, ok := placed[w]; ok {
+			w = to
+		}
+		got = append(got, w)
+	}
+	argv := rulebookSteps([]built{{name: "a"}}, nil)[0].Run.Argv
+	printing := []string{"--suppress-exceptions=false", "--quiet=false", "--output", "json", "--no-color", "--"}
+	want := slices.DeleteFunc(slices.Clone(argv), func(w string) bool { return slices.Contains(printing, w) })
+	if !slices.Equal(got, want) {
+		t.Errorf("run_line %v\n proof %v", got, want)
 	}
 }
 

@@ -37,5 +37,34 @@ Installing this plugin does not make `gragas check` use it. check does not compa
 rules yet: when a rule binds conftest, it names those rules as not checked.
 
 - `gragas plugin record` records a run of the tool.
-- The plugin has no `build` and no `compare`: its rules are the project's own policy files, so there is nothing to
-  write or to hold them against. `gragas prove` never starts the plugin.
+- `build` writes the rulebook's policies; see below. `compare` has nothing to say of a project's files.
+
+## The rulebook's policies
+
+An entry of the rulebook is one policy: its key is `<name>`, and its options hold `rego`, a text in package
+`gragas.<name>` with a `deny`, `violation` or `warn` rule and no `exception`. `build` writes it to
+`.gragas/presets/conftest/<name>.rego`, with an empty config `c.toml` and a capabilities file `caps.json`. A policy of
+the project's own takes another package than `gragas`, and runs apart, as above.
+
+One run judges every policy. Conftest reads each file as lines of text, and all of them as one input:
+`[{"path": ..., "contents": [[{"Value": ..., "Original": ...}]]}]`. So a policy:
+
+- picks its files by `path`;
+- reads `Original`, never `Value`, which has lost backslashes and spaces at the end, and takes a `\r` off the end;
+- reads YAML or JSON itself. `yaml.unmarshal` gives the first document alone, so the text is cut at each line that
+  begins one (`---`). A file the policy is for that `yaml.is_valid` or `json.is_valid` refuses is a finding;
+- gives each finding as `{"msg": ..., "file": <path>}`. Without a file of those asked, a proof did not run;
+- gives `msg` as text: Conftest drops an entry of `deny` that is neither text nor an object without a word.
+
+TOML and HCL are not read. The capabilities file leaves out what reaches the network, the process, the clock or chance,
+and every function of Conftest's own.
+
+The limits:
+
+- A proof holds that every policy checked something and that no exception was reported. In a project, gragas prints the
+  run line and the gate that runs it sees Conftest's exit code alone.
+- The line names every file git tracks. A name with a space, or one git quotes, ends the run with an error, and so does
+  a list too long for the system. It is never split over several runs: a policy would see a part of the files.
+- Conftest's time for a line of text grows with the square of its length, so a minified file of some MB holds the run
+  for minutes.
+- A file that is not UTF-8 reaches a policy as broken text.

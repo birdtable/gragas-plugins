@@ -4,6 +4,10 @@
       {
         "kind": "read",
         "glob": "rules/**/*.rego"
+      },
+      {
+        "kind": "read",
+        "glob": ".gragas/presets/conftest/**/*.rego"
       }
     ],
     "final": true
