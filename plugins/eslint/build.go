@@ -330,7 +330,17 @@ func (e Eslint) build(req wire.BuildRequest, builtLoads map[string]loaded) (wire
 						continue
 					}
 					entry := held.PresetEntry
-					entry.Value = c.Value
+					// where the entry has options and no value, the change takes their place, as gragas puts it
+					// A string or a number is written as the value, at the options' own place, since the writer takes
+					// only an object as options.
+					switch {
+					case len(entry.Value) == 0 && len(entry.Options) > 0 && !isScalar(c.Value):
+						entry.Options = c.Value
+					case len(entry.Value) == 0:
+						entry.Value, entry.Options = c.Value, nil
+					default:
+						entry.Value = c.Value
+					}
 					if at, ok := apartFrom(scopeOf(pkg.Folder, held, folder), nested[pkg.Folder]); ok {
 						changed.add(at, entry)
 						// the other rules of this entry, and those of each entry of the key whose files can be the same

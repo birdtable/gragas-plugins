@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"maps"
 	"path"
@@ -126,11 +127,19 @@ func (b built) live(e wire.PresetEntry, folder string) ([]string, bool) {
 	return live, len(e.Rules) == 0 || len(live) > 0
 }
 
-// valued is an entry with the value the project gave it in folder.
+// valued is an entry with the value the project gave it in folder. Where the entry has options and no value, gragas
+// puts the project's value in the options' place: an object goes there, and anything else cannot and is not done.
 func (b built) valued(e wire.PresetEntry, live []string, folder string) wire.PresetEntry {
 	for _, c := range b.req.Changed {
 		if c.Key == e.Key && c.Target == e.Target && slices.Contains(live, c.Rule) && holds(c.Folders, folder) {
-			e.Value = c.Value
+			switch {
+			case len(e.Value) > 0 || len(e.Options) == 0:
+				e.Value = c.Value
+			case bytes.HasPrefix(bytes.TrimSpace(c.Value), []byte("{")):
+				e.Options = c.Value
+			default:
+				b.missed.add([]string{c.Rule}, whatChange, b.named(folder), "the options of "+e.Key+" are an object, and "+string(c.Value)+" cannot take their place")
+			}
 		}
 	}
 	return e
@@ -141,7 +150,7 @@ func (b built) valued(e wire.PresetEntry, live []string, folder string) wire.Pre
 func (b built) withheld(e wire.PresetEntry, folder, why string) {
 	at := b.req.Packages[b.pkg].Folder
 	live, _ := b.live(e, folder)
-	if string(b.valued(e, live, folder).Value) != string(e.Value) {
+	if v := b.valued(e, live, folder); string(v.Value) != string(e.Value) || string(v.Options) != string(e.Options) {
 		asked := slices.DeleteFunc(slices.Clone(live), func(rule string) bool {
 			return !slices.ContainsFunc(b.req.Changed, func(c wire.RuleChange) bool {
 				return c.Rule == rule && c.Key == e.Key && c.Target == e.Target &&
