@@ -1,9 +1,9 @@
 gate/installs/_configs/configs_test.go	os.Environ	1	found when hatch oscode was first run
 gate/installs/_configs/configs_test.go	os.Remove	1	found when hatch oscode was first run
 gate/installs/_configs/configs_test.go	os.RemoveAll	1	found when hatch oscode was first run
-gate/installs/_configs/configs_test.go	os/exec.Cmd.CombinedOutput	2	found when hatch oscode was first run
+gate/installs/_configs/configs_test.go	os/exec.Cmd.CombinedOutput	1	found when hatch oscode was first run
 gate/installs/_configs/configs_test.go	os/exec.Cmd.Env	3	found when hatch oscode was first run
 gate/installs/_configs/configs_test.go	os/exec.Cmd.Output	1	found when hatch oscode was first run
 gate/installs/_configs/configs_test.go	os/exec.Command	3	found when hatch oscode was first run
-gate/installs/_configs/configs_test.go	runtime.GOOS	5	found when hatch oscode was first run
+gate/installs/_configs/configs_test.go	runtime.GOOS	2	found when hatch oscode was first run
 gate/installs/_configs/configs_test.go	testing.common.TempDir	1	found when hatch oscode was first run

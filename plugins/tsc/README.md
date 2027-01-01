@@ -118,7 +118,9 @@ A rule at report is in no built file: its option is said there neither on nor of
 what the project's own run says of it, save where another rule holds the option on, or a rule left out turns it off (by
 its own name, or through `strict`): `not_done` says both. A rule that is also left out counts as left out. For each
 package that has one, or a value that waits for a person, `build` writes `tsc.shown.rsp`, which `gragas` prints a line
-to run: `tsc --noEmit @<that file>`. It names the package's `tsconfig.json` and sets the options over it, so the run
+to run: `tsc --noEmit @<that file>`. A rule left out of a whole package asks for nothing in it: its option stands
+there only where another rule needs it. One left out in a folder below alone still counts for the package, and
+`not_done` names the folder. The file names the package's `tsconfig.json` and sets the options over it, so the run
 reads the files the project's own run reads, and **it also reports what the project already reports**, since `tsc`
 cannot run some options alone. A rule at report in a folder below a package is run on the whole package. A config that
 holds only `references` reads no file in either run. `paths`, `plugins` and `rootDirs`, and `composite` and the
@@ -127,6 +129,12 @@ holds only `references` reads no file in either run. `paths`, `plugins` and `roo
 Some values stand in no response file and are named under `not_done` too: one that `tsc` would split in two or read as
 an option (a control character, a double quote, a leading `-`, the word `null`), one that is not of the option's kind,
 and any value of `all`, `init`, `project`, `version` or an option that switches a check off or writes a file.
+
+## A package's own tsconfig
+
+`node_modules/.bin/tsc --noEmit` reads the `tsconfig.json` at the root and no other. Where that one leaves a package
+out, the package's config is run by `node_modules/.bin/tsc --noEmit -p <its tsconfig.json>`
+(`wiring.run_line_config`), which `gragas` prints after the first line for each package that has one.
 
 ## Setting TypeScript up for gragas
 

@@ -24,20 +24,27 @@ var acting = []string{"all", "init", "project", "version"}
 
 // shownFiles is the second file of each package that has a rule at report or a value that waits: a response file, which
 // `tsc @<file>` reads. It names the package's own tsconfig.json, so that the run reads the files its own run reads, and
-// sets the options over it. tsc has no way to run some options alone, so what the config asks for is reported too.
+// sets the options over it. tsc has no way to run some options alone, so what the config asks for is reported too. A
+// rule left out of a whole package asks for nothing here.
 func shownFiles(req wire.BuildRequest) ([]wire.BuiltFile, []wire.NotDone) {
 	// A value that waits is read as a change, after the changes in effect, so it is the one that holds.
 	second := req
 	second.Changed = slices.Concat(req.Changed, req.Shown)
-	packages, _ := changed(second, req.Packages, nil)
+	packages, _ := changed(second, req.Packages, req.LeftOut)
 
 	var files []wire.BuiltFile
 	var missed []wire.NotDone
 	for _, pkg := range packages {
 		options := map[string]string{}
 		for _, e := range pkg.Entries {
+			live := slices.DeleteFunc(slices.Clone(e.Rules), func(rule string) bool {
+				return slices.ContainsFunc(req.LeftOut, func(d wire.RuleLeftOut) bool {
+					whole, _ := decided(d.Folders, pkg.Folder)
+					return d.Rule == rule && whole
+				})
+			})
 			// a compiler option holds for a whole tsconfig, so a rule at report below the package is shown for all of it
-			report := slices.DeleteFunc(slices.Clone(e.Rules), func(rule string) bool {
+			report := slices.DeleteFunc(slices.Clone(live), func(rule string) bool {
 				return !slices.ContainsFunc(req.Level, func(l wire.RuleLevel) bool {
 					whole, below := decided(l.Folders, pkg.Folder)
 					return l.Level == wire.SetReport && l.Rule == rule && (whole || len(below) > 0)
@@ -45,7 +52,7 @@ func shownFiles(req wire.BuildRequest) ([]wire.BuiltFile, []wire.NotDone) {
 			})
 			var waits []string
 			for _, c := range req.Shown {
-				if whole, _ := decided(c.Folders, pkg.Folder); whole && c.Key == e.Key && c.Target == e.Target && slices.Contains(e.Rules, c.Rule) {
+				if whole, _ := decided(c.Folders, pkg.Folder); whole && c.Key == e.Key && c.Target == e.Target && slices.Contains(live, c.Rule) {
 					waits = append(waits, c.Rule)
 				}
 			}
@@ -64,6 +71,24 @@ func shownFiles(req wire.BuildRequest) ([]wire.BuiltFile, []wire.NotDone) {
 				continue
 			}
 			options[e.Key] = value
+			// a rule at report for the whole package is none leaveOut looks at, so the folders below it is left out in are
+			// said here
+			for _, rule := range report {
+				everywhere := slices.ContainsFunc(req.Level, func(l wire.RuleLevel) bool {
+					whole, _ := decided(l.Folders, pkg.Folder)
+					return l.Level == wire.SetReport && l.Rule == rule && whole
+				})
+				var folders []string
+				for _, d := range req.LeftOut {
+					if d.Rule == rule {
+						_, below := decided(d.Folders, pkg.Folder)
+						folders = append(folders, below...)
+					}
+				}
+				if everywhere && len(folders) > 0 {
+					missed = append(missed, wire.NotDone{Rule: rule, What: "leave-out-folder", Folders: folders, Why: "a compiler option holds for every file of one tsconfig"})
+				}
+			}
 		}
 		if len(options) == 0 {
 			continue

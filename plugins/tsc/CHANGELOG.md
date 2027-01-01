@@ -1,5 +1,14 @@
 # tsc
 
+## 5.0.2
+
+Since 5.0.1.
+
+- A rule left out of a whole package is not in `tsc.shown.rsp`, neither at report nor as a value that waits.
+- `not_done` names the folders below a package where a rule at report is left out and the second file runs it.
+- The manifest gives the line that runs a package's own `tsconfig.json` (`wiring.run_line_config`). A `gragas`
+  without the `run-line-config` feature refuses the plugin.
+
 ## 5.0.1
 
 Since 5.0.0.

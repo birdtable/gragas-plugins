@@ -534,9 +534,9 @@ tasks:
         timeout: 9m
 
   plugins-configs:
-    desc: What gragas check does with an ordinary config of each tool, at the pinned gragas (gate/installs/_configs), whole, on Windows each night; a pull request runs its two halves; it builds real tools, so go-tests leaves it out
+    desc: What gragas check does with an ordinary config of each tool, at the pinned gragas (gate/installs/_configs), but for the walk of plugins-configs-value and the two tests of plugins-configs-init, on Windows each night; a pull request runs it in two halves; it builds real tools, so go-tests leaves it out
     cmds:
-      - cmd: env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -timeout 15m -v ./_configs
+      - cmd: env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -timeout 15m -v -skip '^(TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$' ./_configs
         timeout: 18m
 
   plugins-configs-ordinary:
@@ -546,9 +546,21 @@ tasks:
         timeout: 18m
 
   plugins-configs-rest:
-    desc: "The other half of plugins-configs: every test of the package but TestCheckWithAnOrdinaryConfig"
+    desc: "The other half of plugins-configs: every test of the package but TestCheckWithAnOrdinaryConfig, TestAWeakerLineIsKeptWithItsNumber and the two tests of plugins-configs-init"
     cmds:
-      - cmd: env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -timeout 15m -v -skip '^TestCheckWithAnOrdinaryConfig$' ./_configs
+      - cmd: env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -timeout 15m -v -skip '^(TestCheckWithAnOrdinaryConfig|TestAWeakerLineIsKeptWithItsNumber|TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$' ./_configs
+        timeout: 18m
+
+  plugins-configs-value:
+    desc: "TestAWeakerLineIsKeptWithItsNumber alone, its own job on a pull request and on Windows each night: it takes as long as the rest of the package"
+    cmds:
+      - cmd: env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -timeout 15m -v -run '^TestAWeakerLineIsKeptWithItsNumber$' ./_configs
+        timeout: 18m
+
+  plugins-configs-init:
+    desc: "TestAGoProjectWithNoModuleIsTold and TestTheLinesOfInitRunEachPackagesOwnConfig alone, their own job on a pull request and on Windows each night: with them the rest of the package passes go's limit on Windows"
+    cmds:
+      - cmd: env -u GOWORK -u GOFLAGS GOPRIVATE=github.com/birdtable {{.GO}} -C gate/installs test -count=1 -timeout 15m -v -run '^(TestAGoProjectWithNoModuleIsTold|TestTheLinesOfInitRunEachPackagesOwnConfig)$' ./_configs
         timeout: 18m
 
   static-windows:
