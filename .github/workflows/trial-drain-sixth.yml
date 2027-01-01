@@ -1,0 +1,84 @@
+# A trial, never merged: what needs the real tools, on GitHub-hosted runners.
+name: trial-drain-sixth
+
+on:
+  push:
+    branches: [trial-drain-sixth-3]
+
+permissions:
+  contents: read
+
+env:
+  GOPRIVATE: github.com/birdtable
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  installed-run-script:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: check over the placed files, as built, edited, put back and removed
+        run: |
+          set -euo pipefail
+          env -u GOWORK -u GOFLAGS go -C gate/installs test -count=1 -v -run '^TestTrialInstalledRunScript$' ./_configs 2>&1 | tee "$RUNNER_TEMP/out"
+          grep '^--- PASS: TestTrialInstalledRunScript ' "$RUNNER_TEMP/out"
+
+  spectral-casing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: check over a placed ruleset whose casing the project names
+        run: |
+          set -euo pipefail
+          env -u GOWORK -u GOFLAGS go -C gate/installs test -count=1 -v -run '^TestTrialSpectralPlacedCasing$' ./_configs 2>&1 | tee "$RUNNER_TEMP/out"
+          grep '^--- PASS: TestTrialSpectralPlacedCasing ' "$RUNNER_TEMP/out"
+
+  new-bundles:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: the plugins member over four bundles alone
+        run: |
+          set -euo pipefail
+          for d in plugins/*/; do
+            case "$d" in
+              plugins/conftest/ | plugins/publint/ | plugins/shellcheck/ | plugins/spectral/) ;;
+              *) rm -rf "$d" ;;
+            esac
+          done
+          left="$(cd plugins && ls -d */ | LC_ALL=C sort | tr '\n' ' ')"
+          [ "$left" = "conftest/ publint/ shellcheck/ spectral/ " ] || { echo "folders left: $left"; exit 1; }
+          env -u PLUGINS_RED GO_PIN="$(sh gate/read-pins.sh GOTOOLCHAIN)" GRAGAS_PIN="$(sh gate/read-pins.sh GRAGAS_PIN)" \
+            sh gate/plugins.sh . 2>&1 | tee "$RUNNER_TEMP/out"
+          for b in conftest/5.0.0 publint/1.0.0 shellcheck/1.0.0 spectral/4.0.0; do
+            [ "$(grep -c "^plugins: plugins/$b: built sha256:" "$RUNNER_TEMP/out")" = 1 ]
+            [ "$(grep -c "^plugins: plugins/$b: plugin test passed$" "$RUNNER_TEMP/out")" = 1 ]
+          done
