@@ -15,6 +15,7 @@ import (
 // wiringLine is one line init prints, as its document holds it.
 type wiringLine struct {
 	Kind  string `json:"kind"`
+	Tool  string `json:"tool"`
 	Text  string `json:"text"`
 	Place struct {
 		How        string `json:"how"`
@@ -87,18 +88,23 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 	run(t, dir, env, bin, append(words, "--apply")...)
 	run(t, dir, env, bin, "fetch", "--apply")
 
-	// every line, to the letter
+	// What init prints for the project and for tsc is followed to the letter. A hook line and gragas's own CI steps call
+	// gragas by name, which is on no PATH here, and the workflow below has a check of its own. The line that runs tsc by
+	// hand is one of the CI's, run below once the rule is waived.
 	var ci []string
 	for _, l := range lines {
 		switch {
 		case l.Kind == "ci":
-			ci = append(ci, l.Text)
+			if l.Tool == "tsc" {
+				ci = append(ci, l.Text)
+			}
+		case l.Kind == "hook" || l.Kind == "run":
 		case l.Place.How == "command":
 			run(t, dir, env, "bash", "-c", l.Text)
 		case l.Place.How == "value" || l.Place.How == "entry":
 			setAt(t, filepath.Join(dir, filepath.FromSlash(l.Place.File)), l.Place.At, l.Text, l.Place.How == "entry")
-		case (l.Place.How == "line" || l.Place.How == "head" || l.Place.How == "first") && l.Place.File != "":
-			addLine(t, filepath.Join(dir, filepath.FromSlash(l.Place.File)), l.Text, l.Place.How != "line", l.Place.Executable)
+		case l.Place.How == "line" && l.Place.File != "":
+			addLine(t, filepath.Join(dir, filepath.FromSlash(l.Place.File)), l.Text)
 		default:
 			t.Errorf("init prints a line this test does not follow: %s, %s: %s", l.Kind, l.Place.How, l.Text)
 		}
@@ -228,21 +234,12 @@ func setAt(t *testing.T, path, at, value string, entry bool) {
 	writeJSON(t, path, held)
 }
 
-// addLine adds text to the file at path, as its first line or its last.
-func addLine(t *testing.T, path, text string, first, executable bool) {
+// addLine adds text to the file at path, as its last line.
+func addLine(t *testing.T, path, text string) {
 	t.Helper()
 	data, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
 	}
-	if first {
-		write(t, path, text+"\n"+string(data))
-	} else {
-		write(t, path, string(data)+text+"\n")
-	}
-	if executable {
-		if err := os.Chmod(path, 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
+	write(t, path, string(data)+text+"\n")
 }
