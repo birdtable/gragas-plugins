@@ -17,9 +17,12 @@ did not happen, never a clean one.
 - A project's run is its own gate step, and the step sees only the exit code.
 - The rule file does not read `rules.json`: a project's run judges the rule at error whatever the built file says.
   `build` names a rule that is off, at warning or on trial under `not_done`.
-- With an external diff program set (`diff.external`, `GIT_EXTERNAL_DIFF`), Danger reads no changed file; the rule then
-  ends the run.
-- The run line names a rule file in the rules package, which no release of it holds yet.
+- With an external diff program set (`diff.external`, `GIT_EXTERNAL_DIFF`, a `diff.<name>.command`), Danger would not
+  read the change, so the script ends the run.
+- The run line starts `run.sh`, which `build` writes beside `rules.json` with the rule file, here the test copy of
+  `supply.bumps.1`. With no rule on, neither is written, and the line ends red. Windows needs Git's `sh`.
+- The base is the merge base with `refs/remotes/origin/main`. On `main` itself that is the head, so nothing is judged
+  and the run is green; a checkout of one commit alone has no base and ends red.
 - A `.gitattributes` in a project can hide a change's lines. The rule reads whole files.
 - In a partial clone `git` may fetch a missing object over the network.
 - A file over 1 MiB reads as empty in this release of Danger; the rule then ends the run.

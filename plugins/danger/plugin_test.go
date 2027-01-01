@@ -52,8 +52,22 @@ func TestTheBuiltFileSetsTheRulesAndTheirLevel(t *testing.T) {
 	entry := wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: "supply.bumps.1", Target: "config", Severity: wire.SeverityWarning, Rules: []string{"supply.bumps.1"}}}
 	out, err := Danger{}.Build(wire.BuildRequest{Packages: []wire.BuildPackage{{Entries: []wire.BuildEntry{entry}}}})
 	// A project's run does not read the level, so a warning is named as not done.
-	if err != nil || len(out.Files) != 1 || len(out.NotDone) != 1 || out.NotDone[0].What != "level" {
+	if err != nil || len(out.Files) != 3 || len(out.NotDone) != 1 || out.NotDone[0].What != "level" {
 		t.Fatalf("%+v %v", out, err)
+	}
+	planned, err := planOf(1, "package.json", "{}\n---\n{}\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The proof runs the bytes build writes, and the other placed files say no setting.
+	for _, f := range planned.Steps[0].Run.Place {
+		if f.Path == rulePath && string(f.Data.Data) != out.Files[1].Text {
+			t.Error("the proof's rule file is not the built one")
+		}
+	}
+	placed := append(conf(out.Files[0].Text), wire.Config{Path: ".gragas/presets/danger/run.sh", Data: &wire.Bytes{Data: []byte(out.Files[2].Text)}})
+	if read, err := (Danger{}).Entries(wire.EntriesRequest{Gathered: wire.Gathered{Config: placed}, Target: "config"}); err != nil || len(read.Entries) != 1 {
+		t.Errorf("with the script beside the rules: %+v %v", read, err)
 	}
 	off := entry
 	off.Off = true

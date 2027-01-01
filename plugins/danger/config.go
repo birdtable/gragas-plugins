@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"maps"
+	"path"
 	"slices"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -43,8 +44,9 @@ func settings(config []wire.Config, have []wire.Result) (map[string]wire.Severit
 		}
 		return nil
 	}
+	// The script and the rule file are placed beside the built file of rules, and say no setting.
 	for i, c := range config {
-		if c.Data != nil {
+		if c.Data != nil && path.Base(c.Path) == configName {
 			if err := add(fmt.Sprintf("/config/%d/data", i), c.Path, c.Data.Raw()); err != nil {
 				return nil, err
 			}
@@ -76,7 +78,7 @@ func (Danger) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	return out, nil
 }
 
-// Build writes one file at the root that lists the rules that are on. The rule file judges the whole change, so what
+// Build writes, at the root, the file that lists the rules that are on, and with it the rule file and the start script. The rule file judges the whole change, so what
 // would narrow a rule to some folders or files is not carried out and is named: the rule checks more, never less.
 func (Danger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	if len(req.Own) > 0 {
@@ -151,6 +153,10 @@ func (Danger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		if err := add(configName, wire.RoleBuilt, built{Rules: rules}); err != nil {
 			return wire.BuildResponse{}, err
 		}
+		// The rule file is the bytes a proof runs.
+		out.Files = append(out.Files,
+			wire.BuiltFile{Path: rulesName, Text: string(ruleFile), Role: wire.RoleBuilt},
+			wire.BuiltFile{Path: scriptName, Text: script, Role: wire.RoleBuilt})
 	}
 	// A build answers a file at least: with no rule on, the shown one says so.
 	if len(req.Shown) > 0 || len(rules) == 0 {

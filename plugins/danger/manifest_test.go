@@ -23,8 +23,8 @@ func TestManifestAnswers(t *testing.T) {
 		"targets":       []any{target},
 		"provides":      []any{"plan", "entries", "findings", "build"},
 		"delivery":      "place",
-		"place":         []any{configName},
-		"build":         map[string]any{"own": "project.json", "names": []any{configName, shownName}, "inputs": []any{}, "mark": false},
+		"place":         []any{configName, rulesName, scriptName},
+		"build":         map[string]any{"own": "project.json", "names": []any{configName, shownName, rulesName, scriptName}, "inputs": []any{}, "mark": false},
 		"resolve_from":  "node_modules",
 	} {
 		if !reflect.DeepEqual(m[member], want) {

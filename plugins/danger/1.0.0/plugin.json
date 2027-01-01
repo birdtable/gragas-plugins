@@ -13,11 +13,11 @@
   "warning": true,
   "config_loads_code": false,
   "code_configs": [],
-  "build": {"own": "project.json", "names": ["rules.json", "shown.json"], "inputs": [], "mark": false},
-  "place": ["rules.json"],
+  "build": {"own": "project.json", "names": ["rules.json", "shown.json", "dangerfile.js", "run.sh"], "inputs": [], "mark": false},
+  "place": ["rules.json", "dangerfile.js", "run.sh"],
   "wiring": {
     "install": ["npm", "install", "--save-dev", "--save-exact", "danger@14.2.2"],
-    "run_line": "node node_modules/danger/distribution/commands/danger.js local --base base-0-g$(git merge-base origin/main HEAD) --failOnErrors --dangerfile node_modules/{build}/checkers/danger/dangerfile.js"
+    "run_line": "sh .gragas/presets/danger/run.sh"
   },
   "installed_at": ["node_modules/.pnpm/danger@{version}/node_modules/danger"],
   "installed_link": "node_modules/danger",
