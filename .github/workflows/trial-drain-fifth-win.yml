@@ -1,0 +1,96 @@
+# A trial, read by a person and never merged: two checks a pull request runs on Linux alone, here on Windows,
+# and a web project made from an empty folder whose pin lowers two limits, with the committed eslint module.
+# It holds no token that could write and uploads nothing.
+name: trial-drain-fifth-win
+
+on:
+  push:
+    branches: [trial-drain-fifth-win]
+
+permissions:
+  contents: read
+
+env:
+  GOPRIVATE: github.com/birdtable
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  windows-value:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - run: bash gate/ci-prepare.sh
+      - name: plugins-configs-value
+        run: |
+          set -o pipefail
+          go run github.com/go-task/task/v3/cmd/task@v3.54.0 plugins-configs-value 2>&1 | tee "$RUNNER_TEMP/value.log"
+          grep -E '^--- PASS: TestAWeakerLineIsKeptWithItsNumber ' "$RUNNER_TEMP/value.log"
+
+  windows-lines:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - name: the one test of the printed lines
+        run: |
+          set -o pipefail
+          env -u GOWORK -u GOFLAGS go -C gate/installs test -count=1 -v -run '^TestEachPrintedLineGoesWhereItsPlaceSays$' ./_configs 2>&1 | tee "$RUNNER_TEMP/lines.log"
+          grep -E '^--- PASS: TestEachPrintedLineGoesWhereItsPlaceSays ' "$RUNNER_TEMP/lines.log"
+
+  made-up-project:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PLUGINS: eslint@5.2.0
+      # plugins/ is that of this commit, the head under trial.
+      MODULE_SHA: 51788759e49a65586f13fec5d1a044f3d7f045c7
+      GRAGAS_SHA: cc80a14f7350fbdb798fe215bd6fe24c97f8043d
+      # The rulebook that sets the project up.
+      RULEBOOK_SHA: 915764b64e6b68a768c7d5cf6a2fd54a597ed8f2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: the rulebook at its commit
+        run: |
+          git clone --quiet --no-checkout https://github.com/birdtable/rulebook.git "$RUNNER_TEMP/rulebook-src"
+          cd "$RUNNER_TEMP/rulebook-src"
+          git checkout --quiet --detach "$RULEBOOK_SHA"
+          # a tag made after that commit would be taken for the last release: dropped, in this clone alone
+          declared=$(jq -r .version rulebook/rulebook.json)
+          for tag in $(git tag --list 'v*'); do
+            highest=$(printf '%s\n%s\n' "v$declared" "$tag" | sort -V | tail -n 1)
+            [ "$highest" = "v$declared" ] || git tag -d "$tag"
+          done
+      # the block needs a user namespace, which this image restricts by default
+      - name: user namespaces for the block
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: the made-up project
+        working-directory: ${{ runner.temp }}/rulebook-src
+        run: bash "$GITHUB_WORKSPACE/trial/made-up.sh" "$GRAGAS_SHA"
