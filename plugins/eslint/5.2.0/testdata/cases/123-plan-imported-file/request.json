@@ -1,0 +1,20 @@
+{
+  "body": {
+    "config": [
+      {
+        "path": "eslint.config.mjs",
+        "data": {
+          "text": "import team from \"./team.config.js\";\n\nexport default [...team];\n"
+        }
+      }
+    ],
+    "for": "config",
+    "have": [],
+    "round": 0,
+    "target": "source",
+    "tool_version": "10.16.0"
+  },
+  "contract": 4,
+  "features": [],
+  "op": "plan"
+}

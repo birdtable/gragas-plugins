@@ -25,15 +25,12 @@ func (e Eslint) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err := refuseUnsafeConfig(req.Config); err != nil {
 		return wire.PlanResponse{}, err
 	}
-	var let []string
-	if req.For == wire.ForConfig {
-		let = []string{builtTarget}
-	}
-	if err := refuseReachingConfig(req.Config, let...); err != nil {
-		return wire.PlanResponse{}, err
-	}
+	// a config read takes in what the config imports beside it, and no other run does: see sourcesOf
 	if req.For == wire.ForConfig {
 		return e.printSteps(req)
+	}
+	if err := refuseReachingConfig(req.Config); err != nil {
+		return wire.PlanResponse{}, err
 	}
 	resp, err := e.Plugin.Plan(req)
 	if err != nil {

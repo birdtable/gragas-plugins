@@ -32,8 +32,10 @@ type (
 type compareRequest struct {
 	ToolVersion string
 	Config      []wire.Config
-	Packages    []packageEntries
-	Own         []wire.File
+	// TakenIn is the files the config takes in, which stand last in Config.
+	TakenIn  []wire.Config
+	Packages []packageEntries
+	Own      []wire.File
 	// Printed is, by folder, the prints of the config in effect there: one, or one for a JavaScript file and one for a
 	// TypeScript file. It holds each package's folder and each folder below one that the config names.
 	Printed map[string][]wire.Result
@@ -51,6 +53,11 @@ type compareRequest struct {
 	unprinted map[string]bool
 	// reads is set by compare for its own call.
 	reads *comparedPrints
+}
+
+// own is the config files that are not taken in.
+func (r compareRequest) own() []wire.Config {
+	return r.Config[:len(r.Config)-len(r.TakenIn)]
 }
 
 // comparedPrints is what a compare call has read: a print is a whole ESLint config, reading one takes longer than
@@ -415,11 +422,16 @@ func beside(ours wire.PresetEntry, rule string, plain []wire.Entry, prints []wir
 
 // named is the folders below a package's that the config's files and ignores name, which the print of one file in the
 // package does not speak for.
-func named(config []wire.Config, pkg string, packages []packageEntries) []string {
+func named(config, takenIn []wire.Config, pkg string, packages []packageEntries) []string {
 	var out []string
-	for _, f := range config {
+	for i, f := range slices.Concat(config, takenIn) {
+		// what a file the config takes in names is read from the config's folder, as the config's own patterns are
+		base := "."
+		if i < len(config) && strings.HasPrefix(path.Base(f.Path), "eslint.config.") {
+			base = path.Dir(f.Path)
+		}
 		for _, dir := range folders([]wire.Config{f}) {
-			dir = path.Join(path.Dir(f.Path), dir)
+			dir = path.Join(base, dir)
 			made := slices.ContainsFunc(strings.Split(dir, "/"), func(s string) bool { return slices.Contains(madeFolders, s) })
 			own := slices.ContainsFunc(packages, func(p packageEntries) bool { return p.Folder == dir })
 			if !made && !own && dir != pkg && under(dir, pkg) {
@@ -593,7 +605,7 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 		}
 		// below is what is in effect in each folder the config names, nil where no file there was printed.
 		below := map[string]map[string][]wire.Entry{}
-		for _, dir := range named(r.Config, pkg.Folder, r.Packages) {
+		for _, dir := range named(r.own(), r.TakenIn, pkg.Folder, r.Packages) {
 			below[dir] = nil
 			if there := r.Printed[dir]; len(there) > 0 {
 				if below[dir], err = e.inEffect(r, there, dir, pkg.Entries); err != nil {
@@ -817,16 +829,26 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 				continue
 			}
 			if len(found) == 0 || !found[0].On {
-				if len(ours.Files) == 0 && len(ours.Exempt) == 0 {
-					missing()
-					continue
-				}
 				key := ours.Key
 				rule, _, ban := splitBan(key)
 				if ban {
 					key = rule
 				}
-				if len(have[key]) == 0 && nowhere(r.Config, below, key) {
+				// A rule the config holds as off has a line that switched it off, so it is weaker. One of no files that is not
+				// held at all is missing. A ban's print may keep marked members beside the severity, each under a key of its own.
+				heldOff := len(have[key]) > 0 && !have[key][0].On
+				if ban && !heldOff {
+					heldOff, err = e.printsOff(r, prints, key)
+					if err != nil {
+						unread(err.Error())
+						continue
+					}
+				}
+				if len(ours.Files) == 0 && len(ours.Exempt) == 0 && !heldOff {
+					missing()
+					continue
+				}
+				if !heldOff && len(have[key]) == 0 && nowhere(r.Config, below, key) {
 					missing()
 					continue
 				}
@@ -900,7 +922,10 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 				}
 			}
 			if theirs.On && !asked[key] && !r.astro {
-				out.Lines = append(out.Lines, comparedLine{File: file, Folders: folders, Verdict: verdictExtra, Theirs: shownEntry(theirs.Severity, theirs.Value, theirs.Options)})
+				// no rule of ours is on the line, so the setting's own name says which one is meant
+				named := shownEntry(theirs.Severity, theirs.Value, theirs.Options)
+				named["name"] = key
+				out.Lines = append(out.Lines, comparedLine{File: file, Folders: folders, Verdict: verdictExtra, Theirs: named})
 			}
 		}
 	}
@@ -911,10 +936,9 @@ func (e Eslint) compare(r compareRequest) compareResponse {
 // all there. The plan prints one probe a step, in the order of the reading that Entries reads them by. half is each
 // folder where one probe has a print and another none: the one that has would speak for both.
 func printsBy(config []wire.Config, results []wire.Result) (out, astro map[string][]wire.Result, half []string, unprinted map[string]bool, why string) {
-	var built []byte
-	reads := 0
-	if takesBuilt(config) {
-		built, reads = builtText(results), 1
+	in, err := sourcesOf(config, results)
+	if err != nil {
+		return nil, nil, nil, nil, err.Error()
 	}
 	var runs []wire.Result
 	for _, result := range results {
@@ -922,7 +946,7 @@ func printsBy(config []wire.Config, results []wire.Result) (out, astro map[strin
 			runs = append(runs, result)
 		}
 	}
-	read := readingOf(config, built, reads)
+	read := readingOf(config, in, printsHeld(config, in))
 	probes := read.issued
 	if len(runs) < len(probes) {
 		return nil, nil, nil, nil, fmt.Sprintf("%d were handed over and %d are asked for", len(runs), len(probes))
@@ -997,6 +1021,16 @@ func (e Eslint) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 	if r.Printed, astroPrinted, r.Half, r.unprinted, why = printsBy(r.Config, req.Results); why != "" {
 		return unread("prints of this config: " + why)
 	}
+	// what the config takes in is its own text too; printsBy has read the results, so the error is none
+	in, err := sourcesOf(r.Config, req.Results)
+	if err != nil {
+		return unread(err.Error())
+	}
+	for _, f := range in.files {
+		if f.Path != builtRead {
+			r.Config, r.TakenIn = append(r.Config, f), append(r.TakenIn, f)
+		}
+	}
 	if len(req.BuiltResults) > 0 {
 		var of []wire.Config
 		for _, f := range req.Built {
@@ -1044,7 +1078,8 @@ func shownEntry(severity wire.Severity, value, options wire.Value) map[string]an
 // 0 stricter in some way and looser in none, 0 the same. False is a difference with no direction.
 func compareEntry(ours wire.PresetEntry, theirs wire.Entry) (int, bool) {
 	sides := []int{}
-	if ours.Severity != theirs.Severity {
+	// A rule on trial is written as warn, so warn and error are both the entry.
+	if !ours.Trial && ours.Severity != theirs.Severity {
 		side := 1
 		if theirs.Severity == wire.SeverityWarning {
 			side = -1
@@ -1133,6 +1168,24 @@ func nowhere(config []wire.Config, below map[string]map[string][]wire.Entry, key
 	return !slices.ContainsFunc(config, func(f wire.Config) bool {
 		return f.Data != nil && !placed(f.Path) && strings.Contains(f.Data.Text(), key)
 	})
+}
+
+// printsOff says whether one of prints holds rule as off, under its own key or a ban's: the severity is the whole
+// rule's.
+func (e Eslint) printsOff(r compareRequest, prints []wire.Result, rule string) (bool, error) {
+	for i := range prints {
+		one, err := e.printedAt(r, prints, i)
+		if err != nil {
+			return false, err
+		}
+		if slices.ContainsFunc(one.Entries, func(x wire.Entry) bool {
+			of, _, _ := splitBan(x.Key)
+			return of == rule && !x.On
+		}) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // shownOff says whether a probed file lies in the entry's scope, and whether one that does shows the rule off or not at

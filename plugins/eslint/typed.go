@@ -34,12 +34,14 @@ const typedGlob = "**/*.{ts,mts,cts,tsx}"
 // typedElsewhere is the rules of other registered plugins that need types, at the version installs.yaml holds.
 // @vitest/eslint-plugin 1.6.28 says it of the first (meta.docs.requiresTypeChecking). @tanstack/eslint-plugin-query
 // 5.108.6 says nothing of the second, which asks the type checker and reports nothing where there is none. The rest are
-// the rules @eslint-react 5.28.8 marks TSC (its disable-type-checked config names the same five).
+// the rules @eslint-react 5.28.8 marks TSC (its disable-type-checked config names the same five), and last the rule of a
+// rulebook's own checker code that reads types.
 var typedElsewhere = []string{
 	"vitest/unbound-method", scopeMark + "tanstack/query/no-void-query-fn",
 	scopeMark + "eslint-react/no-implicit-children", scopeMark + "eslint-react/no-implicit-key",
 	scopeMark + "eslint-react/no-implicit-ref", scopeMark + "eslint-react/no-leaked-conditional-rendering",
 	scopeMark + "eslint-react/no-unused-props",
+	"rulebook/parsed-signatures",
 }
 
 // typeScriptOnly is the typescript-eslint rules that need no types and still stand on TypeScript files alone, each with

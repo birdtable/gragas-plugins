@@ -58,3 +58,20 @@ func TestAnEntryWithACheckerImportsTheRulebooksCode(t *testing.T) {
 		t.Errorf("needs is %v", needs)
 	}
 }
+
+// TestParsedSignaturesStandsOnTypedFiles: the rule reads types. Risk: it reaches a file with no type information, and
+// ESLint stops.
+func TestParsedSignaturesStandsOnTypedFiles(t *testing.T) {
+	e := ofPackage("rulebook/parsed-signatures", nil, nil, []string{"r.1"})
+	e.Checker = &wire.Checker{Package: "our-rulebook", Folder: "checkers/eslint-plugin"}
+	got, err := buildPlugin(t).Build(wire.BuildRequest{ToolVersion: "10.16.0", Mark: "m", Packages: []packageEntries{{Entries: []packageEntry{e}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The rule stands in an object of typed files that reads the project's types.
+	text := got.Files[0].Text
+	glob, service, rule := strings.Index(text, typedGlob), strings.Index(text, projectService), strings.Index(text, "\"rulebook/parsed-signatures\":")
+	if glob < 0 || service < glob || rule < service {
+		t.Errorf("the rule stands without types:\n%s", text)
+	}
+}

@@ -11,6 +11,7 @@
         ],
         "verdict": "extra",
         "theirs": {
+          "name": "linterOptions.reportUnusedDisableDirectives",
           "severity": "warning"
         }
       }

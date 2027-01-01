@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -30,7 +31,12 @@ func TestTheLayerRowIsRed(t *testing.T) {
 	imports := func(pkg, path string) string {
 		return "// Package " + pkg + " is a fixture.\npackage " + pkg + "\n\nimport _ \"example.test/p/internal/" + path + "\" // a fixture\n"
 	}
-	dir := t.TempDir()
+	// The folder in its long form. Windows can name a temp folder in the short one, git answers with the long one,
+	// and the tool then writes each path as a walk up from one to the other.
+	dir, err := confine.Final(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	for file, data := range map[string]string{
 		built.Files[0].Path:         built.Files[0].Text,
 		"go.mod":                    "module example.test/p\n\ngo 1.22\n",
@@ -55,8 +61,10 @@ func TestTheLayerRowIsRed(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	out, code := runIn(t, tool, dir, built.Files[0].Path)
+	// On Windows the tool writes a finding's path with backslashes.
+	out = "\n" + strings.ReplaceAll(out, `\`, "/")
 	for _, red := range []string{"internal/core/direct.go:", "internal/core/in/below.go:"} {
-		if code != 1 || !strings.Contains(out, red) {
+		if code != 1 || !strings.Contains(out, "\n"+red) {
 			t.Errorf("want a finding in %s, exit %d:\n%s", red, code, out)
 		}
 	}
