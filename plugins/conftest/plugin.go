@@ -56,7 +56,7 @@ func (Conftest) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		steps = append(steps, wire.Step{Read: &wire.Read{Glob: policyGlob(presetsDir)}})
 		return wire.PlanResponse{Steps: steps, Final: req.For == wire.ForConfig}, nil
 	case req.Round == policyRound+1 && req.For == wire.ForRun:
-		_, ours, err := split(req.Have, req.Fixtures)
+		_, ours, err := rulebooks(req.Config, req.Have, req.Fixtures)
 		if err != nil {
 			return wire.PlanResponse{}, err
 		}
@@ -98,7 +98,7 @@ func runPlan(req wire.PlanRequest, s settings) (wire.PlanResponse, error) {
 	if len(req.Fixtures) == 0 {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a file to test")
 	}
-	theirs, ours, err := split(req.Have, req.Fixtures)
+	theirs, ours, err := rulebooks(req.Config, req.Have, req.Fixtures)
 	if err != nil {
 		return wire.PlanResponse{}, err
 	}
@@ -183,11 +183,7 @@ func (Conftest) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	theirs, ours, err := split(req.Have, nil)
-	if err != nil {
-		return wire.EntriesResponse{}, err
-	}
-	given, err := handed(req.Config, ours)
+	theirs, ours, err := rulebooks(req.Config, req.Have, nil)
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
@@ -209,7 +205,7 @@ func (Conftest) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 			}
 		}
 	}
-	for _, p := range slices.Concat(ours, given) {
+	for _, p := range ours {
 		byKey[p.name] = p.severity
 		options[p.name] = p.options
 	}
@@ -310,7 +306,7 @@ func (Conftest) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 	if err != nil {
 		return wire.FindingsResponse{}, err
 	}
-	theirs, ours, err := split(req.Have, req.Fixtures)
+	theirs, ours, err := rulebooks(req.Config, req.Have, req.Fixtures)
 	if err != nil {
 		return wire.FindingsResponse{}, err
 	}

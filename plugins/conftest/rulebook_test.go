@@ -273,3 +273,53 @@ func TestBuildTakesNoOtherSpelling(t *testing.T) {
 		}
 	}
 }
+
+// TestAProofsPlanAndFindingsTakeThePoliciesOfTheConfig: prove hands the built files as config and places no policy, so
+// the reads of the policies' folders give nothing.
+func TestAProofsPlanAndFindingsTakeThePoliciesOfTheConfig(t *testing.T) {
+	for name, read := range map[string]string{"parsed": "", "lines": readLines} {
+		entry := ruled("pinned", nil, "r.1")
+		entry.Options = wire.Value(`{"rego":` + strconv.Quote(pinnedText) + `,"read":` + strconv.Quote(read) + `}`)
+		made, err := buildOf(wire.BuildRequest{Mark: "made"}, entry)
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		var config []wire.Config
+		for _, f := range made.Files {
+			config = append(config, conf(f.Path, f.Text))
+		}
+		fixtures := []string{"f.yml"}
+		plan := func(round int, have ...wire.Result) []wire.Step {
+			t.Helper()
+			got, err := Conftest{}.Plan(wire.PlanRequest{Gathered: gathered(config, have...), For: wire.ForRun, Target: "config",
+				Round: round, Fixtures: fixtures})
+			if err != nil {
+				t.Fatal(name, err)
+			}
+			return got.Steps
+		}
+		var steps []wire.Step
+		if read == readLines {
+			if first := plan(1); len(first) != 1 || first[0].Read == nil || first[0].Read.Glob != "f.yml" {
+				t.Fatalf("%s: the round that reads the fixtures: %+v", name, first)
+			}
+			steps = plan(2, wire.Result{Round: 1, Kind: wire.KindRead, Files: []wire.File{file("f.yml", "a: 1\n")}})
+		} else {
+			steps = plan(1)
+		}
+		if len(steps) != 1 || steps[0].Run == nil || !slices.Contains(steps[0].Run.Argv, "{scratch}/pinned.rego") ||
+			slices.ContainsFunc(steps[0].Run.Argv, func(a string) bool { return strings.HasSuffix(a, "/policy") }) {
+			t.Fatalf("%s: the run over the handed policy: %+v", name, steps)
+		}
+		got, err := Conftest{}.Findings(wire.FindingsRequest{Gathered: gathered(config, ran(
+			`[{"filename":"Combined","namespace":"gragas.pinned","successes":0,"failures":[{"msg":"bad","metadata":{"file":"/scratch/f.yml"}}]}]`)),
+			Fixtures: fixtures})
+		if err != nil || !got.Ran || len(got.Findings) != 1 || got.Findings[0].Key != "pinned" {
+			t.Errorf("%s: %+v, %v", name, got, err)
+		}
+		got, err = Conftest{}.Findings(wire.FindingsRequest{Gathered: gathered(config, ran(`[]`)), Fixtures: []string{"notes.toml"}})
+		if read == "" && (err != nil || got.Ran || !strings.Contains(got.Why, "notes.toml is none")) {
+			t.Errorf("%s over TOML: %+v, %v", name, got, err)
+		}
+	}
+}
