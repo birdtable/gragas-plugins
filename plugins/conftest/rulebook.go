@@ -13,8 +13,10 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// The rulebook's policies run apart from the project's own, with every setting as a flag, and with a config file and a
-// capabilities file the plugin places itself, so the project's conftest.toml changes nothing there.
+// The rulebook's policies run apart from the project's own, in one run with every setting as a flag, so the project's
+// conftest.toml changes nothing there. Conftest reads every file as lines of text and all of them as one input. The
+// manifest's run line is the same run over the files git tracks, with the config and capabilities file build writes;
+// a proof places its own copies of both, and never takes an example's.
 
 // capabilities is what a policy of the rulebook may call: OPA 1.21.1's list, without what reaches the network, the
 // process, the clock or chance, and with none of Conftest's own functions, two of which read any file.
@@ -23,33 +25,40 @@ import (
 var capabilities []byte
 
 const (
+	builtConfig        = "c.toml"
+	builtCapabilities  = "caps.json"
 	placedCapabilities = ".gragas-conftest/capabilities.json"
 	placedConfig       = ".gragas-conftest/conftest.toml"
 )
 
-// run is how a policy's files are read: one run serves the policies that share it.
-type run struct {
-	Parser  string `json:"parser,omitempty"`
-	Combine bool   `json:"combine,omitempty"`
+// marked is the capabilities file as build writes it: the mark stands on its first line, under a key OPA passes over.
+func marked(mark string) string {
+	text := strings.TrimSuffix(string(capabilities), "\n") + "\n"
+	if mark == "" {
+		return text
+	}
+	var quoted strings.Builder
+	enc := json.NewEncoder(&quoted)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(mark)
+	return `{"//":` + strings.TrimSuffix(quoted.String(), "\n") + ",\n" + strings.TrimPrefix(text, "{")
 }
 
-// said is what build writes above a policy, for the run and the findings to read.
+// said is what build writes above a policy, for the findings to read.
 type said struct {
-	run
 	Severity wire.Severity `json:"severity"`
 }
 
 const headerStart = "# gragas-run: "
 
-func header(r run, severity wire.Severity) string {
-	text, _ := json.Marshal(said{r, severity})
+func header(severity wire.Severity) string {
+	text, _ := json.Marshal(said{severity})
 	return headerStart + string(text) + "\n"
 }
 
 // built is a policy file of the rulebook, as it stands in the project.
 type built struct {
 	path, name string
-	run        run
 	severity   wire.Severity
 }
 
@@ -100,7 +109,7 @@ func readBuilt(name, text string) (built, error) {
 	if !found || name != presetsDir+"/"+p.name+".rego" || !policyName.MatchString(p.name) || regoPackage(blanked) != "gragas."+p.name {
 		return p, plugin.Refusedf("/have", "%s is not a policy the rulebook wrote; gragas preset --apply writes its files again", name)
 	}
-	p.run, p.severity = h.run, h.Severity
+	p.severity = h.Severity
 	return p, nil
 }
 
@@ -118,86 +127,65 @@ func own(policy []string) []string {
 // projectRuns is false only where the rulebook's policies are the only ones: Conftest fails a run with none.
 func projectRuns(theirs []wire.File, ours []built) bool { return len(theirs) > 0 || len(ours) == 0 }
 
-// groups is the policies by how their files are read, in the order of their names.
-func groups(ours []built) [][]built {
-	var order []run
-	by := map[run][]built{}
-	for _, p := range ours {
-		if _, ok := by[p.run]; !ok {
-			order = append(order, p.run)
-		}
-		by[p.run] = append(by[p.run], p)
-	}
-	out := make([][]built, 0, len(order))
-	for _, r := range order {
-		out = append(out, by[r])
-	}
-	return out
-}
-
+// rulebookSteps is the one run over the rulebook's policies. "--" ends the flags: a file named --no-fail would be one.
 func rulebookSteps(ours []built, fixtures []string) []wire.Step {
-	var steps []wire.Step
-	for _, group := range groups(ours) {
-		argv := []string{"test", "--config-file", "{scratch}/" + placedConfig, "--capabilities", "{scratch}/" + placedCapabilities,
-			"--output", "json", "--no-color", "--show-builtin-errors", "--no-fail=false", "--suppress-exceptions=false",
-			"--quiet=false", "--ignore=", "--all-namespaces=false",
-			"--parser=" + group[0].run.Parser, fmt.Sprintf("--combine=%t", group[0].run.Combine)}
-		// Each policy file is named, so no other file of the folder is loaded.
-		for _, p := range group {
-			argv = append(argv, "--policy", "{scratch}/"+p.path, "--namespace", "gragas."+p.name)
-		}
-		for _, f := range fixtures {
-			argv = append(argv, "{scratch}/"+f)
-		}
-		steps = append(steps, wire.Step{Run: &wire.Run{Program: program, Argv: argv, Level: wire.LevelIsolated,
-			Place: []wire.File{
-				{Path: placedCapabilities, Data: wire.Bytes{Data: capabilities}},
-				{Path: placedConfig, Data: wire.Bytes{Data: []byte{}}},
-			}}})
+	if len(ours) == 0 {
+		return nil
 	}
-	return steps
+	argv := []string{"test", "--config-file", "{scratch}/" + placedConfig, "--capabilities", "{scratch}/" + placedCapabilities,
+		"--policy", "{scratch}/" + presetsDir, "--parser", "ignore", "--combine", "--all-namespaces", "--show-builtin-errors",
+		"--no-fail=false", "--ignore=", "--data=", "--update=",
+		// These change what is printed, which only a proof reads.
+		"--suppress-exceptions=false", "--quiet=false", "--output", "json", "--no-color", "--"}
+	for _, f := range fixtures {
+		argv = append(argv, "{scratch}/"+f)
+	}
+	return []wire.Step{{Run: &wire.Run{Program: program, Argv: argv, Level: wire.LevelIsolated,
+		Place: []wire.File{
+			{Path: placedCapabilities, Data: wire.Bytes{Data: capabilities}},
+			{Path: placedConfig, Data: wire.Bytes{Data: []byte{}}},
+		}}}}
 }
 
-// rulebookFindings is the findings of the rulebook's runs, or why they did not run. Every file and policy of a run has
-// a result with something checked: a result of nothing is a policy that never fired.
+// rulebookFindings is the findings of the rulebook's run, or why it did not run. Every policy has a result with
+// something checked, since a result of nothing is a policy that never fired; and every finding names, as its file, one
+// of the files asked, since the input is all of them at once.
 func rulebookFindings(ours []built, runs []wire.Result, dir string, fixtures []string) ([]wire.Finding, string) {
-	all := groups(ours)
-	if len(runs) != len(all) {
-		return nil, fmt.Sprintf("the rulebook's policies need %d runs, and %d were gathered", len(all), len(runs))
+	want := min(len(ours), 1)
+	if len(runs) != want {
+		return nil, fmt.Sprintf("the rulebook's policies need %d runs, and %d were gathered", want, len(runs))
 	}
 	out := []wire.Finding{}
-	for i, group := range all {
-		results, _, why := printed(runs[i], dir)
-		if why != "" {
-			return nil, why
+	if want == 0 {
+		return out, ""
+	}
+	results, _, why := printed(runs[0], dir)
+	if why != "" {
+		return nil, why
+	}
+	checked := map[string]bool{}
+	for _, r := range results {
+		if len(r.Exceptions) > 0 {
+			return nil, fmt.Sprintf("conftest reported exceptions in %s, so a rule they name did not fire", r.Ns)
 		}
-		checked := map[[2]string]bool{}
-		for _, r := range results {
-			file := scratch.Path(r.Filename, dir)
-			if len(r.Exceptions) > 0 {
-				return nil, fmt.Sprintf("conftest reported exceptions for %s, so a rule they name did not fire", file)
-			}
-			at := slices.IndexFunc(group, func(p built) bool { return "gragas."+p.name == r.Ns })
-			if at < 0 {
-				continue
-			}
-			if r.Successes+len(r.Failures)+len(r.Warnings) > 0 {
-				checked[[2]string{file, r.Ns}] = true
-			}
-			for _, m := range slices.Concat(r.Failures, r.Warnings) {
-				out = append(out, wire.Finding{Key: group[at].name, Message: m.Msg, Path: file, Severity: group[at].severity})
-			}
+		at := slices.IndexFunc(ours, func(p built) bool { return "gragas."+p.name == r.Ns })
+		if at < 0 {
+			continue
 		}
-		named := fixtures
-		if group[0].run.Combine {
-			named = []string{"Combined"}
+		if r.Successes+len(r.Failures)+len(r.Warnings) > 0 {
+			checked[r.Ns] = true
 		}
-		for _, p := range group {
-			for _, f := range named {
-				if !checked[[2]string{f, "gragas." + p.name}] {
-					return nil, fmt.Sprintf("conftest checked nothing of the policy %s in %s", p.name, f)
-				}
+		for _, m := range slices.Concat(r.Failures, r.Warnings) {
+			file := scratch.Path(m.Metadata.File, dir)
+			if !slices.Contains(fixtures, file) {
+				return nil, fmt.Sprintf("a finding of the policy %s names no file that was asked about", ours[at].name)
 			}
+			out = append(out, wire.Finding{Key: ours[at].name, Message: m.Msg, Path: file, Severity: ours[at].severity})
+		}
+	}
+	for _, p := range ours {
+		if !checked["gragas."+p.name] {
+			return nil, fmt.Sprintf("conftest checked nothing of the policy %s", p.name)
 		}
 	}
 	return out, ""

@@ -36,11 +36,24 @@ func TestBuildWritesOnePolicyFileAnEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Files) != 1 || got.Files[0].Path != "pinned.rego" || got.Files[0].Text != `# gragas-run: {"severity":"error"}`+"\n"+good {
-		t.Errorf("files = %+v", got.Files)
+	if !slices.Equal(paths(got.Files), []string{"pinned.rego", "c.toml", "caps.json"}) || len(got.Lines) != 0 {
+		t.Fatalf("files = %v, lines = %+v", paths(got.Files), got.Lines)
 	}
-	if len(got.Lines) != 1 || got.Lines[0].File != configFile || got.Lines[0].Target != presetsDir {
-		t.Errorf("lines = %+v", got.Lines)
+	if got.Files[0].Text != `# gragas-run: {"severity":"error"}`+"\n"+good || got.Files[1].Text != "" || strings.TrimSuffix(got.Files[2].Text, "\n") != strings.TrimSuffix(string(capabilities), "\n") {
+		t.Errorf("files = %+v", got.Files[:2])
+	}
+	got, err = buildOf(wire.BuildRequest{Mark: `made <by> "x"`}, entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range got.Files {
+		if first, _, _ := strings.Cut(f.Text, "\n"); !strings.Contains(first, "made <by>") {
+			t.Errorf("%s: no mark on the first line: %.60q", f.Path, first)
+		}
+	}
+	var read map[string]any
+	if err := json.Unmarshal([]byte(got.Files[2].Text), &read); err != nil || read["builtins"] == nil || read["allow_net"] == nil {
+		t.Errorf("the marked capabilities are not the list: %v", err)
 	}
 }
 
@@ -56,7 +69,7 @@ func TestBuildLeavesOutWhatTheProjectDecided(t *testing.T) {
 		}
 	}
 	got, err := buildOf(wire.BuildRequest{LeftOut: []wire.RuleLeftOut{{Rule: "r.1", Folders: []string{"a"}}}}, entry)
-	if err != nil || !slices.Equal(paths(got.Files), []string{"pinned.rego"}) || len(got.NotDone) != 1 {
+	if err != nil || !slices.Equal(paths(got.Files), []string{"pinned.rego", "c.toml", "caps.json"}) || len(got.NotDone) != 1 {
 		t.Errorf("left out of a folder: %+v, %v", got, err)
 	}
 }
@@ -70,7 +83,7 @@ func TestBuildRefusesAPolicyThatWouldPassInSilence(t *testing.T) {
 		"a name with a dot":     {[]wire.BuildEntry{ruled("a.b", policy{Rego: good}, "r.1")}, "lower-case"},
 		"a name in two cases":   {[]wire.BuildEntry{ruled("Pinned", policy{Rego: good}, "r.1")}, "lower-case"},
 		"no text":               {[]wire.BuildEntry{ruled("pinned", policy{}, "r.1")}, "needs its options"},
-		"an unknown option":     {[]wire.BuildEntry{ruled("pinned", map[string]any{"rego": good, "data": "x"}, "r.1")}, "needs its options"},
+		"an unknown option":     {[]wire.BuildEntry{ruled("pinned", map[string]any{"rego": good, "parser": "yaml"}, "r.1")}, "needs its options"},
 		"another package":       {[]wire.BuildEntry{text(strings.Replace(good, "gragas.pinned", "main", 1))}, "package gragas.pinned"},
 		"an exception":          {[]wire.BuildEntry{text(good + "\nexception contains rules if {\n\trules := [\"\"]\n}\n")}, "exceptions"},
 		"no rule conftest runs": {[]wire.BuildEntry{text(strings.Replace(good, "deny contains", "forbid contains", 1))}, "check nothing"},

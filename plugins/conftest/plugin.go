@@ -257,6 +257,8 @@ type message struct {
 	Msg      string `json:"msg"`
 	Metadata struct {
 		Query string `json:"query"`
+		// File is what a policy of the rulebook says it is about: its input is every file at once.
+		File string `json:"file"`
 	} `json:"metadata"`
 }
 

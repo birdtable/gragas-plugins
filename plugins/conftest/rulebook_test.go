@@ -10,8 +10,8 @@ import (
 )
 
 // written is the built file of a policy named name, as a read brings it.
-func written(name string, r run) wire.File {
-	return file(presetsDir+"/"+name+".rego", header(r, wire.SeverityError)+"package gragas."+name+"\n\ndeny contains \"x\" if input.bad\n")
+func written(name string) wire.File {
+	return file(presetsDir+"/"+name+".rego", header(wire.SeverityError)+"package gragas."+name+"\n\ndeny contains \"x\" if input.bad\n")
 }
 
 func ran(stdout string) wire.Result {
@@ -20,53 +20,61 @@ func ran(stdout string) wire.Result {
 }
 
 func TestTheRulebooksRunStandsApartFromTheProjects(t *testing.T) {
-	theirs := written("a", run{Parser: "ignore", Combine: true})
 	config := []wire.Config{conf(configFile, "policy = \".gragas/presets/conftest\"\nno-fail = true\n")}
-	got, err := Conftest{}.Plan(wire.PlanRequest{Gathered: gathered(config, read(0, 0, theirs, written("b", run{}))),
-		For: wire.ForRun, Target: "config", Round: 1, Fixtures: []string{"f.yml"}})
-	if err != nil || len(got.Steps) != 2 {
+	got, err := Conftest{}.Plan(wire.PlanRequest{Gathered: gathered(config, read(0, 0, written("a"), written("b"))),
+		For: wire.ForRun, Target: "config", Round: 1, Fixtures: []string{"--no-fail", "f.yml"}})
+	if err != nil || len(got.Steps) != 1 {
 		t.Fatalf("%+v, %v", got, err)
 	}
 	argv := got.Steps[0].Run.Argv
 	for _, want := range []string{"--capabilities", "--show-builtin-errors", "--no-fail=false", "--suppress-exceptions=false",
-		"--quiet=false", "--ignore=", "--all-namespaces=false", "--parser=ignore", "--combine=true", "gragas.a"} {
+		"--quiet=false", "--ignore=", "--data=", "--update=", "--all-namespaces", "ignore", "--combine",
+		"{scratch}/" + presetsDir} {
 		if !slices.Contains(argv, want) {
 			t.Errorf("no %s in %v", want, argv)
 		}
 	}
-	if slices.Contains(argv, "gragas.b") || len(got.Steps[0].Run.Place) != 2 {
-		t.Errorf("the first run: %v, %d files placed", argv, len(got.Steps[0].Run.Place))
+	if end := slices.Index(argv, "--"); end < 0 || !slices.Equal(argv[end+1:], []string{"{scratch}/--no-fail", "{scratch}/f.yml"}) {
+		t.Errorf("the files do not stand after --: %v", argv)
+	}
+	if len(got.Steps[0].Run.Place) != 2 {
+		t.Errorf("%d files placed", len(got.Steps[0].Run.Place))
 	}
 }
 
 func TestARulebookPolicyThatCheckedNothingDidNotRun(t *testing.T) {
 	ours := []built{{name: "a", severity: wire.SeverityError}}
 	result := func(successes int, more string) []wire.Result {
-		return []wire.Result{ran(`[{"filename":"/scratch/f.yml","namespace":"gragas.a","successes":` + strconv.Itoa(successes) + more + `}]`)}
+		return []wire.Result{ran(`[{"filename":"Combined","namespace":"gragas.a","successes":` + strconv.Itoa(successes) + more + `}]`)}
+	}
+	failed := func(metadata string) []wire.Result {
+		return result(0, `,"failures":[{"msg":"bad"`+metadata+`}]`)
 	}
 	for name, c := range map[string]struct {
 		runs []wire.Result
 		why  string
 	}{
-		"passed":        {result(1, ""), ""},
-		"nothing":       {result(0, ""), "checked nothing"},
-		"an exception":  {result(1, `,"exceptions":[{"msg":"e"}]`), "exceptions"},
-		"no result":     {[]wire.Result{ran(`[]`)}, "checked nothing"},
-		"a run too few": {nil, "runs"},
+		"passed":         {result(1, ""), ""},
+		"nothing":        {result(0, ""), "checked nothing"},
+		"an exception":   {result(1, `,"exceptions":[{"msg":"e"}]`), "exceptions"},
+		"no result":      {[]wire.Result{ran(`[]`)}, "checked nothing"},
+		"a run too few":  {nil, "runs"},
+		"no file named":  {failed(""), "names no file"},
+		"a file unasked": {failed(`,"metadata":{"file":"/scratch/other.yml"}`), "names no file"},
 	} {
 		_, why := rulebookFindings(ours, c.runs, "/scratch", []string{"f.yml"})
 		if (c.why == "") != (why == "") || !strings.Contains(why, c.why) {
 			t.Errorf("%s: %q, want %q", name, why, c.why)
 		}
 	}
-	got, why := rulebookFindings(ours, result(0, `,"failures":[{"msg":"bad"}]`), "/scratch", []string{"f.yml"})
+	got, why := rulebookFindings(ours, failed(`,"metadata":{"file":"/scratch/f.yml"}`), "/scratch", []string{"f.yml"})
 	if why != "" || len(got) != 1 || got[0].Key != "a" || got[0].Path != "f.yml" {
 		t.Errorf("a failure: %+v, %q", got, why)
 	}
 }
 
 func TestAFileOfTheRulebooksFolderIsTheRulebooks(t *testing.T) {
-	good := written("a", run{})
+	good := written("a")
 	if _, ours, err := split([]wire.Result{read(0, 0, good)}); err != nil || len(ours) != 1 {
 		t.Fatalf("%+v, %v", ours, err)
 	}

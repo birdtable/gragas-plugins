@@ -13,24 +13,20 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// presetsDir is where the rulebook's policies stand in a project. conftest.toml names it in policy.
+// presetsDir is where the rulebook's policies stand in a project. The run line names it.
 const presetsDir = ".gragas/presets/conftest"
 
 // policyName is what an entry's key may be: one step of a package name, which is also the policy file's name. Two keys
 // never give one package or one file, also where a file system does not tell cases apart.
 var policyName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
-var parserName = regexp.MustCompile(`^[a-z0-9]+$`)
-
-// policy is an entry's options: the policy's text, and how its files are read.
+// policy is an entry's options: the policy's text.
 type policy struct {
-	Rego    string `json:"rego"`
-	Parser  string `json:"parser,omitempty"`
-	Combine bool   `json:"combine,omitempty"`
+	Rego string `json:"rego"`
 }
 
-// Build writes one policy file for each entry that runs. A rule at report, and a rule left out everywhere, is in no
-// file. One left out of some folders alone runs there too, and is said as not done.
+// Build writes one policy file for each entry that runs, and beside them the config and the capabilities file the run
+// line names. A rule at report, and a rule left out everywhere, is in no file. One left out of some folders alone runs there too, and is said as not done.
 func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	out := wire.BuildResponse{Files: []wire.BuiltFile{}, Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: []wire.NotDone{}}
 	gone := map[string]bool{}
@@ -72,7 +68,7 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 				return wire.BuildResponse{}, err
 			}
 			if first, ok := built[e.Key]; ok && first != p {
-				return wire.BuildResponse{}, plugin.Refusedf(fmt.Sprintf("/packages/%d/entries/%d/options", i, j), "the policy %q has two texts or two ways to read its files, and one project holds one", e.Key)
+				return wire.BuildResponse{}, plugin.Refusedf(fmt.Sprintf("/packages/%d/entries/%d/options", i, j), "the policy %q has two texts, and one project holds one", e.Key)
 			}
 			built[e.Key] = p
 			// A policy is a warning where its entry is, or where every rule of it is set to warn.
@@ -91,14 +87,20 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		if !strings.HasSuffix(text, "\n") {
 			text += "\n"
 		}
-		head := header(run{Parser: p.Parser, Combine: p.Combine}, severity[key])
+		head := header(severity[key])
 		if req.Mark != "" {
 			head = "# " + req.Mark + "\n" + head
 		}
 		out.Files = append(out.Files, wire.BuiltFile{Path: key + ".rego", Text: head + text, Role: wire.RoleBuilt})
 	}
 	if len(out.Files) > 0 {
-		out.Lines = append(out.Lines, wire.AddLine{Folder: "", File: configFile, At: "/policy", Form: wire.FormList, Target: presetsDir})
+		config := ""
+		if req.Mark != "" {
+			config = "# " + req.Mark + "\n"
+		}
+		out.Files = append(out.Files,
+			wire.BuiltFile{Path: builtConfig, Text: config, Role: wire.RoleBuilt},
+			wire.BuiltFile{Path: builtCapabilities, Text: marked(req.Mark), Role: wire.RoleBuilt})
 	}
 	return out, nil
 }
@@ -114,10 +116,7 @@ func readEntry(e wire.BuildEntry, at string) (policy, error) {
 	dec := json.NewDecoder(bytes.NewReader([]byte(e.Options)))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&p); err != nil || p.Rego == "" {
-		return p, plugin.Refusedf(at+"/options", "the policy %q needs its options to hold rego, and may hold parser and combine", e.Key)
-	}
-	if p.Parser != "" && !parserName.MatchString(p.Parser) {
-		return p, plugin.Refusedf(at+"/options", "the policy %q names %q, which is not a parser's name", e.Key, p.Parser)
+		return p, plugin.Refusedf(at+"/options", "the policy %q needs its options to hold rego, and nothing else", e.Key)
 	}
 	blanked, line, why := blank(p.Rego)
 	if why != "" {
