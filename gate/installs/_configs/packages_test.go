@@ -45,6 +45,9 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 			"lib/package.json":  `{"name":"lib","private":true}` + "\n",
 			"lib/tsconfig.json": `{"compilerOptions":{"noEmit":true},"files":["index.ts"]}` + "\n",
 			"lib/index.ts":      "export const lib = 1;\n",
+			// what makes a folder a package of the project
+			"web/.gragas/manifest.json": `{"format":1,"parts":["go"]}` + "\n",
+			"lib/.gragas/manifest.json": `{"format":1,"parts":["go"]}` + "\n",
 		},
 	}
 	bundleDir := bundle(t, p.plugin)
@@ -75,6 +78,14 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 		"GRAGAS_CONFIG="+settings,
 		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.invalid",
 		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.invalid")
+	// The packages are looked for among the files git tracks, so the project is committed before init reads it.
+	commit := func(msg string) {
+		t.Helper()
+		run(t, dir, env, "git", "add", "-A")
+		run(t, dir, env, "git", "commit", "--quiet", "-m", msg)
+		run(t, dir, env, "git", "branch", "--force", "base")
+	}
+	commit("the project")
 
 	words := []string{"init", "--kind", "project", "--rulebook", "example", "--from", made.from, "--version", made.version, "--tags", "part:go"}
 	approveRelease(t, dir, env, bin, made, words)
@@ -90,36 +101,37 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 	run(t, dir, env, bin, append(words, "--apply")...)
 	run(t, dir, env, bin, "fetch", "--apply")
 
-	// What init prints for the project and for tsc is followed to the letter. A hook line and gragas's own CI steps call
-	// gragas by name, which is on no PATH here, and the workflow below has a check of its own. The line that runs tsc by
-	// hand is one of the CI's, run below once the rule is waived. The env line names the base ref, which env has above.
+	// What init prints for the project and for tsc is followed to the letter. The line that runs tsc by hand is one of
+	// the CI's, run below once the rule is waived.
 	outside, tools := owned(t), map[string]string{}
 	var ci []string
 	for _, l := range lines {
 		t.Logf("init prints %s %s, %s %s: %s", l.Kind, l.Tool, l.Place.How, l.Place.File, l.Text)
-		if l.Kind == "hook" || l.Kind == "run" || l.Kind == "env" || l.Kind == "ci" && l.Tool != "tsc" {
-			continue
-		}
-		text := filledIn(t, l.Text, outside)
-		switch {
-		case l.Kind == "ci":
+		to, text := followedAs(l, outside)
+		switch to {
+		case skipped:
+		case toCI:
 			ci = append(ci, text)
-		case l.Place.How == "command":
-			run(t, dir, env, "bash", "-c", text)
-		// the entry of a tools file for the program installed outside the project
-		case l.Kind == "install" && l.Place.How == "entry" && l.Place.File == "":
+		case toShell:
+			if out, code := try(dir, env, "bash", "-c", text); code != 0 {
+				t.Errorf("%q ends %d\n%s", text, code, out)
+			}
+		case toTools:
 			key, program, ok := strings.Cut(text, ": ")
 			if !ok {
-				t.Fatalf("no entry of a tools file in %q", text)
+				t.Errorf("no entry of a tools file in %q", text)
+				continue
 			}
 			tools[key] = program
 			file := filepath.Join(outside, "tools.json")
 			writeJSON(t, file, map[string]any{"version": 1, "tools": tools})
 			writeJSON(t, settings, map[string]any{"version": 1, "sandbox": "none", "tools": file})
-		case (l.Place.How == "value" || l.Place.How == "entry") && l.Place.File != "":
+		case toConfig:
 			setAt(t, filepath.Join(dir, filepath.FromSlash(l.Place.File)), l.Place.At, text, l.Place.How == "entry")
-		case l.Place.How == "line" && l.Place.File != "":
+		case toFile:
 			addLine(t, filepath.Join(dir, filepath.FromSlash(l.Place.File)), text)
+		case unfilled:
+			t.Errorf("init prints a line with a part left to fill in: %s", text)
 		default:
 			t.Errorf("init prints a line this test does not follow: %s, %s: %s", l.Kind, l.Place.How, text)
 		}
@@ -127,7 +139,7 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 	const libLine = "node_modules/.bin/tsc --noEmit -p lib/tsconfig.json"
 	for _, want := range []string{"node_modules/.bin/tsc --noEmit", "node_modules/.bin/tsc --noEmit -p web/tsconfig.json", libLine} {
 		if !slices.Contains(ci, want) {
-			t.Fatalf("init prints no CI line %q, but %q", want, ci)
+			t.Errorf("init prints no CI line %q, but %q", want, ci)
 		}
 	}
 	workflow := "on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check --ci\n      - run: " +
@@ -152,9 +164,7 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 	run(t, dir, env, bin, "waive", "go.errors.2", "--path", ".", "--reason", "the case leaves it out", "--waiver-owner", "team-a",
 		"--expiry", time.Now().AddDate(0, 1, 0).Format(time.DateOnly), "--apply")
 	run(t, dir, env, bin, "preset", "--apply")
-	run(t, dir, env, "git", "add", "-A")
-	run(t, dir, env, "git", "commit", "--quiet", "-m", "the project")
-	run(t, dir, env, "git", "branch", "--force", "base")
+	commit("the rule waived")
 
 	for _, line := range ci {
 		if out, code := try(dir, env, "bash", "-c", line); code != 0 {
@@ -174,31 +184,110 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 			t.Errorf("check says that lib's config is not run: %s", row.Msg)
 		}
 	}
-	if len(shown) != 1 {
-		t.Fatalf("check names %d second lines, want one: %q", len(shown), shown)
+	// tsc's build answers one second file for each package with a rule at report: the root, web and lib.
+	if len(shown) != 3 {
+		t.Errorf("check names %d second lines, want one a package: %q", len(shown), shown)
 	}
-	second := filledIn(t, strings.TrimPrefix(shown[0], "tsc: "), outside)
-	out, code := try(dir, env, "bash", "-c", second)
-	if code != 0 || strings.Contains(out, "TS7030") {
-		t.Errorf("%q ends %d and must not report the rule left out\n%s", second, code, out)
+	for _, line := range shown {
+		second, whole := filledIn(strings.TrimPrefix(line, "tsc: "), outside)
+		if !whole {
+			t.Errorf("check names a line with a part left to fill in: %s", second)
+			continue
+		}
+		if out, code := try(dir, env, "bash", "-c", second); code != 0 || strings.Contains(out, "TS7030") {
+			t.Errorf("%q ends %d and must not report the rule left out\n%s", second, code, out)
+		}
 	}
 
 	write(t, filepath.Join(dir, "lib", "index.ts"), "export const lib: number = \"one\";\n")
-	out, code = try(dir, env, "bash", "-c", libLine)
+	out, code := try(dir, env, "bash", "-c", libLine)
 	if code == 0 || !strings.Contains(out, "lib/index.ts") || !strings.Contains(out, "TS2322") {
 		t.Errorf("%q ends %d on a type error planted in lib, want it red at lib/index.ts\n%s", libLine, code, out)
 	}
 }
 
-// filledIn is text with outside in place of the folder init leaves a person to pick. A part in angle brackets that is
-// left ends the test, so no shell reads it.
-func filledIn(t *testing.T, text, outside string) string {
-	t.Helper()
-	text = strings.ReplaceAll(text, "<folder-outside-the-project>", outside)
-	if regexp.MustCompile(`<[^<>]+>`).MatchString(text) {
-		t.Fatalf("init prints a line with a part left to fill in: %s", text)
+// where a printed line goes.
+const (
+	skipped  = "skipped"
+	toCI     = "ci"
+	toShell  = "shell"
+	toTools  = "tools file"
+	toConfig = "config"
+	toFile   = "file"
+	unfilled = "unfilled"
+	unknown  = "unknown"
+)
+
+// followedAs says where l goes and with what text. A hook line and gragas's own CI steps call gragas by name, which is
+// on no PATH here, and the test's workflow has a check of its own. The env line names the base ref, which the test sets.
+// A line for a file goes in as printed; any other is run or set, so outside stands in it for the folder init leaves a
+// person to pick.
+func followedAs(l wiringLine, outside string) (to, text string) {
+	if l.Kind == "hook" || l.Kind == "run" || l.Kind == "env" || l.Kind == "ci" && l.Tool != "tsc" {
+		return skipped, l.Text
 	}
-	return text
+	switch {
+	case l.Kind == "ci":
+		to = toCI
+	case l.Place.How == "command":
+		to = toShell
+	case l.Kind == "install" && l.Place.How == "entry" && l.Place.File == "":
+		to = toTools
+	case (l.Place.How == "value" || l.Place.How == "entry") && l.Place.File != "":
+		to = toConfig
+	case l.Place.How == "line" && l.Place.File != "":
+		to = toFile
+	default:
+		to = unknown
+	}
+	// a line for a file, and one the test has no way to follow, stand as printed
+	if to == toFile || to == unknown {
+		return to, l.Text
+	}
+	text, whole := filledIn(l.Text, outside)
+	if !whole {
+		return unfilled, text
+	}
+	return to, text
+}
+
+// filledIn is text with outside in place of the folder init leaves a person to pick, and whether no part in angle
+// brackets is left.
+func filledIn(text, outside string) (string, bool) {
+	text = strings.ReplaceAll(text, "<folder-outside-the-project>", outside)
+	return text, !regexp.MustCompile(`<[^<>]+>`).MatchString(text)
+}
+
+// TestEachPrintedLineGoesWhereItsPlaceSays. Risk: a line with a part left to fill in reaches a shell, or a line of
+// prose for a file stops the test of init's lines.
+func TestEachPrintedLineGoesWhereItsPlaceSays(t *testing.T) {
+	const pointer = "`gragas explain <id>` explains one rule."
+	line := func(kind, tool, how, file, text string) wiringLine {
+		l := wiringLine{Kind: kind, Tool: tool, Text: text}
+		l.Place.How, l.Place.File = how, file
+		return l
+	}
+	const folder = "<folder-outside-the-project>"
+	for _, c := range []struct {
+		line     wiringLine
+		to, text string
+	}{
+		{line("import", "tsc", "value", "tsconfig.json", "./built.json"), toConfig, "./built.json"},
+		{line("install", "tsc", "command", "", "npm install --prefix "+folder+"/tsc typescript@6.0.3"), toShell, "npm install --prefix /o/tsc typescript@6.0.3"},
+		{line("install", "tsc", "entry", "", "tsc@6.0.3: "+folder+"/tsc/bin/tsc"), toTools, "tsc@6.0.3: /o/tsc/bin/tsc"},
+		{line("run", "tsc", "command", "", "node_modules/.bin/tsc --noEmit"), skipped, "node_modules/.bin/tsc --noEmit"},
+		{line("ci", "tsc", "entry", ".github/workflows/gragas.yml", "node_modules/.bin/tsc --noEmit"), toCI, "node_modules/.bin/tsc --noEmit"},
+		{line("ci", "", "entry", ".github/workflows/gragas.yml", "gragas check --ci"), skipped, "gragas check --ci"},
+		{line("hook", "", "head", ".git/hooks/pre-push", "#!/bin/sh"), skipped, "#!/bin/sh"},
+		{line("env", "", "command", "", "set GRAGAS_BASE_REF"), skipped, "set GRAGAS_BASE_REF"},
+		{line("pointer", "", "line", "AGENTS.md", pointer), toFile, pointer},
+		{line("install", "tsc", "command", "", "npm install <a package>"), unfilled, "npm install <a package>"},
+		{line("import", "tsc", "exported", "eslint.config.js", "...built,"), unknown, "...built,"},
+	} {
+		if to, text := followedAs(c.line, "/o"); to != c.to || text != c.text {
+			t.Errorf("%s %s %q goes to %s as %q, want %s as %q", c.line.Kind, c.line.Place.How, c.line.Text, to, text, c.to, c.text)
+		}
+	}
 }
 
 // document is the JSON document a run of name writes, whatever it ends on.
