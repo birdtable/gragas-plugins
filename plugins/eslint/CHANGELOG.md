@@ -23,6 +23,8 @@ Since 5.1.3. It is the only version the folder holds.
 
 **Changed**
 
+- A config that imports a file of its own folder by a relative path is judged, with what that file imports. The
+  manifest says `config.project`, so `gragas` gives the read those files.
 - `eslint.shown.mjs` is a config ESLint runs: the rules at report and the values that
   wait, and no other rule. `gragas` prints the line that runs it (`wiring.run_line_shown`).
 - The built file ignores `vendor` and `.venv` folders, at any depth.

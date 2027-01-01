@@ -101,10 +101,21 @@ The record of your weaker lines is written from these answers. A config you shar
 from your `node_modules`, is judged by what ESLint prints with it. What it sets for some folders or files alone may not
 be seen: see "Folders with other rules".
 
-A config your own imports from a file, by a path such as `./team.config.js`, is not judged. `gragas check` says that
-ESLint's rules are not checked, names the import, and does not pass. Until your ESLint config has been recorded once,
-`gragas upgrade` at the release you hold shows it in its plan too, under "Tools left out of the record of your weaker
-lines". An upgrade to another release runs no tool and does not say it.
+A config your own imports from a file, by a path such as `./team.config.js`, is judged with it: the read takes in
+each such file, and what those import, and `compare` holds what they name as it holds what the config names. An import
+is followed where:
+
+- its path is written out, begins `./` or `../`, and stays in the config's folder;
+- the file is a plain file git tracks: one not yet added is not given to the read, and neither is a link;
+- the path holds none of `* ? [ ] { } \ ! # %`, and does not lead into `node_modules` or below `.gragas/`.
+
+Anything else refuses the whole config with its reason: such a path from above the folder or absolute, an `import()`
+or `require()` of anything but a written text, more than 12 files, and a chain of more than three files, each imported
+by the one before. `gragas check` then says that ESLint's rules are not checked and does not pass. A package imported by its
+name is not read: it is judged by what ESLint prints with it.
+
+A name the config binds to all that a file gives, by `import team from` or `require`, is followed into that file.
+`compare` says a name taken one by one, as in `import { rules } from`, as not followed.
 
 Once the config imports the built file, the read of the project's own config for its rules reads that file first. Two
 things are asked of it:
@@ -113,12 +124,12 @@ things are asked of it:
 - the config stands beside `.gragas/`: a config in a folder below, importing the built file from above with `../`, is
   refused by name.
 
-Every other relative import of the config is refused, as is one the built file itself would make.
+The built file itself imports no file.
 
-The folders the built file names are read too, in the rounds after the first. A read holds 48 steps, one of them the
-built file's. Where the config's own prints fit in one round of 16, that file is read in a round of its own, which
-leaves 32 prints. The folders that get no print are listed under `scope.notLookedAt` as `not printed: <folder>`, and
-`compare` gives a package's folder among them as unread.
+The folders the built file names are read too, in the rounds after the first. A read holds 48 steps. Each file taken in, the built file too, takes one, and where the
+config's own prints fit in one round of 16, the files are read in rounds of their own, which leaves 32 prints less one
+for each file beyond the first round's. The folders that get no print are listed under `scope.notLookedAt` as
+`not printed: <folder>`, and `compare` gives a package's folder among them as unread.
 
 ## The built file
 
