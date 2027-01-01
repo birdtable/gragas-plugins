@@ -20,7 +20,8 @@ did not happen, never a clean one.
 - With an external diff program set (`diff.external`, `GIT_EXTERNAL_DIFF`, a `diff.<name>.command`), Danger would not
   read the change, so the script ends the run.
 - The run line starts `run.sh`, which `build` writes beside `rules.json` with the rule file, here the test copy of
-  `supply.bumps.1`. With no rule on, neither is written, and the line ends red. Windows needs Git's `sh`.
+  `supply.bumps.1`. With no rule on, neither is written, and the line ends red. Windows needs Git's `sh`. The copy is
+  for a first trial; after it, `build` is to take the rule from a package the entry names.
 - The base is the merge base with `refs/remotes/origin/main`. On `main` itself that is the head, so nothing is judged
   and the run is green; a checkout of one commit alone has no base and ends red.
 - A `.gitattributes` in a project can hide a change's lines. The rule reads whole files.
