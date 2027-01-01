@@ -14,7 +14,7 @@ env:
   # gate/pins.conf names there.
   HEAD_SHA: 50d57fafaaf59ba83f23a426e5b1140abe85e4a1
   PLUGINS: eslint@5.2.0
-  GRAGAS_SHA: 13120e1d999b8d8e2fccf82eed7246bca3758807
+  GRAGAS_SHA: cc80a14f7350fbdb798fe215bd6fe24c97f8043d
   # The rulebook that sets the projects up.
   RULEBOOK_SHA: b7cf0fdfb6b6c8c08729611cb950ce8694d4a742
 

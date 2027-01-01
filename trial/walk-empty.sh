@@ -89,6 +89,9 @@ run_check() {
 	cat "$work/$1.txt"
 	gg "$p" check --json >"$work/$1.json" 2>"$work/$1.err" || true
 	jq '.not_checked' "$work/$1.json" || cat "$work/$1.json" "$work/$1.err"
+	# for the print alone: the second gragas names both options of a rule that differs; the verdicts are the first's
+	[ ! -x "$work/probe/gragas" ] ||
+		gragas="$work/probe/gragas" gg "$p" check --json 2>&1 | grep -oE "the options differ from the release's: .{0,600}" || true
 	echo "WALK $project $1: gragas check ended $code"
 }
 
@@ -103,6 +106,16 @@ commit_by_hook() {
 
 case $project in
 web)
+	# a second gragas, from a copy of the same source, whose one message also prints both options
+	mkdir "$work/probe"
+	cp -R "$source" "$work/probe/source"
+	held=$work/probe/source/internal/core/link/held.go
+	said="\"the options differ from the release's\""
+	both="fmt.Sprintf(\"the options differ from the release's: release %v, config %v\", stable(plain(w.Options)), stable(plain(g.Options)))"
+	[ "$(grep -cF -e "$said" "$held")" = 1 ] || { echo "::error::held.go does not say it once"; exit 1; }
+	sed "s/$said/$both/" "$held" >"$work/probe/held.go"
+	cp "$work/probe/held.go" "$held"
+	source="$work/probe/source" stamped "$work/probe/gragas" ""
 	set_up "$p" react all
 	committed "$p" set-up
 	git -C "$p" branch -f base
