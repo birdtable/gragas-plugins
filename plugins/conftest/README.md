@@ -89,6 +89,9 @@ five report paths left out), or where a tracked file is gone. Go's lines reach a
 so each is an item of the input. A Node report whose last line is not `</testsuites>` is red. What the report says is
 the policy's to judge: a policy without those lines proves less.
 
+Git ignores what a runner writes after its report, such as Playwright's `test-results`, or the report is older than a
+new file.
+
 What stays unseen:
 
 - a file deleted or renamed, where git was told of it, and a file put back with an older time;
