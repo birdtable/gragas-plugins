@@ -1,0 +1,34 @@
+{
+  "contract": 4,
+  "needs": ["off-entries", "judges", "config-at-repository"],
+  "kind": "tool",
+  "name": "shellcheck",
+  "version": "1.0.0",
+  "tool": "shellcheck",
+  "tool_versions": ">=0.12.0 <0.13.0",
+  "targets": ["source"],
+  "provides": ["plan", "entries", "findings", "build", "compare"],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": false,
+  "code_configs": [],
+  "build": {"own": "project.json", "names": ["run.sh", "shown.json"], "inputs": [], "mark": false},
+  "config": {"at_repository": true, "files": [".shellcheckrc", "shellcheckrc"]},
+  "place": ["run.sh"],
+  "setting": {"file": "run.sh", "argv": ["{file}"]},
+  "wiring": {
+    "judges": ["**/*.sh", "**/*.bash", "**/*.bats", "**/*.dash", "**/*.ksh", "**/*.envrc", "**/.envrc"],
+    "run_line": "sh .gragas/presets/shellcheck/run.sh"
+  },
+  "programs": [
+    {
+      "id": "shellcheck",
+      "versions": ">=0.12.0 <0.13.0",
+      "version_argv": ["--version"],
+      "version_pattern": "version: ([0-9]+\\.[0-9]+\\.[0-9]+)",
+      "path": ".tools/bin/shellcheck"
+    }
+  ],
+  "wasm": "sha256:785f5cd8f4b27119b6946661553121ee25983258281903c07cb85cbabf28b19c"
+}

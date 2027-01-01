@@ -1,0 +1,40 @@
+{
+  "contract": 4,
+  "needs": ["off-entries", "judges", "installed-at", "installed-link", "version-ends-at"],
+  "kind": "tool",
+  "name": "publint",
+  "version": "1.0.0",
+  "tool": "publint",
+  "tool_versions": ">=0.3.25 <0.3.26",
+  "targets": ["config"],
+  "provides": ["plan", "entries", "build"],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": false,
+  "code_configs": [],
+  "build": {"own": "project.json", "names": ["run.mjs", "shown.json"], "inputs": [], "mark": false},
+  "place": ["run.mjs"],
+  "setting": {"file": "run.mjs", "argv": ["{file}"]},
+  "wiring": {
+    "judges": ["**/package.json"],
+    "run_line": "node .gragas/presets/publint/run.mjs",
+    "install": ["npm", "install", "--save-dev", "--save-exact", "publint@0.3.25"]
+  },
+  "resolve_from": "node_modules",
+  "installed_at": ["node_modules/.pnpm/publint@{version}/node_modules/publint"],
+  "installed_link": "node_modules/publint",
+  "version_ends_at": "_",
+  "locate": {"manifest": "package.json", "name": "/name", "version": "/version"},
+  "programs": [
+    {
+      "id": "publint",
+      "versions": ">=0.3.25 <0.3.26",
+      "version_argv": ["--version"],
+      "manifest": "node_modules/publint/package.json",
+      "script_at": "/bin/publint",
+      "interpreter": "node"
+    }
+  ],
+  "wasm": "sha256:b63048f7faf354060c390355524a84865b3926a1609c5d623a4cc0e392643692"
+}

@@ -1,0 +1,62 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "0.3.25",
+    "version_from": "manifest",
+    "inputs": [],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "targets",
+            "target": "config",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "ts.packages.1"
+            ],
+            "files": [],
+            "exempt": []
+          },
+          {
+            "key": "FILE_DOES_NOT_EXIST",
+            "target": "config",
+            "off": true,
+            "trial": false,
+            "rules": [
+              "own.unchecked"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [],
+    "left_out": [
+      {
+        "rule": "ts.packages.1",
+        "folders": [
+          "examples"
+        ],
+        "until": ""
+      },
+      {
+        "rule": "own.unchecked",
+        "folders": [
+          "examples"
+        ],
+        "until": ""
+      }
+    ],
+    "level": [],
+    "changed": [],
+    "shown": [],
+    "stands_at": ".gragas/presets/publint"
+  }
+}

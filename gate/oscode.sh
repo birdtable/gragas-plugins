@@ -19,7 +19,7 @@ hatch="$(sh gate/go-tool.sh oscode hatch)"
 run() { env GOTOOLCHAIN="$go_pin" GOWORK=off GOFLAGS=-mod=readonly GOPRIVATE=github.com/birdtable "$hatch" oscode "$@"; }
 case "$half" in
 words)
-	run words --list gate/oscode-words.txt ${reason:+--write "$reason"}
+	run words --list gate/oscode-words.txt --words gate/oscode-rows.txt ${reason:+--write "$reason"}
 	;;
 calls)
 	modules="${*:-$(sed -n 's|^[[:space:]]*\./||p' go.work)}"

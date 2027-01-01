@@ -182,7 +182,7 @@ func hold(out *wire.CompareResponse, packages []wire.BuildPackage, wants map[str
 		if have.on {
 			theirs = severityNames[wireSeverity(have.severity)]
 		}
-		differs := have.on && have.value != nil && plugin.Given(want.Value) && !sameDefinition(have.value, want.Value)
+		differs := have.on && have.value != nil && plugin.Given(want.Value) && !sameDefinition(have.value, asBuilt(want))
 		if differs && !lines {
 			out.Unread = append(out.Unread, wire.Unread{File: own.Path, Why: "the definition of " + key + " is not the entry's, and which of the two forbids more is not told"})
 			continue
@@ -206,6 +206,22 @@ func hold(out *wire.CompareResponse, packages []wire.BuildPackage, wants map[str
 		}
 	}
 	return weakened
+}
+
+// asBuilt is the definition an entry builds, its options in it, without the severity. An entry a build would refuse
+// is left to the build, and stands as its value.
+func asBuilt(want wire.PresetEntry) wire.Value {
+	v, err := setting(want, "")
+	def, ok := v.(map[string]any)
+	if err != nil || !ok || !plugin.Given(want.Options) {
+		return want.Value
+	}
+	delete(def, "severity")
+	b, err := json.Marshal(def)
+	if err != nil {
+		return want.Value
+	}
+	return b
 }
 
 // said are the members of a definition that change what it says, not what it matches.

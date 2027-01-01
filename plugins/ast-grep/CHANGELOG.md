@@ -4,6 +4,7 @@
 
 Since 5.0.0.
 
+- The run lines carry `--no-ignore hidden`, so `ast-grep` reads hidden folders, `.github/` among them.
 - Built on gragas-plugin-sdk at commit 3b464163.
 - Added: `report` counts the file of the project's own `ast-grep scan --json` by rule and file.
 - Added: `comments` lists the `ast-grep-ignore` comments of source files.

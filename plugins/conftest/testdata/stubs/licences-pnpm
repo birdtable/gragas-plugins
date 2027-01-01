@@ -1,0 +1,4 @@
+#!/bin/sh
+echo "asked: $* $pnpm_config_ignore_pnpmfile $pnpm_config_optional $pnpm_config_dev $pnpm_config_production" >&2
+printf '%s' "$PNPM_SAYS"
+exit "$PNPM_ENDS"

@@ -1,0 +1,3 @@
+#!/bin/sh
+case "$*" in *"$GIT_FAILS"*) exit 128 ;; esac
+exec "$REAL_GIT" "$@"

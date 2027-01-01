@@ -7,7 +7,7 @@
   "tool": "spectral",
   "tool_versions": ">=6.17.1 <6.18.0",
   "targets": ["api-spec"],
-  "provides": ["plan", "entries", "findings", "build", "compare"],
+  "provides": ["plan", "entries", "findings", "build", "compare", "report"],
   "delivery": "place",
   "extends": false,
   "warning": true,
@@ -41,5 +41,5 @@
   "place": ["spectral.yaml"],
   "setting": {"file": "spectral.yaml", "argv": ["--ruleset", "{file}"]},
   "config": {"files": [".spectral.yaml", ".spectral.yml", ".spectral.json", ".spectral.js", ".spectral.mjs", "spectral.yaml", "spectral.yml", "spectral.json", "spectral.js", "spectral.mjs"]},
-  "wasm": "sha256:1b50211e3e909805b6fb1dd906778684b1519165019816bab0147bd4fc427640"
+  "wasm": "sha256:56616f919458bf1d4fe05c18029f911a0a78177f24e29a8768d508c65653c3b9"
 }

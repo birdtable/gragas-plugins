@@ -77,6 +77,10 @@ rules yet: when a rule binds dependency-cruiser, it prints
   runs them without one. With no `--level` it leaves the tool out and says so.
 - `gragas plugin record` records a run of the tool.
 
+`report` counts the violations of the project's own `depcruise --output-type json` run by rule and by the file they are
+from. A report that is empty, cut off, of another form or of no cruised module is an error, never a count of none. Start
+the run at the repository's root: the report names files from the folder it was started in.
+
 ## Setting dependency-cruiser up for gragas
 
 gragas starts no program below the project, so a program in the project's own `node_modules` is refused, also when a
