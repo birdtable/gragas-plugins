@@ -83,7 +83,7 @@ type project struct {
 	// stands before that file is taken away too.
 	compared bool
 	// sandboxed is a tool whose config gragas reads only behind the network block: the config loads code, or its
-	// file is no JSON or YAML.
+	// file is no JSON or YAML. go is one too: check reads its entries by running the tool behind the block.
 	sandboxed bool
 	// noTool is a case on a system where no tool is named to it: the project as init left it has the row that says
 	// the tool is not ready.
@@ -171,7 +171,7 @@ var projects = []project{
 		},
 	},
 	{
-		name: "go", plugin: "go", want: notReady, met: "one", missed: "two",
+		name: "go", plugin: "go", sandboxed: true, want: notReady, met: "one", missed: "two",
 	},
 	{
 		name: "markdownlint-cli2", plugin: "markdownlint-cli2", want: refused, met: "MD013", missed: "MD047",
@@ -703,7 +703,7 @@ type result struct {
 
 // TestASandboxedRowWantsTheMissingBlockOnWindows. Risk: a row asks Windows for a sentence gragas cannot reach there.
 func TestASandboxedRowWantsTheMissingBlockOnWindows(t *testing.T) {
-	want := map[string]outcome{"gitleaks": noBlock, "lychee": noBlock, "vale": noBlock, "oasdiff": noBlock, "ast-grep": notReady}
+	want := map[string]outcome{"gitleaks": noBlock, "lychee": noBlock, "vale": noBlock, "oasdiff": noBlock, "go": noBlock, "ast-grep": notReady}
 	for _, p := range projects {
 		expected, held := want[p.name]
 		if !held {
