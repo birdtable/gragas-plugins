@@ -1,0 +1,20 @@
+# A trial run, not to be merged: what Biome does with one built config on made-up projects. Biome is installed from a
+# lock with integrity values, without install scripts.
+name: trial-biome-shape
+on:
+  push:
+    branches: [trial/biome-shape]
+permissions:
+  contents: read
+jobs:
+  shape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: install from the lock
+        run: cd trial/biome && npm ci --ignore-scripts --no-audit --no-fund
+      - name: cases
+        run: node trial/biome/shape.mjs
