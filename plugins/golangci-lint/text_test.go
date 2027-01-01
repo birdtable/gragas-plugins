@@ -54,4 +54,10 @@ func TestTextIsWhatADecodeWrites(t *testing.T) {
 	if got := text(twice); got != "as it was" {
 		t.Errorf("a key written twice: text is %s", got)
 	}
+	// So is a key that is a list, which JSON has no way to write.
+	list := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+	listed := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Value: "as it was", Content: []*yaml.Node{list, twice.Content[1]}}
+	if got := text(listed); got != "as it was" {
+		t.Errorf("a list as a key: text is %s", got)
+	}
 }
