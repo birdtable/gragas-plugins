@@ -170,7 +170,7 @@ func probes(root string, p plan) ([]probe, error) {
 			"tools/go.mod":                         "module probe/tools\n\ngo 1.24\n\ntool cmd/vet\n",
 			".gragas/presets/go/go-analyzers.json": "{\"on\": [\"printf\"]}\n",
 		}
-		return []probe{{"standard library", call{Op: "findings", Fixtures: []string{"go.mod", "main.go"}, Case: 901}, files, false}}, nil
+		return []probe{{"standard library", call{Op: "findings", Fixtures: []string{"go.mod", "main.go", "tools/go.mod", ".gragas/presets/go/go-analyzers.json"}, Case: 901}, files, false}}, nil
 	}
 	if p.Name != "golangci-lint" {
 		return nil, nil

@@ -282,6 +282,12 @@ func TestOpenGoHasAFindingsCallOfItsOwn(t *testing.T) {
 			t.Fatalf("no %s", name)
 		}
 	}
+	// gragas gathers a plugin's reads from the fixtures it is given, so each file the plan reads is one.
+	for name := range calls[0].files {
+		if !slices.Contains(calls[0].call.Fixtures, name) {
+			t.Errorf("%s is laid and is no fixture, so no read of the plan finds it", name)
+		}
+	}
 	work := testkit.TempDir(t)
 	err = withCall(work, work, plan{}, calls[0], func() error {
 		_, err := os.ReadFile(filepath.Join(work, "tools", "go.mod"))
