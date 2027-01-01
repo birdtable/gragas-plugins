@@ -22,6 +22,9 @@
         "stdout": {
           "text": "{\"comments\":[]}"
         },
+        "stderr": {
+          "text": ""
+        },
         "files": null
       }
     ],
