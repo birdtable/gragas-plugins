@@ -127,6 +127,8 @@ numbered() {
 	[ "$(wc -l <"$2")" -eq "$1" ] || fail "$2 does not hold $1 lines"
 }
 
+# The two limits are rules of the base part code: the project follows it beside ts and react.
+follow_words() { echo "--tags part:ts,part:react,part:code,kind:web-app"; }
 set_up "$p" react all
 committed "$p" set-up
 git -C "$p" branch -f base
