@@ -2,8 +2,11 @@
 # The two newest report words: each tool writes its report by the README's line, and the built run.sh judges it.
 set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-work="$(mktemp -d "${RUNNER_TEMP:-/tmp}/words.XXXXXX")"
-built="$(mktemp -d "${RUNNER_TEMP:-/tmp}/built.XXXXXX")"
+# Windows' RUNNER_TEMP starts with a drive letter, whose colon would cut PATH in two.
+tmp=${RUNNER_TEMP:-/tmp}
+command -v cygpath >/dev/null && tmp=$(cygpath -u "$tmp")
+work="$(mktemp -d "$tmp/words.XXXXXX")"
+built="$(mktemp -d "$tmp/built.XXXXXX")"
 out=$built
 command -v cygpath >/dev/null && out=$(cygpath -m "$built")
 (cd "$root/plugins/conftest" && WORDS_OUT="$out" GOWORK=off go test -count=1 -run '^TestTrialWritesWords$' .) || exit 1

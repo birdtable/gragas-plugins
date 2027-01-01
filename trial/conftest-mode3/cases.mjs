@@ -2,9 +2,10 @@
 // patterns), .want (the run's exit code and how many findings the proof gives) and, for the proof, .fixtures.
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const [out, checker] = process.argv.slice(2);
-const { ENTRIES } = await import(path.resolve(checker, "check.mjs"));
+const { ENTRIES } = await import(pathToFileURL(path.resolve(checker, "check.mjs")));
 
 const migrations = "migrations **/*.sql";
 const tickets = "tickets **/*.md **/*.go **/*.js";

@@ -1,11 +1,11 @@
 # .github/workflows/conftest-mode.yml: the two pairs that read plain text, by Conftest itself, over the built run.sh and
-# the proof's argv. By hand: a push to the branch trial/conftest-words-1. Its token reads the repository and nothing else,
+# the proof's argv. By hand: a push to the branch trial/conftest-words-2. Its token reads the repository and nothing else,
 # and it holds no secret. It pushes nothing and builds no plugin.wasm.
 name: conftest-mode
 
 on:
   push:
-    branches: [trial/conftest-words-1]
+    branches: [trial/conftest-words-2]
 
 permissions:
   contents: read
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:
