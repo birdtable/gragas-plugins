@@ -73,11 +73,17 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings := settingsFile(t, bundleDir, "", "none")
+	// check reads a tsconfig only behind the network block. Windows has none, so there this test claims nothing of
+	// what check reads in the packages' configs.
+	sandbox := sandboxOf(read)
+	settings := settingsFile(t, bundleDir, "", sandbox)
 	env := append(freshHome(home), "GRAGAS_GIT="+git, "GRAGAS_BASE_REF=base", "COLUMNS=10000",
 		"GRAGAS_CONFIG="+settings,
 		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.invalid",
 		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.invalid")
+	if !onWindows {
+		env = append(env, "PATH="+ownNode(t)+string(os.PathListSeparator)+os.Getenv("PATH"))
+	}
 	// The packages are looked for among the files git tracks, so the project is committed before init reads it.
 	commit := func(msg string) {
 		t.Helper()
@@ -126,7 +132,7 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 			tools[key] = program
 			file := filepath.Join(outside, "tools.json")
 			writeJSON(t, file, map[string]any{"version": 1, "tools": tools})
-			writeJSON(t, settings, map[string]any{"version": 1, "sandbox": "none", "tools": file})
+			writeJSON(t, settings, map[string]any{"version": 1, "sandbox": sandbox, "tools": file})
 		case toConfig:
 			setAt(t, filepath.Join(dir, filepath.FromSlash(l.Place.File)), l.Place.At, text, l.Place.How == "entry")
 		case toFile:
@@ -143,12 +149,16 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 			t.Errorf("init prints no CI line %q, but %q", want, ci)
 		}
 	}
-	workflow := "on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check --ci\n      - run: " +
-		strings.Join(install, " ") + "\n"
-	for _, line := range ci {
-		workflow += "      - run: " + line + "\n"
+	ciRuns := func(lines []string) {
+		t.Helper()
+		workflow := "on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check --ci\n      - run: " +
+			strings.Join(install, " ") + "\n"
+		for _, line := range lines {
+			workflow += "      - run: " + line + "\n"
+		}
+		write(t, filepath.Join(dir, ".github", "workflows", "ci.yml"), workflow)
 	}
-	write(t, filepath.Join(dir, ".github", "workflows", "ci.yml"), workflow)
+	ciRuns(ci)
 
 	// Every rule at report, and noImplicitReturns waived for the whole project.
 	pin := filepath.Join(dir, ".gragas", "pin.json")
@@ -183,6 +193,10 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 	t.Logf("check shows %q", shown)
 	for _, row := range rows {
 		t.Logf("check says not checked: %s", row.Msg)
+		// A config check did not read has no entries, and no row about lib could come of it.
+		if !onWindows && strings.Contains(row.Msg, "tsc rules were not checked") {
+			t.Errorf("check read no config of tsc: %s", row.Msg)
+		}
 		if strings.Contains(row.Msg, "on lib/tsconfig.json") {
 			t.Errorf("check says that lib's config is not run: %s", row.Msg)
 		}
@@ -199,6 +213,24 @@ func TestTheLinesOfInitRunEachPackagesOwnConfig(t *testing.T) {
 		}
 		if out, code := try(dir, env, "bash", "-c", second); code != 0 || strings.Contains(out, "TS7030") {
 			t.Errorf("%q ends %d and must not report the rule left out\n%s", second, code, out)
+		}
+	}
+
+	// The control for "no row on lib's config": with lib's line out of the workflow, check has that row.
+	if !onWindows {
+		ciRuns(slices.DeleteFunc(slices.Clone(ci), func(line string) bool { return line == libLine }))
+		commit("lib's line left out")
+		var without []struct {
+			Msg string `json:"msg"`
+		}
+		member(t, document(t, dir, env, bin, "check", "--json"), "not_checked", &without)
+		const row = "no command was found that runs tsc on lib/tsconfig.json"
+		said := ""
+		for _, r := range without {
+			said += r.Msg + "\n"
+		}
+		if !strings.Contains(said, row) {
+			t.Errorf("with no CI line for lib, check has no row %q\n%s", row, said)
 		}
 	}
 
