@@ -23,7 +23,7 @@ func TestTheScriptsTwoForms(t *testing.T) {
 export pnpm_config_ignore_pnpmfile=true pnpm_config_optional=true pnpm_config_dev=null pnpm_config_production=null
 lists=$(mktemp -d) || exit 1
 trap 'rm -rf "$lists"' EXIT
-pnpm -r licenses list --json >"$lists/pnpm-licences.json" ||
+pnpm -r licenses list --json --production --dev >"$lists/pnpm-licences.json" ||
 	{ echo 'conftest: pnpm did not list the licences' >&2; exit 1; }
 [ -s "$lists/pnpm-licences.json" ] || { echo 'conftest: pnpm listed nothing' >&2; exit 1; }
 ` + flags + ` "$lists/pnpm-licences.json"` + "\n",
@@ -98,7 +98,7 @@ func TestTheScriptMakesTheLicenceList(t *testing.T) {
 			if code != c.ends || !strings.Contains(said, c.why) || ran != (c.why == "") {
 				t.Fatalf("ended %d, want %d and %q:\n%s", code, c.ends, c.why, said)
 			}
-			if ran && (!strings.Contains(said, "asked: -r licenses list --json true true null null") || !strings.Contains(said, c.says)) {
+			if ran && (!strings.Contains(said, "asked: -r licenses list --json --production --dev true true null null") || !strings.Contains(said, c.says)) {
 				t.Errorf("the list: %s", said)
 			}
 			if !ran {

@@ -57,9 +57,10 @@ and `/ . _ - *` alone, with no empty part, `.` or `..`. A build refuses an entry
 package, a pattern starting `**/` is held to the package's folder, and the folder takes the same signs.
 
 A policy's options may also hold `list`, and the one word served is `pnpm-licences`: the script then makes pnpm's list
-of the licences of every project's packages (`pnpm -r licenses list --json`) in a folder of its own, and hands it to the
+of the licences of every project's packages (`pnpm -r licenses list --json --production --dev`) in a folder of its own, and hands it to the
 run as one more input, which every policy of the run sees. The policy that judges it takes exactly one path that starts
-with `/` and ends with `/pnpm-licences.json`, so no file git tracks stands in for it, and it denies an empty list, the
+with `/`, or on Windows with a drive letter and `/` (`^([A-Za-z]:)?/`, since Git's shell hands Conftest `C:/...`),
+and ends with `/pnpm-licences.json`, so no file git tracks stands in for it, and it denies an empty list, the
 licence `Unknown`, and a dependency a `package.json` declares that the list does not hold. The script keeps the
 project's `.pnpmfile.cjs` out, sets `optional`, `dev` and `production` over the project's settings, and ends red where
 `pnpm-workspace.yaml` starts a line with `only`. It ends with Conftest's own exit code, and red where pnpm fails or
