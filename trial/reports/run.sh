@@ -1,7 +1,10 @@
 # A trial, never merged: each example policy's built script over a report a real runner wrote.
 set -u
 root=$PWD
-work=$(mktemp -d)
+# Windows' own temporary folder is named with a short "RUNNER~1", and Playwright then loads itself twice.
+tmp=${RUNNER_TEMP:-/tmp}
+command -v cygpath >/dev/null && tmp=$(cygpath -u "$tmp")
+work=$(mktemp -d "$tmp/words.XXXXXX")
 built=$(mktemp -d)
 # Outside the projects: a log written there would be a file newer than the report.
 logs=$(mktemp -d)
