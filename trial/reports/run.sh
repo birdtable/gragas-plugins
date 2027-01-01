@@ -3,6 +3,8 @@ set -u
 root=$PWD
 work=$(mktemp -d)
 built=$(mktemp -d)
+# Outside the projects: a log written there would be a file newer than the report.
+logs=$(mktemp -d)
 (cd plugins/conftest && TRIAL_OUT=$built GOWORK=off go test -count=1 -v -run '^TestTrialWritesTheReportPolicies$' .) || exit 1
 (cd "$work" && npm install --no-audit --no-fund vitest@5.1.2 @playwright/test@1.66.1 >/dev/null) || exit 1
 PATH=$work/node_modules/.bin:$PATH
@@ -24,21 +26,21 @@ start() {
 # gate <green|red> [words the output holds]
 gate() {
 	git add -A
-	sh -c "$line" >line.log 2>&1
+	sh -c "$line" >"$logs/line.log" 2>&1
 	echo "the line ended $?"
-	sh .gragas/presets/conftest/run.sh >gate.log 2>&1
+	sh .gragas/presets/conftest/run.sh >"$logs/gate.log" 2>&1
 	code=$?
 	got=green
 	[ "$code" = 0 ] || got=red
-	if [ "$got" = "$1" ] && grep -q -F -- "${2:-}" gate.log; then
+	if [ "$got" = "$1" ] && grep -q -F -- "${2:-}" "$logs/gate.log"; then
 		echo "TRIAL $name ok: $got"
 	else
 		echo "TRIAL $name NOT: $got ($code), wanted $1 ${2:-}"
-		cat line.log
+		cat "$logs/line.log"
 		cat reports/* 2>/dev/null
 		bad=1
 	fi
-	cat gate.log
+	cat "$logs/gate.log"
 	cd "$root" || exit 1
 }
 
