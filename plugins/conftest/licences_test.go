@@ -18,11 +18,11 @@ func TestTheScriptsTwoForms(t *testing.T) {
 	head := "# made by us\nset -euf\nnames=$(git -c core.quotePath=false ls-files -- ':(glob)*.json')\n" + scriptHead
 	for list, want := range map[string]string{
 		"": head + "exec " + flags + "\n",
-		pnpmLicences: head + `[ ! -f pnpm-workspace.yaml ] || ! grep -q -E "^[\"']?only[\"']?[[:space:]]*:" pnpm-workspace.yaml ||
+		pnpmLicences: head + `lists=$(mktemp -d) || exit 1
+trap 'rm -rf "$lists"' EXIT
+[ ! -f pnpm-workspace.yaml ] || ! grep -q -E "^[\"']?only[\"']?[[:space:]]*:" pnpm-workspace.yaml ||
 	{ echo 'conftest: pnpm-workspace.yaml sets only, which narrows the licence list: take it out' >&2; exit 1; }
 export pnpm_config_ignore_pnpmfile=true pnpm_config_optional=true pnpm_config_dev=null pnpm_config_production=null
-lists=$(mktemp -d) || exit 1
-trap 'rm -rf "$lists"' EXIT
 pnpm -r licenses list --json >"$lists/pnpm-licences.json" ||
 	{ echo 'conftest: pnpm did not list the licences' >&2; exit 1; }
 [ -s "$lists/pnpm-licences.json" ] || { echo 'conftest: pnpm listed nothing' >&2; exit 1; }

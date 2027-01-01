@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -138,6 +139,8 @@ type scripted struct {
 	name     string
 	patterns []string
 	list     string
+	report   string
+	today    bool
 }
 
 // pnpmLicences is the one list the script makes: a fixed word, so no project's or rulebook's text gets into the script.
@@ -150,12 +153,113 @@ const pnpmLicences = "pnpm-licences"
 const licenceList = `[ ! -f pnpm-workspace.yaml ] || ! grep -q -E "^[\"']?only[\"']?[[:space:]]*:" pnpm-workspace.yaml ||
 	{ echo 'conftest: pnpm-workspace.yaml sets only, which narrows the licence list: take it out' >&2; exit 1; }
 export pnpm_config_ignore_pnpmfile=true pnpm_config_optional=true pnpm_config_dev=null pnpm_config_production=null
-lists=$(mktemp -d) || exit 1
-trap 'rm -rf "$lists"' EXIT
 pnpm -r licenses list --json >"$lists/pnpm-licences.json" ||
 	{ echo 'conftest: pnpm did not list the licences' >&2; exit 1; }
 [ -s "$lists/pnpm-licences.json" ] || { echo 'conftest: pnpm listed nothing' >&2; exit 1; }
 `
+
+// ownFolder makes the folder for what a run makes itself. A policy knows each file there by its whole path.
+const ownFolder = `lists=$(mktemp -d) || exit 1
+trap 'rm -rf "$lists"' EXIT
+`
+
+// reportFiles is where each report a policy may ask for stands, below the folder the script runs in.
+var reportFiles = map[string]string{
+	"go":         "reports/go.json",
+	"lychee":     "reports/lychee.json",
+	"node":       "reports/node.xml",
+	"playwright": "reports/playwright.json",
+	"vitest":     "reports/vitest.json",
+}
+
+// freshReports is the script's look at the reports asked, before it copies them: each is a file of the project's own
+// folder reports, not in git, dated no later than now and no earlier than any file git knows or would take. Each
+// command's own exit is looked at. The words %[1]s are the reports' paths, and %[2]s leaves every report out of git's
+// list of new files.
+const freshReports = `red() { printf 'conftest: %%s %%s\n' "$1" "$2" >&2; exit 1; }
+[ -d reports ] && [ ! -L reports ] && [ ! -e reports/.git ] && [ ! -L reports/.git ] || red reports 'is no folder of the project itself'
+git ls-files -z >"$lists/tracked" || red git 'did not list the files'
+git ls-files -z --others --exclude-standard -- .%[2]s >"$lists/others" || red git 'did not list the files'
+: >"$lists/now"
+for report in %[1]s; do
+	[ -f "$report" ] && [ ! -L "$report" ] && [ -s "$report" ] || red "$report" 'is not there as a file with something in it'
+	tracked=0
+	git ls-files --error-unmatch -- ":(icase)$report" >/dev/null 2>&1 || tracked=$?
+	[ "$tracked" = 1 ] || red "$report" 'is in git, or git could not say, and a report in git proves nothing'
+	late=$(find "$report" -newer "$lists/now") || red "$report" 'cannot be read'
+	[ -z "$late" ] || red "$report" 'is dated later than now'
+	newer=$(cat "$lists/tracked" "$lists/others" |
+		xargs -0 sh -c 'for n; do set -- "$@" "./$n"; shift; done; find "$@" -prune -newer "$0"' "$report") ||
+		red "$report" 'cannot be held against every file: one is gone or cannot be read'
+	[ -z "$newer" ] || red "$report" "is older than ${newer%%%%"$nl"*}: run the tests again"
+done
+`
+
+// copied is how a report gets into the run's folder. Conftest reads a file of one JSON value, and go test writes one a
+// line, so Go's lines become an array; a line cut off leaves no JSON. Node's report is XML, which a parser may read
+// though it is cut off, so its last line is looked at.
+func copied(report, to string) string {
+	from := reportFiles[report]
+	switch report {
+	case "go":
+		return `LC_ALL=C awk 'BEGIN { print "[" } NF { if (n++) print ","; print } END { print "]" }' ` + from + ` >"` + to + `" || exit 1` + "\n"
+	case "node":
+		return `last=$(LC_ALL=C awk '{ sub(/\r$/, "") } NF { l = $0 } END { print l }' ` + from + `) || exit 1
+[ "$last" = '</testsuites>' ] || red ` + from + ` 'is cut off: its last line is not </testsuites>'
+cp ` + from + ` "` + to + `" || exit 1
+`
+	}
+	return "cp " + from + ` "` + to + `" || exit 1` + "\n"
+}
+
+// todayFile writes the day in UTC, which a policy cannot ask for itself: its clock is shut off.
+const todayFile = `today=$(LC_ALL=C date -u +%Y-%m-%d) || exit 1
+printf '{"today":"%s"}\n' "$today" >"$lists/today.json" || exit 1
+`
+
+// extras is the script's part that makes the inputs git's list does not hold, and the words that hand them to Conftest.
+func extras(ours []scripted) (made, handed string) {
+	var reports []string
+	licences, today := false, false
+	for _, p := range ours {
+		licences = licences || p.list == pnpmLicences
+		today = today || p.today
+		if p.report != "" {
+			reports = append(reports, p.report)
+		}
+	}
+	slices.Sort(reports)
+	reports = slices.Compact(reports)
+	if len(reports) > 0 {
+		var paths []string
+		others := ""
+		for _, w := range slices.Sorted(maps.Keys(reportFiles)) {
+			others += " ':(exclude)" + reportFiles[w] + "'"
+		}
+		for _, w := range reports {
+			paths = append(paths, reportFiles[w])
+		}
+		made += fmt.Sprintf(freshReports, strings.Join(paths, " "), others)
+		for _, w := range reports {
+			name := "report-" + w + path.Ext(reportFiles[w])
+			made += copied(w, "$lists/"+name)
+			handed += ` "$lists/` + name + `"`
+		}
+	}
+	// After the reports: nothing pnpm does counts against their age.
+	if licences {
+		made += licenceList
+		handed += ` "$lists/pnpm-licences.json"`
+	}
+	if today {
+		made += todayFile
+		handed += ` "$lists/today.json"`
+	}
+	if made != "" {
+		made = ownFolder + made
+	}
+	return made, handed
+}
 
 // patternRe is what a pattern may hold: between single quotes in the script none of these ends them, and after
 // ":(glob)" none adds another of git's magic words.
@@ -197,11 +301,12 @@ func script(mark string, ours []scripted) string {
 	}
 	flags := runFlags(presetsDir+"/"+builtConfig, presetsDir+"/"+builtCapabilities, policies)
 	run := program + " " + strings.Join(flags, " ") + " -- \"$@\""
-	if !slices.ContainsFunc(ours, func(p scripted) bool { return p.list == pnpmLicences }) {
+	made, handed := extras(ours)
+	if made == "" {
 		return text + scriptHead + "exec " + run + "\n"
 	}
 	// No exec: the folder goes when the shell ends, which ends with Conftest's own code.
-	return text + scriptHead + licenceList + run + " \"$lists/pnpm-licences.json\"\n"
+	return text + scriptHead + made + run + handed + "\n"
 }
 
 // said is what build writes above a policy, for the findings to read.
@@ -316,7 +421,7 @@ func rulebookFindings(ours []built, runs []wire.Result, dir string, fixtures []s
 	// The script judges no other file, so a proof over one would show what no project sees.
 	if len(ours) > 0 {
 		for _, f := range fixtures {
-			if !slices.Contains([]string{".json", ".yaml", ".yml"}, path.Ext(f)) {
+			if !slices.Contains([]string{".json", ".yaml", ".yml"}, path.Ext(f)) && path.Base(f) != "report-node.xml" {
 				return nil, fmt.Sprintf("the rulebook's policies read .json, .yaml and .yml, and %s is none", f)
 			}
 		}

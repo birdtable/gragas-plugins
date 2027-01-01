@@ -20,10 +20,13 @@ const presetsDir = ".gragas/presets/conftest"
 // never give one package or one file, also where a file system does not tell cases apart.
 var policyName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
-// policy is an entry's options: the policy's text, and the list the script makes for it, if any.
+// policy is an entry's options: the policy's text, and what the script makes or fetches for it, if anything: a list, a
+// test or link report, today's date.
 type policy struct {
-	Rego string `json:"rego"`
-	List string `json:"list"`
+	Rego   string `json:"rego"`
+	List   string `json:"list"`
+	Report string `json:"report"`
+	Today  bool   `json:"today"`
 }
 
 // Build writes one policy file for each entry that runs, and beside them the config, the capabilities file and the
@@ -125,7 +128,7 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	}
 	var ours []scripted
 	for _, key := range slices.Sorted(maps.Keys(built)) {
-		ours = append(ours, scripted{key, patterns[key], built[key].List})
+		ours = append(ours, scripted{key, patterns[key], built[key].List, built[key].Report, built[key].Today})
 		p := built[key]
 		text := p.Rego
 		if !strings.HasSuffix(text, "\n") {
@@ -173,10 +176,13 @@ func readEntry(e wire.BuildEntry, at string) (policy, error) {
 	dec := json.NewDecoder(bytes.NewReader([]byte(e.Options)))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&p); err != nil || p.Rego == "" {
-		return p, plugin.Refusedf(at+"/options", "the policy %q needs its options to hold rego, and beside it a list alone", e.Key)
+		return p, plugin.Refusedf(at+"/options", "the policy %q needs its options to hold rego, and beside it list, report and today alone", e.Key)
 	}
 	if p.List != "" && p.List != pnpmLicences {
 		return p, plugin.Refusedf(at+"/options", "the policy %q asks for the list %q, and the script makes %q alone", e.Key, p.List, pnpmLicences)
+	}
+	if p.Report != "" && reportFiles[p.Report] == "" {
+		return p, plugin.Refusedf(at+"/options", "the policy %q asks for the report %q, and the script reads those of %s alone", e.Key, p.Report, strings.Join(slices.Sorted(maps.Keys(reportFiles)), ", "))
 	}
 	blanked, line, why := blank(p.Rego)
 	if why != "" {

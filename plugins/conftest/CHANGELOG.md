@@ -9,6 +9,9 @@ Since 4.0.1.
   all of them the JSON and YAML files their entries name, of those git tracks.
 - A policy's options may ask for `"list": "pnpm-licences"`: the script then hands the run pnpm's list of the
   licences of the installed packages.
+- A policy's options may ask for `"report"`, one of `go`, `lychee`, `node`, `playwright` and `vitest`, and for
+  `"today": true`: the script then hands the run that test or link report, refused where it is absent, in git or older
+  than the code, and the day in UTC.
 
 ## 4.0.1
 

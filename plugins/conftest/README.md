@@ -69,6 +69,38 @@ writes nothing. So:
 - packages made for another system than the one it runs on are not in the list;
 - a proof judges its fixture, named `pnpm-licences.json`, and does not start pnpm.
 
+A policy's options may also hold `report`, one of `go`, `lychee`, `node`, `playwright` and `vitest`, and `today: true`.
+The script then hands the run one more input for each: a copy of the report named `report-<word>.json` (`.xml` for
+Node), and `today.json`, `{"today": "YYYY-MM-DD"}`, the day in UTC. As with the licence list, a policy takes exactly one
+path that starts with `/` and ends with that name. One report serves a whole project, at a fixed path below the folder
+the script runs in, written by the project's own line before the gate, in CI in the same job:
+
+| word | path | the line that writes it |
+| --- | --- | --- |
+| `go` | `reports/go.json` | `go test -json ./... > reports/go.json` |
+| `vitest` | `reports/vitest.json` | `vitest run --reporter=json --outputFile=reports/vitest.json` |
+| `playwright` | `reports/playwright.json` | `PLAYWRIGHT_JSON_OUTPUT_NAME=reports/playwright.json playwright test --reporter=json` |
+| `node` | `reports/node.xml` | `node --test --test-reporter=junit --test-reporter-destination=reports/node.xml` |
+| `lychee` | `reports/lychee.json` | `lychee --format json --output reports/lychee.json .` |
+
+The folder `reports` is in no folder's place by a link and has no `.git`. A run ends red where an asked report is not
+there, is empty, is a link, is in git, is dated later than now, or is older than a file git tracks or would take (the
+five report paths left out), or where a tracked file is gone. Go's lines reach a policy as the elements of one array,
+so each is an item of the input. A Node report whose last line is not `</testsuites>` is red. What the report says is
+the policy's to judge: a policy without those lines proves less.
+
+What stays unseen:
+
+- a file deleted or renamed, where git was told of it, and a file put back with an older time;
+- a report brought by a cache or an artifact, a run narrowed to some tests or packages, and that a report is whatever
+  the project's own line wrote;
+- Vitest's report leaves out errors outside a test, so the test line's own exit code has to end the job;
+- Node's report cannot tell an empty `describe` from a test;
+- the gate's line must not be cached, since the same commit can be green today and red tomorrow, and the day is UTC's.
+
+The script needs `find`, `xargs`, `cat`, `cp`, `date` and `rm` for these, as a shell on Linux, macOS or Git for Windows
+has them.
+
 One run judges every policy, over the files git tracks that any pattern names. Conftest reads each by its ending,
 `.json`, `.yaml` or `.yml`, and hands all of them to every policy as one input, `[{"path": ..., "contents": ...}]`, a
 document to an item. So a policy:
