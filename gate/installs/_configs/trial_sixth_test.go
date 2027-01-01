@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -197,6 +198,105 @@ func TestTrialProveConftest(t *testing.T) {
 			}
 			if got != want {
 				t.Errorf("%s: %q, want %q", c.Binding, got, want)
+			}
+		}
+		if cells == 0 {
+			t.Errorf("%s has no cell", id)
+		}
+	}
+}
+
+// TestTrialProveConftestKinds: one rule of each kind of policy in one book, so that
+// one run holds them all: plain, lines, licence list, report and today.
+func TestTrialProveConftestKinds(t *testing.T) {
+	onHostedRunner(t)
+	program, err := installed("conftest")()
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := trialEnv(t)
+	dir := owned(t)
+	from, err := filepath.Abs(bundle(t, "conftest"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	version, _ := readManifest(t, from)["version"].(string)
+
+	of := func(suffix string) string {
+		return "some f in input\n\tendswith(f.path, \"/" + suffix + "\")\n\t"
+	}
+	kinds := []struct {
+		key, path, asks, body, good, bad string
+	}{
+		{"plain", "config.json", "", "some f in input\n\tf.contents.plain\n\tat := f.path", `{"plain":false}`, `{"plain":true}`},
+		{"words", "notes.txt", `,"read":"lines"`, of("gragas-text.json") + "some g in f.contents\n\tcontains(g.contents, \"forbidden\")\n\tat := g.path", "allowed", "forbidden"},
+		{"licences", "pnpm-licences.json", `,"list":"pnpm-licences"`, of("pnpm-licences.json") + "f.contents[\"GPL-3.0\"]\n\tat := f.path", `{"MIT":[]}`, `{"GPL-3.0":[]}`},
+		{"report", "report-go.json", `,"report":"go"`, of("report-go.json") + "some e in f.contents\n\te.Action == \"fail\"\n\tat := f.path", `[{"Action":"pass"}]`, `[{"Action":"fail"}]`},
+		{"dated", "today.json", `,"today":true`, of("today.json") + "f.contents.today > \"2000-01-01\"\n\tat := f.path", `{"today":"1999-01-01"}`, `{"today":"2001-01-01"}`},
+	}
+	files := tables(project{glob: "**/*.json", bound: []binding{{key: "one", scoped: true}}}, "conftest", "config")
+	rules := ""
+	for i, k := range kinds {
+		n := strconv.Itoa(i + 1)
+		rego, err := json.Marshal("package gragas." + k.key + "\n\nimport rego.v1\n\ndeny contains {\"msg\": \"" + k.key +
+			"\", \"file\": at} if {\n\t" + k.body + "\n}\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		rules += `{"id":"go.errors.` + n + `","statement":"Hold the key.","strength":"must","status":"active","origin":"authored",` +
+			`"scopes":["s-1"],"tags":["go","go.errors","lang"],"sources":[{"ref":"effective-go","backs":"statement"}],` +
+			`"pairs":[{"number":1,"target":"config"}],"bindings":[{"tool":"conftest","target":"config","entry":"` + k.key + `",` +
+			`"options":{"rego":` + string(rego) + k.asks + `},"severity":"error","rung":1,"run_point":"push","pair":1,"pair_path":"` + k.path + `"}]}` + "\n"
+		ext := filepath.Ext(k.path)
+		files["rulebook/pairs/go.errors."+n+"/1/good"+ext] = k.good + "\n"
+		files["rulebook/pairs/go.errors."+n+"/1/bad"+ext] = k.bad + "\n"
+	}
+	files["rulebook/lang/go/rules/errors.jsonl"] = rules
+	for name, text := range files {
+		write(t, filepath.Join(dir, filepath.FromSlash(name)), text)
+	}
+
+	bin := gragas(t)
+	env = append(env, "GRAGAS_CONFIG="+toolSettings(t, "conftest@0.71.1", program, sandboxOf(read)), "COLUMNS=10000")
+	run(t, dir, env, "git", "init", "--quiet")
+	run(t, dir, env, "git", "config", "user.name", "Example Person")
+	run(t, dir, env, "git", "config", "user.email", "person@example.invalid")
+	if err := approve(dir, dir, env, bin, from, "conftest@"+version); err != nil {
+		t.Fatal(err)
+	}
+	run(t, dir, env, bin, "preset", "--apply")
+	run(t, dir, env, "git", "add", "-A")
+	run(t, dir, env, "git", "commit", "--quiet", "-m", "the book of every kind")
+
+	out, code := try(dir, env, bin, "prove", "--apply", "--level", "isolated", "--json")
+	t.Logf("TRIAL kinds prove ended %d\n%s", code, out)
+	data, err := os.ReadFile(filepath.Join(dir, "rulebook", "proof", "grid.json"))
+	if err != nil {
+		t.Fatalf("prove wrote no grid: %v", err)
+	}
+	t.Logf("TRIAL kinds grid\n%s", data)
+	var grid struct {
+		Cells []struct {
+			Binding string `json:"binding"`
+			Tool    string `json:"tool"`
+			Result  string `json:"result"`
+			Reason  string `json:"reason"`
+		} `json:"cells"`
+	}
+	if err := json.Unmarshal(data, &grid); err != nil {
+		t.Fatal(err)
+	}
+	for i, k := range kinds {
+		id := "go.errors." + strconv.Itoa(i+1)
+		cells := 0
+		for _, c := range grid.Cells {
+			if c.Tool != "conftest" || !strings.HasPrefix(c.Binding, id+"#") {
+				continue
+			}
+			cells++
+			t.Logf("TRIAL kinds cell %s %s: %s %s", k.key, c.Binding, c.Result, c.Reason)
+			if c.Result != "pass" || c.Reason != "" {
+				t.Errorf("%s %s: %q %q, want pass", k.key, c.Binding, c.Result, c.Reason)
 			}
 		}
 		if cells == 0 {
