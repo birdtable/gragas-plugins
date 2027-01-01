@@ -68,6 +68,9 @@ A file in which Spectral knows no format, an empty one among them, is "did not r
 project's own ruleset it is too, unless a rule that names no format is on: that rule did read the file. A file without
 the part a rule looks at is clean.
 
+`report` counts the results of the project's own `spectral lint --format json` run by rule and file. A report that is
+empty, cut off or of another form is an error, never a count of none.
+
 The release brings `@scarf/scarf` 1.4.0, whose install script reports the install to its maker when the package is
 installed without `--ignore-scripts`.
 
