@@ -271,7 +271,7 @@ func (o *outside) element(from, to int) {
 		at, _ := o.trim(from+3, to)
 		name, call := o.code[at:to], required1.FindStringSubmatch(o.text[at:to])
 		if at < to && (o.code[at] == '[' || call != nil && (o.placedFrom(call[1]) || o.takes(call[1])) ||
-			nameAlone.MatchString(name) && (o.placedName(name) || o.listedOnly(name) && o.takes(o.whole[name]))) {
+			nameAlone.MatchString(name) && o.listedOnly(name) && (o.placedName(name) || o.takes(o.whole[name]))) {
 			o.element(at, to)
 		} else {
 			o.say(from, to)

@@ -207,10 +207,14 @@ func TestTheFilesTakenInAreFollowedAsTheConfigIs(t *testing.T) {
 // TestABuiltLineWithMoreDoneToItIsNotThePlacedFile: a name stands for the placed file only where the statement ends
 // after the require.
 func TestABuiltLineWithMoreDoneToItIsNotThePlacedFile(t *testing.T) {
-	text := `const preset = require("` + builtTarget + `").concat(require("other")); module.exports = [...preset];`
-	found, _ := notFollowed([]wire.Config{{Path: "eslint.config.cjs", Data: &wire.Bytes{Data: []byte(text)}}}, nil)
-	if want := []string{"...preset from " + builtTarget}; !slices.Equal(found, want) {
-		t.Errorf("not followed %q, want %q", found, want)
+	for _, text := range []string{
+		`const preset = require("` + builtTarget + `").concat(require("other")); module.exports = [...preset];`,
+		`const preset = require("` + builtTarget + `"); preset.push(require("other")); module.exports = [...preset];`,
+	} {
+		found, _ := notFollowed([]wire.Config{{Path: "eslint.config.cjs", Data: &wire.Bytes{Data: []byte(text)}}}, nil)
+		if want := []string{"...preset from " + builtTarget}; !slices.Equal(found, want) {
+			t.Errorf("%s: not followed %q, want %q", text, found, want)
+		}
 	}
 }
 
