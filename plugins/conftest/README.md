@@ -64,7 +64,8 @@ document to an item. So a policy:
   so "only at the root" can't be proven and run alike;
 - gets one item for each document of a YAML file and for each element of a file whose top is an array. A file that is
   `[]` is not in the input at all, so a policy that needs a file denies where its `path` is missing;
-- reads YAML as version 1.1: the key `on` of a workflow arrives as `true`;
+- reads YAML as version 1.1: the key `on` of a workflow arrives as `"true"`, and as `"on"` where the file quotes it, so
+  a policy over workflows takes both;
 - puts the path and the rule into `msg`, since Conftest prints `Combined` for the file;
 - gives each finding as `{"msg": ..., "file": <path>}`. Without a file of those asked, a proof did not run;
 - gives `msg` as text: Conftest drops an entry of `deny` that is neither text nor an object without a word.
@@ -78,10 +79,13 @@ The limits:
   run line and the gate that runs it sees Conftest's exit code alone.
 - A named file of another ending, and one that does not parse, end the run red. A policy whose patterns name no file,
   while another's do, is said on standard error and does not end the run red.
-- Conftest starts a new document only at a line that is `---` and nothing else, in the file's own line ends. After a
-  separator written otherwise it reads the first document alone.
+- Conftest starts a new document only at a line that is `---` and nothing else, in the file's own line ends, and reads
+  the first document alone where one is written otherwise. So the script looks at every YAML file first, and ends red,
+  with file and line, at: a line starting `---` that holds anything more (unless only blank lines and comments stand
+  above it); a document after a `...` line with no `---` between; mixed line ends, a CR alone or a Unicode line end; and
+  UTF-16. A file all in CRLF is read whole.
 - A name git quotes (a line's end, a quote, a backslash or a control character), a named submodule or link to a folder,
   an empty list and a list too long for the system each end the run red. The list is never split over several runs: a
   policy would see a part of the files.
 - A rulebook with no policy builds no script, so a printed run line ends red.
-- The script needs `sh`, `git` and `sed`; on Windows, Git's own shell has them.
+- The script needs `sh`, `git`, `sed`, `awk` and `tail`; on Windows, Git's own shell has them.

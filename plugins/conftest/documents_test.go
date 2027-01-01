@@ -46,6 +46,7 @@ func TestTheScriptRefusesADocumentConftestWouldDrop(t *testing.T) {
 		"LF, then CRLF":                     {"a: 1\n---\nb: 2\r\n", 3},
 		"a CR alone":                        {"a: 1\r---\rb: 2\n", 1},
 		"an end line between two documents": {"a: 1\n...\nb: 2\n", 3},
+		"CRLF, the last line in LF":         {"a: 1\r\nb: 2\n", 2},
 		"a Unicode line end":                {"a: 1\u2028---\u2028b: 2\n", 1},
 		"UTF-16":                            {"\xff\xfea\x00", 1},
 	} {
@@ -55,6 +56,8 @@ func TestTheScriptRefusesADocumentConftestWouldDrop(t *testing.T) {
 			env := append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
 				"PATH="+stub+string(os.PathListSeparator)+os.Getenv("PATH"))
 			for file, text := range map[string]string{
+				// e.yml is read first, and nothing of it counts for f.yml.
+				"e.yml":     "a: 1\r\n---\r\nb: 2\r\n",
 				"f.yml":     c.text,
 				builtScript: script("made by us", []scripted{{"a", []string{"*.yml"}}}),
 			} {
@@ -62,7 +65,7 @@ func TestTheScriptRefusesADocumentConftestWouldDrop(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			for _, args := range [][]string{{"init", "--quiet"}, {"-c", "core.autocrlf=false", "add", "f.yml"}} {
+			for _, args := range [][]string{{"init", "--quiet"}, {"-c", "core.autocrlf=false", "add", "e.yml", "f.yml"}} {
 				cmd := exec.Command(git, args...)
 				cmd.Dir, cmd.Env = dir, env
 				if out, err := cmd.CombinedOutput(); err != nil {
