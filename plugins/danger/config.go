@@ -111,6 +111,13 @@ func (Danger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 					miss(r, "files", "the rule judges the whole change, so every folder and file is checked", []string{pkg.Folder})
 				}
 			}
+			// The rule file does not read the built file, so in a project's run a warning fails as an error does. A rule
+			// the request lists as lowered is named below.
+			if level == wire.SeverityWarning && !slices.ContainsFunc(req.Level, func(l wire.RuleLevel) bool { return slices.Contains(e.Rules, l.Rule) }) {
+				for _, r := range e.Rules {
+					miss(r, "level", "a project's run fails on this rule as on an error", []string{pkg.Folder})
+				}
+			}
 			if was, ok := rules[e.Key]; !ok || was.Level == wire.SeverityWarning {
 				rules[e.Key] = ruleSetting{Level: level}
 			}

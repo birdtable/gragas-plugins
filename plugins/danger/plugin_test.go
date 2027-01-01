@@ -51,7 +51,8 @@ func TestAPlanRunsDangerOverTheExample(t *testing.T) {
 func TestTheBuiltFileSetsTheRulesAndTheirLevel(t *testing.T) {
 	entry := wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: "supply.bumps.1", Target: "config", Severity: wire.SeverityWarning, Rules: []string{"supply.bumps.1"}}}
 	out, err := Danger{}.Build(wire.BuildRequest{Packages: []wire.BuildPackage{{Entries: []wire.BuildEntry{entry}}}})
-	if err != nil || len(out.Files) != 1 || len(out.NotDone) != 0 {
+	// A project's run does not read the level, so a warning is named as not done.
+	if err != nil || len(out.Files) != 1 || len(out.NotDone) != 1 || out.NotDone[0].What != "level" {
 		t.Fatalf("%+v %v", out, err)
 	}
 	back, err := Danger{}.Entries(wire.EntriesRequest{Gathered: wire.Gathered{Config: conf(out.Files[0].Text)}, Target: "config"})

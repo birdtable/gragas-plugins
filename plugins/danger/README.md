@@ -16,6 +16,7 @@ did not happen, never a clean one.
 - Danger compares commits: what is not committed is not judged, so a hook before a commit sees nothing of it.
 - A project's run is its own gate step, and the step sees only the exit code.
 - The rule file does not read `rules.json`: a project's run judges the rule at error whatever the built file says.
+  `build` names a rule at warning or on trial under `not_done`.
 - The run line names a rule file in the rules package, which no release of it holds yet.
 - A `.gitattributes` in a project can hide a change's lines. The rule reads whole files.
 - In a partial clone `git` may fetch a missing object over the network.
