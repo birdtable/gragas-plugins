@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -190,19 +191,32 @@ func textOf(files []wire.File) []byte {
 	return out.Bytes()
 }
 
-// fixtureReads is the reads of a proof's files, whose bytes the document holds. A name a read would take for a pattern
-// is refused.
+// fixtureReads is the reads of a proof's files, whose bytes the document holds: one a file, or, of more than a round
+// holds, one a folder they lie in, which gives more than the files asked. A name a read would take for a pattern is
+// refused.
 func fixtureReads(fixtures []string) ([]wire.Step, error) {
-	// A round holds no more steps.
-	if len(fixtures) > 16 {
-		return nil, plugin.Refusedf("/body/fixtures", "a policy that reads lines is proven over 16 files at most")
-	}
-	steps := []wire.Step{}
+	folders := []string{}
 	for i, f := range fixtures {
 		if !plain(f) || strings.ContainsAny(f, signs) {
 			return nil, plugin.Refusedf(fmt.Sprintf("/body/fixtures/%d", i), "the fixture %q is not a plain path without %s", f, signs)
 		}
-		steps = append(steps, wire.Step{Read: &wire.Read{Glob: f}})
+		// path.Join leaves "*" alone for the root.
+		if all := path.Join(path.Dir(f), "*"); !slices.Contains(folders, all) {
+			folders = append(folders, all)
+		}
+	}
+	// A round holds no more steps.
+	const most = 16
+	globs := fixtures
+	if len(globs) > most {
+		globs = folders
+	}
+	if len(globs) > most {
+		return nil, plugin.Refusedf("/body/fixtures", "a policy that reads lines is proven over files in %d folders at most", most)
+	}
+	steps := []wire.Step{}
+	for _, g := range globs {
+		steps = append(steps, wire.Step{Read: &wire.Read{Glob: g}})
 	}
 	return steps, nil
 }
