@@ -69,7 +69,7 @@ One form is read from another file than tsc would read in the project: `"extends
 tracked and a file or link named `base`, with no ending, stands beside it untracked. tsc takes `base` first; only
 `base.json` is placed, and nothing says so.
 
-## Comments, and no report
+## Comments
 
 `comments` lists the directives `tsc` reads: `@ts-ignore` and `@ts-expect-error`, which silence the first line below
 them that is neither blank nor a `//` comment, and `@ts-nocheck` at the top of a file, which silences all of it. A
@@ -77,7 +77,32 @@ comment is listed with its own line and the last line it silences. Its own line 
 told from code, so a directive inside one is listed too. A block comment is listed by its last line, the one tsc reads,
 and a text past 4096 bytes is cut. The forms are held to TypeScript 6.0.3.
 
-There is no `report`: a diagnostic does not say which option found it. The manifest holds the try under `cannot`.
+## Report
+
+`report` counts the diagnostics of the project's own run. Make it with the line `gragas` prints for the run, the one
+over `tsc.shown.rsp` where there is one (`wiring.run_line_shown`, else `wiring.run_line`), with two flags more:
+
+```sh
+node_modules/.bin/tsc --noEmit @<tsc.shown.rsp> --pretty false --extendedDiagnostics > tsc.txt
+```
+
+Where there is only `wiring.run_line`, add `--incremental false` too, and with `composite` also `--composite false`: a
+run answered from its `.tsbuildinfo` checks no types. Start it at the repository's root: the report names files from the
+folder it was started in.
+
+A diagnostic does not say which option found it, so every one counts under the entry `strict`, and with that under each
+rule of it. The count is by file: an error that moves to another file is one more there. Files below `.sst/` and
+`node_modules/` are not counted.
+
+An error, never a count: a report that does not end in the block `--extendedDiagnostics` writes (`tsc` did not run, or
+the report is cut) or holds two runs, one of `Files: 0`, one with colour codes, a diagnostic with no file, one on a
+`.json` file or `TS6379` (the config is at fault, and `tsc` shows no other), a file outside the project, and a block
+with no `Check time:` line: `tsc` checked no types, as with a syntax error, which leaves out every type error.
+
+What a report cannot tell, so it passes with a lower count:
+
+- which options it was made with: a run without the strictest ones finds less.
+- `.sst/` that is not there while `sst.config.ts` is: the types it holds are missing.
 
 ## What works today
 

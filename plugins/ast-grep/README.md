@@ -61,7 +61,9 @@ set, it says of no rule that it is held.
 - `gragas build` writes `rules.yml` from the rulebook's bindings.
 - A rule on trial is written as a warning and one at info as a hint, and `compare` looks for that, in the built file
   and in a project's own copy.
-- The run line gragas asks a project for is `node_modules/.bin/ast-grep scan`, over the whole project.
+- The run line gragas asks a project for is `node_modules/.bin/ast-grep scan --no-ignore hidden`, over the whole project.
+  Without the flag `ast-grep` skips hidden folders, and a rule about a file in `.github/` is never read. A CI line
+  without it does not count.
 - `gragas prove` runs the rules' example pairs with that file. If it says that it leaves the tool out, name the
   level with `--level`.
 - `gragas plugin record` records a run of the tool.

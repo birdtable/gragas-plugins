@@ -55,6 +55,12 @@ To name it for every project, write the `lychee@0.24.2` line in the tools file i
 Set `sandbox: netblock` in the settings file: gragas reads this plugin's config only behind that block.
 gragas's `docs/settings.md`, "Which reads need the block", says more.
 
+`report` counts the dead and timed out links of the project's own `lychee --format json` run by rule and file. A report
+that is empty, cut off, of another form, of no checked link (`total` 0) or counts a failure it does not name is an
+error, never a count of none. The files lychee passes over are named on stderr alone, so a report cannot tell them from
+clean ones, and a link of a status lychee cannot place (`unknown`) is in neither list it counts. Start the run at the
+repository's root: the report names files from the folder it was started in.
+
 ## A project's own lines
 
 `.gragas/presets/lychee/project.toml` holds settings of lychee's, and is held to the allowlist a config is held to. Its

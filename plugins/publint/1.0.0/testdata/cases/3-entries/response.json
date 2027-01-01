@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "USE_FILES",
+        "on": false
+      },
+      {
+        "key": "targets",
+        "on": true,
+        "severity": "error"
+      }
+    ]
+  }
+}

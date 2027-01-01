@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "severity",
+        "message": "SC2164: Use cd ... || exit.",
+        "path": "publish",
+        "line": 2,
+        "column": 1,
+        "severity": "error"
+      }
+    ]
+  }
+}

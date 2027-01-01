@@ -1,0 +1,5 @@
+#!/bin/sh
+while [ "$1" != -- ]; do shift; done
+shift 2
+for n; do echo "<${n##*/}>"; cat "$n"; done
+exit 3

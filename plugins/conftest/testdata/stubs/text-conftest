@@ -1,0 +1,4 @@
+#!/bin/sh
+for n; do last=$n; done
+printf '%s\n' "$last" >where
+cat "$last"

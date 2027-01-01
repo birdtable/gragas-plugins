@@ -63,7 +63,7 @@ func TestManifestRunsTheSecondFile(t *testing.T) {
 	m := manifest(t)
 	wiring, _ := m["wiring"].(map[string]any)
 	needs, _ := m["needs"].([]any)
-	if wiring["run_line_shown"] != "node_modules/.bin/ast-grep scan --rule {shown}" || !slices.Contains(needs, any("run-line-shown")) {
+	if wiring["run_line_shown"] != "node_modules/.bin/ast-grep scan --no-ignore hidden --rule {shown}" || !slices.Contains(needs, any("run-line-shown")) {
 		t.Errorf("wiring.run_line_shown is %v and needs is %v", wiring["run_line_shown"], needs)
 	}
 }

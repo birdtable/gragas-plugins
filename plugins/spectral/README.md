@@ -46,6 +46,17 @@ definition (`given`, `then` and the rest, without `severity`) as the value; its 
 to warning is written at `warn`, one left out or set to report is not on, and what only some folders ask is named as not
 done. Two entries of one key in a folder are refused.
 
+The entry of a declared rule may hold `options`, which `build` writes as the `functionOptions` of its definition's one
+`then`, so that a project says a choice of its own, such as the casing of a kind of name, and the rulebook holds the
+rest. For `casing`, `type` is one of `flat`, `camel`, `pascal`, `kebab`, `cobol`, `snake` and `macro`. Refused, with the
+entry's name: options on a rule of `spectral:oas` or on one Spectral reports itself, on a definition whose `then` is a
+list or holds `functionOptions` already, options that are no mapping, and another casing. Spectral itself judges the
+options of the other functions. A folder whose options differ from the root's is named as not done.
+
+A built ruleset that writes an entry's options names those rules on the line below the mark, so that `entries` gives
+the options back apart from the definition. The options are read from the definition itself; `functionOptions` that a
+definition holds of its own stay in it. A name there that is no declared rule with `functionOptions` is refused.
+
 A rule on trial is written at `warn`. A folder that has a rule on trial where the root enforces it, or the other way
 round, is named as not done.
 
@@ -67,6 +78,16 @@ given, rather than lint the others and pass. Every file of a document has to be 
 A file in which Spectral knows no format, an empty one among them, is "did not run" under the built ruleset. Under a
 project's own ruleset it is too, unless a rule that names no format is on: that rule did read the file. A file without
 the part a rule looks at is clean.
+
+`report` counts the results of the project's own run by rule and file. Make it at the repository's root, since the
+report names files from the folder it was started in:
+
+```sh
+spectral lint --format json --fail-on-unmatched-globs <documents> > spectral.json
+```
+
+Without `--fail-on-unmatched-globs` a pattern that matches no document is not refused. A report that is empty, cut off or
+of another form is an error, never a count of none. A report without findings cannot show which files were read.
 
 The release brings `@scarf/scarf` 1.4.0, whose install script reports the install to its maker when the package is
 installed without `--ignore-scripts`.

@@ -1,0 +1,275 @@
+package main
+
+import (
+	"encoding/json"
+	"maps"
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+// written is the built file of a policy named name, as a read brings it.
+func written(name string) wire.File {
+	return file(presetsDir+"/"+name+".rego", header(said{Severity: wire.SeverityError})+"package gragas."+name+"\n\ndeny contains \"x\" if input.bad\n")
+}
+
+func ran(stdout string) wire.Result {
+	exit := 0
+	return wire.Result{Round: 1, Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte(stdout)}, Files: []wire.File{}}
+}
+
+func TestTheRulebooksRunStandsApartFromTheProjects(t *testing.T) {
+	config := []wire.Config{conf(configFile, "policy = \".gragas/presets/conftest\"\nno-fail = true\n")}
+	got, err := Conftest{}.Plan(wire.PlanRequest{Gathered: gathered(config, read(0, 0, written("a"), written("b"))),
+		For: wire.ForRun, Target: "config", Round: 1, Fixtures: []string{"--no-fail.json", "f.yml"}})
+	if err != nil || len(got.Steps) != 1 {
+		t.Fatalf("%+v, %v", got, err)
+	}
+	argv := got.Steps[0].Run.Argv
+	for _, want := range []string{"--capabilities", "--show-builtin-errors", "--no-fail=false", "--suppress-exceptions=false",
+		"--quiet=false", "--ignore=", "--data=", "--update=", "--all-namespaces", "--parser=", "--combine",
+		"{scratch}/" + presetsDir + "/a.rego", "{scratch}/" + presetsDir + "/b.rego"} {
+		if !slices.Contains(argv, want) {
+			t.Errorf("no %s in %v", want, argv)
+		}
+	}
+	if end := slices.Index(argv, "--"); end < 0 || !slices.Equal(argv[end+1:], []string{"{scratch}/--no-fail.json", "{scratch}/f.yml"}) {
+		t.Errorf("the files do not stand after --: %v", argv)
+	}
+	if len(got.Steps[0].Run.Place) != 2 {
+		t.Errorf("%d files placed", len(got.Steps[0].Run.Place))
+	}
+}
+
+func TestAProofOverAFileTheScriptLeavesOutDidNotRun(t *testing.T) {
+	if got, why := rulebookFindings([]built{{name: "a", severity: wire.SeverityError}}, nil, "/s", []string{"f.yml", "f.toml"}); !strings.Contains(why, "f.toml is none") {
+		t.Errorf("%+v, %q", got, why)
+	}
+}
+
+func TestAFailureOfAPolicyAtWarningDidNotRun(t *testing.T) {
+	ours := []built{{name: "a", severity: wire.SeverityWarning}}
+	runs := []wire.Result{ran(`[{"filename":"Combined","namespace":"gragas.a","successes":0,"failures":[{"msg":"bad","metadata":{"file":"/s/f"}}]}]`)}
+	if got, why := rulebookFindings(ours, runs, "/s", []string{"f.yml"}); !strings.Contains(why, "a failure") {
+		t.Errorf("%+v, %q", got, why)
+	}
+}
+
+func TestARulebookPolicyThatCheckedNothingDidNotRun(t *testing.T) {
+	ours := []built{{name: "a", severity: wire.SeverityError}}
+	result := func(successes int, more string) []wire.Result {
+		return []wire.Result{ran(`[{"filename":"Combined","namespace":"gragas.a","successes":` + strconv.Itoa(successes) + more + `}]`)}
+	}
+	failed := func(metadata string) []wire.Result {
+		return result(0, `,"failures":[{"msg":"bad"`+metadata+`}]`)
+	}
+	for name, c := range map[string]struct {
+		runs []wire.Result
+		why  string
+	}{
+		"passed":             {result(1, ""), ""},
+		"a warning at error": {result(0, `,"warnings":[{"msg":"w","metadata":{"file":"/s/f"}}]`), "a warning"},
+		"nothing":            {result(0, ""), "checked nothing"},
+		"an exception":       {result(1, `,"exceptions":[{"msg":"e"}]`), "exceptions"},
+		"no result":          {[]wire.Result{ran(`[]`)}, "checked nothing"},
+		"a run too few":      {nil, "runs"},
+		"no file named":      {failed(""), "names no file"},
+		"a file unasked":     {failed(`,"metadata":{"file":"/scratch/other.yml"}`), "names no file"},
+	} {
+		_, why := rulebookFindings(ours, c.runs, "/scratch", []string{"f.yml"})
+		if (c.why == "") != (why == "") || !strings.Contains(why, c.why) {
+			t.Errorf("%s: %q, want %q", name, why, c.why)
+		}
+	}
+	got, why := rulebookFindings(ours, failed(`,"metadata":{"file":"/scratch/f.yml"}`), "/scratch", []string{"f.yml"})
+	if why != "" || len(got) != 1 || got[0].Key != "a" || got[0].Path != "f.yml" {
+		t.Errorf("a failure: %+v, %q", got, why)
+	}
+}
+
+func TestAFileOfTheRulebooksFolderIsTheRulebooks(t *testing.T) {
+	good := written("a")
+	if _, ours, err := split([]wire.Result{read(0, 0, good)}, nil); err != nil || len(ours) != 1 {
+		t.Fatalf("%+v, %v", ours, err)
+	}
+	for name, f := range map[string]wire.File{
+		"another name":  file(presetsDir+"/more.rego", good.Data.Text()),
+		"no header":     file(presetsDir+"/a.rego", "package gragas.a\n"),
+		"a folder down": file(presetsDir+"/x/a.rego", good.Data.Text()),
+	} {
+		if _, _, err := split([]wire.Result{read(0, 0, f)}, nil); err == nil {
+			t.Errorf("%s: no refusal", name)
+		}
+	}
+}
+
+func TestThePlanHoldsTheCapabilities(t *testing.T) {
+	text := string(capabilities)
+	for _, gone := range []string{"http.send", "net.lookup_ip_addr", "opa.runtime", "rand.intn", "time.now_ns", "json.match_schema", "json.verify_schema", "parse_config"} {
+		if strings.Contains(text, `"name":"`+gone) {
+			t.Errorf("the capabilities allow %s", gone)
+		}
+	}
+	if !strings.Contains(text, `"allow_net":[]`) || !strings.Contains(text, `"name":"count"`) {
+		t.Error("the capabilities hold no empty allow_net, or no count")
+	}
+}
+
+// placedOptions are the options Entries gives for the one policy build writes from given, under a mark line, after
+// edit has changed the placed text.
+func placedOptions(t *testing.T, given map[string]any, edit func(string) string) (map[string]any, error) {
+	t.Helper()
+	options, err := json.Marshal(given)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := ruled("pinned", nil, "r.1")
+	entry.Options = wire.Value(options)
+	built, err := buildOf(wire.BuildRequest{Mark: "made"}, entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	placed := file(presetsDir+"/pinned.rego", edit(built.Files[0].Text))
+	got, err := Conftest{}.Entries(wire.EntriesRequest{Gathered: gathered(nil, read(0, 0, placed)), Target: "config"})
+	if err != nil {
+		return nil, err
+	}
+	if len(got.Entries) != 1 {
+		t.Fatalf("entries = %+v", got.Entries)
+	}
+	var back map[string]any
+	if err := json.Unmarshal([]byte(got.Entries[0].Options), &back); err != nil {
+		t.Fatalf("options = %q: %v", got.Entries[0].Options, err)
+	}
+	return back, nil
+}
+
+const pinnedText = "package gragas.pinned\n\ndeny contains \"<x>\" if input.bad"
+
+func same(text string) string { return text }
+
+// TestAPlacedPolicyReadsBackWithItsOptions: check holds the options of a placed policy against those of the rule's
+// binding, so the entry gives back what build was handed: each key as stated, and none that was left out.
+func TestAPlacedPolicyReadsBackWithItsOptions(t *testing.T) {
+	for _, given := range []map[string]any{
+		{"rego": pinnedText + "\n"},
+		{"rego": pinnedText},
+		{"rego": pinnedText + "\n\n# gragas-run: {}\n"},
+		{"rego": pinnedText, "list": pnpmLicences},
+		{"rego": pinnedText, "report": slices.Sorted(maps.Keys(reportFiles))[0]},
+		{"rego": pinnedText, "today": true},
+		{"rego": pinnedText, "read": readLines},
+		{"rego": pinnedText, "list": "", "report": "", "today": false, "read": ""},
+	} {
+		back, err := placedOptions(t, given, same)
+		if err != nil || !reflect.DeepEqual(back, given) {
+			t.Errorf("options = %#v, %v, want %#v", back, err, given)
+		}
+	}
+}
+
+// TestAnEditedPlacedPolicyReadsBackOtherwise: the text is read from the file, so one changed character under an
+// unchanged header gives other options, and a header build did not write is refused.
+func TestAnEditedPlacedPolicyReadsBackOtherwise(t *testing.T) {
+	given := map[string]any{"rego": pinnedText + "\n"}
+	back, err := placedOptions(t, given, func(s string) string { return strings.Replace(s, "input.bad", "input.bat", 1) })
+	if err != nil || reflect.DeepEqual(back, given) {
+		t.Errorf("an edited text: options = %#v, %v", back, err)
+	}
+	const head = `{"severity":"error"`
+	for _, header := range []string{
+		head + `,"more":1}`,
+		head + `,"options":{"rego":"x"}}`,
+		head + `,"options":{"Today":true}}`,
+		head + `,"options":{"list":"all"}}`,
+		head + `,"options":{"today":"yes"}}`,
+		head + `} {}`,
+		head,
+		`{}`,
+	} {
+		back, err := placedOptions(t, given, func(s string) string { return strings.Replace(s, head+"}", header, 1) })
+		if err == nil {
+			t.Errorf("the header %s: options = %#v, want refused", header, back)
+		}
+	}
+}
+
+// TestAPolicyOfTheConfigReadsBack: gragas hands a built file to entries in config, at its bare name, where no glob of
+// the plan matches it. One that starts with the header build writes is the rulebook's, and gives its entry back.
+func TestAPolicyOfTheConfigReadsBack(t *testing.T) {
+	given := `{"rego":` + strconv.Quote(pinnedText) + `}`
+	entry := ruled("pinned", nil, "r.1")
+	entry.Options = wire.Value(given)
+	made, err := buildOf(wire.BuildRequest{Mark: "made"}, entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var config []wire.Config
+	for _, f := range made.Files {
+		config = append(config, conf(f.Path, f.Text))
+	}
+	entries := func(config []wire.Config, have ...wire.Result) ([]wire.Entry, error) {
+		got, err := Conftest{}.Entries(wire.EntriesRequest{Gathered: gathered(config, have...), Target: "config"})
+		return got.Entries, err
+	}
+	want := wire.Value(given)
+	got, err := entries(config)
+	if err != nil || len(got) != 1 || got[0].Key != "pinned" || got[0].Severity != wire.SeverityError || !sameOptions(got[0].Options, want) {
+		t.Errorf("the built files: %+v, %v, want %+v", got, err, want)
+	}
+
+	text := made.Files[0].Text
+	edited := strings.Replace(text, "input.bad", "input.bat", 1)
+	if got, err := entries([]wire.Config{conf("pinned.rego", edited)}); err != nil || len(got) != 1 || sameOptions(got[0].Options, want) {
+		t.Errorf("an edited text: %+v, %v", got, err)
+	}
+	// Neither a file without the header nor one in a folder is the rulebook's.
+	for _, c := range []wire.Config{conf("pinned.rego", pinnedText), conf("x/pinned.rego", text), conf("pinned.txt", text)} {
+		if got, err := entries([]wire.Config{c}); err != nil || len(got) != 0 {
+			t.Errorf("%s: %+v, %v, want no entry", c.Path, got, err)
+		}
+	}
+	for name, c := range map[string][]wire.Config{
+		"another name":                   {conf("other.rego", text)},
+		"no policy name":                 {conf("Pinned.rego", text)},
+		"another package":                {conf("pinned.rego", strings.Replace(text, "gragas.pinned", "gragas.other", 1))},
+		"a header build did not write":   {conf("pinned.rego", strings.Replace(text, `"error",`, `"error","more":1,`, 1))},
+		"an option build does not write": {conf("pinned.rego", strings.Replace(text, `"error",`, `"error","options":{"list":"all"},`, 1))},
+		"twice":                          {conf("pinned.rego", text), conf("pinned.rego", text)},
+	} {
+		if got, err := entries(c); err == nil || !strings.Contains(err.Error(), "pinned") && !strings.Contains(err.Error(), "other") && !strings.Contains(err.Error(), "Pinned") {
+			t.Errorf("%s: %+v, %v, want refused", name, got, err)
+		}
+	}
+	placed := read(0, 0, file(presetsDir+"/pinned.rego", text))
+	if got, err := entries([]wire.Config{conf("pinned.rego", text)}, placed); err == nil || !strings.Contains(err.Error(), "twice") {
+		t.Errorf("handed in and placed: %+v, %v, want refused", got, err)
+	}
+	// A read at a bare path stays the project's own, whose package may not be the rulebook's.
+	if got, err := entries(nil, read(0, 0, file("pinned.rego", text))); err == nil || !strings.Contains(err.Error(), "is the rulebook's") {
+		t.Errorf("a read at a bare path: %+v, %v", got, err)
+	}
+}
+
+func sameOptions(a, b wire.Value) bool {
+	var x, y map[string]any
+	return json.Unmarshal([]byte(a), &x) == nil && json.Unmarshal([]byte(b), &y) == nil && reflect.DeepEqual(x, y)
+}
+
+// TestBuildTakesNoOtherSpelling: Go's decoder takes a key in any casing, and the header would then state one that
+// Entries refuses.
+func TestBuildTakesNoOtherSpelling(t *testing.T) {
+	for _, options := range []map[string]any{
+		{"Rego": pinnedText},
+		{"rego": pinnedText, "Today": true},
+		{"rego": pinnedText, "READ": readLines},
+	} {
+		if _, err := buildOf(wire.BuildRequest{}, ruled("pinned", options, "r.1")); err == nil || !strings.Contains(err.Error(), "beside it") {
+			t.Errorf("%v: %v, want refused", options, err)
+		}
+	}
+}

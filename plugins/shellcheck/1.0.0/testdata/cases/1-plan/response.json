@@ -1,0 +1,20 @@
+{
+  "ok": {
+    "steps": [
+      {
+        "kind": "run",
+        "program": "shellcheck",
+        "argv": [
+          "--norc",
+          "--extended-analysis=full",
+          "--severity=warning",
+          "--format=json1",
+          "--",
+          "{scratch}/publish"
+        ],
+        "level": "isolated"
+      }
+    ],
+    "final": true
+  }
+}

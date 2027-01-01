@@ -14,7 +14,8 @@
     "entries",
     "findings",
     "build",
-    "compare"
+    "compare",
+    "report"
   ],
   "delivery": "extend",
   "extends": true,
@@ -60,5 +61,5 @@
       "interpreter": "node"
     }
   ],
-  "wasm": "sha256:e2b96c3a6edd5e1b627c6627c15675f46d8bcdb8fd4673ccdcd39d8d8ddeb4af"
+  "wasm": "sha256:368c107e75a9419f67e81d673c679a627c5fb4585158419372790c668f4323db"
 }

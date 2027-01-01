@@ -1,0 +1,3 @@
+#!/bin/sh
+[ "$1" != ls-files ] || exit 128
+exec "$REAL_GIT" "$@"

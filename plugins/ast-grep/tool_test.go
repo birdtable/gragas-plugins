@@ -130,3 +130,47 @@ func TestAProjectReadsThePlacedFile(t *testing.T) {
 		}
 	}
 }
+
+// TestTheRunLineReadsHiddenFolders: the words of the manifest's run line, over a whole project and no file named, find
+// a planted line in .github/workflows. Planted failure: the same run without the flag passes, as ast-grep skips hidden
+// folders by itself.
+func TestTheRunLineReadsHiddenFolders(t *testing.T) {
+	tool := pinnedAstGrep(t)
+	b, err := os.ReadFile(filepath.Join(bundle, "plugin.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Wiring struct {
+			RunLine string `json:"run_line"`
+		}
+	}
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	words := strings.Fields(m.Wiring.RunLine)
+	if len(words) < 2 {
+		t.Fatalf("the run line is %q", m.Wiring.RunLine)
+	}
+	dir := testkit.TempDir(t)
+	for path, text := range map[string]string{
+		"sgconfig.yml":             "ruleDirs:\n  - rules\n",
+		"rules/no-planted.yml":     "id: no-planted\nlanguage: Yaml\nseverity: error\nfiles:\n  - .github/**\nrule:\n  pattern: planted\n",
+		".github/workflows/ci.yml": "name: planted\n",
+	} {
+		full := filepath.Join(dir, filepath.FromSlash(path))
+		if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	in := tool.Dir(dir).Env("PWD=" + dir)
+	if r := in.Run(words[1:]...); r.Code == 0 || !strings.Contains(r.Out(), "no-planted") {
+		t.Errorf("%q over the project ended %d, and the line in .github is not found:\n%s", m.Wiring.RunLine, r.Code, r.Out())
+	}
+	if r := in.Run("scan"); r.Code != 0 {
+		t.Errorf("without the flag the scan ended %d, so the flag is not what finds the line:\n%s", r.Code, r.Out())
+	}
+}

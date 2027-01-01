@@ -12,6 +12,8 @@ import (
 var (
 	exceptionRe = regexp.MustCompile(`\bexception\b`)
 	nameRe      = regexp.MustCompile(`^\w+`)
+	warnRe      = regexp.MustCompile(`\bwarn(_\w+)?\b`)
+	denyRe      = regexp.MustCompile(`\b(deny|violation)(_\w+)?\b`)
 )
 
 // blank is text with each comment, and the inside of each "..." and `...` string, turned to spaces. why is "" when the

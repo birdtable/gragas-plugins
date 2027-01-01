@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the policy \"pinned\" has no deny, violation or warn rule, so it would check nothing",
+    "path": "/packages/0/entries/0/options"
+  }
+}

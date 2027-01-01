@@ -6,9 +6,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -18,7 +20,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-const bundle = "4.0.1"
+const bundle = "5.0.0"
 
 var update = flag.Bool("update", false, "write the testdata/cases that this file makes from the plugin's answers; a person reads the diff")
 
@@ -105,6 +107,18 @@ func cases() []kase {
 		// named by --config-file, another root config file is not read, so 26 runs.
 		{"25-plan", "plan", pl(1, wire.ForRun, gathered(nil, read(0, 0, file("policy/wf.rego", wf))), "fix/planted.json", "confteſt.json")},
 		{"26-plan", "plan", pl(1, wire.ForRun, gathered([]wire.Config{conf("conftest.toml", tomlText), conf("conftest.JSON", "{}")}, policies), "fix/planted.json")},
+		// An entry whose options the built policy is read back with, by the plugin test of the engine.
+		{"27-build", "build", wire.BuildRequest{ToolVersion: "0.71.1", VersionFrom: "manifest", Mark: "made", Inputs: []wire.File{}, Places: map[string]wire.Value{},
+			Packages: []wire.BuildPackage{{Tags: []string{}, Entries: []wire.BuildEntry{{Exempt: []string{}, Files: []string{"**/*.yml"}, PresetEntry: wire.PresetEntry{
+				Key: "pinned", Target: "config", Severity: wire.SeverityError, Rules: []string{"r.1"},
+				Options: wire.Value(`{"rego":"package gragas.pinned\n\nimport rego.v1\n\ndeny contains msg if {\n\tinput.image == \"latest\"\n\tmsg := \"pin it\"\n}\n","today":false}`),
+			}}}}}, Own: []wire.File{}, LeftOut: []wire.RuleLeftOut{}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}}},
+		// A policy with no rule would check nothing, so its options are refused.
+		{"28-build", "build", wire.BuildRequest{ToolVersion: "0.71.1", VersionFrom: "manifest", Mark: "made", Inputs: []wire.File{}, Places: map[string]wire.Value{},
+			Packages: []wire.BuildPackage{{Tags: []string{}, Entries: []wire.BuildEntry{{Exempt: []string{}, Files: []string{"**/*.yml"}, PresetEntry: wire.PresetEntry{
+				Key: "pinned", Target: "config", Severity: wire.SeverityError, Rules: []string{"r.1"},
+				Options: wire.Value(`{"rego":"package gragas.pinned\n"}`),
+			}}}}}, Own: []wire.File{}, LeftOut: []wire.RuleLeftOut{}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}}},
 	}
 }
 
@@ -191,9 +205,8 @@ func TestManifestDigest(t *testing.T) {
 	}
 }
 
-// TestManifestAnswers holds what the manifest answers for conftest: there is nothing to place and nothing to extend,
-// so it says delivery none, with no place list and no setting, and it builds nothing. Risk: a bundle that claims a place list or a
-// build the plugin never does, which gragas would then ask it for.
+// TestManifestAnswers holds what the manifest answers for conftest: build writes the rulebook's policies, and gragas
+// places them with the config and capabilities file the run line names.
 func TestManifestAnswers(t *testing.T) {
 	m := manifest(t)
 	if m["contract"] != float64(4) || m["kind"] != "tool" || m["name"] != "conftest" || m["version"] != bundle {
@@ -203,16 +216,17 @@ func TestManifestAnswers(t *testing.T) {
 	if m["config_loads_code"] != true {
 		t.Errorf("plugin.json config_loads_code is %v, want true", m["config_loads_code"])
 	}
-	if m["delivery"] != "none" || m["extends"] != false {
-		t.Errorf("conftest places nothing and extends nothing: delivery %v, extends %v", m["delivery"], m["extends"])
+	want := map[string]any{
+		"delivery": "place", "extends": false,
+		"place":    []any{builtConfig, builtCapabilities, builtScript},
+		"setting":  map[string]any{"file": builtScript, "argv": []any{"{file}"}},
+		"build":    map[string]any{"names": []any{"*.rego", builtConfig, builtCapabilities, builtScript}, "inputs": []any{}, "mark": true},
+		"provides": []any{"plan", "entries", "findings", "build", "compare"},
 	}
-	for _, key := range []string{"place", "setting", "build"} {
-		if _, ok := m[key]; ok {
-			t.Errorf("plugin.json holds %q, which a delivery of none does not", key)
+	for key, w := range want {
+		if !reflect.DeepEqual(m[key], w) {
+			t.Errorf("%s %v, want %v", key, m[key], w)
 		}
-	}
-	if want := []any{"plan", "entries", "findings"}; !reflect.DeepEqual(m["provides"], want) {
-		t.Errorf("provides %v, want %v", m["provides"], want)
 	}
 	if want := []any{"config"}; !reflect.DeepEqual(m["targets"], want) {
 		t.Errorf("targets %v, want %v", m["targets"], want)
@@ -221,6 +235,52 @@ func TestManifestAnswers(t *testing.T) {
 	// drops the tool's rules.
 	if want := map[string]any{"files": []any{configFile}, "project": true}; !reflect.DeepEqual(m["config"], want) {
 		t.Errorf("config %v, want %v", m["config"], want)
+	}
+}
+
+// TestTheRunLineIsTheProofsRun holds the manifest's run line to the script build writes, and the script's words up to
+// "--" to the run a proof makes, but for where the files lie and what only changes the print.
+func TestTheRunLineIsTheProofsRun(t *testing.T) {
+	wiring, _ := manifest(t)["wiring"].(map[string]any)
+	line, _ := wiring["run_line"].(string)
+	if want := "sh " + presetsDir + "/" + builtScript; line != want {
+		t.Fatalf("run_line %q, want %q", line, want)
+	}
+	// gragas takes a run line only where it holds the setting's words as they stand (check_project_ci_tools.go).
+	setting, _ := manifest(t)["setting"].(map[string]any)
+	argv, _ := setting["argv"].([]any)
+	words := make([]string, 0, len(argv))
+	for _, w := range argv {
+		words = append(words, strings.ReplaceAll(fmt.Sprint(w), "{file}", presetsDir+"/"+fmt.Sprint(setting["file"])))
+	}
+	if filled := strings.Join(words, " "); filled == "" || !strings.Contains(" "+line+" ", " "+filled+" ") {
+		t.Errorf("run_line does not hold the setting's words %q", filled)
+	}
+	_, exec, ok := strings.Cut(script("", []scripted{{name: "a", patterns: []string{"a.yml"}}}), "\nexec conftest ")
+	flags, files, cut := strings.Cut(exec, " -- ")
+	if !ok || !cut || files != "\"$@\"\n" {
+		t.Fatalf("the script ends %q", exec)
+	}
+	placed := map[string]string{
+		presetsDir + "/" + builtConfig:       "{scratch}/" + placedConfig,
+		presetsDir + "/" + builtCapabilities: "{scratch}/" + placedCapabilities,
+		presetsDir + "/a.rego":               "{scratch}/" + presetsDir + "/a.rego",
+	}
+	got := strings.Fields(flags)
+	for i, w := range got {
+		if to, ok := placed[w]; ok {
+			got[i] = to
+		}
+	}
+	steps, err := rulebookSteps([]built{{name: "a", path: presetsDir + "/a.rego"}}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proof := steps[0].Run.Argv
+	printing := []string{"--suppress-exceptions=false", "--quiet=false", "--output", "json", "--no-color", "--"}
+	want := slices.DeleteFunc(slices.Clone(proof), func(w string) bool { return slices.Contains(printing, w) })
+	if !slices.Equal(got, want) {
+		t.Errorf("script %v\n proof %v", got, want)
 	}
 }
 
