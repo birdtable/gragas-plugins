@@ -2,9 +2,10 @@
 // (name and patterns), .want (the run's exit code) and .fixtures (what the proof is given).
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const [out, checker] = process.argv.slice(2);
-const { check } = await import(path.resolve(checker, "check.mjs"));
+const { check } = await import(pathToFileURL(path.resolve(checker, "check.mjs")).href);
 
 const workflows = "release **/.github/workflows/*.yml **/.github/workflows/*.yaml";
 const ports = "ports **/*.reads.json **/*.schema.json";
