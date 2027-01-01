@@ -43,6 +43,13 @@ for ref in ${PLUGINS:?}; do
 	git add tools.yaml plugins/lock.json .github/ci/release-checks-test.sh "$plugin"
 	sha256sum "$plugin/plugin.wasm"
 done
+# release.sh approves and releases with the gragas that the rulebook pins, which may not know a manifest member of
+# a module under trial: in this clone the pin is the gragas under trial.
+row="gragas: {commit: $sha}"
+sed -E "s#^gragas: \{commit: [0-9a-f]{40}\}\$#$row#" tools.yaml >"$work/tools.yaml"
+cp "$work/tools.yaml" tools.yaml
+grep -Fx "$row" tools.yaml
+git add tools.yaml
 git -c user.name=try -c user.email=try@example.invalid commit -q -m "the modules under trial"
 # The release is built from a commit shared with origin/main, which in this clone is now that one.
 git update-ref refs/remotes/origin/main HEAD
