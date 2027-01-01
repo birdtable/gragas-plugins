@@ -18,10 +18,10 @@ const (
 )
 
 // nightWindowsChecks are the extra checks the night runs on Windows.
-var nightWindowsChecks = []string{"static-windows", "plugins-configs"}
+var nightWindowsChecks = []string{"static-windows", "plugins-configs", "plugins-configs-value"}
 
 // TestTheNightRunsWindows: a pull request runs Linux alone, and nightly.yml runs on Windows
-// the test legs (its os-pr names Windows), static-windows and plugins-configs. Risk: a
+// the test legs (its os-pr names Windows), static-windows, plugins-configs and plugins-configs-value. Risk: a
 // Windows check that runs nowhere, and a Windows fault that reaches a release. Planted failures: each is judged unsound.
 func TestTheNightRunsWindows(t *testing.T) {
 	t.Parallel()
@@ -33,9 +33,10 @@ func TestTheNightRunsWindows(t *testing.T) {
 	}
 	holdsCaller(t, nightlyFile, nightWindowsProblems, []callerPlant{
 		{"no extra check", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "nightly").With, "extra-checks") }},
-		{"no static on Windows", set("extra-checks", "["+entry("plugins-configs")+"]")},
-		{"no configs check on Windows", set("extra-checks", "["+entry("static-windows")+"]")},
-		{"the checks on Linux", set("extra-checks", `[{"task": "static-windows"}, {"task": "plugins-configs"}]`)},
+		{"no static on Windows", set("extra-checks", "["+entry("plugins-configs")+","+entry("plugins-configs-value")+"]")},
+		{"no configs check on Windows", set("extra-checks", "["+entry("static-windows")+","+entry("plugins-configs-value")+"]")},
+		{"no walk on Windows", set("extra-checks", "["+entry("static-windows")+","+entry("plugins-configs")+"]")},
+		{"the checks on Linux", set("extra-checks", `[{"task": "static-windows"}, {"task": "plugins-configs"}, {"task": "plugins-configs-value"}]`)},
 		{"test legs without Windows", set("os-pr", `["ubuntu-latest"]`)},
 		{"test legs left to the default", func(t *testing.T, w *callerWorkflow) { delete(job(t, w, "nightly").With, "os-pr") }},
 		{"another workflow", func(t *testing.T, w *callerWorkflow) { job(t, w, "nightly").Uses = goLibCall + "main" }},
