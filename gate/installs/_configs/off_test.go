@@ -86,7 +86,8 @@ func leftOutWithNoBlock(t *testing.T, o atOff) {
 	if code != 0 {
 		t.Fatalf("upgrade ended %d\n%s", code, upgraded)
 	}
-	const why = "the sandboxed level is go-proc's network block, and the sandbox setting is not netblock"
+	// the words before these differ from one gragas to the next
+	const why = "the sandbox setting is not netblock"
 	said := strings.Join(strings.Fields(upgraded), " ")
 	_, leftOut, there := strings.Cut(said, "Tools left out of the record of your weaker lines")
 	if !there || !strings.Contains(leftOut, o.tool+": ") || !strings.Contains(leftOut, why) {
