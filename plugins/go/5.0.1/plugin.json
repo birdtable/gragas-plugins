@@ -28,5 +28,5 @@
       "version_pattern": "go version go([0-9]+\\.[0-9]+\\.[0-9]+)\\s"
     }
   ],
-  "wasm": "sha256:4423401e2f953e1f727fbd0d6360b251718606c356b127d574efd52ca9986ae8"
+  "wasm": "sha256:1cd4dc9b42298a02b6199ee51ef542275e79e1d81f5624c9bc847adc1ba01b24"
 }
