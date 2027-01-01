@@ -7,11 +7,8 @@
   "tool": "tsc",
   "tool_versions": ">=6.0.3 <7.0.0",
   "targets": ["source"],
-  "provides": ["plan", "entries", "findings", "rank", "build", "compare", "comments"],
+  "provides": ["plan", "entries", "findings", "rank", "build", "compare", "comments", "report"],
   "comments": {"files": ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs"]},
-  "cannot": {
-    "report": "A diagnostic does not say which option found it, so it cannot be counted under an entry. TypeScript 6.0.3, a.ts of the lines `let a: number = null` and `let b: number = \"x\"`, run with --strict false: with --strictNullChecks it printed error TS2322 for both lines, without it for the second alone."
-  },
   "delivery": "extend",
   "extends": true,
   "warning": false,

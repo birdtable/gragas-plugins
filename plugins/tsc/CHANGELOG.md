@@ -4,6 +4,8 @@
 
 Since 5.0.1.
 
+- `report`: the diagnostics of a report of `tsc --pretty false --extendedDiagnostics`, counted by file under the
+  entry `strict`. The manifest no longer says under `cannot` that there is none.
 - A rule left out of a whole package is not in `tsc.shown.rsp`, neither at report nor as a value that waits.
 - `not_done` names the folders below a package where a rule at report is left out and the second file runs it.
 - The manifest gives the line that runs a package's own `tsconfig.json` (`wiring.run_line_config`). A `gragas`
