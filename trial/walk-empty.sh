@@ -32,7 +32,15 @@ for ref in ${PLUGINS:?}; do
 	jq --arg n "$name" --arg v "$version" --arg d "$digest" \
 		'(.plugins[] | select(.name == $n)) |= (.version = $v | .digest = $d)' plugins/lock.json >"$work/lock.json"
 	cp "$work/lock.json" plugins/lock.json
-	git add tools.yaml plugins/lock.json "$plugin"
+	# The release's self-test holds a fixed sum of each version's two files: the module under trial has its own,
+	# written into this clone alone, and both lines are printed for the rulebook's taking of it.
+	two=$(printf 'plugin.json\nplugin.wasm\n' | bundle_sum "$plugin")
+	echo "WALK release-checks-test.sh held: $(grep -oE "$name@$version sha256:[0-9a-f]+" .github/ci/release-checks-test.sh)"
+	echo "WALK release-checks-test.sh holds for this module: $ref $two"
+	sed -E "s#$name@$version sha256:[0-9a-f]+#$ref $two#" .github/ci/release-checks-test.sh >"$work/release-checks-test.sh"
+	cp "$work/release-checks-test.sh" .github/ci/release-checks-test.sh
+	grep -F "$ref $two" .github/ci/release-checks-test.sh
+	git add tools.yaml plugins/lock.json .github/ci/release-checks-test.sh "$plugin"
 	sha256sum "$plugin/plugin.wasm"
 done
 git -c user.name=try -c user.email=try@example.invalid commit -q -m "the modules under trial"
