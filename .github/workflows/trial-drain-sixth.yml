@@ -3,7 +3,7 @@ name: trial-drain-sixth
 
 on:
   push:
-    branches: [trial-drain-sixth-9]
+    branches: [trial-drain-sixth-10]
 
 permissions:
   contents: read
