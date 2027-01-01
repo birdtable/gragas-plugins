@@ -24,6 +24,7 @@ func TestManifestAnswers(t *testing.T) {
 		"provides":      []any{"plan", "entries", "findings", "build"},
 		"delivery":      "place",
 		"place":         []any{configName, rulesName, scriptName},
+		"setting":       map[string]any{"file": scriptName, "argv": []any{"{file}"}},
 		"build":         map[string]any{"own": "project.json", "names": []any{configName, shownName, rulesName, scriptName}, "inputs": []any{}, "mark": false},
 		"resolve_from":  "node_modules",
 	} {

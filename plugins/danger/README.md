@@ -19,6 +19,7 @@ did not happen, never a clean one.
   `build` names a rule that is off, at warning or on trial under `not_done`.
 - With an external diff program set (`diff.external`, `GIT_EXTERNAL_DIFF`, a `diff.<name>.command`), Danger would not
   read the change, so the script ends the run.
+- gragas reads a project's rules from the first line of `run.sh`, and only where the rest is as `build` wrote it.
 - The run line starts `run.sh`, which `build` writes beside `rules.json` with the rule file, here the test copy of
   `supply.bumps.1`. With no rule on, neither is written, and the line ends red. Windows needs Git's `sh`. The copy is
   for a first trial; after it, `build` is to take the rule from a package the entry names.

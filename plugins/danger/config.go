@@ -30,23 +30,33 @@ type built struct {
 // settings are the rules the built file has on, by their level, from the config and from what a read of it answered.
 func settings(config []wire.Config, have []wire.Result) (map[string]wire.Severity, error) {
 	out := map[string]wire.Severity{}
-	add := func(at, path string, data []byte) error {
+	add := func(at, name string, data []byte) error {
 		var file built
-		if err := json.Unmarshal(data, &file, json.RejectUnknownMembers(true)); err != nil || len(file.Rules) == 0 {
-			return plugin.Unreadablef(at, "%s is not a built file of rules: it holds a rules mapping with a rule in it", path)
+		switch path.Base(name) {
+		case rulesName: // the rule file says no setting
+			return nil
+		case scriptName:
+			rules, err := scriptRules(at, name, string(data))
+			if err != nil {
+				return err
+			}
+			file.Rules = rules
+		default:
+			if err := json.Unmarshal(data, &file, json.RejectUnknownMembers(true)); err != nil || len(file.Rules) == 0 {
+				return plugin.Unreadablef(at, "%s is not a built file of rules: it holds a rules mapping with a rule in it", name)
+			}
 		}
 		for _, id := range slices.Sorted(maps.Keys(file.Rules)) {
 			level := file.Rules[id].Level
 			if !slices.Contains(ruleIDs, id) || (level != wire.SeverityError && level != wire.SeverityWarning) {
-				return plugin.Unreadablef(at, "%s: %q is no rule of this plugin at error or warning", path, id)
+				return plugin.Unreadablef(at, "%s: %q is no rule of this plugin at error or warning", name, id)
 			}
 			out[id] = level
 		}
 		return nil
 	}
-	// The script and the rule file are placed beside the built file of rules, and say no setting.
 	for i, c := range config {
-		if c.Data != nil && path.Base(c.Path) == configName {
+		if c.Data != nil {
 			if err := add(fmt.Sprintf("/config/%d/data", i), c.Path, c.Data.Raw()); err != nil {
 				return nil, err
 			}
@@ -156,7 +166,7 @@ func (Danger) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		// The rule file is the bytes a proof runs.
 		out.Files = append(out.Files,
 			wire.BuiltFile{Path: rulesName, Text: string(ruleFile), Role: wire.RoleBuilt},
-			wire.BuiltFile{Path: scriptName, Text: script, Role: wire.RoleBuilt})
+			wire.BuiltFile{Path: scriptName, Text: script(rules), Role: wire.RoleBuilt})
 	}
 	// A build answers a file at least: with no rule on, the shown one says so.
 	if len(req.Shown) > 0 || len(rules) == 0 {

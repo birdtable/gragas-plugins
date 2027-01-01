@@ -62,7 +62,7 @@ func TestTheScriptStartsDangerOverTheRemotesMain(t *testing.T) {
 		return r
 	}
 	run := func(r repo, env ...string) (string, error) {
-		cmd := exec.Command(sh, "-c", script)
+		cmd := exec.Command(sh, "-c", script(map[string]ruleSetting{"supply.bumps.1": {Level: "error"}}))
 		cmd.Dir, cmd.Env = r.dir, append(slices.Clone(base), env...)
 		out, err := cmd.CombinedOutput()
 		return string(out), err

@@ -69,6 +69,17 @@ func TestTheBuiltFileSetsTheRulesAndTheirLevel(t *testing.T) {
 	if read, err := (Danger{}).Entries(wire.EntriesRequest{Gathered: wire.Gathered{Config: placed}, Target: "config"}); err != nil || len(read.Entries) != 1 {
 		t.Errorf("with the script beside the rules: %+v %v", read, err)
 	}
+	// gragas reads a project's rules from the script alone.
+	alone := func(text string) (wire.EntriesResponse, error) {
+		return (Danger{}).Entries(wire.EntriesRequest{Gathered: wire.Gathered{Config: []wire.Config{{
+			Path: ".gragas/presets/danger/run.sh", Data: &wire.Bytes{Data: []byte(text)}}}}, Target: "config"})
+	}
+	if read, err := alone(out.Files[2].Text); err != nil || len(read.Entries) != 1 || read.Entries[0].Key != "supply.bumps.1" || read.Entries[0].Severity != "warning" {
+		t.Errorf("from the script alone: %+v %v", read, err)
+	}
+	if read, err := alone(out.Files[2].Text + "exit 0\n"); err == nil {
+		t.Errorf("an edited script reads as %+v", read)
+	}
 	off := entry
 	off.Off = true
 	unsaid, err := Danger{}.Build(wire.BuildRequest{Packages: []wire.BuildPackage{{Entries: []wire.BuildEntry{off}}}})

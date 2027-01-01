@@ -15,6 +15,7 @@
   "code_configs": [],
   "build": {"own": "project.json", "names": ["rules.json", "shown.json", "dangerfile.js", "run.sh"], "inputs": [], "mark": false},
   "place": ["rules.json", "dangerfile.js", "run.sh"],
+  "setting": {"file": "run.sh", "argv": ["{file}"]},
   "wiring": {
     "install": ["npm", "install", "--save-dev", "--save-exact", "danger@14.2.2"],
     "run_line": "sh .gragas/presets/danger/run.sh"

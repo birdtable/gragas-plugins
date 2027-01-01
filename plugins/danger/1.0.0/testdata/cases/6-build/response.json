@@ -15,7 +15,7 @@
       },
       {
         "path": "run.sh",
-        "text": "set -eu\nexport DANGER_DISABLE_TRANSPILATION=true\nbase=$(git merge-base refs/remotes/origin/main HEAD) || { echo 'danger: no merge base with origin/main' \u003e\u00262; exit 1; }\n[ -n \"$base\" ] || { echo 'danger: no merge base with origin/main' \u003e\u00262; exit 1; }\nas_set=$(git diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$base...HEAD\")\nas_git=$(git diff --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$base...HEAD\")\n[ \"$as_set\" = \"$as_git\" ] || { echo 'danger: an external diff program is set, so Danger would not read the change' \u003e\u00262; exit 1; }\nexec node node_modules/danger/distribution/commands/danger.js local --base \"$base\" --failOnErrors --dangerfile .gragas/presets/danger/dangerfile.js\n",
+        "text": "# danger rules: supply.bumps.1=error\nset -eu\nexport DANGER_DISABLE_TRANSPILATION=true\nbase=$(git merge-base refs/remotes/origin/main HEAD) || { echo 'danger: no merge base with origin/main' \u003e\u00262; exit 1; }\n[ -n \"$base\" ] || { echo 'danger: no merge base with origin/main' \u003e\u00262; exit 1; }\nas_set=$(git diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$base...HEAD\")\nas_git=$(git diff --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$base...HEAD\")\n[ \"$as_set\" = \"$as_git\" ] || { echo 'danger: an external diff program is set, so Danger would not read the change' \u003e\u00262; exit 1; }\nexec node node_modules/danger/distribution/commands/danger.js local --base \"$base\" --failOnErrors --dangerfile .gragas/presets/danger/dangerfile.js\n",
         "role": "built",
         "folder": ""
       }
