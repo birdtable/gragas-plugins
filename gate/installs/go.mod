@@ -6,6 +6,8 @@ require (
 	github.com/Masterminds/semver/v3 v3.5.0
 	github.com/birdtable/go-console v0.30.0
 	github.com/birdtable/go-files v0.44.0
+	github.com/birdtable/go-proc v0.57.0
+	github.com/birdtable/go-testkit v0.21.0
 	go.yaml.in/yaml/v3 v3.0.6
 )
 
@@ -42,5 +44,6 @@ require (
 	github.com/xo/terminfo v1.0.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/term v0.47.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 )
