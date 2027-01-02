@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# The pinned gragas opens the committed bundle: its manifest, its module and its stored cases.
+# The committed module is the one this source builds, and the pinned gragas opens the bundle: its manifest, its module and its stored cases.
 set -euo pipefail
 . "${GITHUB_WORKSPACE:?}/trial/danger/common.sh"
+
+(cd "$root" && sh gate/build-wasm.sh plugins/danger "$work/rebuilt.wasm")
+sha256sum "$root/plugins/danger/1.0.0/plugin.wasm" "$work/rebuilt.wasm"
+cmp "$root/plugins/danger/1.0.0/plugin.wasm" "$work/rebuilt.wasm" || fail "the source builds other bytes than the committed module"
 
 build_gragas
 mkdir -p "$work/tree/plugins/danger"
