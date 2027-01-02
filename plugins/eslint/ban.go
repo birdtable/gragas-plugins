@@ -32,6 +32,21 @@ const (
 	builtinImport = "import { builtinRules } from \"eslint/use-at-your-own-risk\";\n"
 )
 
+// trialMember is how a config object registers the second name, and trialPlugin the one plugin every such object takes.
+const (
+	trialName   = "trialBans"
+	trialMember = `"` + trialPrefix + `": ` + trialName
+)
+
+func trialPlugin() string {
+	var rules []string
+	for _, rule := range banRules {
+		name := quote(rule)
+		rules = append(rules, name+": builtinRules.get("+name+")")
+	}
+	return "const " + trialName + " = { rules: { " + strings.Join(rules, ", ") + " } };\n"
+}
+
 // coreRule is a rule's id without the prefix of the bans on trial.
 func coreRule(id string) string {
 	if rule, ok := strings.CutPrefix(id, trialPrefix+"/"); ok && slices.Contains(banRules, rule) {

@@ -221,6 +221,10 @@ func (c flatConfig) assemble() string {
 		}
 		out.WriteString("\n")
 	}
+	// once for the file: ESLint refuses two objects under one plugin name
+	if slices.ContainsFunc(c.objects, func(o string) bool { return strings.Contains(o, trialMember) }) {
+		out.WriteString(trialPlugin() + "\n")
+	}
 	if len(c.objects) == 0 {
 		out.WriteString("export default [];\n")
 	} else {
@@ -354,12 +358,7 @@ func reshapeParts(text string, entries []wire.PresetEntry, merged map[string]jso
 			if !slices.Contains(imports, builtinImport) {
 				imports = append(imports, builtinImport)
 			}
-			var rules []string
-			for _, k := range keys {
-				name := quote(coreRule(k))
-				rules = append(rules, name+": builtinRules.get("+name+")")
-			}
-			o.WriteString("    \"plugins\": {\n      " + quote(prefix) + ": { \"rules\": { " + strings.Join(rules, ", ") + " } }\n    },\n")
+			o.WriteString("    \"plugins\": {\n      " + trialMember + "\n    },\n")
 		} else if prefix != "" {
 			r := registry[prefix]
 			line, ref := "import "+r.ident+" from "+quote(r.pkg)+";\n", r.ref

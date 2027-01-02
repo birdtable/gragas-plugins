@@ -13,7 +13,7 @@ import (
 // TestESLintLooksForTheConfigsInTheManifestsOrder: of two configs in one folder gragas and the plugin take the first of
 // the manifest's config.files, which is the one ESLint reads only while its own list is in that order.
 func TestESLintLooksForTheConfigsInTheManifestsOrder(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("..", "5.2.0", "plugin.json"))
+	b, err := os.ReadFile(filepath.Join("..", "5.2.1", "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

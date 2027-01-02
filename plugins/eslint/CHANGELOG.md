@@ -1,5 +1,14 @@
 # Changelog of the eslint plugin
 
+## 5.2.1
+
+Since 5.2.0. It is the only version the folder holds.
+
+**Fixed**
+
+- The built file defines the plugin `trial-bans` once, and every place with rules on trial takes it. ESLint lints a
+  file that two such places share, and reports the enforced rules and the ones on trial.
+
 ## 5.2.0
 
 Since 5.1.3. It is the only version the folder holds.
