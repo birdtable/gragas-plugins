@@ -15,7 +15,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// Stylelint provides plan, entries, findings and build. It has no rank: a rule's options name no scale.
+// Stylelint provides plan, entries, findings, build, compare and report. It has no rank: a rule's options name no scale.
 type Stylelint struct{ plugin.Unsupported }
 
 // configNames are the files of a project root Stylelint reads a config from and this plugin takes. A TypeScript
