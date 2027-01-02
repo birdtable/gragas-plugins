@@ -40,7 +40,7 @@ var starts = map[string]string{
 	"html-validate": "node_modules/.bin/html-validate",
 	"jscpd":         "node_modules/.bin/jscpd",
 	"knip":          "node_modules/.bin/knip",
-	"prettier":      "node_modules/.bin/prettier",
+	"prettier":      "node",
 	// Its run is the script build writes, which node runs.
 	"publint": "node",
 	// Its checkers are a script of the installed package, which node runs.
@@ -83,18 +83,18 @@ var plain = []string{".", "git", "lint", "scan", "--check", "--noEmit", "--no-pr
 // its is the words one plugin's line alone may hold.
 var its = map[string][]string{
 	"ast-grep": {"--no-ignore", "hidden"}, // reads the hidden folders it skips by itself
-	// prettier: .gitignore alone is the ignore list, and what gragas writes is no code of the project's
-	"prettier": {"--ignore-path", ".gitignore"},
+	// prettier: the script build writes, whose words a test of the plugin holds
+	"prettier": {".gragas/presets/prettier/run.mjs"},
 }
 
 // required is the words a line is refused without.
 var required = map[string][]string{
-	"rulebook-checks": {"--table", "{table}"},          // without it the runner takes any table
-	"ast-grep":        {"--no-ignore", "hidden"},       // else a rule over .github is never read
-	"prettier":        {"--ignore-path", ".gitignore"}, // else .prettierignore hides files
-	"gitleaks":        {"--redact"},                    // else a hook writes the secret it found to the terminal
-	"jscpd":           {"--exit-code=1"},               // else a hook passes over every clone
-	"zizmor":          {"--offline"},                   // else a token in the shell sends it to the network
+	"rulebook-checks": {"--table", "{table}"},               // without it the runner takes any table
+	"ast-grep":        {"--no-ignore", "hidden"},            // else a rule over .github is never read
+	"prettier":        {".gragas/presets/prettier/run.mjs"}, // else the ignore file and the variables are not set
+	"gitleaks":        {"--redact"},                         // else a hook writes the secret it found to the terminal
+	"jscpd":           {"--exit-code=1"},                    // else a hook passes over every clone
+	"zizmor":          {"--offline"},                        // else a token in the shell sends it to the network
 }
 
 type runLined struct {

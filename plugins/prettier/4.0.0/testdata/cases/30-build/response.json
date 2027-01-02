@@ -6,6 +6,12 @@
         "text": "{}\n",
         "role": "built",
         "folder": ""
+      },
+      {
+        "path": "run.mjs",
+        "text": "// Runs Prettier's check with the built config. gragas's own files are left out: the project's options say how its code\n// is written, not how gragas writes.\nimport { spawnSync } from 'node:child_process'\nimport { createRequire } from 'node:module'\nimport path from 'node:path'\nimport { fileURLToPath } from 'node:url'\n\n// A name out of a project is printed quoted, and never starts a line.\nconst red = (why) =\u003e {\n\tprocess.stdout.write(`prettier: error: ${why}\\n`)\n\tprocess.exit(2)\n}\n\nconst built = path.dirname(fileURLToPath(import.meta.url))\nconst root = path.resolve(built, '../../..')\nconst config = path.join(built, 'prettier.json')\n\n// The line names the config the run takes, so that it reads as what it does. No other word is taken.\nconst words = process.argv.slice(2)\nif (words.length !== 2 || words[0] !== '--config' || path.resolve(root, words[1]) !== config) {\n\tred(`the words are --config and the prettier.json beside this script, not ${JSON.stringify(words.join(' '))}`)\n}\n\nlet program\ntry {\n\tprogram = createRequire(path.join(root, 'package.json')).resolve('prettier/bin/prettier.cjs')\n} catch {\n\tred('prettier is not installed')\n}\nconst env = { ...process.env }\n// With a number here, Prettier stops after its first file and ends 0 whatever the others hold.\ndelete env.PRETTIER_PERF_REPEAT\n// This variable puts another program in Prettier's place.\ndelete env.PRETTIER_EXPERIMENTAL_CLI\nconst got = spawnSync(\n\tprocess.execPath,\n\t[program, '--check', '--config', config, '--ignore-path', path.join(root, '.gitignore'), '.', '!.gragas'],\n\t{ cwd: root, env, stdio: 'inherit' },\n)\nif (got.status === null) {\n\tred(`Prettier did not end by itself: ${JSON.stringify(String(got.error?.code ?? got.signal))}`)\n}\nprocess.exit(got.status)\n",
+        "role": "built",
+        "folder": ""
       }
     ],
     "requires": [],

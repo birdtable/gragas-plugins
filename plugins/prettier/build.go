@@ -140,7 +140,9 @@ func (Prettier) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	}
 	if on {
 		out.NotDone = notDone(req)
-		out.Files = append(out.Files, wire.BuiltFile{Path: presetName, Text: string(text), Role: wire.RoleBuilt})
+		out.Files = append(out.Files,
+			wire.BuiltFile{Path: scriptName, Text: script, Role: wire.RoleBuilt},
+			wire.BuiltFile{Path: presetName, Text: string(text), Role: wire.RoleBuilt})
 	}
 
 	report := []wire.RuleLevel{}

@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugintest"
@@ -109,15 +108,15 @@ func TestManifest(t *testing.T) {
 	}
 }
 
-// TestManifestAnswers: gragas places one built file with the project's own options in it, and no package file is a
+// TestManifestAnswers: gragas places the script and one built file with the project's own options in it, and no package file is a
 // config to be moved.
 func TestManifestAnswers(t *testing.T) {
 	m := manifest(t)
 	for key, want := range map[string]any{
 		"delivery": "place",
-		"place":    []any{presetName},
+		"place":    []any{scriptName, presetName},
 		"setting":  map[string]any{"file": presetName, "argv": []any{"--config", "{file}"}},
-		"build":    map[string]any{"names": []any{presetName, shownName}, "inputs": []any{}, "mark": false, "own": "project.json"},
+		"build":    map[string]any{"names": []any{scriptName, presetName, shownName}, "inputs": []any{}, "mark": false, "own": "project.json"},
 		"provides": []any{"plan", "entries", "findings", "build", "compare"},
 	} {
 		if !reflect.DeepEqual(m[key], want) {
@@ -129,7 +128,7 @@ func TestManifestAnswers(t *testing.T) {
 		t.Errorf("config.files %v, want the configs and no package file", files)
 	}
 	line, _ := m["wiring"].(map[string]any)["run_line"].(string)
-	if want := "--config " + presetAt + ` --ignore-path .gitignore .`; !strings.HasSuffix(line, want) {
-		t.Errorf("run_line %q does not end with %q", line, want)
+	if want := "node " + scriptAt + " --config " + presetAt; line != want {
+		t.Errorf("run_line %q is not %q", line, want)
 	}
 }

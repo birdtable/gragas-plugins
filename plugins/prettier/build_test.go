@@ -39,7 +39,7 @@ func built(t *testing.T, req wire.BuildRequest) map[string]string {
 
 // TestBuild: the built file is the project's own options, and empty of any other.
 func TestBuild(t *testing.T) {
-	if got := built(t, buildRequest("", format())); !reflect.DeepEqual(got, map[string]string{presetName: "{}\n"}) {
+	if got := built(t, buildRequest("", format())); !reflect.DeepEqual(got, map[string]string{scriptName: script, presetName: "{}\n"}) {
 		t.Errorf("no options of its own: %q", got)
 	}
 	own := `{"$schema": "x", "tabWidth": 4, "overrides": [{"files": ["*.json", "*.yml"], "excludeFiles": "a.json", "options": {"tabWidth": 2}}]}`

@@ -1,6 +1,7 @@
 package main
 
 import (
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -32,6 +33,14 @@ const presetName = "prettier.json"
 
 const presetAt = ".gragas/presets/prettier/" + presetName
 
+// scriptName is the file of the run in CI, which build writes beside prettier.json.
+const scriptName = "run.mjs"
+
+const scriptAt = ".gragas/presets/prettier/" + scriptName
+
+//go:embed run.mjs
+var script string
+
 // readConfig is the JSON text handed to Prettier, empty for a project with no options.
 func readConfig(config []wire.Config) (string, error) {
 	if err := plugin.RefuseUnsafePaths(config); err != nil {
@@ -39,6 +48,13 @@ func readConfig(config []wire.Config) (string, error) {
 	}
 	var found []int
 	for i, c := range config {
+		// The placed script is no config. Changed, it could end every run 0, so it is held to its text.
+		if c.Path == scriptName || c.Path == scriptAt {
+			if c.Data == nil || c.Data.Text() != script {
+				return "", plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "%s is not the script build writes", c.Path)
+			}
+			continue
+		}
 		if configures(c) {
 			found = append(found, i)
 		}

@@ -27,14 +27,19 @@ built file does not.
 
 ## What `build` places
 
-`build` writes one file, `.gragas/presets/prettier/prettier.json`, and the run in CI reads it:
+`build` writes two files into `.gragas/presets/prettier`, and the run in CI takes both:
 
 ```sh
-node_modules/.bin/prettier --check --config .gragas/presets/prettier/prettier.json --ignore-path .gitignore .
+node .gragas/presets/prettier/run.mjs --config .gragas/presets/prettier/prettier.json
 ```
 
-It holds the project's own options and nothing else: Prettier's one entry says that files are formatted, not how.
-They stand in `project.json`, beside the built file, as a Prettier config in JSON with the served keys above.
+`run.mjs` starts the project's installed Prettier with `--check`, the built `prettier.json`, the project folder's
+`.gitignore` as the ignore list and `!.gragas`, so the files gragas writes are not held to the project's options. It
+takes no other word, and drops `PRETTIER_PERF_REPEAT` and `PRETTIER_EXPERIMENTAL_CLI`, which change what the run is.
+The plugin refuses a `run.mjs` that is not the text `build` writes.
+
+`prettier.json` holds the project's own options and nothing else: Prettier's one entry says that files are formatted,
+not how. They stand in `project.json`, beside the built file, as a Prettier config in JSON with the served keys above.
 
 Prettier reads a pattern with a slash from the config's own folder, which here is not the project's, so `build`
 refuses every `files` or `excludeFiles` pattern of `overrides` that holds one. A pattern without a slash matches by
@@ -45,8 +50,9 @@ asks to be off, lower or a warning, is listed as not done.
 
 Anything else that formats the project has to name the same config:
 
-- A `format` script takes `--config .gragas/presets/prettier/prettier.json` too. Without it, `prettier --write .`
-  reads the config at the root, or Prettier's defaults where there is none, and may write what the check refuses.
+- A `format` script takes `--config .gragas/presets/prettier/prettier.json "!.gragas"` too. Without the first,
+  `prettier --write .` reads the config at the root, or Prettier's defaults where there is none, and may write what the check refuses.
+  Without the second, `--write` rewrites gragas's own files.
 - An editor that formats on save reads the project's `.prettierrc`, not the file `build` places. Point it at
   `.gragas/presets/prettier/prettier.json`, or it may format otherwise than the check reads.
 
@@ -55,6 +61,7 @@ file.
 
 ## What the run in CI leaves out
 
+- Every file under the root's `.gragas` folder, a file of the project's own there too.
 - A file that git tracks and the project folder's `.gitignore` names. No other `.gitignore` is read.
 - What a `prettier-ignore` comment keeps back, with no finding: the plugin's own run finds the comment.
 - The `prettier` key of a `package.json` or `package.yaml`: the run takes the config it is given.
