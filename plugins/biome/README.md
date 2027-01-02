@@ -25,7 +25,8 @@ A project can hold a named file to a higher number than the rules', in
 
 All six are required, `number` stands alone on its line, and `path` is a file from the project's root, with no pattern.
 `gragas check` names each line as weaker than the rules. Write the lines before the `gragas init` or `gragas upgrade`
-that first records Biome's lines: a line added later, or a changed number, is a new line and fails `check`. The run
+that first records Biome's lines: a line added later, or a changed number, is a new line and fails `check`. A renewed
+`expires`, or a changed reason, owner or exit, is not shown by `check`: it shows only in the diff of `project.json`. The run
 fails once a line has expired, or names a file that is not there.
 
 Files under the project's own `.gragas/presets` are not linted: they are gragas's own. The run lints every `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts`, `.cts`, `.vue`, `.svelte` and `.astro` file with `rules.json`
