@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/confine"
+	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -72,5 +73,49 @@ func TestTheLayerRowIsRed(t *testing.T) {
 		if strings.Contains(out, green) {
 			t.Errorf("want no finding in %s:\n%s", green, out)
 		}
+	}
+}
+
+// TestAFindingAboveTheRootIsShown: a package above the root of the repository is linted from inside it, so the pinned
+// golangci-lint writes its path as a walk up, and the finding is shown.
+func TestAFindingAboveTheRootIsShown(t *testing.T) {
+	tool := pinnedTool(t)
+	entry := wire.PresetEntry{Key: "errcheck", Target: "source", Severity: wire.SeverityError, Rules: []string{"r.1"}}
+	built, err := newTest(t).Build(wire.BuildRequest{ToolVersion: "2.15.0",
+		Packages: []wire.BuildPackage{{Folder: "services/api", Entries: []wire.BuildEntry{{PresetEntry: entry}}}},
+		Inputs:   []wire.File{{Path: settingsInput, Data: wire.Bytes{Data: []byte("{}\n")}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The long form of the folder, as above.
+	dir, err := confine.Final(testkit.TempDir(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(dir, "repository")
+	for file, data := range map[string]string{
+		"repository/" + built.Files[0].Path: built.Files[0].Text,
+		"go.mod":                            "module example.test/p\n\ngo 1.22\n",
+		"services/api/a.go":                 "// Package api is a fixture.\npackage api\n\nimport \"os\"\n\n// F is a fixture.\nfunc F() { os.Remove(\"x\") }\n",
+	} {
+		full := filepath.Join(dir, filepath.FromSlash(file))
+		if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if r := testkit.Program(testkit.GitPath(t)).Run("init", "-q", root); r.Code != 0 {
+		t.Fatal(r.Out())
+	}
+	out, code := runIn(t, tool, root, built.Files[0].Path, "../services/...")
+	out = strings.ReplaceAll(out, `\`, "/")
+	if code != 1 || !strings.Contains(out, "a.go:") {
+		t.Errorf("want the finding, exit %d:\n%s", code, out)
+	}
+	// Without a walk up in the path this test would hold nothing.
+	if !strings.HasPrefix(out, "../") {
+		t.Errorf("the run did not write the path from above the root:\n%s", out)
 	}
 }

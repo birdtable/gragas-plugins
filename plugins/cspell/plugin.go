@@ -30,6 +30,8 @@ const (
 	noFile = "gragas-none-*.md"
 	// reporterName is the file every run places and names as its reporter: see reporter.mjs.
 	reporterName = "gragas-reporter.mjs"
+	// besideBuilt is where build writes it in a project.
+	besideBuilt = ".gragas/presets/cspell/" + reporterName
 )
 
 //go:embed reporter.mjs
@@ -56,6 +58,11 @@ func (Cspell) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		"lint", "--reporter", "{scratch}/" + reporterName, "--no-progress", "--no-cache", "--no-config-search",
 		"--no-gitignore", "--no-must-find-files", "--dot",
 	}, Place: []wire.File{{Path: reporterName, Data: wire.Bytes{Data: reporter}}}}
+	// A built file with lists names the reporter beside it, and cspell loads what a config names even where the command
+	// names another.
+	if s.unlisted || len(s.lists) > 0 {
+		run.Place = append(run.Place, wire.File{Path: besideBuilt, Data: wire.Bytes{Data: reporter}})
+	}
 	if s.main != "" {
 		run.Argv = append(run.Argv, "--config", s.main)
 	}
@@ -79,7 +86,7 @@ func (Cspell) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is one of the config files", f)
 		}
 		// In any case: on a file system that folds case, the fixture and the placed reporter would be one file.
-		if strings.EqualFold(f, reporterName) {
+		if strings.EqualFold(f, reporterName) || strings.EqualFold(f, besideBuilt) {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is the reporter the run places", f)
 		}
 		run.Argv = append(run.Argv, f)
@@ -124,6 +131,8 @@ type issue struct {
 	Row       int    `json:"row"`
 	Col       int    `json:"col"`
 	IsFlagged bool   `json:"isFlagged"`
+	// Hides is a comment the placed reporter found, not a word cspell did.
+	Hides bool `json:"hides"`
 }
 
 // Entries is the one entry, the language the words are checked against, with the settings that shape the check. The
@@ -178,7 +187,15 @@ func (Cspell) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 			}
 		}
 	}
-	return wire.EntriesResponse{Entries: []wire.Entry{e}}, nil
+	entries := []wire.Entry{e}
+	for _, l := range s.lists {
+		le, err := l.entry(e.On)
+		if err != nil {
+			return wire.EntriesResponse{}, err
+		}
+		entries = append(entries, le)
+	}
+	return wire.EntriesResponse{Entries: entries}, nil
 }
 
 // Findings reads the run's JSON report: each issue is a word, keyed by the one entry. A run that did not exit 0 or 1
@@ -203,6 +220,13 @@ func (Cspell) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) 
 	if r.Result == nil || r.Result.Files == nil || *r.Result.Files != len(req.Fixtures) || r.Result.SkippedFiles > 0 {
 		return notRun("cspell did not read every fixture: ignorePaths, files, maxFileSize or enabled in the config can do that")
 	}
+	s, err := readConfig(req.Config)
+	if err == nil && s.unlisted {
+		s, err = withBuilt(req.Config, req.Have)
+	}
+	if err != nil {
+		return wire.FindingsResponse{}, err
+	}
 	out := []wire.Finding{}
 	for _, is := range r.Issues {
 		file := sarif.Path(is.URI, req.Scratch)
@@ -213,8 +237,25 @@ func (Cspell) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) 
 		if is.IsFlagged {
 			message = fmt.Sprintf("%q is a flagged word", is.Text)
 		}
-		out = append(out, wire.Finding{Key: entryKey, Message: message, Path: file, Line: max(is.Row, 0),
-			Column: max(is.Col, 0), Severity: wire.SeverityError})
+		var keys []string
+		for _, l := range s.lists {
+			switch {
+			case !l.covers(file):
+			case is.Hides:
+				keys = append(keys, listedPrefix+l.Name)
+				message = "a cspell comment hides words in a file that has listed words: take it out"
+			case is.IsFlagged && l.holds(is.Text):
+				keys = append(keys, listedPrefix+l.Name)
+			}
+		}
+		// A comment in a file with no listed words is the project's to write.
+		if len(keys) == 0 && !is.Hides {
+			keys = []string{entryKey}
+		}
+		for _, key := range keys {
+			out = append(out, wire.Finding{Key: key, Message: message, Path: file, Line: max(is.Row, 0),
+				Column: max(is.Col, 0), Severity: wire.SeverityError})
+		}
 	}
 	slices.SortStableFunc(out, func(a, b wire.Finding) int {
 		if c := strings.Compare(a.Path, b.Path); c != 0 {

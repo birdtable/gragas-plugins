@@ -45,7 +45,7 @@ func TestProjectDecisions(t *testing.T) {
 	for _, want := range []string{
 		`"errcheck"`,              // two rules share it and one is left out
 		`"disable":["unused"]`,    // a standard linter runs unless it is disabled
-		`(?:services/api/.*)`,     // the linters are held to the package's folder
+		`(?:services/api/.*|`,     // the linters are held to the package's folder
 		`(?:services/api/gen/.*)`, // the folder the project left out
 		`"path-except":`, `"path":`,
 		`"relative-path-mode":"gitroot"`, // the paths are counted from the repository's root

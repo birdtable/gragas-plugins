@@ -384,5 +384,5 @@
     ],
     "directive": "nolint"
   },
-  "wasm": "sha256:bb6b49436ae1f27d7dab7eff4f3eea469bb668d3185489baa95e64754d58c55c"
+  "wasm": "sha256:d5e0153a931d0a43b7567f84c7fd6c59d291d487c819b0bfd091e59388f61fa7"
 }

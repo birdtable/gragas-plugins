@@ -1,6 +1,9 @@
 {
   "contract": 4,
-  "needs": [],
+  "needs": [
+    "pair-trees"
+  ],
+  "pair_trees": true,
   "kind": "tool",
   "name": "conftest",
   "version": "5.0.0",

@@ -228,6 +228,10 @@ func TestManifestAnswers(t *testing.T) {
 			t.Errorf("%s %v, want %v", key, m[key], w)
 		}
 	}
+	// An example of two files, a list beside today.json, is a folder: gragas runs one for a plugin that says so.
+	if want := []any{"pair-trees"}; m["pair_trees"] != true || !reflect.DeepEqual(m["needs"], want) {
+		t.Errorf("pair_trees %v, needs %v: want true and %v", m["pair_trees"], m["needs"], want)
+	}
 	if want := []any{"config"}; !reflect.DeepEqual(m["targets"], want) {
 		t.Errorf("targets %v, want %v", m["targets"], want)
 	}
