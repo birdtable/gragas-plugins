@@ -16,6 +16,9 @@ import (
 // presetsDir is where the rulebook's policies stand in a project. The run line names it.
 const presetsDir = ".gragas/presets/conftest"
 
+// shownName is the file build answers where it writes no policy.
+const shownName = "shown.json"
+
 // policyName is what an entry's key may be: one step of a package name, which is also the policy file's name. Two keys
 // never give one package or one file, also where a file system does not tell cases apart.
 var policyName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
@@ -60,7 +63,7 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	atRoot := map[string]bool{}
 	for _, pkg := range req.Packages {
 		for _, e := range pkg.Entries {
-			if pkg.Folder == "" {
+			if pkg.Folder == "" && !e.Off {
 				atRoot[e.Key] = true
 			}
 		}
@@ -70,7 +73,7 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	denies := map[string]bool{}
 	for i, pkg := range req.Packages {
 		for j, e := range pkg.Entries {
-			if !slices.ContainsFunc(e.Rules, func(r string) bool { return !gone[r] }) {
+			if e.Off || !slices.ContainsFunc(e.Rules, func(r string) bool { return !gone[r] }) {
 				continue
 			}
 			p, err := readEntry(e, fmt.Sprintf("/packages/%d/entries/%d", i, j))
@@ -153,7 +156,23 @@ func (Conftest) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			wire.BuiltFile{Path: builtConfig, Text: config, Role: wire.RoleBuilt},
 			wire.BuiltFile{Path: builtCapabilities, Text: marked(req.Mark), Role: wire.RoleBuilt},
 			wire.BuiltFile{Path: builtScript, Text: script(req.Mark, ours), Role: wire.RoleBuilt})
+		return out, nil
 	}
+	// A build answers at least one file: with no policy it is one the run never reads.
+	report := []wire.RuleLevel{}
+	for _, l := range req.Level {
+		if l.Level == wire.SetReport {
+			report = append(report, l)
+		}
+	}
+	shown, err := json.MarshalIndent(struct {
+		Report []wire.RuleLevel  `json:"report"`
+		Shown  []wire.RuleChange `json:"shown"`
+	}{report, append([]wire.RuleChange{}, req.Shown...)}, "", "  ")
+	if err != nil {
+		return wire.BuildResponse{}, plugin.Bugf("the shown file does not marshal: %v", err)
+	}
+	out.Files = append(out.Files, wire.BuiltFile{Path: shownName, Text: string(shown) + "\n", Role: wire.RoleShown})
 	return out, nil
 }
 

@@ -31,7 +31,8 @@
       "*.rego",
       "c.toml",
       "caps.json",
-      "run.sh"
+      "run.sh",
+      "shown.json"
     ],
     "inputs": [],
     "mark": true
@@ -57,7 +58,7 @@
       "path": ".tools/bin/conftest"
     }
   ],
-  "wasm": "sha256:8abbb67e152b184f0a64bb9c6bdfece07b39d3e1d7a3ed6ab0f27c5a0439a185",
+  "wasm": "sha256:066483d26a6f5c9e15fbcc831066f3de3a8399cfeb00eb279d7997dc340cbd34",
   "wiring": {
     "run_line": "sh .gragas/presets/conftest/run.sh",
     "install": [

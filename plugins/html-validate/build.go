@@ -400,20 +400,21 @@ func written(mark string, config map[string]any) (string, error) {
 
 // shownFile is the second file, which html-validate never loads: the rules at report, and the values that wait for a
 // person.
-func shownFile(req wire.BuildRequest) (string, error) {
-	var report []wire.RuleLevel
+func shownFile(req wire.BuildRequest, alone bool) (string, error) {
+	report := []wire.RuleLevel{}
 	for _, l := range req.Level {
 		if l.Level == wire.SetReport {
 			report = append(report, l)
 		}
 	}
-	if len(report)+len(req.Shown) == 0 {
+	// alone: no config is written, and a build answers at least one file.
+	if !alone && len(report)+len(req.Shown) == 0 {
 		return "", nil
 	}
 	b, err := json.MarshalIndent(struct {
 		Report []wire.RuleLevel  `json:"report"`
 		Shown  []wire.RuleChange `json:"shown"`
-	}{report, req.Shown}, "", "  ")
+	}{report, append([]wire.RuleChange{}, req.Shown...)}, "", "  ")
 	if err != nil {
 		return "", plugin.Bugf("the shown file does not marshal: %v", err)
 	}
@@ -514,7 +515,7 @@ func (HTMLValidate) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		}
 	}
 	decidedBelow(req, missed)
-	shown, err := shownFile(req)
+	shown, err := shownFile(req, len(out.Files) == 0)
 	if err != nil {
 		return wire.BuildResponse{}, err
 	}

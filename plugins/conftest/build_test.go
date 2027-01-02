@@ -70,7 +70,7 @@ func TestBuildLeavesOutWhatTheProjectDecided(t *testing.T) {
 		"report":   {Level: []wire.RuleLevel{{Rule: "r.1", Level: wire.SetReport}}},
 	} {
 		got, err := buildOf(req, entry)
-		if err != nil || len(got.Files) != 0 || len(got.Lines) != 0 {
+		if err != nil || !slices.Equal(paths(got.Files), []string{shownName}) || len(got.Lines) != 0 {
 			t.Errorf("%s: %+v, %v", name, got, err)
 		}
 	}
