@@ -47,3 +47,37 @@ func TestAnOlderBiomeIsGivenTheRulesItHas(t *testing.T) {
 		}
 	}
 }
+
+// TestABiomeThatDroppedARuleIsNotGivenIt: a rule that a later release took away is not written for it, which would stop
+// the whole run on its name, and is named as not done. The releases before it hold it.
+func TestABiomeThatDroppedARuleIsNotGivenIt(t *testing.T) {
+	const gone = "nursery/noArrayForEach" // there up to 2.6.11
+	for version, knows := range map[string]bool{"2.6.7": true, "2.6.11": true, "2.6.12": false} {
+		other := entry("")
+		other.Key, other.Rules = gone, []string{"n"}
+		req := request(entry("12"), other)
+		req.ToolVersion = version
+		built, err := Biome{}.Build(req)
+		if err != nil {
+			t.Fatalf("%s: %v", version, err)
+		}
+		config := ""
+		for _, f := range built.Files {
+			if f.Path == configName {
+				config = f.Text
+			}
+		}
+		if got := strings.Contains(config, "noArrayForEach"); got != knows {
+			t.Errorf("%s: noArrayForEach written %v, want %v:\n%s", version, got, knows, config)
+		}
+		if !strings.Contains(config, "noExcessiveCognitiveComplexity") {
+			t.Errorf("%s: the rule every release has is gone:\n%s", version, config)
+		}
+		i := slices.IndexFunc(built.NotDone, func(n wire.NotDone) bool { return n.Rule == "n" && n.What == "version" })
+		if named := i >= 0; named == knows {
+			t.Errorf("%s: not done %+v", version, built.NotDone)
+		} else if named && !strings.Contains(built.NotDone[i].Why, "went away in 2.6.12") {
+			t.Errorf("%s: why %q", version, built.NotDone[i].Why)
+		}
+	}
+}

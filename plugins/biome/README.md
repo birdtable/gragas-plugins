@@ -40,8 +40,9 @@ not parse, and where a rule's name is not one of Biome's.
 
 Biome stops a whole run on a rule name it does not know. Where the project's Biome is older than the rule an entry
 names, the built file does not name it, `build` lists each rule that asks for it as not done, `compare` lists it as
-missing, and the other rules are checked. Releases 2.6.8 to 2.6.12 added rules to the `nursery` group only, so a rule
-of another group is in every release served.
+missing, and the other rules are checked. The same goes for a rule a later release took away: 2.6.12 has no
+`nursery/noArrayForEach`. Releases 2.6.8 to 2.6.12 changed the rules of the `nursery` group only, so a rule of another
+group is in every release served.
 
 Of the nursery rules for Tanstack Query and the React compiler, `useTanstackQueryExhaustiveDependencies` is there from
 2.6.9, so on 2.6.7 and 2.6.8 it is not held. `useReactCompiler` and `useTanstackQueryStableQueryClient` are in every
