@@ -40,3 +40,14 @@ targetRules = ["generic-api-key"]
 paths = ['''^plugins/ast-grep/[0-9]+\.[0-9]+\.[0-9]+/testdata/untouched/request\.json$''']
 regexTarget = "secret"
 regexes = ['''^(supply-provenance-2-header|tests-admission-5-conditional|tests-admission-5-early-return|tests-admission-5-conditional-tsx|tests-generated-3-anti-vacuity|tests-isolation-1-whole-environ|tests-isolation-10-shuffle|aws-iam-2-publish-to-any|dynamodb-keys-1-parts|dynamodb-keys-1-parts-tsx|dynamodb-queries-1-scan|ts-lint-3-warn-biome)$''']
+
+# The biome plugin's cases hold a Biome rule's public name as {"key":"<name>"}; gitleaks reads this one as a
+# generic-api-key. It is written out whole, so nothing else is let through. The version and the case are open: the name
+# and the two files of a case are not.
+[[allowlists]]
+description = "a Biome rule name in the biome cases"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^plugins/biome/[0-9]+\.[0-9]+\.[0-9]+/testdata/cases/[^/]+/(request|response)\.json$''']
+regexTarget = "secret"
+regexes = ['''^complexity/noExcessiveCognitiveComplexity$''']
