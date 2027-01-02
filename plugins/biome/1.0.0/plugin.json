@@ -37,5 +37,6 @@
       "script_at": "/bin/biome",
       "interpreter": "node"
     }
-  ]
+  ],
+  "wasm": "sha256:6b48ec205c92eb3481f75e5dbed04370422030f56843b84d32436360d7e43f79"
 }
