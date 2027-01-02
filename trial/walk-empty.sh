@@ -79,8 +79,8 @@ gragas=$work/stamped/gragas
 fetch_tools
 export PATH="$work/stamped:$PATH"
 
-# Every program the release's rules ask for, as samples.sh sets a sample up, and cspell and lychee besides. Each is
-# named in the machine's tools file, which the first gg writes once.
+# Every program the release's rules ask for, as samples.sh sets a sample up, and cspell, lychee and ShellCheck
+# besides. Each is named in the machine's tools file, which the first gg writes once.
 locked="$locked dependency-cruiser spectral html-validate stylelint cspell"
 more_programs
 read -r lychee sum <<<"$(sed -n -E 's#^lychee: \{version: ([0-9]+\.[0-9]+\.[0-9]+), linux_amd64: "sha256:([0-9a-f]{64})"\}$#\1 \2#p' tools.yaml)"
@@ -90,6 +90,16 @@ echo "$sum  $work/bin/lychee.tar.gz" | sha256sum --check --quiet
 mkdir "$work/lychee"
 tar -xzf "$work/bin/lychee.tar.gz" -C "$work/lychee"
 cp "$(find "$work/lychee" -type f -name lychee)" "$work/bin/lychee"
+# ShellCheck's release, by the sum GitHub records for the archive. Like the others it lies outside the project.
+shellcheck=0.12.0
+curl --fail --silent --show-error --location --retry 3 --output "$work/bin/shellcheck.tar.gz" \
+	"https://github.com/koalaman/shellcheck/releases/download/v$shellcheck/shellcheck-v$shellcheck.linux.x86_64.tar.gz"
+echo "11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e  $work/bin/shellcheck.tar.gz" |
+	sha256sum --check --quiet
+mkdir "$work/shellcheck"
+tar -xzf "$work/bin/shellcheck.tar.gz" -C "$work/shellcheck"
+cp "$(find "$work/shellcheck" -type f -name shellcheck)" "$work/bin/shellcheck"
+more_tools=$(jq --arg s "shellcheck@$shellcheck" --arg sb "$work/bin/shellcheck" '. + {($s): $sb}' <<<"$more_tools")
 cspell=$(jq -er '.wiring.install[] | select(startswith("cspell@"))' plugins/cspell/*/plugin.json)
 more_tools=$(jq --arg c "$cspell" --arg cb "$work/bin/npm/bin/cspell" --arg l "lychee@$lychee" --arg lb "$work/bin/lychee" \
 	'. + {($c): $cb, ($l): $lb}' <<<"$more_tools")
