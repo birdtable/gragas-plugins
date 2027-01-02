@@ -156,7 +156,7 @@ func TestExemptFilesAreTakenOutOfTheirRule(t *testing.T) {
 
 func TestWhatIsNoRuleIsRefused(t *testing.T) {
 	for name, change := range map[string]func(*wire.BuildEntry){
-		"no group":  func(e *wire.BuildEntry) { e.Key = "noExcessiveCognitiveComplexity" },
+		"no group":  func(e *wire.BuildEntry) { e.Key, e.Value = "noExcessiveCognitiveComplexity", nil },
 		"no number": func(e *wire.BuildEntry) { e.Value = wire.Value("0") },
 		"a value elsewhere": func(e *wire.BuildEntry) {
 			e.Key = "suspicious/noDebugger"
