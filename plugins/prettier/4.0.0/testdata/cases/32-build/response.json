@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "shown.json",
+        "text": "{\n  \"report\": [],\n  \"shown\": []\n}\n",
+        "role": "shown",
+        "folder": ""
+      }
+    ],
+    "requires": [],
+    "lines": [],
+    "not_done": []
+  }
+}

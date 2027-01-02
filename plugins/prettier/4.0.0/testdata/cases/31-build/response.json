@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "files": [
+      {
+        "path": "prettier.json",
+        "text": "{\"tabWidth\":4,\"overrides\":[{\"files\":\"*.json\",\"options\":{\"tabWidth\":2}}]}\n",
+        "role": "built",
+        "folder": ""
+      }
+    ],
+    "requires": [],
+    "lines": [],
+    "not_done": []
+  }
+}

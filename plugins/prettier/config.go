@@ -27,6 +27,11 @@ var served = []string{
 // configName is the config the plugin writes for Prettier: what it read and judged, never the project's file.
 const configName = "gragas-prettier.json"
 
+// presetName is the file build writes, and presetAt where gragas places it.
+const presetName = "prettier.json"
+
+const presetAt = ".gragas/presets/prettier/" + presetName
+
 // readConfig is the JSON text handed to Prettier, empty for a project with no options.
 func readConfig(config []wire.Config) (string, error) {
 	if err := plugin.RefuseUnsafePaths(config); err != nil {
@@ -47,11 +52,14 @@ func readConfig(config []wire.Config) (string, error) {
 		return "", plugin.Refusedf(fmt.Sprintf("/config/%d/path", found[1]), "the plugin reads one Prettier config, and %s is a second beside %s", second.Path, c.Path)
 	}
 	at := fmt.Sprintf("/config/%d", found[0])
-	if path.Dir(c.Path) != "." {
+	built := c.Path == presetName || c.Path == presetAt
+	if !built && path.Dir(c.Path) != "." {
 		return "", plugin.Refusedf(at+"/path", "%s is below the project's root, and the plugin serves one config at the root", c.Path)
 	}
 	var unmarshal func([]byte, any) error
 	switch c.Path {
+	case presetName, presetAt:
+		unmarshal = json.Unmarshal
 	case ".prettierrc", ".prettierrc.yaml", ".prettierrc.yml":
 		unmarshal = yaml.Unmarshal // JSON is YAML too.
 	case ".prettierrc.json", "package.json":
@@ -77,17 +85,8 @@ func readConfig(config []wire.Config) (string, error) {
 			return "", plugin.Refusedf(at+"/data", "the prettier key of %s is not an object: a shared config is a package's code, which the plugin does not load", c.Path)
 		}
 	}
-	delete(keys, "$schema")
-	for _, k := range slices.Sorted(maps.Keys(keys)) {
-		if k == "overrides" {
-			if err := overrides(at, c.Path, keys[k]); err != nil {
-				return "", err
-			}
-			continue
-		}
-		if err := option(at, c.Path, k, keys[k]); err != nil {
-			return "", err
-		}
+	if err := judge(at+"/data", c.Path, keys); err != nil {
+		return "", err
 	}
 	if len(keys) == 0 {
 		return "", nil
@@ -97,6 +96,23 @@ func readConfig(config []wire.Config) (string, error) {
 		return "", plugin.Refusedf(at+"/data", "%s is not a Prettier config: %v", c.Path, err)
 	}
 	return string(out) + "\n", nil
+}
+
+// judge holds a config's keys to the served ones, the refusal pointing at at. It takes $schema out of keys.
+func judge(at, file string, keys map[string]any) error {
+	delete(keys, "$schema")
+	for _, k := range slices.Sorted(maps.Keys(keys)) {
+		if k == "overrides" {
+			if err := overrides(at, file, keys[k]); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := option(at, file, k, keys[k]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // configures is whether c is a config of Prettier's. A package file with no "prettier" key is none: a Node project has
@@ -121,19 +137,19 @@ func configures(c wire.Config) bool {
 
 func option(at, file, key string, value any) error {
 	if !slices.Contains(served, key) {
-		return plugin.Refusedf(at+"/data", "%s names %q, a key the plugin does not serve: it serves %s and overrides", file, key, strings.Join(served, ", "))
+		return plugin.Refusedf(at, "%s names %q, a key the plugin does not serve: it serves %s and overrides", file, key, strings.Join(served, ", "))
 	}
 	switch value.(type) {
 	case bool, string, int, int64, float64:
 		return nil
 	}
-	return plugin.Refusedf(at+"/data", "%s: %s is not a plain value", file, key)
+	return plugin.Refusedf(at, "%s: %s is not a plain value", file, key)
 }
 
 // overrides holds each entry to files, excludeFiles and the served options.
 func overrides(at, file string, v any) error {
 	bad := func() error {
-		return plugin.Refusedf(at+"/data", "%s: overrides is a list of objects with files, excludeFiles and options", file)
+		return plugin.Refusedf(at, "%s: overrides is a list of objects with files, excludeFiles and options", file)
 	}
 	list, ok := v.([]any)
 	if !ok {

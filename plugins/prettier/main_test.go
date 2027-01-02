@@ -8,7 +8,9 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugintest"
@@ -104,5 +106,30 @@ func TestManifest(t *testing.T) {
 	}
 	if got, ok := m["code_configs"].([]any); !ok || len(got) != 0 {
 		t.Errorf("code_configs %v, want an empty list", m["code_configs"])
+	}
+}
+
+// TestManifestAnswers: gragas places one built file with the project's own options in it, and no package file is a
+// config to be moved.
+func TestManifestAnswers(t *testing.T) {
+	m := manifest(t)
+	for key, want := range map[string]any{
+		"delivery": "place",
+		"place":    []any{presetName},
+		"setting":  map[string]any{"file": presetName, "argv": []any{"--config", "{file}"}},
+		"build":    map[string]any{"names": []any{presetName, shownName}, "inputs": []any{}, "mark": false, "own": "project.json"},
+		"provides": []any{"plan", "entries", "findings", "build", "compare"},
+	} {
+		if !reflect.DeepEqual(m[key], want) {
+			t.Errorf("plugin.json %s is %v, want %v", key, m[key], want)
+		}
+	}
+	files, _ := m["config"].(map[string]any)["files"].([]any)
+	if len(files) == 0 || slices.Contains(files, any("package.json")) || slices.Contains(files, any("package.yaml")) {
+		t.Errorf("config.files %v, want the configs and no package file", files)
+	}
+	line, _ := m["wiring"].(map[string]any)["run_line"].(string)
+	if want := "--config " + presetAt + ` --ignore-path .gitignore . "!.gragas"`; !strings.HasSuffix(line, want) {
+		t.Errorf("run_line %q does not end with %q", line, want)
 	}
 }
