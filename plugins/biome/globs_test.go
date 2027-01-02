@@ -56,7 +56,7 @@ func TestAnEntrysGlobsAreFromTheRoot(t *testing.T) {
 
 // A glob whose reach cannot be told checks every file of the folder, and is told.
 func TestAGlobThatCannotBeToldChecksMore(t *testing.T) {
-	for _, glob := range []string{"packages/s*/src/**", "**/sdk/**", "packages/sdk"} {
+	for _, glob := range []string{"packages/s*/src/**", "**/sdk/**", "packages/sdk", "**/sdk"} {
 		e := entry("20")
 		e.Files = []string{glob}
 		req := request()

@@ -37,6 +37,10 @@ func TestCases(t *testing.T) {
 		wire.BuildPackage{Folder: "app/[id]", Tags: []string{}, Entries: []wire.BuildEntry{entry("28")}},
 		wire.BuildPackage{Folder: "lib", Tags: []string{}, Entries: []wire.BuildEntry{narrow}})
 	placedBelow.LeftOut = []wire.RuleLeftOut{{Rule: rule, Folders: []string{"web"}}}
+	second := entry("20")
+	second.Files, second.Rules = []string{"web/src/**"}, []string{other}
+	overlapped := request(entry("20"), second)
+	overlapped.LeftOut = []wire.RuleLeftOut{{Rule: other, Folders: []string{"web"}}}
 	var all []plugintest.Case
 	for i, c := range []struct {
 		op   wire.Op
@@ -51,6 +55,7 @@ func TestCases(t *testing.T) {
 		// A project with one line of its own, which holds src/a.ts to 21.
 		{"build", owning(line("34", "21"), entry("20"))},
 		{"build", placedBelow},
+		{"build", overlapped},
 	} {
 		all = append(all, plugintest.Case{Name: fmt.Sprintf("%d-%s", i+1, c.op), Op: c.op, Body: c.body})
 	}
