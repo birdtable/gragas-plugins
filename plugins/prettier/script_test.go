@@ -2,30 +2,29 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-testkit"
 )
 
-// fake stands where Prettier stands: it says what it was started with, and ends as it is told.
-const fake = `console.log(JSON.stringify([process.argv.slice(2), Object.keys(process.env).filter((k) => /^PRETTIER_(PERF|EXPERIMENTAL)/.test(k))]))
+// fake stands where Prettier stands: it says what it was started with and from where, and ends as it is told.
+const fake = `console.log(JSON.stringify([process.argv.slice(2), Object.keys(process.env).filter((k) => /^PRETTIER_(PERF|EXPERIMENTAL)/.test(k)), [process.cwd()]]))
 process.exit(Number(process.env.FAKE_EXIT ?? 0))
 `
 
-// TestScript runs the placed script with node over a stand-in: the run line holds none of these words.
-func TestScript(t *testing.T) {
-	root, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, text := range map[string]string{
-		"package.json": "{}", "node_modules/prettier/package.json": `{"name":"prettier"}`,
-		"node_modules/prettier/bin/prettier.cjs": fake, scriptAt: script, presetAt: "{}",
-	} {
+// project is a folder holding the placed script, the preset and what more is named.
+func project(t *testing.T, more map[string]string) string {
+	t.Helper()
+	root := testkit.TempDir(t)
+	files := map[string]string{"package.json": "{}", scriptAt: script, presetAt: "{}"}
+	maps.Copy(files, more)
+	for name, text := range files {
 		at := filepath.Join(root, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(at), 0o700); err != nil {
 			t.Fatal(err)
@@ -34,45 +33,50 @@ func TestScript(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	run := func(words ...string) (string, int) {
-		cmd := exec.Command("node", append([]string{scriptAt}, words...)...)
-		cmd.Dir = root
-		cmd.Env = append(os.Environ(), "PRETTIER_PERF_REPEAT=1", "PRETTIER_EXPERIMENTAL_CLI=1", "FAKE_EXIT=1")
-		out, err := cmd.Output()
-		var exit *exec.ExitError
-		if err != nil && !errors.As(err, &exit) {
-			t.Fatal(err)
-		}
-		return string(out), cmd.ProcessState.ExitCode()
-	}
+	return root
+}
 
-	out, code := run("--config", presetAt)
-	var got [2][]string
-	if err := json.Unmarshal([]byte(out), &got); err != nil {
-		t.Fatalf("exit %d, %q: %v", code, out, err)
+// TestScript runs the placed script with node over a stand-in: the run line holds none of these words.
+func TestScript(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal(err)
 	}
-	want := []string{"--check", "--config", filepath.Join(root, filepath.FromSlash(presetAt)),
-		"--ignore-path", filepath.Join(root, ".gitignore"), ".", "!.gragas"}
+	run := func(root string, words ...string) testkit.Result {
+		return testkit.Program(node).Dir(root).
+			Env("PRETTIER_PERF_REPEAT=1", "PRETTIER_EXPERIMENTAL_CLI=1", "FAKE_EXIT=1").
+			Run(append([]string{scriptAt}, words...)...)
+	}
+	root := project(t, map[string]string{
+		"node_modules/prettier/package.json": `{"name":"prettier"}`, "node_modules/prettier/bin/prettier.cjs": fake,
+	})
+
+	r := run(root, "--config", presetAt)
+	var got [3][]string
+	if err := json.Unmarshal([]byte(r.Stdout), &got); err != nil || len(got[2]) != 1 {
+		t.Fatalf("exit %d, %q: %v", r.Code, r.Out(), err)
+	}
+	// Node names the folder with its links resolved, which the test's own name of it need not be.
+	at := got[2][0]
+	want := []string{"--check", "--config", filepath.Join(at, filepath.FromSlash(presetAt)),
+		"--ignore-path", filepath.Join(at, ".gitignore"), ".", "!.gragas"}
 	if !slices.Equal(got[0], want) {
 		t.Errorf("Prettier got %q, want %q", got[0], want)
 	}
 	if len(got[1]) != 0 {
 		t.Errorf("Prettier got the variables %q", got[1])
 	}
-	if code != 1 {
-		t.Errorf("exit %d, want Prettier's 1", code)
+	if r.Code != 1 {
+		t.Errorf("exit %d, want Prettier's 1", r.Code)
 	}
 
 	for _, words := range [][]string{{}, {"--write", presetAt}, {"--config", presetAt, "--write"}, {"--config", "prettier.json"}} {
-		if out, code := run(words...); code != 2 || !strings.Contains(out, "the words are") {
-			t.Errorf("%q: exit %d, %q", words, code, out)
+		if r := run(root, words...); r.Code != 2 || !strings.Contains(r.Out(), "the words are") {
+			t.Errorf("%q: exit %d, %q", words, r.Code, r.Out())
 		}
 	}
-	if err := os.RemoveAll(filepath.Join(root, "node_modules")); err != nil {
-		t.Fatal(err)
-	}
-	if out, code := run("--config", presetAt); code != 2 || !strings.Contains(out, "not installed") {
-		t.Errorf("without Prettier: exit %d, %q", code, out)
+	if r := run(project(t, nil), "--config", presetAt); r.Code != 2 || !strings.Contains(r.Out(), "not installed") {
+		t.Errorf("without Prettier: exit %d, %q", r.Code, r.Out())
 	}
 }
 
