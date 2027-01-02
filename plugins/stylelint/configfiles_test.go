@@ -10,7 +10,7 @@ import (
 // TestManifestNamesTheConfigsTheToolLooksFor holds the manifest's config to the names of the tool's own source, in its
 // order: getDefaultSearchPlaces, src/defaults.ts of cosmiconfig v10.0.1, which lib/createStylelint.mjs of Stylelint 18.2.0 searches with.
 func TestManifestNamesTheConfigsTheToolLooksFor(t *testing.T) {
-	data, err := os.ReadFile("4.1.0/plugin.json")
+	data, err := os.ReadFile("4.2.0/plugin.json")
 	if err != nil {
 		t.Fatal(err)
 	}
