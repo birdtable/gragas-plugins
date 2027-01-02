@@ -52,6 +52,11 @@ itself (anything but JavaScript, TypeScript and `package.json`, or a file under 
 one that did not happen, also where a compiler in the project would have read it. A source fixture that `project` leaves
 out cannot be told from a clean one; each entry's `narrowed_by` shows the `project` it was run with.
 
+`report` counts the issues of the project's own `knip --reporter json` run by rule and file. A report that is empty,
+cut off, of another form or lists suppressed issues is an error, never a count of none. A report without findings cannot
+show which files were read. Start the run at the repository's root: the report names files from the folder it was started
+in.
+
 knip reads tags in the source, such as `@public` on an export, which takes it out of the report: gragas does not see
 such a tag as a waiver.
 

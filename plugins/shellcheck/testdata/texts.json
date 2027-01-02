@@ -1,0 +1,13 @@
+{
+  "sh": "#!/bin/sh\n",
+  "sh bad": "#!/bin/sh\nBAD\n",
+  "sh true": "#!/bin/sh\ntrue\n",
+  "python": "#!/usr/bin/env python3\n",
+  "a first line too late": "text\n#!/bin/sh\n",
+  "tcsh": "#!/bin/tcsh\n",
+  "env zsh": "#!/usr/bin/env zsh\n",
+  "zsh 5": "#!/bin/zsh-5.9\n",
+  "zsh": "#!/bin/zsh\n",
+  "a directive after a comment": "#!/bin/sh\n\n# a comment\n#shellcheck\tdisable=SC2086\ntrue\n",
+  "a comment about a directive": "#!/bin/sh\n# about shellcheck disable=all\ntrue\n"
+}

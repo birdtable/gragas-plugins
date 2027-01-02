@@ -1,0 +1,71 @@
+{
+  "contract": 4,
+  "needs": [],
+  "kind": "tool",
+  "name": "conftest",
+  "version": "5.0.0",
+  "tool": "conftest",
+  "tool_versions": ">=0.71.1 <0.72.0",
+  "targets": [
+    "config"
+  ],
+  "provides": [
+    "plan",
+    "entries",
+    "findings",
+    "build",
+    "compare"
+  ],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": true,
+  "config": {
+    "files": [
+      "conftest.toml"
+    ],
+    "project": true
+  },
+  "build": {
+    "names": [
+      "*.rego",
+      "c.toml",
+      "caps.json",
+      "run.sh",
+      "shown.json"
+    ],
+    "inputs": [],
+    "mark": true
+  },
+  "place": [
+    "c.toml",
+    "caps.json",
+    "run.sh"
+  ],
+  "setting": {
+    "file": "run.sh",
+    "argv": [
+      "{file}"
+    ]
+  },
+  "programs": [
+    {
+      "id": "conftest",
+      "versions": ">=0.71.1 <0.72.0",
+      "version_argv": [
+        "--version"
+      ],
+      "path": ".tools/bin/conftest"
+    }
+  ],
+  "wasm": "sha256:066483d26a6f5c9e15fbcc831066f3de3a8399cfeb00eb279d7997dc340cbd34",
+  "wiring": {
+    "run_line": "sh .gragas/presets/conftest/run.sh",
+    "install": [
+      "go",
+      "install",
+      "-ldflags=-X=github.com/open-policy-agent/conftest/internal/version.Version=0.71.1",
+      "github.com/open-policy-agent/conftest@v0.71.1"
+    ]
+  }
+}

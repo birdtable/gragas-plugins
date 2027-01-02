@@ -14,6 +14,7 @@ Since 4.0.0.
 
 **Added**
 
+- `report`: the violations of a report of `depcruise --output-type json`, counted by rule and file.
 - The manifest says where pnpm puts the tool (`installed_at`, `installed_link`, `version_ends_at`), so `check`
   holds the version the project uses to the versions the plugin serves. With npm or Yarn the version stays not
   known. An engine without `installed-at`, `installed-link` and `version-ends-at` refuses the plugin.

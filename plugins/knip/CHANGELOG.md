@@ -18,6 +18,7 @@ Since 3.0.1. It is the only version the folder holds.
 
 **Added**
 
+- `report`: the issues of a report of `knip --reporter json`, counted by rule and file.
 - The manifest says where pnpm puts the tool (`installed_at`, `installed_link`, `version_ends_at`), so `check`
   holds the version the project uses to the versions the plugin serves. With npm or Yarn the version stays not
   known. An engine without `installed-at`, `installed-link` and `version-ends-at` refuses the plugin.

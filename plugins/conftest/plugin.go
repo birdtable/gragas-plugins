@@ -12,8 +12,8 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// Conftest provides plan, entries and findings. It has no rank (a policy rule has no value to compare) and no build or
-// compare: its rules are the project's own policy files.
+// Conftest provides plan, entries, findings, build and compare. It has no rank: a policy rule has no value to compare.
+// Its rules are the project's own policy files, and the rulebook's, which build writes and rulebook.go runs apart.
 type Conftest struct{ plugin.Unsupported }
 
 const program = "conftest"
@@ -49,12 +49,27 @@ func (Conftest) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	}
 	switch {
 	case req.Round == policyRound:
-		steps := make([]wire.Step, 0, len(s.policy))
-		for _, p := range s.policy {
+		steps := []wire.Step{}
+		for _, p := range own(s.policy) {
 			steps = append(steps, wire.Step{Read: &wire.Read{Glob: policyGlob(p)}})
 		}
+		steps = append(steps, wire.Step{Read: &wire.Read{Glob: policyGlob(presetsDir)}})
 		return wire.PlanResponse{Steps: steps, Final: req.For == wire.ForConfig}, nil
 	case req.Round == policyRound+1 && req.For == wire.ForRun:
+		_, ours, err := rulebooks(req.Config, req.Have, req.Fixtures)
+		if err != nil {
+			return wire.PlanResponse{}, err
+		}
+		if !slices.ContainsFunc(ours, readsLines) {
+			return runPlan(req, s)
+		}
+		// A round is left for the run only where conftest.toml came with its bytes.
+		if policyRound > 0 {
+			return wire.PlanResponse{}, plugin.Refusedf("/config", "%s came with no bytes, and a policy that reads lines needs the round that reading it takes", configFile)
+		}
+		steps, err := fixtureReads(req.Fixtures)
+		return wire.PlanResponse{Steps: steps}, err
+	case req.Round == 2 && policyRound == 0 && req.For == wire.ForRun:
 		return runPlan(req, s)
 	}
 	return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round %d", req.Round, policyRound)
@@ -83,19 +98,15 @@ func runPlan(req wire.PlanRequest, s settings) (wire.PlanResponse, error) {
 	if len(req.Fixtures) == 0 {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a file to test")
 	}
-	// The run holds each policy file to what Entries holds it to.
-	j := judgedBy(s, req.Have)
-	for _, r := range req.Have {
-		if r.Kind != wire.KindRead {
-			continue
-		}
-		for _, f := range r.Files {
-			if !strings.HasSuffix(f.Path, ".rego") {
-				continue
-			}
-			if _, _, err := readPolicy(f.Path, f.Data.Text(), j); err != nil {
-				return wire.PlanResponse{}, err
-			}
+	theirs, ours, err := rulebooks(req.Config, req.Have, req.Fixtures)
+	if err != nil {
+		return wire.PlanResponse{}, err
+	}
+	// The run holds each policy file of the project to what Entries holds it to.
+	j := judgedBy(s, theirs)
+	for _, f := range theirs {
+		if _, _, err := readPolicy(f.Path, f.Data.Text(), j); err != nil {
+			return wire.PlanResponse{}, err
 		}
 	}
 	argv := []string{"test", "--output", "json", "--no-color"}
@@ -116,7 +127,7 @@ func runPlan(req wire.PlanRequest, s settings) (wire.PlanResponse, error) {
 			}
 		}
 	}
-	for _, p := range s.policy {
+	for _, p := range own(s.policy) {
 		argv = append(argv, "--policy", "{scratch}/"+p)
 	}
 	if s.allNamespaces {
@@ -130,14 +141,26 @@ func runPlan(req wire.PlanRequest, s settings) (wire.PlanResponse, error) {
 		if !plain(f) {
 			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/body/fixtures/%d", i), "the fixture %q is not a plain relative path inside the project", f)
 		}
-		if loadsAsPolicy(f, s.policy) {
+		// gragas refuses a fixture with the name of a config file before it asks; this is the second wall, since the
+		// handed policy's own text would be judged in the fixture's place.
+		from := append(slices.Clone(s.policy), presetsDir)
+		for _, p := range ours {
+			from = append(from, p.path)
+		}
+		if loadsAsPolicy(f, from) {
 			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/body/fixtures/%d", i), "the fixture %q lies where Conftest loads policy files from", f)
 		}
 		argv = append(argv, "{scratch}/"+f)
 	}
-	return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: &wire.Run{
-		Program: program, Argv: argv, Level: wire.LevelIsolated,
-	}}}}, nil
+	steps := []wire.Step{}
+	if projectRuns(theirs, ours) {
+		steps = append(steps, wire.Step{Run: &wire.Run{Program: program, Argv: argv, Level: wire.LevelIsolated}})
+	}
+	rulebook, err := rulebookSteps(ours, req.Fixtures, req.Have)
+	if err != nil {
+		return wire.PlanResponse{}, err
+	}
+	return wire.PlanResponse{Final: true, Steps: append(steps, rulebook...)}, nil
 }
 
 // loadsAsPolicy is whether Conftest would load the file at f as a policy: a .rego file that a policy path names, or
@@ -166,59 +189,56 @@ func (Conftest) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err != nil {
 		return wire.EntriesResponse{}, err
 	}
-	j := judgedBy(s, req.Have)
-	byKey := map[string]wire.Severity{}
-	for _, r := range req.Have {
-		if r.Kind != wire.KindRead {
+	theirs, ours, err := rulebooks(req.Config, req.Have, nil)
+	if err != nil {
+		return wire.EntriesResponse{}, err
+	}
+	j := judgedBy(s, theirs)
+	byKey, options := map[string]wire.Severity{}, map[string]wire.Value{}
+	for _, f := range theirs {
+		pkg, rules, err := readPolicy(f.Path, f.Data.Text(), j)
+		if err != nil {
+			return wire.EntriesResponse{}, err
+		}
+		if !j.has(pkg) || strings.HasSuffix(f.Path, "_test.rego") {
 			continue
 		}
-		for _, f := range r.Files {
-			if !strings.HasSuffix(f.Path, ".rego") {
-				continue
-			}
-			pkg, rules, err := readPolicy(f.Path, f.Data.Text(), j)
-			if err != nil {
-				return wire.EntriesResponse{}, err
-			}
-			if !j.has(pkg) || strings.HasSuffix(f.Path, "_test.rego") {
-				continue
-			}
-			for _, rule := range rules {
-				key := pkg + "." + rule.name
-				// A rule written twice, or in two files, is one entry: the stricter word stands.
-				if old, dup := byKey[key]; !dup || rule.severity == wire.SeverityError && old != wire.SeverityError {
-					byKey[key] = rule.severity
-				}
+		for _, rule := range rules {
+			key := pkg + "." + rule.name
+			// A rule written twice, or in two files, is one entry: the stricter word stands.
+			if old, dup := byKey[key]; !dup || rule.severity == wire.SeverityError && old != wire.SeverityError {
+				byKey[key] = rule.severity
 			}
 		}
 	}
+	for _, p := range ours {
+		byKey[p.name] = p.severity
+		options[p.name] = p.options
+	}
 	out := make([]wire.Entry, 0, len(byKey))
 	for key, sev := range byKey {
-		out = append(out, wire.Entry{Key: key, On: true, Severity: sev})
+		// A policy of the project's own has no options: none of its keys is a name of ours.
+		out = append(out, wire.Entry{Key: key, On: true, Severity: sev, Options: options[key]})
 	}
 	return wire.EntriesResponse{Entries: out}, nil
 }
 
 // judgedBy is the namespaces the run reads: with all-namespaces, the package of each policy file.
-func judgedBy(s settings, have []wire.Result) judged {
+func judgedBy(s settings, files []wire.File) judged {
 	j := judged{all: s.allNamespaces, namespaces: s.namespaces}
 	if j.all {
-		j.namespaces = packagesIn(have)
+		j.namespaces = packagesIn(files)
 	}
 	return j
 }
 
 // packagesIn is the package of each policy file that was read. A file that cannot be read gives none, and readPolicy
 // refuses it.
-func packagesIn(have []wire.Result) []string {
+func packagesIn(files []wire.File) []string {
 	var out []string
-	for _, r := range have {
-		for _, f := range r.Files {
-			if r.Kind == wire.KindRead && strings.HasSuffix(f.Path, ".rego") {
-				pkg, _ := regoRules(f.Data.Text())
-				out = append(out, pkg)
-			}
-		}
+	for _, f := range files {
+		pkg, _ := regoRules(f.Data.Text())
+		out = append(out, pkg)
 	}
 	return out
 }
@@ -235,6 +255,8 @@ func readPolicy(name, text string, j judged) (string, []rule, error) {
 	switch {
 	case pkg == "":
 		return "", nil, plugin.Refusedf("/have", "%s: its package line is not read", name)
+	case pkg == "gragas" || strings.HasPrefix(pkg, "gragas."):
+		return "", nil, plugin.Refusedf("/have", "%s: its package %s is the rulebook's, and a policy of the project's takes another", name, pkg)
 	case j.isException(pkg):
 		return "", nil, plugin.Refusedf("/have", "%s: its package %s holds exceptions, and a rule they name never fires", name, pkg)
 	}
@@ -251,6 +273,7 @@ func readPolicy(name, text string, j judged) (string, []rule, error) {
 type result struct {
 	Filename   string    `json:"filename"`
 	Ns         string    `json:"namespace"`
+	Successes  int       `json:"successes"`
 	Warnings   []message `json:"warnings"`
 	Failures   []message `json:"failures"`
 	Exceptions []message `json:"exceptions"`
@@ -260,6 +283,8 @@ type message struct {
 	Msg      string `json:"msg"`
 	Metadata struct {
 		Query string `json:"query"`
+		// File is what a policy of the rulebook says it is about: its input is every file at once.
+		File string `json:"file"`
 	} `json:"metadata"`
 }
 
@@ -270,13 +295,13 @@ type message struct {
 // answers for all the files as one, named Combined (parser/parser.go). An exit of 1 with nothing raised is a failure
 // of its own too.
 func (Conftest) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
-	var run *wire.Result
-	for i := range req.Have {
-		if req.Have[i].Kind == wire.KindRun {
-			run = &req.Have[i]
+	var runs []wire.Result
+	for _, r := range req.Have {
+		if r.Kind == wire.KindRun {
+			runs = append(runs, r)
 		}
 	}
-	if run == nil {
+	if len(runs) == 0 {
 		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
 	}
 	loc, ok, need := findConfig(req.Config, req.Have)
@@ -287,6 +312,31 @@ func (Conftest) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 	if err != nil {
 		return wire.FindingsResponse{}, err
 	}
+	theirs, ours, err := rulebooks(req.Config, req.Have, req.Fixtures)
+	if err != nil {
+		return wire.FindingsResponse{}, err
+	}
+	out := []wire.Finding{}
+	if projectRuns(theirs, ours) {
+		named := req.Fixtures
+		if s.combine {
+			named = []string{"Combined"}
+		}
+		found, why := readRun(runs[0], req.Scratch, named)
+		if why != "" {
+			return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
+		}
+		out, runs = found, runs[1:]
+	}
+	found, why := rulebookFindings(ours, runs, req.Scratch, req.Fixtures)
+	if why != "" {
+		return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
+	}
+	return wire.FindingsResponse{Ran: true, Findings: append(out, found...)}, nil
+}
+
+// printed is a run's results, or why it did not run.
+func printed(run wire.Result, dir string) ([]result, int, string) {
 	var results []result
 	exit := -1
 	if run.Exit != nil {
@@ -295,24 +345,26 @@ func (Conftest) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 	if exit != 0 && exit != 1 || json.Unmarshal([]byte(run.Stdout.Text()), &results) != nil {
 		why := fmt.Sprintf("conftest exited %d and printed no results", exit)
 		if line := firstLine(strings.TrimSpace(run.Stderr.Text())); line != "" {
-			why += ": " + scratch.Text(line, req.Scratch)
+			why += ": " + scratch.Text(line, dir)
 		}
-		return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
+		return nil, exit, why
 	}
-	notRun := func(why string) (wire.FindingsResponse, error) {
-		return wire.FindingsResponse{Ran: false, Why: why, Findings: []wire.Finding{}}, nil
+	return results, exit, ""
+}
+
+// readRun is the findings of the project's own run, over the files it named, or why it did not run.
+func readRun(run wire.Result, dir string, named []string) ([]wire.Finding, string) {
+	results, exit, why := printed(run, dir)
+	if why != "" {
+		return nil, why
 	}
 	answered := map[string]bool{}
 	for _, r := range results {
-		answered[scratch.Path(r.Filename, req.Scratch)] = true
-	}
-	named := req.Fixtures
-	if s.combine {
-		named = []string{"Combined"}
+		answered[scratch.Path(r.Filename, dir)] = true
 	}
 	for _, f := range named {
 		if !answered[f] {
-			return notRun(fmt.Sprintf("conftest exited %d and gave no result for %s", exit, f))
+			return nil, fmt.Sprintf("conftest exited %d and gave no result for %s", exit, f)
 		}
 	}
 	out := []wire.Finding{}
@@ -322,18 +374,18 @@ func (Conftest) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error
 			if key == "" {
 				key = r.Ns + "." + fallback
 			}
-			out = append(out, wire.Finding{Key: key, Message: m.Msg, Path: scratch.Path(r.Filename, req.Scratch), Severity: sev})
+			out = append(out, wire.Finding{Key: key, Message: m.Msg, Path: scratch.Path(r.Filename, dir), Severity: sev})
 		}
 	}
 	for _, r := range results {
 		if len(r.Exceptions) > 0 {
-			return notRun(fmt.Sprintf("conftest reported exceptions for %s, so a rule they name did not fire", scratch.Path(r.Filename, req.Scratch)))
+			return nil, fmt.Sprintf("conftest reported exceptions for %s, so a rule they name did not fire", scratch.Path(r.Filename, dir))
 		}
 		add(r, r.Failures, wire.SeverityError, "deny")
 		add(r, r.Warnings, wire.SeverityWarning, "warn")
 	}
 	if exit == 1 && len(out) == 0 {
-		return notRun("conftest exited 1 and raised nothing")
+		return nil, "conftest exited 1 and raised nothing"
 	}
-	return wire.FindingsResponse{Ran: true, Findings: out}, nil
+	return out, ""
 }

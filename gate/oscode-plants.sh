@@ -1,7 +1,7 @@
 #!/bin/sh
 # sh gate/oscode-plants.sh (task os-plants): gate/oscode.sh on a copy of the tracked tree, committed as that copy's
-# origin/main. The clean copy is green in both halves, calls on one module with an empty list. A planted word is red in
-# words, a planted call is red in calls, in a module and in a _ folder of one, and so is that module with its list gone, each naming what it found. This
+# origin/main. The clean copy is green in both halves, calls on one module with an empty list. A planted word and a script that starts an undeclared tool
+# are red in words, a planted call is red in calls, in a module and in a _ folder of one, and so is that module with its list gone, each naming what it found. This
 # clone's git is not touched.
 set -eu
 cd "$(dirname "$0")/.."
@@ -57,6 +57,13 @@ printf 'package planted\n\n// Folder is planted.\nconst Folder = "/t%s/planted"\
 g add -- "$module/planted/word.go"
 planted word planted/word.go path-tmp words
 g rm -q -f -- "$module/planted/word.go"
+
+# A tool that gate/oscode-rows.txt does not declare, in a script.
+mkdir -p "$copy/$module/planted"
+printf '#!/usr/bin/env sh\n%s --version\n' planted-tool > "$copy/$module/planted/tool.sh"
+g add -- "$module/planted/tool.sh"
+planted "undeclared tool" planted/tool.sh planted-tool words
+g rm -q -f -- "$module/planted/tool.sh"
 
 mkdir -p "$copy/$module/planted"
 printf 'package planted\n\nimport "os"\n\n// Gone is planted.\nfunc Gone(name string) error { return os.Remove(name) }\n' > "$copy/$module/planted/call.go"

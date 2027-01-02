@@ -15,7 +15,7 @@ Since 5.1.3. It is the only version the folder holds.
 - A pair of folder trees can prove a rule on a file's or a folder's name.
 - An entry whose files name `.astro` is written for them, with `astro-eslint-parser` 1.4.0, which the build then
   needs. `compare` judges it by what ESLint prints for an `.astro` file, and `comments` lists the comments of those
-  files.
+  files. The install line brings the parser.
 - The zones of `import-x/no-restricted-paths` are read from the repository's root, in a run from any folder, and imports
   are resolved by `eslint-import-resolver-typescript` 4.4.6, which the build then needs.
 - A proof of an example runs the built file from `.gragas/presets/eslint`, where a project has it, so the paths it

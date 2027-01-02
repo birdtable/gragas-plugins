@@ -1,0 +1,5 @@
+#!/bin/sh
+for n; do last=$n; done
+echo "<$last>"
+cat "$last"
+exit "$CONFTEST_ENDS"

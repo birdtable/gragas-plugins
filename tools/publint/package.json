@@ -1,0 +1,11 @@
+{
+  "name": "record-publint",
+  "private": true,
+  "description": "The pin publint's tests install it from: package-lock.json holds each package's address and integrity.",
+  "dependencies": {
+    "publint": "0.3.25"
+  },
+  "overrides": {
+    "package-manager-detector": "1.10.0"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "shellcheck exited 2 with no report of it",
+    "findings": []
+  }
+}

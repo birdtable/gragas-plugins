@@ -1,0 +1,41 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "0.71.1",
+    "version_from": "manifest",
+    "mark": "made",
+    "inputs": [],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "pinned",
+            "target": "config",
+            "severity": "error",
+            "options": {
+              "rego": "package gragas.pinned\n"
+            },
+            "trial": false,
+            "rules": [
+              "r.1"
+            ],
+            "files": [
+              "**/*.yml"
+            ],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [],
+    "left_out": [],
+    "level": [],
+    "changed": [],
+    "shown": []
+  }
+}

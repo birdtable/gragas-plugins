@@ -196,23 +196,23 @@ func (Jscpd) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		return wire.BuildResponse{}, err
 	}
 	held := chosen(all)
-	if held == nil {
-		return out, nil
+	if held != nil {
+		out.NotDone = notDone(req, held)
+		out.Files = append(out.Files, wire.BuiltFile{Path: builtName, Text: string(held.held.text()), Role: wire.RoleBuilt})
 	}
-	out.NotDone = notDone(req, held)
-	out.Files = append(out.Files, wire.BuiltFile{Path: builtName, Text: string(held.held.text()), Role: wire.RoleBuilt})
 
-	var report []wire.RuleLevel
+	report := []wire.RuleLevel{}
 	for _, l := range req.Level {
 		if l.Level == wire.SetReport {
 			report = append(report, l)
 		}
 	}
-	if len(report)+len(req.Shown) > 0 {
+	// A build answers at least one file, so with no entry on it is the shown one.
+	if held == nil || len(report)+len(req.Shown) > 0 {
 		s, err := json.MarshalIndent(struct {
 			Report []wire.RuleLevel  `json:"report"`
 			Shown  []wire.RuleChange `json:"shown"`
-		}{report, req.Shown}, "", "  ")
+		}{report, append([]wire.RuleChange{}, req.Shown...)}, "", "  ")
 		if err != nil {
 			return wire.BuildResponse{}, err
 		}

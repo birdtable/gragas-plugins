@@ -113,6 +113,9 @@ type binding struct {
 	key, value, options string
 	// noFiles is a rule that names no files, so it holds in every file; any other takes the project's glob.
 	noFiles bool
+	// scoped is a rule whose scope is the glob, as a path tag of the book's tables: a release's build hands the plugin
+	// those paths as the entry's files.
+	scoped bool
 }
 
 func golangci(name, file, text string, want outcome) project {
@@ -158,7 +161,11 @@ var projects = []project{
 		files: map[string]string{"sgconfig.yml": "ruleDirs: [rules]\n"},
 	},
 	{
-		name: "conftest", plugin: "conftest", want: refused, met: "one", missed: "two",
+		name: "conftest", plugin: "conftest", want: refused, met: "one", missed: "two", glob: "**/*.yml",
+		bound: []binding{
+			{key: "one", scoped: true, options: `{"rego":"package gragas.one\n\nimport rego.v1\n\ndeny contains msg if {\n\tinput.one\n\tmsg := \"one\"\n}\n"}`},
+			{key: "two", scoped: true, options: `{"rego":"package gragas.two\n\nimport rego.v1\n\ndeny contains msg if {\n\tinput.two\n\tmsg := \"two\"\n}\n"}`},
+		},
 		files: map[string]string{"conftest.toml": "policy = \"policy\"\n"},
 	},
 	{
@@ -275,6 +282,18 @@ var projects = []project{
 	{
 		name: "knip", plugin: "knip", want: refused, met: "dependencies", missed: "files",
 		files: map[string]string{"knip.json": `{"entry":["index.js"]}` + "\n"},
+	},
+	{
+		// publint reads no config of its own: what is read is the release's script, which loads the package.
+		name: "publint", plugin: "publint", want: refused, met: "targets", missed: "USE_LICENSE",
+		files: map[string]string{
+			"node_modules/.keep": "",
+			"package.json":       `{"name":"example","private":true}` + "\n",
+		},
+	},
+	{
+		name: "shellcheck", plugin: "shellcheck", want: refused, met: "SC2086", missed: "SC2154",
+		files: map[string]string{".shellcheckrc": "shell=sh\n", "run.sh": "printf '%s\\n' \"$1\"\n"},
 	},
 }
 
@@ -1292,6 +1311,7 @@ func tables(p project, tool, target string) map[string]string {
 	if bound == nil {
 		bound = []binding{{key: p.met}, {key: p.missed}}
 	}
+	scoped := false
 	for i, b := range bound {
 		more := ""
 		if b.value != "" {
@@ -1304,9 +1324,13 @@ func tables(p project, tool, target string) map[string]string {
 		if b.noFiles {
 			files = ""
 		}
+		if b.scoped {
+			files += `"scopes":["s-1"],`
+			scoped = true
+		}
 		rules += fmt.Sprintf(`{"id":"go.errors.%d","statement":"Hold the key.","strength":"must","status":"active","origin":"authored",%s"tags":["go","go.errors","lang"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":%q,"target":%q,"entry":%q,"severity":"error","rung":0,"run_point":"push"%s}]}`+"\n", i+1, files, tool, target, b.key, more)
 	}
-	return map[string]string{
+	book := map[string]string{
 		"rulebook/rulebook.json": `{
   "contract": 3,
   "name": "example",
@@ -1345,6 +1369,14 @@ func tables(p project, tool, target string) map[string]string {
 		"rulebook/tools.jsonl":                fmt.Sprintf(`{"description":"The tool of this case.","hand_written_presets":false,"parts":[],"tool_id":%q}`+"\n", tool),
 		"rulebook/lang/go/rules/errors.jsonl": rules,
 	}
+	if scoped {
+		book["rulebook/dimensions.jsonl"] += `{"description":"Where a file is","dimension_id":"path","when_missing":"nothing"}` + "\n"
+		book["rulebook/tags.jsonl"] += fmt.Sprintf(`{"description":%q,"dimension_id":"path","tag_id":"path.s-1"}`+"\n", glob)
+		book["rulebook/tag_matchers.jsonl"] = fmt.Sprintf(`{"matcher_kind":"path","pattern":%q,"tag_id":"path.s-1"}`+"\n", glob)
+		book["rulebook/scopes.jsonl"] = fmt.Sprintf(`{"description":%q,"scope_id":"s-1"}`+"\n", fmt.Sprintf(`[] [%q] []`, glob))
+		book["rulebook/scope_tags.jsonl"] = `{"is_excluded":false,"scope_id":"s-1","tag_id":"path.s-1"}` + "\n"
+	}
+	return book
 }
 
 // bundle is the newest bundle of the plugin in the tree.

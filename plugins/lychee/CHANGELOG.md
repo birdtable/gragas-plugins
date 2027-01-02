@@ -5,6 +5,7 @@
 Since 4.0.0. The plugin builds `shared.lychee.toml` from the entries of every folder of the project.
 It is built on gragas-plugin-sdk at commit 3b464163.
 
+- `report`: the dead links of a report of `lychee --format json`, counted by rule and file.
 - lychee has one config for a whole run, so the built file holds the entry of the root, or of the first folder where
   the root has none. What another folder asks otherwise is named as not done.
 - lychee has no warning level and no setting that turns its link check off: a rule left out, warned or at report is

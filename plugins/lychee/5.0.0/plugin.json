@@ -7,7 +7,7 @@
   "tool": "lychee",
   "tool_versions": ">=0.24.2 <0.25.0",
   "targets": ["source", "prose"],
-  "provides": ["plan", "entries", "findings", "build", "compare"],
+  "provides": ["plan", "entries", "findings", "build", "compare", "report"],
   "delivery": "place",
   "extends": false,
   "warning": false,
@@ -26,5 +26,5 @@
   "config": {"files": ["lychee.toml"], "project": true},
   "place": ["shared.lychee.toml"],
   "setting": {"file": "shared.lychee.toml", "argv": ["--config", "{file}"]},
-  "wasm": "sha256:aba536f80e02ac6090eff8325f022073a0de9c44f4fe8a8e9629e6947f413380"
+  "wasm": "sha256:2736eccf745c8c53cf4fab526501c9319b850cec093fd26835ffcf91229e83d2"
 }
