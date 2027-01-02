@@ -28,4 +28,4 @@ jobs:
           cd plugins/knip
           export GOTOOLCHAIN=go1.27.5
           ln -s "$(go env GOROOT)/bin/go" "$tools/go"
-          PATH="$tools:/usr/bin:/bin" "$tools/go" test -v -count=1 -run '^(TestTheProductionRunReadsAProject|TestTheScriptTakesItsWordsAlone)$' ./_npm
+          PATH="$tools:/usr/bin:/bin" "$tools/go" test -v -count=1 -run '^(TestTheProductionRunReadsAProject|TestTheScriptTakesItsWordsAlone|TestTheScriptsWePlaceAreNoUnusedFiles)$' ./_npm
