@@ -1,0 +1,18 @@
+# A trial run, not to be merged: the biome module's test with the locked Biome, which installs it from a lock with
+# integrity values, without install scripts.
+name: trial-biome-npm
+on:
+  push:
+    branches: [trial/biome-npm]
+permissions:
+  contents: read
+jobs:
+  placed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the test of the built script
+        run: cd plugins/biome && GOTOOLCHAIN=go1.27.5 go test -v -count=1 -run '^(TestTheBuiltScriptJudgesAProject|TestTheRunsReportNamesItsFiles)$' ./_npm
