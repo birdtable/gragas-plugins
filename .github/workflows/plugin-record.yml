@@ -43,6 +43,7 @@ jobs:
           cp "trial/ranges/knip-$TOOL/package.json" "trial/ranges/knip-$TOOL/package-lock.json" tools/knip/
           sed -i -E "s/\"version\": \"[0-9.]+\"/\"version\": \"$TOOL\"/" plugins/knip/4.0.0/testdata/record.json
           git rm -qr plugins/knip/4.0.0/testdata/recordings
+          sed -i "s#recordings/6.56.0/#recordings/$TOOL/#" plugins/knip/report_test.go
           git -c user.name=plugin-record -c user.email=plugin-record@users.noreply.github.com commit -qam "knip $TOOL for this run"
       - name: record and write the answers
         env:
