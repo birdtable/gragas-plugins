@@ -88,6 +88,22 @@ const two = { 'x/a.ts': bad, 'y/a.ts': bad }
 run('override off in x', two, { built: config({ overrides: [{ includes: ['x/**'], linter: { rules: { complexity: { [RULE]: 'off' } } } }] }) })
 run('override number in x', two, { built: config({ overrides: [{ includes: ['x/**'], linter: { rules: { complexity: { [RULE]: rule('error', 200) } } } }] }) })
 run('override info in x', two, { built: config({ overrides: [{ includes: ['x/**'], linter: { rules: { complexity: { [RULE]: rule('info', 1) } } } }] }) })
+// A config with no rule at the top: each rule is switched on in an override alone, and exempt files are taken out of it.
+const noRules = (overrides, maxSize) =>
+  JSON.stringify({
+    formatter: { enabled: false },
+    assist: { enabled: false },
+    files: { includes: [ENDINGS], ...(maxSize ? { maxSize } : {}) },
+    linter: { rules: { preset: 'none' } },
+    overrides,
+  })
+const on = (includes, level = 'error') => ({ includes, linter: { rules: { complexity: { [RULE]: rule(level, 1) } } } })
+const three = { 'x/a.ts': bad, 'x/a.test.ts': bad, 'y/a.ts': bad }
+run('on in an override alone, all files', three, { built: noRules([on(['**'])]), whole: true })
+run('on in an override alone, tests exempt', three, { built: noRules([on(['**', '!**/*.test.ts'])]) })
+run('on in an override alone, one folder', three, { built: noRules([on(['x/**'])]) })
+run('a large maxSize', a, { built: noRules([on(['**'])], 1073741824) })
+run('unknown rule name', a, { built: JSON.stringify({ linter: { rules: { preset: 'none', complexity: { noSuchRule: 'error' } } } }), whole: true })
 const script = '<script lang="ts">\n' + bad + '</script>\n'
 for (const ending of ['vue', 'svelte', 'astro']) {
   const body = ending === 'astro' ? `---\n${bad}---\n` : script
