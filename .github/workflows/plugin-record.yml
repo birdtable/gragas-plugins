@@ -1,0 +1,56 @@
+# record only, not for landing: record the knip bundle at 6.44.1 and 6.48.0, the two other releases of its range, each
+# on a hosted runner of its own. gate/record takes the calls from the bundle's testdata/record.json and the tool from
+# the lock of tools/knip/, so each job puts its release's lock and number there and takes the recording of 6.56.0 away,
+# in the runner's own checkout alone. It runs the branch's code, so its token reads the repository and nothing else, and
+# it holds no secret. It uploads the answers and pushes nothing.
+name: plugin-record
+
+on:
+  push:
+    branches: ['record/knip-range']
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: ['6.44.1', '6.48.0']
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.4
+          package-manager-cache: false
+      - name: this release's lock and number, for this run alone
+        shell: bash
+        env:
+          TOOL: ${{ matrix.tool }}
+        run: |
+          set -euo pipefail
+          cp "trial/ranges/knip-$TOOL/package.json" "trial/ranges/knip-$TOOL/package-lock.json" tools/knip/
+          sed -i -E "s/\"version\": \"[0-9.]+\"/\"version\": \"$TOOL\"/" plugins/knip/4.0.0/testdata/record.json
+          git rm -qr plugins/knip/4.0.0/testdata/recordings
+          git -c user.name=plugin-record -c user.email=plugin-record@users.noreply.github.com commit -qam "knip $TOOL for this run"
+      - name: record and write the answers
+        env:
+          OUT: ${{ runner.temp }}/answers
+        run: go run ./gate/record record/knip "$OUT" ""
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: answers-${{ matrix.tool }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/answers
+          if-no-files-found: error
+          retention-days: 7
