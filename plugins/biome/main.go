@@ -10,9 +10,8 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
-// toolVersions is the manifest's tool_versions: one release, whose report and config the script and build are written
-// against.
-const toolVersions = ">=2.6.12 <2.6.13"
+// toolVersions is the manifest's tool_versions. What a release in it lacks, versions.go says.
+const toolVersions = ">=2.6.7 <2.6.13"
 
 // Biome provides build.
 type Biome struct{ plugin.Unsupported }

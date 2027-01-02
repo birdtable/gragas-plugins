@@ -1,13 +1,13 @@
 # biome
 
 The Biome plugin holds how complicated a function may be, with the `noExcessiveCognitiveComplexity` rule of
-[Biome](https://biomejs.dev) 2.6.12. It is for the `source` target. Biome is MIT or Apache-2.0.
+[Biome](https://biomejs.dev), 2.6.7 up to 2.6.12. It is for the `source` target. Biome is MIT or Apache-2.0.
 
 ## The run
 
 `build` writes `run.mjs` and `rules.json` in `.gragas/presets/biome/`, and the run line is
 `node .gragas/presets/biome/run.mjs --config-path .gragas/presets/biome/rules.json`: the script takes those words and no
-other. Install Biome at 2.6.12 in the project:
+other. Install Biome in the project, at a version in that range:
 
 ```sh
 npm install --save-dev --save-exact @biomejs/biome@2.6.12
@@ -35,6 +35,13 @@ alone. Only the rules a binding names are on: none of Biome's sets, and no forma
 
 The run is red where Biome does not read a file, where a tracked file's ending has capital letters, where a file does
 not parse, and where a rule's name is not one of Biome's.
+
+## What a release of Biome holds
+
+Biome stops a whole run on a rule name it does not know. Where the project's Biome is older than the rule an entry
+names, the built file does not name it, `build` lists each rule that asks for it as not done, `compare` lists it as
+missing, and the other rules are checked. Releases 2.6.8 to 2.6.12 added rules to the `nursery` group only, so a rule
+of another group is in every release served.
 
 ## A project's own Biome file
 

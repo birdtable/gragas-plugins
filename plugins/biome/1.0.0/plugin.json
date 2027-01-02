@@ -5,7 +5,7 @@
   "name": "biome",
   "version": "1.0.0",
   "tool": "biome",
-  "tool_versions": ">=2.6.12 <2.6.13",
+  "tool_versions": ">=2.6.7 <2.6.13",
   "targets": ["source"],
   "provides": ["plan", "findings", "entries", "build", "compare", "comments"],
   "delivery": "place",
@@ -31,7 +31,7 @@
   "programs": [
     {
       "id": "biome",
-      "versions": ">=2.6.12 <2.6.13",
+      "versions": ">=2.6.7 <2.6.13",
       "version_argv": ["--version"],
       "manifest": "node_modules/@biomejs/biome/package.json",
       "script_at": "/bin/biome",
