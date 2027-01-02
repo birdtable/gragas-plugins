@@ -1,4 +1,4 @@
-# A trial, read by a person and never merged: the prettier plugin with Prettier 3.9.10 itself. The module is rebuilt
+# A trial, read by a person and never merged: the prettier plugin with Prettier 3.9.10 itself, and the script job with the lowest version served too. The module is rebuilt
 # from source and compared, the pinned gragas opens the bundle, and the script and config the plugin places run in
 # made-up projects. It installs npm packages, so it runs on a hosted runner alone. It holds no token that could
 # write and uploads nothing.
@@ -14,7 +14,6 @@ permissions:
 env:
   GO_PIN: go1.27.5
   GRAGAS_PIN: 2856c8844ca4e8d34e3736a74082726415239e38
-  PRETTIER_VERSION: 3.9.10
 
 defaults:
   run:
@@ -38,6 +37,12 @@ jobs:
   script:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        prettier: [3.7.4, 3.9.10]
+    env:
+      PRETTIER_VERSION: ${{ matrix.prettier }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
