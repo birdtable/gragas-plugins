@@ -494,16 +494,20 @@ var since18 = []string{
 	"value-type-custom-property-required-list",
 }
 
+// gone18 are the rules Stylelint 17 has and 18 dropped, unknown from 18.0.0 on.
+var gone18 = []string{"declaration-block-single-line-max-declarations"}
+
 // known is the packages without the entries whose rule the version lacks, each named as not held.
 func known(version string, packages []wire.BuildPackage, missed *notDone) []wire.BuildPackage {
-	if !strings.HasPrefix(version, "17.") {
-		return packages
+	lacks := gone18
+	if strings.HasPrefix(version, "17.") {
+		lacks = since18
 	}
 	out := slices.Clone(packages)
 	for i, pkg := range out {
 		out[i].Entries = slices.DeleteFunc(slices.Clone(pkg.Entries), func(e wire.BuildEntry) bool {
 			rule, _, _ := strings.Cut(e.Key, ":")
-			if !slices.Contains(since18, rule) {
+			if !slices.Contains(lacks, rule) {
 				return false
 			}
 			if !e.Off {

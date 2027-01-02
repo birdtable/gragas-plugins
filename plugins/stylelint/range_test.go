@@ -43,6 +43,29 @@ func TestBuildLeavesOutWhatTheVersionLacks(t *testing.T) {
 	}
 }
 
+// TestBuildLeavesOutWhatTheVersionDropped: a rule 18.0.0 no longer has is named as not held from there on, and
+// written below it.
+func TestBuildLeavesOutWhatTheVersionDropped(t *testing.T) {
+	const rule = "declaration-block-single-line-max-declarations"
+	packages := []wire.BuildPackage{{Entries: []wire.BuildEntry{
+		{PresetEntry: wire.PresetEntry{Key: rule, Target: "source", Severity: wire.SeverityError, Rules: []string{"r.1"}}},
+	}}}
+	for version, dropped := range map[string]bool{"17.16.0": false, "18.2.0": true} {
+		got, err := Stylelint{}.Build(wire.BuildRequest{ToolVersion: version, Packages: packages})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var text string
+		for _, f := range got.Files {
+			text += f.Text
+		}
+		named := len(got.NotDone) == 1 && got.NotDone[0].Rule == "r.1" && strings.Contains(got.NotDone[0].Why, version)
+		if named != dropped || strings.Contains(text, rule) == dropped {
+			t.Errorf("%s: %+v %s", version, got.NotDone, text)
+		}
+	}
+}
+
 // TestCompareSaysWhichWayAnIgnoreListDiffers: by set, never by count.
 func TestCompareSaysWhichWayAnIgnoreListDiffers(t *testing.T) {
 	const ours = `{"ignoreAtRules":["each","use"]}`

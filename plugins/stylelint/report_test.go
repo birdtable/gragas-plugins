@@ -76,7 +76,8 @@ func TestReportCountsAPartOfARule(t *testing.T) {
 // TestReportRefusesWhatItCannotCount.
 func TestReportRefusesWhatItCannotCount(t *testing.T) {
 	for _, report := range []string{``, `[]`, `{"results":[]}`, `null`, `[{"source":"/p/a.css","warnings":[]}] []`,
-		`[{"warnings":[]}]`, `[{"source":"/p/a.css"}]`, `[{"source":"/q/a.css","warnings":[]}]`, `[{"source":"../a.css","warnings":[]}]`} {
+		`[{"warnings":[]}]`, `[{"source":"/p/a.css"}]`, `[{"source":"/q/a.css","warnings":[]}]`, `[{"source":"../a.css","warnings":[]}]`,
+		`[{"source":"/p/a.css","invalidOptionWarnings":[{"text":"x"}],"warnings":[]}]`} {
 		if _, err := reportOf(t, "/p", report, nil); err == nil {
 			t.Errorf("%q was counted", report)
 		}

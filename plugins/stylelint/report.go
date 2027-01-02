@@ -82,6 +82,10 @@ func resultsOf(data []byte) ([]result, error) {
 		if r.Source == "" || r.Warnings == nil {
 			return nil, errors.New("a result of the report names no file or has no warnings")
 		}
+		// a rule whose option was refused judged nothing, and the report does not say which: no count of it is a zero
+		if len(r.InvalidOptionWarnings) > 0 {
+			return nil, errors.New("Stylelint refused an option of the config, so a rule of the run judged nothing")
+		}
 	}
 	return out, nil
 }

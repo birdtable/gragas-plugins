@@ -91,16 +91,18 @@ folder, so an override widened to another folder is new.
 A list option named `ignore…` has a direction, by set: a list that holds fewer of the same names is stricter, one that
 holds more is looser. Other names, or a `/regex/` that differs, give none.
 
-## Versions below 18.0.0
+## Rules one major version lacks
 
 Stylelint 17 lacks `at-charset-rule-no-invalid`, `declaration-property-custom-property-allowed-list`,
 `value-no-invalid` and `value-type-custom-property-required-list`, and a config that names one makes every file red.
-`build` leaves such an entry out there and names its rules under `not_done`.
+`build` leaves such an entry out there and names its rules under `not_done`. The same holds from 18.0.0 on for
+`declaration-block-single-line-max-declarations`, which 18 dropped.
 
 ## Counting a run's report
 
 `report` counts the warnings of a project's own run, written with `--formatter json`, by rule and file. A rule no entry
 names, or one the version lacks, is listed as unknown. A file that did not parse counts for no rule.
+A report in which Stylelint refused an option is refused: that rule judged nothing.
 
 ## Not covered
 
