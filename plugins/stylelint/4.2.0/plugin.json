@@ -11,9 +11,9 @@
   ],
   "kind": "tool",
   "name": "stylelint",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "tool": "stylelint",
-  "tool_versions": ">=18.2.0 <19.0.0",
+  "tool_versions": ">=17.16.0 <19.0.0",
   "targets": [
     "source"
   ],
@@ -22,7 +22,8 @@
     "entries",
     "findings",
     "build",
-    "compare"
+    "compare",
+    "report"
   ],
   "delivery": "extend",
   "extends": true,
@@ -64,7 +65,7 @@
   "programs": [
     {
       "id": "stylelint",
-      "versions": ">=18.2.0 <19.0.0",
+      "versions": ">=17.16.0 <19.0.0",
       "version_argv": [
         "--version"
       ],
@@ -76,5 +77,5 @@
   "waive": {
     "comment": "/* stylelint-disable-next-line {entry} -- gragas waiver {waiver} */"
   },
-  "wasm": "sha256:5841985c8de331a502f95285839ee991ce8165add882ba12ca723ad485ef7402"
+  "wasm": "sha256:709f9a105ba30f0798db97fbe7bb4117a3804cb7ace28787c5fdea408655a6e1"
 }

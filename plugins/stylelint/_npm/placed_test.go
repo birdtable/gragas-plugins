@@ -86,7 +86,7 @@ type build struct {
 func project(t *testing.T, caseName string, line bool) string {
 	t.Helper()
 	var b build
-	read(t, filepath.Join("..", "4.1.0", "testdata", "cases", caseName, "response.json"), &b)
+	read(t, filepath.Join("..", "4.2.0", "testdata", "cases", caseName, "response.json"), &b)
 	dir := t.TempDir()
 	for _, f := range b.OK.Files {
 		write(t, filepath.Join(dir, ".gragas", "presets", "stylelint", f.Path), f.Text)
@@ -174,7 +174,7 @@ func TestAProjectReadsThePlacedFile(t *testing.T) {
 			Have []struct{ Stdout struct{ Text string } }
 		}
 	}
-	read(t, filepath.Join("..", "4.1.0", "testdata", "cases", "11-entries", "request.json"), &entries)
+	read(t, filepath.Join("..", "4.2.0", "testdata", "cases", "11-entries", "request.json"), &entries)
 	dir := project(t, "31-build", true)
 	write(t, filepath.Join(dir, "probe.css"), "")
 	code, stdout, out := run(t, dir, home, "node", bin, "--print-config", "probe.css", "--config", ".gragas/presets/stylelint/stylelint.config.mjs")
@@ -264,9 +264,9 @@ func TestPlainBuildsReadBack(t *testing.T) {
 	var manifest struct {
 		Build struct{ Readback struct{ Defaults []string } }
 	}
-	read(t, filepath.Join("..", "4.1.0", "plugin.json"), &manifest)
+	read(t, filepath.Join("..", "4.2.0", "plugin.json"), &manifest)
 
-	cases, err := filepath.Glob(filepath.Join("..", "4.1.0", "testdata", "cases", "*-build"))
+	cases, err := filepath.Glob(filepath.Join("..", "4.2.0", "testdata", "cases", "*-build"))
 	if err != nil {
 		t.Fatal(err)
 	}

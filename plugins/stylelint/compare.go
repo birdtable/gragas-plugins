@@ -375,8 +375,21 @@ func stands(ours wire.PresetEntry, theirs wire.Entry) (int, bool) {
 	} else {
 		unknown = true
 	}
-	// An option may loosen or tighten a rule, and which is not known here.
-	unknown = unknown || !reflect.DeepEqual(judging(ours.Options), judging(theirs.Options))
+	// An option may loosen or tighten a rule. Which is known of a list named ignore… alone.
+	x, y := judging(ours.Options), judging(theirs.Options)
+	both := map[string]any{} // options written as null leave x or y nil
+	maps.Copy(both, x)
+	maps.Copy(both, y)
+	for _, name := range slices.Sorted(maps.Keys(both)) {
+		if reflect.DeepEqual(x[name], y[name]) {
+			continue
+		}
+		if side, known := ignoreSide(name, x, y); known {
+			sides = append(sides, side)
+		} else {
+			unknown = true
+		}
+	}
 	switch {
 	case len(sides) > 0 && slices.Min(sides) < 0:
 		return -1, true
@@ -471,18 +484,8 @@ func itemSide(ours, theirs any, more int) (int, bool) {
 		}
 		return []any{v}
 	}
-	only := func(a, b []any) (n int, pattern bool) {
-		for _, item := range a {
-			if !slices.ContainsFunc(b, func(o any) bool { return reflect.DeepEqual(item, o) }) {
-				s, text := item.(string)
-				pattern = pattern || !text || strings.HasPrefix(s, "/")
-				n++
-			}
-		}
-		return n, pattern
-	}
-	ourOnly, p := only(list(ours), list(theirs))
-	theirOnly, q := only(list(theirs), list(ours))
+	ourOnly, p := onlyIn(list(ours), list(theirs))
+	theirOnly, q := onlyIn(list(theirs), list(ours))
 	switch {
 	case p || q:
 		return 0, false
@@ -492,6 +495,44 @@ func itemSide(ours, theirs any, more int) (int, bool) {
 		return more, true
 	case ourOnly > 0:
 		return -more, true
+	}
+	return 0, true
+}
+
+// onlyIn counts the items of a that b does not hold. pattern is whether one of them may cover others.
+func onlyIn(a, b []any) (n int, pattern bool) {
+	for _, item := range a {
+		if !slices.ContainsFunc(b, func(o any) bool { return reflect.DeepEqual(item, o) }) {
+			s, text := item.(string)
+			pattern = pattern || !text || strings.HasPrefix(s, "/")
+			n++
+		}
+	}
+	return n, pattern
+}
+
+// ignoreSide is the side of an option that is a list of what a rule passes over, compared by set: one that ignores
+// less of the same names is stricter. Other names, or a /regex/ among those only one holds, give no direction.
+func ignoreSide(name string, ours, theirs map[string]any) (int, bool) {
+	list := func(options map[string]any) ([]any, bool) {
+		v, there := options[name]
+		l, ok := v.([]any)
+		return l, ok || !there
+	}
+	a, aok := list(ours)
+	b, bok := list(theirs)
+	if !strings.HasPrefix(name, "ignore") || !aok || !bok {
+		return 0, false
+	}
+	ourOnly, p := onlyIn(a, b)
+	theirOnly, q := onlyIn(b, a)
+	switch {
+	case p || q || ourOnly > 0 && theirOnly > 0:
+		return 0, false
+	case theirOnly > 0:
+		return -1, true
+	case ourOnly > 0:
+		return 1, true
 	}
 	return 0, true
 }
