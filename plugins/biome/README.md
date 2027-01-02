@@ -6,7 +6,8 @@ The Biome plugin holds how complicated a function may be, with the `noExcessiveC
 ## The run
 
 `build` writes `run.mjs` and `rules.json` in `.gragas/presets/biome/`, and the run line is
-`node .gragas/presets/biome/run.mjs`. Install Biome at 2.6.12 in the project:
+`node .gragas/presets/biome/run.mjs --config-path .gragas/presets/biome/rules.json`: the script takes those words and no
+other. Install Biome at 2.6.12 in the project:
 
 ```sh
 npm install --save-dev --save-exact @biomejs/biome@2.6.12

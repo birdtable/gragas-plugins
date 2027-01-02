@@ -15,12 +15,12 @@
   "code_configs": [],
   "build": {"own": "project.json", "names": ["run.mjs", "rules.json", "shown.json"], "inputs": [], "mark": false},
   "place": ["run.mjs", "rules.json"],
-  "setting": {"file": "run.mjs", "argv": ["{file}"]},
+  "setting": {"file": "rules.json", "argv": ["--config-path", "{file}"]},
   "config": {"files": ["biome.json", "biome.jsonc", ".biome.json", ".biome.jsonc"]},
   "comments": {"files": ["**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts", "**/*.vue", "**/*.svelte", "**/*.astro"]},
   "waive": {"comment": "// biome-ignore lint/{entry}: gragas waiver {waiver}"},
   "wiring": {
-    "run_line": "node .gragas/presets/biome/run.mjs",
+    "run_line": "node .gragas/presets/biome/run.mjs --config-path .gragas/presets/biome/rules.json",
     "install": ["npm", "install", "--save-dev", "--save-exact", "@biomejs/biome@2.6.12"]
   },
   "resolve_from": "node_modules",

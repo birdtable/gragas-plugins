@@ -153,7 +153,7 @@ func TestTheBuiltScriptJudgesAProject(t *testing.T) {
 			}
 			w.ok("git", "init", "-q")
 			w.ok("git", "add", "-A", ".")
-			code, out := w.run("node", presets+"run.mjs")
+			code, out := w.run("node", presets+"run.mjs", "--config-path", presets+"rules.json")
 			if (code == 0) != c.green || !strings.Contains(out, c.says) {
 				t.Errorf("exit %d, want green %v and %q in:\n%s", code, c.green, c.says, out)
 			}
@@ -206,9 +206,33 @@ func TestAProjectsOwnLineHoldsOneFile(t *testing.T) {
 			}
 			w.ok("git", "init", "-q")
 			w.ok("git", "add", "-A", ".")
-			code, out := w.run("node", presets+"run.mjs")
+			code, out := w.run("node", presets+"run.mjs", "--config-path", presets+"rules.json")
 			if (code == 0) != c.green || !strings.Contains(out, c.says) {
 				t.Errorf("exit %d, want green %v and %q in:\n%s", code, c.green, c.says, out)
+			}
+		})
+	}
+}
+
+// TestTheScriptTakesItsWordsAlone: the run line names the config, and the script is red on any other words, before it
+// looks for Biome.
+func TestTheScriptTakesItsWordsAlone(t *testing.T) {
+	files := built(t, "1-build")
+	for name, words := range map[string][]string{
+		"no word":                 {},
+		"a missing path":          {"--config-path"},
+		"another word":            {"--config", presets + "rules.json"},
+		"another path":            {"--config-path", "rules.json"},
+		"a word behind the right": {"--config-path", presets + "rules.json", "--fix"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := &world{t: t, dir: testkit.TempDir(t), home: testkit.TempDir(t)}
+			for file, text := range files {
+				w.write(presets+file, text)
+			}
+			code, out := w.run("node", append([]string{presets + "run.mjs"}, words...)...)
+			if code == 0 || !strings.Contains(out, "the words are --config-path") {
+				t.Errorf("exit %d:\n%s", code, out)
 			}
 		})
 	}
