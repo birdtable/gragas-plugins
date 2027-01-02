@@ -25,7 +25,7 @@ func TestPartsOfOneSettingBothHold(t *testing.T) {
 			Severity: wire.SeverityError, Rules: []string{"r." + name}, Value: wire.Value(value)}, Files: append([]string{}, files...), Exempt: []string{}}
 	}
 	var request struct{ Body wire.BuildRequest }
-	read(t, filepath.Join("..", "4.1.0", "testdata", "cases", "31-build", "request.json"), &request)
+	read(t, filepath.Join("..", "4.2.0", "testdata", "cases", "31-build", "request.json"), &request)
 	request.Body.Packages = []wire.BuildPackage{{Tags: []string{}, Entries: []wire.BuildEntry{
 		part("a", `{"float":["left"]}`), part("b", `{"color":["red"]}`, "theme/**")}}}
 	request.Body.LeftOut = []wire.RuleLeftOut{{Rule: "r.b", Folders: []string{"theme/old"}}}
