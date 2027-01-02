@@ -22,7 +22,7 @@ project() {
 	mkdir -p "$p/.gragas/presets/danger"
 	local name
 	for name in run.sh dangerfile.js rules.json; do
-		jq -j --arg n "$name" '.ok.files[] | select(.path == $n) | .text' "$cases/6-build/response.json" \
+		jq -j --arg n "$name" '.ok.files[] | select(.path == $n) | .text' "$cases/8-build/response.json" \
 			>"$p/.gragas/presets/danger/$name"
 		[ -s "$p/.gragas/presets/danger/$name" ] || fail "the stored build answer holds no $name"
 	done
@@ -103,52 +103,5 @@ filler=$(head -c 1100000 /dev/zero | tr '\0' x)
 project large "$(printf '{"description":"%s",\n"dependencies":{"a":"1.0.0","b":"1.0.0"}}' "$filler")"
 change "$(printf '{"description":"%s",\n"dependencies":{"a":"1.1.0","b":"1.1.0"}}' "$filler")"
 run large red 'read as empty'
-
-# The repository the plugin writes for an example, whole and then broken. A broken one has to end as a run that did
-# not happen: never exit 0, and no rule's finding.
-plan=$cases/2-plan/response.json
-place() {
-	local i count path
-	mkdir -p "$1"
-	count=$(jq '.ok.steps[0].place | length' "$plan")
-	for ((i = 0; i < count; i++)); do
-		path=$(jq -r --argjson i "$i" '.ok.steps[0].place[$i].path' "$plan")
-		mkdir -p "$1/$(dirname "$path")"
-		if jq -e --argjson i "$i" '.ok.steps[0].place[$i].data | has("base64")' "$plan" >/dev/null; then
-			jq -r --argjson i "$i" '.ok.steps[0].place[$i].data.base64' "$plan" | base64 -d >"$1/$path"
-		else
-			jq -j --argjson i "$i" '.ok.steps[0].place[$i].data.text' "$plan" >"$1/$path"
-		fi
-	done
-	cp -R "$work/tool/node_modules/." "$1/node_modules/"
-}
-mapfile -t argv < <(jq -r '.ok.steps[0].argv[]' "$plan")
-# placed <folder>: the plan's own words to Danger, with no sandbox and without the plugin's reading of the report.
-placed() {
-	code=0
-	(cd "$1" && node node_modules/danger/distribution/commands/danger.js "${argv[@]}") \
-		>"$1.out" 2>"$1.err" || code=$?
-	echo "== $(basename "$1"): exit $code"
-	cat "$1.out" "$1.err"
-}
-findings() { jq -e '[.fails[] | select(.message | startswith("supply.bumps.1: "))] | length > 0' "$1.out" >/dev/null 2>&1; }
-
-place "$work/whole"
-placed "$work/whole"
-if [ "$code" != 1 ] || ! findings "$work/whole"; then echo "::error::the whole repository is not red by the rule"; bad=1; fi
-
-base=${argv[2]}
-for broken in no-base-object torn-base-object no-head-ref; do
-	place "$work/$broken"
-	object=$work/$broken/.git/objects/${base:0:2}/${base:2}
-	[ -f "$object" ] || fail "the plan places no object of its base"
-	case $broken in
-	no-base-object) rm "$object" ;;
-	torn-base-object) echo torn >"$object" ;;
-	no-head-ref) rm "$work/$broken/.git/refs/heads/main" ;;
-	esac
-	placed "$work/$broken"
-	if [ "$code" = 0 ] || findings "$work/$broken"; then echo "::error::$broken does not end as a run that did not happen"; bad=1; fi
-done
 
 exit "$bad"

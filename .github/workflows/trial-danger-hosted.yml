@@ -1,5 +1,5 @@
 # A trial, read by a person and never merged: the danger plugin with Danger 14.2.2 itself. The pinned gragas
-# opens its manifest, proves one rule's bad and good example with it, and the start script the plugin builds runs
+# opens its manifest, proves one rule's bad and good example with it (isolated decides), and the start script the plugin builds runs
 # in made-up projects. It installs npm packages and approves the plugin, so it runs on a hosted runner alone. It
 # holds no token that could write and uploads nothing.
 name: trial-danger-hosted
@@ -13,7 +13,7 @@ permissions:
 
 env:
   GO_PIN: go1.27.5
-  GRAGAS_PIN: dc459a01e4a4eaf849cba58407038649ffb38f3c
+  GRAGAS_PIN: 84cea8d2185f8eb7a98e9b99a931d676393b6ea2
   DANGER_VERSION: 14.2.2
 
 defaults:
@@ -38,6 +38,10 @@ jobs:
   proof:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [isolated, external, netblock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,8 +54,8 @@ jobs:
         with:
           node-version: 24.23.0
           package-manager-cache: false
-      - name: the bad example is red and the good one green, under the sandbox
-        run: bash trial/danger/proof.sh
+      - name: gragas prove over the two examples, ${{ matrix.mode }}
+        run: bash trial/danger/proof.sh "${{ matrix.mode }}"
 
   script:
     runs-on: ubuntu-24.04
