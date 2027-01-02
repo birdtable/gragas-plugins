@@ -446,6 +446,42 @@ func TestCheckComparesAReferenceConfig(t *testing.T) {
 	}
 }
 
+// TestCheckHoldsAShellcheckrcAgainstTheRules. Risk: a project's own .shellcheckrc switches a code off that a rule
+// holds, and check passes it. The run reads no rc file, but a run by hand or by an editor does. So an own rc file is a
+// finding, whatever it sets. How compare judges a line is held by the plugin's own tests, not here.
+func TestCheckHoldsAShellcheckrcAgainstTheRules(t *testing.T) {
+	onHostedRunner(t)
+	for _, c := range []struct {
+		name, rc string
+	}{
+		{"no rc file", ""},
+		{"loosens nothing", "extended-analysis=true\n"},
+		{"switches a held code off", "disable=SC2086\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			p := project{name: "shellcheck", plugin: "shellcheck", want: refused, met: "SC2086", missed: "SC2154"}
+			if c.rc != "" {
+				p.after = map[string]string{".shellcheckrc": c.rc}
+			}
+			out := check(t, p, bundle(t, p.plugin))
+			if c.rc == "" {
+				if slices.ContainsFunc(out.findings, func(f string) bool { return strings.Contains(f, ".shellcheckrc") }) {
+					t.Errorf("a finding on an rc file the project does not have\n%s", out.text)
+				}
+				return
+			}
+			fix := "move its lines to .gragas/presets/" + out.tool + "/project.json and delete it"
+			failing := slices.DeleteFunc(slices.Clone(out.findings), func(f string) bool {
+				return !strings.Contains(f, `"kind":"tool-config"`) || !strings.Contains(f, `"fails":true`)
+			})
+			if !reported(failing, fix, ".shellcheckrc") {
+				t.Errorf("no failing tool-config finding for .shellcheckrc\n%s", out.text)
+			}
+		})
+	}
+}
+
 // ownConfigs are projects that keep a config the tool takes by itself. Each file of named is a finding, whatever it
 // sets, and no file of quiet is one: the tool does not read it.
 var ownConfigs = []struct {

@@ -1,0 +1,24 @@
+Files:                          83
+Lines of Library:            58431
+Lines of Definitions:            0
+Lines of TypeScript:             2
+Lines of JavaScript:             0
+Lines of JSON:                   0
+Lines of Other:                  0
+Identifiers:                 49720
+Symbols:                     57107
+Types:                       30559
+Instantiations:              32819
+Memory used:               119103K
+Assignability cache size:    12683
+Identity cache size:             0
+Subtype cache size:              0
+Strict subtype cache size:       4
+I/O Read time:               0.00s
+Parse time:                  0.06s
+Program time:                0.07s
+Bind time:                   0.02s
+Check time:                  0.23s
+printTime time:              0.00s
+Emit time:                   0.00s
+Total time:                  0.32s

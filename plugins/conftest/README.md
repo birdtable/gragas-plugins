@@ -33,11 +33,10 @@ A run is refused over a policy with exceptions, as the entries are, and an answe
 
 ## What works today
 
-Installing this plugin does not make `gragas check` use it. check does not compare a project's Rego policies with its
-rules yet: when a rule binds conftest, it names those rules as not checked.
-
+- `build` writes the rulebook's policies (below), and `gragas check` holds each placed one to the rule that binds it:
+  its level and its options, the policy's text among them. An edited policy is a finding.
+- The project's own policies are not compared with the rules: `compare` has nothing to say of a project's files.
 - `gragas plugin record` records a run of the tool.
-- `build` writes the rulebook's policies; see below. `compare` has nothing to say of a project's files.
 
 ## The rulebook's policies
 
@@ -141,6 +140,15 @@ each a plain path without `* ? [ ] { } !`. Up to 16 it reads one by one; more, i
 most, and gragas holds such a read to 256 files and 8 MiB a folder, 1 MiB a file. Where `conftest.toml` comes to the
 plugin with no bytes, such a proof is refused. Over 8,213 files of 105 MB, all read this way, the script took 15 s on a Mac, and 2 s for one line
 of 5 MB.
+
+Two things a policy can do beyond one parsed file:
+
+- read a file of an ending Conftest does not know, as text: a policy with `"read": "lines"` over `**/*.sql` can deny
+  `CREATE EXTENSION`;
+- judge several files together: one over `docs/register.md` and `**/*.go` can deny a bug id that the code names and the
+  register has no row for.
+
+TOML, HCL and Dockerfiles are not parsed: a policy reads them as text alone, with `"read": "lines"`.
 
 One run judges every policy, over the files git tracks that any pattern names. Conftest reads each by its ending,
 `.json`, `.yaml` or `.yml`, and hands all of them to every policy as one input, `[{"path": ..., "contents": ...}]`, a

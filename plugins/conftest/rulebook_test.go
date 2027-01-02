@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/json"
 	"maps"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strconv"
@@ -258,6 +260,47 @@ func TestAPolicyOfTheConfigReadsBack(t *testing.T) {
 func sameOptions(a, b wire.Value) bool {
 	var x, y map[string]any
 	return json.Unmarshal([]byte(a), &x) == nil && json.Unmarshal([]byte(b), &y) == nil && reflect.DeepEqual(x, y)
+}
+
+// TestTheFilesOfBuildReadBackAsItsEntries: the files 27-build records, handed to entries as gragas hands them, give
+// back the entries build was asked with, each with its options.
+func TestTheFilesOfBuildReadBackAsItsEntries(t *testing.T) {
+	dir := filepath.Join(bundle, "testdata", "cases", "27-build")
+	var asked struct {
+		Body wire.BuildRequest `json:"body"`
+	}
+	var answered struct {
+		OK wire.BuildResponse `json:"ok"`
+	}
+	for name, into := range map[string]any{"request.json": &asked, "response.json": &answered} {
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(data, into); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var config []wire.Config
+	for _, f := range answered.OK.Files {
+		config = append(config, conf(f.Path, f.Text))
+	}
+	got, err := Conftest{}.Entries(wire.EntriesRequest{Gathered: gathered(config), Target: "config"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want []wire.BuildEntry
+	for _, p := range asked.Body.Packages {
+		want = append(want, p.Entries...)
+	}
+	if len(want) == 0 || len(got.Entries) != len(want) {
+		t.Fatalf("entries = %+v, want those of %+v", got.Entries, want)
+	}
+	for i, w := range want {
+		if e := got.Entries[i]; e.Key != w.Key || e.Severity != w.Severity || !sameOptions(e.Options, w.Options) {
+			t.Errorf("entry = %+v, want %+v", e, w)
+		}
+	}
 }
 
 // TestBuildTakesNoOtherSpelling: Go's decoder takes a key in any casing, and the header would then state one that
