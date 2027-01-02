@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "project.json: overrides files \"**/*.json\" holds a slash, and the built file stands in another folder than the project's: write \"*.json\", which takes the same files",
+    "path": "/own/0/data/text"
+  }
+}

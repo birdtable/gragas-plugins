@@ -5,16 +5,19 @@
   "name": "prettier",
   "version": "4.0.0",
   "tool": "prettier",
-  "tool_versions": ">=3.9.10 <3.10.0",
+  "tool_versions": ">=3.7.4 <3.10.0",
   "targets": ["source"],
-  "provides": ["plan", "entries", "findings"],
-  "delivery": "none",
+  "provides": ["plan", "entries", "findings", "build", "compare"],
+  "delivery": "place",
+  "place": ["run.mjs", "prettier.json"],
+  "setting": {"file": "prettier.json", "argv": ["--config", "{file}"]},
+  "build": {"names": ["run.mjs", "prettier.json", "shown.json"], "inputs": [], "mark": false, "own": "project.json"},
   "extends": false,
   "warning": false,
   "config_loads_code": false,
   "code_configs": [],
-  "wiring": {"run_line": "node_modules/.bin/prettier --check .", "install": ["npm", "install", "--save-dev", "--save-exact", "prettier@3.9.10"]},
-  "config": {"files": [".prettierrc", ".prettierrc.json", ".prettierrc.yaml", ".prettierrc.yml", ".prettierrc.toml", ".prettierrc.json5", ".prettierrc.js", ".prettierrc.mjs", ".prettierrc.cjs", ".prettierrc.ts", ".prettierrc.mts", ".prettierrc.cts", "prettier.config.js", "prettier.config.mjs", "prettier.config.cjs", "prettier.config.ts", "prettier.config.mts", "prettier.config.cts", "package.json", "package.yaml"]},
+  "wiring": {"run_line": "node .gragas/presets/prettier/run.mjs --config .gragas/presets/prettier/prettier.json", "install": ["npm", "install", "--save-dev", "--save-exact", "prettier@3.9.10"]},
+  "config": {"files": [".prettierrc", ".prettierrc.json", ".prettierrc.yaml", ".prettierrc.yml", ".prettierrc.toml", ".prettierrc.json5", ".prettierrc.js", ".prettierrc.mjs", ".prettierrc.cjs", ".prettierrc.ts", ".prettierrc.mts", ".prettierrc.cts", "prettier.config.js", "prettier.config.mjs", "prettier.config.cjs", "prettier.config.ts", "prettier.config.mts", "prettier.config.cts"]},
   "installed_at": ["node_modules/.pnpm/prettier@{version}/node_modules/prettier"],
   "installed_link": "node_modules/prettier",
   "version_ends_at": "_",
@@ -23,12 +26,12 @@
   "programs": [
     {
       "id": "prettier",
-      "versions": ">=3.9.10 <3.10.0",
+      "versions": ">=3.7.4 <3.10.0",
       "version_argv": ["--version"],
       "manifest": "node_modules/prettier/package.json",
       "script_at": "/bin",
       "interpreter": "node"
     }
   ],
-  "wasm": "sha256:038b1e97d823cfc3bdedbf200c1cfd3c2b7342fc8fe71a282bef245f2e2608b0"
+  "wasm": "sha256:d4689931f7fce12c2448d79b311f3354f4112b5605c89009254b96b70bc8d26e"
 }

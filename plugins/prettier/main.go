@@ -11,9 +11,9 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 )
 
-// toolVersions is the manifest's tool_versions: the output the findings are read from is 3.9's. A test holds it to the
-// manifest's.
-const toolVersions = ">=3.9.10 <3.10.0"
+// toolVersions is the manifest's tool_versions: the output the findings are read from is recorded at 3.7.4 and 3.9.10.
+// A test holds it to the manifest's.
+const toolVersions = ">=3.7.4 <3.10.0"
 
 // New is the plugin: Prettier, behind the guard of the tool version range.
 func New() (plugin.Plugin, error) { return declarative.Guard(Prettier{}, "prettier", toolVersions) }

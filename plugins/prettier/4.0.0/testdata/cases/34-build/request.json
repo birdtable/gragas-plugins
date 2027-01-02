@@ -1,0 +1,43 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "3.9.10",
+    "version_from": "manifest",
+    "inputs": [],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "format",
+            "target": "source",
+            "severity": "error",
+            "trial": false,
+            "rules": [
+              "code.format.1"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [
+      {
+        "path": "project.json",
+        "data": {
+          "text": "{\"overrides\": [{\"files\": \"**/*.json\", \"options\": {\"tabWidth\": 2}}]}\n"
+        }
+      }
+    ],
+    "left_out": [],
+    "level": [],
+    "changed": [],
+    "shown": [],
+    "stands_at": ".gragas/presets/prettier"
+  }
+}

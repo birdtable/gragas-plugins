@@ -1,0 +1,13 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "format",
+        "message": "the file is not formatted as Prettier writes it",
+        "path": "over.ts",
+        "severity": "error"
+      }
+    ]
+  }
+}

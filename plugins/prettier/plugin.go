@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// Prettier provides plan, entries and findings. Its one entry is "format".
+// Prettier provides plan, entries, findings, build and compare. Its one entry is "format".
 type Prettier struct{ plugin.Unsupported }
 
 const program, entry = "prettier", "format"
