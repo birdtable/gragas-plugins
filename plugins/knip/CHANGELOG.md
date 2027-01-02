@@ -9,7 +9,7 @@ Since 3.0.1. It is the only version the folder holds.
 - The built file has `"ignoreIssues": {".gragas/presets/**": ["files"]}`, so knip does not report a script that gragas
   places as an unused file.
 - `build` also writes `run.mjs`, and the run line is `node .gragas/presets/knip/run.mjs --config
-  .gragas/presets/knip/knip.json`. A project that has the earlier knip line in CI has to change it to this one.
+  .gragas/presets/knip/knip.json`. CI runs this line, and no other counts.
 - A project can ask for knip's production run beside the usual one, with `"production": true` in `project.json`.
 - `build` writes
   `.gragas/presets/knip/knip.json` from the entries, with the project's `project.json` in it, and `compare` reads the
