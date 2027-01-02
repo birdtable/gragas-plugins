@@ -396,8 +396,13 @@ func (b *building) folder(folder string) ([]override, error) {
 				if !told {
 					untold = append(untold, g)
 				}
-				if in != "" {
-					held = append(held, in)
+				if in == "" {
+					continue
+				}
+				held = append(held, in)
+				// gragas reads a glob that matches a folder as reaching the files in it. Biome matches a file's own path only.
+				if path.Base(in) != "**" {
+					held = append(held, in+"/*")
 				}
 			}
 			switch {
@@ -522,6 +527,9 @@ func (b *building) setting(e wire.BuildEntry, folder string) (setting, []decisio
 		return setting{Level: off}, decided, nil
 	case len(e.Rules) > 0 && over == len(e.Rules):
 		s.Level = info
+		for _, r := range gone {
+			b.miss(r, "leave-out", e.Key+" is still reported, at info, for another rule", folder)
+		}
 	default:
 		for _, r := range gone {
 			b.miss(r, "leave-out", e.Key+" stays on for another rule", folder)

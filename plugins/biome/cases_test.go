@@ -41,6 +41,9 @@ func TestCases(t *testing.T) {
 	second.Files, second.Rules = []string{"web/src/**"}, []string{other}
 	overlapped := request(entry("20"), second)
 	overlapped.LeftOut = []wire.RuleLeftOut{{Rule: other, Folders: []string{"web"}}}
+	// A glob that names a folder.
+	folders := entry("20")
+	folders.Files = []string{"src"}
 	var all []plugintest.Case
 	for i, c := range []struct {
 		op   wire.Op
@@ -56,6 +59,7 @@ func TestCases(t *testing.T) {
 		{"build", owning(line("34", "21"), entry("20"))},
 		{"build", placedBelow},
 		{"build", overlapped},
+		{"build", request(folders)},
 	} {
 		all = append(all, plugintest.Case{Name: fmt.Sprintf("%d-%s", i+1, c.op), Op: c.op, Body: c.body})
 	}

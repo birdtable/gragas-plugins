@@ -30,12 +30,12 @@ func TestAnEntrysGlobsAreFromTheRoot(t *testing.T) {
 	}{
 		"below its folder":          {"web", []string{"web/src/**"}, nil, "web/src/**" + at20},
 		"an exempt below":           {"web", nil, []string{"web/gen/**"}, "web/** !web/gen/**" + at20},
-		"any depth":                 {"web", []string{"**/*.ts"}, nil, "web/**/*.ts" + at20},
-		"above its folder":          {"web/src", []string{"web/**/*.ts"}, nil, "web/src/**/*.ts" + at20},
+		"any depth":                 {"web", []string{"**/*.ts"}, nil, "web/**/*.ts web/**/*.ts/*" + at20},
+		"above its folder":          {"web/src", []string{"web/**/*.ts"}, nil, "web/src/**/*.ts web/src/**/*.ts/*" + at20},
 		"a star for a folder":       {"packages/a", []string{"packages/*/src/**"}, nil, "packages/a/src/**" + at20},
 		"elsewhere":                 {"web", []string{"api/src/**"}, nil, ""},
 		"a folder that is a glob":   {"app/[id]", []string{"repository"}, []string{"gen/**"}, `app/\[id\]/** !gen/**` + at20},
-		"a folder with parentheses": {"app/(a)", []string{"**/*.ts"}, nil, "app/(a)/**/*.ts" + at20},
+		"a folder with parentheses": {"app/(a)", []string{"**/*.ts"}, nil, "app/(a)/**/*.ts app/(a)/**/*.ts/*" + at20},
 	} {
 		e := entry("20")
 		if c.files != nil {
