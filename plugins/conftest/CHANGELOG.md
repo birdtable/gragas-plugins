@@ -15,6 +15,7 @@ Since 4.0.1.
   than the code, and the day in UTC.
 - A policy's options may hold `"read": "lines"`: it judges the whole text of its files, of any ending.
 - With no rule on, `build` answers the shown file, `shown.json`, alone.
+
 ## 4.0.1
 
 Since 4.0.0.
