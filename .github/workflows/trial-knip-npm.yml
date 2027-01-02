@@ -1,0 +1,31 @@
+# A trial run, not to be merged: the knip module's test with the locked knip, which installs it from a lock with
+# integrity values, without install scripts.
+name: trial-knip-npm
+on:
+  push:
+    branches: [trial/knip-npm]
+permissions:
+  contents: read
+jobs:
+  placed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the test of the built script
+        # node, npm and go are put in a folder only this account and root can write, which stands first on the PATH
+        # with the system's own folders alone after it.
+        run: |
+          set -eu
+          umask 022
+          tools="$RUNNER_TEMP/tools"
+          mkdir "$tools"
+          cp "$(command -v node)" "$tools/node"
+          cp -R "$(npm root -g)/npm" "$tools/npm-package"
+          ln -s "$tools/npm-package/bin/npm-cli.js" "$tools/npm"
+          cd plugins/knip
+          export GOTOOLCHAIN=go1.27.5
+          ln -s "$(go env GOROOT)/bin/go" "$tools/go"
+          PATH="$tools:/usr/bin:/bin" "$tools/go" test -v -count=1 -run '^(TestTheProductionRunReadsAProject|TestTheScriptTakesItsWordsAlone)$' ./_npm
