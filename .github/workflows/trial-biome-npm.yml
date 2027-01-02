@@ -15,4 +15,17 @@ jobs:
         with:
           persist-credentials: false
       - name: the test of the built script
-        run: cd plugins/biome && GOTOOLCHAIN=go1.27.5 go test -v -count=1 -run '^(TestTheBuiltScriptJudgesAProject|TestTheRunsReportNamesItsFiles)$' ./_npm
+        # node, npm and go are put in a folder only this account and root can write, which stands first on the PATH
+        # with the system's own folders alone after it.
+        run: |
+          set -eu
+          umask 022
+          tools="$RUNNER_TEMP/tools"
+          mkdir "$tools"
+          cp "$(command -v node)" "$tools/node"
+          cp -R "$(npm root -g)/npm" "$tools/npm-package"
+          ln -s "$tools/npm-package/bin/npm-cli.js" "$tools/npm"
+          cd plugins/biome
+          export GOTOOLCHAIN=go1.27.5
+          ln -s "$(go env GOROOT)/bin/go" "$tools/go"
+          PATH="$tools:/usr/bin:/bin" "$tools/go" test -v -count=1 -run '^(TestTheBuiltScriptJudgesAProject|TestTheRunsReportNamesItsFiles)$' ./_npm
