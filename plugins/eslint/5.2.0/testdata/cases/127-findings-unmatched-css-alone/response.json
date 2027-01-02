@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "eslint printed a message of no rule, which is no finding and not a clean file: File ignored because no matching configuration was supplied.",
+    "findings": []
+  }
+}

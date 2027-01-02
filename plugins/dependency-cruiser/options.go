@@ -28,6 +28,15 @@ var defaultOptions = map[string]string{
 	"preserveSymlinks": `false`, "skipAnalysisNotInRules": `false`, "tsPreCompilationDeps": `false`,
 }
 
+// builtValues is the options the built file sets, by the value it sets (builtOptions in build.go).
+var builtValues = map[string]string{"tsPreCompilationDeps": `true`}
+
+// asBuilt says whether the value is the one the built file sets for the option.
+func asBuilt(name string, value json.RawMessage) bool {
+	v, ok := builtValues[name]
+	return ok && string(value) == v
+}
+
 // atDefault says whether the value is the option's default; the order of the module systems says nothing.
 func atDefault(name string, value json.RawMessage) bool {
 	var got any
@@ -42,7 +51,7 @@ func atDefault(name string, value json.RawMessage) bool {
 }
 
 // Entries is the declarative read, with the options of the config that can leave part of the graph out said in every
-// entry: none of those is refused.
+// entry: none of those is refused. A value the built file sets is not one of them.
 func (c Cruiser) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	resp, err := c.Plugin.Entries(req)
 	if err != nil {
@@ -74,7 +83,7 @@ func (c Cruiser) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) 
 			if name == "baseDir" && json.Unmarshal(v, &dir) == nil && dir == ran {
 				continue
 			}
-			if !slices.Contains(wholeGraph, name) && !atDefault(name, v) {
+			if !slices.Contains(wholeGraph, name) && !atDefault(name, v) && !asBuilt(name, v) {
 				said[name] = v
 			}
 		}

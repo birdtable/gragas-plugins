@@ -130,6 +130,8 @@ func TestCompare(t *testing.T) {
 		{text, `{"options": {"doNotFollow": {"path": ["node_modules", "^src"]}}}`, "", 0, 1},
 		{text, `{"options": {"doNotFollow": {"path": "node_modules", "dependencyTypes": ["npm-dev"]}}}`, "", 0, 1},
 		{text, `{"options": {"doNotFollow": "node_modules", "reporterOptions": {}, "moduleSystems": ["tsd", "es6", "cjs", "amd"]}}`, "", 0, 0},
+		{text, `{"options": {"tsPreCompilationDeps": true}}`, "", 0, 0},
+		{text, `{"options": {"tsPreCompilationDeps": false}}`, "", 0, 1},
 	} {
 		resp, err := p.Compare(wire.CompareRequest{ToolVersion: "18.9.0", Packages: req.Packages,
 			Built: []wire.File{ownFile(".gragas/presets/dependency-cruiser/.dependency-cruiser.json", c.built)},
@@ -144,6 +146,34 @@ func TestCompare(t *testing.T) {
 		if verdict != c.verdict || len(resp.Missing) != c.missing || len(resp.Unread) != c.unread {
 			t.Errorf("%s: %+v", c.own, resp)
 		}
+	}
+}
+
+// TestTypeOnlyImportsAreKept: the built file sets tsPreCompilationDeps to true, and a project whose config sets it to
+// false, which wins over the built file's, is told so by the option's name.
+func TestTypeOnlyImportsAreKept(t *testing.T) {
+	req := buildOf(circular("r.1"))
+	text := built(t, req).Files[0].Text
+	doc, err := parseJSONC(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	options, err := json.Marshal(doc["options"])
+	if err != nil || string(options) != `{"tsPreCompilationDeps":true}` {
+		t.Errorf("the built options are %s (%v)", options, err)
+	}
+	p, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := p.Compare(wire.CompareRequest{ToolVersion: "18.9.0", Packages: req.Packages,
+		Built: []wire.File{ownFile(builtPath, text)},
+		Own:   []wire.File{ownFile(configName, `{"extends": "./`+builtPath+`", "options": {"tsPreCompilationDeps": false}}`)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Unread) != 1 || resp.Unread[0].File != configName || !strings.Contains(resp.Unread[0].Why, "options.tsPreCompilationDeps ") {
+		t.Errorf("unread %+v, want options.tsPreCompilationDeps named", resp.Unread)
 	}
 }
 

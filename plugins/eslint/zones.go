@@ -57,7 +57,13 @@ const writtenMember = "\"basePath\": " + rootPath
 // shown is a rule's value as the built file writes it: each mark is the JavaScript that finds the root.
 func shown(value string) string {
 	value = strings.ReplaceAll(value, quote(rootMark), rootPath)
-	value = markedStylesheet.ReplaceAllString(value, "stylesheet(import.meta.dirname + \""+upToRoot+"/$1\")")
+	value = markedStylesheet.ReplaceAllStringFunc(value, func(marked string) string {
+		named := marked[len(stylesheetMark)+1 : len(marked)-1]
+		if strings.HasPrefix(named, "/") { // absolute: checked as it is written
+			return "stylesheet(\"" + named + "\")"
+		}
+		return "stylesheet(import.meta.dirname + \"" + upToRoot + "/" + named + "\")"
+	})
 	return strings.ReplaceAll(value, "\""+rootMark+"/", "import.meta.dirname + \""+upToRoot+"/")
 }
 

@@ -86,8 +86,13 @@ func readOwn(text string) (ownConfig, []string, error) {
 }
 
 // leavesWhole says whether an option of a project's config leaves every violation as it is: it only says how the run
-// reports, it holds its default, or it is a doNotFollow of node_modules alone. An option not known here does not.
+// reports, it holds its default, or it is a doNotFollow of node_modules alone. An option the built file sets leaves them
+// so at that value alone: the project's own wins over the built one, and the tool's default sees less. An option not
+// known here does not.
 func leavesWhole(name string, value json.RawMessage) bool {
+	if _, ok := builtValues[name]; ok {
+		return asBuilt(name, value)
+	}
 	if name != "doNotFollow" {
 		return slices.Contains(wholeGraph, name) || atDefault(name, value)
 	}
