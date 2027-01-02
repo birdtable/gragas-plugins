@@ -193,5 +193,5 @@
   "waive": {
     "comment": "// eslint-disable-next-line {entry} -- gragas waiver {waiver}"
   },
-  "wasm": "sha256:fdfb0eff6346eea84c4ff15b0044b401850f15be83432246f5c599fd2f09a7c3"
+  "wasm": "sha256:f8487e479cfeabe76217e99710580988b4d05f9cfc543171cdd58cee0d092d25"
 }
