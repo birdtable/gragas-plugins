@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-testkit"
 )
@@ -20,11 +21,18 @@ import (
 // run runs program in dir on stdin, with the Go settings of this process and no other variable of it.
 func run(t *testing.T, program, dir string, stdin []byte, args ...string) (proc.Result, error) {
 	t.Helper()
+	env := proc.Bare("GOCACHE", "GOFLAGS", "GOMODCACHE", "GOPATH", "GOPRIVATE", "GOPROXY", "GOTOOLCHAIN", "GOWORK")
+	// With none set, go is told a build cache below this account's cache folder, which it may not find by itself in an
+	// environment this bare.
+	if !slices.ContainsFunc(env, func(kv string) bool { return strings.HasPrefix(kv, "GOCACHE=") }) {
+		folders, err := appdirs.Here("go-build", appdirs.Native)
+		if err != nil {
+			t.Fatal(err)
+		}
+		env = append(env, "GOCACHE="+folders.Cache)
+	}
 	return proc.Run(context.Background(), proc.Cmd{
-		Path: program, Args: args, Dir: dir, Stdin: bytes.NewReader(stdin),
-		Env: proc.Bare("GOCACHE", "GOFLAGS", "GOMODCACHE", "GOPATH", "GOPRIVATE", "GOPROXY", "GOTOOLCHAIN", "GOWORK",
-			// Where Go keeps its build cache on Windows, with no GOCACHE set.
-			"LOCALAPPDATA"),
+		Path: program, Args: args, Dir: dir, Stdin: bytes.NewReader(stdin), Env: env,
 		// A hang is the test run's to end, well before this.
 		Timeout: 10 * time.Minute, MaxOutput: 8 << 20,
 	})
