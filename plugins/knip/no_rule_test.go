@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// TestWithNoRuleOnBuildStillAnswersTheBuiltFile: the plugin writes its built file whatever is on, so it never answers
+// TestWithNoRuleOnBuildStillAnswersTheBuiltFile: the plugin writes its two built files whatever is on, so it never answers
 // no file, which would be a fault. The request is a recorded one, with no entry and with its first entry off.
 func TestWithNoRuleOnBuildStillAnswersTheBuiltFile(t *testing.T) {
 	recorded, err := os.ReadFile("4.0.0/testdata/cases/30-build/request.json")
@@ -56,8 +56,9 @@ func TestWithNoRuleOnBuildStillAnswersTheBuiltFile(t *testing.T) {
 			if err := json.Unmarshal(response, &got); err != nil {
 				t.Fatal(err)
 			}
-			if got.OK == nil || len(got.OK.Files) != 1 || got.OK.Files[0].Role != wire.RoleBuilt || got.OK.Files[0].Path != "knip.json" {
-				t.Errorf("build answers %.600s; want knip.json alone", response)
+			if got.OK == nil || len(got.OK.Files) != 2 || got.OK.Files[0].Role != wire.RoleBuilt || got.OK.Files[0].Path != "knip.json" ||
+				got.OK.Files[1].Role != wire.RoleBuilt || got.OK.Files[1].Path != "run.mjs" {
+				t.Errorf("build answers %.600s; want knip.json and run.mjs alone", response)
 			}
 		})
 	}
