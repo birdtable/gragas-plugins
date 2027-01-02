@@ -44,7 +44,7 @@ rec() {
 
 # argv <folder> <case> <step>: the arguments of that step of the case's stored answer, into args.
 argv() {
-	mapfile -t args < <(jq -r --arg s "$1" ".ok.steps[$3].run.argv[] | gsub(\"[{]scratch[}]\"; \$s)" "$cases/$2/response.json")
+	mapfile -t args < <(jq -r --arg s "$1" ".ok.steps[$3].argv[] | gsub(\"[{]scratch[}]\"; \$s)" "$cases/$2/response.json")
 	((${#args[@]})) || fault "case $2 has no step $3"
 }
 
@@ -52,7 +52,7 @@ argv() {
 placed() {
 	local name
 	for name in gragas-showconfig.json gragas-showconfig.ts; do
-		jq -j --arg n "$name" '.ok.steps[0].run.place[] | select(.path == $n) | .data.text' \
+		jq -j --arg n "$name" '.ok.steps[0].place[] | select(.path == $n) | .data.text' \
 			"$cases/38-plan-of-7/response.json" >"$1/$name"
 	done
 }
