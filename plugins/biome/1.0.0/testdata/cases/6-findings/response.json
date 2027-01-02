@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "complexity/noExcessiveCognitiveComplexity",
+        "message": "m",
+        "path": "a.ts",
+        "line": 1,
+        "column": 17,
+        "severity": "error"
+      }
+    ]
+  }
+}
