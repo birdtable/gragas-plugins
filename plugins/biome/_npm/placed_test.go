@@ -115,10 +115,11 @@ func TestTheBuiltScriptJudgesAProject(t *testing.T) {
 		green  bool
 		says   string
 	}{
-		"good":          {add: map[string]string{"src/a.ts": under}, green: true},
-		"bad":           {add: map[string]string{"src/a.ts": over}, says: "noExcessiveCognitiveComplexity"},
-		"a svelte file": {add: map[string]string{"src/a.svelte": "<script lang=\"ts\">\n" + over + "</script>\n"}, says: "noExcessiveCognitiveComplexity"},
-		"a tsx":         {add: map[string]string{"src/a.tsx": over}, says: "noExcessiveCognitiveComplexity"},
+		"good":                                 {add: map[string]string{"src/a.ts": under}, green: true},
+		"bad":                                  {add: map[string]string{"src/a.ts": over}, says: "noExcessiveCognitiveComplexity"},
+		"a svelte file":                        {add: map[string]string{"src/a.svelte": "<script lang=\"ts\">\n" + over + "</script>\n"}, says: "noExcessiveCognitiveComplexity"},
+		"an ESLint project with no Biome file": {add: map[string]string{"eslint.config.mjs": "export default []\n", "src/a.ts": over}, says: "noExcessiveCognitiveComplexity"},
+		"a tsx":                                {add: map[string]string{"src/a.tsx": over}, says: "noExcessiveCognitiveComplexity"},
 		"the project's own file at the root turns the linter off": {add: map[string]string{"src/a.ts": over, "biome.json": `{"linter":{"enabled":false}}`}, says: "noExcessiveCognitiveComplexity"},
 		"a nested biome.json":                   {add: map[string]string{"web/a.ts": over, "web/biome.json": `{"linter":{"enabled":false}}`}, says: "noExcessiveCognitiveComplexity"},
 		"a nested biome.jsonc":                  {add: map[string]string{"web/a.ts": over, "web/biome.jsonc": `{"linter":{"enabled":false}}`}, says: "noExcessiveCognitiveComplexity"},
@@ -154,6 +155,16 @@ func TestTheBuiltScriptJudgesAProject(t *testing.T) {
 			code, out := w.run("node", presets+"run.mjs")
 			if (code == 0) != c.green || !strings.Contains(out, c.says) {
 				t.Errorf("exit %d, want green %v and %q in:\n%s", code, c.green, c.says, out)
+			}
+			// A project with no Biome file gets none, and one with its own keeps it as it was.
+			for _, name := range []string{"biome.json", "biome.jsonc", ".biome.json", ".biome.jsonc"} {
+				got, err := os.ReadFile(filepath.Join(w.dir, name))
+				switch own, had := c.add[name]; {
+				case !had && !os.IsNotExist(err):
+					t.Errorf("%s is there after the run: %v", name, err)
+				case had && string(got) != own:
+					t.Errorf("%s after the run is %q, want %q: %v", name, got, own, err)
+				}
 			}
 		})
 	}
