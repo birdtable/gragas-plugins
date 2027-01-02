@@ -8,7 +8,7 @@ Danger itself takes `git` from the `PATH`.
 ## An example
 
 One file, named as the manifest it stands for (`package.json`, `go.mod`), holds the manifest before the change, a
-line `---`, and the manifest after it. The plugin has `git` make a repository of two commits from it (`init`, `fast-import`, `rev-parse`), holds `git` to the
+line `---`, and the manifest after it. A file of another name is refused. The plugin has `git` make a repository of two commits from it (`init`, `fast-import`, `rev-parse`), holds `git` to the
 two names it computes itself, and then runs Danger on that. A `git` step that fails is a run that did not happen.
 
 A run with no report, a report cut short, a line that is no rule's finding, or an example with no change is a run that

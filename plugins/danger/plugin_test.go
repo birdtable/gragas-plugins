@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -67,7 +68,8 @@ func TestAPlanRunsDangerOverTheExample(t *testing.T) {
 	if !slices.Equal(run.Argv, want) {
 		t.Errorf("danger runs with %v", run.Argv)
 	}
-	if len(run.Place) != 1 || run.Place[0].Path != rulePath {
+	if len(run.Place) != 2 || run.Place[0].Path != "gragas-danger/dangerfile.js" ||
+		run.Place[1].Path != "gragas-danger/package.json" || !json.Valid(run.Place[1].Data.Data) {
 		t.Errorf("the run places %+v", run.Place)
 	}
 }
@@ -75,9 +77,15 @@ func TestAPlanRunsDangerOverTheExample(t *testing.T) {
 // TestAnExampleGitCannotCarryIsRefused: a path the stream would not carry as written, and one document.
 func TestAnExampleGitCannotCarryIsRefused(t *testing.T) {
 	for _, bad := range []string{"node_modules/x/package.json", "gragas-danger/package.json", "../package.json", "a/.git/package.json", "*.json",
-		"a\nb/package.json", "a\tb.json", "a\"b.json", "a\x7f.json", "a\u0085.json"} {
+		"a\nb/package.json", "a\tb/package.json", "a\"b/package.json", "a\x7f/package.json", "a\u0085/go.mod",
+		"babel.config.js", "babel.config.json", ".babelrc", "web/.babelrc.js", "package.json/x", "Package.json"} {
 		if _, err := fixture([]string{bad}); err == nil {
 			t.Errorf("%q is taken", bad)
+		}
+	}
+	for _, good := range []string{"package.json", "web/package.json", "go.mod", "svc/go.mod"} {
+		if _, err := fixture([]string{good}); err != nil {
+			t.Errorf("%q is refused: %v", good, err)
 		}
 	}
 	have := []wire.Result{{Kind: wire.KindRead, Files: []wire.File{{Path: "package.json", Data: wire.Bytes{Data: []byte("{}\n")}}}}}

@@ -175,6 +175,24 @@ for extra in typescript @babel/core; do
 	fi
 done
 
+# The same pair at web/package.json, with Babel still installed and a .babelrc that is no JSON in the account's home,
+# above gragas's run folder: no package.json stands at the run's top, and Babel must not go on up to that file.
+case ${XDG_CACHE_HOME:-$HOME/.cache}/ in
+"$HOME"/*)
+	if finds @babel/core && [ ! -e "$HOME/.babelrc" ]; then
+		jq -c --arg id "$rule" 'if .id == $id then .bindings[0].pair_path = "web/package.json" else . end' "$file" >"$work/web.jsonl"
+		cp "$work/web.jsonl" "$file"
+		echo 'no JSON' >"$HOME/.babelrc"
+		sample "web/package.json with @babel/core"
+		rm "$HOME/.babelrc"
+		cp "$work/bumps.jsonl" "$file"
+	else
+		fault "the sample at web/package.json did not run: no @babel/core, or a .babelrc was there already"
+	fi
+	;;
+*) fault "the sample at web/package.json did not run: gragas's cache is not below the account's home" ;;
+esac
+
 if "$work/gragas" preset --apply; then
 	answer=$root/plugins/danger/1.0.0/testdata/cases/8-build/response.json
 	for name in run.sh dangerfile.js; do

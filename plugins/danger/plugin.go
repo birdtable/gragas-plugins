@@ -34,6 +34,10 @@ func fixture(fixtures []string) (string, error) {
 	if parts[0] == ruleFolder {
 		return "", plugin.Refusedf("/body/fixtures/0", "the fixture %q lies below %s, where the plugin places its rule file", f, ruleFolder)
 	}
+	// Another name could be one Babel looks for in the run's folder, such as babel.config.js, and run as code.
+	if base := path.Base(f); base != "package.json" && base != "go.mod" {
+		return "", plugin.Refusedf("/body/fixtures/0", "the fixture %q is not named package.json or go.mod, the manifests the rule reads", f)
+	}
 	return f, refusePath("/body/fixtures/0", f)
 }
 
@@ -100,8 +104,11 @@ func (Danger) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		}
 		return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: &wire.Run{
 			Program: program, Level: wire.LevelIsolated,
-			Place: []wire.File{{Path: rulePath, Data: wire.Bytes{Data: ruleFile}}},
-			Argv:  []string{"local", "--base", base, "--failOnErrors", "--outputJSON", "--dangerfile", rulePath},
+			Place: []wire.File{
+				{Path: rulePath, Data: wire.Bytes{Data: ruleFile}},
+				{Path: packagePath, Data: wire.Bytes{Data: []byte(packageText)}},
+			},
+			Argv: []string{"local", "--base", base, "--failOnErrors", "--outputJSON", "--dangerfile", rulePath},
 		}}}}, nil
 	}
 	return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round 2", req.Round)
