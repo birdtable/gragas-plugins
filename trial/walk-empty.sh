@@ -9,6 +9,8 @@ set -euo pipefail
 guard walk-empty.sh
 . .github/ci/gragas-project.sh
 . .github/ci/release-checks.sh
+. .github/ci/samples-lib.sh
+. .github/ci/pins.sh
 
 project=$1 sha=$2
 head=$(git -C "${GITHUB_WORKSPACE:?}" rev-parse "${HEAD_SHA:?}")
@@ -55,6 +57,21 @@ gragas=$work/stamped/gragas
 fetch_tools
 export PATH="$work/stamped:$PATH"
 
+# Every program the release's rules ask for, as samples.sh sets a sample up, and cspell and lychee besides. Each is
+# named in the machine's tools file, which the first gg writes once.
+locked="$locked dependency-cruiser spectral html-validate stylelint cspell"
+more_programs
+read -r lychee sum <<<"$(sed -n -E 's#^lychee: \{version: ([0-9]+\.[0-9]+\.[0-9]+), linux_amd64: "sha256:([0-9a-f]{64})"\}$#\1 \2#p' tools.yaml)"
+curl --fail --silent --show-error --location --retry 3 --output "$work/bin/lychee.tar.gz" \
+	"https://github.com/lycheeverse/lychee/releases/download/lychee-v$lychee/lychee-x86_64-unknown-linux-gnu.tar.gz"
+echo "$sum  $work/bin/lychee.tar.gz" | sha256sum --check --quiet
+mkdir "$work/lychee"
+tar -xzf "$work/bin/lychee.tar.gz" -C "$work/lychee"
+cp "$(find "$work/lychee" -type f -name lychee)" "$work/bin/lychee"
+cspell=$(jq -er '.wiring.install[] | select(startswith("cspell@"))' plugins/cspell/*/plugin.json)
+more_tools=$(jq --arg c "$cspell" --arg cb "$work/bin/npm/bin/cspell" --arg l "lychee@$lychee" --arg lb "$work/bin/lychee" \
+	'. + {($c): $cb, ($l): $lb}' <<<"$more_tools")
+
 # run_check <stage>: check's screen and its rows that were not checked; its exit code is printed and kept.
 run_check() {
 	code=0
@@ -91,8 +108,7 @@ commit_by_hook() {
 
 case $project in
 web)
-	# cspell's program is installed beside the other tools, as its install line says.
-	set_up "$p" react "$locked cspell"
+	set_up "$p" react all
 	committed "$p" set-up
 	git -C "$p" branch -f base
 	run_check before-the-places-are-named
@@ -100,32 +116,35 @@ web)
 	jq '(.. | objects | select(has("tags")) | .tags) += ["part:docs"]' "$p/.gragas/pin.json" >"$work/pin.json"
 	grep -qF part:docs "$work/pin.json" || { echo "::error::web: .gragas/pin.json has no tags to add to"; exit 1; }
 	cp "$work/pin.json" "$p/.gragas/pin.json"
-	name_places "$p" | tee "$work/preset.screen"
-	# The settings of cspell and markdownlint-cli2 take the placed file, by the value preset prints.
+	name_places "$p" "$(sample_places ts,react)" | tee "$work/preset.screen"
+	# cspell's settings take the placed file, by the value preset prints.
 	placed=$(sed -n -E 's/^ *import cspell +"?([^" ]+)"? *$/\1/p' "$work/preset.screen" | tail -n 1)
 	[ -n "$placed" ] || { echo "::error::web: preset prints no import line for cspell"; exit 1; }
 	jq -n --arg i "$placed" '{version: "0.2", import: [$i]}' >"$p/cspell.json"
-	placed=$(sed -n -E 's/^ *import markdownlint-cli2 +"?([^" ]+)"? *$/\1/p' "$work/preset.screen" | tail -n 1)
-	[ -z "$placed" ] || jq -n --arg i "$placed" '{extends: $i}' >"$p/.markdownlint.jsonc"
 	mkdir -p "$p/src/views" "$p/src/routes"
 	echo 'export const Home = () => <main>home</main>;' >"$p/src/views/Home.tsx"
 	echo "export const home = '/';" >"$p/src/routes/home.ts"
 	added=src/views/About.tsx
 	text='export const About = () => <main>about</main>;'
+	wire "$p"
 	;;
 cli)
 	set_up "$p" go all
+	release_package "$p"
+	wire "$p"
 	added=more.go
 	text='package main'
 	;;
 goparts)
 	set_up "$p" gates all
+	release_package "$p"
 	# a project of the part gates names its check folders, or check ends not ready over that alone
 	echo '{"check_folders":["scripts"],"checks":[],"format":1}' >"$p/.gragas/checks.json"
 	mkdir -p "$p/scripts"
 	echo 'go build ./...' >"$p/scripts/build.sh"
 	# a script nothing calls is a finding of its own: the CI workflow set_up wrote calls it
 	echo '      - run: bash scripts/build.sh' >>"$p/.github/workflows/ci.yml"
+	wire "$p"
 	added=more.go
 	text='package main'
 	;;
@@ -160,7 +179,8 @@ case $project in
 goparts)
 	loaded golangci-lint
 	# One rule the project holds, switched off in its own config: check ends 1 over it, and the hook stops the commit.
-	printf 'version: "2"\nlinters:\n  disable:\n    - errcheck\n' >"$p/.golangci.yml"
+	mkdir -p "$p/.gragas/presets/golangci-lint"
+	printf 'linters:\n  disable:\n    - errcheck\n' >"$p/.gragas/presets/golangci-lint/project.yml"
 	git -C "$p" add -A
 	run_check with-a-rule-off
 	[ "$code" = 1 ] || { echo "::error::goparts: with errcheck off check ends $code, not 1"; exit 1; }
@@ -180,6 +200,8 @@ if grep -qF -e 'the file placed for cspell holds none' -e 'no file is placed for
 	echo "::error::web: cspell's file holds none of the release's rules"
 	exit 1
 fi
+jq -e '[.not_checked[] | select(.tool == "cspell" and (.msg | test("not found|not judged|not checked|no installed build|holds none|no file is placed")))] | length == 0' "$work/first.json" ||
+	{ echo "::error::web: a row says cspell was not judged"; exit 1; }
 echo "WALK web: cspell under trial holds its rules in the first check"
 
 # The project's own cspell settings: the file written above, and no other of that name at its root.
@@ -203,8 +225,15 @@ own_setting flag-word '.flagWords = ((.flagWords // []) + ["!hte"])'
 named flag-word cspell
 jq . "$work/flag-word.json"
 
-# en-GB where the rule asks for en: the line is covered and shows the project's value.
-own_setting british '.language = "en-GB"'
-named british cspell
-named british en-GB
-jq . "$work/british.json"
+# en where the rule asks for en-GB: the line is covered, and a row of cspell has to give the project's value.
+own_setting plain-en '.language = "en"'
+jq . "$work/plain-en.json"
+gg "$p" explain docs.spelling.1 >"$work/explain.txt" 2>&1 || true
+cat "$work/explain.txt"
+# en as a word of its own, not the start of en-GB.
+en='(^|[^A-Za-z-])en([^A-Za-z-]|$)'
+if ! jq -e --arg en "$en" '[.. | objects | select(.tool? == "cspell") | tostring] | any(test($en))' "$work/plain-en.json" &&
+	! grep -h -i -e cspell "$work/plain-en.txt" "$work/explain.txt" | grep -E -e "$en"; then
+	echo "::error::web: no row of cspell gives the project's language, en"
+	exit 1
+fi
