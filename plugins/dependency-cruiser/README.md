@@ -36,7 +36,13 @@ macOS, where a tool that prints a folder's resolved name would end the run as no
 
 A config's options can change what a check finds. What the plugin does with 18.9.0's options:
 
-- Said in every entry, under `config.options`, where the report prints it at other than its default: `doNotFollow`,
+- The built file sets `tsPreCompilationDeps` to `true`, so that a cycle made by `import type` alone is seen. Every
+  other rule sees those imports too; one that should not says `"dependencyTypesNot": ["type-only"]` in its `to`. A
+  project's own `options` win over it key by key, and its other keys stay beside it. TypeScript must be installed where
+  the tool finds it, or a TypeScript file ends the run as not run. A project with none gets the tool's warning
+  `missing-tsc-transpiler`, which changes neither its findings nor its exit code.
+- Said in every entry, under `config.options`, where the report prints it at other than its default, or than the value
+  the built file sets: `doNotFollow`,
   `exclude`, `includeOnly`, `focus`, `reaches`, `collapse`, `maxDepth`, `moduleSystems`, `tsPreCompilationDeps`,
   `detectJSDocImports`, `detectImportsInAmbientModules`, `detectProcessBuiltinModuleCalls`, `exoticRequireStrings`,
   `externalModuleResolutionStrategy`, `preserveSymlinks`, `combinedDependencies`, `skipAnalysisNotInRules`,
@@ -60,7 +66,8 @@ A config's options can change what a check finds. What the plugin does with 18.9
 - `highlight`, `affected`, `forceDeriveDependents` and `progress` are not in the report.
 - `metrics` and `reporterOptions` change the report's extras, not its violations.
 - `compare` does not judge a config whose `options` hold anything that can change what a check finds: an option off its
-  default is named as not read, an option the plugin does not know among them. No line is given for one at its default,
+  default is named as not read, an option the plugin does not know among them, and `tsPreCompilationDeps` at anything but
+  `true`, its default `false` included. No line is given for one at its default,
   for one that only says how the run is given or reports (`args`, `rulesFile`, `metrics`, `reporterOptions`,
   `progress`, `outputType`, `outputTo`), or for a `doNotFollow` that names `node_modules` alone.
 
@@ -90,6 +97,9 @@ range (`>=18.7.2 <19.0.0`):
 ```sh
 npm install --prefix /home/me/tools/dependency-cruiser dependency-cruiser@18.9.0
 ```
+
+For a TypeScript project, install TypeScript 6 in the same folder (add `typescript@^6` to the line): the tool looks for
+it from its own folder.
 
 Then name it under `tool-paths` in gragas's settings file (`~/.config/gragas/settings.json`). Both paths are absolute:
 

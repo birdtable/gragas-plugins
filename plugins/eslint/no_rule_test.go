@@ -12,7 +12,7 @@ import (
 // TestWithNoRuleOnBuildStillAnswersTheBuiltFile: the plugin writes its built file whatever is on, so it never answers
 // no file, which would be a fault. The request is a recorded one, with no entry and with its first entry off.
 func TestWithNoRuleOnBuildStillAnswersTheBuiltFile(t *testing.T) {
-	recorded, err := os.ReadFile("5.2.0/testdata/cases/105-build-not-written/request.json")
+	recorded, err := os.ReadFile("5.2.1/testdata/cases/105-build-not-written/request.json")
 	if err != nil {
 		t.Fatal(err)
 	}

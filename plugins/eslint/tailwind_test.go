@@ -27,9 +27,17 @@ func TestABuildRefusesATailwindRuleWithNoStylesheet(t *testing.T) {
 		`import.meta.dirname + "/../../../apps/web"`,
 		`"/abs/tsconfig.json"`,
 		`const stylesheet = (path) =>`,
+		`import { statSync } from "node:fs";`,
 	} {
 		if !strings.Contains(built.Files[0].Text, want) {
 			t.Errorf("the built file does not hold %s:\n%s", want, built.Files[0].Text)
 		}
+	}
+	built, err = buildFrom(t, entry(`{"entryPoint":"/abs/app.css"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(built.Files[0].Text, `"entryPoint": stylesheet("/abs/app.css")`) {
+		t.Errorf("an absolute stylesheet is not checked:\n%s", built.Files[0].Text)
 	}
 }

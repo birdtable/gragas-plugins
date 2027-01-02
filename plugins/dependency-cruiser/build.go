@@ -279,7 +279,14 @@ func (c Cruiser) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	return out, nil
 }
 
-// sharedFile is the shared config: the mark in its first line, then the forbidden rules.
+// builtOptions is the options the built file holds. tsPreCompilationDeps keeps the imports TypeScript drops when it
+// compiles, an import type among them: without it a cycle made by those alone is not in the graph. dependency-cruiser
+// merges options key by key, the extending config's over these (src/config-utl/extract-depcruise-config/merge-configs.mjs).
+type builtOptions struct {
+	TSPreCompilationDeps bool `json:"tsPreCompilationDeps"`
+}
+
+// sharedFile is the shared config: the mark in its first line, then the forbidden rules and the options.
 func sharedFile(mark string, rules []rule) (string, error) {
 	if mark == "" {
 		mark = markGenerated
@@ -293,8 +300,9 @@ func sharedFile(mark string, rules []rule) (string, error) {
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(struct {
-		Forbidden []rule `json:"forbidden"`
-	}{rules}); err != nil {
+		Forbidden []rule       `json:"forbidden"`
+		Options   builtOptions `json:"options"`
+	}{rules, builtOptions{TSPreCompilationDeps: true}}); err != nil {
 		return "", plugin.Bugf("the built file does not write: %v", err)
 	}
 	return "// " + mark + "\n" + b.String(), nil

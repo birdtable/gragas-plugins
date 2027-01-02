@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -130,5 +131,26 @@ func TestARuleOnTrialIsHeldAtWarn(t *testing.T) {
 		if strings.Join(got, "; ") != c.want {
 			t.Errorf("%s: compare = %q, want %q", name, got, c.want)
 		}
+	}
+}
+
+// TestTrialBansOfTwoPlacesShareOnePlugin: ESLint refuses two objects under one plugin name on a file, so every object
+// that holds trial bans takes the same one. The case's two places share the files under src/preview. Risk: a project with two such places where ESLint lints no file.
+func TestTrialBansOfTwoPlacesShareOnePlugin(t *testing.T) {
+	request := caseRequest(t, "129-build-trial-bans-in-two-places")
+	var resp struct {
+		Ok struct {
+			Files []struct{ Path, Text string }
+		}
+	}
+	if err := json.Unmarshal(answer(t, request), &resp); err != nil || len(resp.Ok.Files) == 0 {
+		t.Fatalf("no file: %v %s", err, answer(t, request))
+	}
+	text := resp.Ok.Files[0].Text
+	if n := strings.Count(text, `"trial-bans": trialBans`); n < 2 {
+		t.Fatalf("want two objects that take the one plugin, got %d:\n%s", n, text)
+	}
+	if n := strings.Count(text, "const trialBans = "); n != 1 || strings.Contains(text, `"trial-bans": {`) {
+		t.Errorf("the plugin is defined %d times, or inline:\n%s", n, text)
 	}
 }
