@@ -19,6 +19,12 @@ const red = (why) => {
 const built = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(built, '../../..')
 
+// The line names the config the run takes, so that it reads as what it does. No other word is taken.
+const words = process.argv.slice(2)
+if (words.length !== 2 || words[0] !== '--config-path' || path.resolve(root, words[1]) !== path.join(built, 'rules.json')) {
+	red(`the words are --config-path and the rules.json beside this script, not ${q(words.join(' '))}`)
+}
+
 // The project's own lines, as build read them. What only a run can judge is judged here: their dates and their files.
 const HELD = []
 const isFile = (file) => {
