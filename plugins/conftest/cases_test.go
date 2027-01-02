@@ -220,7 +220,7 @@ func TestManifestAnswers(t *testing.T) {
 		"delivery": "place", "extends": false,
 		"place":    []any{builtConfig, builtCapabilities, builtScript},
 		"setting":  map[string]any{"file": builtScript, "argv": []any{"{file}"}},
-		"build":    map[string]any{"names": []any{"*.rego", builtConfig, builtCapabilities, builtScript}, "inputs": []any{}, "mark": true},
+		"build":    map[string]any{"names": []any{"*.rego", builtConfig, builtCapabilities, builtScript, shownName}, "inputs": []any{}, "mark": true},
 		"provides": []any{"plan", "entries", "findings", "build", "compare"},
 	}
 	for key, w := range want {

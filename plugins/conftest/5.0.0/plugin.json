@@ -31,7 +31,8 @@
       "*.rego",
       "c.toml",
       "caps.json",
-      "run.sh"
+      "run.sh",
+      "shown.json"
     ],
     "inputs": [],
     "mark": true

@@ -527,20 +527,21 @@ func ofPackage(pkg int, at []int, err error) error {
 }
 
 // shownFile is the second file, which Stylelint never loads: the rules at report, and the values that wait for a person.
-func shownFile(req wire.BuildRequest) (string, error) {
-	var report []wire.RuleLevel
+func shownFile(req wire.BuildRequest, alone bool) (string, error) {
+	report := []wire.RuleLevel{}
 	for _, l := range req.Level {
 		if l.Level == wire.SetReport {
 			report = append(report, l)
 		}
 	}
-	if len(report)+len(req.Shown) == 0 {
+	// alone: no config is written, and a build answers at least one file.
+	if !alone && len(report)+len(req.Shown) == 0 {
 		return "", nil
 	}
 	b, err := json.MarshalIndent(struct {
 		Report []wire.RuleLevel  `json:"report"`
 		Shown  []wire.RuleChange `json:"shown"`
-	}{report, req.Shown}, "", "  ")
+	}{report, append([]wire.RuleChange{}, req.Shown...)}, "", "  ")
 	if err != nil {
 		return "", plugin.Bugf("the shown file does not marshal: %v", err)
 	}
@@ -591,7 +592,7 @@ func (Stylelint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		out.Files = append(out.Files, wire.BuiltFile{Path: path.Join(folder, builtName), Text: text, Role: wire.RoleBuilt, Folder: folder})
 		out.Lines = append(out.Lines, wire.AddLine{Folder: folder, File: ownFile(req.Own, folder), At: "/extends", Form: wire.FormList, Target: target(folder)})
 	}
-	shown, err := shownFile(req)
+	shown, err := shownFile(req, len(out.Files) == 0)
 	if err != nil {
 		return wire.BuildResponse{}, err
 	}
