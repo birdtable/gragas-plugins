@@ -15,7 +15,7 @@ env:
   HEAD_SHA: ${{ github.sha }}
   PLUGINS: golangci-lint@8.0.0 cspell@4.0.0
   # The gragas that walks, in place of the one the rulebook's tools.yaml names.
-  WALK_GRAGAS: b4f5934a968d077a301844dbc9499242ff8e6327
+  WALK_GRAGAS: bdf45472be36ef1ecb439a37dc1cc99de43d260b
   # The rulebook that sets the projects up: this line alone changes once the one that locks cspell is on its main.
   RULEBOOK_SHA: 59bdd8b0c48726418bda510261fa0d3076207037
 
