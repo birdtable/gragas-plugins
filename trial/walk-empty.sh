@@ -97,17 +97,26 @@ run_check() {
 	[ "$code" = 0 ] || jq -c '.findings[]? | select(.fails == true)' "$work/$1.json" || true
 }
 
+# red <message>: the walk ends at it. web keeps it and goes on to its last stage, so that one run shows every red
+# step of it, and ends 1 there.
+reds=0
+red() {
+	echo "::error::$1"
+	[ "$project" = web ] || exit 1
+	reds=$((reds + 1))
+}
+
 # named <stage> <text>: the check's screen or its data holds the text.
 named() {
 	grep -qF -e "$2" "$work/$1.txt" "$work/$1.json" ||
-		{ echo "::error::$project $1: the output of check does not name $2"; exit 1; }
+		red "$project $1: the output of check does not name $2"
 }
 
 # loaded <plugin>: the project holds the digest of the files a release ships of the module under trial, so that module is the one it runs.
 loaded() {
 	digest=$(awk -v n="$1" '$1 == n { print $2 }' "$work/digests")
 	grep -rqF -e "${digest:?}" "$p/.gragas" ||
-		{ echo "::error::$project: .gragas does not hold the digest of $1 under trial"; exit 1; }
+		red "$project: .gragas does not hold the digest of $1 under trial"
 }
 
 # commit_by_hook <message>: a commit as the user makes it, with git's own hook, in the machine gg set up.
@@ -136,10 +145,10 @@ web)
 	jq '(.. | objects | select(has("tags")) | .tags) += ["part:docs"]' "$p/.gragas/pin.json" >"$work/pin.json"
 	grep -qF part:docs "$work/pin.json" || { echo "::error::web: .gragas/pin.json has no tags to add to"; exit 1; }
 	cp "$work/pin.json" "$p/.gragas/pin.json"
-	name_places "$p" "$(sample_places react | jq -c 'del(.layers)')" | tee "$work/preset.screen"
+	name_places "$p" "$(sample_places react | jq -c 'del(.layers)')" 2>&1 | tee "$work/preset.screen"
 	# cspell's settings take the placed file, by the value preset prints.
-	placed=$(sed -n -E 's/^cspell needs a line, which gragas never writes: "([^"]+)" goes in .*/\1/p' "$work/preset.screen" | tail -n 1)
-	[ -n "$placed" ] || { echo "::error::web: preset prints no import line for cspell"; exit 1; }
+	placed=$(sed -n -E 's#^cspell needs a line, which gragas never writes: "([^"]+)" goes in [^:]* /import in cspell\.json(, .*)?$#\1#p' "$work/preset.screen")
+	[ -n "$placed" ] && [ "$(wc -l <<<"$placed")" -eq 1 ] || { echo "::error::web: preset prints no import line for cspell"; exit 1; }
 	jq -n --arg i "$placed" '{version: "0.2", import: [$i]}' >"$p/cspell.json"
 	mkdir -p "$p/src/views" "$p/src/routes"
 	echo 'export const Home = () => <main>home</main>;' >"$p/src/views/Home.tsx"
@@ -185,22 +194,25 @@ committed "$p" walked
 git -C "$p" branch -f base
 
 run_check first
-[ "$code" = 0 ] || { echo "::error::$project: the first check ends $code, not 0"; exit 1; }
+[ "$code" = 0 ] || red "$project: the first check ends $code, not 0"
 
 # The pre-commit hook in the words init prints: its two lines have to be on init's screen.
 screen=$(tr -s '[:space:]' ' ' <"$work/init.screen")
 for line in 'gragas query rules-for-files --files-from - --hook' 'gragas check'; do
-	grep -qF -e "$line" <<<"$screen" || { echo "::error::$project: init's screen does not say: $line"; exit 1; }
+	grep -qF -e "$line" <<<"$screen" || red "$project: init's screen does not say: $line"
 done
 printf '%s\n' '#!/bin/sh' 'set -e' 'echo "WALK the pre-commit hook runs"' \
 	'git -c core.quotePath=false diff --cached --name-only --relative --diff-filter=ACMR | gragas query rules-for-files --files-from - --hook' \
 	'gragas check' >"$p/.git/hooks/pre-commit"
 chmod 755 "$p/.git/hooks/pre-commit"
 printf '%s\n' "$text" >"$p/$added"
-commit_by_hook "the first commit" || { echo "::error::$project: the first commit does not go through"; exit 1; }
-echo "WALK $project: the first commit went through"
+if commit_by_hook "the first commit"; then
+	echo "WALK $project: the first commit went through"
+else
+	red "$project: the first commit does not go through"
+fi
 
-jq . "$work/first.json"
+jq . "$work/first.json" || red "$project first: check's data is not JSON"
 case $project in
 goparts)
 	loaded golangci-lint
@@ -222,37 +234,51 @@ goparts)
 cli) exit 0 ;;
 esac
 loaded cspell
+before=$reds
 if grep -qF -e 'the file placed for cspell holds none' -e 'no file is placed for cspell' "$work/first.txt" "$work/first.json"; then
-	echo "::error::web: cspell's file holds none of the release's rules"
-	exit 1
+	red "web: cspell's file holds none of the release's rules"
 fi
-jq -e '[.not_checked[] | select(.tool == "cspell" and (.msg | test("not found|not judged|not checked|no installed build|holds none|no file is placed")))] | length == 0' "$work/first.json" ||
-	{ echo "::error::web: a row says cspell was not judged"; exit 1; }
-echo "WALK web: cspell under trial holds its rules in the first check"
+if jq -e . "$work/first.json" >/dev/null; then
+	jq -e '[.not_checked[] | select((.tool == "cspell" or (.msg | startswith("cspell:"))) and (.msg | test("not found|not judged|not checked|no installed build|holds none|no file is placed")))] | length == 0' "$work/first.json" ||
+		red "web: a row says cspell was not judged"
+else
+	red "web: the rows of cspell are not looked at, since check's data is not JSON"
+fi
+[ "$reds" != "$before" ] || echo "WALK web: cspell under trial holds its rules in the first check"
 
 # The project's own cspell settings: the file written above, and no other of that name at its root.
 settings=$(find "$p" -maxdepth 1 -name '*cspell*' -type f)
 echo "WALK web: cspell settings at the root: ${settings:-none}"
-[ "$settings" = "$p/cspell.json" ] || { echo "::error::web: not the one cspell settings file written above"; exit 1; }
-cp "$settings" "$work/settings.own"
+if [ "$settings" != "$p/cspell.json" ]; then
+	red "web: not the one cspell settings file written above"
+	settings=$p/cspell.json
+fi
+[ ! -f "$settings" ] || cp "$settings" "$work/settings.own"
 
 # own_setting <stage> <jq filter>: one change to the project's settings, then check.
 own_setting() {
+	[ -f "$work/settings.own" ] ||
+		{ red "web: the stage $1 is not run, since the project has no cspell.json"; return 1; }
 	jq "$2" "$work/settings.own" >"$work/settings.changed" ||
-		{ echo "::error::web: $settings is not plain JSON"; exit 1; }
-	cp "$work/settings.changed" "$settings"
-	cat "$settings"
-	git -C "$p" add -A
+		{ red "web: the stage $1 is not run, since $settings is not plain JSON"; return 1; }
+	cp "$work/settings.changed" "$settings" && cat "$settings" && git -C "$p" add -A ||
+		{ red "web: the stage $1 is not run, since its settings could not be written and staged"; return 1; }
 	run_check "$1"
 }
 
 # A word with ! in the project's own flagWords: what check ends on and what it says is read by a person.
-own_setting flag-word '.flagWords = ((.flagWords // []) + ["!hte"])'
-named flag-word cspell
-jq . "$work/flag-word.json"
+if own_setting flag-word '.flagWords = ((.flagWords // []) + ["!hte"])'; then
+	named flag-word cspell
+	jq . "$work/flag-word.json" || red "web flag-word: check's data is not JSON"
+fi
 
 # en where the rule asks for en-GB: check's own settings hold the line, covered, with the project's value as JSON text.
-own_setting plain-en '.language = "en"'
-jq . "$work/plain-en.json"
-jq -e --arg rule docs.spelling.1 'any(.own[]?; .tool == "cspell" and .key == $rule and .word == "covered" and .value == "\"en\"")' \
-	"$work/plain-en.json" ||{ echo "::error::web: no covered row of cspell gives the project's language, en"; exit 1; }
+if own_setting plain-en '.language = "en"'; then
+	if jq . "$work/plain-en.json"; then
+		jq -e --arg rule docs.spelling.1 'any(.own[]?; .tool == "cspell" and .key == $rule and .word == "covered" and .value == "\"en\"")' \
+			"$work/plain-en.json" || red "web: no covered row of cspell gives the project's language, en"
+	else
+		red "web: the row of the project's language is not looked at, since check's data is not JSON"
+	fi
+fi
+[ "$reds" = 0 ] || { echo "::error::web: $reds steps were red, each above"; exit 1; }
