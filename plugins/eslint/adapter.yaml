@@ -110,6 +110,7 @@ preset:
       - eslint-plugin-storybook@11.0.6
       - "@typescript-eslint/scope-manager@8.74.0"
       - "@typescript-eslint/utils@8.74.0"
+      - astro-eslint-parser@1.4.0
 resolve_from: node_modules
 paths:
   - ecosystem: node
