@@ -1,7 +1,14 @@
 {
   "ok": {
-    "ran": false,
-    "why": "Danger exited 0 and printed no report",
-    "findings": []
+    "ran": true,
+    "findings": [
+      {
+        "key": "supply.bumps.1",
+        "message": "supply.bumps.1: 2 direct dependencies are bumped in one change (a, b): bump one in each change",
+        "path": "package.json",
+        "line": 1,
+        "severity": "error"
+      }
+    ]
   }
 }

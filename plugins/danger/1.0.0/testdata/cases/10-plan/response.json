@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": ".gragas/presets/danger/rules.json is not a file build writes",
+    "path": "/config/0/data"
+  }
+}

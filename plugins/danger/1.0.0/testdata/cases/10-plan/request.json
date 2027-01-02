@@ -1,0 +1,21 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "14.2.2",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".gragas/presets/danger/rules.json",
+        "data": {
+          "text": "{\"rules\":{}}"
+        }
+      }
+    ],
+    "have": [],
+    "for": "config",
+    "target": "config",
+    "round": 0
+  }
+}

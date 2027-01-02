@@ -33,10 +33,14 @@ func TestManifestAnswers(t *testing.T) {
 		}
 	}
 	programs, ok := m["programs"].([]any)
-	if !ok || len(programs) != 1 {
+	if !ok || len(programs) != 2 {
 		t.Fatalf("plugin.json programs is %v", m["programs"])
 	}
 	if got, ok := programs[0].(map[string]any); !ok || got["id"] != program || got["versions"] != toolVersions {
 		t.Errorf("the program is %v, want %s at %s", programs[0], program, toolVersions)
+	}
+	// git is found where the person names it: it has no place in the project.
+	if got, ok := programs[1].(map[string]any); !ok || got["id"] != gitProgram || got["path"] != nil || got["manifest"] != nil {
+		t.Errorf("the second program is %v, want %s with no place", programs[1], gitProgram)
 	}
 }

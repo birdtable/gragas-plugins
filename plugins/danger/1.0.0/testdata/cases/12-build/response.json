@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "\"supply.bumps.1\" takes no value and no option",
+    "path": "/packages/0/entries/0"
+  }
+}

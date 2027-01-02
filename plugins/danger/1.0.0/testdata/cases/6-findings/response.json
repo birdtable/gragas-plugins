@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "git init exited 128",
+    "findings": []
+  }
+}

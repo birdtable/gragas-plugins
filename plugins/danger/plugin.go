@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"path"
 	"slices"
 	"strings"
@@ -29,7 +30,7 @@ func fixture(fixtures []string) (string, error) {
 	if slices.Contains(strings.Split(strings.ToLower(f), "/"), "node_modules") {
 		return "", plugin.Refusedf("/body/fixtures/0", "the fixture %q lies below node_modules, where the plugin places its rule file", f)
 	}
-	return f, refuseGit("/body/fixtures/0", f)
+	return f, refusePath("/body/fixtures/0", f)
 }
 
 // sides are the two documents of the example file that was read, before and after a --- line.
@@ -52,10 +53,11 @@ func sides(have []wire.Result, name string) (before, after string, err error) {
 	return "", "", plugin.Unreadablef("/body/have", "the example file %s was not read", name)
 }
 
-// Plan is two rounds for a run, and for the config a read of a built file that came without its bytes:
+// Plan is three rounds for a run, and for the config a read of a built file that came without its bytes:
 //
 //	read: the example file
-//	run:  danger local over the two commits the plugin writes from it
+//	git:  the repository of the two commits the plugin writes from it
+//	run:  danger local over them, and no step where git did not make them
 func (Danger) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if req.Target != target {
 		return wire.PlanResponse{}, plugin.Unsupportedf("this plugin serves the %s target, not %s", target, req.Target)
@@ -65,9 +67,11 @@ func (Danger) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	}
 	if req.For == wire.ForConfig {
 		out := wire.PlanResponse{Steps: []wire.Step{}, Final: true}
-		for _, c := range req.Config {
+		for i, c := range req.Config {
 			if c.Data == nil {
 				out.Steps = append(out.Steps, wire.Step{Read: &wire.Read{Glob: c.Path}})
+			} else if _, err := settings([]wire.Config{c}, nil); err != nil {
+				return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/config/%d/data", i), "%s is not a file build writes", c.Path)
 			}
 		}
 		return out, nil
@@ -76,25 +80,27 @@ func (Danger) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err != nil {
 		return wire.PlanResponse{}, err
 	}
-	switch req.Round {
-	case 0:
+	if req.Round == 0 {
 		return wire.PlanResponse{Steps: []wire.Step{{Read: &wire.Read{Glob: name}}}}, nil
+	}
+	stream, base, head, err := example(req.Have, name)
+	if err != nil {
+		return wire.PlanResponse{}, err
+	}
+	switch req.Round {
 	case 1:
-		before, after, err := sides(req.Have, name)
-		if err != nil {
-			return wire.PlanResponse{}, err
+		return wire.PlanResponse{Steps: gitSteps(stream)}, nil
+	case 2:
+		if notMade(req.Have, req.Scratch, base, head) != "" {
+			return wire.PlanResponse{Final: true, Steps: []wire.Step{}}, nil
 		}
-		files, base, err := repository(map[string]string{name: before}, map[string]string{name: after})
-		if err != nil {
-			return wire.PlanResponse{}, err
-		}
-		files = append(files, wire.File{Path: rulePath, Data: wire.Bytes{Data: ruleFile}})
 		return wire.PlanResponse{Final: true, Steps: []wire.Step{{Run: &wire.Run{
-			Program: program, Level: wire.LevelIsolated, Place: files,
-			Argv: []string{"local", "--base", base, "--failOnErrors", "--outputJSON", "--dangerfile", rulePath},
+			Program: program, Level: wire.LevelIsolated,
+			Place: []wire.File{{Path: rulePath, Data: wire.Bytes{Data: ruleFile}}},
+			Argv:  []string{"local", "--base", base, "--failOnErrors", "--outputJSON", "--dangerfile", rulePath},
 		}}}}, nil
 	}
-	return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round 1", req.Round)
+	return wire.PlanResponse{}, plugin.Bugf("round %d has no step: the plan is done at round 2", req.Round)
 }
 
 // Findings reads the run's report: each line a rule failed or warned about is a finding of the example file, at the
@@ -108,9 +114,17 @@ func (Danger) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) 
 	if err != nil {
 		return wire.FindingsResponse{}, err
 	}
-	_, last := plugin.LastRun(req.Have)
+	last := runAt(req.Have, dangerRound, 0)
 	if last == nil {
-		return wire.FindingsResponse{}, plugin.Unreadablef("/body/have", "no run in what was gathered")
+		_, base, head, err := example(req.Have, name)
+		if err != nil {
+			return wire.FindingsResponse{}, err
+		}
+		why := notMade(req.Have, req.Scratch, base, head)
+		if why == "" {
+			why = "Danger was not run"
+		}
+		return wire.FindingsResponse{Why: why, Findings: []wire.Finding{}}, nil
 	}
 	got, why := findings(last, req.Scratch, ruleIDs, []string{name})
 	if why != "" {

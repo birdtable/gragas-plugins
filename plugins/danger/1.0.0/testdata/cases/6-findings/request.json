@@ -15,14 +15,31 @@
     ],
     "have": [
       {
+        "round": 0,
+        "step": 0,
+        "kind": "read",
+        "files": [
+          {
+            "path": "package.json",
+            "data": {
+              "text": "{\"dependencies\":{\"a\":\"1.0.0\",\"b\":\"1.0.0\"}}\n---\n{\"dependencies\":{\"a\":\"1.1.0\",\"b\":\"1.1.0\"}}\n"
+            }
+          }
+        ]
+      },
+      {
         "round": 1,
         "step": 0,
         "kind": "run",
-        "exit": 1,
+        "exit": 128,
         "stdout": {
-          "text": "{\"fails\":[{\"message\":\"supply.bumps.1: two bumps\",\"file\":\"package.json\",\"line\":1}],\"warnings\":[]}"
+          "text": ""
         },
-        "files": null
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": []
       }
     ],
     "fixtures": [
