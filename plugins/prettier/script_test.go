@@ -15,6 +15,7 @@ import (
 
 // fake stands where Prettier stands: it says what it was started with and from where, and ends as it is told.
 const fake = `console.log(JSON.stringify([process.argv.slice(2), Object.keys(process.env).filter((k) => /^PRETTIER_(PERF|EXPERIMENTAL)/.test(k)), [process.cwd()]]))
+if (process.env.FAKE_SIGNAL) process.kill(process.pid, process.env.FAKE_SIGNAL)
 process.exit(Number(process.env.FAKE_EXIT ?? 0))
 `
 
@@ -68,6 +69,11 @@ func TestScript(t *testing.T) {
 	}
 	if r.Code != 1 {
 		t.Errorf("exit %d, want Prettier's 1", r.Code)
+	}
+
+	// A Prettier that was killed judged nothing, and its run never ends as a pass.
+	if killed := testkit.Program(node).Dir(root).Env("FAKE_SIGNAL=SIGKILL").Run(scriptAt, "--config", presetAt); killed.Code == 0 {
+		t.Errorf("a killed Prettier passes: %q", killed.Out())
 	}
 
 	for _, words := range [][]string{{}, {"--write", presetAt}, {"--config", presetAt, "--write"}, {"--config", "prettier.json"}} {

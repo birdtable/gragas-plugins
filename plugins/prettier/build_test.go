@@ -113,6 +113,15 @@ func TestBuildRefuses(t *testing.T) {
 	}
 }
 
+// TestBuildRefusesTwoOwnFiles: the project's own lines are one file.
+func TestBuildRefusesTwoOwnFiles(t *testing.T) {
+	req := buildRequest(`{"semi": false}`, format())
+	req.Own = append(req.Own, req.Own[0])
+	if _, err := (Prettier{}).Build(req); err == nil || !strings.Contains(err.Error(), "one file") {
+		t.Errorf("two files of the project's own: %v", err)
+	}
+}
+
 // TestBuildNotDone: what the one built file cannot carry is listed.
 func TestBuildNotDone(t *testing.T) {
 	e := format()
@@ -170,5 +179,9 @@ func TestCompare(t *testing.T) {
 	req.Own, req.Built = []wire.File{file("project.json", `{"semi": false, "endOfLine": "lf"}`)}, []wire.File{}
 	if got, err = (Prettier{}).Compare(req); err != nil || len(got.Lines) != 0 || len(got.Unread) != 0 {
 		t.Errorf("a choice of style is named: %+v %v", got, err)
+	}
+	req.Own = []wire.File{file("project.json", `{"plugins": ["x"]}`)}
+	if got, err = (Prettier{}).Compare(req); err != nil || len(got.Lines) != 0 || len(got.Unread) != 1 {
+		t.Errorf("a file that is not the served keys: %+v %v", got, err)
 	}
 }
