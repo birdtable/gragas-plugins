@@ -50,8 +50,9 @@ locked="$locked dependency-cruiser spectral html-validate stylelint"
 more_programs
 
 sample project-a ts agents,arch,code,docs,gates,react,supply,tests,ts,web web-app react-web
-# The made project names layers, which the plugin reads with this resolver.
-(cd "$work/project-a" && npm install --save-dev --save-exact --legacy-peer-deps --ignore-scripts --no-audit --no-fund eslint-import-resolver-typescript@4.4.6)
+# The made project names layers, so it installs the resolver by the ESLint page's own line.
+layers=$(bash .github/ci/eslint-page.sh layers npm)
+(cd "$work/project-a" && $layers --ignore-scripts --no-audit --no-fund)
 node "$TRIAL/made-config.mjs" "$work/project-a" 0
 node "$TRIAL/parts.mjs" "$work/project-a"
 committed "$work/project-a" project-a
@@ -80,21 +81,33 @@ if grep -q '^eslint-not-checked: ' "$MEASURED"; then
 	code=1
 fi
 # An entries request has a line of its parts, with its size; every other large call is of the plan or the rest.
+# Other tools send large entries requests too, so the one that has to be there is the one of this config: its
+# first config is the made one and what it has holds the 11 files. Its size is said beside the cap of a request.
 awk '
-	/^entries-parts: / { split($2, r, "="); entries[r[2]] = 1 }
+	/^entries-parts: / {
+		split($2, r, "="); config = 0; have = 0
+		for (i = 3; i <= NF; i++) {
+			split($i, f, "=")
+			if (f[1] == "config[0]") config = f[2]
+			if (f[1] == "have") have = f[2]
+		}
+		entries[r[2]] = 1
+		if (config >= 89000 && have >= 104390) ours[r[2]] = 1
+	}
 	/^entries-call: / {
 		split($2, r, "="); split($3, m, "="); split($4, p, "="); split($5, f, "=")
 		n++; size[n] = r[2]; ms[n] = m[2]; peak[n] = p[2]; refused[n] = f[2]
 	}
 	END {
 		for (i = 1; i <= n; i++) {
-			kind = size[i] in entries ? "entries" : "other"
+			kind = size[i] in ours ? "eslint" : size[i] in entries ? "entries" : "other"
+			if (kind == "eslint") printf "eslint-entries: request=%d cap=458752\n", size[i]
 			printf "%-8s request=%d ms=%d peak=%.1fMiB refused=%d\n", kind, size[i], ms[i], peak[i] / 1048576, refused[i]
 			count[kind]++
 			if (ms[i] > 15000 || peak[i] > 134217728 || refused[i] > 0) over++
 		}
-		printf "calls: entries=%d other=%d over=%d\n", count["entries"], count["other"], over
-		exit !(count["entries"] >= 1 && count["other"] >= 3 && over == 0)
+		printf "calls: eslint=%d entries=%d other=%d over=%d\n", count["eslint"], count["entries"], count["other"], over
+		exit !(count["eslint"] >= 1 && count["other"] >= 3 && over == 0)
 	}
-' "$MEASURED" || { echo "::error::a call is over 15 s or 128 MiB, or a round is missing"; code=1; }
+' "$MEASURED" || { echo "::error::a call is over 15 s or 128 MiB, or a round or the entries call of this config is missing"; code=1; }
 exit "$code"
