@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
@@ -57,11 +58,19 @@ func (Cspell) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	run := &wire.Run{Program: program, Level: wire.LevelIsolated, Argv: []string{
 		"lint", "--reporter", "{scratch}/" + reporterName, "--no-progress", "--no-cache", "--no-config-search",
 		"--no-gitignore", "--no-must-find-files", "--dot",
-	}, Place: []wire.File{{Path: reporterName, Data: wire.Bytes{Data: reporter}}}}
+	}}
+	// A step writes over no file, and a proof lays the built files down first: a reporter the config set holds at a path
+	// is not placed there again. Its bytes are those, below a comment.
+	place := func(at string) {
+		if !slices.ContainsFunc(req.Config, func(c wire.Config) bool { return path.Clean(c.Path) == at && ownReporter(c) }) {
+			run.Place = append(run.Place, wire.File{Path: at, Data: wire.Bytes{Data: reporter}})
+		}
+	}
+	place(reporterName)
 	// A built file with lists names the reporter beside it, and cspell loads what a config names even where the command
 	// names another.
 	if s.unlisted || len(s.lists) > 0 {
-		run.Place = append(run.Place, wire.File{Path: besideBuilt, Data: wire.Bytes{Data: reporter}})
+		place(besideBuilt)
 	}
 	if s.main != "" {
 		run.Argv = append(run.Argv, "--config", s.main)

@@ -79,3 +79,37 @@ func TestAnotherReporterIsRefused(t *testing.T) {
 		t.Errorf("an import of the reporter is not refused: %v", err)
 	}
 }
+
+// TestAHeldReporterIsNotPlacedAgain: a run places no reporter where the config set already holds it, and places it
+// everywhere else.
+func TestAHeldReporterIsNotPlacedAgain(t *testing.T) {
+	_, written := builtConfigs(t)
+	own := func(at string) wire.Config {
+		return wire.Config{Path: at, Data: &wire.Bytes{Data: []byte(written)}}
+	}
+	for name, c := range map[string]struct {
+		held []wire.Config
+		want []string
+	}{
+		"none held":             {nil, []string{reporterName, besideBuilt}},
+		"held at the root":      {[]wire.Config{own(reporterName)}, []string{besideBuilt}},
+		"held beside the built": {[]wire.Config{own(besideBuilt)}, []string{reporterName}},
+		"held at both":          {[]wire.Config{own(reporterName), own(besideBuilt)}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			// A config with lists: its run places the reporter beside the built file too.
+			given := append(listedConfig(t), c.held...)
+			res, err := Cspell{}.Plan(wire.PlanRequest{Target: "prose", For: wire.ForConfig, Config: given})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var placed []string
+			for _, f := range res.Steps[len(res.Steps)-1].Run.Place {
+				placed = append(placed, f.Path)
+			}
+			if !slices.Equal(placed, c.want) {
+				t.Errorf("the run places %q, want %q", placed, c.want)
+			}
+		})
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -66,6 +67,8 @@ type answer struct {
 		} `json:"files"`
 	} `json:"ok"`
 	Error json.RawMessage `json:"error"`
+	// whole is the answer as it came, for the files a plan places.
+	whole any
 }
 
 // ask runs the plugin's binary on one request.
@@ -80,7 +83,41 @@ func ask(t *testing.T, binary string, r request) answer {
 	if jsonErr := json.Unmarshal(res.Stdout, &a); jsonErr != nil {
 		t.Fatalf("the plugin gave no answer (%v, %v): %s%s", err, jsonErr, res.Stdout, res.Stderr)
 	}
+	if err := json.Unmarshal(res.Stdout, &a.whole); err != nil {
+		t.Fatal(err)
+	}
 	return a
+}
+
+// placed is the path of every file an answer places, in any step.
+func placed(v any) []string {
+	var out []string
+	switch x := v.(type) {
+	case []any:
+		for _, e := range x {
+			out = append(out, placed(e)...)
+		}
+	case map[string]any:
+		for k, e := range x {
+			if k != "place" {
+				out = append(out, placed(e)...)
+				continue
+			}
+			files, _ := e.([]any)
+			for _, f := range files {
+				m, _ := f.(map[string]any)
+				at, _ := m["path"].(string)
+				out = append(out, at)
+			}
+		}
+	}
+	return out
+}
+
+// onTop is whether a file placed at a would be at, above or below b, in any case of letters.
+func onTop(a, b string) bool {
+	a, b = strings.ToLower(path.Clean(a))+"/", strings.ToLower(path.Clean(b))+"/"
+	return strings.HasPrefix(a, b) || strings.HasPrefix(b, a)
 }
 
 // cases is the stored requests of op, in the order of their folders.
@@ -190,6 +227,14 @@ func TestEveryPluginReadsTheFilesItBuilt(t *testing.T) {
 				}
 				switch a := ask(t, binaries[0], r); {
 				case a.OK != nil:
+					// A proof lays the config set down first, and a step writes over no file.
+					for _, at := range placed(a.whole) {
+						for _, c := range config {
+							if held, _ := c["path"].(string); onTop(at, held) {
+								t.Errorf("build case %d: the plan places %s on %s of the config set", i, at, held)
+							}
+						}
+					}
 				case open && strings.Contains(string(a.Error), gap.refusal):
 					refused++
 					t.Logf("build case %d: an open gap, as %s: %s", i, gap.why, a.Error)
