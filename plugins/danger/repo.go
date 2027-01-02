@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"compress/zlib"
 	"crypto/sha1" //nolint:gosec // a git object is named by its SHA-1
 	"encoding/hex"
 	"fmt"
@@ -10,9 +9,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
-	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
 // gitNames are the names git reads as its own, in any case. git~1 is how Windows may name .git.
@@ -29,28 +28,15 @@ func refuseGit(at, path string) error {
 	return nil
 }
 
-// objects are the loose objects of a repository, by their path below .git.
-type objects map[string][]byte
-
-// add keeps one object and gives its name.
-func (o objects) add(kind string, data []byte) ([]byte, error) {
+// objectName is the name git gives an object: the plugin computes the names, and the run holds git to them.
+func objectName(kind string, data []byte) []byte {
 	raw := append([]byte(kind+" "+strconv.Itoa(len(data))+"\x00"), data...)
 	sum := sha1.Sum(raw) //nolint:gosec // a git object is named by its SHA-1
-	var packed bytes.Buffer
-	w := zlib.NewWriter(&packed)
-	if _, err := w.Write(raw); err != nil {
-		return nil, plugin.Bugf("an object of the example's repository: %v", err)
-	}
-	if err := w.Close(); err != nil {
-		return nil, plugin.Bugf("an object of the example's repository: %v", err)
-	}
-	name := hex.EncodeToString(sum[:])
-	o["objects/"+name[:2]+"/"+name[2:]] = packed.Bytes()
-	return sum[:], nil
+	return sum[:]
 }
 
-// tree keeps the tree of files, by their paths, and the trees below it.
-func (o objects) tree(files map[string]string) ([]byte, error) {
+// treeName is the name of the tree of files, by their paths, and of the trees below it.
+func treeName(files map[string]string) ([]byte, error) {
 	blobs, folders := map[string]string{}, map[string]map[string]string{}
 	for path, text := range files {
 		name, rest, below := strings.Cut(path, "/")
@@ -77,62 +63,68 @@ func (o objects) tree(files map[string]string) ([]byte, error) {
 	var tree []byte
 	for _, key := range slices.Sorted(maps.Keys(rows)) {
 		name := rows[key]
-		mode, sum, err := "100644", []byte(nil), error(nil)
+		mode, sum := "100644", []byte(nil)
 		if key == name {
-			sum, err = o.add("blob", []byte(blobs[name]))
+			sum = objectName("blob", []byte(blobs[name]))
 		} else {
-			mode = "40000"
-			sum, err = o.tree(folders[name])
-		}
-		if err != nil {
-			return nil, err
+			below, err := treeName(folders[name])
+			if err != nil {
+				return nil, err
+			}
+			mode, sum = "40000", below
 		}
 		tree = append(append(tree, mode+" "+name+"\x00"...), sum...)
 	}
-	return o.add("tree", tree)
+	return objectName("tree", tree), nil
 }
 
-// commit keeps a commit of files on parent, if there is one, and gives its name.
-func (o objects) commit(files map[string]string, parent, message string) (string, error) {
-	tree, err := o.tree(files)
+// who is the one author and committer, at one time, so that one example is one pair of commits on every machine.
+const who = "example <example@invalid> 0 +0000"
+
+// commit writes a commit of files to a fast-import stream, on the branch's last commit if there is one, and gives the
+// name git has to give it. Every content goes in by its length, so none of it is read as a command of the stream.
+func commit(stream *bytes.Buffer, files map[string]string, parent, message string) (string, error) {
+	tree, err := treeName(files)
 	if err != nil {
 		return "", err
 	}
-	// One fixed author and time, so that one example is one plan.
-	const who = "example <example@invalid> 0 +0000"
 	body := fmt.Sprintf("tree %x\n", tree)
 	if parent != "" {
 		body += "parent " + parent + "\n"
 	}
 	body += "author " + who + "\ncommitter " + who + "\n\n" + message + "\n"
-	sum, err := o.add("commit", []byte(body))
-	return hex.EncodeToString(sum), err
+	fmt.Fprintf(stream, "commit refs/heads/main\nauthor %s\ncommitter %s\ndata %d\n%s\n", who, who, len(message)+1, message)
+	for _, path := range slices.Sorted(maps.Keys(files)) {
+		fmt.Fprintf(stream, "M 100644 inline %s\ndata %d\n%s\n", path, len(files[path]), files[path])
+	}
+	return hex.EncodeToString(objectName("commit", []byte(body))), nil
 }
 
-// repository is the repository of an example: the commit of base, and on it the commit of head at HEAD. It is HEAD,
-// one ref and objects: no config, no hooks, no attributes. The second result is the base's full name.
-func repository(base, head map[string]string) ([]wire.File, string, error) {
+// repository is the repository of an example, as the stream git fast-import makes it from: the commit of base, and on
+// it the commit of head, on main. base holds every path head no longer has, since no command takes a file away.
+func repository(base, head map[string]string) (stream []byte, before, after string, err error) {
 	for _, files := range []map[string]string{base, head} {
 		for _, path := range slices.Sorted(maps.Keys(files)) {
-			if err := refuseGit("/body/fixtures", path); err != nil {
-				return nil, "", err
+			if err := refusePath("/body/fixtures", path); err != nil {
+				return nil, "", "", err
 			}
 		}
 	}
-	o := objects{}
-	before, err := o.commit(base, "", "base")
-	if err != nil {
-		return nil, "", err
+	var out bytes.Buffer
+	if before, err = commit(&out, base, "", "base"); err != nil {
+		return nil, "", "", err
 	}
-	after, err := o.commit(head, before, "head")
-	if err != nil {
-		return nil, "", err
+	if after, err = commit(&out, head, before, "head"); err != nil {
+		return nil, "", "", err
 	}
-	o["HEAD"] = []byte("ref: refs/heads/main\n")
-	o["refs/heads/main"] = []byte(after + "\n")
-	var out []wire.File
-	for _, path := range slices.Sorted(maps.Keys(o)) {
-		out = append(out, wire.File{Path: ".git/" + path, Data: wire.Bytes{Data: o[path]}})
+	out.WriteString("done\n")
+	return out.Bytes(), before, after, nil
+}
+
+// refusePath refuses a path the stream would not carry as written, and one git reads as its own.
+func refusePath(at, path string) error {
+	if strings.ContainsFunc(path, func(r rune) bool { return r == '"' || unicode.IsControl(r) }) {
+		return plugin.Refusedf(at, "the file %q of an example has a control character or a quote in its name", path)
 	}
-	return out, before, nil
+	return refuseGit(at, path)
 }

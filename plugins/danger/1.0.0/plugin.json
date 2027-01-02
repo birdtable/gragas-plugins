@@ -33,6 +33,12 @@
       "manifest": "node_modules/danger/package.json",
       "script_at": "/distribution/commands/danger.js",
       "interpreter": "node"
+    },
+    {
+      "id": "git",
+      "versions": ">=2.29.0 <3.0.0",
+      "version_argv": ["--version"],
+      "version_pattern": "^git version ([0-9]+\\.[0-9]+\\.[0-9]+)"
     }
   ]
 }

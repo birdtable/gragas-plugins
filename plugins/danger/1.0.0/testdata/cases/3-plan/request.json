@@ -1,0 +1,68 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "14.2.2",
+    "scratch": "/scratch",
+    "config": [
+      {
+        "path": ".gragas/presets/danger/rules.json",
+        "data": {
+          "text": "{\"rules\":{\"supply.bumps.1\":{\"level\":\"error\"}}}"
+        }
+      }
+    ],
+    "have": [
+      {
+        "round": 0,
+        "step": 0,
+        "kind": "read",
+        "files": [
+          {
+            "path": "package.json",
+            "data": {
+              "text": "{\"dependencies\":{\"a\":\"1.0.0\",\"b\":\"1.0.0\"}}\n---\n{\"dependencies\":{\"a\":\"1.1.0\",\"b\":\"1.1.0\"}}\n"
+            }
+          }
+        ]
+      },
+      {
+        "round": 1,
+        "step": 0,
+        "kind": "run",
+        "exit": 0,
+        "stdout": {
+          "text": ""
+        },
+        "files": null
+      },
+      {
+        "round": 1,
+        "step": 1,
+        "kind": "run",
+        "exit": 0,
+        "stdout": {
+          "text": ""
+        },
+        "files": null
+      },
+      {
+        "round": 1,
+        "step": 2,
+        "kind": "run",
+        "exit": 0,
+        "stdout": {
+          "text": "9341294679587eba5022bf166b1b91c8129e7fe0\na25bef7ecd2180eebe9bd391e707758738b234a0\n"
+        },
+        "files": null
+      }
+    ],
+    "for": "run",
+    "target": "config",
+    "round": 2,
+    "fixtures": [
+      "package.json"
+    ]
+  }
+}

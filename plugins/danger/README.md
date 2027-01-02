@@ -1,18 +1,26 @@
 # danger
 
 The plugin for Danger 14.2.2, run with `danger local`: the rules judge what a branch changes against its base.
-`git` must be on the PATH.
+It needs `git` twice. The proof of an example makes its repository with a `git` you name yourself, in the tools file or
+the settings' `tool-paths`, as `git@<version>` (2.29 or later, below 3): without that line the run is not ready.
+Danger itself takes `git` from the `PATH`.
 
 ## An example
 
 One file, named as the manifest it stands for (`package.json`, `go.mod`), holds the manifest before the change, a
-line `---`, and the manifest after it. The plugin writes a repository of two commits from it and runs Danger on that.
+line `---`, and the manifest after it. The plugin has `git` make a repository of two commits from it (`init`, `fast-import`, `rev-parse`), holds `git` to the
+two names it computes itself, and then runs Danger on that. A `git` step that fails is a run that did not happen.
 
 A run with no report, a report cut short, a line that is no rule's finding, or an example with no change is a run that
 did not happen, never a clean one.
 
 ## Limits
 
+- With the setting `netblock`, or at the level `sandboxed`, a proof works only where `git` stands in a folder the Danger
+  step is given and `git` can read every config file of the machine it finds. Elsewhere, as with a `git` in `/usr/bin`
+  or an `/etc/gitconfig`, the proof did not run. It is never a clean run.
+- The machine's `git` config and attributes are not shut out. Where they hide the example's change, Danger reports no
+  change or its rule file throws, and the run did not happen.
 - Danger compares commits: what is not committed is not judged, so a hook before a commit sees nothing of it.
 - A project's run is its own gate step, and the step sees only the exit code.
 - The rule file does not read `rules.json`: a project's run judges the rule at error whatever the built file says.
