@@ -9,6 +9,8 @@ Since 3.0.1.
 - A rule may list words for some files alone, as `flagWords/<name>` with `files` and `words`. A cspell comment that
   hides words from such a file is a finding, and `compare` says when the project's config takes a listed word out.
   `build` writes `gragas-reporter.mjs` beside the settings file, and the project's own run fails on such a comment.
+- The reporter that `build` wrote, at its path and with its bytes below the mark line, is no config: a proof hands
+  the built files back, and the plugin no longer refuses them. Any other JavaScript config stays refused.
 - `build` writes the config and `compare` reads the project's own. The project's config imports the built file, and the run line names no
   `--config`.
 - Built on gragas-plugin-sdk at commit 3b464163.
