@@ -64,9 +64,12 @@ func TestCases(t *testing.T) {
 		t.Fatal(err)
 	}
 	var builtFiles []wire.Config
+	// The same files as a read hands them over, which is how gragas reads a build back.
+	readBack := wire.Result{Kind: wire.KindRead, Files: []wire.File{}}
 	for _, f := range made.Files {
 		if f.Role == wire.RoleBuilt {
 			builtFiles = append(builtFiles, wire.Config{Path: f.Path, Data: &wire.Bytes{Data: []byte(f.Text)}})
+			readBack.Files = append(readBack.Files, wire.File{Path: f.Path, Data: wire.Bytes{Data: []byte(f.Text)}})
 		}
 	}
 	var all []plugintest.Case
@@ -87,6 +90,7 @@ func TestCases(t *testing.T) {
 		{"findings", findingsOf(ran(0, `{"fails":[],"warnings":[]}`))},
 		{"build", refused},
 		{"entries", wire.EntriesRequest{Gathered: gathered(builtFiles), Target: target}},
+		{"entries", wire.EntriesRequest{Gathered: gathered(nil, readBack), Target: target}},
 	} {
 		all = append(all, plugintest.Case{Name: fmt.Sprintf("%d-%s", i+1, c.op), Op: c.op, Body: c.body})
 	}
