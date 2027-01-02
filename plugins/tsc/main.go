@@ -29,7 +29,7 @@ type Tsc struct{ *declarative.Plugin }
 // written is the built file of one package's entries, and what of it is not carried out. An unknown option and an
 // entry that cannot be written are refused.
 func (t Tsc) written(version, mark string, entries []wire.PresetEntry) (string, []wire.NotDone, error) {
-	if err := refuseUnknownOptions(entries); err != nil {
+	if err := refuseUnknownOptions(version, entries); err != nil {
 		return "", nil, err
 	}
 	all := []wire.BuildEntry{}
@@ -96,7 +96,11 @@ func (t Tsc) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err != nil {
 		return res, err
 	}
-	return withoutSources(req, res)
+	res, err = withoutSources(req, res)
+	if err != nil || !native(req.ToolVersion) {
+		return res, err
+	}
+	return withCheck(req, res), nil
 }
 
 // gragas reads a config in a folder that holds the config files alone, where an "include" matches nothing and tsc
@@ -130,22 +134,20 @@ const printedLines = 3
 // Entries says why where tsc did not print the config, in tsc's own words, which it writes to stdout; else it is the
 // declarative read.
 func (t Tsc) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
+	if native(req.ToolVersion) {
+		have, err := checked(req)
+		if err != nil {
+			return wire.EntriesResponse{}, err
+		}
+		req.Have = have
+	}
 	for i, r := range req.Have {
 		if r.Kind != wire.KindRun || r.Exit == nil || *r.Exit == 0 || r.Stdout == nil {
 			continue
 		}
-		text := strings.TrimSpace(string(r.Stdout.Raw()))
-		if text == "" {
-			continue
+		if strings.TrimSpace(string(r.Stdout.Raw())) != "" {
+			return wire.EntriesResponse{}, unread(req, i, r)
 		}
-		lines := strings.Split(text, "\n")
-		text = strings.Join(lines[:min(len(lines), printedLines)], "\n")
-		// The placed names are the plugin's, so the message names the project's config.
-		if len(req.Config) > 0 {
-			text = strings.ReplaceAll(text, readConfig, path.Base(req.Config[0].Path))
-		}
-		why := fmt.Sprintf("the tool exited %d printing its config: %s", *r.Exit, text)
-		return wire.EntriesResponse{}, plugin.Unreadablef(fmt.Sprintf("/have/%d/stdout", i), "%s", strings.ToValidUTF8(scratch.Text(why, req.Scratch), "?"))
 	}
 	res, err := t.Plugin.Entries(req)
 	if err != nil {
@@ -201,6 +203,74 @@ func withoutSources(req wire.PlanRequest, res wire.PlanResponse) (wire.PlanRespo
 			wire.File{Path: source, Data: wire.Bytes{Data: []byte{}}})
 	}
 	return res, nil
+}
+
+// native says whether version is of the TypeScript compiler written in Go, 7 and later.
+func native(version string) bool { return strings.HasPrefix(version, "7.") }
+
+// withCheck is res with a second step for the config read. The compiler of 7 prints a config it does not take, with
+// what is wrong left out and exit 0: a base that is gone, text that is no JSON, an option unknown or of a wrong type, an
+// extends that goes round. Listing the files of the same config says each of these, and exits 1. It places nothing:
+// gragas places no file over one that is there. The installed types are not in the folder, which "--types null" keeps
+// from being a fault, and "--rootDir" keeps the read's own empty file from being outside the config's rootDir.
+func withCheck(req wire.PlanRequest, res wire.PlanResponse) wire.PlanResponse {
+	if len(req.Config) == 0 {
+		return res
+	}
+	dir := path.Dir(req.Config[0].Path)
+	checks := []wire.Step{}
+	for _, s := range res.Steps {
+		if s.Run == nil {
+			continue
+		}
+		checks = append(checks, wire.Step{Run: &wire.Run{Program: s.Run.Program, Level: s.Run.Level, Argv: []string{
+			"-p", "{scratch}/" + path.Join(dir, readConfig), "--noEmit", "--listFilesOnly", "--pretty", "false",
+			"--types", "null", "--rootDir", path.Join("{scratch}", dir),
+		}}})
+	}
+	res.Steps = append(res.Steps, checks...)
+	return res
+}
+
+// checked is what a config read of 7 has without the run of withCheck, the last run, and an error where that run says
+// the config is at fault.
+func checked(req wire.EntriesRequest) ([]wire.Result, error) {
+	runs, last := 0, 0
+	for i, r := range req.Have {
+		if r.Kind == wire.KindRun {
+			runs, last = runs+1, i
+		}
+	}
+	if runs < 2 {
+		return nil, plugin.Unreadablef("/have", "the config read of TypeScript %s is two runs, and %d came", req.ToolVersion, runs)
+	}
+	if r := req.Have[last]; r.Exit == nil || *r.Exit != 0 {
+		return nil, unread(req, last, r)
+	}
+	return slices.Delete(slices.Clone(req.Have), last, last+1), nil
+}
+
+// unread is the error of the run at i, which did not read the config, in tsc's own words.
+func unread(req wire.EntriesRequest, i int, r wire.Result) error {
+	text, exit := "", -1
+	if r.Stdout != nil {
+		text = strings.TrimSpace(string(r.Stdout.Raw()))
+	}
+	if r.Exit != nil {
+		exit = *r.Exit
+	}
+	lines := strings.Split(text, "\n")
+	// A list of files has them after the faults: only the faults are said.
+	if said := slices.DeleteFunc(slices.Clone(lines), func(l string) bool { return !diagnostic.MatchString(l) }); len(said) > 0 {
+		lines = said
+	}
+	text = strings.Join(lines[:min(len(lines), printedLines)], "\n")
+	// The placed names are the plugin's, so the message names the project's config.
+	if len(req.Config) > 0 {
+		text = strings.ReplaceAll(text, readConfig, path.Base(req.Config[0].Path))
+	}
+	why := fmt.Sprintf("the tool exited %d printing its config: %s", exit, text)
+	return plugin.Unreadablef(fmt.Sprintf("/have/%d/stdout", i), "%s", strings.ToValidUTF8(scratch.Text(why, req.Scratch), "?"))
 }
 
 // sources are the endings of a file tsc compiles.
@@ -277,7 +347,7 @@ func (t Tsc) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 
 // toolVersions is plugin.json's tool_versions: a request for a tool version outside it answers unsupported (check
 // C16). A test holds it to the adapter's and the manifest's.
-const toolVersions = ">=6.0.3 <7.0.0"
+const toolVersions = ">=6.0.3 <7.1.0"
 
 // New is the plugin: the adapter, read by the SDK.
 func New() (plugin.Plugin, error) {

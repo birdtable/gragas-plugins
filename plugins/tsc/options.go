@@ -33,12 +33,21 @@ func readOptions(list string) (string, map[string]bool, map[string]string) {
 	return version, set, kind
 }
 
+// gone are the options of the list that the compiler of 7 refuses in a tsconfig, whatever the value (recorded at
+// 7.0.2: TS5023 and TS5102).
+var gone = []string{"baseUrl", "charset", "downlevelIteration", "importsNotUsedAsValues", "keyofStringsOnly",
+	"noImplicitUseStrict", "noStrictGenericChecks", "out", "outFile", "preserveValueImports",
+	"suppressExcessPropertyErrors", "suppressImplicitAnyIndexErrors"}
+
 // refuseUnknownOptions refuses an entry whose key is no compiler option of the pinned TypeScript, and an entry
 // that carries options of its own: a compiler option is its value, and the preset has no place for anything more,
 // so both would otherwise be written for tsc to fail on, or left out without a word. Options that are not an object
 // are left to the preset writer, which refuses them.
-func refuseUnknownOptions(entries []wire.PresetEntry) error {
+func refuseUnknownOptions(version string, entries []wire.PresetEntry) error {
 	for i, e := range entries {
+		if native(version) && slices.Contains(gone, e.Key) {
+			return plugin.Refusedf(fmt.Sprintf("/entries/%d/key", i), "TypeScript %s has no compiler option %q: TypeScript 7 removed it", version, e.Key)
+		}
 		if !known[e.Key] {
 			return plugin.Refusedf(fmt.Sprintf("/entries/%d/key", i), "TypeScript %s has no compiler option %q that a tsconfig can set: it is misspelled, limited to the command line, or added by a newer TypeScript than this plugin knows", pinned, e.Key)
 		}

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unreadable",
+    "message": "the tool exited 1 printing its config: error TS5083: Cannot read file 'gone.json'.",
+    "path": "/have/1/stdout"
+  }
+}
