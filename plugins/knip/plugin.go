@@ -43,6 +43,11 @@ func (Knip) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err := sourceOnly(req.Target); err != nil {
 		return wire.PlanResponse{}, err
 	}
+	config, err := withoutScript(req.Config)
+	if err != nil {
+		return wire.PlanResponse{}, err
+	}
+	req.Config = config
 	if _, err := readConfig(req.Config); err != nil {
 		return wire.PlanResponse{}, err
 	}
@@ -96,7 +101,10 @@ func (Knip) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if placeManifest {
 		run.Place = append(run.Place, wire.File{Path: manifestName, Data: wire.Bytes{Data: []byte(probe)}})
 	}
-	run.Argv = []string{"--config", "{scratch}/" + name, "--reporter", "json", "--no-progress", "--no-config-hints", "--no-gitignore", "--no-suppressions"}
+	run.Argv = []string{"--config", "{scratch}/" + name, "--reporter", "json", "--no-progress", "--no-config-hints", "--no-gitignore"}
+	if atLeast(req.ToolVersion, suppressionsSince) {
+		run.Argv = append(run.Argv, "--no-suppressions")
+	}
 	if req.For != wire.ForConfig {
 		run.Collect = []string{manifestName}
 	}
@@ -122,6 +130,11 @@ func (Knip) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err := sourceOnly(req.Target); err != nil {
 		return wire.EntriesResponse{}, err
 	}
+	config, err := withoutScript(req.Config)
+	if err != nil {
+		return wire.EntriesResponse{}, err
+	}
+	req.Config = config
 	s, err := readConfig(req.Config)
 	if err != nil {
 		return wire.EntriesResponse{}, err
@@ -136,7 +149,7 @@ func (Knip) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if _, why := report(run, req.Scratch); why != "" {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "knip did not load the config: %s", why)
 	}
-	reported := s.reported()
+	reported := s.reported(req.ToolVersion)
 	var out []wire.Entry
 	for _, t := range issueTypes {
 		e := wire.Entry{Key: t, On: reported[t], Options: s.narrows}
@@ -197,6 +210,11 @@ var titles = map[string]string{
 // the config's rule. An issue of a file the plan placed for itself is not one. An issue anywhere else is not dropped:
 // the run did not read what the plan placed, so it did not run, and an issue is never read as clean.
 func (Knip) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
+	config, err := withoutScript(req.Config)
+	if err != nil {
+		return wire.FindingsResponse{}, err
+	}
+	req.Config = config
 	s, err := readConfig(req.Config)
 	if err != nil {
 		return wire.FindingsResponse{}, err

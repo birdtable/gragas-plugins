@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "production mode reads only the patterns that end in !, and \"project\" has none",
+    "path": "/own/0/data/text"
+  }
+}
