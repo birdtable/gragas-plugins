@@ -157,6 +157,82 @@ func TestTheProductionRunReadsAProject(t *testing.T) {
 	}
 }
 
+// TestTheScriptsWePlaceAreNoUnusedFiles: a project that writes no entry and no project, so that knip reads every file,
+// the placed script among them. The two cases without the key show what it is there for.
+func TestTheScriptsWePlaceAreNoUnusedFiles(t *testing.T) {
+	install := &world{t: t, dir: testkit.TempDir(t), home: testkit.TempDir(t)}
+	for _, name := range []string{"package.json", "package-lock.json"} {
+		install.write(name, string(read(t, filepath.Join("..", "..", "..", "tools", "knip", name))))
+	}
+	if code, out := install.run("npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"); code != 0 {
+		t.Fatalf("npm ci exited %d:\n%s", code, out)
+	}
+	modules := filepath.Join(install.dir, "node_modules")
+
+	production := built(t, "58-build")
+	var config map[string]any
+	if err := json.Unmarshal([]byte(production["knip.json"]), &config); err != nil {
+		t.Fatal(err)
+	}
+	delete(config, "entry")
+	delete(config, "project")
+	config["rules"].(map[string]any)["files"] = "error"
+	if config["ignoreIssues"] == nil {
+		t.Fatalf("the built file has no ignoreIssues: %v", config)
+	}
+	const line = "on: push\njobs:\n  knip:\n    runs-on: ubuntu-latest\n    steps:\n      - run: node .gragas/presets/knip/run.mjs --config .gragas/presets/knip/knip.json\n"
+	plain := built(t, "30-build")["run.mjs"]
+
+	for name, c := range map[string]struct {
+		workflow, production, unused, without bool
+	}{
+		"our line in a workflow, the production run":       {workflow: true, production: true},
+		"no workflow, the usual run alone":                 {},
+		"an unused file of the project's":                  {production: true, unused: true},
+		"without the key, our line and the production run": {workflow: true, production: true, without: true},
+		"without the key, no workflow":                     {without: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := &world{t: t, dir: testkit.TempDir(t), home: install.home}
+			cfg := map[string]any{}
+			for k, v := range config {
+				if k != "ignoreIssues" || !c.without {
+					cfg[k] = v
+				}
+			}
+			data, err := json.Marshal(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			script := plain
+			if c.production {
+				script = production["run.mjs"]
+			}
+			w.write(presets+"knip.json", string(data))
+			w.write(presets+"run.mjs", script)
+			testkit.Link(t, modules, filepath.Join(w.dir, "node_modules"))
+			w.write("package.json", "{}\n")
+			w.write("src/index.ts", "import { used } from './a'\nconsole.log(used)\n")
+			w.write("src/a.ts", "export const used = 1\n")
+			if c.workflow {
+				w.write(".github/workflows/ci.yml", line)
+			}
+			if c.unused {
+				w.write("src/unused.ts", "export const b = 1\n")
+			}
+			code, out := w.run("node", presets+"run.mjs", "--config", presets+"knip.json")
+			green := !c.unused && !c.without
+			named := strings.Contains(out, "presets/knip/run.mjs")
+			if (code == 0) != green || named != c.without {
+				t.Errorf("exit %d, want green %v and the placed script named %v in:\n%s", code, green, c.without, out)
+			}
+			if c.unused && (!strings.Contains(out, "src/unused.ts") || !strings.Contains(out, "error: the run ended") || !strings.Contains(out, "error: the production run ended")) {
+				t.Errorf("want both runs red on src/unused.ts:\n%s", out)
+			}
+		})
+	}
+}
+
 // TestTheScriptTakesItsWordsAlone: the run line names the config, and the script is red on any other words, before it
 // looks for knip.
 func TestTheScriptTakesItsWordsAlone(t *testing.T) {

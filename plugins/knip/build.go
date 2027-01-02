@@ -25,8 +25,9 @@ var ruleOf = map[wire.Severity]string{wire.SeverityError: "error", wire.Severity
 // builtFile is a rule for each issue type, and an include list where one of the types knip leaves out by default is
 // on, which knip reads as the whole set unless it holds the two namespace types alone.
 type builtFile struct {
-	Include []string          `json:"include,omitempty"`
-	Rules   map[string]string `json:"rules"`
+	Include      []string            `json:"include,omitempty"`
+	Rules        map[string]string   `json:"rules"`
+	IgnoreIssues map[string][]string `json:"ignoreIssues"`
 }
 
 func under(folder, above string) bool {
@@ -211,7 +212,7 @@ func (Knip) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 // write is the config that reports the types of on and no other: every type knip reports by default and on does not
 // name is set to off.
 func write(on map[string]wire.Severity) ([]byte, error) {
-	file := builtFile{Rules: map[string]string{}}
+	file := builtFile{Rules: map[string]string{}, IgnoreIssues: placedUnused()}
 	for _, t := range issueTypes {
 		severity, asked := on[t]
 		switch {

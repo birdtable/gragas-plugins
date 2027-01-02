@@ -3,7 +3,7 @@
     "files": [
       {
         "path": "knip.json",
-        "text": "{\n  \"rules\": {\n    \"binaries\": \"off\",\n    \"catalog\": \"off\",\n    \"catalogReferences\": \"off\",\n    \"dependencies\": \"error\",\n    \"devDependencies\": \"error\",\n    \"duplicates\": \"off\",\n    \"enumMembers\": \"off\",\n    \"exports\": \"off\",\n    \"files\": \"off\",\n    \"namespaceMembers\": \"off\",\n    \"optionalPeerDependencies\": \"off\",\n    \"subpaths\": \"off\",\n    \"types\": \"off\",\n    \"unlisted\": \"off\",\n    \"unresolved\": \"off\"\n  }\n}\n",
+        "text": "{\n  \"rules\": {\n    \"binaries\": \"off\",\n    \"catalog\": \"off\",\n    \"catalogReferences\": \"off\",\n    \"dependencies\": \"error\",\n    \"devDependencies\": \"error\",\n    \"duplicates\": \"off\",\n    \"enumMembers\": \"off\",\n    \"exports\": \"off\",\n    \"files\": \"off\",\n    \"namespaceMembers\": \"off\",\n    \"optionalPeerDependencies\": \"off\",\n    \"subpaths\": \"off\",\n    \"types\": \"off\",\n    \"unlisted\": \"off\",\n    \"unresolved\": \"off\"\n  },\n  \"ignoreIssues\": {\n    \".gragas/presets/**\": [\n      \"files\"\n    ]\n  }\n}\n",
         "role": "built",
         "folder": ""
       },
