@@ -20,8 +20,9 @@ const shownName = "shown.json"
 // so a folder below comes after the folders above it. What cannot be carried out is named, and the rule checks more,
 // never less.
 func (Biome) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
-	if len(req.Own) > 0 {
-		return wire.BuildResponse{}, plugin.Refusedf("/own/0", "the plugin takes no lines of a project's own")
+	lines, err := projectLines(req.Own)
+	if err != nil {
+		return wire.BuildResponse{}, err
 	}
 	keys := map[string]bool{}
 	for p, pkg := range req.Packages {
@@ -34,12 +35,26 @@ func (Biome) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	}
 	b := &building{req: req, keys: slices.Sorted(maps.Keys(keys)), missed: []wire.NotDone{}}
 	var overrides []override
+	byFolder := map[string][]override{}
 	for _, folder := range b.folders() {
 		more, err := b.folder(folder)
 		if err != nil {
 			return wire.BuildResponse{}, err
 		}
+		byFolder[folder] = more
 		overrides = append(overrides, more...)
+	}
+	// The project's own lines come last: each holds its one file, whatever stands before it.
+	for _, l := range lines {
+		o, err := b.raised(l, byFolder)
+		if err != nil {
+			return wire.BuildResponse{}, err
+		}
+		overrides = append(overrides, o)
+	}
+	run, err := started(lines)
+	if err != nil {
+		return wire.BuildResponse{}, plugin.Bugf("the run script does not write: %v", err)
 	}
 	built, err := text(overrides)
 	if err != nil {
@@ -47,7 +62,7 @@ func (Biome) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	}
 	out := wire.BuildResponse{
 		Files: []wire.BuiltFile{
-			{Path: scriptName, Text: script, Role: wire.RoleBuilt},
+			{Path: scriptName, Text: run, Role: wire.RoleBuilt},
 			{Path: configName, Text: built, Role: wire.RoleBuilt},
 		},
 		Requires: []wire.Requirement{}, Lines: []wire.AddLine{}, NotDone: b.missed,
@@ -62,6 +77,60 @@ func (Biome) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		out.Files = append(out.Files, wire.BuiltFile{Path: shownName, Text: string(shown) + "\n", Role: wire.RoleShown})
 	}
 	return out, nil
+}
+
+// projectLines are the lines of the project's own file, none where it has none.
+func projectLines(own []wire.File) ([]ownLine, error) {
+	var out []ownLine
+	for i, f := range own {
+		at := fmt.Sprintf("/own/%d", i)
+		if path.Base(f.Path) != ownName || i > 0 {
+			return nil, plugin.Refusedf(at, "the plugin takes one file of a project's own lines, %s", ownName)
+		}
+		lines, err := ownLines(f.Data.Text())
+		if err != nil {
+			return nil, plugin.Refusedf(at, "%s: %v", f.Path, err)
+		}
+		out = lines
+	}
+	return out, nil
+}
+
+// raised is the override of one line. Its file has to be one the rule fails in, and its number above the lowest the
+// rules give the folder it is in: a line only ever raises a number.
+func (b *building) raised(l ownLine, byFolder map[string][]override) (override, error) {
+	var in string
+	for folder := range byFolder {
+		if under(l.Path, folder) && len(folder) > len(in) {
+			in = folder
+		}
+	}
+	group, name, _ := strings.Cut(complexity, "/")
+	limit := 0
+	for _, o := range byFolder[in] {
+		s := o.Linter.Rules[group][name]
+		if s.Level != fails {
+			continue
+		}
+		var options map[string]int
+		n := biomeNumber
+		if json.Unmarshal(s.Options, &options) == nil && options[maxOption] > 0 {
+			n = options[maxOption]
+		}
+		if limit == 0 || n < limit {
+			limit = n
+		}
+	}
+	switch {
+	case limit == 0:
+		return override{}, plugin.Refusedf("/own/0", "no rule fails on %s where %q stands, so no line can raise its number", complexity, l.Path)
+	case l.Number <= limit:
+		return override{}, plugin.Refusedf("/own/0", "%q is given %d, and the rules give %d there: a line only raises the number", l.Path, l.Number, limit)
+	}
+	o := override{Includes: []string{l.Path}}
+	o.Linter.Rules = ruleSet{}
+	o.Linter.Rules.set(complexity, setting{Level: fails, Options: json.RawMessage(fmt.Sprintf(`{%q:%d}`, maxOption, l.Number))})
+	return o, nil
 }
 
 // asked checks one entry.

@@ -37,6 +37,8 @@ func TestCases(t *testing.T) {
 		{"plan", wire.PlanRequest{Target: target, For: wire.ForRun, Fixtures: []string{"a.ts"}, Gathered: wire.Gathered{ToolVersion: "2.6.12", Config: placed(t, plain), Have: []wire.Result{}}}},
 		{"entries", wire.EntriesRequest{Target: target, Gathered: wire.Gathered{ToolVersion: "2.6.12", Config: placed(t, plain), Have: []wire.Result{}}}},
 		{"findings", wire.FindingsRequest{Fixtures: []string{"a.ts"}, Gathered: wire.Gathered{ToolVersion: "2.6.12", Scratch: "/s", Config: []wire.Config{}, Have: []wire.Result{{Kind: wire.KindRun, Exit: new(1), Stdout: &wire.Bytes{Data: []byte(reported(0, one(found, "error", "/s/a.ts")))}, Files: []wire.File{}}}}}},
+		// A project with one line of its own, which holds src/a.ts to 21.
+		{"build", owning(line("34", "21"), entry("20"))},
 	} {
 		all = append(all, plugintest.Case{Name: fmt.Sprintf("%d-%s", i+1, c.op), Op: c.op, Body: c.body})
 	}
