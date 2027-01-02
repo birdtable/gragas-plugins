@@ -22,7 +22,9 @@ func run(t *testing.T, program, dir string, stdin []byte, args ...string) (proc.
 	t.Helper()
 	return proc.Run(context.Background(), proc.Cmd{
 		Path: program, Args: args, Dir: dir, Stdin: bytes.NewReader(stdin),
-		Env: proc.Bare("GOCACHE", "GOFLAGS", "GOMODCACHE", "GOPATH", "GOPRIVATE", "GOPROXY", "GOTOOLCHAIN", "GOWORK"),
+		Env: proc.Bare("GOCACHE", "GOFLAGS", "GOMODCACHE", "GOPATH", "GOPRIVATE", "GOPROXY", "GOTOOLCHAIN", "GOWORK",
+			// Where Go keeps its build cache on Windows, with no GOCACHE set.
+			"LOCALAPPDATA"),
 		// A hang is the test run's to end, well before this.
 		Timeout: 10 * time.Minute, MaxOutput: 8 << 20,
 	})
