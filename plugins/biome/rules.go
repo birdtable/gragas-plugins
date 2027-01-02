@@ -23,7 +23,8 @@ const (
 	everyFile = "**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,vue,svelte,astro}"
 	// presetsOut takes gragas's own placed files out: our run script there would be linted under the project's number,
 	// and would stand in for code in a project that has none.
-	presetsOut = "!**/.gragas/presets/**"
+	// Only the folder at the project's root: one deeper is the project's code, and would go unlinted without a word.
+	presetsOut = "!.gragas/presets/**"
 	// maxSize is far above any source file: a file over it is not linted.
 	maxSize = 1 << 30
 )

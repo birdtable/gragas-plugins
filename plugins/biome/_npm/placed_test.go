@@ -128,6 +128,7 @@ func TestTheBuiltScriptJudgesAProject(t *testing.T) {
 		"bytes that are no UTF-8":               {add: map[string]string{"src/a.ts": under, "src/b.ts": "\xff\xfe\x00f\x00"}, says: "error"},
 		"a file that does not parse":            {add: map[string]string{"src/a.ts": "export function (\n"}, says: "error"},
 		"a capital ending":                      {add: map[string]string{"src/a.ts": under, "src/b.TS": over}, says: "capital letters"},
+		"a presets folder below the root":       {add: map[string]string{"web/.gragas/presets/a.ts": over}, says: "noExcessiveCognitiveComplexity"},
 		"no code file":                          {add: map[string]string{"README.md": "x\n"}},
 		"an ignore comment left open":           {add: map[string]string{"src/a.ts": "// biome-ignore-start lint: x\n" + under}, says: "biome:"},
 		"another program named for Biome's":     {add: map[string]string{"src/a.ts": over}, env: []string{"BIOME_BINARY=not-biome"}, says: "noExcessiveCognitiveComplexity"},

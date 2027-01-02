@@ -12,7 +12,7 @@ The Biome plugin holds how complicated a function may be, with the `noExcessiveC
 npm install --save-dev --save-exact @biomejs/biome@2.6.12
 ```
 
-Files under `.gragas/presets` are not linted: they are gragas's own. The run lints every `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts`, `.cts`, `.vue`, `.svelte` and `.astro` file with `rules.json`
+Files under the project's own `.gragas/presets` are not linted: they are gragas's own. The run lints every `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts`, `.cts`, `.vue`, `.svelte` and `.astro` file with `rules.json`
 alone. Only the rules a binding names are on: none of Biome's sets, and no formatter or assist.
 
 The run is red where Biome does not read a file, where a tracked file's ending has capital letters, where a file does
