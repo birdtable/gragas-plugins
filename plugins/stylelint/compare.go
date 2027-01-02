@@ -377,7 +377,8 @@ func stands(ours wire.PresetEntry, theirs wire.Entry) (int, bool) {
 	}
 	// An option may loosen or tighten a rule. Which is known of a list named ignore… alone.
 	x, y := judging(ours.Options), judging(theirs.Options)
-	both := maps.Clone(x)
+	both := map[string]any{} // options written as null leave x or y nil
+	maps.Copy(both, x)
 	maps.Copy(both, y)
 	for _, name := range slices.Sorted(maps.Keys(both)) {
 		if reflect.DeepEqual(x[name], y[name]) {

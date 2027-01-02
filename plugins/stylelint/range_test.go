@@ -90,4 +90,10 @@ func TestCompareSaysWhichWayAnIgnoreListDiffers(t *testing.T) {
 			t.Errorf("%s: %d %v, want %d %v", theirs, side, known, want.side, want.known)
 		}
 	}
+	// our options may be written as null, which is no option of ours
+	side, known := stands(wire.PresetEntry{Key: "at-rule-no-unknown", Severity: wire.SeverityError, Options: wire.Value("null")},
+		wire.Entry{Key: "at-rule-no-unknown", On: true, Severity: wire.SeverityError, Value: wire.Value("true"), Options: wire.Value(`{"ignoreAtRules":["x"]}`)})
+	if side != -1 || !known {
+		t.Errorf("null options of ours: %d %v, want -1 true", side, known)
+	}
 }
