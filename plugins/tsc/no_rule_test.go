@@ -13,7 +13,7 @@ import (
 // no file, which would be a fault. The request is a recorded one, with its entries taken out. No case has an entry off:
 // the manifest does not need off-entries, so the engine sends this plugin none.
 func TestWithNoRuleOnBuildStillAnswersTheBuiltFile(t *testing.T) {
-	recorded, err := os.ReadFile("5.0.2/testdata/cases/33-build/request.json")
+	recorded, err := os.ReadFile("5.0.3/testdata/cases/33-build/request.json")
 	if err != nil {
 		t.Fatal(err)
 	}

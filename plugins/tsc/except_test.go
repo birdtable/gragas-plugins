@@ -164,6 +164,11 @@ func TestExceptsLeaveOutWhatTheLockedTypeScriptDoes(t *testing.T) {
 			Config, Printed json.RawMessage
 			Bases           map[string]json.RawMessage
 			Left            []string
+			// Seven is what TypeScript 7.0.2 prints and leaves out, where that is not what 6.0.3 does.
+			Seven *struct {
+				Printed json.RawMessage
+				Left    []string
+			}
 		}
 	}
 	if err := json.Unmarshal(data, &held); err != nil {
@@ -172,7 +177,15 @@ func TestExceptsLeaveOutWhatTheLockedTypeScriptDoes(t *testing.T) {
 	if len(held.Cases) == 0 {
 		t.Fatal("cases.json holds no case")
 	}
-	for _, one := range held.Cases {
+	for i := range 2 * len(held.Cases) {
+		one := held.Cases[i/2]
+		version, printed, want := "6.0.3", one.Printed, one.Left
+		if i%2 == 1 {
+			version = "7.0.2"
+			if one.Seven != nil {
+				printed, want = one.Seven.Printed, one.Seven.Left
+			}
+		}
 		have := []wire.Result{}
 		for path, text := range one.Bases {
 			have = append(have, given(0, 0, path, string(text)))
@@ -183,8 +196,10 @@ func TestExceptsLeaveOutWhatTheLockedTypeScriptDoes(t *testing.T) {
 				hidden = append(hidden, f)
 			}
 		}
-		have = append(have, wire.Result{Kind: wire.KindRead, Paths: hidden}, wire.Result{Kind: wire.KindRun, Stdout: &wire.Bytes{Data: one.Printed}})
-		excepts, err := leftOut(wire.EntriesRequest{Scratch: "/scratch", Config: []wire.Config{cfg("tsconfig.json", string(one.Config))}, Have: have})
+		have = append(have, wire.Result{Kind: wire.KindRead, Paths: hidden}, wire.Result{Kind: wire.KindRun, Stdout: &wire.Bytes{Data: printed}})
+		req := wire.EntriesRequest{Scratch: "/scratch", Config: []wire.Config{cfg("tsconfig.json", string(one.Config))}, Have: have}
+		req.ToolVersion = version
+		excepts, err := leftOut(req)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -200,8 +215,8 @@ func TestExceptsLeaveOutWhatTheLockedTypeScriptDoes(t *testing.T) {
 				left = append(left, f)
 			}
 		}
-		if !slices.Equal(left, one.Left) {
-			t.Errorf("%s: except leaves out %q, tsc %q", one.Config, left, one.Left)
+		if !slices.Equal(left, want) {
+			t.Errorf("%s at %s: except leaves out %q, tsc %q", one.Config, version, left, want)
 		}
 	}
 }

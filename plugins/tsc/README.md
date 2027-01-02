@@ -1,7 +1,7 @@
 # tsc
 
 The TypeScript compiler plugin, the SDK's `declarative` one over `adapter.yaml`, for TypeScript 6.0.3 and later, below
-7.0.0. It extends: the project's `tsconfig.json` holds `"extends": "./.gragas/presets/tsc/tsconfig.json"`, the line
+7.1.0. It extends: the project's `tsconfig.json` holds `"extends": "./.gragas/presets/tsc/tsconfig.json"`, the line
 `build` gives, and the installed build is read from the package's `package.json` through the manifest's `locate`. The manifest's answer is held by `answers_test.go`.
 
 An entry is a member of `compilerOptions`, keyed by the option's name. The plugin reads the effective options from
@@ -28,7 +28,7 @@ still checked, though the exception leaves it out.
 **Hidden files are said too.** tsc's wildcards skip a hidden file or folder, so those with a TypeScript ending are an
 exception, unless `include` or `files` names them by their dot. JavaScript's endings are not in it, since the placed
 files below `.gragas/` would be reached: a skipped hidden `.js` file counts as checked. The exception is partial where
-the hidden names could not all be read. The `files` of a base from a package are not read: where something is left
+the hidden names could not all be read. To TypeScript 7 only a dot names a hidden file: `*.*` does not take it. The `files` of a base from a package are not read: where something is left
 out and no `include` stands, the exception is partial and names that base. Where no `include` stands and nothing else
 is left out, a package base with `files` leaves out the whole project, and the plugin does not see it.
 
@@ -69,13 +69,21 @@ One form is read from another file than tsc would read in the project: `"extends
 tracked and a file or link named `base`, with no ending, stands beside it untracked. tsc takes `base` first; only
 `base.json` is placed, and nothing says so.
 
+## TypeScript 7
+
+`tsc --showConfig` of 7 prints a config it does not take, with what is wrong left out, and exits 0. So at 7 the config is
+read by a second run too, `tsc -p` on the placed config with `--noEmit --listFilesOnly`, and where that one fails the
+read fails with what it says. A `null` for `include`, `exclude` or `files` unsets a base's at 7, and not at 6.
+Recorded at 6.0.3 and 7.0.2.
+
 ## Comments
 
 `comments` lists the directives `tsc` reads: `@ts-ignore` and `@ts-expect-error`, which silence the first line below
 them that is neither blank nor a `//` comment, and `@ts-nocheck` at the top of a file, which silences all of it. A
 comment is listed with its own line and the last line it silences. Its own line is not silenced. Strings and regular expressions are not
 told from code, so a directive inside one is listed too. A block comment is listed by its last line, the one tsc reads,
-and a text past 4096 bytes is cut. The forms are held to TypeScript 6.0.3.
+and a text past 4096 bytes is cut. The forms are held to TypeScript 6.0.3. TypeScript 7 reads no
+directive after a non-breaking space, so one written so is listed and silences nothing.
 
 ## Report
 
@@ -117,7 +125,8 @@ What a report cannot tell, so it passes with a lower count:
 
 An entry's key is a compiler option of TypeScript 6.0.3 that a tsconfig can set; `options.txt` lists them, from the
 compiler's `optionDeclarations`, and moves with the pin. Any other key is refused by name, whether it is misspelled,
-limited to the command line, or added by a newer TypeScript. An entry with options of its own is refused too: a
+limited to the command line, or added by a newer TypeScript. At 7 an option it removed
+is refused too (`baseUrl`, `outFile`, `downlevelIteration` and the others of `options.go`), and so is a value it removed, as `target` `ES5` or `esModuleInterop` `false`. An entry with options of its own is refused too: a
 compiler option is its value alone. `tsc --showConfig` never prints `all`, `init`, `pretty`, `project` or `version`
 back, so an entry for one of these five is written and never shown.
 
@@ -165,7 +174,7 @@ out, the package's config is run by `node_modules/.bin/tsc --noEmit -p <its tsco
 
 gragas starts no program below the project, so a program in the project's own `node_modules` is refused, also when a
 `tool-paths` line names it. Install TypeScript in a folder of its own outside every project, at a version in the plugin's
-range (`>=6.0.3 <7.0.0`):
+range (`>=6.0.3 <7.1.0`):
 
 ```sh
 npm install --prefix /home/me/tools/tsc typescript@6.0.3

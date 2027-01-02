@@ -22,10 +22,10 @@ func TestARunTakesOptionsThatItsCommandLineOverrides(t *testing.T) {
 
 func TestAPresetRefusesAnOptionThatHidesFindingsOrWritesFiles(t *testing.T) {
 	for _, key := range []string{"noCheck", "composite", "tsBuildInfoFile", "generateTrace", "generateCpuProfile"} {
-		err := refuseUnknownOptions([]wire.PresetEntry{{Key: key, Value: json.RawMessage(`true`)}})
+		err := refuseUnknownOptions("6.0.3", []wire.PresetEntry{{Key: key, Value: json.RawMessage(`true`)}})
 		refusal(t, err, "/entries/0/key")
 	}
-	if err := refuseUnknownOptions([]wire.PresetEntry{{Key: "noCheck", Value: json.RawMessage(`false`)}}); err != nil {
+	if err := refuseUnknownOptions("6.0.3", []wire.PresetEntry{{Key: "noCheck", Value: json.RawMessage(`false`)}}); err != nil {
 		t.Error(err)
 	}
 }

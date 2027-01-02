@@ -1,0 +1,16 @@
+{
+    "compilerOptions": {
+        "composite": true,
+        "noEmit": true,
+        "noUnusedLocals": true,
+        "types": [],
+        "declaration": true,
+        "incremental": true
+    },
+    "files": [
+        "./gragas-showconfig.ts"
+    ],
+    "include": [
+        "src"
+    ]
+}
