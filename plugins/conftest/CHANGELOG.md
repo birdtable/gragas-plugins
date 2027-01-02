@@ -14,6 +14,8 @@ Since 4.0.1.
   `"today": true`: the script then hands the run that test or link report, refused where it is absent, in git or older
   than the code, and the day in UTC.
 - A policy's options may hold `"read": "lines"`: it judges the whole text of its files, of any ending.
+- An example of a pair may be a folder of files, so a policy that reads a list beside `today.json`, or a report beside
+  another file, has its examples. The manifest says `pair_trees`, which needs gragas 0.3.0 or later.
 - With no rule on, `build` answers the shown file, `shown.json`, alone.
 
 ## 4.0.1

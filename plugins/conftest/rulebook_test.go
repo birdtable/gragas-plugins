@@ -472,3 +472,55 @@ func TestAProofOverMoreFilesThanARoundReadsThemByFolder(t *testing.T) {
 		t.Errorf("17 folders: %+v, %v", got, err)
 	}
 }
+
+// An example folder's files are handed to the one run together, today.json with the day the folder holds, and a
+// finding stands at the file the policy names. What the policy says of a day or a report is Conftest's to answer.
+func TestAProofOverAFolderHandsItsFilesToOneRun(t *testing.T) {
+	for _, c := range []struct {
+		policy, at string
+		files      []string
+	}{
+		{"exemption_dates", "exemptions.json", []string{"exemptions.json", "today.json"}},
+		{"tests_go", "report-go.json", []string{"package.json", "report-go.json"}},
+	} {
+		text, err := os.ReadFile("testdata/reports/" + c.policy + ".rego")
+		if err != nil {
+			t.Fatal(err)
+		}
+		made, err := buildOf(wire.BuildRequest{}, ruled(c.policy, map[string]any{"rego": string(text)}, "r.1"))
+		if err != nil {
+			t.Fatal(c.policy, err)
+		}
+		var config []wire.Config
+		for _, f := range made.Files {
+			config = append(config, conf(f.Path, f.Text))
+		}
+		got, err := Conftest{}.Plan(wire.PlanRequest{Gathered: gathered(config), For: wire.ForRun, Target: "config",
+			Round: 1, Fixtures: c.files})
+		if err != nil || len(got.Steps) != 1 || got.Steps[0].Run == nil {
+			t.Fatalf("%s: one run: %+v, %v", c.policy, got, err)
+		}
+		argv := got.Steps[0].Run.Argv
+		want := []string{"{scratch}/" + c.files[0], "{scratch}/" + c.files[1]}
+		if end := slices.Index(argv, "--"); end < 0 || !slices.Equal(argv[end+1:], want) {
+			t.Errorf("%s: the run is handed %v, want %v", c.policy, argv, want)
+		}
+		result := `{"filename":"Combined","namespace":"gragas.` + c.policy + `",`
+		for name, answer := range map[string]struct {
+			out  string
+			want []string
+		}{
+			"red":   {`[` + result + `"successes":0,"failures":[{"msg":"bad","metadata":{"file":"/scratch/` + c.at + `"}}]}]`, []string{c.at}},
+			"clean": {`[` + result + `"successes":1}]`, nil},
+		} {
+			found, err := Conftest{}.Findings(wire.FindingsRequest{Gathered: gathered(config, ran(answer.out)), Fixtures: c.files})
+			var at []string
+			for _, f := range found.Findings {
+				at = append(at, f.Path)
+			}
+			if err != nil || !found.Ran || !slices.Equal(at, answer.want) {
+				t.Errorf("%s, %s: %+v, %v", c.policy, name, found, err)
+			}
+		}
+	}
+}

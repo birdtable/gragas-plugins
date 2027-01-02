@@ -145,7 +145,7 @@ Two things a policy can do beyond one parsed file:
 
 - read a file of an ending Conftest does not know, as text: a policy with `"read": "lines"` over `**/*.sql` can deny
   `CREATE EXTENSION`;
-- judge several files together: one over `docs/register.md` and `**/*.go` can deny a bug id that the code names and the
+- judge several files together: one over `docs/register.md` and `**/*.go`, with `"read": "lines"`, can deny a bug id that the code names and the
   register has no row for.
 
 TOML, HCL and Dockerfiles are not parsed: a policy reads them as text alone, with `"read": "lines"`.
