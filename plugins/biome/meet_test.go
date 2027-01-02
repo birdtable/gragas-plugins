@@ -73,7 +73,7 @@ func TestTheStricterStandsLast(t *testing.T) {
 	tight.Rules = []string{other}
 	for _, req := range []wire.BuildRequest{request(loose, tight), request(tight, loose)} {
 		_, c := build(t, req)
-		want(t, written(c), `src/** error {"maxAllowedComplexity":30}; **/*.ts error {"maxAllowedComplexity":20}`)
+		want(t, written(c), `src/** error {"maxAllowedComplexity":30}; **/*.ts **/*.ts/* error {"maxAllowedComplexity":20}`)
 	}
 }
 
@@ -96,7 +96,7 @@ func TestANumberRaisedForOneRuleOfTwoIsTold(t *testing.T) {
 // A last part after "**" that can name one of the folder's own names is not told, and one that cannot is.
 func TestALastPartThatCanNameTheFolder(t *testing.T) {
 	for glob, told := range map[string]bool{
-		"**/*": true, "**/**": true, "**/*.ts": true, "**/*.{ts,js}": true, "**/lib": true,
+		"**/*": true, "**/**": true, "**/*.ts": true, "**/*.{ts,js}": true, "**/gen": true,
 		"**/sdk": false, "**/s*": false, "**/s{d,x}k": false, "**/{sdk": false, "**/[sdk": false, "**/sdk/*.ts": false,
 	} {
 		if _, got := within("packages/sdk", glob); got != told {
@@ -130,4 +130,34 @@ func TestWhatIsCarriedOutIsNotTold(t *testing.T) {
 	untold.Packages = append(untold.Packages, wire.BuildPackage{Folder: "packages/sdk", Tags: []string{}, Entries: []wire.BuildEntry{twice}})
 	out, _ = build(t, untold)
 	want(t, notDone(out), rule+" files packages/sdk")
+}
+
+// gragas reads a glob that matches a folder as reaching the files in it, and Biome matches a file's own path only: both
+// are written.
+func TestAGlobThatNamesAFolderReachesItsFiles(t *testing.T) {
+	const at20 = ` error {"maxAllowedComplexity":20}`
+	for glob, includes := range map[string]string{"src": "src src/*", "src/*": "src/* src/*/*", "**/gen": "**/gen **/gen/*", "src/**": "src/**"} {
+		e := entry("20")
+		e.Files = []string{glob}
+		_, c := build(t, request(e))
+		want(t, written(c), includes+at20)
+	}
+	e := entry("20")
+	e.Files = []string{"**/gen"}
+	req := request()
+	req.Packages = append(req.Packages, wire.BuildPackage{Folder: "packages/sdk", Tags: []string{}, Entries: []wire.BuildEntry{e}})
+	_, c := build(t, req)
+	want(t, written(c), "packages/sdk/**/gen packages/sdk/**/gen/*"+at20)
+}
+
+// A leave-out that only lowers an entry to info, because another of its rules is at warn, is told.
+func TestALeaveOutThatEndsAsInfoIsTold(t *testing.T) {
+	e := entry("20")
+	e.Rules = []string{rule, other}
+	req := request(e)
+	req.LeftOut = []wire.RuleLeftOut{{Rule: rule}}
+	req.Level = []wire.RuleLevel{{Rule: other, Level: "warn"}}
+	out, c := build(t, req)
+	want(t, written(c), `** info {"maxAllowedComplexity":20}`)
+	want(t, notDone(out), rule+" leave-out ")
 }

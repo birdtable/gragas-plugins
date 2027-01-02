@@ -252,23 +252,29 @@ func TestAnEntryReachesItsFilesAlone(t *testing.T) {
 			}
 		})
 	}
-	// Two rules of one key, the second for web/src alone and left out in web: the first still holds there.
-	t.Run("another rule of the key left out", func(t *testing.T) {
-		w := &world{t: t, dir: testkit.TempDir(t), home: home}
-		for file, text := range built(t, "9-build") {
-			w.write(presets+file, text)
-		}
-		testkit.Link(t, modules, filepath.Join(w.dir, "node_modules"))
-		w.write("package.json", "{}\n")
-		w.write(".gitignore", "node_modules\n")
-		w.write("web/src/a.ts", over)
-		w.ok("git", "init", "-q")
-		w.ok("git", "add", "-A", ".")
-		code, out := w.run("node", presets+"run.mjs", "--config-path", presets+"rules.json")
-		if code == 0 || !strings.Contains(out, "noExcessiveCognitiveComplexity") {
-			t.Errorf("exit %d, want red:\n%s", code, out)
-		}
-	})
+	// Two rules of one key, the second for web/src alone and left out in web: the first still holds there. And a glob
+	// that names a folder reaches the files in it.
+	for name, build := range map[string]struct{ of, file string }{
+		"another rule of the key left out": {"9-build", "web/src/a.ts"},
+		"a glob that names a folder":       {"10-build", "src/a.ts"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := &world{t: t, dir: testkit.TempDir(t), home: home}
+			for file, text := range built(t, build.of) {
+				w.write(presets+file, text)
+			}
+			testkit.Link(t, modules, filepath.Join(w.dir, "node_modules"))
+			w.write("package.json", "{}\n")
+			w.write(".gitignore", "node_modules\n")
+			w.write(build.file, over)
+			w.ok("git", "init", "-q")
+			w.ok("git", "add", "-A", ".")
+			code, out := w.run("node", presets+"run.mjs", "--config-path", presets+"rules.json")
+			if code == 0 || !strings.Contains(out, "noExcessiveCognitiveComplexity") {
+				t.Errorf("exit %d, want red:\n%s", code, out)
+			}
+		})
+	}
 }
 
 // TestTheScriptTakesItsWordsAlone: the run line names the config, and the script is red on any other words, before it
