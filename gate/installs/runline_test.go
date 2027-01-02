@@ -32,6 +32,7 @@ var starts = map[string]string{
 	"agnix":         "agnix",
 	"ast-grep":      "node_modules/.bin/ast-grep",
 	"conftest":      "sh",
+	"biome":         "node",
 	"cspell":        "node_modules/.bin/cspell",
 	"eslint":        "node_modules/.bin/eslint",
 	"gitleaks":      "gitleaks",
@@ -85,6 +86,8 @@ var its = map[string][]string{
 	"ast-grep": {"--no-ignore", "hidden"}, // reads the hidden folders it skips by itself
 	// prettier: the script build writes, whose words a test of the plugin holds
 	"prettier": {".gragas/presets/prettier/run.mjs"},
+	// biome: the script build writes, as prettier's
+	"biome": {".gragas/presets/biome/run.mjs"},
 	// knip: the script build writes, as prettier's
 	"knip": {".gragas/presets/knip/run.mjs"},
 }
@@ -95,6 +98,7 @@ var required = map[string][]string{
 	"ast-grep":        {"--no-ignore", "hidden"},            // else a rule over .github is never read
 	"prettier":        {".gragas/presets/prettier/run.mjs"}, // else the ignore file and the variables are not set
 	"knip":            {".gragas/presets/knip/run.mjs"},     // CI runs this script, and no other line counts
+	"biome":           {".gragas/presets/biome/run.mjs"},    // CI runs this script, and no other line counts
 	"gitleaks":        {"--redact"},                         // else a hook writes the secret it found to the terminal
 	"jscpd":           {"--exit-code=1"},                    // else a hook passes over every clone
 	"zizmor":          {"--offline"},                        // else a token in the shell sends it to the network

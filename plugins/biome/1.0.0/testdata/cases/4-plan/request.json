@@ -1,0 +1,29 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "plan",
+  "body": {
+    "tool_version": "2.6.12",
+    "config": [
+      {
+        "path": ".gragas/presets/biome/run.mjs",
+        "data": {
+          "text": "// Runs Biome with the built config and fails unless every file was linted. Biome alone exits 0 over a file it could\n// not read.\nimport { execFileSync, spawnSync } from 'node:child_process'\nimport { statSync } from 'node:fs'\nimport { createRequire } from 'node:module'\nimport path from 'node:path'\nimport { fileURLToPath } from 'node:url'\n\nconst ENDINGS = ['js', 'jsx', 'mjs', 'cjs', 'ts', 'tsx', 'mts', 'cts', 'vue', 'svelte', 'astro']\n\n// A name out of a project is printed quoted, and never starts a line.\nconst q = (value) =\u003e JSON.stringify(String(value))\nconst say = (line) =\u003e process.stdout.write(`biome: ${line}\\n`)\nconst red = (why) =\u003e {\n\tsay(`error: ${why}`)\n\tprocess.exit(2)\n}\n\nconst built = path.dirname(fileURLToPath(import.meta.url))\nconst root = path.resolve(built, '../../..')\n\n// The line names the config the run takes, so that it reads as what it does. No other word is taken.\nconst words = process.argv.slice(2)\nif (words.length !== 2 || words[0] !== '--config-path' || path.resolve(root, words[1]) !== path.join(built, 'rules.json')) {\n\tred(`the words are --config-path and the rules.json beside this script, not ${q(words.join(' '))}`)\n}\n\n// The project's own lines, as build read them. What only a run can judge is judged here: their dates and their files.\nconst HELD = []\nconst isFile = (file) =\u003e {\n\ttry {\n\t\treturn statSync(path.join(root, file)).isFile()\n\t} catch {\n\t\treturn false\n\t}\n}\nconst today = new Date().toISOString().slice(0, 10)\nfor (const { path: file, exit, expires } of HELD) {\n\tif (expires \u003c today) red(`the line for ${q(file)} expired on ${q(expires)}`)\n\tif (!isFile(file)) red(`a line names ${q(file)}, which is no file`)\n\tif (!exit.includes('#') \u0026\u0026 !isFile(exit)) red(`the line for ${q(file)} has the exit ${q(exit)}, which is no file`)\n}\n\n// The config's globs tell capitals apart, so a file.TS would be left out without a word.\nlet listed\ntry {\n\tlisted = execFileSync('git', ['-c', 'core.fsmonitor=false', 'ls-files', '-z'], { cwd: root, maxBuffer: 1 \u003c\u003c 30 })\n} catch {\n\tred('git did not list the tracked files')\n}\nfor (const file of listed.toString('utf8').split('\\0')) {\n\tconst ending = path.posix.extname(file).slice(1)\n\tif (ending !== ending.toLowerCase() \u0026\u0026 ENDINGS.includes(ending.toLowerCase())) {\n\t\tred(`${q(file)} is not linted: its ending has capital letters`)\n\t}\n}\n\nlet program\ntry {\n\tprogram = createRequire(path.join(root, 'package.json')).resolve('@biomejs/biome/bin/biome')\n} catch {\n\tred('@biomejs/biome is not installed')\n}\nconst env = { ...process.env }\n// This variable puts another program in Biome's place.\ndelete env.BIOME_BINARY\nconst got = spawnSync(\n\tprocess.execPath,\n\t[program, 'lint', `--config-path=${path.join(built, 'rules.json')}`, '--error-on-warnings', '--reporter=json', '.'],\n\t{ cwd: root, env, encoding: 'utf8', maxBuffer: 1 \u003c\u003c 30 },\n)\n\nlet report\ntry {\n\treport = JSON.parse(got.stdout)\n} catch {\n\tprocess.stderr.write(got.stderr ?? '')\n\tred('Biome printed no report')\n}\nif (!Array.isArray(report?.diagnostics) || typeof report?.summary?.skipped !== 'number') {\n\tred('Biome printed a report this script does not read')\n}\nfor (const diagnostic of report.diagnostics) say(q(JSON.stringify(diagnostic)))\n\nconst unread = report.diagnostics.filter((d) =\u003e String(d.category).includes('fs'))\nif (report.summary.skipped !== 0 || unread.length \u003e 0) red('Biome did not read every file')\nif (got.status !== 0) {\n\tprocess.stderr.write(got.stderr ?? '')\n\tprocess.exit(got.status ?? 2)\n}\nsay('every file was linted, with no finding that fails')\n"
+        }
+      },
+      {
+        "path": ".gragas/presets/biome/rules.json",
+        "data": {
+          "text": "{\n  \"formatter\": {\n    \"enabled\": false\n  },\n  \"assist\": {\n    \"enabled\": false\n  },\n  \"files\": {\n    \"includes\": [\n      \"**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,vue,svelte,astro}\",\n      \"!.gragas/presets/**\",\n      \"!!**/biome.json\",\n      \"!!**/biome.jsonc\",\n      \"!!**/.biome.json\",\n      \"!!**/.biome.jsonc\"\n    ],\n    \"maxSize\": 1073741824\n  },\n  \"linter\": {\n    \"rules\": {\n      \"preset\": \"none\"\n    }\n  },\n  \"overrides\": [\n    {\n      \"includes\": [\n        \"**\"\n      ],\n      \"linter\": {\n        \"rules\": {\n          \"complexity\": {\n            \"noExcessiveCognitiveComplexity\": {\n              \"level\": \"error\",\n              \"options\": {\n                \"maxAllowedComplexity\": 20\n              }\n            }\n          }\n        }\n      }\n    }\n  ]\n}\n"
+        }
+      }
+    ],
+    "have": [],
+    "for": "run",
+    "target": "source",
+    "round": 0,
+    "fixtures": [
+      "a.ts"
+    ]
+  }
+}

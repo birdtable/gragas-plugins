@@ -1,0 +1,14 @@
+{
+  "ok": {
+    "comments": [
+      {
+        "path": "a.ts",
+        "line": 1,
+        "end_line": 2,
+        "keys": [],
+        "rules": [],
+        "text": "// biome-ignore lint: why"
+      }
+    ]
+  }
+}

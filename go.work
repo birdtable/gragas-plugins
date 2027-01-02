@@ -8,6 +8,7 @@ use (
 	./gate/wasm
 	./gate/workflows
 	./plugins/actionlint
+	./plugins/biome
 	./plugins/agnix
 	./plugins/ast-grep
 	./plugins/claude-code

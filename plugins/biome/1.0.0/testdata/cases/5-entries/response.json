@@ -1,0 +1,12 @@
+{
+  "ok": {
+    "entries": [
+      {
+        "key": "complexity/noExcessiveCognitiveComplexity",
+        "on": true,
+        "severity": "error",
+        "value": 20
+      }
+    ]
+  }
+}

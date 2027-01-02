@@ -54,7 +54,7 @@ var noFindings = map[string]string{
 }
 
 // withBuild is how many plugins have a build.
-const withBuild = 31
+const withBuild = 32
 
 // openGaps are the plugins that refuse a file they built and are not mended yet: the refusal, and why. A plugin that
 // no longer gives it is red until its row is gone, so the list only shrinks.

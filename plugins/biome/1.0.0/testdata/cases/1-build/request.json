@@ -1,0 +1,39 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "2.6.12",
+    "version_from": "manifest",
+    "inputs": [],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "complexity/noExcessiveCognitiveComplexity",
+            "target": "source",
+            "severity": "error",
+            "value": 20,
+            "trial": false,
+            "rules": [
+              "ts.size.1"
+            ],
+            "files": [
+              "repository"
+            ],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [],
+    "left_out": [],
+    "level": [],
+    "changed": [],
+    "shown": [],
+    "stands_at": ".gragas/presets/biome"
+  }
+}

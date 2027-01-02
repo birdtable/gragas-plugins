@@ -1,0 +1,16 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "comments",
+  "body": {
+    "tool_version": "2.6.12",
+    "files": [
+      {
+        "path": "a.ts",
+        "data": {
+          "text": "// biome-ignore lint: why\nf()\n"
+        }
+      }
+    ]
+  }
+}
