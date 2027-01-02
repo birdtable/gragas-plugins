@@ -138,6 +138,11 @@ cli)
 goparts)
 	set_up "$p" gates all
 	release_package "$p"
+	# the lock file that brings asks for the manifests' place, and two supply rules for these files, as in go-cli
+	name_places "$p" '{"manifests":["package.json"]}'
+	cp .github/ci/samples/go-cli/.changie.yaml "$p/.changie.yaml"
+	mkdir -p "$p/.config"
+	cp .github/ci/samples/go-cli/.config/goreleaser.yml "$p/.config/goreleaser.yml"
 	# a project of the part gates names its check folders, or check ends not ready over that alone
 	echo '{"check_folders":["scripts"],"checks":[],"format":1}' >"$p/.gragas/checks.json"
 	mkdir -p "$p/scripts"
@@ -225,15 +230,8 @@ own_setting flag-word '.flagWords = ((.flagWords // []) + ["!hte"])'
 named flag-word cspell
 jq . "$work/flag-word.json"
 
-# en where the rule asks for en-GB: the line is covered, and a row of cspell has to give the project's value.
+# en where the rule asks for en-GB: check's own settings hold the line, covered, with the project's value as JSON text.
 own_setting plain-en '.language = "en"'
 jq . "$work/plain-en.json"
-gg "$p" explain docs.spelling.1 >"$work/explain.txt" 2>&1 || true
-cat "$work/explain.txt"
-# en as a word of its own, not the start of en-GB.
-en='(^|[^A-Za-z-])en([^A-Za-z-]|$)'
-if ! jq -e --arg en "$en" '[.. | objects | select(.tool? == "cspell") | tostring] | any(test($en))' "$work/plain-en.json" &&
-	! grep -h -i -e cspell "$work/plain-en.txt" "$work/explain.txt" | grep -E -e "$en"; then
-	echo "::error::web: no row of cspell gives the project's language, en"
-	exit 1
-fi
+jq -e --arg rule docs.spelling.1 'any(.own[]?; .tool == "cspell" and .key == $rule and .word == "covered" and .value == "\"en\"")' \
+	"$work/plain-en.json" ||{ echo "::error::web: no covered row of cspell gives the project's language, en"; exit 1; }
