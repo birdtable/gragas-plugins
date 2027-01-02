@@ -1,0 +1,66 @@
+# A trial, on its own branch and never merged: what zizmor 1.32.0's concurrency-limits audit says of sample
+# workflows, under each of its three personas. No plugin takes part.
+name: zizmor-concurrency-trial
+on:
+  push:
+    branches: [zizmor-concurrency-trial]
+permissions:
+  contents: read
+concurrency:
+  group: zizmor-concurrency-trial
+  cancel-in-progress: false
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch zizmor by its sum
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLo zizmor.tar.gz https://github.com/zizmorcore/zizmor/releases/download/v1.32.0/zizmor-x86_64-unknown-linux-gnu.tar.gz
+          echo "bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b  zizmor.tar.gz" | sha256sum -c
+          tar -xzf zizmor.tar.gz zizmor
+          ./zizmor --version
+      - name: Write the samples and read them
+        run: |
+          cd "$RUNNER_TEMP"
+          mkdir -p samples
+          job() { printf '  %s:\n    runs-on: ubuntu-latest\n    steps:\n      - run: "true"\n' "$1"; }
+          block() { printf '%sconcurrency:\n%s  group: sample\n' "$1" "$1"; [ -z "$2" ] || printf '%s  cancel-in-progress: %s\n' "$1" "$2"; }
+          for trigger in push schedule workflow_dispatch pull_request workflow_call; do
+            case "$trigger" in
+              schedule) on="$(printf 'on:\n  schedule:\n    - cron: "7 3 * * *"')" ;;
+              *) on="$(printf 'on:\n  %s:' "$trigger")" ;;
+            esac
+            for form in none group-only cancel-false cancel-true cancel-expression string one-job-of-two every-job; do
+              {
+                printf 'name: sample\n%s\npermissions: {}\n' "$on"
+                case "$form" in
+                  group-only) block '' '' ;;
+                  cancel-false) block '' false ;;
+                  cancel-true) block '' true ;;
+                  cancel-expression) block '' "\${{ github.ref != 'refs/heads/main' }}" ;;
+                  string) printf 'concurrency: sample\n' ;;
+                esac
+                printf 'jobs:\n'
+                job first
+                case "$form" in
+                  one-job-of-two) block '    ' true; job second ;;
+                  every-job) block '    ' true; job second; block '    ' true ;;
+                esac
+              } > "samples/$trigger-$form.yml"
+            done
+          done
+          for persona in regular pedantic auditor; do
+            echo "== persona $persona"
+            for file in samples/*.yml; do
+              ./zizmor --offline --no-progress --strict-collection --no-config --persona="$persona" --format=json --no-exit-codes "$file" > report.json
+              jq -r --arg file "${file#samples/}" '
+                [.[] | select(.ident == "concurrency-limits")] as $found
+                | if ($found | length) == 0 then "\($file): nothing"
+                  else $found[] | "\($file): persona=\(.determinations.persona) severity=\(.determinations.severity) confidence=\(.determinations.confidence) line=\(.locations[0].concrete.location.start_point.row + 1): \(.locations[0].symbolic.annotation)"
+                  end' report.json
+            done
+          done
+          echo "== one sample whole"
+          cat samples/push-cancel-expression.yml
