@@ -156,7 +156,7 @@ func TestTheReporterNamesAHidingComment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root := t.TempDir()
+	root := folder(t)
 	dir := filepath.Join(root, "node_modules", "@cspell", "cspell-json-reporter")
 	write(t, filepath.Join(dir, "package.json"), `{"type": "module", "exports": {".": {"import": "./index.js"}}}`)
 	write(t, filepath.Join(dir, "index.js"), "export const getReporter = () => ({ issue: (i) => console.log(i.row, i.hides) });\n")
@@ -175,10 +175,8 @@ func TestTheReporterNamesAHidingComment(t *testing.T) {
 		"// cspell:ignore acme cspell:disable-next-line gragas waiver", "// cspell:disable-next-line gragas waiver cspell:disable",
 		"// cspell:disable-next-line cspell:words gragas waiver", "// cspell:", " disable",
 	}, "\n"))
-	cmd := exec.Command(node, bin, placed, file)
-	cmd.Dir = root
-	got, err := cmd.CombinedOutput()
-	if want := "1 true\n2 true\n3 true\n4 true\n8 true\n9 true\n10 true\n11 true\n13 true\n14 true\n15 true\n16 true\n17 true\n18 true\n19 true\n"; err != nil || string(got) != want {
+	got, err := nodeIn(node, root, bin, placed, file)
+	if want := "1 true\n2 true\n3 true\n4 true\n8 true\n9 true\n10 true\n11 true\n13 true\n14 true\n15 true\n16 true\n17 true\n18 true\n19 true\n"; err != nil || got != want {
 		t.Errorf("the reporter said %q (%v), want %q", got, err, want)
 	}
 }
@@ -237,7 +235,7 @@ func TestAProjectsOwnRunIsRedOnAHidingComment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root := t.TempDir()
+	root := folder(t)
 	placed := filepath.Join(root, ".gragas", "presets", "cspell", "gragas-reporter.mjs")
 	write(t, placed, out.Files[i].Text)
 	bin := filepath.Join(root, "bin.mjs")
@@ -247,9 +245,8 @@ func TestAProjectsOwnRunIsRedOnAHidingComment(t *testing.T) {
 		"reporter.progress({ type: 'ProgressFileComplete', filename: process.argv[4] });\n")
 	for file, red := range map[string]bool{"core/deep/a.go": true, "web/a.go": true, "web/a.ts": false} {
 		write(t, filepath.Join(root, file), "// cspell:disable\n")
-		cmd := exec.Command(node, bin, placed, string(named), filepath.Join(root, file))
-		got, err := cmd.CombinedOutput()
-		said := strings.Contains(string(got), file+":1:4 - a cspell comment hides words")
+		got, err := nodeIn(node, "", bin, placed, string(named), filepath.Join(root, file))
+		said := strings.Contains(got, file+":1:4 - a cspell comment hides words")
 		if (err != nil) != red || said != red {
 			t.Errorf("%s: the run said %q (%v), red wanted: %t", file, got, err, red)
 		}
