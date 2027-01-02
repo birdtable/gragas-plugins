@@ -12,3 +12,8 @@ Since 3.0.1.
 - The manifest says where pnpm puts the tool (`installed_at`, `installed_link`, `version_ends_at`), so `check`
   holds the version the project uses to the versions the plugin serves. With npm or Yarn the version stays not
   known. An engine without `installed-at`, `installed-link` and `version-ends-at` refuses the plugin.
+- `build` places `.gragas/presets/prettier/prettier.json`, which holds the project's own options from
+  `project.json`, and `compare` names `endOfLine: "auto"` and `embeddedLanguageFormatting: "off"`. A pattern of
+  `overrides` that holds a slash is refused there, since Prettier reads it from the built file's folder.
+- The manifest gives the line that runs the check in CI. It leaves `.gragas` out, so the built file is not held to
+  the project's own options.

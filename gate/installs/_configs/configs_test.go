@@ -251,8 +251,12 @@ var projects = []project{
 		files: map[string]string{"oasdiff-severity-levels.txt": "api-removed-without-deprecation err\n"},
 	},
 	{
-		name: "prettier", plugin: "prettier", want: noRelease, met: "one", missed: "two",
-		files: map[string]string{".prettierrc": "semi: true\n"},
+		name: "prettier", plugin: "prettier", want: refused, bound: []binding{{key: "format"}}, met: "format", missed: "format",
+		files: map[string]string{
+			".prettierrc":        "semi: true\n",
+			"node_modules/.keep": "",
+			"package.json":       `{"name":"example","private":true}` + "\n",
+		},
 	},
 	{
 		name: "stylelint", plugin: "stylelint", want: refused, met: "color-no-hex", missed: "block-no-empty",
