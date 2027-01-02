@@ -171,6 +171,9 @@ The limits:
 
 - A proof holds that every policy checked something and that no exception was reported. In a project, gragas prints the
   run line and the gate that runs it sees Conftest's exit code alone.
+- A folder with `today.json` or `report-<word>` proves the policy's text, not that its entry asks for the file: without
+  `"today": true` or `"report"` the script hands the project's run no such file, so a policy has to deny where the file
+  isn't there exactly once.
 - A named file of another ending, and one that does not parse, end the run red, unless its policy reads lines. A policy whose patterns name no file,
   while another's of its kind (reading lines, or parsed) do, is said on standard error and does not end the run red.
 - Conftest starts a new document only at a line that is `---` and nothing else, in the file's own line ends, and reads
