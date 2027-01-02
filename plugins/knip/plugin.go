@@ -101,7 +101,10 @@ func (Knip) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if placeManifest {
 		run.Place = append(run.Place, wire.File{Path: manifestName, Data: wire.Bytes{Data: []byte(probe)}})
 	}
-	run.Argv = []string{"--config", "{scratch}/" + name, "--reporter", "json", "--no-progress", "--no-config-hints", "--no-gitignore", "--no-suppressions"}
+	run.Argv = []string{"--config", "{scratch}/" + name, "--reporter", "json", "--no-progress", "--no-config-hints", "--no-gitignore"}
+	if atLeast(req.ToolVersion, suppressionsSince) {
+		run.Argv = append(run.Argv, "--no-suppressions")
+	}
 	if req.For != wire.ForConfig {
 		run.Collect = []string{manifestName}
 	}
@@ -146,7 +149,7 @@ func (Knip) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if _, why := report(run, req.Scratch); why != "" {
 		return wire.EntriesResponse{}, plugin.Unreadablef("/have", "knip did not load the config: %s", why)
 	}
-	reported := s.reported()
+	reported := s.reported(req.ToolVersion)
 	var out []wire.Entry
 	for _, t := range issueTypes {
 		e := wire.Entry{Key: t, On: reported[t], Options: s.narrows}

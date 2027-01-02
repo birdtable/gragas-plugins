@@ -70,6 +70,7 @@ func (Knip) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	}
 	const oneSet = "knip has one set of rules for a whole run"
 
+	types := typesOf(req.ToolVersion)
 	on := map[string]wire.Severity{}
 	// held are the rules that ask for a type, and has the folders a live entry of the type is in.
 	held, has := map[string][]string{}, map[string][]string{}
@@ -84,6 +85,13 @@ func (Knip) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			case plugin.Given(e.Value):
 				return wire.BuildResponse{}, plugin.Refusedf(at+"/value", "knip has no value for an issue type, and the plugin writes none of %s", e.Key)
 			case e.Off:
+				continue
+			case !slices.Contains(types, e.Key):
+				for _, rule := range e.Rules {
+					if !off(req, rule, pkg.Folder) {
+						miss(rule, "version", "knip "+req.ToolVersion+" has no issue type "+e.Key+", which is there from "+subpathsSince+", so the rule is not held", pkg.Folder)
+					}
+				}
 				continue
 			}
 			if _, ok := ruleOf[e.Severity]; !ok {
@@ -179,7 +187,7 @@ func (Knip) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		miss(c.Rule, "change", "knip has no value for an issue type", c.Folders...)
 	}
 
-	text, err := write(on)
+	text, err := write(on, types)
 	if err != nil {
 		return wire.BuildResponse{}, err
 	}
@@ -209,11 +217,11 @@ func (Knip) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	return out, nil
 }
 
-// write is the config that reports the types of on and no other: every type knip reports by default and on does not
-// name is set to off.
-func write(on map[string]wire.Severity) ([]byte, error) {
+// write is the config that reports the types of on and no other: every type of types that knip reports by default
+// and on does not name is set to off.
+func write(on map[string]wire.Severity, types []string) ([]byte, error) {
 	file := builtFile{Rules: map[string]string{}, IgnoreIssues: placedUnused()}
-	for _, t := range issueTypes {
+	for _, t := range types {
 		severity, asked := on[t]
 		switch {
 		case asked:
@@ -227,7 +235,7 @@ func write(on map[string]wire.Severity) ([]byte, error) {
 	}
 	// cycles in an include list replaces the default set, so the list then names the whole of it.
 	if slices.Contains(file.Include, "cycles") {
-		for _, t := range issueTypes {
+		for _, t := range types {
 			if !slices.Contains(offByDefault, t) {
 				file.Include = append(file.Include, t)
 			}

@@ -82,7 +82,7 @@ func (Knip) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 			out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: err.Error()})
 			return out, nil
 		}
-		reported = s.reported()
+		reported = s.reported(req.ToolVersion)
 	}
 	for _, key := range sortedKeys(asked) {
 		if reported[key] || weakened[key] {

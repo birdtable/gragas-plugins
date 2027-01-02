@@ -25,15 +25,21 @@ if (words.length !== 2 || words[0] !== '--config' || path.resolve(words[1]) !== 
 
 const installed = path.resolve('node_modules/knip')
 let program
+let version
 try {
-	const { bin } = JSON.parse(readFileSync(path.join(installed, 'package.json'), 'utf8'))
+	const manifest = JSON.parse(readFileSync(path.join(installed, 'package.json'), 'utf8'))
+	const { bin } = manifest
+	version = manifest.version
 	program = path.join(installed, typeof bin === 'string' ? bin : bin.knip)
 } catch {
 	red('knip is not installed in this folder')
 }
 
 const runs = [['the run', []]]
-if (PRODUCTION) runs.push(['the production run', ['--production', '--strict', '--no-suppressions']])
+// knip has --no-suppressions from 6.55.0, and an older one ends its run on a flag it does not know.
+const [major, minor] = String(version).split('.').map(Number)
+const unsuppressed = major > 6 || (major === 6 && minor >= 55) ? ['--no-suppressions'] : []
+if (PRODUCTION) runs.push(['the production run', ['--production', '--strict', ...unsuppressed]])
 
 let failed = false
 for (const [name, more] of runs) {
