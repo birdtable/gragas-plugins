@@ -31,7 +31,7 @@ func (Biome) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			if err := asked(e.PresetEntry, fmt.Sprintf("/packages/%d/entries/%d", p, i)); err != nil {
 				return wire.BuildResponse{}, err
 			}
-			if has(req.ToolVersion, e.Key) {
+			if lacks(req.ToolVersion, e.Key) == "" {
 				keys[e.Key] = true
 			}
 		}
@@ -389,10 +389,10 @@ func (b *building) folder(folder string) ([]override, error) {
 		if !ok {
 			break
 		}
-		if !has(b.req.ToolVersion, e.Key) {
+		if why := lacks(b.req.ToolVersion, e.Key); why != "" {
 			for _, r := range e.Rules {
 				if !e.Off {
-					b.miss(r, "version", fmt.Sprintf("Biome %s has no rule %s, which is there from %s, so the rule is not held", b.req.ToolVersion, e.Key, since(e.Key)), pkg.Folder)
+					b.miss(r, "version", fmt.Sprintf("Biome %s has no rule %s, which %s, so the rule is not held", b.req.ToolVersion, e.Key, why), pkg.Folder)
 				}
 			}
 			continue

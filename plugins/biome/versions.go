@@ -46,19 +46,27 @@ var added = []struct{ release, names string }{
 		"useGithubActionsWorkflowStepName usePlaywrightWebFirstAssertions useSvgViewBox useVueExpose "},
 }
 
-// since is the release that brought the rule a key names, and "" where every served release has it.
-func since(key string) string {
+// removed are the rules a served release took away.
+var removed = []struct{ release, names string }{
+	{"2.6.12", "noArrayForEach"},
+}
+
+// lacks says why Biome at version has no rule of this key, and "" where it has it. It stops a whole run on a name it
+// does not know.
+func lacks(version, key string) string {
 	name, nursery := strings.CutPrefix(key, "nursery/")
+	if !nursery {
+		return ""
+	}
 	for _, a := range added {
-		if nursery && slices.Contains(strings.Fields(a.names), name) {
-			return a.release
+		if slices.Contains(strings.Fields(a.names), name) && semver.Compare("v"+version, "v"+a.release) < 0 {
+			return "is there from " + a.release
+		}
+	}
+	for _, r := range removed {
+		if slices.Contains(strings.Fields(r.names), name) && semver.Compare("v"+version, "v"+r.release) >= 0 {
+			return "went away in " + r.release
 		}
 	}
 	return ""
-}
-
-// has says whether Biome at version has the rule. It stops a whole run on a name it does not know.
-func has(version, key string) bool {
-	first := since(key)
-	return first == "" || semver.Compare("v"+version, "v"+first) >= 0
 }
