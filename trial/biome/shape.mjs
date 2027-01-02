@@ -26,7 +26,7 @@ function config({ level = 'error', max = 1, includes, overrides, maxSize } = {})
   })
 }
 
-function run(name, files, { built = config(), env = {}, unreadable = [] } = {}) {
+function run(name, files, { built = config(), env = {}, unreadable = [], from = '', whole = false } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'shape-'))
   const write = (file, data) => {
     mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
@@ -37,8 +37,8 @@ function run(name, files, { built = config(), env = {}, unreadable = [] } = {}) 
   for (const file of unreadable) chmodSync(path.join(dir, file), 0)
   const got = spawnSync(
     BIOME,
-    ['lint', '--config-path=.gragas/presets/biome/rules.json', '--error-on-warnings', '--reporter=json', '.'],
-    { cwd: dir, env: { ...process.env, ...env }, encoding: 'utf8' },
+    ['lint', `--config-path=${path.join(dir, '.gragas/presets/biome/rules.json')}`, '--error-on-warnings', '--reporter=json', '.'],
+    { cwd: path.join(dir, from), env: { ...process.env, ...env }, encoding: 'utf8' },
   )
   let said = '(no JSON report)'
   try {
@@ -51,16 +51,17 @@ function run(name, files, { built = config(), env = {}, unreadable = [] } = {}) 
     said += ` ${JSON.stringify(got.stdout.slice(0, 300))}`
   }
   console.log(`== ${name}: exit ${got.status}\n${said}`)
+  if (whole) console.log(`stdout ${JSON.stringify(got.stdout)}\nstderr ${JSON.stringify(got.stderr.slice(0, 600))}`)
   if (said.startsWith('(no')) console.log(JSON.stringify(got.stderr.slice(0, 600)))
 }
 
 const a = { 'src/a.ts': bad }
-run('base', a)
+run('base', a, { whole: true })
 run('good', { 'src/a.ts': good })
 run('bytes that are not UTF-8', { 'src/a.ts': Buffer.concat([Buffer.from('// \xff\xfe\n', 'latin1'), Buffer.from(bad)]), 'src/b.ts': good })
 run('UTF-16', { 'src/a.ts': Buffer.from(`\ufeff${bad}`, 'utf16le'), 'src/b.ts': good })
 run('unreadable', { ...a, 'src/b.ts': good }, { unreadable: ['src/a.ts'] })
-run('parse error', { 'src/a.ts': 'export const = (\n' })
+run('parse error', { 'src/a.ts': 'export const = (\n' }, { whole: true })
 run('no code file', { 'README.md': '# a\n' })
 run('over maxSize beside a good file', { ...a, 'src/b.ts': good }, { built: config({ maxSize: 40 }) })
 for (const word of ['biome-ignore', 'biome-ignore-all', 'biome-ignore-start']) {
@@ -74,6 +75,10 @@ run('nested broken JSON, shut off', { ...a, 'src/biome.json': '{' })
 run('nested, one !', { ...a, 'src/biome.json': off }, { built: config({ includes: [ENDINGS, '!**/biome.json'] }) })
 run('only config below the root, bad', { 'web/biome.json': '{"linter":{"enabled":false}}', 'web/src/a.ts': bad })
 run('only config below the root, good', { 'web/biome.json': '{}', 'web/src/a.ts': good })
+// A run from the folder that holds its own config, with the built config named from outside it.
+const web = (code) => ({ 'web/biome.json': '{"linter":{"enabled":false}}', 'web/src/a.ts': code })
+run('from the folder with its own config, bad', web(bad), { from: 'web' })
+run('from the folder with its own config, good', web(good), { from: 'web' })
 run('root config turns the linter off', { ...a, 'biome.json': '{"linter":{"enabled":false}}' })
 run('capitals', { 'src/a.TS': bad })
 run('capitals named', { 'src/a.TS': bad }, { built: config({ includes: [ENDINGS, '**/*.TS'] }) })
