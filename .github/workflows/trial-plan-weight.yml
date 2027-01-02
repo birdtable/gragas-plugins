@@ -1,0 +1,21 @@
+# A trial on the branch trial/plan-weight, which is never merged: the time and memory of the eslint plugin's calls
+# under gragas, on a large config. No secret, read access only, and a GitHub-hosted runner alone.
+name: trial-plan-weight
+on:
+  push:
+    branches: [trial/plan-weight]
+permissions:
+  contents: read
+jobs:
+  weight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      RULEBOOK_COMMIT: 59bdd8b0c48726418bda510261fa0d3076207037
+      GRAGAS_COMMIT: 29474dd150786b8fcff799171b5cfe5e4a2b3e0a
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: measure
+        run: bash trial/weight/run.sh
