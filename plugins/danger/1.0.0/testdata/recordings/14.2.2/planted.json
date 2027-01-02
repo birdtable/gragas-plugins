@@ -1,0 +1,12 @@
+{
+  "fails": [
+    {
+      "message": "supply.bumps.1: 2 direct dependencies are bumped in one change (a, b): bump one in each change",
+      "file": "package.json",
+      "line": 1
+    }
+  ],
+  "warnings": [],
+  "messages": [],
+  "markdowns": []
+}

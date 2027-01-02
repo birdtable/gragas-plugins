@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -29,7 +30,9 @@ func TestCases(t *testing.T) {
 		t.Fatal(err)
 	}
 	ranAt := func(round, step, exit int, stdout string) wire.Result {
-		return wire.Result{Round: round, Step: step, Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte(stdout)}}
+		cut := false
+		return wire.Result{Round: round, Step: step, Kind: wire.KindRun, Exit: &exit, Cut: &cut, Files: []wire.File{},
+			Stdout: &wire.Bytes{Data: []byte(stdout)}, Stderr: &wire.Bytes{Data: []byte{}}}
 	}
 	madeBy := []wire.Result{read, ranAt(gitRound, 0, 0, ""), ranAt(gitRound, 1, 0, ""), ranAt(gitRound, 2, 0, base+"\n"+head+"\n")}
 	ran := func(exit int, stdout string) []wire.Result {
@@ -43,6 +46,18 @@ func TestCases(t *testing.T) {
 	}
 	entry := wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: "supply.bumps.1", Target: target, Severity: wire.SeverityError, Rules: []string{"supply.bumps.1"}}, Files: []string{}, Exempt: []string{}}
 	build := wire.BuildRequest{ToolVersion: "14.2.2", VersionFrom: "manifest", Inputs: []wire.File{}, Places: map[string]wire.Value{}, Packages: []wire.BuildPackage{{Tags: []string{}, Entries: []wire.BuildEntry{entry}}}, Own: []wire.File{}, LeftOut: []wire.RuleLeftOut{}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}, StandsAt: ".gragas/presets/danger"}
+	forConfig := func(text string) wire.PlanRequest {
+		return wire.PlanRequest{Gathered: gathered(conf(text)), For: wire.ForConfig, Target: target, Fixtures: []string{}}
+	}
+	// What Danger 14.2.2 itself printed over two bumps, on a hosted runner.
+	report, err := os.ReadFile(filepath.Join(bundle, "testdata", "recordings", "14.2.2", "planted.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	optioned := entry
+	optioned.Options = []byte(`{"cooldown":7}`)
+	refused := build
+	refused.Packages = []wire.BuildPackage{{Tags: []string{}, Entries: []wire.BuildEntry{optioned}}}
 	var all []plugintest.Case
 	for i, c := range []struct {
 		op   wire.Op
@@ -51,11 +66,15 @@ func TestCases(t *testing.T) {
 		{"plan", plan(0)},
 		{"plan", plan(1, read)},
 		{"plan", plan(2, madeBy...)},
-		{"findings", findingsOf(ran(1, `{"fails":[{"message":"supply.bumps.1: two bumps","file":"package.json","line":1}],"warnings":[]}`))},
+		{"findings", findingsOf(ran(1, string(report)))},
 		{"findings", findingsOf(ran(0, ""))},
 		{"findings", findingsOf([]wire.Result{read, ranAt(gitRound, 0, 128, "")})},
 		{"entries", wire.EntriesRequest{Gathered: gathered(placed), Target: target}},
 		{"build", build},
+		{"plan", forConfig(builtText)},
+		{"plan", forConfig(`{"rules":{}}`)},
+		{"findings", findingsOf(ran(0, `{"fails":[],"warnings":[]}`))},
+		{"build", refused},
 	} {
 		all = append(all, plugintest.Case{Name: fmt.Sprintf("%d-%s", i+1, c.op), Op: c.op, Body: c.body})
 	}

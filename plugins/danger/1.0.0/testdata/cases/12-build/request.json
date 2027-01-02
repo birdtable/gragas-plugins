@@ -1,0 +1,39 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "14.2.2",
+    "version_from": "manifest",
+    "inputs": [],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "supply.bumps.1",
+            "target": "config",
+            "severity": "error",
+            "options": {
+              "cooldown": 7
+            },
+            "trial": false,
+            "rules": [
+              "supply.bumps.1"
+            ],
+            "files": [],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [],
+    "left_out": [],
+    "level": [],
+    "changed": [],
+    "shown": [],
+    "stands_at": ".gragas/presets/danger"
+  }
+}

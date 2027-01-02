@@ -35,7 +35,11 @@
         "stdout": {
           "text": ""
         },
-        "files": null
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": []
       }
     ],
     "fixtures": [

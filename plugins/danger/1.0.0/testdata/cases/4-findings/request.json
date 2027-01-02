@@ -35,7 +35,11 @@
         "stdout": {
           "text": ""
         },
-        "files": null
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": []
       },
       {
         "round": 1,
@@ -45,7 +49,11 @@
         "stdout": {
           "text": ""
         },
-        "files": null
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": []
       },
       {
         "round": 1,
@@ -55,7 +63,11 @@
         "stdout": {
           "text": "9341294679587eba5022bf166b1b91c8129e7fe0\na25bef7ecd2180eebe9bd391e707758738b234a0\n"
         },
-        "files": null
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": []
       },
       {
         "round": 2,
@@ -63,9 +75,13 @@
         "kind": "run",
         "exit": 1,
         "stdout": {
-          "text": "{\"fails\":[{\"message\":\"supply.bumps.1: two bumps\",\"file\":\"package.json\",\"line\":1}],\"warnings\":[]}"
+          "text": "{\n  \"fails\": [\n    {\n      \"message\": \"supply.bumps.1: 2 direct dependencies are bumped in one change (a, b): bump one in each change\",\n      \"file\": \"package.json\",\n      \"line\": 1\n    }\n  ],\n  \"warnings\": [],\n  \"messages\": [],\n  \"markdowns\": []\n}\n"
         },
-        "files": null
+        "stderr": {
+          "text": ""
+        },
+        "cut": false,
+        "files": []
       }
     ],
     "fixtures": [

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"path"
 	"slices"
 	"strings"
@@ -66,9 +67,11 @@ func (Danger) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	}
 	if req.For == wire.ForConfig {
 		out := wire.PlanResponse{Steps: []wire.Step{}, Final: true}
-		for _, c := range req.Config {
+		for i, c := range req.Config {
 			if c.Data == nil {
 				out.Steps = append(out.Steps, wire.Step{Read: &wire.Read{Glob: c.Path}})
+			} else if _, err := settings([]wire.Config{c}, nil); err != nil {
+				return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/config/%d/data", i), "%s is not a file build writes", c.Path)
 			}
 		}
 		return out, nil
