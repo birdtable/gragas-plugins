@@ -48,6 +48,10 @@ An entry's key is a rule written as its group, a slash and its name, as
 `complexity/noExcessiveCognitiveComplexity`. That rule's value is the highest complexity a function may have. A rule
 at warning, and a rule on trial, is written at Biome's `info`, which fails no run.
 
+An entry's `files` and `exempt` globs are read from the project's root, and what the project decides for a folder changes
+no file outside it. Where the plugin cannot tell what a `files` glob reaches in a folder, it checks every file there and
+lists the rule as not done.
+
 ## Comments
 
 `biome-ignore`, `biome-ignore-all` and `biome-ignore-start` comments that reach a lint rule are listed.

@@ -219,12 +219,53 @@ func whole(e wire.BuildEntry) bool {
 	return len(e.Exempt) == 0 && !slices.ContainsFunc(e.Files, func(f string) bool { return f != "repository" })
 }
 
-// inside puts a glob of a package's below a folder.
-func inside(folder, glob string) string {
-	if glob == "repository" {
-		glob = "**"
+// globbed is a folder's name as a glob of itself alone. Biome takes a backslash before these and no others.
+func globbed(folder string) string {
+	var out strings.Builder
+	for _, c := range folder {
+		if strings.ContainsRune(`*?[]{}!\`, c) {
+			out.WriteByte('\\')
+		}
+		out.WriteRune(c)
 	}
-	return path.Join(folder, glob)
+	return out.String()
+}
+
+// within is a glob, counted from the repository's root, held to the files of folder. It is empty where the glob
+// reaches none of them. Where that cannot be told, told is false and the glob is every file of the folder: the rule
+// checks more, never less.
+func within(folder, glob string) (held string, told bool) {
+	all := path.Join(globbed(folder), "**")
+	switch {
+	case glob == "repository":
+		return all, true
+	case folder == "":
+		return glob, true
+	}
+	names, parts := strings.Split(folder, "/"), strings.Split(glob, "/")
+	for i, name := range names {
+		switch {
+		case i >= len(parts):
+			return all, false
+		case parts[i] == "**":
+			// A name between the "**" and the file could stand for one of the folder's own.
+			for _, part := range parts[i+1 : max(len(parts)-1, i+1)] {
+				if part != "**" && (strings.ContainsAny(part, globMeta) || slices.Contains(names[i:], part)) {
+					return all, false
+				}
+			}
+			return path.Join(globbed(folder), strings.Join(parts[i:], "/")), true
+		case parts[i] == name || parts[i] == "*":
+		case strings.ContainsAny(parts[i], globMeta):
+			return all, false
+		default:
+			return "", true
+		}
+	}
+	if len(parts) == len(names) {
+		return all, false
+	}
+	return path.Join(globbed(folder), strings.Join(parts[len(names):], "/")), true
 }
 
 func (b *building) folder(folder string) ([]override, error) {
@@ -238,7 +279,8 @@ func (b *building) folder(folder string) ([]override, error) {
 		rules    ruleSet
 		said     map[string]setting
 	}
-	var scoped []*group
+	// The groups of globs that could not be told come first, so that the others stand over them.
+	var untold, scoped []*group
 	byFiles := map[string]*group{}
 	plain := map[string]setting{}
 	for _, e := range pkg.Entries {
@@ -247,25 +289,42 @@ func (b *building) folder(folder string) ([]override, error) {
 		}
 		to, said := all, plain
 		if !whole(e) {
-			// A folder below its package takes a glob only where the glob holds at any depth.
-			base := folder
-			if folder != pkg.Folder && slices.ContainsFunc(slices.Concat(e.Files, e.Exempt), func(g string) bool { return g != "repository" && !strings.HasPrefix(g, "**") }) {
-				base = pkg.Folder
-			}
 			var includes []string
+			told := true
 			for _, g := range e.Files {
-				includes = append(includes, inside(base, g))
+				held, sure := within(folder, g)
+				if !sure {
+					told = false
+					for _, r := range e.Rules {
+						b.miss(r, "files", fmt.Sprintf("the plugin cannot tell what %q reaches in this folder, so %s checks every file in it", g, e.Key), folder)
+					}
+				}
+				if held != "" {
+					includes = append(includes, held)
+				}
 			}
-			if len(includes) == 0 {
-				includes = []string{inside(base, "**")}
+			switch {
+			case len(e.Files) == 0:
+				includes = []string{path.Join(globbed(folder), "**")}
+			case len(includes) == 0:
+				// The entry is for no file of this folder.
+				continue
 			}
+			// An exempt only takes files out of the includes before it, so it stands as it is written.
 			for _, g := range e.Exempt {
-				includes = append(includes, "!"+inside(base, g))
+				if g == "repository" {
+					g = "**"
+				}
+				includes = append(includes, "!"+g)
 			}
 			id := strings.Join(includes, "\x00")
 			if byFiles[id] == nil {
 				byFiles[id] = &group{includes: includes, rules: ruleSet{}, said: map[string]setting{}}
-				scoped = append(scoped, byFiles[id])
+				if told {
+					scoped = append(scoped, byFiles[id])
+				} else {
+					untold = append(untold, byFiles[id])
+				}
 			}
 			to, said = byFiles[id].rules, byFiles[id].said
 		}
@@ -280,10 +339,10 @@ func (b *building) folder(folder string) ([]override, error) {
 		said[e.Key] = s
 		to.set(e.Key, s)
 	}
-	first := override{Includes: []string{inside(folder, "**")}}
+	first := override{Includes: []string{path.Join(globbed(folder), "**")}}
 	first.Linter.Rules = all
 	out := []override{first}
-	for _, g := range scoped {
+	for _, g := range slices.Concat(untold, scoped) {
 		o := override{Includes: g.includes}
 		o.Linter.Rules = g.rules
 		out = append(out, o)

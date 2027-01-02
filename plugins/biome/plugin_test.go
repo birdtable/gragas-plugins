@@ -21,6 +21,8 @@ func placed(t *testing.T, req wire.BuildRequest) []wire.Config {
 func TestEntriesReadWhatBuildWrote(t *testing.T) {
 	e := entry("20")
 	e.Exempt = []string{"**/*.test.ts"}
+	tests := entry("30")
+	tests.Files, tests.Severity = []string{"**/*.test.ts"}, wire.SeverityWarning
 	for name, c := range map[string]struct {
 		req  wire.BuildRequest
 		want string
@@ -28,6 +30,8 @@ func TestEntriesReadWhatBuildWrote(t *testing.T) {
 		"on":     {request(entry("20")), "true error 20"},
 		"exempt": {request(e), "true error 20"},
 		"none":   {request(), ""},
+		// An entry for some files does not speak for the project.
+		"a narrower warning": {request(entry("20"), tests), "true error 20"},
 	} {
 		got, err := Biome{}.Entries(wire.EntriesRequest{Target: target, Gathered: wire.Gathered{Config: placed(t, c.req)}})
 		if err != nil {
@@ -56,6 +60,10 @@ func TestARunPlacesTheConfigAndNamesEveryFixture(t *testing.T) {
 		if _, err := (Biome{}).Plan(req); err == nil {
 			t.Errorf("%s: planned", bad)
 		}
+	}
+	req.Fixtures = nil
+	if _, err := (Biome{}).Plan(req); err == nil {
+		t.Error("a run with no file was planned")
 	}
 	req.Fixtures = []string{"a.ts"}
 	req.Config[0].Data = &wire.Bytes{Data: []byte("process.exit(0)\n")}
