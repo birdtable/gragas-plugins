@@ -17,4 +17,4 @@ Since 3.0.1.
   `project.json`, and `compare` names `endOfLine: "auto"` and `embeddedLanguageFormatting: "off"`. A pattern of
   `overrides` that holds a slash is refused there, since Prettier reads it from the built file's folder.
 - The manifest gives the line that runs the check in CI. The check leaves the root's `.gragas` folder out.
-- Prettier from 3.7.4 is served. It was 3.9.10.
+- Prettier from 3.7.4 is served.
