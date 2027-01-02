@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path"
@@ -26,7 +27,8 @@ func run(t *testing.T, program, dir string, stdin []byte, args ...string) (proc.
 	// environment this bare.
 	if !slices.ContainsFunc(env, func(kv string) bool { return strings.HasPrefix(kv, "GOCACHE=") }) {
 		folders, err := appdirs.Here("go-build", appdirs.Native)
-		if err != nil {
+		// Run has no folder in every session, and this asks for Cache alone, which is given with that error.
+		if err != nil && !errors.Is(err, appdirs.ErrRun) {
 			t.Fatal(err)
 		}
 		env = append(env, "GOCACHE="+folders.Cache)
