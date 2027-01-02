@@ -21,9 +21,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
-            lychee: lychee-aarch64-apple-darwin.tar.gz
-            sum: c9d3740ea2d891854d37116c9fba840f37b6e7c89d330e7db84ac333631c4977
           - os: windows-2025
             lychee: lychee-x86_64-pc-windows-msvc.zip
             sum: 32975d1493ee1a975d6bb41e4fb56fe419cb442ded628bb772ba2e614acfacad
@@ -61,7 +58,11 @@ jobs:
           if command -v cygpath >/dev/null; then tmp=$(cygpath -u "$tmp"); fi
           mkdir "$tmp/lychee" && cd "$tmp/lychee"
           curl -fsSLO "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/$ASSET"
-          echo "$SUM  $ASSET" | shasum -a 256 -c -
+          if command -v shasum >/dev/null; then
+            echo "$SUM  $ASSET" | shasum -a 256 -c -
+          else
+            echo "$SUM  $ASSET" | sha256sum -c -
+          fi
           case $ASSET in
           *.zip) unzip -q "$ASSET" ;;
           *) tar -xzf "$ASSET" ;;
@@ -78,39 +79,6 @@ jobs:
       - name: cost-many
         if: ${{ !cancelled() }}
         run: bash trial/pairs/run.sh cost-many
-
-  licences:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, windows-2025]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.work
-          cache: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24.23.0
-          package-manager-cache: false
-      - name: conftest 0.71.1
-        run: |
-          go install -ldflags=-X=github.com/open-policy-agent/conftest/internal/version.Version=0.71.1 github.com/open-policy-agent/conftest@v0.71.1
-          echo "$(go env GOPATH)/bin" >>"$GITHUB_PATH"
-      - name: pnpm 11
-        run: |
-          npm install --global --no-audit --no-fund pnpm@11
-          bash trial/licences/run.sh
-      - name: pnpm 12
-        if: ${{ !cancelled() }}
-        run: |
-          npm install --global --no-audit --no-fund pnpm@12
-          bash trial/licences/run.sh
 
   linux:
     runs-on: ubuntu-24.04

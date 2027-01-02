@@ -37,7 +37,7 @@ func TestTrialInitOfAPartNotFollowed(t *testing.T) {
 	}
 	version, _ := readManifest(t, from)["version"].(string)
 	const options = `{"rego":"package gragas.one\n\nimport rego.v1\n\ndeny contains \"one\" if input[_].contents.one\n"}`
-	files := tables(project{glob: "**/*.json", bound: []binding{{key: "one", options: options}}}, "conftest", "config")
+	files := tables(project{glob: "**/*.json", bound: []binding{{key: "one", scoped: true, options: options}}}, "conftest", "config")
 	// A second part, ts, with one draft rule that no tool holds.
 	also := func(name, old, new string) {
 		if !strings.Contains(files[name], old) {
