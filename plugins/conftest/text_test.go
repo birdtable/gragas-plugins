@@ -58,7 +58,7 @@ func TestTheScriptWritesTheDocumentTheProofWrites(t *testing.T) {
 		"blank.txt":     "\n\n  x  \n\n",
 		"é.txt":         "h\u00e9 \u2192 \U0001F600 \ufeff \ufffd\n",
 		"latin.txt":     "caf\xe9 \xc3 \xe2\x86 \xed\xa0\x80 \xc0\xaf \xf5\x80\x80\x80\n",
-		"nul.txt":       "a\x00b",
+		"zero.txt":      "a\x00b",
 		"nulend.txt":    "a\x00\nb",
 		"long.txt":      strings.Repeat("x\"y\u00e9", 2000) + "\n" + strings.Repeat("z", 100000),
 		// Long lines are cut in parts, which must not cut a character: these fall at every byte of one.
@@ -90,7 +90,7 @@ func TestTheScriptWritesTheDocumentTheProofWrites(t *testing.T) {
 	for _, line := range []string{
 		`{"path":"./backslash.txt","contents":"RUN a \\\n  b \\"},`,
 		`{"path":"./crlf.txt","contents":"a\r\nb\r\n"},`,
-		`{"path":"./nul.txt","binary":true},`,
+		`{"path":"./zero.txt","binary":true},`,
 		`{"path":"./tonul.txt","binary":true},`,
 		`{"path":"./quote.txt","contents":"say \"no\"\tor\u0001\u001f` + "\x7f" + `\n"},`,
 	} {
