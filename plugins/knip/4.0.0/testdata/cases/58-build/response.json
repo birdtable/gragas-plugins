@@ -3,7 +3,7 @@
     "files": [
       {
         "path": "knip.json",
-        "text": "{\"rules\":{\"binaries\":\"error\",\"catalog\":\"off\",\"catalogReferences\":\"off\",\"dependencies\":\"error\",\"devDependencies\":\"error\",\"duplicates\":\"off\",\"enumMembers\":\"off\",\"exports\":\"off\",\"files\":\"off\",\"namespaceMembers\":\"off\",\"optionalPeerDependencies\":\"off\",\"subpaths\":\"off\",\"types\":\"off\",\"unlisted\":\"error\",\"unresolved\":\"off\"},\"entry\":[\"src/index.ts!\"],\"project\":[\"src/**/*.ts!\"]}\n",
+        "text": "{\"rules\":{\"binaries\":\"error\",\"catalog\":\"off\",\"catalogReferences\":\"off\",\"dependencies\":\"error\",\"devDependencies\":\"error\",\"duplicates\":\"off\",\"enumMembers\":\"off\",\"exports\":\"off\",\"files\":\"off\",\"namespaceMembers\":\"off\",\"optionalPeerDependencies\":\"off\",\"subpaths\":\"off\",\"types\":\"off\",\"unlisted\":\"error\",\"unresolved\":\"off\"},\"ignoreIssues\":{\".gragas/presets/**\":[\"files\"]},\"entry\":[\"src/index.ts!\"],\"project\":[\"src/**/*.ts!\"]}\n",
         "role": "built",
         "folder": ""
       },

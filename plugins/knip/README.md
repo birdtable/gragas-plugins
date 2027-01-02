@@ -25,6 +25,10 @@ the line out again only takes the second run away, and `check` does not show it.
 
 ## The built file
 
+The built file always has `"ignoreIssues": {".gragas/presets/**": ["files"]}`: knip does not report a file there as
+unused, so the scripts that gragas places are not findings. Every other issue type is still reported there. The config
+may hold that value and no other, and `project.json` too.
+
 The built file is strict JSON with no mark comment. A project adds its own settings in `project.json` beside it, which
 is merged in (objects key by key, the project winning, a list the project writes its own whole) and held to the same
 allowlist as a config. The check shows the project's own `entry`, `project`, `paths` and `workspaces`, which say which
