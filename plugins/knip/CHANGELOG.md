@@ -6,6 +6,9 @@ Since 3.0.1. It is the only version the folder holds.
 
 **Changed**
 
+- `build` also writes `run.mjs`, and the run line is `node .gragas/presets/knip/run.mjs --config
+  .gragas/presets/knip/knip.json`. A project that has the earlier knip line in CI has to change it to this one.
+- A project can ask for knip's production run beside the usual one, with `"production": true` in `project.json`.
 - `build` writes
   `.gragas/presets/knip/knip.json` from the entries, with the project's `project.json` in it, and `compare` reads the
   project's own `rules`, `include` and `exclude` against what the rulebook asks.
