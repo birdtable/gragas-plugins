@@ -377,7 +377,17 @@ then needs. It is for Tailwind 4: the project installs `tailwindcss` itself, and
 
 A rule that is on names the project's stylesheet in its `entryPoint` option, and the build refuses one that does not:
 without it the rule judges by Tailwind's default theme. `entryPoint`, `cwd` and `tsconfig` are written from the
-repository's root, and hold in a run from any folder. The built file throws where the stylesheet is not there.
+repository's root, and hold in a run from any folder.
+
+Where the stylesheet is not there, every other rule judges as before, and each of these rules that names it reports
+once on each linted file: `not judged: the stylesheet "<path>" is not there`. No class is judged. The report has the
+entry's severity: a run with only warnings ends 0, and `--max-warnings 0` ends it 1. While these rules are on trial
+the same holds for all of them, since a trial is written as `warn`. What can silence the report:
+
+- a disable comment;
+- `--quiet`, which shows no warning, so a run with only warnings shows nothing and ends 0;
+- an old entry of the rule in ESLint's suppressions file, which counts by file and rule and takes the report for the
+  finding it held.
 
 The rules run the project's own code: the stylesheet's `@plugin` and `@config` files are loaded. What they pass over:
 

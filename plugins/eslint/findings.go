@@ -144,6 +144,21 @@ func results(req wire.FindingsRequest) (int, []map[string]json.RawMessage) {
 	return at, files
 }
 
+const (
+	noRuleWhy     = "eslint printed a message of no rule, which is no finding and not a clean file: "
+	unmatchedFile = "File ignored because no matching configuration was supplied."
+)
+
+// onlyUnmatched says that no object of the config takes the file, so ESLint linted nothing of it. A .css file is the
+// stylesheet a pair of the Tailwind rules holds beside the file it judges.
+func onlyUnmatched(messages []any) bool {
+	if len(messages) != 1 {
+		return false
+	}
+	msg, ok := messages[0].(object)
+	return ok && msg["ruleId"] == nil && msg["fatal"] != true && text(msg, "message") == unmatchedFile
+}
+
 // keyed is the request with a key on every message of the run that has no ruleId, or why the run is not one, where a
 // message can have none. A run that did not end as one that linted, and output that is not the JSON formatter's, are left for the
 // declarative read to name.
@@ -167,9 +182,16 @@ func keyed(req wire.FindingsRequest) (wire.FindingsRequest, string, error) {
 	if dec.Decode(&files) != nil {
 		return req, "", nil
 	}
-	changed := false
+	changed, linted, dropped := false, false, false
 	for _, f := range files {
 		messages, _ := f["messages"].([]any)
+		switch path, _ := f["filePath"].(string); {
+		case !onlyUnmatched(messages):
+			linted = true
+		case strings.HasSuffix(path, ".css"):
+			messages = []any{}
+			f["messages"], changed, dropped = messages, true, true
+		}
 		if told := silenced(f); len(told) > 0 {
 			messages = append(slices.Clone(messages), told...)
 			f["messages"], changed = messages, true
@@ -188,9 +210,12 @@ func keyed(req wire.FindingsRequest) (wire.FindingsRequest, string, error) {
 			case slices.ContainsFunc(unusedDirective, func(p string) bool { return strings.HasPrefix(said, p) }):
 				msg["ruleId"], changed = directivesKey, true
 			default:
-				return req, "eslint printed a message of no rule, which is no finding and not a clean file: " + said, nil
+				return req, noRuleWhy + said, nil
 			}
 		}
+	}
+	if dropped && !linted {
+		return req, noRuleWhy + unmatchedFile, nil
 	}
 	if !changed {
 		return req, "", nil

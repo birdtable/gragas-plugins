@@ -22,5 +22,8 @@
         "couldNotResolve": true
       }
     }
-  ]
+  ],
+  "options": {
+    "tsPreCompilationDeps": true
+  }
 }

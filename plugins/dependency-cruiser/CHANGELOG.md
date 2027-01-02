@@ -5,6 +5,9 @@
 Since 4.0.0.
 
 - `build` writes the config and `compare` reads the project's own. The project's config extends the built file.
+- The built file sets `tsPreCompilationDeps` to `true`, so every rule sees imports by `import type` too, one on layers
+  or on development dependencies as well as one on cycles: a project that breaks a rule by an `import type` alone is
+  red. `compare` names a config that sets it to `false`.
 - Built on gragas-plugin-sdk at commit 3b464163.
 - A project's config with an option off its default that can change what a check finds (`exclude`, `includeOnly`,
   `focus`, `maxDepth`, `moduleSystems` and any other, but for a `doNotFollow` of `node_modules`), and a JavaScript

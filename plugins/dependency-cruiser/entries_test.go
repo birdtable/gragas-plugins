@@ -9,7 +9,7 @@ import (
 )
 
 // TestAnEntrySaysWhatTheConfigLeavesOut: an option that can leave part of the graph out is in every entry's options,
-// under config.options beside the rule's from; an option at its default, and one that leaves the graph whole, is not.
+// under config.options beside the rule's from; an option at its default or at the value the built file sets, and one that leaves the graph whole, is not.
 func TestAnEntrySaysWhatTheConfigLeavesOut(t *testing.T) {
 	const plain = `"baseDir":"/s","outputTo":"-","outputType":"json","rulesFile":"/s/c","args":"probe.js","metrics":true,` +
 		`"combinedDependencies":false,"exoticRequireStrings":[],"externalModuleResolutionStrategy":"node_modules",` +
@@ -27,6 +27,9 @@ func TestAnEntrySaysWhatTheConfigLeavesOut(t *testing.T) {
 	}
 	if out := read(plain); strings.Contains(out, "config.options") {
 		t.Errorf("the defaults carry options: %s", out)
+	}
+	if out := read(strings.Replace(plain, `"tsPreCompilationDeps":false`, `"tsPreCompilationDeps":true`, 1)); strings.Contains(out, "config.options") {
+		t.Errorf("the value the built file sets is said: %s", out)
 	}
 	if out := read(plain + `,"cache":false`); strings.Contains(out, "config.options") {
 		t.Errorf("a cache switched off carries options: %s", out)

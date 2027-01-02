@@ -23,7 +23,9 @@ Since 5.1.3. It is the only version the folder holds.
 - A proof of `import-x/no-extraneous-dependencies` places a `package.json` that declares no dependency, where the
   example brings none.
 - The rules of `eslint-plugin-better-tailwindcss` 4.12.0, for Tailwind 4. Each names the project's stylesheet, from the
-  repository's root, and the built file throws where that is not there.
+  repository's root. Where that is not there, each rule reports every linted file as not judged, and the other rules
+  judge as before.
+- A `.css` file handed to ESLint beside a file it linted, and that no config takes, counts as no finding.
 
 **Changed**
 
