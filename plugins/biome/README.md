@@ -52,6 +52,9 @@ An entry's `files` and `exempt` globs are read from the project's root, and what
 no file outside it. Where the plugin cannot tell what a `files` glob reaches in a folder, it checks every file there and
 lists the rule as not done.
 
+Where two entries of one key meet in a file, the stricter holds: one that fails over one that does not, then the lower
+number. A decision that cannot be carried out for that reason is listed as not done.
+
 ## Comments
 
 `biome-ignore`, `biome-ignore-all` and `biome-ignore-start` comments that reach a lint rule are listed.

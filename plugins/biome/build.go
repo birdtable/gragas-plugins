@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -168,7 +169,13 @@ type building struct {
 	missed []wire.NotDone
 }
 
+// miss names a part not carried out, once for a rule, a part and a folder.
 func (b *building) miss(rule, what, why, folder string) {
+	if slices.ContainsFunc(b.missed, func(m wire.NotDone) bool {
+		return m.Rule == rule && m.What == what && slices.Equal(m.Folders, []string{folder})
+	}) {
+		return
+	}
 	b.missed = append(b.missed, wire.NotDone{Rule: rule, What: what, Why: why, Folders: []string{folder}})
 }
 
@@ -248,11 +255,8 @@ func within(folder, glob string) (held string, told bool) {
 		case i >= len(parts):
 			return all, false
 		case parts[i] == "**":
-			// A name between the "**" and the file could stand for one of the folder's own.
-			for _, part := range parts[i+1 : max(len(parts)-1, i+1)] {
-				if part != "**" && (strings.ContainsAny(part, globMeta) || slices.Contains(names[i:], part)) {
-					return all, false
-				}
+			if couldName(parts[i+1:], names[i:]) {
+				return all, false
 			}
 			return path.Join(globbed(folder), strings.Join(parts[i:], "/")), true
 		case parts[i] == name || parts[i] == "*":
@@ -268,47 +272,141 @@ func within(folder, glob string) (held string, told bool) {
 	return path.Join(globbed(folder), strings.Join(parts[len(names):], "/")), true
 }
 
+// couldName says whether what follows a "**" could stand for one of these folder names: gragas reads a glob that
+// matches a folder as reaching the files in it. A plain "*" or "**" at the end means any file and no name.
+func couldName(parts, names []string) bool {
+	for i, part := range parts {
+		switch {
+		case part == "**":
+		case i < len(parts)-1:
+			if strings.ContainsAny(part, globMeta) || slices.Contains(names, part) {
+				return true
+			}
+		case part != "*":
+			if slices.ContainsFunc(names, func(name string) bool { return matches(part, name) }) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// matches says whether a part of a glob matches a name, braces read one level deep. A part it cannot read matches.
+func matches(part, name string) bool {
+	before, rest, open := strings.Cut(part, "{")
+	if !open {
+		ok, err := path.Match(part, name)
+		return ok || err != nil
+	}
+	among, after, closed := strings.Cut(rest, "}")
+	return !closed || slices.ContainsFunc(strings.Split(among, ","), func(a string) bool { return matches(before+a+after, name) })
+}
+
+// part is what one entry sets its rule to on some files, and what the project decided of the rules it holds.
+type part struct {
+	key      string
+	includes []string
+	set      setting
+	decided  []decision
+}
+
+type decision struct{ rule, what string }
+
+// strength orders two settings of one key: one that fails over one that does not, then the lower number.
+func strength(a, b setting) int {
+	number := func(s setting) int {
+		var options map[string]any
+		if json.Unmarshal(s.Options, &options) == nil {
+			if n, ok := options[maxOption].(float64); ok {
+				return int(n)
+			}
+		}
+		return biomeNumber
+	}
+	level := func(s setting) int { return slices.Index([]string{off, info, fails}, s.Level) }
+	return cmp.Or(cmp.Compare(level(a), level(b)), cmp.Compare(number(b), number(a)))
+}
+
+// meet says whether two lists of includes could hold one file. It is false only where no two of their globs can: a
+// name of one differs from the other's before either has a pattern.
+func meet(a, b []string) bool {
+	apart := func(x, y string) bool {
+		xs, ys := strings.Split(x, "/"), strings.Split(y, "/")
+		for i := range min(len(xs), len(ys)) {
+			if strings.ContainsAny(xs[i], globMeta) || strings.ContainsAny(ys[i], globMeta) {
+				return false
+			}
+			if xs[i] != ys[i] {
+				return true
+			}
+		}
+		return false
+	}
+	positive := func(g string) bool { return !strings.HasPrefix(g, "!") }
+	return slices.ContainsFunc(a, func(x string) bool {
+		return positive(x) && slices.ContainsFunc(b, func(y string) bool { return positive(y) && !apart(x, y) })
+	})
+}
+
+// layered are the overrides of one folder. The first turns every rule off; the parts follow from the weakest to the
+// strictest, so that where two meet the stricter holds.
+func layered(folder string, keys []string, parts []part) []override {
+	all := path.Join(globbed(folder), "**")
+	first := override{Includes: []string{all}}
+	first.Linter.Rules = ruleSet{}
+	for _, key := range keys {
+		first.Linter.Rules.set(key, setting{Level: off})
+	}
+	parts = slices.DeleteFunc(slices.Clone(parts), func(p part) bool { return p.set.Level == off })
+	slices.SortStableFunc(parts, func(a, b part) int { return strength(a.set, b.set) })
+	out := []override{first}
+	seen := map[string]bool{}
+	for _, p := range parts {
+		// The weakest of a key can stand in the first override, where it is for the whole folder.
+		whole := !seen[p.key] && slices.Equal(p.includes, first.Includes)
+		seen[p.key] = true
+		switch last := len(out) - 1; {
+		case whole:
+			first.Linter.Rules.set(p.key, p.set)
+		case last > 0 && slices.Equal(out[last].Includes, p.includes):
+			out[last].Linter.Rules.set(p.key, p.set)
+		default:
+			o := override{Includes: p.includes}
+			o.Linter.Rules = ruleSet{}
+			o.Linter.Rules.set(p.key, p.set)
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
 func (b *building) folder(folder string) ([]override, error) {
 	pkg, ok := b.owner(folder)
-	all := ruleSet{}
-	for _, key := range b.keys {
-		all.set(key, setting{Level: off})
-	}
-	type group struct {
-		includes []string
-		rules    ruleSet
-		said     map[string]setting
-	}
-	// The groups of globs that could not be told come first, so that the others stand over them.
-	var untold, scoped []*group
-	byFiles := map[string]*group{}
-	plain := map[string]setting{}
+	var parts []part
 	for _, e := range pkg.Entries {
 		if !ok {
 			break
 		}
-		to, said := all, plain
+		includes := []string{path.Join(globbed(folder), "**")}
+		var untold []string
 		if !whole(e) {
-			var includes []string
-			told := true
+			var held []string
 			for _, g := range e.Files {
-				held, sure := within(folder, g)
-				if !sure {
-					told = false
-					for _, r := range e.Rules {
-						b.miss(r, "files", fmt.Sprintf("the plugin cannot tell what %q reaches in this folder, so %s checks every file in it", g, e.Key), folder)
-					}
+				in, told := within(folder, g)
+				if !told {
+					untold = append(untold, g)
 				}
-				if held != "" {
-					includes = append(includes, held)
+				if in != "" {
+					held = append(held, in)
 				}
 			}
 			switch {
 			case len(e.Files) == 0:
-				includes = []string{path.Join(globbed(folder), "**")}
-			case len(includes) == 0:
+			case len(held) == 0:
 				// The entry is for no file of this folder.
 				continue
+			default:
+				includes = held
 			}
 			// An exempt only takes files out of the includes before it, so it stands as it is written.
 			for _, g := range e.Exempt {
@@ -317,44 +415,40 @@ func (b *building) folder(folder string) ([]override, error) {
 				}
 				includes = append(includes, "!"+g)
 			}
-			id := strings.Join(includes, "\x00")
-			if byFiles[id] == nil {
-				byFiles[id] = &group{includes: includes, rules: ruleSet{}, said: map[string]setting{}}
-				if told {
-					scoped = append(scoped, byFiles[id])
-				} else {
-					untold = append(untold, byFiles[id])
-				}
-			}
-			to, said = byFiles[id].rules, byFiles[id].said
 		}
-		s, err := b.setting(e, folder)
+		s, decided, err := b.setting(e, folder)
 		if err != nil {
 			return nil, err
 		}
-		// Of two entries of one key the one that fails wins.
-		if was, had := said[e.Key]; had && (was.Level == fails || s.Level == off) {
+		if s.Level != off {
+			for _, g := range untold {
+				for _, r := range e.Rules {
+					b.miss(r, "files", fmt.Sprintf("the plugin cannot tell what %q reaches in this folder, so %s checks every file in it", g, e.Key), folder)
+				}
+			}
+		}
+		parts = append(parts, part{key: e.Key, includes: includes, set: s, decided: decided})
+	}
+	// A decision that loosens one entry does not loosen a stricter one of the same key on the same files.
+	for _, p := range parts {
+		if !slices.ContainsFunc(parts, func(q part) bool {
+			return q.key == p.key && strength(q.set, p.set) > 0 && meet(p.includes, q.includes)
+		}) {
 			continue
 		}
-		said[e.Key] = s
-		to.set(e.Key, s)
+		for _, d := range p.decided {
+			b.miss(d.rule, d.what, p.key+" stays stricter where another rule holds the same files", folder)
+		}
 	}
-	first := override{Includes: []string{path.Join(globbed(folder), "**")}}
-	first.Linter.Rules = all
-	out := []override{first}
-	for _, g := range slices.Concat(untold, scoped) {
-		o := override{Includes: g.includes}
-		o.Linter.Rules = g.rules
-		out = append(out, o)
-	}
-	return out, nil
+	return layered(folder, b.keys, parts), nil
 }
 
-// setting is an entry's rule in a folder, with what the project decided of the rules it holds.
-func (b *building) setting(e wire.BuildEntry, folder string) (setting, error) {
+// setting is an entry's rule in a folder, with what the project decided of the rules it holds, and the decisions that
+// are for one of them.
+func (b *building) setting(e wire.BuildEntry, folder string) (setting, []decision, error) {
 	s := setting{Level: off}
 	if e.Off {
-		return s, nil
+		return s, nil, nil
 	}
 	s.Level = fails
 	// A warning fails a run under --error-on-warnings, and a trial must not: both are written as info.
@@ -366,16 +460,24 @@ func (b *building) setting(e wire.BuildEntry, folder string) (setting, error) {
 		// asked has read them as an object.
 		_ = json.Unmarshal(e.Options, &options)
 	}
-	if n, ok := number(e.Value); ok {
-		options[maxOption] = n
+	entrys, given := number(e.Value)
+	if !given {
+		entrys = biomeNumber
+		if n, ok := options[maxOption].(float64); ok {
+			entrys = int(n)
+		}
 	}
+	var decided []decision
 	var gone, low []string
+	numbers := map[string]int{}
 	for _, r := range e.Rules {
 		if slices.ContainsFunc(b.req.LeftOut, func(l wire.RuleLeftOut) bool { return l.Rule == r && reaches(l.Folders, folder) }) {
 			gone = append(gone, r)
+			decided = append(decided, decision{r, "leave-out"})
 		}
 		if slices.ContainsFunc(b.req.Level, func(l wire.RuleLevel) bool { return l.Rule == r && reaches(l.Folders, folder) }) {
 			low = append(low, r)
+			decided = append(decided, decision{r, "level-warn"})
 		}
 		for _, c := range b.req.Changed {
 			if c.Rule != r || c.Key != e.Key || !reaches(c.Folders, folder) {
@@ -386,14 +488,39 @@ func (b *building) setting(e wire.BuildEntry, folder string) (setting, error) {
 				b.miss(r, "change", "the plugin changes only the number of "+complexity+", to a whole number from 1", folder)
 				continue
 			}
-			options[maxOption] = n
+			numbers[r] = n
+			if n > entrys {
+				decided = append(decided, decision{r, "change"})
+			}
 		}
 	}
-	decided := len(slices.Compact(slices.Sorted(slices.Values(slices.Concat(gone, low)))))
+	// Of the rules that stay on, the lowest number holds: one raised for a rule is not another's.
+	lowest := 0
+	for _, r := range e.Rules {
+		n, changed := numbers[r]
+		if !changed {
+			n = entrys
+		}
+		if !slices.Contains(gone, r) && (lowest == 0 || n < lowest) {
+			lowest = n
+		}
+	}
+	for _, r := range e.Rules {
+		if n, changed := numbers[r]; changed && lowest > 0 && n > lowest {
+			b.miss(r, "change", e.Key+" keeps the lower number of another rule", folder)
+		}
+	}
+	switch {
+	case len(numbers) > 0 && lowest > 0:
+		options[maxOption] = lowest
+	case given:
+		options[maxOption] = entrys
+	}
+	over := len(slices.Compact(slices.Sorted(slices.Values(slices.Concat(gone, low)))))
 	switch {
 	case len(e.Rules) > 0 && len(gone) == len(e.Rules):
-		return setting{Level: off}, nil
-	case len(e.Rules) > 0 && decided == len(e.Rules):
+		return setting{Level: off}, decided, nil
+	case len(e.Rules) > 0 && over == len(e.Rules):
 		s.Level = info
 	default:
 		for _, r := range gone {
@@ -406,9 +533,9 @@ func (b *building) setting(e wire.BuildEntry, folder string) (setting, error) {
 	if len(options) > 0 {
 		data, err := json.Marshal(options)
 		if err != nil {
-			return s, plugin.Bugf("the options of %s did not encode: %v", e.Key, err)
+			return s, nil, plugin.Bugf("the options of %s did not encode: %v", e.Key, err)
 		}
 		s.Options = data
 	}
-	return s, nil
+	return s, decided, nil
 }
