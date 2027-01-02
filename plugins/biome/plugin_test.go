@@ -50,7 +50,7 @@ func TestARunPlacesTheConfigAndNamesEveryFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	run := got.Steps[0].Run
-	want(t, fmt.Sprint(run.Place[0].Path, run.Argv), "rules.json[lint --config-path={scratch}/rules.json --error-on-warnings --reporter=json {scratch}/a.ts]")
+	want(t, fmt.Sprint(run.Place[0].Path, run.Argv), "rules.json[lint --config-path {scratch}/rules.json --error-on-warnings --reporter=json {scratch}/a.ts]")
 	for _, bad := range []string{"../a.ts", "a*.ts", "rules.json"} {
 		req.Fixtures = []string{bad}
 		if _, err := (Biome{}).Plan(req); err == nil {

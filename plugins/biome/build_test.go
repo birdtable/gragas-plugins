@@ -12,7 +12,7 @@ import (
 const rule = "ts.size.1"
 
 func entry(value string) wire.BuildEntry {
-	e := wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: complexity, Target: "source", Severity: wire.SeverityError, Rules: []string{rule}}}
+	e := wire.BuildEntry{PresetEntry: wire.PresetEntry{Key: complexity, Target: "source", Severity: wire.SeverityError, Rules: []string{rule}}, Files: []string{"repository"}, Exempt: []string{}}
 	if value != "" {
 		e.Value = wire.Value(value)
 	}
@@ -20,7 +20,7 @@ func entry(value string) wire.BuildEntry {
 }
 
 func request(entries ...wire.BuildEntry) wire.BuildRequest {
-	return wire.BuildRequest{ToolVersion: "2.6.12", Packages: []wire.BuildPackage{{Entries: entries}}}
+	return wire.BuildRequest{ToolVersion: "2.6.12", VersionFrom: "manifest", Inputs: []wire.File{}, Places: map[string]wire.Value{}, Packages: []wire.BuildPackage{{Tags: []string{}, Entries: append([]wire.BuildEntry{}, entries...)}}, Own: []wire.File{}, LeftOut: []wire.RuleLeftOut{}, Level: []wire.RuleLevel{}, Changed: []wire.RuleChange{}, Shown: []wire.RuleChange{}, StandsAt: ".gragas/presets/biome"}
 }
 
 // build is the response and its rules.json.

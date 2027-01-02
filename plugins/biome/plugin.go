@@ -55,7 +55,7 @@ func (Biome) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if len(req.Fixtures) == 0 {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/fixtures", "a run needs a file to lint")
 	}
-	argv := []string{"lint", "--config-path={scratch}/" + configName, "--error-on-warnings", "--reporter=json"}
+	argv := []string{"lint", "--config-path", "{scratch}/" + configName, "--error-on-warnings", "--reporter=json"}
 	for i, f := range req.Fixtures {
 		at := fmt.Sprintf("/body/fixtures/%d", i)
 		switch {

@@ -1,0 +1,159 @@
+// This test is a member of the Taskfile's plugins-pnpm: it needs node with npm, git and the npm registry, so go-tests
+// does not run it (the folder's leading underscore keeps it out of `./...`). HOME and the npm cache are in the test's
+// own temp folder. The built script and config are those of the committed build case, which TestCases holds to what
+// build writes: the complexity rule at 20.
+
+package npmcheck
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/go-testkit"
+)
+
+const presets = ".gragas/presets/biome/"
+
+// over is a function of complexity 21, and under one of 1.
+var (
+	over  = "export function f(a: number) {\n" + strings.Repeat("  if (a) {\n", 6) + "    a++\n" + strings.Repeat("  }\n", 6) + "  return a\n}\n"
+	under = "export function f(a: number) {\n  return a ? 1 : 2\n}\n"
+)
+
+type world struct {
+	t         *testing.T
+	dir, home string
+	env       []string
+}
+
+// run runs a program in dir with a home of its own. A program that could not start fails the test, never skips it.
+func (w *world) run(program string, args ...string) (int, string) {
+	w.t.Helper()
+	path, err := exec.LookPath(program)
+	if err != nil {
+		w.t.Fatalf("%s could not run: %v: the test needs node with npm, and git", program, err)
+	}
+	env := testkit.ChildEnv(w.t)
+	env.Set(testkit.Home, w.home)
+	own := env.Environ(append([]string{"PATH=" + os.Getenv("PATH"), "npm_config_cache=" + filepath.Join(w.home, "cache")}, w.env...)...)
+	r := testkit.Program(path).Dir(w.dir).Env(own...).Run(args...)
+	if r.Code < 0 {
+		w.t.Fatalf("%s could not run: %s", program, r.Stderr)
+	}
+	return r.Code, r.Out()
+}
+
+func (w *world) ok(program string, args ...string) {
+	w.t.Helper()
+	if code, out := w.run(program, args...); code != 0 {
+		w.t.Fatalf("%s %v exited %d:\n%s", program, args, code, out)
+	}
+}
+
+func (w *world) write(name, data string) {
+	w.t.Helper()
+	file := filepath.Join(w.dir, name)
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		w.t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(data), 0o644); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+func read(t *testing.T, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// locked installs the locked Biome in a temp folder.
+func locked(t *testing.T) (string, string) {
+	t.Helper()
+	w := &world{t: t, dir: testkit.TempDir(t), home: testkit.TempDir(t)}
+	for _, name := range []string{"package.json", "package-lock.json"} {
+		w.write(name, string(read(t, filepath.Join("..", "..", "..", "tools", "biome", name))))
+	}
+	w.ok("npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund")
+	return filepath.Join(w.dir, "node_modules"), w.home
+}
+
+// built are the files of the committed build case.
+func built(t *testing.T) map[string]string {
+	t.Helper()
+	var answer struct {
+		OK struct {
+			Files []struct{ Path, Text string }
+		}
+	}
+	if err := json.Unmarshal(read(t, filepath.Join("..", "1.0.0", "testdata", "cases", "1-build", "response.json")), &answer); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for _, f := range answer.OK.Files {
+		out[f.Path] = f.Text
+	}
+	return out
+}
+
+// TestTheBuiltScriptJudgesAProject: one repository, changed case by case, linted by the built script and the locked
+// Biome.
+func TestTheBuiltScriptJudgesAProject(t *testing.T) {
+	modules, home := locked(t)
+	files := built(t)
+	for name, c := range map[string]struct {
+		add    map[string]string
+		env    []string
+		change func(string) string
+		green  bool
+		says   string
+	}{
+		"good":  {add: map[string]string{"src/a.ts": under}, green: true},
+		"bad":   {add: map[string]string{"src/a.ts": over}, says: "noExcessiveCognitiveComplexity"},
+		"a tsx": {add: map[string]string{"src/a.tsx": over}, says: "noExcessiveCognitiveComplexity"},
+		"the project's own file at the root turns the linter off": {add: map[string]string{"src/a.ts": over, "biome.json": `{"linter":{"enabled":false}}`}, says: "noExcessiveCognitiveComplexity"},
+		"a nested biome.json":                   {add: map[string]string{"web/a.ts": over, "web/biome.json": `{"linter":{"enabled":false}}`}, says: "noExcessiveCognitiveComplexity"},
+		"a nested biome.jsonc":                  {add: map[string]string{"web/a.ts": over, "web/biome.jsonc": `{"linter":{"enabled":false}}`}, says: "noExcessiveCognitiveComplexity"},
+		"a nested .biome.json":                  {add: map[string]string{"web/a.ts": over, "web/.biome.json": `{"linter":{"enabled":false}}`}, says: "noExcessiveCognitiveComplexity"},
+		"a nested .biome.jsonc":                 {add: map[string]string{"web/a.ts": over, "web/.biome.jsonc": `{"linter":{"enabled":false}}`}, says: "noExcessiveCognitiveComplexity"},
+		"bytes that are no UTF-8":               {add: map[string]string{"src/a.ts": under, "src/b.ts": "\xff\xfe\x00f\x00"}, says: "error"},
+		"a file that does not parse":            {add: map[string]string{"src/a.ts": "export function (\n"}, says: "error"},
+		"a capital ending":                      {add: map[string]string{"src/a.ts": under, "src/b.TS": over}, says: "capital letters"},
+		"no code file":                          {add: map[string]string{"README.md": "x\n"}, says: "error"},
+		"an ignore comment left open":           {add: map[string]string{"src/a.ts": "// biome-ignore-start lint: x\n" + under}, says: "biome:"},
+		"another program named for Biome's":     {add: map[string]string{"src/a.ts": over}, env: []string{"BIOME_BINARY=/usr/bin/true"}, says: "noExcessiveCognitiveComplexity"},
+		"a rule's name that is none of Biome's": {add: map[string]string{"src/a.ts": under}, change: func(s string) string { return strings.ReplaceAll(s, "noExcessiveCognitiveComplexity", "noSuchRule") }, says: "error"},
+		"a number of 25": {add: map[string]string{"src/a.ts": over}, change: func(s string) string {
+			return strings.Replace(s, `"maxAllowedComplexity": 20`, `"maxAllowedComplexity": 25`, 1)
+		}, green: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := &world{t: t, dir: testkit.TempDir(t), home: home, env: c.env}
+			for file, text := range files {
+				if file == "rules.json" && c.change != nil {
+					text = c.change(text)
+				}
+				w.write(presets+file, text)
+			}
+			testkit.Link(t, modules, filepath.Join(w.dir, "node_modules"))
+			w.write("package.json", "{}\n")
+			w.write(".gitignore", "node_modules\n")
+			for file, text := range c.add {
+				w.write(file, text)
+			}
+			w.ok("git", "init", "-q")
+			w.ok("git", "add", "-A", ".")
+			code, out := w.run("node", presets+"run.mjs")
+			if (code == 0) != c.green || !strings.Contains(out, c.says) {
+				t.Errorf("exit %d, want green %v and %q in:\n%s", code, c.green, c.says, out)
+			}
+		})
+	}
+}

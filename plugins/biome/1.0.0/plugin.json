@@ -1,0 +1,41 @@
+{
+  "contract": 4,
+  "needs": ["off-entries", "compare-unseen", "installed-at", "installed-link", "version-ends-at"],
+  "kind": "tool",
+  "name": "biome",
+  "version": "1.0.0",
+  "tool": "biome",
+  "tool_versions": ">=2.6.12 <2.6.13",
+  "targets": ["source"],
+  "provides": ["plan", "entries", "build", "compare", "comments"],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "config_loads_code": false,
+  "code_configs": [],
+  "build": {"own": "project.json", "names": ["run.mjs", "rules.json", "shown.json"], "inputs": [], "mark": false},
+  "place": ["run.mjs", "rules.json"],
+  "setting": {"file": "rules.json", "argv": ["--config-path", "{file}"]},
+  "config": {"files": ["biome.json", "biome.jsonc", ".biome.json", ".biome.jsonc"]},
+  "comments": {"files": ["**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts", "**/*.vue"]},
+  "waive": {"comment": "// biome-ignore lint/{entry}: gragas waiver {waiver}"},
+  "wiring": {
+    "run_line": "node .gragas/presets/biome/run.mjs",
+    "install": ["npm", "install", "--save-dev", "--save-exact", "@biomejs/biome@2.6.12"]
+  },
+  "resolve_from": "node_modules",
+  "installed_at": ["node_modules/.pnpm/@biomejs+biome@{version}/node_modules/@biomejs/biome"],
+  "installed_link": "node_modules/@biomejs/biome",
+  "version_ends_at": "_",
+  "locate": {"manifest": "package.json", "name": "/name", "version": "/version"},
+  "programs": [
+    {
+      "id": "biome",
+      "versions": ">=2.6.12 <2.6.13",
+      "version_argv": ["--version"],
+      "manifest": "node_modules/@biomejs/biome/package.json",
+      "script_at": "/bin/biome",
+      "interpreter": "node"
+    }
+  ]
+}
