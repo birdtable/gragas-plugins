@@ -1,0 +1,15 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "format",
+        "message": "prettier-ignore keeps code from the format check",
+        "path": "ignored.ts",
+        "line": 1,
+        "column": 4,
+        "severity": "error"
+      }
+    ]
+  }
+}
