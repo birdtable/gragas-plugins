@@ -84,14 +84,16 @@ func listed(text string) string {
 // written is a config's text with its comments blanked, byte for byte, so that no key and no bracket is read out of one
 // or hidden by one. Each blank of its code is spaces too, CR and LF apart, so a pattern's "\s" reads what JavaScript
 // reads as blank.
-func written(f wire.Config) string {
-	return overParts(f.Data.Text(), func(s string) string {
+func written(f wire.Config) string { return writtenText(f.Data.Text()) }
+
+var writtenText = remembered(func(text string) string {
+	return overParts(text, func(s string) string {
 		if comment(s) {
 			return strings.Repeat(" ", len(s))
 		}
 		return s
 	}, spaced)
-}
+})
 
 // spaced is code with each blank but CR and LF written as spaces, as many as it has bytes.
 func spaced(code string) string {
@@ -361,6 +363,12 @@ func withNotLookedAt(whole []string, resp wire.EntriesResponse, left ...string) 
 // folders is the folders the config's text names under files and ignores, sorted. A pattern that is built or imported is
 // not seen. The patterns of the plugin's own ignore name none there.
 func folders(config []wire.Config) []string {
+	return slices.Clone(foldersOf.of(config))
+}
+
+var foldersOf = &perConfig[[]string]{f: namedFolders}
+
+func namedFolders(config []wire.Config) []string {
 	var out []string
 	for _, p := range patterns(config) {
 		if dir := folder(p); dir != "" && !inNodeModules(dir) && !slices.Contains(ownIgnored, p) {

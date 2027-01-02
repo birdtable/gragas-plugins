@@ -33,7 +33,9 @@ func ofPreset(pattern string, stories bool) bool {
 
 // masked is the text with its comments blanked and the inside of its texts filled, byte for byte, so that brackets and
 // commas are the code's own.
-func masked(text string) string {
+var masked = remembered(maskedText)
+
+func maskedText(text string) string {
 	return overLexemes(text, func(s string) string {
 		if comment(s) {
 			return strings.Repeat(" ", len(s))

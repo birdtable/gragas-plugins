@@ -125,6 +125,10 @@ func templateLength(code string) int {
 	return 0
 }
 
+// lexed is the bytes of text lexed so far in this process: what a call costs in gragas, which interprets the module,
+// grows with it, and a test holds the plan of a large config to a few reads of its text.
+var lexed int
+
 // comment says whether a lexeme is a comment.
 func comment(s string) bool {
 	return strings.HasPrefix(s, "//") || strings.HasPrefix(s, "/*") || strings.HasPrefix(s, "#!")
@@ -137,6 +141,7 @@ func overLexemes(code string, with func(string) string) string {
 
 // overParts is overLexemes, with what stands between two of them replaced by what between returns for it.
 func overParts(code string, with, between func(string) string) string {
+	lexed += len(code)
 	var b strings.Builder
 	var last byte
 	from := 0

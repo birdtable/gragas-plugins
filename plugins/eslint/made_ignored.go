@@ -35,10 +35,27 @@ var (
 
 // probedFolders is folders, without each made folder that the config ignores as a whole.
 func probedFolders(config []wire.Config) []string {
+	return slices.Clone(probedFoldersOf.of(config))
+}
+
+var probedFoldersOf = &perConfig[[]string]{f: func(config []wire.Config) []string {
 	return slices.DeleteFunc(folders(config), func(dir string) bool {
 		return slices.Contains(unprobed, dir) && ignoredAsAWhole(config, strings.TrimSuffix(dir, "/"))
 	})
+}}
+
+// globalIgnores is what a config's text tells of its global ignores, whichever folder is asked of.
+type globalIgnores struct {
+	// read is false where something in the text may bring an ignored folder back unseen.
+	read       bool
+	text, code string
+	// global are the spans of the lists of patterns of the global ignores, and opens where each of those starts
+	global [][2]int
+	opens  []int
+	quoted [][]int
 }
+
+var globalIgnoresOf = remembered(readGlobalIgnores)
 
 // ignoredAsAWhole says whether the one config's text ignores the folder of that name as a whole in a global ignore, and
 // names it nowhere else.
@@ -46,11 +63,41 @@ func ignoredAsAWhole(config []wire.Config, name string) bool {
 	if len(config) != 1 || config[0].Data == nil {
 		return false
 	}
-	text := written(config[0])
+	g := globalIgnoresOf(written(config[0]))
+	if !g.read {
+		return false
+	}
+	text := g.text
+	mention := regexp.MustCompile(`(?:^|[/!{,(|])` + regexp.QuoteMeta(name) + `(?:$|[/},)|])`)
+	whole := regexp.MustCompile(`^(?:\./)?(?:\*\*/)?` + regexp.QuoteMeta(name) + `(?:/(?:\*\*)?)?$`)
+	// first is the first global ignore that names the folder: in a flat list a later pattern wins
+	first := -1
+	for _, at := range g.quoted {
+		s := text[at[0]+1 : at[1]-1]
+		// an escape can spell a negation
+		if strings.HasPrefix(s, "!") || strings.Contains(s, `\`) {
+			return false
+		}
+		if !mention.MatchString(s) {
+			continue
+		}
+		in := slices.IndexFunc(g.global, func(span [2]int) bool { return span[0] <= at[0] && at[1] <= span[1] })
+		if in < 0 || !whole.MatchString(s) {
+			return false
+		}
+		if first < 0 {
+			first = g.opens[in]
+		}
+	}
+	return first >= 0 && knownAfter(g.code, text, first)
+}
+
+// readGlobalIgnores reads the global ignores of a config's text, its comments blanked.
+func readGlobalIgnores(text string) globalIgnores {
 	code := masked(text)
 	if basePath.MatchString(text) || shorthand.MatchString(code) || ignoreSource.MatchString(code) ||
 		len(unfollowedKeys(text)) > 0 || len(htmlComments(text)) > 0 {
-		return false
+		return globalIgnores{}
 	}
 	// global are the spans of the lists of patterns of the global ignores
 	var global [][2]int
@@ -63,11 +110,11 @@ func ignoredAsAWhole(config []wire.Config, name string) bool {
 		list := listed(text[at[1]:])
 		// an ignore that is not written out as a list or a text may hold anything
 		if list == "" || strings.Trim(overLexemes(list, unbuilt), "[], \t\r\n") != "" {
-			return false
+			return globalIgnores{}
 		}
 		after := strings.TrimLeft(text[at[1]+len(list):], " \t\r\n")
 		if after != "" && !strings.ContainsRune(",})]", rune(after[0])) {
-			return false
+			return globalIgnores{}
 		}
 		if strings.HasPrefix(text[at[0]:], "globalIgnores") {
 			if inList(code, at[0]) {
@@ -80,28 +127,7 @@ func ignoredAsAWhole(config []wire.Config, name string) bool {
 			global, opens = append(global, [2]int{at[1], at[1] + len(list)}), append(opens, from)
 		}
 	}
-	mention := regexp.MustCompile(`(?:^|[/!{,(|])` + regexp.QuoteMeta(name) + `(?:$|[/},)|])`)
-	whole := regexp.MustCompile(`^(?:\./)?(?:\*\*/)?` + regexp.QuoteMeta(name) + `(?:/(?:\*\*)?)?$`)
-	// first is the first global ignore that names the folder: in a flat list a later pattern wins
-	first := -1
-	for _, at := range quoted.FindAllStringSubmatchIndex(text, -1) {
-		s := text[at[0]+1 : at[1]-1]
-		// an escape can spell a negation
-		if strings.HasPrefix(s, "!") || strings.Contains(s, `\`) {
-			return false
-		}
-		if !mention.MatchString(s) {
-			continue
-		}
-		in := slices.IndexFunc(global, func(g [2]int) bool { return g[0] <= at[0] && at[1] <= g[1] })
-		if in < 0 || !whole.MatchString(s) {
-			return false
-		}
-		if first < 0 {
-			first = opens[in]
-		}
-	}
-	return first >= 0 && knownAfter(code, text, first)
+	return globalIgnores{read: true, text: text, code: code, global: global, opens: opens, quoted: quoted.FindAllStringSubmatchIndex(text, -1)}
 }
 
 // inList says whether what stands at at is an item of the config's own list: after the export, inside nothing but
