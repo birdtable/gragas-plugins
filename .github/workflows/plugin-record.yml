@@ -17,7 +17,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tool: ['6.44.1', '6.48.0']
+        include:
+          # Each release has case numbers of its own, so the answers of the two jobs lie side by side.
+          - { tool: '6.44.1', entries: '60', planted: '61', clean: '62' }
+          - { tool: '6.48.0', entries: '63', planted: '64', clean: '65' }
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -38,12 +41,17 @@ jobs:
         shell: bash
         env:
           TOOL: ${{ matrix.tool }}
+          ENTRIES: ${{ matrix.entries }}
+          PLANTED: ${{ matrix.planted }}
+          CLEAN: ${{ matrix.clean }}
         run: |
           set -euo pipefail
           cp "trial/ranges/knip-$TOOL/package.json" "trial/ranges/knip-$TOOL/package-lock.json" tools/knip/
           sed -i -E "s/\"version\": \"[0-9.]+\"/\"version\": \"$TOOL\"/" plugins/knip/4.0.0/testdata/record.json
+          sed -i -e "s/\"case\": 60}/\"case\": $ENTRIES}/" -e "s/\"case\": 61}/\"case\": $PLANTED}/" -e "s/\"case\": 62}/\"case\": $CLEAN}/" plugins/knip/4.0.0/testdata/record.json
           git rm -qr plugins/knip/4.0.0/testdata/recordings
-          sed -i "s#recordings/6.56.0/#recordings/$TOOL/#" plugins/knip/report_test.go
+          # The recorder names a raw file after its case: <case>-findings-0-0.stdout, below the release's folder.
+          sed -i -e "s#recordings/6.56.0/#recordings/$TOOL/#" -e 's#"/0-0.stdout"#"-0-0.stdout"#' -e "s#call-2-findings#$PLANTED-findings#" -e "s#call-3-findings#$CLEAN-findings#" plugins/knip/report_test.go
           git -c user.name=plugin-record -c user.email=plugin-record@users.noreply.github.com commit -qam "knip $TOOL for this run"
       - name: record and write the answers
         env:
