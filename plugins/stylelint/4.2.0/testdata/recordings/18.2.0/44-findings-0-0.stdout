@@ -1,7 +1,0 @@
-{
-  "rules": {},
-  "gragasUnprintable": [
-    "extends.0.extends.overrides",
-    "extends.1"
-  ]
-}
