@@ -57,7 +57,11 @@ func (Knip) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 	asked := asks(req.Packages)
 	weakened := map[string]bool{}
 	for _, f := range req.Own {
-		s, err := read("/own", f.Path, f.Data.Raw())
+		data, _, err := asksProduction(f.Data.Raw())
+		var s settings
+		if err == nil {
+			s, err = read("/own", f.Path, data)
+		}
 		if err != nil {
 			out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: err.Error()})
 			continue

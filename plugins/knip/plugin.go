@@ -43,6 +43,11 @@ func (Knip) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	if err := sourceOnly(req.Target); err != nil {
 		return wire.PlanResponse{}, err
 	}
+	config, err := withoutScript(req.Config)
+	if err != nil {
+		return wire.PlanResponse{}, err
+	}
+	req.Config = config
 	if _, err := readConfig(req.Config); err != nil {
 		return wire.PlanResponse{}, err
 	}
@@ -122,6 +127,11 @@ func (Knip) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) {
 	if err := sourceOnly(req.Target); err != nil {
 		return wire.EntriesResponse{}, err
 	}
+	config, err := withoutScript(req.Config)
+	if err != nil {
+		return wire.EntriesResponse{}, err
+	}
+	req.Config = config
 	s, err := readConfig(req.Config)
 	if err != nil {
 		return wire.EntriesResponse{}, err
@@ -197,6 +207,11 @@ var titles = map[string]string{
 // the config's rule. An issue of a file the plan placed for itself is not one. An issue anywhere else is not dropped:
 // the run did not read what the plan placed, so it did not run, and an issue is never read as clean.
 func (Knip) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
+	config, err := withoutScript(req.Config)
+	if err != nil {
+		return wire.FindingsResponse{}, err
+	}
+	req.Config = config
 	s, err := readConfig(req.Config)
 	if err != nil {
 		return wire.FindingsResponse{}, err

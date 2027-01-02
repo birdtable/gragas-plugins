@@ -22,7 +22,8 @@
   "warning": true,
   "config_loads_code": true,
   "place": [
-    "knip.json"
+    "knip.json",
+    "run.mjs"
   ],
   "setting": {
     "file": "knip.json",
@@ -32,7 +33,7 @@
     ]
   },
   "wiring": {
-    "run_line": "node_modules/.bin/knip --config .gragas/presets/knip/knip.json",
+    "run_line": "node .gragas/presets/knip/run.mjs --config .gragas/presets/knip/knip.json",
     "install": [
       "npm",
       "install",
@@ -65,6 +66,7 @@
   "build": {
     "names": [
       "knip.json",
+      "run.mjs",
       "shown.json"
     ],
     "inputs": [],

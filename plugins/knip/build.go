@@ -182,10 +182,12 @@ func (Knip) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	if err != nil {
 		return wire.BuildResponse{}, err
 	}
-	if text, err = withOwn(text, req.Own); err != nil {
+	text, production, err := withOwn(text, req.Own)
+	if err != nil {
 		return wire.BuildResponse{}, err
 	}
-	out.Files = append(out.Files, wire.BuiltFile{Path: builtName, Text: string(text), Role: wire.RoleBuilt})
+	out.Files = append(out.Files, wire.BuiltFile{Path: builtName, Text: string(text), Role: wire.RoleBuilt},
+		wire.BuiltFile{Path: scriptName, Text: started(production), Role: wire.RoleBuilt})
 
 	var report []wire.RuleLevel
 	for _, l := range req.Level {
@@ -239,20 +241,29 @@ func write(on map[string]wire.Severity) ([]byte, error) {
 }
 
 // withOwn is the file with the project's own in it, which wins over the rulebook's: what it weakens, compare
-// answers. It is held to the same allowlist as a config.
-func withOwn(base []byte, own []wire.File) ([]byte, error) {
+// answers. It is held to the same allowlist as a config. It also says whether the project asks for the production run.
+func withOwn(base []byte, own []wire.File) ([]byte, bool, error) {
 	if len(own) > 1 {
-		return nil, plugin.Refusedf("/own/1", "the project's own lines are one file")
+		return nil, false, plugin.Refusedf("/own/1", "the project's own lines are one file")
 	}
 	if len(own) == 0 {
-		return base, nil
+		return base, false, nil
 	}
-	if _, err := read("/own/0/data/text", own[0].Path, own[0].Data.Raw()); err != nil {
-		return nil, err
-	}
-	out, err := declarative.Merge(base, own[0].Data.Raw(), nil)
+	data, production, err := asksProduction(own[0].Data.Raw())
 	if err != nil {
-		return nil, plugin.Refusedf("/own/0", "%v", err)
+		return nil, false, plugin.Refusedf("/own/0/data/text", "%v", err)
 	}
-	return out, nil
+	if _, err := read("/own/0/data/text", own[0].Path, data); err != nil {
+		return nil, false, err
+	}
+	out, err := declarative.Merge(base, data, nil)
+	if err != nil {
+		return nil, false, plugin.Refusedf("/own/0", "%v", err)
+	}
+	if production {
+		if why := unmarked(out); why != "" {
+			return nil, false, plugin.Refusedf("/own/0/data/text", "%s", why)
+		}
+	}
+	return out, production, nil
 }

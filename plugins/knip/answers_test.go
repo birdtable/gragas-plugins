@@ -32,7 +32,7 @@ func TestManifestAnswers(t *testing.T) {
 		"delivery":          "place",
 		"extends":           false,
 		"tool_versions":     toolVersions,
-		"place":             []any{presetName},
+		"place":             []any{presetName, scriptName},
 		"setting":           map[string]any{"file": presetName, "argv": []any{"--config", "{file}"}},
 		"provides":          []any{"plan", "entries", "findings", "build", "compare", "report"},
 	}
