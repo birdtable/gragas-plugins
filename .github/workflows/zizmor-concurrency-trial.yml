@@ -19,11 +19,13 @@ jobs:
           cd "$RUNNER_TEMP"
           curl -fsSLo zizmor.tar.gz https://github.com/zizmorcore/zizmor/releases/download/v1.32.0/zizmor-x86_64-unknown-linux-gnu.tar.gz
           echo "bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b  zizmor.tar.gz" | sha256sum -c
-          tar -xzf zizmor.tar.gz zizmor
-          ./zizmor --version
+          mkdir -m 700 bin
+          tar -xzf zizmor.tar.gz -C bin zizmor
+          bin/zizmor --version
       - name: Write the samples and read them
         run: |
           cd "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/bin:$PATH"
           mkdir -p samples
           job() { printf '  %s:\n    runs-on: ubuntu-latest\n    steps:\n      - run: "true"\n' "$1"; }
           block() { printf '%sconcurrency:\n%s  group: sample\n' "$1" "$1"; [ -z "$2" ] || printf '%s  cancel-in-progress: %s\n' "$1" "$2"; }
@@ -39,7 +41,8 @@ jobs:
                   group-only) block '' '' ;;
                   cancel-false) block '' false ;;
                   cancel-true) block '' true ;;
-                  cancel-expression) block '' "\${{ github.ref != 'refs/heads/main' }}" ;;
+                  # In two pieces: GitHub fills in a whole expression in a run block before the shell reads it.
+                  cancel-expression) block '' '$'"{{ github.ref != 'refs/heads/main' }}" ;;
                   string) printf 'concurrency: sample\n' ;;
                 esac
                 printf 'jobs:\n'
@@ -51,16 +54,21 @@ jobs:
               } > "samples/$trigger-$form.yml"
             done
           done
+          failed=
           for persona in regular pedantic auditor; do
             echo "== persona $persona"
             for file in samples/*.yml; do
-              ./zizmor --offline --no-progress --strict-collection --no-config --persona="$persona" --format=json --no-exit-codes "$file" > report.json
+              if ! zizmor --offline --no-progress --strict-collection --no-config --persona="$persona" --format=json --no-exit-codes "$file" > report.json; then
+                echo "${file#samples/}: not read"; failed="$failed $persona/${file#samples/}"; continue
+              fi
               jq -r --arg file "${file#samples/}" '
                 [.[] | select(.ident == "concurrency-limits")] as $found
                 | if ($found | length) == 0 then "\($file): nothing"
                   else $found[] | "\($file): persona=\(.determinations.persona) severity=\(.determinations.severity) confidence=\(.determinations.confidence) line=\(.locations[0].concrete.location.start_point.row + 1): \(.locations[0].symbolic.annotation)"
-                  end' report.json
+                  end' report.json || failed="$failed $persona/${file#samples/}"
             done
           done
           echo "== one sample whole"
           cat samples/push-cancel-expression.yml
+          grep -qF 'cancel-in-progress: $'"{{" samples/push-cancel-expression.yml || failed="$failed expression-not-written"
+          [ -z "$failed" ] || { echo "failed:$failed"; exit 1; }
