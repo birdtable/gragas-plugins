@@ -161,6 +161,8 @@ func TestWhatIsNoRuleIsRefused(t *testing.T) {
 		"a value elsewhere": func(e *wire.BuildEntry) {
 			e.Key = "suspicious/noDebugger"
 		},
+		"no severity":                func(e *wire.BuildEntry) { e.Severity = "" },
+		"options that are no object": func(e *wire.BuildEntry) { e.Options = wire.Value(`[1]`) },
 	} {
 		e := entry("20")
 		change(&e)
