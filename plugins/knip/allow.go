@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
@@ -26,13 +28,31 @@ var (
 		"rules", "include", "exclude",
 		// Each turns a hint into a failure.
 		"treatConfigHintsAsErrors", "treatTagHintsAsErrors",
+		// Taken with the value build writes alone.
+		"ignoreIssues",
 	}
 )
+
+// placedUnused is the one ignoreIssues the plugin takes, and build writes it. A script placed under .gragas/presets is
+// started by a line knip does not count in every run, so knip would report the file as one nothing uses.
+func placedUnused() map[string][]string { return map[string][]string{".gragas/presets/**": {"files"}} }
+
+// isPlacedUnused says whether v is that value and no other.
+func isPlacedUnused(v any) bool {
+	got, err := json.Marshal(v)
+	want, _ := json.Marshal(placedUnused())
+	return err == nil && bytes.Equal(got, want)
+}
 
 // allowed is why a config is refused by the allowlist, "" when every key is taken.
 func allowed(root map[string]any) string {
 	for _, key := range sortedKeys(root) {
 		switch {
+		case key == "ignoreIssues":
+			if !isPlacedUnused(root[key]) {
+				want, _ := json.Marshal(placedUnused())
+				return "has an ignoreIssues other than " + string(want) + ", which is the one this plugin writes"
+			}
 		case key == "workspaces":
 			workspaces, ok := root[key].(map[string]any)
 			if !ok {

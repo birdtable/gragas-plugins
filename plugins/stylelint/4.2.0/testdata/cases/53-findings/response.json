@@ -1,0 +1,7 @@
+{
+  "ok": {
+    "ran": false,
+    "why": "Stylelint did not print the config: exit 78: ConfigurationError: Could not find \"no-such-config\". Do you need to install the package or use the \"configBasedir\" option?",
+    "findings": []
+  }
+}

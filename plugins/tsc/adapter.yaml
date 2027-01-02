@@ -3,7 +3,7 @@
 # as a run. tsc exits 1 or 2 when it reports a diagnostic (outputs skipped, or generated) and 0 when it reports none;
 # 3 is a project it could not read, and 4 a cycle of project references, which are the tool's failure.
 #
-# The adapter for the TypeScript compiler v6 (M3-04). Tested at 6.0.3.
+# The adapter for the TypeScript compiler v6 (M3-04). Tested at 6.0.3 and 7.0.2.
 #
 # Effective options are read with `tsc --showConfig -p <config>`, which
 # prints the tsconfig as JSON (arch.ports.20); an entry is a compiler option
@@ -17,7 +17,7 @@
 format: 3
 tool: tsc
 version: 1.1.0
-tool_versions: ">=6.0.3 <7.0.0"
+tool_versions: ">=6.0.3 <7.1.0"
 targets: [source]
 extends: true
 config_loads_code: false

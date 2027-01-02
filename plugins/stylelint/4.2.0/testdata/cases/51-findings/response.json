@@ -1,0 +1,23 @@
+{
+  "ok": {
+    "ran": true,
+    "findings": [
+      {
+        "key": "color-no-hex",
+        "message": "Disallowed hex color \"#fff\" (color-no-hex)",
+        "path": "planted.css",
+        "line": 2,
+        "column": 10,
+        "severity": "error"
+      },
+      {
+        "key": "declaration-property-value-disallowed-list",
+        "message": "Disallowed value \"none\" for property \"outline\" (declaration-property-value-disallowed-list)",
+        "path": "planted.css",
+        "line": 3,
+        "column": 12,
+        "severity": "warning"
+      }
+    ]
+  }
+}

@@ -1,5 +1,21 @@
 # Changelog of the stylelint plugin
 
+## 4.2.0
+
+Since 4.1.0.
+
+The plugin serves Stylelint from 17.16.0. Below 18.0.0, which lacks `at-charset-rule-no-invalid`,
+`declaration-property-custom-property-allowed-list`, `value-no-invalid` and
+`value-type-custom-property-required-list`, `build` leaves out an entry of one of them and names its rules under
+`not_done`: nothing holds them there. It does the same from 18.0.0 on for
+`declaration-block-single-line-max-declarations`, which 18 dropped.
+
+`report` counts the warnings of a project's own run, written with `--formatter json`, by rule and file. A report
+in which Stylelint refused an option is refused, not counted.
+
+`compare` says which way a list option named `ignore…` differs, by set: a list that holds fewer of the same names is
+stricter, one that holds more is looser. Other names, or a `/regex/` that differs, give no direction.
+
 ## 4.1.0
 
 Since 4.0.1.

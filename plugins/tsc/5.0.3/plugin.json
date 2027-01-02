@@ -1,0 +1,148 @@
+{
+  "contract": 4,
+  "needs": ["entry-except", "read-names", "run-line-shown", "run-line-config", "installed-at", "installed-link", "version-ends-at"],
+  "kind": "tool",
+  "name": "tsc",
+  "version": "5.0.3",
+  "tool": "tsc",
+  "tool_versions": ">=6.0.3 <7.1.0",
+  "targets": ["source"],
+  "provides": ["plan", "entries", "findings", "rank", "build", "compare", "comments", "report"],
+  "comments": {"files": ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs"]},
+  "delivery": "extend",
+  "extends": true,
+  "warning": false,
+  "config_loads_code": false,
+  "code_configs": [],
+  "build": {"names": ["tsconfig.json", "tsc.shown.rsp"], "inputs": [], "mark": true, "readback": {"severity": false}},
+  "wiring": {
+    "run_line": "node_modules/.bin/tsc --noEmit", "run_line_shown": "node_modules/.bin/tsc --noEmit @{shown}",
+    "run_line_config": "node_modules/.bin/tsc --noEmit -p {config}",
+    "install": ["npm", "install", "--save-dev", "--save-exact", "typescript@6.0.3"]
+  },
+  "installed_at": ["node_modules/.pnpm/typescript@{version}/node_modules/typescript"],
+  "installed_link": "node_modules/typescript",
+  "version_ends_at": "_",
+  "resolve_from": "node_modules",
+  "locate": {"manifest": "package.json", "name": "/name", "version": "/version"},
+  "programs": [
+    {
+      "id": "tsc",
+      "versions": ">=6.0.3 <7.1.0",
+      "version_argv": ["--version"],
+      "manifest": "node_modules/typescript/package.json",
+      "script_at": "/bin/tsc",
+      "interpreter": "node"
+    }
+  ],
+  "waive": {"comment": "// @ts-expect-error gragas waiver {waiver}"},
+  "config": {
+    "files": [
+      "tsconfig.json"
+    ],
+    "project": true
+  },
+  "counted": {
+    "directives": [
+      {
+        "kind": "ts-ignore",
+        "words": [
+          "@ts-ignore",
+          "@ts-expect-error"
+        ],
+        "after": [
+          "//"
+        ],
+        "files": [
+          "*.js",
+          "*.jsx",
+          "*.mjs",
+          "*.cjs",
+          "*.ts",
+          "*.tsx",
+          "*.mts",
+          "*.cts",
+          "*.vue",
+          "*.svelte",
+          "*.astro"
+        ]
+      },
+      {
+        "kind": "ts-ignore",
+        "words": [
+          "@ts-ignore",
+          "@ts-expect-error"
+        ],
+        "after": [
+          "/*",
+          "line"
+        ],
+        "between": "stars",
+        "closed": true,
+        "files": [
+          "*.js",
+          "*.jsx",
+          "*.mjs",
+          "*.cjs",
+          "*.ts",
+          "*.tsx",
+          "*.mts",
+          "*.cts",
+          "*.vue",
+          "*.svelte",
+          "*.astro"
+        ]
+      },
+      {
+        "kind": "ts-nocheck",
+        "words": [
+          "@ts-nocheck"
+        ],
+        "after": [
+          "//"
+        ],
+        "leading": true,
+        "whole_word": true,
+        "any_case": true,
+        "files": [
+          "*.js",
+          "*.jsx",
+          "*.mjs",
+          "*.cjs",
+          "*.ts",
+          "*.tsx",
+          "*.mts",
+          "*.cts",
+          "*.vue",
+          "*.svelte",
+          "*.astro"
+        ]
+      },
+      {
+        "kind": "ts-nocheck",
+        "words": [
+          "@ts-nocheck:"
+        ],
+        "after": [
+          "//"
+        ],
+        "leading": true,
+        "any_case": true,
+        "files": [
+          "*.js",
+          "*.jsx",
+          "*.mjs",
+          "*.cjs",
+          "*.ts",
+          "*.tsx",
+          "*.mts",
+          "*.cts",
+          "*.vue",
+          "*.svelte",
+          "*.astro"
+        ]
+      }
+    ]
+  },
+  "wasm": "sha256:e8941a294b372ab6d499a382e2839f5819877827c898bcd535afa3bdc9e5c5f3"
+}

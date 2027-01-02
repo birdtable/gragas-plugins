@@ -71,8 +71,9 @@ func askedHidden(config wire.Config) bool {
 
 // chain is a config with the bases of the project that it extends, as a config read has them.
 type chain struct {
-	found map[string][]byte // each base read, by its path from the project's root
-	bases []string          // the ones the config extends, by path
+	native bool              // tsc is the compiler of 7, to which a null stands over a base's key
+	found  map[string][]byte // each base read, by its path from the project's root
+	bases  []string          // the ones the config extends, by path
 }
 
 // keyIn is the value the config at name holds under key, its own or else its bases', a later base before an earlier one,
@@ -82,9 +83,11 @@ func (c *chain) keyIn(name string, data []byte, key string, at int) (value json.
 	if err != nil {
 		return nil, "", false
 	}
-	// A null is as good as no key to tsc, and does not stand over a base's.
-	if v := top[key]; set(v) {
+	// To tsc 6 a null is as good as no key, and does not stand over a base's; to 7 it unsets the base's.
+	if v, said := top[key]; set(v) {
 		return v, path.Dir(name), true
+	} else if said && c.native {
+		return nil, "", false
 	}
 	if at >= depth {
 		return nil, "", false
@@ -124,7 +127,7 @@ func (c *chain) packageBase(name string, data []byte, key string, at int) (pkg s
 	if err != nil {
 		return "", false
 	}
-	if set(top[key]) {
+	if v, said := top[key]; set(v) || said && c.native {
 		return "", true
 	}
 	var one string
@@ -180,6 +183,7 @@ type pattern struct{ text, from string }
 type takes struct {
 	folder  string // the config's folder, from the project's root, "" for the root
 	scratch string
+	native  bool // as in chain
 }
 
 // resolved is p from the config's folder, "." for the folder itself. outside says it names nothing below that folder,
@@ -369,7 +373,7 @@ func leftOut(req wire.EntriesRequest) ([]wire.Except, error) {
 		return out, nil
 	}
 	config := req.Config[0]
-	c := &chain{found: map[string][]byte{}}
+	c := &chain{found: map[string][]byte{}, native: native(req.ToolVersion)}
 	var shown print
 	var names, hidden []string
 	more, moreHidden := 0, 0
@@ -396,7 +400,7 @@ func leftOut(req wire.EntriesRequest) ([]wire.Except, error) {
 	}
 	data := config.Data.Raw()
 	c.follow(config.Path, data, 0)
-	t := takes{folder: path.Dir(config.Path), scratch: strings.TrimSuffix(req.Scratch, "/")}
+	t := takes{folder: path.Dir(config.Path), scratch: strings.TrimSuffix(req.Scratch, "/"), native: c.native}
 	if t.folder == "." {
 		t.folder = ""
 	}
@@ -572,7 +576,7 @@ func (t takes) hidden(paths []string, include []pattern, named []string, isMade 
 		}
 		parts := strings.Split(rel, "/")
 		if !slices.ContainsFunc(parts, dotted) || isMade(rel) || slices.Contains(named, rel) ||
-			slices.ContainsFunc(wanted, func(w []string) bool { return takesPath(w, parts) }) {
+			slices.ContainsFunc(wanted, func(w []string) bool { return takesPath(w, parts, t.native) }) {
 			continue
 		}
 		out.unsaid = out.unsaid || strings.ContainsAny(rel, `*?[]{}\`) || strings.HasPrefix(rel, "!")
@@ -584,9 +588,10 @@ func (t takes) hidden(paths []string, include []pattern, named []string, isMade 
 func dotted(name string) bool { return strings.HasPrefix(name, ".") }
 
 // takesPath says whether tsc's include of these parts takes the path of these names: a wildcard takes a hidden name
-// where its part begins with a dot, and where the part is a * with the whole name matching what follows, as in *.*.
+// where its part begins with a dot, and to 6 also where the part is a * with the whole name matching what follows, as
+// in *.*.
 // Each part is held to each name once, however many ** stand in it.
-func takesPath(parts, names []string) bool {
+func takesPath(parts, names []string, native bool) bool {
 	// reached[i] says the parts so far take the first i names.
 	reached := make([]bool, len(names)+1)
 	reached[0] = true
@@ -597,7 +602,7 @@ func takesPath(parts, names []string) bool {
 			case part == "**":
 				next[i] = reached[i] || i > 0 && next[i-1] && !dotted(names[i-1])
 			case i > 0:
-				next[i] = reached[i-1] && takesName(part, names[i-1])
+				next[i] = reached[i-1] && takesName(part, names[i-1], native)
 			}
 		}
 		reached = next
@@ -605,10 +610,10 @@ func takesPath(parts, names []string) bool {
 	return reached[len(names)]
 }
 
-func takesName(part, name string) bool {
+func takesName(part, name string, native bool) bool {
 	if dotted(name) && !dotted(part) {
 		rest, star := strings.CutPrefix(part, "*")
-		if !star {
+		if !star || native {
 			return false
 		}
 		part = rest

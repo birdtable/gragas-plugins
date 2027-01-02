@@ -1,0 +1,81 @@
+{
+  "contract": 4,
+  "needs": [
+    "off-entries",
+    "entry-except",
+    "built-results",
+    "compare-unseen",
+    "installed-at",
+    "installed-link",
+    "version-ends-at"
+  ],
+  "kind": "tool",
+  "name": "stylelint",
+  "version": "4.2.0",
+  "tool": "stylelint",
+  "tool_versions": ">=17.16.0 <19.0.0",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "plan",
+    "entries",
+    "findings",
+    "build",
+    "compare",
+    "report"
+  ],
+  "delivery": "extend",
+  "extends": true,
+  "warning": true,
+  "config": {
+    "files": [".stylelintrc", ".stylelintrc.json", ".stylelintrc.yaml", ".stylelintrc.yml", ".stylelintrc.js", ".stylelintrc.cjs", ".stylelintrc.mjs", "stylelint.config.js", "stylelint.config.cjs", "stylelint.config.mjs"],
+    "beside": [".stylelintrc.ts", ".config/stylelintrc", ".config/stylelintrc.json", ".config/stylelintrc.yaml", ".config/stylelintrc.yml", ".config/stylelintrc.js", ".config/stylelintrc.ts", ".config/stylelintrc.cjs", ".config/stylelintrc.mjs", "stylelint.config.ts"]
+  },
+  "config_loads_code": true,
+  "code_configs": [
+    "package.json"
+  ],
+  "build": {
+    "names": [
+      "stylelint.config.mjs",
+      "stylelint.shown.json"
+    ],
+    "inputs": [],
+    "mark": true
+  },
+  "wiring": {
+    "install": [
+      "npm",
+      "install",
+      "--save-dev",
+      "--save-exact",
+      "stylelint@18.2.0"
+    ]
+  },
+  "installed_at": ["node_modules/.pnpm/stylelint@{version}/node_modules/stylelint"],
+  "installed_link": "node_modules/stylelint",
+  "version_ends_at": "_",
+  "resolve_from": "node_modules",
+  "locate": {
+    "manifest": "package.json",
+    "name": "/name",
+    "version": "/version"
+  },
+  "programs": [
+    {
+      "id": "stylelint",
+      "versions": ">=17.16.0 <19.0.0",
+      "version_argv": [
+        "--version"
+      ],
+      "manifest": "node_modules/stylelint/package.json",
+      "script_at": "/bin/stylelint",
+      "interpreter": "node"
+    }
+  ],
+  "waive": {
+    "comment": "/* stylelint-disable-next-line {entry} -- gragas waiver {waiver} */"
+  },
+  "wasm": "sha256:709f9a105ba30f0798db97fbe7bb4117a3804cb7ace28787c5fdea408655a6e1"
+}
