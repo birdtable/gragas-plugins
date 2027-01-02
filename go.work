@@ -31,7 +31,9 @@ use (
 	./plugins/oasdiff
 	./plugins/osv-scanner
 	./plugins/prettier
+	./plugins/publint
 	./plugins/rulebook-checks
+	./plugins/shellcheck
 	./plugins/spectral
 	./plugins/squawk
 	./plugins/stylelint

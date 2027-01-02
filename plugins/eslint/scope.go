@@ -177,6 +177,10 @@ func followed(pattern string, ignored bool) bool {
 	for strings.HasPrefix(p, "**/") {
 		p = p[3:]
 	}
+	// what takes a folder below node_modules back in is looked at by no print
+	if strings.HasPrefix(pattern, "!") && inNodeModules(p) {
+		return false
+	}
 	if ignored && slices.ContainsFunc(strings.Split(p, "/"), func(s string) bool { return slices.Contains(madeFolders, s) }) {
 		return true
 	}
@@ -359,7 +363,7 @@ func withNotLookedAt(whole []string, resp wire.EntriesResponse, left ...string) 
 func folders(config []wire.Config) []string {
 	var out []string
 	for _, p := range patterns(config) {
-		if dir := folder(p); dir != "" && !slices.Contains(ownIgnored, p) {
+		if dir := folder(p); dir != "" && !inNodeModules(dir) && !slices.Contains(ownIgnored, p) {
 			out = append(out, dir)
 		}
 	}
@@ -368,6 +372,12 @@ func folders(config []wire.Config) []string {
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
+}
+
+// inNodeModules says whether a folder or a pattern is node_modules or lies below one. ESLint ignores it by itself, so
+// no print is asked for there.
+func inNodeModules(p string) bool {
+	return slices.Contains(strings.Split(p, "/"), "node_modules")
 }
 
 // ownIgnored is what build's own ignore names.
@@ -418,21 +428,38 @@ func probed(config []wire.Config) []string {
 	return out
 }
 
-// readsAlone is whether the first round of this config's plan is the read of the built file and nothing else. A config
-// whose own prints need more than one round prints in the first round too, so that a whole round is always left for the
-// folders the built file alone names.
+// readsAlone is whether the first round of this config's plan is its reads and nothing else. A config that takes in the
+// built file alone and whose own prints need more than one round prints in the first round too, so that a whole round is
+// always left for the folders the built file alone names.
 func readsAlone(config []wire.Config) bool {
-	return takesBuilt(config) && len(probed(config)) <= stepsInARound
+	return len(probed(config)) <= stepsInARound || slices.ContainsFunc(config, func(f wire.Config) bool {
+		if f.Data == nil {
+			return false
+		}
+		found, err := imported("", f.Data.Text())
+		return err == nil && len(found) > 0
+	})
 }
 
-// printsHeld is how many prints the rounds of a plan hold for a config that takes the built file. The folders that file
-// alone names are known after the first round, so no more of them follow than the later rounds hold.
-func printsHeld(config []wire.Config) int {
-	first := 0
-	if !readsAlone(config) {
-		first = stepsInARound - 1
+// printsHeld is how many prints the rounds of a plan hold for a config with these sources. The folders its files name
+// are known after the first round, so no more of them follow than the later rounds hold.
+func printsHeld(config []wire.Config, in sources) int {
+	if len(in.asks) == 0 {
+		return stepsInARound * rounds
 	}
-	return first + stepsInARound*(rounds-1)
+	held := 0
+	if !readsAlone(config) {
+		held = stepsInARound - in.first
+	}
+	// a round that asks for files prints nothing, the first and the last apart, so each link of a chain of imports past
+	// the first takes a round from the prints
+	switch len(in.levels) {
+	case 1:
+		return held + stepsInARound*(rounds-1)
+	case 2:
+		return held + stepsInARound
+	}
+	return held + stepsInARound - in.levels[len(in.levels)-1]
 }
 
 // refuseTooManyFolders refuses a config that names more folders than a plan's rounds hold.

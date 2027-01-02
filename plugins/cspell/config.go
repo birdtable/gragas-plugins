@@ -23,6 +23,8 @@ type settings struct {
 	keys map[string]any
 	// dictionaries are the imported dictionary packages' settings files, each once, in the order imported.
 	dictionaries []string
+	// lists is the words the built file lists for some files alone.
+	lists []listed
 	// names is every config path, which no fixture may take.
 	names []string
 	// unlisted is whether the config imports the built file and it was not given, so a run reads it first.
@@ -102,6 +104,9 @@ type parsed struct {
 	keys         map[string]any
 	imports      []string
 	dictionaries []string
+	lists        []listed
+	// own is the reporter build wrote, which is no config.
+	own bool
 }
 
 // readConfig reads the request's config: none, or one data file and the project files it imports, one level deep.
@@ -111,7 +116,13 @@ func readConfig(config []wire.Config) (settings, error) {
 		return s, err
 	}
 	read := make([]parsed, len(config))
+	var configs int
 	for i, c := range config {
+		if ownReporter(c) {
+			read[i] = parsed{path: path.Clean(c.Path), own: true}
+			continue
+		}
+		configs++
 		p, err := parseConfig(c, i)
 		if err != nil {
 			return s, err
@@ -119,7 +130,7 @@ func readConfig(config []wire.Config) (settings, error) {
 		read[i] = p
 		s.names = append(s.names, p.path)
 	}
-	if len(read) == 0 {
+	if configs == 0 {
 		return s, nil
 	}
 	imported := map[string]bool{}
@@ -130,7 +141,7 @@ func readConfig(config []wire.Config) (settings, error) {
 	}
 	var mains []int
 	for i, p := range read {
-		if !imported[p.path] {
+		if !p.own && !imported[p.path] {
 			mains = append(mains, i)
 		}
 	}
@@ -153,14 +164,16 @@ func readConfig(config []wire.Config) (settings, error) {
 			return s, plugin.Refusedf(fmt.Sprintf("/config/%d/data", i), "%s is imported and itself imports another file: the plugin reads one level", name)
 		}
 		merge(s.keys, read[i].keys)
+		s.lists = append(s.lists, read[i].lists...)
 		s.addDictionaries(read[i].dictionaries)
 	}
 	for _, p := range read {
-		if p.path != m.path && !slices.Contains(m.imports, p.path) {
+		if !p.own && p.path != m.path && !slices.Contains(m.imports, p.path) {
 			return s, plugin.Refusedf("/config", "%s is not imported by %s, so cspell would not read it", p.path, m.path)
 		}
 	}
 	merge(s.keys, m.keys)
+	s.lists = append(s.lists, m.lists...)
 	s.addDictionaries(m.dictionaries)
 	return s, nil
 }
@@ -191,6 +204,17 @@ func merge(into, from map[string]any) {
 	}
 }
 
+// ownReporter is whether c is the reporter as build writes it: at its path, as build names it or as it lies in a
+// project, and its bytes below the mark line. A proof hands it back among the built files.
+func ownReporter(c wire.Config) bool {
+	if p := path.Clean(c.Path); c.Data == nil || p != reporterName && p != besideBuilt {
+		return false
+	}
+	mark, rest, found := strings.Cut(c.Data.Text(), "\n")
+	// A line break JavaScript knows and Go does not would end the comment, and what follows it would run.
+	return found && strings.HasPrefix(mark, "// ") && !strings.ContainsAny(mark, "\r\u2028\u2029") && rest == string(reporter)
+}
+
 // parseConfig reads one config file by its name.
 func parseConfig(c wire.Config, i int) (parsed, error) {
 	at := fmt.Sprintf("/config/%d/path", i)
@@ -217,6 +241,17 @@ func parseConfig(c wire.Config, i int) (parsed, error) {
 		return p, plugin.Refusedf(data, "the config does not parse as a mapping: %v", err)
 	}
 	p.keys = keys
+	// gragas reads a release's own built file by its name alone.
+	if v, set := keys["overrides"]; set && (p.path == builtPath || p.path == presetName) {
+		lists, ok := listedIn(v)
+		if !ok || keys["globRoot"] != listedRoot || !same(keys["reporters"], reportersOf(lists)) {
+			return p, plugin.Refusedf(data, "the built file's overrides are not the ones build writes: build it again")
+		}
+		p.lists = lists
+		delete(keys, "overrides")
+		delete(keys, "globRoot")
+		delete(keys, "reporters")
+	}
 	for _, k := range slices.Sorted(maps.Keys(keys)) {
 		if why, refused := refusedKeys[k]; refused {
 			if v := keys[k]; v != nil && v != false {

@@ -90,20 +90,30 @@ func TestBuild(t *testing.T) {
 	}
 }
 
-// TestTheBuildNamesTheReleasesTheManifestInstalls: each release build.requires names is the one the install line names.
+// TestTheBuildNamesTheReleasesTheManifestInstalls: each release build.requires names, and each the registry holds,
+// is the one the install line names.
 func TestTheBuildNamesTheReleasesTheManifestInstalls(t *testing.T) {
 	m := manifest(t)
 	b, err := json.Marshal(m["wiring"])
 	if err != nil {
 		t.Fatal(err)
 	}
+	installs := func(pkg, version string) bool {
+		return version != "" && strings.Contains(string(b), `"`+pkg+"@"+version+`"`)
+	}
+	// only a project that names its layers needs the resolver, and `gragas init` names it there
+	const onlyWithLayers = "eslint-import-resolver-typescript"
 	versions := map[string]string{}
 	for _, r := range m["build"].(map[string]any)["requires"].([]any) {
 		required := r.(map[string]any)
-		versions[required["name"].(string)] = strings.TrimPrefix(required["versions"].(string), "=")
+		name := required["name"].(string)
+		versions[name] = strings.TrimPrefix(required["versions"].(string), "=")
+		if name != onlyWithLayers && !installs(name, versions[name]) {
+			t.Errorf("%s: %q is required by a build and the manifest does not install it", name, versions[name])
+		}
 	}
 	for _, r := range registry {
-		if versions[r.pkg] == "" || !strings.Contains(string(b), `"`+r.pkg+"@"+versions[r.pkg]+`"`) {
+		if !installs(r.pkg, versions[r.pkg]) {
 			t.Errorf("%s: %q is not the release the manifest installs", r.pkg, versions[r.pkg])
 		}
 	}

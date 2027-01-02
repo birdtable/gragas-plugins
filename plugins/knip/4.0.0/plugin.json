@@ -14,7 +14,8 @@
     "entries",
     "findings",
     "build",
-    "compare"
+    "compare",
+    "report"
   ],
   "delivery": "place",
   "extends": false,
@@ -89,5 +90,5 @@
     ],
     "project": true
   },
-  "wasm": "sha256:51e11eda6e0378f947b34222696a2f3b1e62967e8702cc869508c6f2a0b6e276"
+  "wasm": "sha256:189018fbfcaf60c2ea5e51db618f61ead662c4355f2bec232725341b87cc85fd"
 }

@@ -14,8 +14,8 @@
   "config_loads_code": true,
   "code_configs": ["package.json", ".cspell.json", "cspell.json", ".cSpell.json", "cSpell.json", ".cspell.jsonc", "cspell.jsonc", ".cspell.config.json", ".cspell.config.jsonc", ".cspell.config.yaml", ".cspell.config.yml", ".cspell.config.mjs", ".cspell.config.cjs", ".cspell.config.js", ".cspell.config.toml", ".cspell.config.mts", ".cspell.config.ts", ".cspell.config.cts", "cspell.config.json", "cspell.config.jsonc", "cspell.config.yaml", "cspell.config.yml", "cspell.config.mjs", "cspell.config.cjs", "cspell.config.js", "cspell.config.toml", "cspell.config.mts", "cspell.config.ts", "cspell.config.cts", ".cspell.yaml", ".cspell.yml", "cspell.yaml", "cspell.yml", ".pnp.cjs", ".pnp.js"],
   "config": {"files": [".cspell.json", "cspell.json", ".cspell.jsonc", "cspell.jsonc", ".cspell.config.json", ".cspell.config.jsonc", ".cspell.config.yaml", ".cspell.config.yml", "cspell.config.json", "cspell.config.jsonc", "cspell.config.yaml", "cspell.config.yml", ".cspell.yaml", ".cspell.yml", "cspell.yaml", "cspell.yml"]},
-  "build": {"names": ["shared.cspell.jsonc", "shown.json"], "inputs": [], "mark": true},
-  "place": ["shared.cspell.jsonc"],
+  "build": {"names": ["shared.cspell.jsonc", "gragas-reporter.mjs", "shown.json"], "inputs": [], "mark": true},
+  "place": ["shared.cspell.jsonc", "gragas-reporter.mjs"],
   "setting": {"file": "shared.cspell.jsonc", "at": "/import", "form": "list"},
   "wiring": {
     "run_line": "node_modules/.bin/cspell lint --no-progress .",
@@ -44,5 +44,5 @@
     }
   ],
   "waive": {"comment": "<!-- cspell:disable-next-line --> <!-- gragas waiver {waiver} -->"},
-  "wasm": "sha256:509e294b34675ee9dfc5460b13d09886c1fde0eb42e4bb11150e397c888e6975"
+  "wasm": "sha256:332862492624e54bcf76bd12a99bd2e7a2c2cd92ca332417b5d33a3d67415aed"
 }

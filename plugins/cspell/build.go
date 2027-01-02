@@ -87,6 +87,7 @@ func (Cspell) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 
 	// Each package's entries are rendered as they were sent, so that a refusal points at the entry it is of.
 	var root *wire.BuildEntry
+	var lists listedRows
 	for i, pkg := range req.Packages {
 		for j, e := range pkg.Entries {
 			if _, err := sharedFile(req.Mark, []wire.PresetEntry{e.PresetEntry}); err != nil {
@@ -94,6 +95,10 @@ func (Cspell) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			}
 			if e.Trial && !e.Off {
 				missed.add(e.Rules, whatWarn, []string{pkg.Folder}, "cspell fails a run on every word it reports")
+			}
+			if strings.HasPrefix(e.Key, listedPrefix) {
+				lists.add(e, pkg.Folder, left, missed)
+				continue
 			}
 			if pkg.Folder != "" {
 				continue
@@ -124,6 +129,10 @@ func (Cspell) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			continue
 		}
 		for _, e := range pkg.Entries {
+			if strings.HasPrefix(e.Key, listedPrefix) {
+				lists.inFolder(e, pkg.Folder, missed)
+				continue
+			}
 			if root == nil || !sameSetting(*root, e) {
 				missed.add(e.Rules, whatEntry, []string{pkg.Folder}, "one shared file holds for the whole project, and it is the root's")
 			}
@@ -147,18 +156,30 @@ func (Cspell) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		missed.add(out, "leaving out", nil, "the check stays for another rule that needs it")
 		entries = append(entries, root.PresetEntry)
 	}
+	entries = append(entries, lists.entries()...)
 	text, err := sharedFile(req.Mark, entries)
 	if err != nil {
 		return wire.BuildResponse{}, err
 	}
-	out.Files = append(out.Files, wire.BuiltFile{Path: presetName, Text: text, Role: wire.RoleBuilt})
+	// The reporter is built with or without a list, since the manifest places it.
+	out.Files = append(out.Files, wire.BuiltFile{Path: presetName, Text: text, Role: wire.RoleBuilt},
+		wire.BuiltFile{Path: reporterName, Text: "// " + req.Mark + "\n" + string(reporter), Role: wire.RoleBuilt})
 
 	line, why := importLine(req.Own)
-	switch {
-	case why == "":
+	if why == "" {
 		out.Lines = append(out.Lines, line)
-	case root != nil:
-		missed.add(root.Rules, whatEntry, nil, why)
+	} else {
+		if root != nil {
+			missed.add(root.Rules, whatEntry, nil, why)
+		}
+		for _, l := range lists.rows {
+			missed.add(l.Rules, whatEntry, nil, why)
+		}
+	}
+	if root != nil && root.Off && !allLeft(root.Rules, left) {
+		for _, l := range lists.rows {
+			missed.add(l.Rules, whatEntry, nil, "the language entry is off, which switches cspell off and the lists with it")
+		}
 	}
 
 	if len(report)+len(req.Shown) > 0 {
@@ -173,6 +194,47 @@ func (Cspell) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	}
 	out.NotDone = missed.list
 	return out, nil
+}
+
+// listedRows is the root's lists, each key once.
+type listedRows struct{ rows []wire.BuildEntry }
+
+func (l *listedRows) at(key string) int {
+	return slices.IndexFunc(l.rows, func(e wire.BuildEntry) bool { return e.Key == key })
+}
+
+// add takes a root entry in, unless it is off or every rule of it is left out.
+func (l *listedRows) add(e wire.BuildEntry, folder string, left []string, missed *notDone) {
+	if folder != "" || e.Off || allLeft(e.Rules, left) {
+		return
+	}
+	if len(e.Exempt) > 0 {
+		missed.add(e.Rules, "exempt", nil, "the list names its files, and no file is taken out of them")
+	}
+	switch i := l.at(e.Key); {
+	case i < 0:
+		l.rows = append(l.rows, e)
+	default:
+		if !sameSetting(l.rows[i], e) {
+			missed.add(e.Rules, whatEntry, nil, "the list is given twice, and it is another rule's")
+		}
+		l.rows[i].Rules = union(l.rows[i].Rules, e.Rules)
+	}
+}
+
+// inFolder says what a folder asks of a list that the one shared file does not give.
+func (l *listedRows) inFolder(e wire.BuildEntry, folder string, missed *notDone) {
+	if i := l.at(e.Key); i < 0 && !e.Off || i >= 0 && !sameSetting(l.rows[i], e) {
+		missed.add(e.Rules, whatEntry, []string{folder}, "one shared file holds for the whole project, and it is the root's")
+	}
+}
+
+func (l *listedRows) entries() []wire.PresetEntry {
+	var out []wire.PresetEntry
+	for _, e := range l.rows {
+		out = append(out, e.PresetEntry)
+	}
+	return out
 }
 
 // sameSetting is whether two entries ask the same of the file.
@@ -240,14 +302,27 @@ func importLine(own []wire.File) (wire.AddLine, string) {
 // sharedFile is the shared settings file: the mark in its first line, then the language and its settings.
 func sharedFile(mark string, entries []wire.PresetEntry) (string, error) {
 	keys := map[string]any{"version": "0.2"}
+	var lists []listed
+	given := false
 	for i, e := range entries {
 		at := fmt.Sprintf("/entries/%d", i)
-		if e.Key != entryKey {
-			return "", plugin.Refusedf(at+"/key", "%s is no key of cspell: the one key is %s", e.Key, entryKey)
+		if strings.HasPrefix(e.Key, listedPrefix) {
+			l, err := listedEntry(e, at)
+			if err != nil {
+				return "", err
+			}
+			if !e.Off {
+				lists = append(lists, l)
+			}
+			continue
 		}
-		if i > 0 {
+		if e.Key != entryKey {
+			return "", plugin.Refusedf(at+"/key", "%s is no key of cspell: the keys are %s and %s<name>", e.Key, entryKey, listedPrefix)
+		}
+		if given {
 			return "", plugin.Refusedf(at+"/key", "%s is given twice", entryKey)
 		}
+		given = true
 		if e.Off {
 			keys["enabled"] = false
 			continue
@@ -280,6 +355,9 @@ func sharedFile(mark string, entries []wire.PresetEntry) (string, error) {
 			}
 			keys[k] = v
 		}
+	}
+	if len(lists) > 0 {
+		keys["globRoot"], keys["overrides"], keys["reporters"] = listedRoot, lists, reportersOf(lists)
 	}
 	if mark == "" {
 		mark = markGenerated

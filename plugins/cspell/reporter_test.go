@@ -23,6 +23,20 @@ func write(t *testing.T, path, text string) {
 	}
 }
 
+// folder is a folder of the test's own.
+func folder(t *testing.T) string {
+	t.Helper()
+	return t.TempDir()
+}
+
+// nodeIn runs node in dir, or where the test stands for "", and gives what it printed.
+func nodeIn(node, dir string, args ...string) (string, error) {
+	cmd := exec.Command(node, args...)
+	cmd.Dir = dir
+	got, err := cmd.CombinedOutput()
+	return string(got), err
+}
+
 // reporterPackage is a stand-in for @cspell/cspell-json-reporter whose reporter says where it came from.
 func reporterPackage(t *testing.T, root, says string) {
 	t.Helper()
@@ -59,7 +73,7 @@ func TestTheReporterIsTheTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root := t.TempDir()
+	root := folder(t)
 	tool, checked := filepath.Join(root, "tool"), filepath.Join(root, "checked")
 	reporterPackage(t, tool, "the tool's")
 	reporterPackage(t, checked, "planted")
@@ -70,10 +84,8 @@ func TestTheReporterIsTheTools(t *testing.T) {
 		"process.stdout.write(getReporter());\n")
 	write(t, filepath.Join(checked, name), string(run.Place[i].Data.Data))
 
-	cmd := exec.Command(node, bin, filepath.Join(checked, name))
-	cmd.Dir = checked
-	got, err := cmd.CombinedOutput()
-	if err != nil || string(got) != "the tool's" {
+	got, err := nodeIn(node, checked, bin, filepath.Join(checked, name))
+	if err != nil || got != "the tool's" {
 		t.Errorf("the reporter is %q (%v), want the tool's", got, err)
 	}
 }

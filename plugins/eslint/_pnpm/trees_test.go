@@ -98,6 +98,15 @@ func TestTheNameChecksFireOnATreeAndOnlyThere(t *testing.T) {
 				t.Fatalf("plan = %+v", plan)
 			}
 			step := plan.Steps[0].Run
+			for _, f := range step.Place {
+				full := filepath.Join(project, filepath.FromSlash(f.Path))
+				if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(full, f.Data.Data, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
 			var argv []string
 			for _, a := range step.Argv {
 				argv = append(argv, strings.ReplaceAll(strings.ReplaceAll(a, "{config}", built.Files[0].Path), "{scratch}", project))

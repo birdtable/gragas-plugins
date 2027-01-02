@@ -83,7 +83,7 @@ type project struct {
 	// stands before that file is taken away too.
 	compared bool
 	// sandboxed is a tool whose config gragas reads only behind the network block: the config loads code, or its
-	// file is no JSON or YAML.
+	// file is no JSON or YAML. go is one too: check reads its entries by running the tool behind the block.
 	sandboxed bool
 	// noTool is a case on a system where no tool is named to it: the project as init left it has the row that says
 	// the tool is not ready.
@@ -109,7 +109,14 @@ func (p project) on(goos string) project {
 }
 
 // binding is an entry of the small book: its key, and its value and options as JSON.
-type binding struct{ key, value, options string }
+type binding struct {
+	key, value, options string
+	// noFiles is a rule that names no files, so it holds in every file; any other takes the project's glob.
+	noFiles bool
+	// scoped is a rule whose scope is the glob, as a path tag of the book's tables: a release's build hands the plugin
+	// those paths as the entry's files.
+	scoped bool
+}
 
 func golangci(name, file, text string, want outcome) project {
 	return project{
@@ -154,7 +161,11 @@ var projects = []project{
 		files: map[string]string{"sgconfig.yml": "ruleDirs: [rules]\n"},
 	},
 	{
-		name: "conftest", plugin: "conftest", want: refused, met: "one", missed: "two",
+		name: "conftest", plugin: "conftest", want: refused, met: "one", missed: "two", glob: "**/*.yml",
+		bound: []binding{
+			{key: "one", scoped: true, options: `{"rego":"package gragas.one\n\nimport rego.v1\n\ndeny contains msg if {\n\tinput.one\n\tmsg := \"one\"\n}\n"}`},
+			{key: "two", scoped: true, options: `{"rego":"package gragas.two\n\nimport rego.v1\n\ndeny contains msg if {\n\tinput.two\n\tmsg := \"two\"\n}\n"}`},
+		},
 		files: map[string]string{"conftest.toml": "policy = \"policy\"\n"},
 	},
 	{
@@ -167,7 +178,7 @@ var projects = []project{
 		},
 	},
 	{
-		name: "go", plugin: "go", want: notReady, met: "one", missed: "two",
+		name: "go", plugin: "go", sandboxed: true, want: notReady, met: "one", missed: "two",
 	},
 	{
 		name: "markdownlint-cli2", plugin: "markdownlint-cli2", want: refused, met: "MD013", missed: "MD047",
@@ -271,6 +282,18 @@ var projects = []project{
 	{
 		name: "knip", plugin: "knip", want: refused, met: "dependencies", missed: "files",
 		files: map[string]string{"knip.json": `{"entry":["index.js"]}` + "\n"},
+	},
+	{
+		// publint reads no config of its own: what is read is the release's script, which loads the package.
+		name: "publint", plugin: "publint", want: refused, met: "targets", missed: "USE_LICENSE",
+		files: map[string]string{
+			"node_modules/.keep": "",
+			"package.json":       `{"name":"example","private":true}` + "\n",
+		},
+	},
+	{
+		name: "shellcheck", plugin: "shellcheck", want: refused, met: "SC2086", missed: "SC2154",
+		files: map[string]string{".shellcheckrc": "shell=sh\n", "run.sh": "printf '%s\\n' \"$1\"\n"},
 	},
 }
 
@@ -420,6 +443,42 @@ func TestCheckComparesAReferenceConfig(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestCheckHoldsAShellcheckrcAgainstTheRules. Risk: a project's own .shellcheckrc switches a code off that a rule
+// holds, and check passes it. The run reads no rc file, but a run by hand or by an editor does. So an own rc file is a
+// finding, whatever it sets. How compare judges a line is held by the plugin's own tests, not here.
+func TestCheckHoldsAShellcheckrcAgainstTheRules(t *testing.T) {
+	onHostedRunner(t)
+	for _, c := range []struct {
+		name, rc string
+	}{
+		{"no rc file", ""},
+		{"loosens nothing", "extended-analysis=true\n"},
+		{"switches a held code off", "disable=SC2086\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			p := project{name: "shellcheck", plugin: "shellcheck", want: refused, met: "SC2086", missed: "SC2154"}
+			if c.rc != "" {
+				p.after = map[string]string{".shellcheckrc": c.rc}
+			}
+			out := check(t, p, bundle(t, p.plugin))
+			if c.rc == "" {
+				if slices.ContainsFunc(out.findings, func(f string) bool { return strings.Contains(f, ".shellcheckrc") }) {
+					t.Errorf("a finding on an rc file the project does not have\n%s", out.text)
+				}
+				return
+			}
+			fix := "move its lines to .gragas/presets/" + out.tool + "/project.json and delete it"
+			failing := slices.DeleteFunc(slices.Clone(out.findings), func(f string) bool {
+				return !strings.Contains(f, `"kind":"tool-config"`) || !strings.Contains(f, `"fails":true`)
+			})
+			if !reported(failing, fix, ".shellcheckrc") {
+				t.Errorf("no failing tool-config finding for .shellcheckrc\n%s", out.text)
+			}
+		})
 	}
 }
 
@@ -699,7 +758,7 @@ type result struct {
 
 // TestASandboxedRowWantsTheMissingBlockOnWindows. Risk: a row asks Windows for a sentence gragas cannot reach there.
 func TestASandboxedRowWantsTheMissingBlockOnWindows(t *testing.T) {
-	want := map[string]outcome{"gitleaks": noBlock, "lychee": noBlock, "vale": noBlock, "oasdiff": noBlock, "ast-grep": notReady}
+	want := map[string]outcome{"gitleaks": noBlock, "lychee": noBlock, "vale": noBlock, "oasdiff": noBlock, "go": noBlock, "ast-grep": notReady}
 	for _, p := range projects {
 		expected, held := want[p.name]
 		if !held {
@@ -1288,6 +1347,7 @@ func tables(p project, tool, target string) map[string]string {
 	if bound == nil {
 		bound = []binding{{key: p.met}, {key: p.missed}}
 	}
+	scoped := false
 	for i, b := range bound {
 		more := ""
 		if b.value != "" {
@@ -1296,9 +1356,17 @@ func tables(p project, tool, target string) map[string]string {
 		if b.options != "" {
 			more += `,"options":` + b.options
 		}
-		rules += fmt.Sprintf(`{"id":"go.errors.%d","statement":"Hold the key.","strength":"must","status":"active","origin":"authored","files":[%q],"tags":["go","go.errors","lang"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":%q,"target":%q,"entry":%q,"severity":"error","rung":0,"run_point":"push"%s}]}`+"\n", i+1, glob, tool, target, b.key, more)
+		files := fmt.Sprintf(`"files":[%q],`, glob)
+		if b.noFiles {
+			files = ""
+		}
+		if b.scoped {
+			files += `"scopes":["s-1"],`
+			scoped = true
+		}
+		rules += fmt.Sprintf(`{"id":"go.errors.%d","statement":"Hold the key.","strength":"must","status":"active","origin":"authored",%s"tags":["go","go.errors","lang"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":%q,"target":%q,"entry":%q,"severity":"error","rung":0,"run_point":"push"%s}]}`+"\n", i+1, files, tool, target, b.key, more)
 	}
-	return map[string]string{
+	book := map[string]string{
 		"rulebook/rulebook.json": `{
   "contract": 3,
   "name": "example",
@@ -1337,6 +1405,14 @@ func tables(p project, tool, target string) map[string]string {
 		"rulebook/tools.jsonl":                fmt.Sprintf(`{"description":"The tool of this case.","hand_written_presets":false,"parts":[],"tool_id":%q}`+"\n", tool),
 		"rulebook/lang/go/rules/errors.jsonl": rules,
 	}
+	if scoped {
+		book["rulebook/dimensions.jsonl"] += `{"description":"Where a file is","dimension_id":"path","when_missing":"nothing"}` + "\n"
+		book["rulebook/tags.jsonl"] += fmt.Sprintf(`{"description":%q,"dimension_id":"path","tag_id":"path.s-1"}`+"\n", glob)
+		book["rulebook/tag_matchers.jsonl"] = fmt.Sprintf(`{"matcher_kind":"path","pattern":%q,"tag_id":"path.s-1"}`+"\n", glob)
+		book["rulebook/scopes.jsonl"] = fmt.Sprintf(`{"description":%q,"scope_id":"s-1"}`+"\n", fmt.Sprintf(`[] [%q] []`, glob))
+		book["rulebook/scope_tags.jsonl"] = `{"is_excluded":false,"scope_id":"s-1","tag_id":"path.s-1"}` + "\n"
+	}
+	return book
 }
 
 // bundle is the newest bundle of the plugin in the tree.

@@ -201,8 +201,8 @@ func lint(t *testing.T, tool *testkit.Binary, laid, config, source string) (stri
 	return runIn(t, tool, dir, laid)
 }
 
-// runIn is golangci-lint run in dir, which holds the module and the config at the name given.
-func runIn(t *testing.T, tool *testkit.Binary, dir, laid string) (string, int) {
+// runIn is golangci-lint run in dir, which holds the module and the config at the name given, over the packages named.
+func runIn(t *testing.T, tool *testkit.Binary, dir, laid string, packages ...string) (string, int) {
 	t.Helper()
 	env := []string{"GOLANGCI_LINT_CACHE=" + t.TempDir(), "GOWORK=off"}
 	// The tool and go get the variables they need by name. Beside these, go-testkit's clean environment lets through
@@ -213,7 +213,8 @@ func runIn(t *testing.T, tool *testkit.Binary, dir, laid string) (string, int) {
 			env = append(env, name+"="+v)
 		}
 	}
-	r := testkit.Program(tool.Path()).Dir(dir).Env(env...).Run("run", "-c", laid, "--show-stats=false")
+	args := append([]string{"run", "-c", laid, "--show-stats=false"}, packages...)
+	r := testkit.Program(tool.Path()).Dir(dir).Env(env...).Run(args...)
 	if r.Code < 0 {
 		t.Fatal(r.Stderr)
 	}

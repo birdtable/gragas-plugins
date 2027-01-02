@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": ".gragas/presets/publint/run.mjs is not the script build writes",
+    "path": "/config/0/data"
+  }
+}

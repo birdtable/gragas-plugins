@@ -1,0 +1,20 @@
+{
+  "plain": "#!/bin/sh\n",
+  "-n": "#!/bin/bash\n",
+  "a=b": "#! \t/bin/dash\n",
+  "flags": "#!/bin/bash -eu\n",
+  "env": "#!/usr/bin/env bash\n",
+  "envs": "#!/usr/bin/env -S bash -e\n",
+  "envsplit": "#!/usr/bin/env --split-string=bash\n",
+  "envset": "#!/usr/bin/env -i -u HOME FOO=1 ksh\n",
+  "busybox": "#!/bin/busybox ash\n",
+  "ash": "#!/bin/ash\n",
+  "ksh88": "#!/bin/ksh88\n",
+  "ksh93": "#!/bin/ksh93\n",
+  "oksh": "#!/usr/local/bin/oksh\n",
+  "bats": "#!/usr/bin/env bats\n",
+  "bom": "\ufeff#!/bin/sh\n",
+  "numbered": "#!/usr/bin/env bash5\n",
+  "crlf": "#!/bin/sh\r\n",
+  "deep/in/it": "#!/bin/sh\n"
+}

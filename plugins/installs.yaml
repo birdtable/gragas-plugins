@@ -304,3 +304,10 @@ packages:
     clear: "2026-12-24"
     licence: MIT
     source: https://www.npmjs.com/package/jscpd/v/5.4.4
+  - plugin: publint
+    package: publint
+    version: 0.3.25
+    released: "2026-10-01"
+    clear: "2026-10-08"
+    licence: MIT
+    source: https://www.npmjs.com/package/publint/v/0.3.25

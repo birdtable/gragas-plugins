@@ -1,7 +1,8 @@
 {
   "contract": 4,
   "needs": [
-    "off-entries"
+    "off-entries",
+    "no-program"
   ],
   "kind": "tool",
   "name": "rulebook-checks",
@@ -49,14 +50,6 @@
     "name": "/name",
     "version": "/version"
   },
-  "programs": [
-    {
-      "id": "rulebook-checks",
-      "versions": ">=7.0.0 <9.0.0",
-      "version_argv": [
-        "--version"
-      ]
-    }
-  ],
+  "programs": [],
   "wasm": "sha256:a6aab400bde860fa076e3bb4077b490cea9d22ab2ea26b8fe70f2f19d082c5ea"
 }

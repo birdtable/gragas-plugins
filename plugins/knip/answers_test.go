@@ -34,7 +34,7 @@ func TestManifestAnswers(t *testing.T) {
 		"tool_versions":     toolVersions,
 		"place":             []any{presetName},
 		"setting":           map[string]any{"file": presetName, "argv": []any{"--config", "{file}"}},
-		"provides":          []any{"plan", "entries", "findings", "build", "compare"},
+		"provides":          []any{"plan", "entries", "findings", "build", "compare", "report"},
 	}
 	for key, w := range want {
 		if !reflect.DeepEqual(m[key], w) {

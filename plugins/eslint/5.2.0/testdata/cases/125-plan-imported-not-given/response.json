@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "refused",
+    "message": "the config takes in team.config.js, which is not given to the read: it is not a plain file git tracks, so add it to git, or it is a link, which is not followed",
+    "path": "/config/0/data/text"
+  }
+}

@@ -1,7 +1,7 @@
 {
   "error": {
     "code": "refused",
-    "message": "the config file \"eslint.config.mjs\" reaches beyond its one file: it imports \"../shared.mjs\", and the plan places only the config",
+    "message": "the config file \"eslint.config.mjs\" cannot be read with what it imports: it imports \"../shared.mjs\", which leads out of the config's folder",
     "path": "/config/0/data/text"
   }
 }

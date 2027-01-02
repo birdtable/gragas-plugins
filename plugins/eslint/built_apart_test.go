@@ -1,7 +1,9 @@
 package main
 
 import (
+	"maps"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -100,11 +102,22 @@ func readOver(t *testing.T, built, own string) (entries []wire.Entry, probed []s
 // readPrinting is readOver with what ESLint prints for each file probed.
 func readPrinting(t *testing.T, built, own string, print func(probe string) string) (entries []wire.Entry, probed []string) {
 	t.Helper()
+	return readConfig(t, taking(own), built, print)
+}
+
+// taking is a config that takes the built file and adds own after it.
+func taking(own string) string {
+	return "import preset from \"" + builtTarget + "\";\n\nexport default [...preset" + own + "];\n"
+}
+
+// readConfig is the read of a config of the text, beside which the built file lies.
+func readConfig(t *testing.T, text, built string, print func(probe string) string) (entries []wire.Entry, probed []string) {
+	t.Helper()
 	p, err := New()
 	if err != nil {
 		t.Fatal(err)
 	}
-	config := []wire.Config{{Path: builtPath, Data: &wire.Bytes{Data: []byte("import preset from \"" + builtTarget + "\";\n\nexport default [...preset" + own + "];\n")}}}
+	config := []wire.Config{{Path: builtPath, Data: &wire.Bytes{Data: []byte(text)}}}
 	var have []wire.Result
 	for round := range rounds {
 		plan, err := p.Plan(wire.PlanRequest{Gathered: wire.Gathered{ToolVersion: "10.16.0", Config: config, Have: have}, For: wire.ForConfig, Target: "source", Round: round})
@@ -220,5 +233,94 @@ func TestWhatESLintIgnoresByItselfIsNoScope(t *testing.T) {
 	entries, _ := readOver(t, built, `, globalIgnores(["**/node_modules/", "**/node_modules/**", ".git/", "**/.git/**"])`)
 	if !reflect.DeepEqual(entries, bare) {
 		t.Errorf("%+v, want %+v", entries, bare)
+	}
+}
+
+// leakedRule is a rule that releaseBuilt holds at warn, with no say over the tests.
+const leakedRule = "@eslint-react/no-leaked-conditional-rendering"
+
+// releaseBuilt is a built file whose own objects say what two rules are not held to, one by the object build writes
+// for ESLint's config files and one by the exception of an entry, and the options of the two rules in the read of a
+// config of a text beside it.
+func releaseBuilt(t *testing.T) (built string, options func(text string) map[string]string) {
+	t.Helper()
+	leaked := ofPackage(leakedRule, nil, nil, []string{"conditions"})
+	leaked.Severity, leaked.Exempt = wire.SeverityWarning, []string{"**/*.test.*"}
+	built = builtOf(t, "", packageEntries{Folder: "", Entries: []packageEntry{ofPackage(defaultExportRule, nil, nil, []string{"modules"}), leaked}})
+	print := func(string) string { return `{"rules":{"` + defaultExportRule + `":[2],"` + leakedRule + `":[1]}}` }
+	return built, func(text string) map[string]string {
+		entries, _ := readConfig(t, text, built, print)
+		out := map[string]string{}
+		for _, e := range entries {
+			if e.Key == defaultExportRule || e.Key == leakedRule {
+				out[e.Key] = string(e.Options)
+			}
+		}
+		if len(out) != 2 {
+			t.Fatalf("the two rules in %+v", entries)
+		}
+		return out
+	}
+}
+
+// TestTheBuiltFileReadAloneAndTakenReadTheSame: gragas holds a project to what the read of the built file alone
+// answers, so a project that takes the file and adds nothing has the same options for each rule.
+func TestTheBuiltFileReadAloneAndTakenReadTheSame(t *testing.T) {
+	built, options := releaseBuilt(t)
+	if alone, taken := options(built), options(taking("")); !maps.Equal(alone, taken) {
+		t.Errorf("alone %q, taken %q", alone, taken)
+	}
+}
+
+// TestAProjectThatSwitchesOffWhatTheBuiltFileExemptsIsNotTheRelease: a rule the project switches off in an object of its
+// own differs from the release's, for the very files the built file names and for more.
+func TestAProjectThatSwitchesOffWhatTheBuiltFileExemptsIsNotTheRelease(t *testing.T) {
+	built, options := releaseBuilt(t)
+	alone := options(built)
+	for rule, patterns := range map[string][]string{
+		defaultExportRule: {configFiles, "**/*.config.*"},
+		leakedRule:        {"**/*.test.*", "**/*.*"},
+	} {
+		for _, pattern := range patterns {
+			own := ", { files: [\"" + pattern + "\"], rules: { \"" + rule + "\": \"off\" } }"
+			if got := options(taking(own)); got[rule] == alone[rule] {
+				t.Errorf("%s off in %s reads as the release: %q", rule, pattern, got[rule])
+			}
+		}
+	}
+}
+
+// TestAChangedCopyOfTheBuiltTextIsNotTheRelease: a config that holds the built text with anything changed, added or
+// taken out is the project's own.
+func TestAChangedCopyOfTheBuiltTextIsNotTheRelease(t *testing.T) {
+	built, options := releaseBuilt(t)
+	alone := options(built)
+	if !strings.Contains(built, `"**/*.test.*"`) {
+		t.Fatalf("no pattern to widen in:\n%s", built)
+	}
+	if got := options(strings.Replace(built, `"**/*.test.*"`, `"**/*.*"`, 1)); got[leakedRule] == alone[leakedRule] {
+		t.Errorf("a widened copy reads as the release: %q", got[leakedRule])
+	}
+	line := regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(sumLine) + `[0-9a-f]{64}\n`).FindString(built)
+	if line == "" {
+		t.Fatalf("no sum line in:\n%s", built)
+	}
+	for name, text := range map[string]string{
+		"code above it":     "globalThis.x = 1;\n" + built,
+		"code below it":     built + "globalThis.x = 1;\n",
+		"an object added":   strings.Replace(built, "\n];\n", ",\n  { files: [\"a/**\"], rules: {} }\n];\n", 1),
+		"its sum taken out": strings.Replace(built, line, "", 1),
+		"two sum lines":     strings.Replace(built, line, line+line, 1),
+		"carriage returns":  strings.ReplaceAll(built, "\n", "\r\n"),
+	} {
+		if text == built {
+			t.Fatalf("%s changes nothing", name)
+		}
+		if got := options(text); maps.Equal(got, alone) {
+			t.Errorf("a copy with %s reads as the release: %q", name, got)
+		}
+	}
+	if again, _ := releaseBuilt(t); again != built {
+		t.Error("build writes other bytes for the same input")
 	}
 }

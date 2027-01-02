@@ -235,7 +235,7 @@ func netted(r compareRequest, file string, out compareResponse) compareResponse 
 		}
 		out.Unseen = append(out.Unseen, unreadFile{File: file, Why: "under " + dir + " no config is printed for some files, so what holds for them is not compared"})
 	}
-	expressions, unsure := notFollowed(r.Config)
+	expressions, unsure := notFollowed(r.own(), r.TakenIn)
 	for _, expression := range expressions {
 		out.Unseen = append(out.Unseen, unreadFile{File: file, Why: "the config holds " + expression + ", which is not followed, so it may switch a rule off for some files"})
 	}
@@ -257,7 +257,8 @@ func netted(r compareRequest, file string, out compareResponse) compareResponse 
 			if rule, _, ban := splitBan(key); ban {
 				key = rule
 			}
-			// Where ours only warns, "warn" with no options is the same setting.
+			// Where ours only warns, "warn" with no options is the same setting, on trial too: no print answers here, so a
+			// "warn" with options may let more through.
 			warns := ours.Trial || ours.Severity == wire.SeverityWarning
 			same := warns && len(values[key]) > 0 && !slices.ContainsFunc(values[key], func(v string) bool { return !warnAlone.MatchString(v) })
 			if ours.Off || len(quiet[key]) == 0 || same {

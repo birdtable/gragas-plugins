@@ -88,11 +88,38 @@ packages the built file imports, with the rules that need each.
 
 `compare` reads what ESLint printed of the project's own config against the same entries, and says for each rule
 whether it is covered, stricter, weaker or extra. A print holds no line numbers, so an answer names the file with line 0.
+A rule that the project's config holds as off is weaker, whether or not its entry names files: the line gives the file,
+the folders and the value in force, which is what recording it needs. Only a rule that the config does not hold at all
+is missing. An extra line is a setting that no rule explains, and its `theirs` holds the setting's `name`.
 Where a line's two sides differ in the value alone, `ours` and `theirs` are the values. Where severity or options
 differ too, each is an object that says them.
 
+A rule on trial is built as `warn`, so the project's `warn` and `error` are both the entry. `off` is not, and neither is an
+option that lets more through.
+
 With no print the file is unread. `gragas check` does not ask `compare` of this plugin: what it says of a project's
 config comes from the read of its rules.
+
+The record of your weaker lines is written from these answers. A config you share as a package, imported by its name
+from your `node_modules`, is judged by what ESLint prints with it. What it sets for some folders or files alone may not
+be seen: see "Folders with other rules".
+
+A config your own imports from a file, by a path such as `./team.config.js`, is judged with it: the read takes in
+each such file, and what those import, and `compare` holds what they name as it holds what the config names. An import
+is followed where:
+
+- its path is written out, begins `./` or `../`, and stays in the config's folder;
+- the file is a plain file git tracks: one not yet added is not given to the read, and neither is a link;
+- the path holds none of `* ? [ ] { } \ ! # %`, and does not lead into `node_modules` or below `.gragas/`.
+
+Anything else refuses the whole config with its reason: such a path from above the folder or absolute, an `import()`
+or `require()` of anything but a written text, more than 12 files, and a chain of more than three files, each imported
+by the one before. `gragas check` then says that ESLint's rules are not checked and does not pass. A package imported by its
+name is not read: it is judged by what ESLint prints with it.
+
+A name the config binds to all that a file gives, by `import team from` or `require`, is followed into that file.
+A `require` gives a name all of a file only where the statement ends after it. `compare` says a name taken one by one,
+as in `import { rules } from`, and a name the config uses more than once as not followed.
 
 Once the config imports the built file, the read of the project's own config for its rules reads that file first. Two
 things are asked of it:
@@ -101,12 +128,14 @@ things are asked of it:
 - the config stands beside `.gragas/`: a config in a folder below, importing the built file from above with `../`, is
   refused by name.
 
-Every other relative import of the config is refused, as is one the built file itself would make.
+The built file itself imports no file.
 
-The folders the built file names are read too, in the rounds after the first. A read holds 48 steps, one of them the
-built file's. Where the config's own prints fit in one round of 16, that file is read in a round of its own, which
-leaves 32 prints. The folders that get no print are listed under `scope.notLookedAt` as `not printed: <folder>`, and
-`compare` gives a package's folder among them as unread.
+The folders the built file names are read too, in the rounds after the first. A read has three rounds of 16 steps, and
+each file taken in, the built file too, takes one. Files the config imports itself leave 32 prints; a chain of two
+files, one imported by the other, leaves 16, and a chain of three leaves 16 less one for each file at its end. A config
+that takes in the built file alone and asks for more than 16 prints has 47. A config whose own folders ask for more
+prints than are left is refused with the reason. The folders that get no print are listed under `scope.notLookedAt` as
+`not printed: <folder>`, and `compare` gives a package's folder among them as unread.
 
 ## The built file
 
@@ -224,10 +253,12 @@ storybook takes them from the prints of such files, and then takes 21 folders at
 A config read prints the config of a JavaScript and a TypeScript file at the root, and of one in each folder that
 `files`, `ignores` and `globalIgnores` name plainly. A pattern names the folders written before its first glob sign, a
 leading `**/` passed over: `src/te*/**` names `src/`. With no glob sign, a last part with a dot after its first
-character is taken for a file, so `.storybook` is a folder, and the pattern then names the folder that holds the file. A
+character is taken for a file, so `.storybook` is a folder, and the pattern then names the folder that holds the file.
+No print is asked for in `node_modules` or below it: ESLint ignores it by itself. A pattern that takes a folder below it
+back in, as `!node_modules/ours/`, is said not to be looked at, and no rule then reads covered. A
 rule that is on at the root and not on in such a folder has the folder under `scope.notFor` in its options. A rule that is on in such folders and not at the root has an entry that names them under `scope.onlyFor`, and each of
 them where it is on for one of JavaScript and TypeScript alone under `scope.notFor` too. A
-folder of made files that the config ignores as a whole is left out: `node_modules`, `dist`, `build`, `out`, `coverage`,
+folder of made files that the config ignores as a whole is left out: `dist`, `build`, `out`, `coverage`,
 `.next`, `.nuxt`, `.output`, `.svelte-kit`, `.turbo`, `.cache`, `.vercel`, `storybook-static`. So is
 `.gragas/presets`, where gragas puts its built presets. The built file's own ignore of that folder, of `vendor` and of
 `.venv` names no folder.
@@ -267,6 +298,14 @@ own that names more than 23, as one of a repository with that many packages does
 than the root has the folder under `scope.notFor` too, and options that are a text or a list are kept there under
 `scope.options`. A rule that a folder, or a TypeScript file, has at the root's severity with other options has the folder, or
 `**/*.ts`, under `scope.notJudgedFor`, unless the project's config takes the built file and adds nothing to it.
+
+`gragas` reads the release's built file as a config of its own and holds the project to that answer, so that read has
+no `scope.notJudgedFor`: what the built file's own objects leave unjudged is the release's. A project that says the
+same in an object of its own has the member, and so differs. The read knows the file by the line `build` writes above
+its code, `// Checksum of every other line, sha256: ...`, and only where the config is that file whole and the sum
+fits. The line finds a changed copy. It is no seal: whoever changes a copy can write a new sum as well. The sum says
+that a file is as some build wrote it, not that it is this release's. A copy of another release's file, kept outside
+`.gragas`, reads as the release does; `gragas check` holds only the placed file to the release's bytes.
 
 Each folder that is named plainly is read, and the rest is listed in the read under the entry `scope.notLookedAt`: a
 pattern with a wildcard or another sign among its folders, one that names files other than by `js` or `ts`,
@@ -324,6 +363,9 @@ so the zones are written from the root and hold in a run from a package's folder
 outside `node_modules`: an import without an extension, or through a path alias of a package, is resolved. A `basePath`
 an entry writes is kept. `entries` leaves out the one the built file writes.
 
+The built file finds the root from where it lies, at `.gragas/presets/eslint`. A proof of an example places it there
+too and runs that one. A run of a config that writes such a path and is not the built file as built is refused.
+
 The rule passes over an import it cannot resolve, and says nothing: among others one through an alias that only a
 bundler's config holds, one through a `tsconfig` of another name that no `tsconfig.json` references, and one of a
 package that is not installed. An import that resolves into a package's built output is judged by where that lies.
@@ -380,6 +422,9 @@ A rule that needs type information (`no-floating-promises` is one) is written fo
 rules need types (made by `_pnpm/typed_rules.mjs`); a typescript-eslint rule it does not know counts as one. A run
 whose config set holds no `tsconfig.json` places one with `strict: true`, so a typed rule may answer otherwise there
 than under the project's own settings. The rules of other plugins that need types are listed in `typed.go`.
+
+A run of a config that names `import-x/no-extraneous-dependencies` places a `package.json` that declares no dependency,
+where neither the config set nor the files of the run hold one.
 
 `@eslint-react` also reads `settings["react-x"]` from the project's config (`version`, `importSource`,
 `compilationMode` and others). Those change what its rules find, so where the printed config holds any, the read of

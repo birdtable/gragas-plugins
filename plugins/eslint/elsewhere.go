@@ -21,6 +21,8 @@ var (
 	required    = regexp.MustCompile(`\b(?:const|let|var)\s+([A-Za-z_$][\w$]*|\{[^{}]*\})\s*=\s*require\(\s*["']([^"'\n]+)["']\s*\)`)
 	declared    = regexp.MustCompile(`\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*`)
 	statement   = regexp.MustCompile(`^(?:;|\n\s*(?:const|let|var|export|import|module)\b)`)
+	// ended is what may stand after a require for the name to stand for all the file gives.
+	ended = regexp.MustCompile(`^[ \t\r]*(?:;|,|$|\n\s*(?:;|$|(?:const|let|var|export|import|module)\b))`)
 	// handsOn are the calls that give their arguments back as the config's list.
 	handsOn = map[string]string{"defineConfig": "eslint/config", "globalIgnores": "eslint/config", "tseslint.config": "typescript-eslint"}
 
@@ -38,6 +40,13 @@ type outside struct {
 	from       map[string]string
 	local      map[string]int
 	found      []string
+	// whole is the names bound to all a file gives by default. read is the files the config takes in, and wants those
+	// of them that a followed expression stands for, which are walked as the config is.
+	whole map[string]string
+	// part is the names bound to what a require of a file gives with more done to it.
+	part  map[string]bool
+	read  map[string]bool
+	wants []string
 	// dir is the config file's folder, from the project's.
 	dir string
 	// sets counts the sets of @eslint/js taken whole. regs is each name a plugins object registers under a prefix, bare
@@ -51,14 +60,29 @@ type outside struct {
 // notFollowed is each expression of an ESLint config file's list that is not followed whole. Followed are: a list and
 // an object literal with plain keys, a local that is one and is named nowhere else, the placed file, @eslint/js
 // 10.0.1's recommended and all, which name no files and switch nothing off, and defineConfig, tseslint.config and
-// globalIgnores around those.
-func notFollowed(config []wire.Config) (found, unsure []string) {
+// globalIgnores around those. A file the config takes in by its default or by require is followed as the config is.
+func notFollowed(config, takenIn []wire.Config) (found, unsure []string) {
+	read, taken := map[string]bool{}, map[string]wire.Config{}
+	var walk []wire.Config
+	// a file is the project's config by where it came from: a file it takes in may have a config's name
 	for _, f := range config {
-		if f.Data == nil || !strings.HasPrefix(path.Base(f.Path), "eslint.config.") {
-			continue
+		switch {
+		case f.Data == nil:
+		case strings.HasPrefix(path.Base(f.Path), "eslint.config."):
+			walk = append(walk, f)
+		default:
+			read[f.Path], taken[f.Path] = true, f
 		}
+	}
+	for _, f := range takenIn {
+		if f.Data != nil {
+			read[f.Path], taken[f.Path] = true, f
+		}
+	}
+	for i := 0; i < len(walk); i++ {
+		f := walk[i]
 		text := plainKeys(written(f))
-		o := outside{dir: path.Dir(f.Path), text: text, code: masked(text), from: map[string]string{}, local: map[string]int{}, bare: map[string]int{}}
+		o := outside{dir: path.Dir(f.Path), text: text, code: masked(text), from: map[string]string{}, local: map[string]int{}, bare: map[string]int{}, whole: map[string]string{}, part: map[string]bool{}, read: read}
 		o.names()
 		if root := exportRoot.FindStringIndex(o.code); root != nil {
 			o.element(root[1], o.end(root[1]))
@@ -72,6 +96,13 @@ func notFollowed(config []wire.Config) (found, unsure []string) {
 		}
 		found = append(found, o.found...)
 		unsure = append(unsure, o.unsurePrefixes()...)
+		for _, file := range o.wants {
+			// each is walked once, so files that import each other end
+			if next, ok := taken[file]; ok {
+				walk = append(walk, next)
+				delete(taken, file)
+			}
+		}
 	}
 	slices.Sort(found)
 	slices.Sort(unsure)
@@ -83,10 +114,21 @@ func (o *outside) names() {
 		for _, name := range boundBy(m[1] + "," + m[2]) {
 			o.from[name] = m[3]
 		}
+		if m[1] != "" {
+			o.whole[m[1]] = m[3]
+		}
 	}
-	for _, m := range required.FindAllStringSubmatch(o.text, -1) {
-		for _, name := range boundBy(m[1]) {
-			o.from[name] = m[2]
+	for _, at := range required.FindAllStringSubmatchIndex(o.text, -1) {
+		bound, spec := o.text[at[2]:at[3]], o.text[at[4]:at[5]]
+		all := ended.MatchString(o.code[at[1]:])
+		for _, name := range boundBy(bound) {
+			o.from[name] = spec
+			if !all && strings.HasPrefix(spec, ".") {
+				o.part[name] = true
+			}
+		}
+		if all && nameAlone.MatchString(bound) {
+			o.whole[bound] = spec
 		}
 	}
 	for _, at := range declared.FindAllStringSubmatchIndex(o.code, -1) {
@@ -194,6 +236,21 @@ func (o *outside) placedFrom(from string) bool {
 	return (strings.HasPrefix(from, "./") || strings.HasPrefix(from, "../")) && placed(path.Join(o.dir, from))
 }
 
+// placedName says whether name stands for a placed file of this project.
+func (o *outside) placedName(name string) bool {
+	return !o.part[name] && o.placedFrom(o.from[name])
+}
+
+// takes says whether spec names a file the config takes in, which is then walked too.
+func (o *outside) takes(spec string) bool {
+	file := path.Join(o.dir, spec)
+	if !strings.HasPrefix(spec, "./") && !strings.HasPrefix(spec, "../") || !o.read[file] {
+		return false
+	}
+	o.wants = append(o.wants, file)
+	return true
+}
+
 // element reads an expression that stands where an object of the list, or a list of them, does.
 func (o *outside) element(from, to int) {
 	from, to = o.trim(from, to)
@@ -203,7 +260,9 @@ func (o *outside) element(from, to int) {
 	code := o.code[from:to]
 	if strings.HasPrefix(code, "...") {
 		at, _ := o.trim(from+3, to)
-		if at < to && (o.code[at] == '[' || nameAlone.MatchString(o.code[at:to]) && o.placedFrom(o.from[o.code[at:to]])) {
+		name, call := o.code[at:to], required1.FindStringSubmatch(o.text[at:to])
+		if at < to && (o.code[at] == '[' || call != nil && (o.placedFrom(call[1]) || o.takes(call[1])) ||
+			nameAlone.MatchString(name) && (o.placedName(name) || o.takes(o.whole[name]))) {
 			o.element(at, to)
 		} else {
 			o.say(from, to)
@@ -222,7 +281,7 @@ func (o *outside) element(from, to int) {
 		}
 		return
 	}
-	if m := required1.FindStringSubmatch(o.text[from:to]); m != nil && o.placedFrom(m[1]) {
+	if m := required1.FindStringSubmatch(o.text[from:to]); m != nil && (o.placedFrom(m[1]) || o.takes(m[1])) {
 		return
 	}
 	if m := exemptSet.FindStringSubmatch(code); m != nil && o.from[m[1]] == "@eslint/js" {
@@ -246,7 +305,7 @@ func (o *outside) element(from, to int) {
 	}
 	// A name stands twice: where it is made and here.
 	if nameAlone.MatchString(code) && o.mentions(code) == 2 {
-		if o.placedFrom(o.from[code]) {
+		if o.placedName(code) || o.takes(o.whole[code]) {
 			return
 		}
 		if start, ok := o.local[code]; ok {

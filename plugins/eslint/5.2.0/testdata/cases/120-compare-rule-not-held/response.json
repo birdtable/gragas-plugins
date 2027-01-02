@@ -1,0 +1,14 @@
+{
+  "ok": {
+    "lines": [],
+    "missing": [
+      {
+        "rule": "logs",
+        "folders": [
+          ""
+        ]
+      }
+    ],
+    "unread": []
+  }
+}

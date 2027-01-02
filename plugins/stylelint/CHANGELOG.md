@@ -26,6 +26,9 @@ override's with its `files`.
 
 `build` no longer names a rule under `not_done` for a folder where the config above switches it off.
 
+Where an entry has options and no value, an object the project changed takes the options' place. A number or a
+string cannot, since the secondary options are an object, and the rule is named under `not_done` as `change-folder`.
+
 **Added**
 
 - The manifest says where pnpm puts the tool (`installed_at`, `installed_link`, `version_ends_at`), so `check`
@@ -33,6 +36,7 @@ override's with its `files`.
   known. An engine without `installed-at`, `installed-link` and `version-ends-at` refuses the plugin.
 - A changed value that `build` cannot give is named under `not_done` as `change-folder`, so `check`
   says that the rule is not checked at that value.
+- With no rule on, `build` answers the shown file, `stylelint.shown.json`, alone.
 
 ## 4.0.1
 

@@ -36,5 +36,5 @@
       "interpreter": "node"
     }
   ],
-  "wasm": "sha256:deef22b49ffc288ccf81e4cf79f9151011d862d57ace7dcc0a4cf41818b66432"
+  "wasm": "sha256:90c96d76e0119e6780466a986027b431a0c88bd4398b4fe3064980ed14cc62da"
 }

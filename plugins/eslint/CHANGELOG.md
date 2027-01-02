@@ -15,14 +15,24 @@ Since 5.1.3. It is the only version the folder holds.
 - A pair of folder trees can prove a rule on a file's or a folder's name.
 - An entry whose files name `.astro` is written for them, with `astro-eslint-parser` 1.4.0, which the build then
   needs. `compare` judges it by what ESLint prints for an `.astro` file, and `comments` lists the comments of those
-  files.
+  files. The install line brings the parser.
 - The zones of `import-x/no-restricted-paths` are read from the repository's root, in a run from any folder, and imports
   are resolved by `eslint-import-resolver-typescript` 4.4.6, which the build then needs.
+- A proof of an example runs the built file from `.gragas/presets/eslint`, where a project has it, so the paths it
+  writes from the repository's root start there too.
+- A proof of `import-x/no-extraneous-dependencies` places a `package.json` that declares no dependency, where the
+  example brings none.
 - The rules of `eslint-plugin-better-tailwindcss` 4.12.0, for Tailwind 4. Each names the project's stylesheet, from the
   repository's root, and the built file throws where that is not there.
 
 **Changed**
 
+- The built file holds a checksum of itself. The read of that file, whole and unchanged, has no
+  `scope.notJudgedFor`, so a project that takes the built file and adds nothing is judged as the release is.
+- A config that imports a file of its own folder by a relative path is judged, with what that file imports. The
+  manifest says `config.project`, so `gragas` gives the read those files.
+- Where an entry has options and no value, a value the project changed takes the options' place, as gragas puts it:
+  a string or a number is written as the rule's one option, and an object as its options.
 - `eslint.shown.mjs` is a config ESLint runs: the rules at report and the values that
   wait, and no other rule. `gragas` prints the line that runs it (`wiring.run_line_shown`).
 - The built file ignores `vendor` and `.venv` folders, at any depth.
@@ -51,6 +61,11 @@ Since 5.1.3. It is the only version the folder holds.
 - What `compare` cannot see whole is an `unseen` row, and a weaker line carries the project's whole value: each
   file kind's where the two differ, and each written value with the `files`, `ignores` and
   `basePath` of every object around it.
+- A rule or ban the config holds as off is a `weaker` line, with its file, its folders and the value in force.
+  `missing` is for one the config does not hold.
+- A config that ignores `node_modules` is judged, with no print asked for there. A pattern that takes a folder below
+  it back in is named as not looked at.
+- The `theirs` of an extra setting holds its `name`.
 - `compare` reads a long config once.
 - The prints of a config read are marked as ones that may run side by side, and the garbage
   collector runs only near 128 MiB.

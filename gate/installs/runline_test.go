@@ -22,12 +22,19 @@ const vetLine = "go tool -modfile=tools/go.mod go-analyzers --config .gragas/pre
 // dangerLine is held letter for letter: it starts the script the plugin's build writes, which gragas's lock holds.
 const dangerLine = "sh .gragas/presets/danger/run.sh"
 
+// shellcheckLine is held letter for letter: it starts the script the plugin's build writes, which gragas's lock holds.
+const shellcheckLine = "sh .gragas/presets/shellcheck/run.sh"
+
+// conftestLine is held letter for letter: it starts the script the plugin's build writes, which gragas's lock holds.
+const conftestLine = "sh .gragas/presets/conftest/run.sh"
+
 // starts is each line's first word: a tool a package manager installs is named at its place in the project, and any
 // other by its name alone.
 var starts = map[string]string{
 	"actionlint":    "actionlint",
 	"agnix":         "agnix",
 	"ast-grep":      "node_modules/.bin/ast-grep",
+	"conftest":      "sh",
 	"cspell":        "node_modules/.bin/cspell",
 	"danger":        "sh",
 	"eslint":        "node_modules/.bin/eslint",
@@ -38,8 +45,11 @@ var starts = map[string]string{
 	"jscpd":         "node_modules/.bin/jscpd",
 	"knip":          "node_modules/.bin/knip",
 	"prettier":      "node_modules/.bin/prettier",
+	// Its run is the script build writes, which node runs.
+	"publint": "node",
 	// Its checkers are a script of the installed package, which node runs.
 	"rulebook-checks": "node",
+	"shellcheck":      "sh",
 	"syncpack":        "node_modules/.bin/syncpack",
 	"tsc":             "node_modules/.bin/tsc",
 	"vale":            "vale",
@@ -52,7 +62,6 @@ var noLine = map[string]string{
 	"claude-code":        "a harness, not a linter",
 	"claude-review":      "a harness, not a linter",
 	"commitlint":         "it reads a commit message, not the tree",
-	"conftest":           "only the project knows its inputs",
 	"dependency-cruiser": "only the project knows its source folders",
 	"goreleaser":         "nothing runs it before a release",
 	"lychee":             "asks the network",
@@ -75,12 +84,18 @@ var plain = []string{".", "git", "lint", "scan", "--check", "--noEmit", "--no-pr
 	"--exit-code=1", // jscpd: a clone fails the run, where jscpd by itself exits 0
 }
 
+// its is the words one plugin's line alone may hold.
+var its = map[string][]string{
+	"ast-grep": {"--no-ignore", "hidden"}, // reads the hidden folders it skips by itself
+}
+
 // required is the words a line is refused without.
 var required = map[string][]string{
-	"rulebook-checks": {"--table", "{table}"}, // without it the runner takes any table
-	"gitleaks":        {"--redact"},           // else a hook writes the secret it found to the terminal
-	"jscpd":           {"--exit-code=1"},      // else a hook passes over every clone
-	"zizmor":          {"--offline"},          // else a token in the shell sends it to the network
+	"rulebook-checks": {"--table", "{table}"},    // without it the runner takes any table
+	"ast-grep":        {"--no-ignore", "hidden"}, // else a rule over .github is never read
+	"gitleaks":        {"--redact"},              // else a hook writes the secret it found to the terminal
+	"jscpd":           {"--exit-code=1"},         // else a hook passes over every clone
+	"zizmor":          {"--offline"},             // else a token in the shell sends it to the network
 }
 
 type runLined struct {
@@ -118,6 +133,16 @@ func judgeRunLine(name string, m runLined) []string {
 			return []string{name + ": the line is not " + dangerLine}
 		}
 		return nil
+	case name == "shellcheck":
+		if line != shellcheckLine {
+			return []string{name + ": the line is not " + shellcheckLine}
+		}
+		return nil
+	case name == "conftest":
+		if line != conftestLine {
+			return []string{name + ": the line is not " + conftestLine}
+		}
+		return nil
 	}
 	words := strings.Split(line, " ")
 	if words[0] != start {
@@ -144,7 +169,7 @@ func judgeRunLine(name string, m runLined) []string {
 		}
 	}
 	for _, w := range rest {
-		if !slices.Contains(plain, w) {
+		if !slices.Contains(plain, w) && !slices.Contains(its[name], w) {
 			bad = append(bad, name+": the word "+w+" is not in the list a run line may hold")
 		}
 	}
@@ -208,11 +233,17 @@ func TestEachBadRunLineIsRefused(t *testing.T) {
 		{"zizmor", "", "zizmor ."},
 		{"danger", "", "sh run.sh"},
 		{"danger", "", "node node_modules/danger/distribution/commands/danger.js local"},
+		{"shellcheck", "", "shellcheck run.sh"},
 		{"go", "", "go vet ./..."},
 		{"go", "", "go vet -vettool $(go tool -modfile=tools/go.mod -n go-analyzers) ./..."},
 		{"go", "", "go tool -modfile=tools/go.mod go-analyzers ./..."},
 		{"go", "", "go run example.com/x@latest ./..."},
 		{"lychee", "", "lychee ."},
+		{"ast-grep", "", "node_modules/.bin/ast-grep scan"},
+		{"conftest", "", "sh run.sh"},
+		{"conftest", "", "conftest test ."},
+		{"publint", "", "npx publint"},
+		{"eslint", "", "node_modules/.bin/eslint . --no-ignore"},
 		{"a-new-plugin", "", ""},
 	} {
 		var m runLined
