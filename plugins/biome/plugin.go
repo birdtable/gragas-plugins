@@ -36,6 +36,7 @@ func (Biome) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	}
 	out := wire.PlanResponse{Steps: []wire.Step{}, Final: true}
 	var placed []wire.File
+	found := 0
 	for i, c := range req.Config {
 		switch {
 		case c.Data == nil:
@@ -43,13 +44,17 @@ func (Biome) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		case path.Base(c.Path) == scriptName && !isScript(string(c.Data.Raw())):
 			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/config/%d/data", i), "%s is not the script build writes", c.Path)
 		case path.Base(c.Path) == configName:
-			placed = append(placed, wire.File{Path: configName, Data: *c.Data})
+			found++
+			// A proof lays the config set down first, and a step writes over no file.
+			if c.Path != configName {
+				placed = append(placed, wire.File{Path: configName, Data: *c.Data})
+			}
 		}
 	}
 	if req.For == wire.ForConfig {
 		return out, nil
 	}
-	if len(placed) != 1 {
+	if found != 1 {
 		return wire.PlanResponse{}, plugin.Refusedf("/body/config", "a run needs one %s", configName)
 	}
 	if len(req.Fixtures) == 0 {

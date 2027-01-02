@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"path"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -69,5 +70,31 @@ func TestARunPlacesTheConfigAndNamesEveryFixture(t *testing.T) {
 	req.Config[0].Data = &wire.Bytes{Data: []byte("process.exit(0)\n")}
 	if _, err := (Biome{}).Plan(req); err == nil {
 		t.Error("an edited script was planned")
+	}
+}
+
+func TestARunWritesOverNoConfig(t *testing.T) {
+	set := placed(t, request(entry("20")))
+	for name, c := range map[string]struct {
+		dir    string
+		places int
+	}{
+		"among the built files": {".gragas/presets/biome/", 1},
+		"already laid down":     {"", 0},
+	} {
+		var config []wire.Config
+		for _, f := range set {
+			if path.Base(f.Path) == configName {
+				f.Path = c.dir + configName
+			}
+			config = append(config, f)
+		}
+		got, err := Biome{}.Plan(wire.PlanRequest{Target: target, For: wire.ForRun, Fixtures: []string{"a.ts"}, Gathered: wire.Gathered{Config: config}})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if run := got.Steps[len(got.Steps)-1].Run; len(run.Place) != c.places {
+			t.Errorf("%s: %d files placed, want %d", name, len(run.Place), c.places)
+		}
 	}
 }
