@@ -447,33 +447,36 @@ func TestCheckComparesAReferenceConfig(t *testing.T) {
 }
 
 // TestCheckHoldsAShellcheckrcAgainstTheRules. Risk: a project's own .shellcheckrc switches a code off that a rule
-// holds, and check passes it. The run reads no rc file, but a run by hand or by an editor does.
+// holds, and check passes it. The run reads no rc file, but a run by hand or by an editor does. So an own rc file is a
+// finding, whatever it sets. How compare judges a line is held by the plugin's own tests, not here.
 func TestCheckHoldsAShellcheckrcAgainstTheRules(t *testing.T) {
 	onHostedRunner(t)
 	for _, c := range []struct {
 		name, rc string
-		red      bool
 	}{
-		{"loosens nothing", "extended-analysis=true\n", false},
-		{"switches a held code off", "disable=SC2086\n", true},
+		{"no rc file", ""},
+		{"loosens nothing", "extended-analysis=true\n"},
+		{"switches a held code off", "disable=SC2086\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			p := project{
-				name: "shellcheck", plugin: "shellcheck", want: refused, met: "SC2086", missed: "SC2154",
-				after: map[string]string{".shellcheckrc": c.rc},
+			p := project{name: "shellcheck", plugin: "shellcheck", want: refused, met: "SC2086", missed: "SC2154"}
+			if c.rc != "" {
+				p.after = map[string]string{".shellcheckrc": c.rc}
 			}
 			out := check(t, p, bundle(t, p.plugin))
-			named := func(f string) bool { return strings.Contains(f, ".shellcheckrc") }
-			if !c.red {
-				if slices.ContainsFunc(out.findings, named) {
-					t.Errorf("a finding on an rc file that loosens nothing\n%s", out.text)
+			if c.rc == "" {
+				if slices.ContainsFunc(out.findings, func(f string) bool { return strings.Contains(f, ".shellcheckrc") }) {
+					t.Errorf("a finding on an rc file the project does not have\n%s", out.text)
 				}
 				return
 			}
-			fails := func(f string) bool { return named(f) && strings.Contains(f, `"fails":true`) }
-			if !slices.ContainsFunc(out.findings, fails) || out.code == 0 {
-				t.Errorf("check ended %d with no failing finding on the rc file\n%s", out.code, out.text)
+			fix := "move its lines to .gragas/presets/" + out.tool + "/project.json and delete it"
+			failing := slices.DeleteFunc(slices.Clone(out.findings), func(f string) bool {
+				return !strings.Contains(f, `"kind":"tool-config"`) || !strings.Contains(f, `"fails":true`)
+			})
+			if !reported(failing, fix, ".shellcheckrc") {
+				t.Errorf("no failing tool-config finding for .shellcheckrc\n%s", out.text)
 			}
 		})
 	}

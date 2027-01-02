@@ -23,13 +23,14 @@ func manifest(t *testing.T) map[string]any {
 	return m
 }
 
-// TestManifestAnswers holds what the manifest answers: the file is placed, and the run line names the checkers below the
-// installed rulebook and holds them to the digest of the release's table.
+// TestManifestAnswers holds what the manifest answers: no program is started, the file is placed, and the run line names
+// the checkers below the installed rulebook and holds them to the digest of the release's table.
 func TestManifestAnswers(t *testing.T) {
 	m := manifest(t)
 	for member, want := range map[string]any{
 		"tool_versions": toolVersions,
-		"needs":         []any{"off-entries"},
+		"needs":         []any{"off-entries", "no-program"},
+		"programs":      []any{},
 		"targets":       []any{"config"},
 		"delivery":      "place",
 		"place":         []any{configName},
