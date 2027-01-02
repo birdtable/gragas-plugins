@@ -15,9 +15,9 @@ env:
   HEAD_SHA: ${{ github.sha }}
   PLUGINS: ""
   # The gragas that walks, in place of the one the rulebook's tools.yaml names.
-  WALK_GRAGAS: 793969e73ce3b2ea74ebc32c6cc6079dd083c597
+  WALK_GRAGAS: e163b5431845e52123de45d05a2ad280f31e46cf
   # The rulebook that sets the projects up.
-  RULEBOOK_SHA: ea44f3005d2afd3ab6539c2a80803b7a84871b65
+  RULEBOOK_SHA: 97d6fd9b3b19c8b63eeea420684606be612215e1
 
 defaults:
   run:
