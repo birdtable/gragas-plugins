@@ -290,6 +290,13 @@ packages:
     clear: "2026-12-20"
     licence: ISC
     source: https://www.npmjs.com/package/knip/v/6.56.0
+  - plugin: biome
+    package: "@biomejs/biome"
+    version: 2.6.12
+    released: "2026-12-22"
+    clear: "2026-12-29"
+    licence: MIT OR Apache-2.0
+    source: https://www.npmjs.com/package/@biomejs/biome/v/2.6.12
   - plugin: jscpd
     package: jscpd
     version: 5.4.4
