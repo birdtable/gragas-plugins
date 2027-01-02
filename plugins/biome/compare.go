@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"path"
 	"slices"
@@ -66,6 +67,10 @@ func (Biome) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 	asked := asks(req.Packages)
 	keys := slices.Sorted(maps.Keys(asked))
 	for _, f := range req.Own {
+		if path.Base(f.Path) == ownName {
+			compareOwn(&out, f, asked[complexity])
+			continue
+		}
 		if !isConfig(f.Path) {
 			continue
 		}
@@ -115,6 +120,26 @@ func (Biome) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 		}
 	}
 	return out, nil
+}
+
+// compareOwn names each line of the project's own file as weaker than the rules: the number and the file it holds
+// for, on the line of the number, so that a raised number or another file is a new line. A line is said for no folder:
+// one said for the folders of the packages would change with them.
+func compareOwn(out *wire.CompareResponse, f wire.File, a ask) {
+	lines, err := ownLines(f.Data.Text())
+	if err != nil {
+		out.Unread = append(out.Unread, wire.Unread{File: f.Path, Why: err.Error()})
+		return
+	}
+	for _, l := range lines {
+		for _, rule := range a.rules {
+			looser := true
+			out.Lines = append(out.Lines, wire.CompareLine{
+				File: f.Path, Line: l.At, EndLine: l.At, Rule: rule, Folders: []string{}, Verdict: wire.VerdictWeaker, Looser: &looser,
+				Ours: wire.Value(strconv.Itoa(a.number)), Theirs: word(fmt.Sprintf("%d for %s", l.Number, l.Path)),
+			})
+		}
+	}
 }
 
 // against is what an own file says of one rule, where it says anything of it.

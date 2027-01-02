@@ -12,6 +12,23 @@ The Biome plugin holds how complicated a function may be, with the `noExcessiveC
 npm install --save-dev --save-exact @biomejs/biome@2.6.12
 ```
 
+A project can hold a named file to a higher number than the rules', in
+`.gragas/presets/biome/project.json`:
+
+```json
+{"exemptions": [
+  {"path": "src/a.ts",
+   "number": 34,
+   "reason": "why this file is held higher", "exit": "owner/repo#12", "owner": "who answers for it", "expires": "2027-06-30"}
+]}
+```
+
+All six are required, `number` stands alone on its line, and `path` is a file from the project's root, with no pattern.
+`gragas check` names each line as weaker than the rules. Write the lines before the `gragas init` or `gragas upgrade`
+that first records Biome's lines: a line added later, or a changed number, is a new line and fails `check`. A renewed
+`expires`, or a changed reason, owner or exit, is not shown by `check`: it shows only in the diff of `project.json`. The run
+fails once a line has expired, or names a file that is not there.
+
 Files under the project's own `.gragas/presets` are not linted: they are gragas's own. The run lints every `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts`, `.cts`, `.vue`, `.svelte` and `.astro` file with `rules.json`
 alone. Only the rules a binding names are on: none of Biome's sets, and no formatter or assist.
 

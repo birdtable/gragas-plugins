@@ -40,7 +40,7 @@ func (Biome) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 		switch {
 		case c.Data == nil:
 			out.Steps = append(out.Steps, wire.Step{Read: &wire.Read{Glob: c.Path}})
-		case path.Base(c.Path) == scriptName && string(c.Data.Raw()) != script:
+		case path.Base(c.Path) == scriptName && !isScript(string(c.Data.Raw())):
 			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/config/%d/data", i), "%s is not the script build writes", c.Path)
 		case path.Base(c.Path) == configName:
 			placed = append(placed, wire.File{Path: configName, Data: *c.Data})

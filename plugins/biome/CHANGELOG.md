@@ -8,3 +8,5 @@ The first release.
   the run line starts, and `rules.json`, the config it names.
 - A project's own Biome file stays, and `compare` says how it stands against the bound rules.
 - `biome-ignore` comments are listed.
+- A project can hold a named file to a higher number than the rules', in `project.json`: `compare` names each such line as
+  weaker, and the run fails once a line has expired or names a file that is not there.

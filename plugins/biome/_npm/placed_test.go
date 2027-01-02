@@ -85,15 +85,15 @@ func locked(t *testing.T) (string, string) {
 	return filepath.Join(w.dir, "node_modules"), w.home
 }
 
-// built are the files of the committed build case.
-func built(t *testing.T) map[string]string {
+// built are the files of a committed build case.
+func built(t *testing.T, name string) map[string]string {
 	t.Helper()
 	var answer struct {
 		OK struct {
 			Files []struct{ Path, Text string }
 		}
 	}
-	if err := json.Unmarshal(read(t, filepath.Join("..", "1.0.0", "testdata", "cases", "1-build", "response.json")), &answer); err != nil {
+	if err := json.Unmarshal(read(t, filepath.Join("..", "1.0.0", "testdata", "cases", name, "response.json")), &answer); err != nil {
 		t.Fatal(err)
 	}
 	out := map[string]string{}
@@ -107,7 +107,7 @@ func built(t *testing.T) map[string]string {
 // Biome.
 func TestTheBuiltScriptJudgesAProject(t *testing.T) {
 	modules, home := locked(t)
-	files := built(t)
+	files := built(t, "1-build")
 	for name, c := range map[string]struct {
 		add    map[string]string
 		env    []string
@@ -166,6 +166,49 @@ func TestTheBuiltScriptJudgesAProject(t *testing.T) {
 				case had && string(got) != own:
 					t.Errorf("%s after the run is %q, want %q: %v", name, got, own, err)
 				}
+			}
+		})
+	}
+}
+
+// TestAProjectsOwnLineHoldsOneFile: the files built for a project whose own line holds src/a.ts to 21.
+func TestAProjectsOwnLineHoldsOneFile(t *testing.T) {
+	modules, home := locked(t)
+	files := built(t, "7-build")
+	// A function of complexity 28.
+	above := "export function f(a: number) {\n" + strings.Repeat("  if (a) {\n", 7) + "    a++\n" + strings.Repeat("  }\n", 7) + "  return a\n}\n"
+	for name, c := range map[string]struct {
+		add     map[string]string
+		expires string
+		green   bool
+		says    string
+	}{
+		"the named file at its number":   {add: map[string]string{"src/a.ts": over}, green: true},
+		"the named file over it":         {add: map[string]string{"src/a.ts": above}, says: "noExcessiveCognitiveComplexity"},
+		"another file over the rules'":   {add: map[string]string{"src/a.ts": over, "src/b.ts": over}, says: "noExcessiveCognitiveComplexity"},
+		"the same path deeper":           {add: map[string]string{"src/a.ts": under, "web/src/a.ts": over}, says: "noExcessiveCognitiveComplexity"},
+		"an expired line":                {add: map[string]string{"src/a.ts": over}, expires: "2000-01-31", says: "expired"},
+		"a line for a file that is gone": {add: map[string]string{"src/b.ts": under}, says: "which is no file"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := &world{t: t, dir: testkit.TempDir(t), home: home}
+			for file, text := range files {
+				if c.expires != "" {
+					text = strings.Replace(text, `"expires":"2999-01-31"`, `"expires":"`+c.expires+`"`, 1)
+				}
+				w.write(presets+file, text)
+			}
+			testkit.Link(t, modules, filepath.Join(w.dir, "node_modules"))
+			w.write("package.json", "{}\n")
+			w.write(".gitignore", "node_modules\n")
+			for file, text := range c.add {
+				w.write(file, text)
+			}
+			w.ok("git", "init", "-q")
+			w.ok("git", "add", "-A", ".")
+			code, out := w.run("node", presets+"run.mjs")
+			if (code == 0) != c.green || !strings.Contains(out, c.says) {
+				t.Errorf("exit %d, want green %v and %q in:\n%s", code, c.green, c.says, out)
 			}
 		})
 	}

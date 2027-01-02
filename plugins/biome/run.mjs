@@ -1,6 +1,7 @@
 // Runs Biome with the built config and fails unless every file was linted. Biome alone exits 0 over a file it could
 // not read.
 import { execFileSync, spawnSync } from 'node:child_process'
+import { statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,6 +18,22 @@ const red = (why) => {
 
 const built = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(built, '../../..')
+
+// The project's own lines, as build read them. What only a run can judge is judged here: their dates and their files.
+const HELD = []
+const isFile = (file) => {
+	try {
+		return statSync(path.join(root, file)).isFile()
+	} catch {
+		return false
+	}
+}
+const today = new Date().toISOString().slice(0, 10)
+for (const { path: file, exit, expires } of HELD) {
+	if (expires < today) red(`the line for ${q(file)} expired on ${q(expires)}`)
+	if (!isFile(file)) red(`a line names ${q(file)}, which is no file`)
+	if (!exit.includes('#') && !isFile(exit)) red(`the line for ${q(file)} has the exit ${q(exit)}, which is no file`)
+}
 
 // The config's globs tell capitals apart, so a file.TS would be left out without a word.
 let listed
