@@ -31,6 +31,10 @@ sed -i -E "s#^gragas: \{commit: [0-9a-f]{40}\}\$#gragas: {commit: $GRAGAS_COMMIT
 sed -i -E "s#^  eslint@5\.2\.0: \{.*\}\$#  eslint@5.2.2: {tag: eslint/v5.2.2, object: untagged, commit: $GITHUB_SHA, digest: \"$digest\"}#" "$work/rulebook/tools.yaml"
 grep -F "gragas: {commit: $GRAGAS_COMMIT}" "$work/rulebook/tools.yaml"
 grep -F "eslint@5.2.2: " "$work/rulebook/tools.yaml"
+# The rulebook's own self-test names the version and the sum of its two files.
+two=sha256:e51a12de3f913bb2e0d75569432b08003bea69eaa8d6213d519aaa326d8777bd
+sed -i -E "s#^eslint@5\.2\.0 sha256:[0-9a-f]{64}\$#eslint@5.2.2 $two#" "$work/rulebook/.github/ci/release-checks-test.sh"
+grep -F "eslint@5.2.2 $two" "$work/rulebook/.github/ci/release-checks-test.sh"
 
 cat >"$work/rulebook/.github/ci/trial-weight.sh" <<'TRIAL'
 set -euo pipefail
@@ -64,7 +68,7 @@ echo judged >>"$MEASURED"
 TRIAL
 
 # The rulebook's release script refuses a tree with open changes; this commit stays on the runner.
-git -C "$work/rulebook" add -f plugins tools.yaml .github/ci/trial-weight.sh
+git -C "$work/rulebook" add -f plugins tools.yaml .github/ci/trial-weight.sh .github/ci/release-checks-test.sh
 git -C "$work/rulebook" -c user.name=trial -c user.email=trial@invalid commit -q -m 'trial: on the runner alone'
 
 export TRIAL=$here MEASURED=$work/measured
