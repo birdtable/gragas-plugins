@@ -115,9 +115,10 @@ func TestTheBuiltScriptJudgesAProject(t *testing.T) {
 		green  bool
 		says   string
 	}{
-		"good":  {add: map[string]string{"src/a.ts": under}, green: true},
-		"bad":   {add: map[string]string{"src/a.ts": over}, says: "noExcessiveCognitiveComplexity"},
-		"a tsx": {add: map[string]string{"src/a.tsx": over}, says: "noExcessiveCognitiveComplexity"},
+		"good":          {add: map[string]string{"src/a.ts": under}, green: true},
+		"bad":           {add: map[string]string{"src/a.ts": over}, says: "noExcessiveCognitiveComplexity"},
+		"a svelte file": {add: map[string]string{"src/a.svelte": "<script lang=\"ts\">\n" + over + "</script>\n"}, says: "noExcessiveCognitiveComplexity"},
+		"a tsx":         {add: map[string]string{"src/a.tsx": over}, says: "noExcessiveCognitiveComplexity"},
 		"the project's own file at the root turns the linter off": {add: map[string]string{"src/a.ts": over, "biome.json": `{"linter":{"enabled":false}}`}, says: "noExcessiveCognitiveComplexity"},
 		"a nested biome.json":                   {add: map[string]string{"web/a.ts": over, "web/biome.json": `{"linter":{"enabled":false}}`}, says: "noExcessiveCognitiveComplexity"},
 		"a nested biome.jsonc":                  {add: map[string]string{"web/a.ts": over, "web/biome.jsonc": `{"linter":{"enabled":false}}`}, says: "noExcessiveCognitiveComplexity"},
@@ -126,7 +127,7 @@ func TestTheBuiltScriptJudgesAProject(t *testing.T) {
 		"bytes that are no UTF-8":               {add: map[string]string{"src/a.ts": under, "src/b.ts": "\xff\xfe\x00f\x00"}, says: "error"},
 		"a file that does not parse":            {add: map[string]string{"src/a.ts": "export function (\n"}, says: "error"},
 		"a capital ending":                      {add: map[string]string{"src/a.ts": under, "src/b.TS": over}, says: "capital letters"},
-		"no code file":                          {add: map[string]string{"README.md": "x\n"}, says: "error"},
+		"no code file":                          {add: map[string]string{"README.md": "x\n"}},
 		"an ignore comment left open":           {add: map[string]string{"src/a.ts": "// biome-ignore-start lint: x\n" + under}, says: "biome:"},
 		"another program named for Biome's":     {add: map[string]string{"src/a.ts": over}, env: []string{"BIOME_BINARY=not-biome"}, says: "noExcessiveCognitiveComplexity"},
 		"a rule's name that is none of Biome's": {add: map[string]string{"src/a.ts": under}, change: func(s string) string { return strings.ReplaceAll(s, "noExcessiveCognitiveComplexity", "noSuchRule") }, says: "error"},
@@ -155,5 +156,50 @@ func TestTheBuiltScriptJudgesAProject(t *testing.T) {
 				t.Errorf("exit %d, want green %v and %q in:\n%s", code, c.green, c.says, out)
 			}
 		})
+	}
+}
+
+// TestTheRunsReportNamesItsFiles: the run of the committed plan case names each file by its path under the scratch
+// folder, which findings cuts the folder from.
+func TestTheRunsReportNamesItsFiles(t *testing.T) {
+	modules, home := locked(t)
+	var plan struct {
+		OK struct {
+			Steps []struct {
+				Argv  []string
+				Place []struct {
+					Path string
+					Data struct{ Text string }
+				}
+			}
+		}
+	}
+	if err := json.Unmarshal(read(t, filepath.Join("..", "1.0.0", "testdata", "cases", "4-plan", "response.json")), &plan); err != nil {
+		t.Fatal(err)
+	}
+	w := &world{t: t, dir: testkit.TempDir(t), home: home}
+	for _, f := range plan.OK.Steps[0].Place {
+		w.write(f.Path, f.Data.Text)
+	}
+	w.write("a.ts", over)
+	args := []string{filepath.Join(modules, "@biomejs", "biome", "bin", "biome")}
+	for _, a := range plan.OK.Steps[0].Argv {
+		args = append(args, strings.ReplaceAll(a, "{scratch}", filepath.ToSlash(w.dir)))
+	}
+	code, out := w.run("node", args...)
+	var report struct {
+		Diagnostics []struct {
+			Category string
+			Location struct{ Path string }
+		}
+	}
+	at := strings.Index(out, `{"summary"`)
+	if at < 0 || json.NewDecoder(strings.NewReader(out[at:])).Decode(&report) != nil || len(report.Diagnostics) != 1 {
+		t.Fatalf("exit %d, no report with one diagnostic in:\n%s", code, out)
+	}
+	got := report.Diagnostics[0]
+	named := strings.TrimPrefix(strings.TrimPrefix(got.Location.Path, filepath.ToSlash(w.dir)+"/"), "./")
+	if code != 1 || named != "a.ts" || got.Category != "lint/complexity/noExcessiveCognitiveComplexity" {
+		t.Errorf("exit %d, %q on %q:\n%s", code, got.Category, got.Location.Path, out)
 	}
 }

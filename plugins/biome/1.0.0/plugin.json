@@ -7,7 +7,7 @@
   "tool": "biome",
   "tool_versions": ">=2.6.12 <2.6.13",
   "targets": ["source"],
-  "provides": ["plan", "entries", "build", "compare", "comments"],
+  "provides": ["plan", "findings", "entries", "build", "compare", "comments"],
   "delivery": "place",
   "extends": false,
   "warning": true,
@@ -17,7 +17,7 @@
   "place": ["run.mjs", "rules.json"],
   "setting": {"file": "rules.json", "argv": ["--config-path", "{file}"]},
   "config": {"files": ["biome.json", "biome.jsonc", ".biome.json", ".biome.jsonc"]},
-  "comments": {"files": ["**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts", "**/*.vue"]},
+  "comments": {"files": ["**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts", "**/*.vue", "**/*.svelte", "**/*.astro"]},
   "waive": {"comment": "// biome-ignore lint/{entry}: gragas waiver {waiver}"},
   "wiring": {
     "run_line": "node .gragas/presets/biome/run.mjs",

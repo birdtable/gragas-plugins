@@ -63,6 +63,8 @@ func (Biome) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is not a plain relative path inside the project", f)
 		case strings.ContainsAny(f, globMeta):
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q holds one of %s, which Biome reads as a pattern", f, globMeta)
+		case !slices.Contains(commented, path.Ext(f)):
+			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q has none of the endings the run lints", f)
 		case strings.EqualFold(f, configName):
 			return wire.PlanResponse{}, plugin.Refusedf(at, "the fixture %q is the config the run names", f)
 		}

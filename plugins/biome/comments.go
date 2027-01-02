@@ -11,7 +11,7 @@ import (
 )
 
 // commented are the endings of the files the run lints.
-var commented = []string{".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts", ".vue"}
+var commented = []string{".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts", ".vue", ".svelte", ".astro"}
 
 // The longest key gragas takes, the most keys of one comment, and the longest text of one, in bytes.
 const (

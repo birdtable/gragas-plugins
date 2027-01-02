@@ -20,7 +20,7 @@ const (
 
 	// everyFile is the code files the run lints. A nested config of Biome's applies also under --config-path, so each
 	// of its names is taken out with "!!", which keeps Biome from reading it and leaves the files beside it in.
-	everyFile = "**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,vue}"
+	everyFile = "**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,vue,svelte,astro}"
 	// maxSize is far above any source file: a file over it is not linted.
 	maxSize = 1 << 30
 )

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugintest"
@@ -35,6 +36,7 @@ func TestCases(t *testing.T) {
 		{"comments", wire.CommentsRequest{ToolVersion: "2.6.12", Files: []wire.File{file("a.ts", "// biome-ignore lint: why\nf()\n")}}},
 		{"plan", wire.PlanRequest{Target: target, For: wire.ForRun, Fixtures: []string{"a.ts"}, Gathered: wire.Gathered{ToolVersion: "2.6.12", Config: placed(t, plain), Have: []wire.Result{}}}},
 		{"entries", wire.EntriesRequest{Target: target, Gathered: wire.Gathered{ToolVersion: "2.6.12", Config: placed(t, plain), Have: []wire.Result{}}}},
+		{"findings", wire.FindingsRequest{Fixtures: []string{"a.ts"}, Gathered: wire.Gathered{ToolVersion: "2.6.12", Scratch: "/s", Config: []wire.Config{}, Have: []wire.Result{{Kind: wire.KindRun, Exit: new(1), Stdout: &wire.Bytes{Data: []byte(reported(0, one(found, "error", "/s/a.ts")))}, Files: []wire.File{}}}}}},
 	} {
 		all = append(all, plugintest.Case{Name: fmt.Sprintf("%d-%s", i+1, c.op), Op: c.op, Body: c.body})
 	}
@@ -51,7 +53,15 @@ func TestManifestAnswers(t *testing.T) {
 	if err := json.Unmarshal(data, &m); err != nil {
 		t.Fatal(err)
 	}
+	var globs []any
+	for _, ending := range commented {
+		globs = append(globs, "**/*"+ending)
+		if !strings.Contains(everyFile, strings.TrimPrefix(ending, ".")) || !strings.Contains(script, "'"+ending[1:]+"'") {
+			t.Errorf("%s is not linted by both the config and the script", ending)
+		}
+	}
 	for member, want := range map[string]any{
+		"comments":      map[string]any{"files": globs},
 		"tool_versions": toolVersions,
 		"targets":       []any{target},
 		"delivery":      "place",

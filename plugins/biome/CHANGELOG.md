@@ -4,7 +4,7 @@
 
 The first release.
 
-- Biome 2.6.12 over JavaScript, TypeScript and Vue files, with only the bound rules on. `build` writes `run.mjs`, which
+- Biome 2.6.12 over JavaScript, TypeScript, Vue, Svelte and Astro files, with only the bound rules on. `build` writes `run.mjs`, which
   the run line starts, and `rules.json`, the config it names.
 - A project's own Biome file stays, and `compare` says how it stands against the bound rules.
 - `biome-ignore` comments are listed.
