@@ -39,7 +39,7 @@ var starts = map[string]string{
 	"golangci-lint": "golangci-lint",
 	"html-validate": "node_modules/.bin/html-validate",
 	"jscpd":         "node_modules/.bin/jscpd",
-	"knip":          "node_modules/.bin/knip",
+	"knip":          "node",
 	"prettier":      "node",
 	// Its run is the script build writes, which node runs.
 	"publint": "node",
@@ -85,6 +85,8 @@ var its = map[string][]string{
 	"ast-grep": {"--no-ignore", "hidden"}, // reads the hidden folders it skips by itself
 	// prettier: the script build writes, whose words a test of the plugin holds
 	"prettier": {".gragas/presets/prettier/run.mjs"},
+	// knip: the script build writes, as prettier's
+	"knip": {".gragas/presets/knip/run.mjs"},
 }
 
 // required is the words a line is refused without.
@@ -92,6 +94,7 @@ var required = map[string][]string{
 	"rulebook-checks": {"--table", "{table}"},               // without it the runner takes any table
 	"ast-grep":        {"--no-ignore", "hidden"},            // else a rule over .github is never read
 	"prettier":        {".gragas/presets/prettier/run.mjs"}, // else the ignore file and the variables are not set
+	"knip":            {".gragas/presets/knip/run.mjs"},     // CI runs this script, and no other line counts
 	"gitleaks":        {"--redact"},                         // else a hook writes the secret it found to the terminal
 	"jscpd":           {"--exit-code=1"},                    // else a hook passes over every clone
 	"zizmor":          {"--offline"},                        // else a token in the shell sends it to the network
@@ -219,9 +222,9 @@ func TestEachBadRunLineIsRefused(t *testing.T) {
 		{"eslint", "", "node_modules/.bin/eslint --config other.js ."},
 		{"eslint", "", "node_modules/.bin/eslint ../other"},
 		{"eslint", "", "CI=1 node_modules/.bin/eslint ."},
-		{"knip", knip, "node_modules/.bin/knip"},
-		{"knip", knip, "node_modules/.bin/knip --config knip.json"},
-		{"knip", knip, "node_modules/.bin/knip " + own + " " + own},
+		{"knip", knip, "node .gragas/presets/knip/run.mjs"},
+		{"knip", knip, "node .gragas/presets/knip/run.mjs --config knip.json"},
+		{"knip", knip, "node .gragas/presets/knip/run.mjs " + own + " " + own},
 		{"gitleaks", "", "gitleaks git --staged"},
 		{"jscpd", "", "node_modules/.bin/jscpd ."},
 		{"zizmor", "", "zizmor ."},
