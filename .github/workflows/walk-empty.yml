@@ -11,10 +11,11 @@ permissions:
   contents: read
 
 env:
-  # What is walked: the checked-out commit and its committed modules as name@version (space separated). The
-  # gragas is the one the rulebook's tools.yaml names.
+  # What is walked: the checked-out commit and its committed modules as name@version (space separated).
   HEAD_SHA: ${{ github.sha }}
   PLUGINS: golangci-lint@8.0.0 cspell@4.0.0
+  # The gragas that walks, in place of the one the rulebook's tools.yaml names.
+  WALK_GRAGAS: b4f5934a968d077a301844dbc9499242ff8e6327
   # The rulebook that sets the projects up: this line alone changes once the one that locks cspell is on its main.
   RULEBOOK_SHA: 59bdd8b0c48726418bda510261fa0d3076207037
 
@@ -64,10 +65,8 @@ jobs:
         working-directory: ${{ runner.temp }}/rulebook-src
         run: |
           set -euo pipefail
-          sha=$(sed -n -E 's/^gragas: \{commit: (.*)\}$/\1/p' tools.yaml)
-          [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "::error::tools.yaml does not name one gragas commit: '$sha'"; exit 1; }
-          echo "WALK gragas $sha, from tools.yaml at $RULEBOOK_SHA"
-          bash "$GITHUB_WORKSPACE/trial/walk-empty.sh" ${{ matrix.project }} "$sha"
+          echo "WALK gragas $WALK_GRAGAS, as this workflow names it; rulebook at $RULEBOOK_SHA"
+          bash "$GITHUB_WORKSPACE/trial/walk-empty.sh" ${{ matrix.project }} "$WALK_GRAGAS"
 
   conftest:
     name: conftest folders

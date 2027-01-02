@@ -85,14 +85,17 @@ cspell=$(jq -er '.wiring.install[] | select(startswith("cspell@"))' plugins/cspe
 more_tools=$(jq --arg c "$cspell" --arg cb "$work/bin/npm/bin/cspell" --arg l "lychee@$lychee" --arg lb "$work/bin/lychee" \
 	'. + {($c): $cb, ($l): $lb}' <<<"$more_tools")
 
-# run_check <stage>: check's screen and its rows that were not checked; its exit code is printed and kept.
+# run_check <stage>: check's screen and its rows that were not checked; its exit code and how long it took are
+# printed, and the code is kept.
 run_check() {
 	code=0
+	local start=$EPOCHREALTIME took
 	gg "$p" check >"$work/$1.txt" 2>&1 || code=$?
+	took=$(awk -v a="$start" -v b="$EPOCHREALTIME" 'BEGIN { printf "%.1f", b - a }')
 	cat "$work/$1.txt"
 	gg "$p" check --json >"$work/$1.json" 2>"$work/$1.err" || true
 	jq '.not_checked' "$work/$1.json" || cat "$work/$1.json" "$work/$1.err"
-	echo "WALK $project $1: gragas check ended $code"
+	echo "WALK $project $1: gragas check ended $code after $took s"
 	# a red check has to say which module made it red, since either can go out alone
 	[ "$code" = 0 ] || jq -c '.findings[]? | select(.fails == true)' "$work/$1.json" || true
 }
