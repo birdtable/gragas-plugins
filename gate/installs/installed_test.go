@@ -16,7 +16,7 @@ import (
 
 // npmTools is how many plugins install their tool by npm. A walk that found
 // fewer would pass over the rest in silence.
-const npmTools = 16
+const npmTools = 17
 
 func TestEveryNpmPluginSaysWherePnpmPutsItsTool(t *testing.T) {
 	t.Parallel()

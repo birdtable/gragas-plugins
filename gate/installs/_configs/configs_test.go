@@ -97,6 +97,8 @@ type project struct {
 	// initAt is how init is answered where a case answers it, given init's words with the release's hash; nil runs it
 	// with --apply.
 	initAt func(words []string)
+	// kept hands a case the project check read, its environment and gragas, to change it and check again.
+	kept func(dir string, env []string, bin string)
 }
 
 // on is the row as it stands on a system. Windows has no network block, and gragas says so of a sandboxed config
@@ -282,6 +284,18 @@ var projects = []project{
 	{
 		name: "knip", plugin: "knip", want: refused, met: "dependencies", missed: "files",
 		files: map[string]string{"knip.json": `{"entry":["index.js"]}` + "\n"},
+	},
+	{
+		// Biome's config is compared by its plugin, so a finding names the rule: the first rule binds the complexity
+		// rule at 20, which the project's file keeps, the second noDebugger, which it switches off. gragas asks the
+		// tool its version first, so Biome is installed and named to it; on Windows none is named.
+		name: "biome", plugin: "biome", want: biomeWant(), noTool: onWindows, compared: true, glob: "**/*.ts",
+		met: "go.errors.1", missed: "go.errors.2", bound: biomeBound,
+		files: map[string]string{
+			"biome.json":   `{"linter":{"rules":{"complexity":{"noExcessiveCognitiveComplexity":{"level":"error","options":{"maxAllowedComplexity":20}}},"suspicious":{"noDebugger":"off"}}}}}` + "\n",
+			"package.json": `{"name":"example","private":true}` + "\n",
+			"src/a.ts":     "export const one = 1;\n",
+		},
 	},
 	{
 		// publint reads no config of its own: what is read is the release's script, which loads the package.
@@ -907,6 +921,9 @@ func check(t *testing.T, p project, bundleDir string) result {
 	if p.plugin == "vitest" && !onWindows {
 		settings = vitestSettings(t, sandboxOf(p.want))
 		env = append(env, "PATH="+ownNode(t)+string(os.PathListSeparator)+os.Getenv("PATH"))
+	} else if p.plugin == "biome" && !onWindows {
+		settings = biomeSettings(t, sandboxOf(p.want))
+		env = append(env, "PATH="+ownNode(t)+string(os.PathListSeparator)+os.Getenv("PATH"))
 	} else if tool, ok := referencedTools[p.plugin]; ok && !onWindows {
 		settings = referencedSettings(t, p.plugin, tool, sandboxOf(p.want))
 	} else if version := unnamed[p.plugin]; program != "" && version != "" {
@@ -947,6 +964,9 @@ func check(t *testing.T, p project, bundleDir string) result {
 
 	out := checked(t, dir, env, bin, tool)
 	out.init = said
+	if p.kept != nil {
+		p.kept(dir, env, bin)
+	}
 	return out
 }
 
