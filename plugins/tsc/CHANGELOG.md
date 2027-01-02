@@ -6,7 +6,7 @@ Since 5.0.2.
 
 - TypeScript 7.0.2 is taken beside 6.0.3: the range is `>=6.0.3 <7.1.0`. The install line stays at 6.0.3.
 - At 7 the config is read by a second run too, since its `--showConfig` exits 0 for a config it does not take.
-- At 7 `build` refuses an option that 7 removed.
+- At 7 `build` refuses an option or a value that 7 removed.
 - At 7 the exceptions follow its reading of `null` and of hidden files.
 
 ## 5.0.2

@@ -212,7 +212,8 @@ func native(version string) bool { return strings.HasPrefix(version, "7.") }
 // what is wrong left out and exit 0: a base that is gone, text that is no JSON, an option unknown or of a wrong type, an
 // extends that goes round. Listing the files of the same config says each of these, and exits 1. It places nothing:
 // gragas places no file over one that is there. The installed types are not in the folder, which "--types null" keeps
-// from being a fault, and "--rootDir" keeps the read's own empty file from being outside the config's rootDir.
+// from being a fault, and "--rootDir" keeps the read's own empty file from being outside the config's rootDir. Listing
+// makes a program, which writes the trace of a config's generateTrace wherever that leads: "--generateTrace null" stops it.
 func withCheck(req wire.PlanRequest, res wire.PlanResponse) wire.PlanResponse {
 	if len(req.Config) == 0 {
 		return res
@@ -225,7 +226,7 @@ func withCheck(req wire.PlanRequest, res wire.PlanResponse) wire.PlanResponse {
 		}
 		checks = append(checks, wire.Step{Run: &wire.Run{Program: s.Run.Program, Level: s.Run.Level, Argv: []string{
 			"-p", "{scratch}/" + path.Join(dir, readConfig), "--noEmit", "--listFilesOnly", "--pretty", "false",
-			"--types", "null", "--rootDir", path.Join("{scratch}", dir),
+			"--types", "null", "--rootDir", path.Join("{scratch}", dir), "--generateTrace", "null",
 		}}})
 	}
 	res.Steps = append(res.Steps, checks...)

@@ -39,6 +39,17 @@ var gone = []string{"baseUrl", "charset", "downlevelIteration", "importsNotUsedA
 	"noImplicitUseStrict", "noStrictGenericChecks", "out", "outFile", "preserveValueImports",
 	"suppressExcessPropertyErrors", "suppressImplicitAnyIndexErrors"}
 
+// goneValues are the values of an option that the compiler of 7 refuses, in lower case (recorded at 7.0.2: TS5095,
+// TS5108 and TS6046).
+var goneValues = map[string][]string{
+	"allowSyntheticDefaultImports": {"false"},
+	"alwaysStrict":                 {"false"},
+	"esModuleInterop":              {"false"},
+	"module":                       {"amd", "none", "system", "umd"},
+	"moduleResolution":             {"classic", "node", "node10"},
+	"target":                       {"es3", "es5"},
+}
+
 // refuseUnknownOptions refuses an entry whose key is no compiler option of the pinned TypeScript, and an entry
 // that carries options of its own: a compiler option is its value, and the preset has no place for anything more,
 // so both would otherwise be written for tsc to fail on, or left out without a word. Options that are not an object
@@ -47,6 +58,9 @@ func refuseUnknownOptions(version string, entries []wire.PresetEntry) error {
 	for i, e := range entries {
 		if native(version) && slices.Contains(gone, e.Key) {
 			return plugin.Refusedf(fmt.Sprintf("/entries/%d/key", i), "TypeScript %s has no compiler option %q: TypeScript 7 removed it", version, e.Key)
+		}
+		if value := strings.ToLower(strings.Trim(string(e.Value), `"`)); native(version) && slices.Contains(goneValues[e.Key], value) {
+			return plugin.Refusedf(fmt.Sprintf("/entries/%d/value", i), "TypeScript %s does not take %q for the compiler option %q: TypeScript 7 removed that value", version, value, e.Key)
 		}
 		if !known[e.Key] {
 			return plugin.Refusedf(fmt.Sprintf("/entries/%d/key", i), "TypeScript %s has no compiler option %q that a tsconfig can set: it is misspelled, limited to the command line, or added by a newer TypeScript than this plugin knows", pinned, e.Key)

@@ -126,7 +126,7 @@ What a report cannot tell, so it passes with a lower count:
 An entry's key is a compiler option of TypeScript 6.0.3 that a tsconfig can set; `options.txt` lists them, from the
 compiler's `optionDeclarations`, and moves with the pin. Any other key is refused by name, whether it is misspelled,
 limited to the command line, or added by a newer TypeScript. At 7 an option it removed
-is refused too (`baseUrl`, `outFile`, `downlevelIteration` and the others of `options.go`). An entry with options of its own is refused too: a
+is refused too (`baseUrl`, `outFile`, `downlevelIteration` and the others of `options.go`), and so is a value it removed, as `target` `ES5` or `esModuleInterop` `false`. An entry with options of its own is refused too: a
 compiler option is its value alone. `tsc --showConfig` never prints `all`, `init`, `pretty`, `project` or `version`
 back, so an entry for one of these five is written and never shown.
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -52,5 +53,29 @@ func TestAConfigReadOf7WantsBothRuns(t *testing.T) {
 	req.Have = []wire.Result{{Kind: wire.KindRun, Exit: &exit, Stdout: &wire.Bytes{Data: []byte("{}")}}}
 	if _, err := checked(req); err == nil {
 		t.Error("one run was taken for the read of 7")
+	}
+}
+
+// TestTheCheckOfAConfigReadWritesNoTrace holds the second read of 7 to clear a config's generateTrace. Risk: reading a
+// project's config writes a file in a folder the config names.
+func TestTheCheckOfAConfigReadWritesNoTrace(t *testing.T) {
+	req := wire.PlanRequest{}
+	req.Config = []wire.Config{cfg("tsconfig.json", "{}")}
+	res := withCheck(req, wire.PlanResponse{Steps: []wire.Step{{Run: &wire.Run{Program: "tsc"}}}})
+	argv := res.Steps[len(res.Steps)-1].Run.Argv
+	if i := slices.Index(argv, "--generateTrace"); i < 0 || i+1 >= len(argv) || argv[i+1] != "null" {
+		t.Errorf("the check's arguments are %q", argv)
+	}
+}
+
+// TestAPresetOf7RefusesAValueItRemoved holds a build for 7 to refuse a value its compiler takes no longer, in any case
+// of letters, and one for 6 to write it.
+func TestAPresetOf7RefusesAValueItRemoved(t *testing.T) {
+	for key, value := range map[string]string{"target": `"ES5"`, "module": `"System"`, "moduleResolution": `"node10"`, "esModuleInterop": `false`} {
+		entries := []wire.PresetEntry{{Key: key, Value: json.RawMessage(value)}}
+		if err := refuseUnknownOptions("6.0.3", entries); err != nil {
+			t.Error(err)
+		}
+		refusal(t, refuseUnknownOptions("7.0.2", entries), "/entries/0/value")
 	}
 }

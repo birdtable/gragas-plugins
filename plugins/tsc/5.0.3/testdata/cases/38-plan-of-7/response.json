@@ -37,7 +37,9 @@
           "--types",
           "null",
           "--rootDir",
-          "{scratch}"
+          "{scratch}",
+          "--generateTrace",
+          "null"
         ]
       }
     ],
