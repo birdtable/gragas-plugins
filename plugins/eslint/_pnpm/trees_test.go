@@ -16,7 +16,7 @@ import (
 // differ in their text, so its pair is a tree of files at their own paths, which the manifest says the plugin runs.
 // Each side is run as gragas runs a pair: the plan's argv over every file of the tree, and the findings read.
 func TestTheNameChecksFireOnATreeAndOnlyThere(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("..", "5.2.0", "plugin.json"))
+	b, err := os.ReadFile(filepath.Join("..", "5.2.1", "plugin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
