@@ -37,6 +37,8 @@ node .gragas/presets/prettier/run.mjs --config .gragas/presets/prettier/prettier
 `.gitignore` as the ignore list and `!.gragas`, so the files gragas writes are not held to the project's options. It
 takes no other word, and drops `PRETTIER_PERF_REPEAT` and `PRETTIER_EXPERIMENTAL_CLI`, which change what the run is.
 The plugin refuses a `run.mjs` that is not the text `build` writes.
+Node also looks for Prettier in the folders above the project and in `NODE_PATH`, as a monorepo that installs at its
+top needs; a Prettier found there is not held to the plugin's versions.
 
 `prettier.json` holds the project's own options and nothing else: Prettier's one entry says that files are formatted,
 not how. They stand in `project.json`, beside the built file, as a Prettier config in JSON with the served keys above.
