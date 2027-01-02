@@ -138,7 +138,7 @@ web)
 	cp "$work/pin.json" "$p/.gragas/pin.json"
 	name_places "$p" "$(sample_places react | jq -c 'del(.layers)')" | tee "$work/preset.screen"
 	# cspell's settings take the placed file, by the value preset prints.
-	placed=$(sed -n -E 's/^ *import cspell +"?([^" ]+)"? *$/\1/p' "$work/preset.screen" | tail -n 1)
+	placed=$(sed -n -E 's/^cspell needs a line, which gragas never writes: "([^"]+)" goes in .*/\1/p' "$work/preset.screen" | tail -n 1)
 	[ -n "$placed" ] || { echo "::error::web: preset prints no import line for cspell"; exit 1; }
 	jq -n --arg i "$placed" '{version: "0.2", import: [$i]}' >"$p/cspell.json"
 	mkdir -p "$p/src/views" "$p/src/routes"
