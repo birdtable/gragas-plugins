@@ -38,9 +38,22 @@ for ref in ${PLUGINS:?}; do
 	jq --arg n "$name" --arg v "$version" --arg d "$digest" \
 		'(.plugins[] | select(.name == $n)) |= (.version = $v | .digest = $d)' plugins/lock.json >"$work/lock.json"
 	cp "$work/lock.json" plugins/lock.json
+	two=$(printf 'plugin.json\nplugin.wasm\n' | bundle_sum "$plugin")
+	echo "$name $two" >>"$work/digests"
+	# The release's checks hold a fixed answer of some versions' two files: a row of this one takes the module's.
+	answers=.github/ci/release-checks-test.sh
+	held="^((two_files=\")?${ref//./\\.}) sha256:[0-9a-f]{64}"
+	if grep -qE "$held" "$answers"; then
+		sed -E "s#$held#\\1 $two#" "$answers" >"$work/answers"
+		if cmp -s "$work/answers" "$answers"; then
+			echo "::error::the fixed answer of $ref did not change"
+			exit 1
+		fi
+		cp "$work/answers" "$answers"
+		git add "$answers"
+	fi
 	git add tools.yaml plugins/lock.json "$plugin"
 	sha256sum "$plugin/plugin.wasm"
-	echo "$name $(printf 'plugin.json\nplugin.wasm\n' | bundle_sum "$plugin")" >>"$work/digests"
 done
 git -c user.name=try -c user.email=try@example.invalid commit -q -m "the modules under trial"
 # The release is built from a commit shared with origin/main, which in this clone is now that one.
