@@ -50,6 +50,9 @@ func ask(packages []wire.BuildPackage) (rules, folders []string, severity wire.S
 			if e.Off {
 				continue
 			}
+			if e.Trial {
+				e.Severity = wire.SeverityWarning // a rule on trial warns
+			}
 			if severity != wire.SeverityError {
 				severity = e.Severity
 			}

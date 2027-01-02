@@ -160,6 +160,13 @@ func TestCompare(t *testing.T) {
 	if got, err = (Prettier{}).Compare(req); err != nil || len(got.Missing) != 1 {
 		t.Errorf("the built file alone: %+v %v", got, err)
 	}
+	trial := format()
+	trial.Trial = true
+	onTrial := wire.CompareRequest{ToolVersion: "3.9.10", Packages: buildRequest("", trial).Packages,
+		Own: []wire.File{file("project.json", own)}, Built: []wire.File{}}
+	if got, err = (Prettier{}).Compare(onTrial); err != nil || len(got.Lines) == 0 || string(got.Lines[0].Ours) != `"warning"` {
+		t.Errorf("a rule on trial: %+v %v", got, err)
+	}
 	req.Own, req.Built = []wire.File{file("project.json", `{"semi": false, "endOfLine": "lf"}`)}, []wire.File{}
 	if got, err = (Prettier{}).Compare(req); err != nil || len(got.Lines) != 0 || len(got.Unread) != 0 {
 		t.Errorf("a choice of style is named: %+v %v", got, err)

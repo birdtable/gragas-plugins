@@ -5,10 +5,9 @@ The Prettier plugin checks that TypeScript, JavaScript and JSON files are writte
 
 ## The config
 
-One config, at the project's root: `.prettierrc`, `.prettierrc.{json,yaml,yml,toml}` or the `prettier` object of
-`package.json`. A config that is code, a shared config (a string), a `package.yaml`, a second config and a config in a
-folder below are refused. A `package.json` or `package.yaml` with no
-`prettier` key is no config. The plugin reads the config and hands Prettier what it read, so Prettier runs no file of the
+One config, at the project's root: `.prettierrc` or `.prettierrc.{json,yaml,yml,toml}`. A config that is code, a shared config (a
+string), a `package.yaml`, a second config and a config in a folder below are refused. A `package.json` or
+`package.yaml` with no `prettier` key is no config. The plugin reads the config and hands Prettier what it read, so Prettier runs no file of the
 project.
 
 Served, at the top and in `overrides`: `arrowParens`, `bracketSameLine`, `bracketSpacing`,
@@ -22,14 +21,16 @@ did not happen.
 
 No config that passes writes a file or names code to run. The served options say how code is written, and a project's
 choice of them is no finding. Two of them leave something unlooked at, with no finding: `endOfLine: "auto"` the line
-ends, and `embeddedLanguageFormatting: "off"` the embedded code. `.editorconfig` is not read.
+ends, and `embeddedLanguageFormatting: "off"` the embedded code. The plugin's own run reads no `.editorconfig`.
+The run in CI does, under the built file, so the two can differ where a project's `.editorconfig` sets what the
+built file does not.
 
 ## What `build` places
 
 `build` writes one file, `.gragas/presets/prettier/prettier.json`, and the run in CI reads it:
 
 ```sh
-node_modules/.bin/prettier --check --config .gragas/presets/prettier/prettier.json --ignore-path .gitignore . "!.gragas"
+node_modules/.bin/prettier --check --config .gragas/presets/prettier/prettier.json --ignore-path .gitignore .
 ```
 
 It holds the project's own options and nothing else: Prettier's one entry says that files are formatted, not how.
@@ -55,7 +56,6 @@ file.
 ## What the run in CI leaves out
 
 - A file that git tracks and the project folder's `.gitignore` names. No other `.gitignore` is read.
-- Anything under `.gragas`.
 - What a `prettier-ignore` comment keeps back, with no finding: the plugin's own run finds the comment.
 - The `prettier` key of a `package.json` or `package.yaml`: the run takes the config it is given.
 - Markdown, YAML, CSS, SCSS, Less, HTML, Vue, GraphQL, Handlebars, JSON5 and JSONC files are checked by the run in CI

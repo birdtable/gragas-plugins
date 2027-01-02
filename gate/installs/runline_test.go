@@ -84,17 +84,17 @@ var plain = []string{".", "git", "lint", "scan", "--check", "--noEmit", "--no-pr
 var its = map[string][]string{
 	"ast-grep": {"--no-ignore", "hidden"}, // reads the hidden folders it skips by itself
 	// prettier: .gitignore alone is the ignore list, and what gragas writes is no code of the project's
-	"prettier": {"--ignore-path", ".gitignore", `"!.gragas"`},
+	"prettier": {"--ignore-path", ".gitignore"},
 }
 
 // required is the words a line is refused without.
 var required = map[string][]string{
-	"rulebook-checks": {"--table", "{table}"},                        // without it the runner takes any table
-	"ast-grep":        {"--no-ignore", "hidden"},                     // else a rule over .github is never read
-	"prettier":        {"--ignore-path", ".gitignore", `"!.gragas"`}, // else .prettierignore hides files, and gragas's own files fail
-	"gitleaks":        {"--redact"},                                  // else a hook writes the secret it found to the terminal
-	"jscpd":           {"--exit-code=1"},                             // else a hook passes over every clone
-	"zizmor":          {"--offline"},                                 // else a token in the shell sends it to the network
+	"rulebook-checks": {"--table", "{table}"},          // without it the runner takes any table
+	"ast-grep":        {"--no-ignore", "hidden"},       // else a rule over .github is never read
+	"prettier":        {"--ignore-path", ".gitignore"}, // else .prettierignore hides files
+	"gitleaks":        {"--redact"},                    // else a hook writes the secret it found to the terminal
+	"jscpd":           {"--exit-code=1"},               // else a hook passes over every clone
+	"zizmor":          {"--offline"},                   // else a token in the shell sends it to the network
 }
 
 type runLined struct {

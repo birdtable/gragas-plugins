@@ -129,7 +129,7 @@ func TestManifestAnswers(t *testing.T) {
 		t.Errorf("config.files %v, want the configs and no package file", files)
 	}
 	line, _ := m["wiring"].(map[string]any)["run_line"].(string)
-	if want := "--config " + presetAt + ` --ignore-path .gitignore . "!.gragas"`; !strings.HasSuffix(line, want) {
+	if want := "--config " + presetAt + ` --ignore-path .gitignore .`; !strings.HasSuffix(line, want) {
 		t.Errorf("run_line %q does not end with %q", line, want)
 	}
 }
