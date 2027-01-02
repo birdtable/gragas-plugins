@@ -7,9 +7,13 @@ import _ "embed"
 //go:embed testdata/rule/dangerfile.js
 var ruleFile []byte
 
-// rulePath is where a run of an example places the rule file. Danger leaves a file below node_modules as it is, and
-// compiles any other with the project's Babel or TypeScript settings.
-const rulePath = "node_modules/gragas-danger/dangerfile.js"
+// rulePath is where a run of an example places the rule file, in a folder of the plugin's own. Not below node_modules,
+// which gragas links into a run from the project. Outside it Danger 14.2.2 gives a .js file to Babel where Babel is
+// installed, with the settings found in the run's folder, and an example's folder holds the example file alone.
+const (
+	ruleFolder = "gragas-danger"
+	rulePath   = ruleFolder + "/dangerfile.js"
+)
 
 // ruleIDs are the rules the rule file has.
 var ruleIDs = []string{"supply.bumps.1"}

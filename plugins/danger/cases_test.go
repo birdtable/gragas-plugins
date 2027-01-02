@@ -58,6 +58,17 @@ func TestCases(t *testing.T) {
 	optioned.Options = []byte(`{"cooldown":7}`)
 	refused := build
 	refused.Packages = []wire.BuildPackage{{Tags: []string{}, Entries: []wire.BuildEntry{optioned}}}
+	// A build's own files, by their built names, for gragas to read back.
+	made, err := Danger{}.Build(build)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var builtFiles []wire.Config
+	for _, f := range made.Files {
+		if f.Role == wire.RoleBuilt {
+			builtFiles = append(builtFiles, wire.Config{Path: f.Path, Data: &wire.Bytes{Data: []byte(f.Text)}})
+		}
+	}
 	var all []plugintest.Case
 	for i, c := range []struct {
 		op   wire.Op
@@ -75,6 +86,7 @@ func TestCases(t *testing.T) {
 		{"plan", forConfig(`{"rules":{}}`)},
 		{"findings", findingsOf(ran(0, `{"fails":[],"warnings":[]}`))},
 		{"build", refused},
+		{"entries", wire.EntriesRequest{Gathered: gathered(builtFiles), Target: target}},
 	} {
 		all = append(all, plugintest.Case{Name: fmt.Sprintf("%d-%s", i+1, c.op), Op: c.op, Body: c.body})
 	}

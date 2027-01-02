@@ -10,8 +10,8 @@ cases=$root/plugins/danger/1.0.0/testdata/cases
 before='{"dependencies":{"a":"1.0.0","b":"1.0.0"}}'
 one_bump='{"dependencies":{"a":"1.1.0","b":"1.0.0"}}'
 two_bumps='{"dependencies":{"a":"1.1.0","b":"1.1.0"}}'
-bad=0
 
+own_node
 install_danger "$work/tool"
 node --version
 node "$work/tool/node_modules/danger/distribution/commands/danger.js" --version
@@ -49,15 +49,15 @@ run() {
 	echo "== $name: exit $code"
 	cat "$work/$name.log"
 	[ "$code" = 0 ] || got=red
-	[ "$got" = "$want" ] || { echo "::error::$name is $got, not $want"; bad=1; }
+	[ "$got" = "$want" ] || fault "$name is $got, not $want"
 	for word in "$@"; do
-		grep -q -F -- "$word" "$work/$name.log" || { echo "::error::$name does not say: $word"; bad=1; }
+		grep -q -F -- "$word" "$work/$name.log" || fault "$name does not say: $word"
 	done
 }
 
 project bad "$before"
 change "$two_bumps"
-run bad red supply.bumps.1 package.json
+run bad red supply.bumps.1
 # The same run with its report as data: the rule, the file and the line of each fail.
 base=$(git -C "$p" merge-base refs/remotes/origin/main HEAD)
 (cd "$p" && DANGER_DISABLE_TRANSPILATION=true node node_modules/danger/distribution/commands/danger.js local \
@@ -65,7 +65,7 @@ base=$(git -C "$p" merge-base refs/remotes/origin/main HEAD)
 cat "$work/report.json"
 echo
 jq -e '[.fails[] | select((.message | startswith("supply.bumps.1: ")) and .file == "package.json" and .line == 1)] | length == 1' \
-	"$work/report.json" >/dev/null || { echo "::error::the report does not name the rule, package.json and line 1"; bad=1; }
+	"$work/report.json" >/dev/null || fault "the report does not name the rule, package.json and line 1"
 
 project good "$before"
 change "$one_bump"
@@ -80,6 +80,7 @@ for side in bad good; do
 	cp -R "$work/extra/node_modules/." "$p/node_modules/"
 	echo 'throw new Error("a Babel config of the project was read")' >"$p/babel.config.cjs"
 	echo '{"compilerOptions": {"strict": true}}' >"$p/tsconfig.json"
+	echo 'export const taken = 1' >"$p/index.ts"
 	git -C "$p" add -A
 	git -C "$p" commit -q -m configs
 	git -C "$p" update-ref refs/remotes/origin/main HEAD
@@ -104,4 +105,4 @@ project large "$(printf '{"description":"%s",\n"dependencies":{"a":"1.0.0","b":"
 change "$(printf '{"description":"%s",\n"dependencies":{"a":"1.1.0","b":"1.1.0"}}' "$filler")"
 run large red 'read as empty'
 
-exit "$bad"
+finish

@@ -44,7 +44,8 @@ func scriptRules(at, path, text string) (map[string]ruleSetting, error) {
 }
 
 // scriptBody is the project's run, which the run line starts; the lock holds it. Danger runs the rule file
-// where build puts it, as text: with transpiling off it looks for no Babel or TypeScript of the project. The base is the
+// where build puts it, as text: with DANGER_DISABLE_TRANSPILATION it looks for no Babel or TypeScript of the project
+// (checkForNodeModules in source/runner/runners/utils/transpiler.ts of Danger 14.2.2 returns first). The base is the
 // remote's main by its full name, since git takes a tag or a local branch named origin/main before it. Danger reads a
 // plain git diff, so an external diff program or a text converter can hide files from it: the run ends where one changes what git prints.
 const scriptBody = `set -eu

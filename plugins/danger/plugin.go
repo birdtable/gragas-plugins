@@ -27,8 +27,12 @@ func fixture(fixtures []string) (string, error) {
 	if plugin.RefuseUnsafePath(0, f) != nil || path.Clean(f) != f || strings.ContainsAny(f, "*?[]{}") {
 		return "", plugin.Refusedf("/body/fixtures/0", "the fixture %q is not a plain relative path inside the project", f)
 	}
-	if slices.Contains(strings.Split(strings.ToLower(f), "/"), "node_modules") {
-		return "", plugin.Refusedf("/body/fixtures/0", "the fixture %q lies below node_modules, where the plugin places its rule file", f)
+	parts := strings.Split(strings.ToLower(f), "/")
+	if slices.Contains(parts, "node_modules") {
+		return "", plugin.Refusedf("/body/fixtures/0", "the fixture %q lies below node_modules, which holds the project's packages", f)
+	}
+	if parts[0] == ruleFolder {
+		return "", plugin.Refusedf("/body/fixtures/0", "the fixture %q lies below %s, where the plugin places its rule file", f, ruleFolder)
 	}
 	return f, refusePath("/body/fixtures/0", f)
 }

@@ -13,7 +13,7 @@ permissions:
 
 env:
   GO_PIN: go1.27.5
-  GRAGAS_PIN: 84cea8d2185f8eb7a98e9b99a931d676393b6ea2
+  GRAGAS_PIN: 793969e73ce3b2ea74ebc32c6cc6079dd083c597
   DANGER_VERSION: 14.2.2
 
 defaults:

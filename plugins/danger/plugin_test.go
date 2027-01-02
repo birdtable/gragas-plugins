@@ -63,7 +63,7 @@ func TestAPlanRunsDangerOverTheExample(t *testing.T) {
 		t.Fatal(base, err)
 	}
 	run := out.Steps[0].Run
-	want := []string{"local", "--base", base, "--failOnErrors", "--outputJSON", "--dangerfile", "node_modules/gragas-danger/dangerfile.js"}
+	want := []string{"local", "--base", base, "--failOnErrors", "--outputJSON", "--dangerfile", "gragas-danger/dangerfile.js"}
 	if !slices.Equal(run.Argv, want) {
 		t.Errorf("danger runs with %v", run.Argv)
 	}
@@ -74,7 +74,7 @@ func TestAPlanRunsDangerOverTheExample(t *testing.T) {
 
 // TestAnExampleGitCannotCarryIsRefused: a path the stream would not carry as written, and one document.
 func TestAnExampleGitCannotCarryIsRefused(t *testing.T) {
-	for _, bad := range []string{"node_modules/x/package.json", "../package.json", "a/.git/package.json", "*.json",
+	for _, bad := range []string{"node_modules/x/package.json", "gragas-danger/package.json", "../package.json", "a/.git/package.json", "*.json",
 		"a\nb/package.json", "a\tb.json", "a\"b.json", "a\x7f.json", "a\u0085.json"} {
 		if _, err := fixture([]string{bad}); err == nil {
 			t.Errorf("%q is taken", bad)
