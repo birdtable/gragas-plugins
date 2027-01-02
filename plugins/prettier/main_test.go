@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugintest"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
 const bundle = "4.0.0"
@@ -91,6 +92,20 @@ func manifest(t *testing.T) map[string]any {
 		t.Fatal(err)
 	}
 	return m
+}
+
+// TestServedVersions: the module serves the lowest version a run is recorded of and refuses the one below it.
+func TestServedVersions(t *testing.T) {
+	p, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for version, served := range map[string]bool{"3.7.3": false, "3.7.4": true, "3.9.10": true, "3.10.0": false} {
+		_, err := p.Plan(wire.PlanRequest{ToolVersion: version, Target: "source", For: wire.ForRun, Fixtures: []string{"a.ts"}})
+		if (err == nil) != served {
+			t.Errorf("%s: served %v, error %v", version, served, err)
+		}
+	}
 }
 
 // TestManifest: the manifest states the versions the plugin takes, and that it runs no config of the project.

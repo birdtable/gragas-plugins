@@ -1,7 +1,7 @@
 # prettier
 
 The Prettier plugin checks that TypeScript, JavaScript and JSON files are written as Prettier writes them, for the
-`source` target. It takes Prettier 3.9.10 and later 3.9 versions, and only checks (`--check`): it never writes a file. Its one entry is `format`.
+`source` target. It takes Prettier from 3.7.4 up to 3.10.0, and only checks (`--check`): it never writes a file. Its one entry is `format`.
 
 ## The config
 
@@ -91,7 +91,7 @@ check did not run.
 
 gragas starts no program below the project, so a program in the project's own `node_modules` is refused, also when a
 `tool-paths` line names it. Install Prettier in a folder of its own outside every project, at a version in the plugin's
-range (`>=3.9.10 <3.10.0`):
+range (`>=3.7.4 <3.10.0`):
 
 ```sh
 npm install --prefix /home/me/tools/prettier prettier@3.9.10
