@@ -6,8 +6,10 @@ import (
 	"maps"
 	"path"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
@@ -67,6 +69,8 @@ func (Cspell) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 	}
 
 	read := map[string]bool{}
+	lists := askedLists(req.Packages)
+	out.Missing = append(out.Missing, missingLists(req.Built, lists)...)
 	var visit func(i int, deeper bool)
 	visit = func(i int, deeper bool) {
 		f := req.Own[i]
@@ -89,10 +93,11 @@ func (Cspell) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 				visit(j, false)
 			}
 		}
+		at := keyLines(f)
+		out.Lines = append(out.Lines, takenOut(lists, f.Path, p.keys, at)...)
 		if !on {
 			return
 		}
-		at := keyLines(f)
 		for _, k := range slices.Sorted(maps.Keys(p.keys)) {
 			verdict, ours, unread := judge(a, k, p.keys[k])
 			if unread != "" {
@@ -127,6 +132,113 @@ func (Cspell) Compare(req wire.CompareRequest) (wire.CompareResponse, error) {
 		}
 	}
 	return out, nil
+}
+
+// askedLists is every list a package asks for, each key once, with the rules and folders that ask.
+func askedLists(packages []wire.BuildPackage) []ask {
+	var out []ask
+	for _, pkg := range packages {
+		for _, e := range pkg.Entries {
+			if e.Off || !strings.HasPrefix(e.Key, listedPrefix) {
+				continue
+			}
+			i := slices.IndexFunc(out, func(a ask) bool { return a.entry.Key == e.Key })
+			if i < 0 {
+				out, i = append(out, ask{entry: e.PresetEntry}), len(out)
+			}
+			out[i].rules = union(out[i].rules, e.Rules)
+			out[i].folders = union(out[i].folders, []string{pkg.Folder})
+		}
+	}
+	for i := range out {
+		if slices.Contains(out[i].folders, "") {
+			out[i].folders = []string{}
+		}
+	}
+	return out
+}
+
+// missingLists is the rules whose list the built file does not give.
+func missingLists(built []wire.File, lists []ask) []wire.MissingRule {
+	given := map[string]listed{}
+	for _, f := range built {
+		if path.Base(f.Path) != presetName {
+			continue
+		}
+		if keys, err := parseJSONC(f.Data.Text()); err == nil && keys["enabled"] != false {
+			all, _ := listedIn(keys["overrides"])
+			if !same(keys["reporters"], reportersOf(all)) {
+				continue
+			}
+			for _, l := range all {
+				given[listedPrefix+l.Name] = l
+			}
+		}
+	}
+	var out []wire.MissingRule
+	for _, a := range lists {
+		want, err := listedEntry(a.entry, "")
+		got, found := given[a.entry.Key]
+		if err == nil && found && slices.Equal(got.Files, want.Files) && slices.Equal(got.Words, want.Words) {
+			continue
+		}
+		for _, rule := range a.rules {
+			out = append(out, wire.MissingRule{Rule: rule, Folders: a.folders})
+		}
+	}
+	return out
+}
+
+// takenOut is the settings of one own file that take listed words out of the check.
+func takenOut(lists []ask, file string, keys map[string]any, at map[string][2]int) []wire.CompareLine {
+	var out []wire.CompareLine
+	for _, a := range lists {
+		l, err := listedEntry(a.entry, "")
+		if err != nil {
+			continue
+		}
+		for _, k := range []string{"enableFiletypes", "enabled", "enabledFileTypes", "enabledLanguageIds", "files", "flagWords",
+			"ignorePaths", "ignoreRegExpList", "ignoreWords", "includeRegExpList", "maxDuplicateProblems", "maxFileSize"} {
+			v, set := keys[k]
+			if !set || !takes(l, k, v) {
+				continue
+			}
+			looser := true
+			for _, rule := range a.rules {
+				out = append(out, wire.CompareLine{File: file, Line: at[k][0], EndLine: at[k][1], Rule: rule, Folders: a.folders,
+					Verdict: wire.VerdictWeaker, Looser: &looser, Ours: value(l.Words), Theirs: value(v)})
+			}
+		}
+	}
+	return out
+}
+
+// takes is whether the setting k takes a word of l out. Where that cannot be told from the words, any setting that
+// narrows what is checked does.
+func takes(l listed, k string, v any) bool {
+	list, _ := v.([]any)
+	switch k {
+	case "enabled":
+		return v == false
+	case "enabledFileTypes":
+		types, _ := v.(map[string]any)
+		return len(types) > 0
+	case "maxFileSize":
+		return v != nil
+	case "maxDuplicateProblems":
+		n, ok := number(v)
+		return ok && n < 1
+	case "ignoreWords", "flagWords":
+		return slices.ContainsFunc(list, func(x any) bool {
+			s, _ := x.(string)
+			if k == "flagWords" {
+				word, out := strings.CutPrefix(s, "!")
+				return out && l.holds(word)
+			}
+			return l.holds(s)
+		})
+	}
+	return len(list) > 0
 }
 
 // gives is whether the built file turns the check on in the language asked.
@@ -164,9 +276,9 @@ func judge(a ask, key string, theirs any) (verdict wire.Verdict, ours any, unrea
 	switch key {
 	case entryKey:
 		text, _ := theirs.(string)
-		list := strings.Split(text, ",")
-		for i := range list {
-			list[i] = strings.TrimSpace(list[i])
+		list := languages(text)
+		if v := varieties(ours.(string), list); v != "" {
+			return v, ours, ""
 		}
 		// A list that holds ours and more accepts the words of each.
 		if len(list) > 1 && slices.Contains(list, ours.(string)) {
@@ -176,6 +288,10 @@ func judge(a ask, key string, theirs any) (verdict wire.Verdict, ours any, unrea
 	case "words", "userWords", "ignoreWords", "dictionaries", "dictionaryDefinitions", "noSuggestDictionaries":
 		return wire.VerdictExtra, nil, ""
 	case "flagWords":
+		// !word takes a listed word out.
+		if list, is := theirs.([]any); is && slices.ContainsFunc(list, func(v any) bool { s, _ := v.(string); return strings.HasPrefix(s, "!") }) {
+			return wire.VerdictWeaker, ours, ""
+		}
 		return wire.VerdictStricter, ours, ""
 	case "ignorePaths", "ignoreRegExpList", "includeRegExpList", "files", "enabledLanguageIds", "enabledFileTypes", "enableFiletypes":
 		if list, is := theirs.([]any); is && len(list) == 0 {
@@ -212,6 +328,45 @@ func judge(a ask, key string, theirs any) (verdict wire.Verdict, ours any, unrea
 		return "", nil, key + " is not the rulebook's, and which is tighter cannot be told"
 	}
 	return wire.VerdictExtra, nil, ""
+}
+
+// languages is the names a language setting lists, split as cspell splits them.
+func languages(text string) []string {
+	return strings.FieldsFunc(text, func(r rune) bool { return unicode.IsSpace(r) || r == ',' || r == ';' || r == '|' })
+}
+
+// localeForm is a locale as cspell names one: two letters of a language, then a script of four and a region of two, each
+// one optional, in either case. "-" or "_" stands before a script, so that a word such as "french" is no locale.
+var localeForm = regexp.MustCompile(`^(?i)([a-z]{2})(?:[-_][a-z]{4})?(?:[-_]?[a-z]{2})?$`)
+
+// languageOf is the language a locale is a variety of, "" where the name has no form cspell reads.
+func languageOf(name string) string {
+	m := localeForm.FindStringSubmatch(name)
+	if m == nil {
+		return ""
+	}
+	return strings.ToLower(m[1])
+}
+
+// varieties is the verdict of the languages a project names against the one asked: held where each is a variety of it,
+// which one being the project's choice, and weaker where another language stands in its place or beside it. "" where
+// none is named, or one of the names has no form cspell reads.
+func varieties(ours string, theirs []string) wire.Verdict {
+	want := languageOf(ours)
+	if want == "" || len(theirs) == 0 {
+		return ""
+	}
+	verdict := wire.VerdictCovered
+	for _, name := range theirs {
+		switch languageOf(name) {
+		case "":
+			return ""
+		case want:
+		default:
+			verdict = wire.VerdictWeaker
+		}
+	}
+	return verdict
 }
 
 // ranked is the verdict of a number against the one held: more is looser where moreIsLooser, and tighter otherwise.
