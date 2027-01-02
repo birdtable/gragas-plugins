@@ -1,4 +1,0 @@
-[error] broken.ts: SyntaxError: Expression expected. (1:11)
-[error] > 1 | const a = ;
-[error]     |           ^
-[error]   2 |
