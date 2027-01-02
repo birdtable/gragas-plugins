@@ -128,7 +128,7 @@ func TestTheBuiltScriptJudgesAProject(t *testing.T) {
 		"a capital ending":                      {add: map[string]string{"src/a.ts": under, "src/b.TS": over}, says: "capital letters"},
 		"no code file":                          {add: map[string]string{"README.md": "x\n"}, says: "error"},
 		"an ignore comment left open":           {add: map[string]string{"src/a.ts": "// biome-ignore-start lint: x\n" + under}, says: "biome:"},
-		"another program named for Biome's":     {add: map[string]string{"src/a.ts": over}, env: []string{"BIOME_BINARY=/usr/bin/true"}, says: "noExcessiveCognitiveComplexity"},
+		"another program named for Biome's":     {add: map[string]string{"src/a.ts": over}, env: []string{"BIOME_BINARY=not-biome"}, says: "noExcessiveCognitiveComplexity"},
 		"a rule's name that is none of Biome's": {add: map[string]string{"src/a.ts": under}, change: func(s string) string { return strings.ReplaceAll(s, "noExcessiveCognitiveComplexity", "noSuchRule") }, says: "error"},
 		"a number of 25": {add: map[string]string{"src/a.ts": over}, change: func(s string) string {
 			return strings.Replace(s, `"maxAllowedComplexity": 20`, `"maxAllowedComplexity": 25`, 1)
