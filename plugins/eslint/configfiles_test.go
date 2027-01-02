@@ -10,7 +10,7 @@ import (
 // TestManifestNamesTheConfigsTheToolLooksFor holds the manifest's config to the names of the tool's own source, in its
 // order: FLAT_CONFIG_FILENAMES, lib/config/config-loader.js of ESLint v10.13.0.
 func TestManifestNamesTheConfigsTheToolLooksFor(t *testing.T) {
-	data, err := os.ReadFile("5.2.1/plugin.json")
+	data, err := os.ReadFile("5.2.2/plugin.json")
 	if err != nil {
 		t.Fatal(err)
 	}

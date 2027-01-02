@@ -1,5 +1,14 @@
 # Changelog of the eslint plugin
 
+## 5.2.2
+
+Since 5.2.1. It is the only version the folder holds.
+
+**Fixed**
+
+- The plan of a large config reads the config's text a few times, whatever the number of folders it ignores, and so
+  takes less time.
+
 ## 5.2.1
 
 Since 5.2.0. It is the only version the folder holds.

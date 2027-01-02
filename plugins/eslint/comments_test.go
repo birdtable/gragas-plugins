@@ -118,7 +118,7 @@ func TestTheGuardedPluginAnswersCommentsAndReport(t *testing.T) {
 	if _, err := p.Report(wire.ReportRequest{ToolVersion: "10.16.0", Report: wire.File{Data: wire.Bytes{Data: []byte("[]")}}}); err != nil {
 		t.Error(err)
 	}
-	data, err := os.ReadFile("5.2.1/plugin.json")
+	data, err := os.ReadFile("5.2.2/plugin.json")
 	if err != nil {
 		t.Fatal(err)
 	}

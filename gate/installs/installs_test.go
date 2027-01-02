@@ -38,8 +38,8 @@ var floating = []string{}
 var peerWaived = map[string]string{
 	// The eslint entries end when eslint-plugin-react's peer range admits the eslint we install: the live job's
 	// TestTheEslintPeerWaiverHasNotEnded (peerwaiver_live_test.go, build tag live) reads the registry and is red from that release on.
-	"plugins/eslint/5.2.1/plugin.json": "eslint-plugin-react 7.37.5 does not admit the eslint we install (its peer range stops at ^9.7) and has no later release; ends when one's range admits it",
-	"plugins/eslint/adapter.yaml":      "the adapter embedded in eslint 5.2.1, which installs what that bundle installs; ends with the manifest's",
+	"plugins/eslint/5.2.2/plugin.json": "eslint-plugin-react 7.37.5 does not admit the eslint we install (its peer range stops at ^9.7) and has no later release; ends when one's range admits it",
+	"plugins/eslint/adapter.yaml":      "the adapter embedded in eslint 5.2.2, which installs what that bundle installs; ends with the manifest's",
 }
 
 var (

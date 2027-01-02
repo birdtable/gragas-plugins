@@ -267,7 +267,7 @@ func TestEveryReadOfEveryRecordedPlanIsAFileTheCodeNames(t *testing.T) {
 	if made != nil {
 		t.Fatal(made)
 	}
-	requests, err := filepath.Glob("5.2.1/testdata/cases/*/request.json")
+	requests, err := filepath.Glob("5.2.2/testdata/cases/*/request.json")
 	if err != nil {
 		t.Fatal(err)
 	}

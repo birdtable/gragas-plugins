@@ -14,7 +14,7 @@ import (
 // writes for them. The control gives each place its own plugin object, which ESLint refuses. Risk: a project where
 // ESLint lints no file.
 func TestTrialBansOfTwoPlacesLint(t *testing.T) {
-	answer, err := os.ReadFile(filepath.Join("..", "5.2.1", "testdata", "cases", "129-build-trial-bans-in-two-places", "response.json"))
+	answer, err := os.ReadFile(filepath.Join("..", "5.2.2", "testdata", "cases", "129-build-trial-bans-in-two-places", "response.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
