@@ -41,5 +41,5 @@
       "version_pattern": "^git version ([0-9]+\\.[0-9]+\\.[0-9]+)"
     }
   ],
-  "wasm": "sha256:ca7088e36aeb72fb35ee7bd5cb554a6e27977d311422f42d3212fcc5909cb362"
+  "wasm": "sha256:4de54fdfa9f83126ebb7bd107c75e2b7c4f5b4b4bcf20fa28f670f389dca1b68"
 }
