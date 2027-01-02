@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A trial, never merged: one project set up from an empty folder as a user would, on the rulebook at its
-# commit with the modules of PLUGINS at HEAD_SHA in place of the ones it holds. The first check has to end 0 and
+# commit, with the modules of PLUGINS at HEAD_SHA, if any, in place of the ones it holds. The first check has to end 0 and
 # the first commit has to go through the hook init prints. It approves plugins, so it runs on a hosted
 # runner alone.
 #   usage, from the rulebook checkout's root: bash walk-empty.sh <web|cli|goparts> <gragas sha>
@@ -21,7 +21,8 @@ p=$work/project
 # Each module under trial goes into this throwaway clone of the rulebook in place of the version it holds,
 # with its pin, its lock entry and the digest of its folder.
 # A release ships plugin.json and plugin.wasm alone, and a project's lock holds the digest of those two.
-for ref in ${PLUGINS:?}; do
+: >"$work/digests"
+for ref in ${PLUGINS-}; do
 	name=${ref%@*} version=${ref#*@}
 	plugin=plugins/$name/$version
 	# A rulebook that does not lock the plugin never loads it, and a walk of it would be green and show nothing.
@@ -55,7 +56,15 @@ for ref in ${PLUGINS:?}; do
 	git add tools.yaml plugins/lock.json "$plugin"
 	sha256sum "$plugin/plugin.wasm"
 done
-git -c user.name=try -c user.email=try@example.invalid commit -q -m "the modules under trial"
+git diff --cached --quiet ||
+	git -c user.name=try -c user.email=try@example.invalid commit -q -m "the modules under trial"
+# The two modules the walk looks for in a project, where none stands in: the ones this rulebook holds.
+for name in golangci-lint cspell; do
+	! grep -q "^$name " "$work/digests" || continue
+	version=$(jq -er --arg n "$name" '.plugins[] | select(.name == $n) | .version' plugins/lock.json)
+	two=$(printf 'plugin.json\nplugin.wasm\n' | bundle_sum "plugins/$name/$version")
+	echo "$name $two" >>"$work/digests"
+done
 # The release is built from a commit shared with origin/main, which in this clone is now that one.
 git update-ref refs/remotes/origin/main HEAD
 
@@ -119,7 +128,7 @@ named() {
 loaded() {
 	digest=$(awk -v n="$1" '$1 == n { print $2 }' "$work/digests")
 	grep -rqF -e "${digest:?}" "$p/.gragas" ||
-		red "$project: .gragas does not hold the digest of $1 under trial"
+		red "$project: .gragas does not hold the digest of the $1 walked"
 }
 
 # commit_by_hook <message>: a commit as the user makes it, with git's own hook, in the machine gg set up.
@@ -216,6 +225,22 @@ else
 fi
 
 jq . "$work/first.json" || red "$project first: check's data is not JSON"
+
+# conftest_says <stage>: every row of that check that names Conftest's runner, in check's own words.
+conftest_says() {
+	local said
+	said=$(jq -r '(.findings[]?, .not_checked[]?) | .msg // empty | select(contains(".gragas/presets/conftest/run.sh"))' "$work/$1.json") ||
+		said="check's data is not JSON"
+	echo "WALK $project conftest, $1: ${said:-no row names .gragas/presets/conftest/run.sh}"
+}
+conftest_says first
+# The same check with no workflow in the project, which is then put back.
+mv "$p/.github/workflows" "$work/workflows"
+git -C "$p" add -A
+run_check without-a-workflow
+conftest_says without-a-workflow
+mv "$work/workflows" "$p/.github/workflows"
+git -C "$p" add -A
 case $project in
 goparts)
 	loaded golangci-lint

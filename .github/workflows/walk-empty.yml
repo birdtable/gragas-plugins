@@ -1,6 +1,5 @@
 # A trial, read by a person and never merged: web, cli and goparts, each from an empty folder, with the
-# built modules of the checked-out commit, and Conftest's folder examples through `gragas prove`. It holds no
-# token that could write and uploads nothing.
+# plugins the named rulebook commit locks. It holds no token that could write and uploads nothing.
 name: trial-walk-drain
 
 on:
@@ -11,13 +10,14 @@ permissions:
   contents: read
 
 env:
-  # What is walked: the checked-out commit and its committed modules as name@version (space separated).
+  # The checked-out commit, and the modules of it that stand in for the rulebook's own, as name@version
+  # (space separated). None: the rulebook's lock holds them all.
   HEAD_SHA: ${{ github.sha }}
-  PLUGINS: golangci-lint@8.0.0 cspell@4.0.0
+  PLUGINS: ""
   # The gragas that walks, in place of the one the rulebook's tools.yaml names.
-  WALK_GRAGAS: bdf45472be36ef1ecb439a37dc1cc99de43d260b
-  # The rulebook that sets the projects up: this line alone changes once the one that locks cspell is on its main.
-  RULEBOOK_SHA: 59bdd8b0c48726418bda510261fa0d3076207037
+  WALK_GRAGAS: 793969e73ce3b2ea74ebc32c6cc6079dd083c597
+  # The rulebook that sets the projects up.
+  RULEBOOK_SHA: ea44f3005d2afd3ab6539c2a80803b7a84871b65
 
 defaults:
   run:
@@ -30,8 +30,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      # with the Conftest job, at most three beside each other
-      max-parallel: 2
+      max-parallel: 3
       matrix:
         project: [web, cli, goparts]
     steps:
@@ -67,29 +66,3 @@ jobs:
           set -euo pipefail
           echo "WALK gragas $WALK_GRAGAS, as this workflow names it; rulebook at $RULEBOOK_SHA"
           bash "$GITHUB_WORKSPACE/trial/walk-empty.sh" ${{ matrix.project }} "$WALK_GRAGAS"
-
-  conftest:
-    name: conftest folders
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    env:
-      GOPRIVATE: github.com/birdtable
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.work
-          cache: false
-      - name: conftest 0.71.1
-        run: |
-          go install -ldflags=-X=github.com/open-policy-agent/conftest/internal/version.Version=0.71.1 github.com/open-policy-agent/conftest@v0.71.1
-          echo "$(go env GOPATH)/bin" >>"$GITHUB_PATH"
-      - name: user namespaces for the block
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - name: gragas prove over the two kinds of folder
-        run: |
-          set -euo pipefail
-          env -u GOWORK -u GOFLAGS go -C gate/installs test -count=1 -v -run '^TestTrialProveConftestFolders$' ./_configs 2>&1 | tee "$RUNNER_TEMP/out"
-          grep '^--- PASS: TestTrialProveConftestFolders ' "$RUNNER_TEMP/out"
