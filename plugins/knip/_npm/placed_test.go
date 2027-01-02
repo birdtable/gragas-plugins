@@ -104,13 +104,15 @@ func TestTheProductionRunReadsAProject(t *testing.T) {
 	const (
 		index = "import { used } from './a'\nconsole.log(used)\n"
 		a     = "export const used = 1\n"
+		// A package the lock installs. knip never reports typescript or itself.
+		dev = `{"devDependencies":{"picomatch":"4.0.7"}}` + "\n"
 	)
 	// The test file is an entry of the usual run alone: it has no `!`.
 	config = strings.Replace(config, `"src/index.ts!"`, `"src/index.ts!","test/*.test.ts"`, 1)
 	good := map[string]string{"src/index.ts": index, "src/a.ts": a, "test/a.test.ts": "import { used } from '../src/a'\nconsole.log(used)\n"}
 	exportOnly := map[string]string{"src/a.ts": a + "export const onlyTests = 2\n", "test/a.test.ts": "import { onlyTests } from '../src/a'\nconsole.log(onlyTests)\n"}
 	fileOnly := map[string]string{"src/b.ts": "export const b = 1\n", "test/a.test.ts": "import { b } from '../src/b'\nconsole.log(b)\n"}
-	devImport := map[string]string{"src/a.ts": "import ts from 'typescript'\nexport const used = ts.version\n", "package.json": `{"devDependencies":{"typescript":"6.0.3"}}` + "\n"}
+	devImport := map[string]string{"src/a.ts": "import picomatch from 'picomatch'\nexport const used = picomatch.isMatch('a', 'a')\n", "package.json": dev}
 
 	for name, c := range map[string]struct {
 		change []map[string]string
@@ -122,9 +124,9 @@ func TestTheProductionRunReadsAProject(t *testing.T) {
 		"none of the three":                      {green: true, usual: true},
 		"an export only a test uses":             {change: []map[string]string{exportOnly}, usual: true, says: "onlyTests"},
 		"a file only a test uses":                {change: []map[string]string{fileOnly}, usual: true, says: "src/b.ts"},
-		"a product file imports a dev package":   {change: []map[string]string{devImport}, usual: true, says: "typescript"},
+		"a product file imports a dev package":   {change: []map[string]string{devImport}, usual: true, says: "picomatch"},
 		"all three, and the run not asked for":   {change: []map[string]string{exportOnly, devImport, {"src/b.ts": "export const b = 1\n", "test/b.test.ts": "import { b } from '../src/b'\nconsole.log(b)\n"}}, plain: true, green: true, usual: true},
-		"the usual run red and the second green": {change: []map[string]string{{"package.json": `{"devDependencies":{"typescript":"6.0.3"}}` + "\n"}}, says: "typescript"},
+		"the usual run red and the second green": {change: []map[string]string{{"package.json": dev}}, says: "picomatch"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := &world{t: t, dir: testkit.TempDir(t), home: install.home}
