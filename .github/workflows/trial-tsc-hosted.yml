@@ -1,0 +1,36 @@
+# A trial, read by a person and never merged: the runs the tsc plugin plans, with TypeScript 6.0.3 and 7.0.2
+# themselves. It installs npm packages, so it runs on a hosted runner alone. It holds no token that could write and
+# uploads nothing: what tsc printed is read from the log.
+name: trial-tsc-hosted
+
+on:
+  push:
+    branches: [trial/tsc-hosted]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  runs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        typescript: [6.0.3, 7.0.2]
+    env:
+      TYPESCRIPT_VERSION: ${{ matrix.typescript }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: the planned runs, and the trace a config names
+        run: bash trial/tsc/run.sh
