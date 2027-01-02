@@ -64,12 +64,18 @@ jobs:
             echo "$SUM  $ASSET" | sha256sum -c -
           fi
           case $ASSET in
-          *.zip) unzip -q "$ASSET" ;;
+          *.zip) pwsh -NoProfile -Command "Expand-Archive -LiteralPath '$ASSET' -DestinationPath ." ;;
           *) tar -xzf "$ASSET" ;;
           esac
-          at=$(dirname "$(find "$PWD" -type f \( -name lychee -o -name lychee.exe \))")
+          shopt -s globstar nullglob
+          lychee=
+          for f in "$PWD"/**/lychee "$PWD"/**/lychee.exe; do
+            if [ -f "$f" ]; then lychee=$f; fi
+          done
+          at=${lychee%/*}
           if command -v cygpath >/dev/null; then at=$(cygpath -w "$at"); fi
           echo "$at" >>"$GITHUB_PATH"
+          "$lychee" --version
       - name: the reports and the date
         if: ${{ !cancelled() }}
         run: bash trial/reports/run.sh
@@ -95,17 +101,15 @@ jobs:
         with:
           node-version: 24.23.0
           package-manager-cache: false
-      - name: conftest 0.71.1
-        run: |
-          go install -ldflags=-X=github.com/open-policy-agent/conftest/internal/version.Version=0.71.1 github.com/open-policy-agent/conftest@v0.71.1
-          echo "$(go env GOPATH)/bin" >>"$GITHUB_PATH"
-      - name: the pairs, the licence cases and the empty list
-        run: bash trial/pairs/run.sh pairs
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-        if: ${{ !cancelled() }}
-      - name: gragas init of a project that does not follow the one Conftest rule
+      - name: an own .shellcheckrc is a finding
+        run: |
+          set -euo pipefail
+          env -u GOWORK -u GOFLAGS go -C gate/installs test -count=1 -timeout 15m -v -run '^TestCheckHoldsAShellcheckrcAgainstTheRules$' ./_configs 2>&1 | tee "$RUNNER_TEMP/out"
+          grep '^--- PASS: TestCheckHoldsAShellcheckrcAgainstTheRules ' "$RUNNER_TEMP/out"
+      - name: the ordinary config of rulebook-checks
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
-          env -u GOWORK -u GOFLAGS go -C gate/installs test -count=1 -v -run '^TestTrialInitOfAPartNotFollowed$' ./_configs 2>&1 | tee "$RUNNER_TEMP/out"
-          grep '^--- PASS: TestTrialInitOfAPartNotFollowed ' "$RUNNER_TEMP/out"
+          env -u GOWORK -u GOFLAGS go -C gate/installs test -count=1 -timeout 15m -v -run '^TestCheckWithAnOrdinaryConfig$/^rulebook-checks$' ./_configs 2>&1 | tee "$RUNNER_TEMP/out"
+          grep '^    --- PASS: TestCheckWithAnOrdinaryConfig/rulebook-checks ' "$RUNNER_TEMP/out"
