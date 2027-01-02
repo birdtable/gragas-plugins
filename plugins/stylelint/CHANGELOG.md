@@ -36,7 +36,7 @@ string cannot, since the secondary options are an object, and the rule is named 
   known. An engine without `installed-at`, `installed-link` and `version-ends-at` refuses the plugin.
 - A changed value that `build` cannot give is named under `not_done` as `change-folder`, so `check`
   says that the rule is not checked at that value.
-- With no entry to write, `build` answers the shown file, `stylelint.shown.json`, alone.
+- With no rule on, `build` answers the shown file, `stylelint.shown.json`, alone.
 
 ## 4.0.1
 
