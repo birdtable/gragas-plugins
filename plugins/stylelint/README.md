@@ -1,6 +1,6 @@
 # stylelint
 
-The plugin for [Stylelint](https://stylelint.io) 18, from 18.2.0.
+The plugin for [Stylelint](https://stylelint.io) from 17.16.0, and 18.
 
 - `entries` reads `stylelint --print-config` for one `.css` probe file. A rule's key is its name, as a report's
   `warnings[].rule` carries it (`color-no-hex`). A rule set to `null` is an entry that is off.
@@ -88,6 +88,20 @@ options differ too, each is an object that says them. An override whose patterns
 line's folders. The folders are from the project's root, and such a line has no line number: gragas records it for each
 folder, so an override widened to another folder is new.
 
+A list option named `ignore…` has a direction, by set: a list that holds fewer of the same names is stricter, one that
+holds more is looser. Other names, or a `/regex/` that differs, give none.
+
+## Versions below 18.0.0
+
+Stylelint 17 lacks `at-charset-rule-no-invalid`, `declaration-property-custom-property-allowed-list`,
+`value-no-invalid` and `value-type-custom-property-required-list`, and a config that names one makes every file red.
+`build` leaves such an entry out there and names its rules under `not_done`.
+
+## Counting a run's report
+
+`report` counts the warnings of a project's own run, written with `--formatter json`, by rule and file. A rule no entry
+names, or one the version lacks, is listed as unknown. A file that did not parse counts for no rule.
+
 ## Not covered
 
 - A rule whose secondary options in the project's own JavaScript config hold a function loses it in `--print-config`,
@@ -127,7 +141,7 @@ folder, so an override widened to another folder is new.
 
 gragas starts no program below the project, so a program in the project's own `node_modules` is refused, also when a
 `tool-paths` line names it. Install Stylelint in a folder of its own outside every project, at a version in the plugin's
-range (`>=18.2.0 <19.0.0`):
+range (`>=17.16.0 <19.0.0`):
 
 ```sh
 npm install --prefix /home/me/tools/stylelint stylelint@18.2.0

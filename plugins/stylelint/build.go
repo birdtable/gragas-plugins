@@ -488,6 +488,33 @@ func (b built) config() (map[string]any, error) {
 	return config, nil
 }
 
+// since18 are the rules Stylelint has from 18.0.0 on. Below it each is an unknown rule, which makes every file red.
+var since18 = []string{
+	"at-charset-rule-no-invalid", "declaration-property-custom-property-allowed-list", "value-no-invalid",
+	"value-type-custom-property-required-list",
+}
+
+// known is the packages without the entries whose rule the version lacks, each named as not held.
+func known(version string, packages []wire.BuildPackage, missed *notDone) []wire.BuildPackage {
+	if !strings.HasPrefix(version, "17.") {
+		return packages
+	}
+	out := slices.Clone(packages)
+	for i, pkg := range out {
+		out[i].Entries = slices.DeleteFunc(slices.Clone(pkg.Entries), func(e wire.BuildEntry) bool {
+			rule, _, _ := strings.Cut(e.Key, ":")
+			if !slices.Contains(since18, rule) {
+				return false
+			}
+			if !e.Off {
+				missed.add(e.Rules, whatEntry, []string{pkg.Folder}, "Stylelint "+version+" has no rule "+rule+", so nothing holds it")
+			}
+			return true
+		})
+	}
+	return out
+}
+
 // notDone gathers what is not done, each thing once.
 type notDone struct{ list []wire.NotDone }
 
@@ -565,6 +592,7 @@ func (Stylelint) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	for i := range order {
 		order[i] = i
 	}
+	req.Packages = known(req.ToolVersion, req.Packages, missed)
 	slices.SortFunc(order, func(a, b int) int { return strings.Compare(req.Packages[a].Folder, req.Packages[b].Folder) })
 	// the folders written so far, and the config of each: a folder's parents sort before it
 	wrote := map[string]built{}

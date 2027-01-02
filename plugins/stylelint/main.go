@@ -11,7 +11,7 @@ import (
 )
 
 // toolVersions is plugin.json's tool_versions.
-const toolVersions = ">=18.2.0 <19.0.0"
+const toolVersions = ">=17.16.0 <19.0.0"
 
 // New is the plugin: Stylelint, behind the guard of the tool version range.
 func New() (plugin.Plugin, error) {
