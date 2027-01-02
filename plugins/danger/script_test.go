@@ -4,9 +4,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-testkit"
 )
 
 // TestTheScriptStartsDangerOverTheRemotesMain runs the script with sh and git, and a stand-in for node that prints what
@@ -20,14 +21,14 @@ func TestTheScriptStartsDangerOverTheRemotesMain(t *testing.T) {
 	if err != nil {
 		t.Skip("did not run: no git on the PATH")
 	}
-	stub := t.TempDir()
+	stub := testkit.TempDir(t)
 	node := "#!/bin/sh\nprintf 'ran %s %s\\n' \"$DANGER_DISABLE_TRANSPILATION\" \"$*\"\n"
 	if err := os.WriteFile(filepath.Join(stub, "node"), []byte(node), 0o700); err != nil { //nolint:gosec // the stand-in is run
 		t.Fatal(err)
 	}
-	base := slices.DeleteFunc(os.Environ(), func(e string) bool { return strings.HasPrefix(e, "GIT_") })
-	base = append(base, "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=x", "GIT_AUTHOR_EMAIL=x@invalid",
-		"GIT_COMMITTER_NAME=x", "GIT_COMMITTER_EMAIL=x@invalid", "PATH="+stub+string(os.PathListSeparator)+os.Getenv("PATH"))
+	// The clean environment passes on none of this process's GIT_ variables.
+	base := []string{"HOME=" + stub, "GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=x", "GIT_AUTHOR_EMAIL=x@invalid",
+		"GIT_COMMITTER_NAME=x", "GIT_COMMITTER_EMAIL=x@invalid", "PATH=" + stub + string(os.PathListSeparator) + os.Getenv("PATH")}
 	type repo struct {
 		dir, first, second string
 		git                func(args ...string) string
@@ -35,15 +36,13 @@ func TestTheScriptStartsDangerOverTheRemotesMain(t *testing.T) {
 	// made is a repository whose HEAD changes two files on a first commit; no ref names the remote's main.
 	made := func(t *testing.T) repo {
 		t.Helper()
-		r := repo{dir: t.TempDir()}
+		r := repo{dir: testkit.TempDir(t)}
 		r.git = func(args ...string) string {
-			cmd := exec.Command(git, args...)
-			cmd.Dir, cmd.Env = r.dir, base
-			out, err := cmd.Output()
-			if err != nil {
-				t.Fatalf("git %q: %v", args, err)
+			got := testkit.Program(git).Dir(r.dir).Env(base...).Run(args...)
+			if got.Code != 0 {
+				t.Fatalf("git %q: exit %d, %s", args, got.Code, got.Out())
 			}
-			return strings.TrimSpace(string(out))
+			return strings.TrimSpace(got.Stdout)
 		}
 		write := func(text string) {
 			for _, n := range []string{"a.json", "b.txt"} {
@@ -61,11 +60,9 @@ func TestTheScriptStartsDangerOverTheRemotesMain(t *testing.T) {
 		r.git("update-ref", "HEAD", r.second)
 		return r
 	}
-	run := func(r repo, env ...string) (string, error) {
-		cmd := exec.Command(sh, "-c", script(map[string]ruleSetting{"supply.bumps.1": {Level: "error"}}))
-		cmd.Dir, cmd.Env = r.dir, append(slices.Clone(base), env...)
-		out, err := cmd.CombinedOutput()
-		return string(out), err
+	run := func(r repo, env ...string) testkit.Result {
+		return testkit.Program(sh).Dir(r.dir).Env(base...).Env(env...).
+			Run("-c", script(map[string]ruleSetting{"supply.bumps.1": {Level: "error"}}))
 	}
 	good := made(t)
 	good.git("update-ref", "refs/remotes/origin/main", good.first)
@@ -74,8 +71,8 @@ func TestTheScriptStartsDangerOverTheRemotesMain(t *testing.T) {
 	good.git("update-ref", "refs/heads/origin/main", good.second)
 	want := "ran true node_modules/danger/distribution/commands/danger.js local --base " + good.first +
 		" --failOnErrors --dangerfile .gragas/presets/danger/dangerfile.js\n"
-	if out, err := run(good); err != nil || out != want {
-		t.Errorf("%v %q, want %q", err, out, want)
+	if r := run(good); r.Code != 0 || r.Out() != want {
+		t.Errorf("exit %d, %q, want %q", r.Code, r.Out(), want)
 	}
 	lone := made(t)
 	lone.git("update-ref", "refs/remotes/origin/main", lone.git("commit-tree", "-m", "other", lone.git("write-tree")))
@@ -99,9 +96,9 @@ func TestTheScriptStartsDangerOverTheRemotesMain(t *testing.T) {
 		"a program for some files only": {hidden, set("diff.x.command"), "external diff"},
 		"a text converter":              {hidden, set("diff.x.textconv"), "text converter"},
 	} {
-		out, err := run(c.r, c.env...)
-		if err == nil || !strings.Contains(out, c.why) || strings.Contains(out, "ran ") {
-			t.Errorf("%s: %v %q, want %q and no run", name, err, out, c.why)
+		r := run(c.r, c.env...)
+		if r.Code == 0 || !strings.Contains(r.Out(), c.why) || strings.Contains(r.Out(), "ran ") {
+			t.Errorf("%s: exit %d, %q, want %q and no run", name, r.Code, r.Out(), c.why)
 		}
 	}
 }

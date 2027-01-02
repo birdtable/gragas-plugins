@@ -1,32 +1,31 @@
 package main
 
 import (
-	"bytes"
 	"os"
-	"os/exec"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
 // git runs git in dir with no config of this machine's.
 func git(t *testing.T, dir string, in []byte, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("git", args...)
-	cmd.Dir, cmd.Stdin = dir, bytes.NewReader(in)
-	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + dir, "GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_CONFIG_NOSYSTEM=1"}
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
+	// The clean environment passes on none of this process's GIT_ variables.
+	r := testkit.Program(testkit.GitPath(t)).Dir(dir).
+		Env("HOME="+dir, "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1").
+		RunInput(string(in), args...)
+	if r.Code != 0 {
+		t.Fatalf("git %v: exit %d\n%s", args, r.Code, r.Out())
 	}
-	return string(out)
+	return r.Out()
 }
 
 // made runs the planned git steps in an empty folder and gives it, with what they printed as the run's results.
 func made(t *testing.T, stream []byte) (string, []wire.Result) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testkit.TempDir(t)
 	var have []wire.Result
 	for i, step := range gitSteps(stream) {
 		var in []byte

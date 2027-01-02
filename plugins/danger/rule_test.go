@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-testkit"
 )
 
 // stub stands where Danger does: it gives the rule file its globals and prints what the file failed.
@@ -28,7 +30,7 @@ func TestTheRuleFileJudgesABump(t *testing.T) {
 	if err != nil {
 		t.Skip("did not run: no node on the PATH")
 	}
-	script := filepath.Join(t.TempDir(), "stub.js")
+	script := filepath.Join(testkit.TempDir(t), "stub.js")
 	if err := os.WriteFile(script, []byte(stub), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -36,6 +38,7 @@ func TestTheRuleFileJudgesABump(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	run := testkit.Program(node)
 	deps := func(a, b string) string {
 		return `{"dependencies":{"a":"` + a + `"},"devDependencies":{"b":"` + b + `"}}`
 	}
@@ -55,10 +58,10 @@ func TestTheRuleFileJudgesABump(t *testing.T) {
 		"no bump":     {map[string]file{"package.json": {"M", deps("1", "1"), deps("1", "1")}, "a.js": {"M"}}, nil},
 	} {
 		given, _ := json.Marshal(c.files)
-		out, err := exec.Command(node, script, string(given), rule).CombinedOutput()
+		r := run.Run(script, string(given), rule)
 		var fails, got []string
-		if err != nil || json.Unmarshal(out, &fails) != nil {
-			t.Errorf("%s: %v\n%s", name, err, out)
+		if r.Code != 0 || json.Unmarshal([]byte(r.Out()), &fails) != nil {
+			t.Errorf("%s: exit %d\n%s", name, r.Code, r.Out())
 			continue
 		}
 		for _, f := range fails {
@@ -74,11 +77,11 @@ func TestTheRuleFileJudgesABump(t *testing.T) {
 	}
 	// An empty go.mod parses as one with no module, so only the rule file's own check ends this one.
 	given := `{"go.mod":["M","","require x.test/a v1.0.0"]}`
-	if out, err := exec.Command(node, script, given, rule).CombinedOutput(); err == nil {
-		t.Errorf("a side read as empty ends well: %s", out)
+	if r := run.Run(script, given, rule); r.Code != 3 {
+		t.Errorf("a side read as empty: exit %d, %s", r.Code, r.Out())
 	}
-	if out, err := exec.Command(node, script, `{}`, rule).CombinedOutput(); err == nil {
-		t.Errorf("a diff with no file ends well: %s", out)
+	if r := run.Run(script, `{}`, rule); r.Code != 3 {
+		t.Errorf("a diff with no file: exit %d, %s", r.Code, r.Out())
 	}
 	if strings.Contains(string(ruleFile), "require(") || strings.Contains(string(ruleFile), "import ") {
 		t.Error("the rule file requires or imports a module")
