@@ -25,8 +25,9 @@ var ruleOf = map[wire.Severity]string{wire.SeverityError: "error", wire.Severity
 // builtFile is a rule for each issue type, and an include list where one of the types knip leaves out by default is
 // on, which knip reads as the whole set unless it holds the two namespace types alone.
 type builtFile struct {
-	Include []string          `json:"include,omitempty"`
-	Rules   map[string]string `json:"rules"`
+	Include      []string            `json:"include,omitempty"`
+	Rules        map[string]string   `json:"rules"`
+	IgnoreIssues map[string][]string `json:"ignoreIssues"`
 }
 
 func under(folder, above string) bool {
@@ -69,6 +70,7 @@ func (Knip) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	}
 	const oneSet = "knip has one set of rules for a whole run"
 
+	types := typesOf(req.ToolVersion)
 	on := map[string]wire.Severity{}
 	// held are the rules that ask for a type, and has the folders a live entry of the type is in.
 	held, has := map[string][]string{}, map[string][]string{}
@@ -83,6 +85,13 @@ func (Knip) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 			case plugin.Given(e.Value):
 				return wire.BuildResponse{}, plugin.Refusedf(at+"/value", "knip has no value for an issue type, and the plugin writes none of %s", e.Key)
 			case e.Off:
+				continue
+			case !slices.Contains(types, e.Key):
+				for _, rule := range e.Rules {
+					if !off(req, rule, pkg.Folder) {
+						miss(rule, "version", "knip "+req.ToolVersion+" has no issue type "+e.Key+", which is there from "+subpathsSince+", so the rule is not held", pkg.Folder)
+					}
+				}
 				continue
 			}
 			if _, ok := ruleOf[e.Severity]; !ok {
@@ -178,14 +187,16 @@ func (Knip) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		miss(c.Rule, "change", "knip has no value for an issue type", c.Folders...)
 	}
 
-	text, err := write(on)
+	text, err := write(on, types)
 	if err != nil {
 		return wire.BuildResponse{}, err
 	}
-	if text, err = withOwn(text, req.Own); err != nil {
+	text, production, err := withOwn(text, req.Own)
+	if err != nil {
 		return wire.BuildResponse{}, err
 	}
-	out.Files = append(out.Files, wire.BuiltFile{Path: builtName, Text: string(text), Role: wire.RoleBuilt})
+	out.Files = append(out.Files, wire.BuiltFile{Path: builtName, Text: string(text), Role: wire.RoleBuilt},
+		wire.BuiltFile{Path: scriptName, Text: started(production), Role: wire.RoleBuilt})
 
 	var report []wire.RuleLevel
 	for _, l := range req.Level {
@@ -206,11 +217,11 @@ func (Knip) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	return out, nil
 }
 
-// write is the config that reports the types of on and no other: every type knip reports by default and on does not
-// name is set to off.
-func write(on map[string]wire.Severity) ([]byte, error) {
-	file := builtFile{Rules: map[string]string{}}
-	for _, t := range issueTypes {
+// write is the config that reports the types of on and no other: every type of types that knip reports by default
+// and on does not name is set to off.
+func write(on map[string]wire.Severity, types []string) ([]byte, error) {
+	file := builtFile{Rules: map[string]string{}, IgnoreIssues: placedUnused()}
+	for _, t := range types {
 		severity, asked := on[t]
 		switch {
 		case asked:
@@ -224,7 +235,7 @@ func write(on map[string]wire.Severity) ([]byte, error) {
 	}
 	// cycles in an include list replaces the default set, so the list then names the whole of it.
 	if slices.Contains(file.Include, "cycles") {
-		for _, t := range issueTypes {
+		for _, t := range types {
 			if !slices.Contains(offByDefault, t) {
 				file.Include = append(file.Include, t)
 			}
@@ -239,20 +250,29 @@ func write(on map[string]wire.Severity) ([]byte, error) {
 }
 
 // withOwn is the file with the project's own in it, which wins over the rulebook's: what it weakens, compare
-// answers. It is held to the same allowlist as a config.
-func withOwn(base []byte, own []wire.File) ([]byte, error) {
+// answers. It is held to the same allowlist as a config. It also says whether the project asks for the production run.
+func withOwn(base []byte, own []wire.File) ([]byte, bool, error) {
 	if len(own) > 1 {
-		return nil, plugin.Refusedf("/own/1", "the project's own lines are one file")
+		return nil, false, plugin.Refusedf("/own/1", "the project's own lines are one file")
 	}
 	if len(own) == 0 {
-		return base, nil
+		return base, false, nil
 	}
-	if _, err := read("/own/0/data/text", own[0].Path, own[0].Data.Raw()); err != nil {
-		return nil, err
-	}
-	out, err := declarative.Merge(base, own[0].Data.Raw(), nil)
+	data, production, err := asksProduction(own[0].Data.Raw())
 	if err != nil {
-		return nil, plugin.Refusedf("/own/0", "%v", err)
+		return nil, false, plugin.Refusedf("/own/0/data/text", "%v", err)
 	}
-	return out, nil
+	if _, err := read("/own/0/data/text", own[0].Path, data); err != nil {
+		return nil, false, err
+	}
+	out, err := declarative.Merge(base, data, nil)
+	if err != nil {
+		return nil, false, plugin.Refusedf("/own/0", "%v", err)
+	}
+	if production {
+		if why := unmarked(out); why != "" {
+			return nil, false, plugin.Refusedf("/own/0/data/text", "%s", why)
+		}
+	}
+	return out, production, nil
 }

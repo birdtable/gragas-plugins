@@ -1,7 +1,39 @@
 # knip
 
-The knip plugin, for knip 6.56.0 up to 7. knip cannot extend a config, so the plugin places `knip.json` in
-`.gragas/presets/knip` and the setting is `knip --config <the placed file>`.
+The knip plugin, for knip 6.44.1 up to 7. knip cannot extend a config, so the plugin places `knip.json` and
+`run.mjs` in `.gragas/presets/knip`. The setting is `--config <the placed knip.json>`, and the run line is
+`node .gragas/presets/knip/run.mjs --config .gragas/presets/knip/knip.json`: the script takes those words and no other.
+
+## What a release of knip holds
+
+- The issue type `subpaths` is in knip from 6.45.0. Below it the built file does not name the type, `build` lists each
+  rule that asks for it as not done, `compare` lists it as missing, and the entry is off.
+- `--no-suppressions` is in knip from 6.55.0. Below it knip has no suppressions file, and the runs do not say the flag.
+
+## The production run
+
+A project asks for knip's production run with one line in `project.json`:
+
+```json
+{ "production": true }
+```
+
+The run then starts knip twice: as always, and with `--production --strict`, and `--no-suppressions` from 6.55.0. Both are started and
+printed whatever the first gives, and the run is green only where both end with 0.
+
+Production mode reads the `entry` and `project` patterns that end in `!`. Where the root or a workspace writes `entry`
+or `project`, each of the two needs such a pattern, or the build is refused. What is not written has knip's own
+patterns, which are marked.
+
+What keeps something out of the second run: an export tagged `@internal`, and a pattern without `!`. Production mode
+does not report `devDependencies`. The usual run still reads a suppressions file, and the second one does not. Taking
+the line out again only takes the second run away, and `check` does not show it.
+
+## The built file
+
+The built file always has `"ignoreIssues": {".gragas/presets/**": ["files"]}`: knip does not report a file there as
+unused, so the scripts that gragas places are not findings. Every other issue type is still reported there. The config
+may hold that value and no other, and `project.json` too.
 
 The built file is strict JSON with no mark comment. A project adds its own settings in `project.json` beside it, which
 is merged in (objects key by key, the project winning, a list the project writes its own whole) and held to the same
@@ -64,7 +96,7 @@ such a tag as a waiver.
 
 gragas starts no program below the project, so the knip in the project's own `node_modules` is not taken, also when a
 `tool-paths` line names it. Install knip in a folder of its own outside every project, at a version in the plugin's
-range (`>=6.56.0 <7.0.0`):
+range (`>=6.44.1 <7.0.0`):
 
 ```sh
 npm install --prefix /home/me/tools/knip knip@6.56.0

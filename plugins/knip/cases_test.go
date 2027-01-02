@@ -161,6 +161,9 @@ func cases() []kase {
 		{"plan-config-refused-not-object", "plan", second(manifestRead("[]"))},
 		// A run beside the file two folders build, so C23 reads that golden back.
 		{"entries-read-back", "entries", en(gathered([]wire.Config{conf("knip.json", "{\n  \"rules\": {\n    \"binaries\": \"error\",\n    \"catalog\": \"off\",\n    \"catalogReferences\": \"off\",\n    \"dependencies\": \"error\",\n    \"devDependencies\": \"error\",\n    \"duplicates\": \"off\",\n    \"enumMembers\": \"off\",\n    \"exports\": \"error\",\n    \"files\": \"off\",\n    \"namespaceMembers\": \"off\",\n    \"optionalPeerDependencies\": \"off\",\n    \"subpaths\": \"off\",\n    \"types\": \"off\",\n    \"unlisted\": \"error\",\n    \"unresolved\": \"off\"\n  }\n}\n")}, ok))},
+		// The production run a project asks for, and one that would read nothing in it.
+		{"build-production", "build", bd(root(bound...), file("project.json", `{"production":true,"entry":["src/index.ts!"],"project":["src/**/*.ts!"]}`))},
+		{"build-refused-unmarked", "build", bd(root(bound...), file("project.json", `{"production":true,"project":["src/**/*.ts"]}`))},
 	}
 }
 

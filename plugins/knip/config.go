@@ -163,7 +163,7 @@ func sortedKeys[V any](m map[string]V) []string {
 // reported is the set of issue types knip reports under s, by knip's own rule: a rule set to off and an excluded
 // type are left out, an include list replaces the default set unless it holds only the two namespace types, which
 // add to it, and dependencies takes its two kinds with it.
-func (s settings) reported() map[string]bool {
+func (s settings) reported(version string) map[string]bool {
 	exclude := slices.Clone(s.Exclude)
 	for _, name := range sortedKeys(s.Rules) {
 		if s.Rules[name] == "off" {
@@ -184,7 +184,7 @@ func (s settings) reported() map[string]bool {
 		include = append(include, defaults...)
 	}
 	out := map[string]bool{}
-	for _, t := range issueTypes {
+	for _, t := range typesOf(version) {
 		out[t] = slices.Contains(include, t) && !slices.Contains(exclude, t)
 	}
 	return out
