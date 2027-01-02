@@ -76,7 +76,7 @@ func TestOnlyBoundRulesAreOn(t *testing.T) {
 // taken out with "!!": with "!" Biome still reads it.
 func TestNestedConfigsAreNotRead(t *testing.T) {
 	_, c := build(t, request(entry("20")))
-	want(t, strings.Join(c.Files.Includes, " "), everyFile+" !!**/biome.json !!**/biome.jsonc !!**/.biome.json !!**/.biome.jsonc")
+	want(t, strings.Join(c.Files.Includes, " "), everyFile+" "+presetsOut+" !!**/biome.json !!**/biome.jsonc !!**/.biome.json !!**/.biome.jsonc")
 }
 
 func TestATrialAndAWarningAreInfo(t *testing.T) {

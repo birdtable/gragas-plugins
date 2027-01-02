@@ -21,6 +21,9 @@ const (
 	// everyFile is the code files the run lints. A nested config of Biome's applies also under --config-path, so each
 	// of its names is taken out with "!!", which keeps Biome from reading it and leaves the files beside it in.
 	everyFile = "**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,vue,svelte,astro}"
+	// presetsOut takes gragas's own placed files out: our run script there would be linted under the project's number,
+	// and would stand in for code in a project that has none.
+	presetsOut = "!**/.gragas/presets/**"
 	// maxSize is far above any source file: a file over it is not linted.
 	maxSize = 1 << 30
 )
@@ -104,7 +107,7 @@ type config struct {
 // text.
 func text(overrides []override) (string, error) {
 	var c config
-	c.Files.Includes = []string{everyFile}
+	c.Files.Includes = []string{everyFile, presetsOut}
 	for _, name := range ownConfigs {
 		c.Files.Includes = append(c.Files.Includes, "!!**/"+name)
 	}
