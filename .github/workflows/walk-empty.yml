@@ -16,7 +16,7 @@ env:
   HEAD_SHA: ${{ github.sha }}
   PLUGINS: golangci-lint@8.0.0 cspell@4.0.0
   # The rulebook that sets the projects up: this line alone changes once the one that locks cspell is on its main.
-  RULEBOOK_SHA: 915764b64e6b68a768c7d5cf6a2fd54a597ed8f2
+  RULEBOOK_SHA: 59bdd8b0c48726418bda510261fa0d3076207037
 
 defaults:
   run:

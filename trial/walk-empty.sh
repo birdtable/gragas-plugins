@@ -106,6 +106,13 @@ commit_by_hook() {
 		git commit -q -m "$1"
 }
 
+# set_up has run wire already, and wire counts its jobs from 1 each time: the first call's jobs get another name.
+wire_again() {
+	sed 's/^  wired-/  set-up-/' "$p/.github/workflows/ci.yml" >"$work/ci.yml"
+	cp "$work/ci.yml" "$p/.github/workflows/ci.yml"
+	wire "$p"
+}
+
 case $project in
 web)
 	set_up "$p" react all
@@ -116,7 +123,7 @@ web)
 	jq '(.. | objects | select(has("tags")) | .tags) += ["part:docs"]' "$p/.gragas/pin.json" >"$work/pin.json"
 	grep -qF part:docs "$work/pin.json" || { echo "::error::web: .gragas/pin.json has no tags to add to"; exit 1; }
 	cp "$work/pin.json" "$p/.gragas/pin.json"
-	name_places "$p" "$(sample_places ts,react)" | tee "$work/preset.screen"
+	name_places "$p" "$(sample_places react | jq -c 'del(.layers)')" | tee "$work/preset.screen"
 	# cspell's settings take the placed file, by the value preset prints.
 	placed=$(sed -n -E 's/^ *import cspell +"?([^" ]+)"? *$/\1/p' "$work/preset.screen" | tail -n 1)
 	[ -n "$placed" ] || { echo "::error::web: preset prints no import line for cspell"; exit 1; }
@@ -126,12 +133,12 @@ web)
 	echo "export const home = '/';" >"$p/src/routes/home.ts"
 	added=src/views/About.tsx
 	text='export const About = () => <main>about</main>;'
-	wire "$p"
+	wire_again
 	;;
 cli)
 	set_up "$p" go all
 	release_package "$p"
-	wire "$p"
+	wire_again
 	added=more.go
 	text='package main'
 	;;
@@ -147,9 +154,10 @@ goparts)
 	echo '{"check_folders":["scripts"],"checks":[],"format":1}' >"$p/.gragas/checks.json"
 	mkdir -p "$p/scripts"
 	echo 'go build ./...' >"$p/scripts/build.sh"
-	# a script nothing calls is a finding of its own: the CI workflow set_up wrote calls it
-	echo '      - run: bash scripts/build.sh' >>"$p/.github/workflows/ci.yml"
-	wire "$p"
+	# a script nothing calls is a finding of its own: a CI job calls it, its own, since set_up's last job ends in a
+	# line that check wants nothing after
+	printf '  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: bash scripts/build.sh\n' >>"$p/.github/workflows/ci.yml"
+	wire_again
 	added=more.go
 	text='package main'
 	;;
