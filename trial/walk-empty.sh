@@ -18,6 +18,7 @@ p=$work/project
 
 # Each module under trial goes into this throwaway clone of the rulebook in place of the version it holds,
 # with its pin, its lock entry and the digest of its folder.
+# A release ships plugin.json and plugin.wasm alone, and a project's lock holds the digest of those two.
 for ref in ${PLUGINS:?}; do
 	name=${ref%@*} version=${ref#*@}
 	plugin=plugins/$name/$version
@@ -37,7 +38,7 @@ for ref in ${PLUGINS:?}; do
 	cp "$work/lock.json" plugins/lock.json
 	git add tools.yaml plugins/lock.json "$plugin"
 	sha256sum "$plugin/plugin.wasm"
-	echo "$name $digest" >>"$work/digests"
+	echo "$name $(printf 'plugin.json\nplugin.wasm\n' | bundle_sum "$plugin")" >>"$work/digests"
 done
 git -c user.name=try -c user.email=try@example.invalid commit -q -m "the modules under trial"
 # The release is built from a commit shared with origin/main, which in this clone is now that one.
@@ -72,7 +73,7 @@ named() {
 		{ echo "::error::$project $1: the output of check does not name $2"; exit 1; }
 }
 
-# loaded <plugin>: the project holds the digest of the folder under trial, so that module is the one it runs.
+# loaded <plugin>: the project holds the digest of the files a release ships of the module under trial, so that module is the one it runs.
 loaded() {
 	digest=$(awk -v n="$1" '$1 == n { print $2 }' "$work/digests")
 	grep -rqF -e "${digest:?}" "$p/.gragas" ||
@@ -90,11 +91,22 @@ commit_by_hook() {
 
 case $project in
 web)
-	set_up "$p" react all
+	# cspell's program is installed beside the other tools, as its install line says.
+	set_up "$p" react "$locked cspell"
 	committed "$p" set-up
 	git -C "$p" branch -f base
 	run_check before-the-places-are-named
-	name_places "$p"
+	# cspell's rules are in the part docs, which a react project does not follow until its pin says so.
+	jq '(.. | objects | select(has("tags")) | .tags) += ["part:docs"]' "$p/.gragas/pin.json" >"$work/pin.json"
+	grep -qF part:docs "$work/pin.json" || { echo "::error::web: .gragas/pin.json has no tags to add to"; exit 1; }
+	cp "$work/pin.json" "$p/.gragas/pin.json"
+	name_places "$p" | tee "$work/preset.screen"
+	# The settings of cspell and markdownlint-cli2 take the placed file, by the value preset prints.
+	placed=$(sed -n -E 's/^ *import cspell +"?([^" ]+)"? *$/\1/p' "$work/preset.screen" | tail -n 1)
+	[ -n "$placed" ] || { echo "::error::web: preset prints no import line for cspell"; exit 1; }
+	jq -n --arg i "$placed" '{version: "0.2", import: [$i]}' >"$p/cspell.json"
+	placed=$(sed -n -E 's/^ *import markdownlint-cli2 +"?([^" ]+)"? *$/\1/p' "$work/preset.screen" | tail -n 1)
+	[ -z "$placed" ] || jq -n --arg i "$placed" '{extends: $i}' >"$p/.markdownlint.jsonc"
 	mkdir -p "$p/src/views" "$p/src/routes"
 	echo 'export const Home = () => <main>home</main>;' >"$p/src/views/Home.tsx"
 	echo "export const home = '/';" >"$p/src/routes/home.ts"
@@ -147,24 +159,33 @@ jq . "$work/first.json"
 case $project in
 goparts)
 	loaded golangci-lint
-	named first golangci-lint
-	echo "WALK goparts: golangci-lint under trial stands in the first check"
+	# One rule the project holds, switched off in its own config: check ends 1 over it, and the hook stops the commit.
+	printf 'version: "2"\nlinters:\n  disable:\n    - errcheck\n' >"$p/.golangci.yml"
+	git -C "$p" add -A
+	run_check with-a-rule-off
+	[ "$code" = 1 ] || { echo "::error::goparts: with errcheck off check ends $code, not 1"; exit 1; }
+	jq -e 'any(.findings[]; .fails == true and .rule == "go.errors.1")' "$work/with-a-rule-off.json" ||
+		{ echo "::error::goparts: no failing finding of go.errors.1"; exit 1; }
+	if commit_by_hook "a rule off"; then
+		echo "::error::goparts: the hook let a rule switched off through"
+		exit 1
+	fi
+	echo "WALK goparts: golangci-lint under trial judged the project, and its rule switched off stops the commit"
 	exit 0
 	;;
 cli) exit 0 ;;
 esac
 loaded cspell
-named first cspell
-echo "WALK web: cspell under trial stands in the first check"
+if grep -qF -e 'the file placed for cspell holds none' -e 'no file is placed for cspell' "$work/first.txt" "$work/first.json"; then
+	echo "::error::web: cspell's file holds none of the release's rules"
+	exit 1
+fi
+echo "WALK web: cspell under trial holds its rules in the first check"
 
-# The project's own cspell settings: the one file of that name at its root.
+# The project's own cspell settings: the file written above, and no other of that name at its root.
 settings=$(find "$p" -maxdepth 1 -name '*cspell*' -type f)
 echo "WALK web: cspell settings at the root: ${settings:-none}"
-if [ -z "$settings" ]; then
-	settings=$p/cspell.json
-	echo '{"version":"0.2"}' >"$settings"
-fi
-[ "$(wc -l <<<"$settings")" = 1 ] || { echo "::error::web: more than one cspell settings file"; exit 1; }
+[ "$settings" = "$p/cspell.json" ] || { echo "::error::web: not the one cspell settings file written above"; exit 1; }
 cp "$settings" "$work/settings.own"
 
 # own_setting <stage> <jq filter>: one change to the project's settings, then check.
