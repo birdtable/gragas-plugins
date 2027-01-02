@@ -80,6 +80,7 @@ func TestCompareSaysWhichWayAnIgnoreListDiffers(t *testing.T) {
 		`{"ignoreAtRules":["each","mixin"]}`:       {0, false},
 		`{"ignoreAtRules":["mixin"]}`:              {0, false},
 		`{"ignoreAtRules":["use","/^e/"]}`:         {0, false},
+		`{"ignoreAtRules":["each","use","/^m/"]}`:  {0, false},
 		`{"ignoreAtRules":"use"}`:                  {0, false},
 		`{"ignoreAtRules":["use"],"except":["x"]}`: {0, false},
 	} {
