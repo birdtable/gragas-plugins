@@ -97,3 +97,14 @@ func TestADecisionForAFolderStaysInIt(t *testing.T) {
 		}
 	}
 }
+
+// An entry whose glob could not be told checks the whole folder, and does not stand over one whose glob could.
+func TestAnUntoldGlobStandsUnderTheOthers(t *testing.T) {
+	sure, unsure := entry("20"), entry("20")
+	sure.Files = []string{"packages/sdk/src/**"}
+	unsure.Files, unsure.Severity = []string{"packages/s*/src/**"}, wire.SeverityWarning
+	req := request()
+	req.Packages = append(req.Packages, wire.BuildPackage{Folder: "packages/sdk", Tags: []string{}, Entries: []wire.BuildEntry{sure, unsure}})
+	_, c := build(t, req)
+	want(t, written(c), `packages/sdk/** info {"maxAllowedComplexity":20}; packages/sdk/src/** error {"maxAllowedComplexity":20}`)
+}
