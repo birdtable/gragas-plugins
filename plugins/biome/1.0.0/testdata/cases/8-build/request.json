@@ -1,0 +1,89 @@
+{
+  "contract": 4,
+  "features": [],
+  "op": "build",
+  "body": {
+    "tool_version": "2.6.12",
+    "version_from": "manifest",
+    "inputs": [],
+    "places": {},
+    "packages": [
+      {
+        "folder": "",
+        "tags": [],
+        "entries": [
+          {
+            "key": "complexity/noExcessiveCognitiveComplexity",
+            "target": "source",
+            "severity": "error",
+            "value": 20,
+            "trial": false,
+            "rules": [
+              "ts.size.1"
+            ],
+            "files": [
+              "repository"
+            ],
+            "exempt": [
+              "gen/**"
+            ]
+          }
+        ]
+      },
+      {
+        "folder": "app/[id]",
+        "tags": [],
+        "entries": [
+          {
+            "key": "complexity/noExcessiveCognitiveComplexity",
+            "target": "source",
+            "severity": "error",
+            "value": 28,
+            "trial": false,
+            "rules": [
+              "ts.size.1"
+            ],
+            "files": [
+              "repository"
+            ],
+            "exempt": []
+          }
+        ]
+      },
+      {
+        "folder": "lib",
+        "tags": [],
+        "entries": [
+          {
+            "key": "complexity/noExcessiveCognitiveComplexity",
+            "target": "source",
+            "severity": "error",
+            "value": 20,
+            "trial": false,
+            "rules": [
+              "ts.size.1"
+            ],
+            "files": [
+              "lib/src/**"
+            ],
+            "exempt": []
+          }
+        ]
+      }
+    ],
+    "own": [],
+    "left_out": [
+      {
+        "rule": "ts.size.1",
+        "folders": [
+          "web"
+        ],
+        "until": ""
+      }
+    ],
+    "level": [],
+    "changed": [],
+    "shown": [],
+    "stands_at": ".gragas/presets/biome"
+  }
+}

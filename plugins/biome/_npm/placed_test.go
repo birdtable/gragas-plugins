@@ -214,6 +214,46 @@ func TestAProjectsOwnLineHoldsOneFile(t *testing.T) {
 	}
 }
 
+// TestAnEntryReachesItsFilesAlone: the files built for a root package with the exempt gen/**, the packages app/[id]
+// at 28 and lib with the files lib/src/**, and the rule left out in web.
+func TestAnEntryReachesItsFilesAlone(t *testing.T) {
+	modules, home := locked(t)
+	files := built(t, "8-build")
+	// A function of complexity 36.
+	above := "export function f(a: number) {\n" + strings.Repeat("  if (a) {\n", 8) + "    a++\n" + strings.Repeat("  }\n", 8) + "  return a\n}\n"
+	for name, c := range map[string]struct {
+		file, code string
+		green      bool
+	}{
+		"outside the folder it is left out in":   {file: "src/a.ts", code: over},
+		"in the folder it is left out in":        {file: "web/a.ts", code: over, green: true},
+		"an exempt file":                         {file: "gen/a.ts", code: over, green: true},
+		"in a package's glob below the root":     {file: "lib/src/a.ts", code: over},
+		"outside a package's glob":               {file: "lib/a.ts", code: over, green: true},
+		"a folder named as a glob, at its level": {file: "app/[id]/a.ts", code: over, green: true},
+		"a folder named as a glob, over it":      {file: "app/[id]/a.ts", code: above},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := &world{t: t, dir: testkit.TempDir(t), home: home}
+			for file, text := range files {
+				w.write(presets+file, text)
+			}
+			testkit.Link(t, modules, filepath.Join(w.dir, "node_modules"))
+			w.write("package.json", "{}\n")
+			w.write(".gitignore", "node_modules\n")
+			w.write(c.file, c.code)
+			// A file the rules pass, so that no case is green for having no file.
+			w.write("src/b.ts", under)
+			w.ok("git", "init", "-q")
+			w.ok("git", "add", "-A", ".")
+			code, out := w.run("node", presets+"run.mjs", "--config-path", presets+"rules.json")
+			if (code == 0) != c.green || !c.green && !strings.Contains(out, "noExcessiveCognitiveComplexity") {
+				t.Errorf("exit %d, want green %v:\n%s", code, c.green, out)
+			}
+		})
+	}
+}
+
 // TestTheScriptTakesItsWordsAlone: the run line names the config, and the script is red on any other words, before it
 // looks for Biome.
 func TestTheScriptTakesItsWordsAlone(t *testing.T) {
