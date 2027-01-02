@@ -1,0 +1,10 @@
+ConfigurationError: Could not find "no-such-config". Do you need to install the package or use the "configBasedir" option?
+    at getModulePath (file:///tmp/plugin-record-2260764751/bin/npm/node_modules/stylelint/lib/utils/getModulePath.mjs:38:9)
+    at loadExtendedConfig (file:///tmp/plugin-record-2260764751/bin/npm/node_modules/stylelint/lib/augmentConfig.mjs:285:21)
+    at extendConfig (file:///tmp/plugin-record-2260764751/bin/npm/node_modules/stylelint/lib/augmentConfig.mjs:252:25)
+    at augmentConfigBasic (file:///tmp/plugin-record-2260764751/bin/npm/node_modules/stylelint/lib/augmentConfig.mjs:85:26)
+    at augmentConfigFull (file:///tmp/plugin-record-2260764751/bin/npm/node_modules/stylelint/lib/augmentConfig.mjs:138:30)
+    at getConfigForFile (file:///tmp/plugin-record-2260764751/bin/npm/node_modules/stylelint/lib/getConfigForFile.mjs:102:32)
+    at async resolveConfig (file:///tmp/plugin-record-2260764751/bin/npm/node_modules/stylelint/lib/resolveConfig.mjs:32:19)
+    at async printConfig (file:///tmp/plugin-record-2260764751/bin/npm/node_modules/stylelint/lib/printConfig.mjs:37:4)
+    at async main (file:///tmp/plugin-record-2260764751/bin/npm/node_modules/stylelint/lib/cli.mjs:597:3)

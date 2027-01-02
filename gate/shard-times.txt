@@ -37,7 +37,7 @@ prettier/4.0.0 146
 spectral/3.0.0 262
 spectral/4.0.0 262
 squawk/3.0.0 124
-stylelint/4.1.0 233
+stylelint/4.2.0 233
 syncpack/3.0.0 334
 tsc/3.0.0 28
 tsc/3.1.1 28
