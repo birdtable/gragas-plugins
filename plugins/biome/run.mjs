@@ -1,0 +1,68 @@
+// Runs Biome with the built config and fails unless every file was linted. Biome alone exits 0 over a file it could
+// not read.
+import { execFileSync, spawnSync } from 'node:child_process'
+import { createRequire } from 'node:module'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ENDINGS = ['js', 'jsx', 'mjs', 'cjs', 'ts', 'tsx', 'mts', 'cts', 'vue']
+
+// A name out of a project is printed quoted, and never starts a line.
+const q = (value) => JSON.stringify(String(value))
+const say = (line) => process.stdout.write(`biome: ${line}\n`)
+const red = (why) => {
+	say(`error: ${why}`)
+	process.exit(2)
+}
+
+const built = path.dirname(fileURLToPath(import.meta.url))
+const root = path.resolve(built, '../../..')
+
+// The config's globs tell capitals apart, so a file.TS would be left out without a word.
+let listed
+try {
+	listed = execFileSync('git', ['-c', 'core.fsmonitor=false', 'ls-files', '-z'], { cwd: root, maxBuffer: 1 << 30 })
+} catch {
+	red('git did not list the tracked files')
+}
+for (const file of listed.toString('utf8').split('\0')) {
+	const ending = path.posix.extname(file).slice(1)
+	if (ending !== ending.toLowerCase() && ENDINGS.includes(ending.toLowerCase())) {
+		red(`${q(file)} is not linted: its ending has capital letters`)
+	}
+}
+
+let program
+try {
+	program = createRequire(path.join(root, 'package.json')).resolve('@biomejs/biome/bin/biome')
+} catch {
+	red('@biomejs/biome is not installed')
+}
+const env = { ...process.env }
+// This variable puts another program in Biome's place.
+delete env.BIOME_BINARY
+const got = spawnSync(
+	process.execPath,
+	[program, 'lint', `--config-path=${path.join(built, 'rules.json')}`, '--error-on-warnings', '--reporter=json', '.'],
+	{ cwd: root, env, encoding: 'utf8', maxBuffer: 1 << 30 },
+)
+
+let report
+try {
+	report = JSON.parse(got.stdout)
+} catch {
+	process.stderr.write(got.stderr ?? '')
+	red('Biome printed no report')
+}
+if (!Array.isArray(report?.diagnostics) || typeof report?.summary?.skipped !== 'number') {
+	red('Biome printed a report this script does not read')
+}
+for (const diagnostic of report.diagnostics) say(q(JSON.stringify(diagnostic)))
+
+const unread = report.diagnostics.filter((d) => String(d.category).includes('fs'))
+if (report.summary.skipped !== 0 || unread.length > 0) red('Biome did not read every file')
+if (got.status !== 0) {
+	process.stderr.write(got.stderr ?? '')
+	process.exit(got.status ?? 2)
+}
+say('every file was linted, with no finding that fails')
