@@ -3,7 +3,7 @@
         "strict": true
     },
     "files": [
-        "./src/a.ts"
+        "./gragas-showconfig.ts"
     ],
     "include": [
         "src"
