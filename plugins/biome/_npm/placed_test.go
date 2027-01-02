@@ -79,7 +79,7 @@ func locked(t *testing.T) (string, string) {
 	t.Helper()
 	w := &world{t: t, dir: testkit.TempDir(t), home: testkit.TempDir(t)}
 	for _, name := range []string{"package.json", "package-lock.json"} {
-		w.write(name, string(read(t, filepath.Join("..", "..", "..", "tools", "biome", name))))
+		w.write(name, string(read(t, filepath.Join(trialLock("biome"), name))))
 	}
 	w.ok("npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund")
 	return filepath.Join(w.dir, "node_modules"), w.home
@@ -93,7 +93,7 @@ func built(t *testing.T, name string) map[string]string {
 			Files []struct{ Path, Text string }
 		}
 	}
-	if err := json.Unmarshal(read(t, filepath.Join("..", "1.0.0", "testdata", "cases", name, "response.json")), &answer); err != nil {
+	if err := json.Unmarshal(read(t, filepath.Join(trialCases("1.0.0"), name, "response.json")), &answer); err != nil {
 		t.Fatal(err)
 	}
 	out := map[string]string{}
@@ -316,7 +316,7 @@ func TestTheRunsReportNamesItsFiles(t *testing.T) {
 			}
 		}
 	}
-	if err := json.Unmarshal(read(t, filepath.Join("..", "1.0.0", "testdata", "cases", "4-plan", "response.json")), &plan); err != nil {
+	if err := json.Unmarshal(read(t, filepath.Join(trialCases("1.0.0"), "4-plan", "response.json")), &plan); err != nil {
 		t.Fatal(err)
 	}
 	w := &world{t: t, dir: testkit.TempDir(t), home: home}
@@ -343,5 +343,75 @@ func TestTheRunsReportNamesItsFiles(t *testing.T) {
 	named := strings.TrimPrefix(strings.TrimPrefix(got.Location.Path, filepath.ToSlash(w.dir)+"/"), "./")
 	if code != 1 || named != "a.ts" || got.Category != "lint/complexity/noExcessiveCognitiveComplexity" {
 		t.Errorf("exit %d, %q on %q:\n%s", code, got.Category, got.Location.Path, out)
+	}
+}
+
+// trialCases and trialLock are where the built files and the lock of the release on trial stand.
+func trialCases(bundle string) string {
+	if dir := os.Getenv("TRIAL_CASES"); dir != "" {
+		return dir
+	}
+	return filepath.Join("..", bundle, "testdata", "cases")
+}
+
+func trialLock(tool string) string {
+	if dir := os.Getenv("TRIAL_LOCK"); dir != "" {
+		return dir
+	}
+	return filepath.Join("..", "..", "..", "tools", tool)
+}
+
+// TestTrialInstallsTheReleaseAsked: the lock installs the release the built files were written for.
+func TestTrialInstallsTheReleaseAsked(t *testing.T) {
+	install := &world{t: t, dir: testkit.TempDir(t), home: testkit.TempDir(t)}
+	for _, name := range []string{"package.json", "package-lock.json"} {
+		install.write(name, string(read(t, filepath.Join(trialLock("biome"), name))))
+	}
+	if code, out := install.run("npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"); code != 0 {
+		t.Fatalf("npm ci exited %d:\n%s", code, out)
+	}
+	var installed struct{ Version string }
+	if err := json.Unmarshal(read(t, filepath.Join(install.dir, "node_modules", filepath.FromSlash("@biomejs/biome"), "package.json")), &installed); err != nil {
+		t.Fatal(err)
+	}
+	if installed.Version != os.Getenv("TRIAL_VERSION") {
+		t.Fatalf("installed %q, want %q", installed.Version, os.Getenv("TRIAL_VERSION"))
+	}
+	t.Logf("installed @biomejs/biome %s", installed.Version)
+}
+
+// TestTrialARuleTheReleaseLacksIsNotNamed: a rule that 2.6.9 brought. On an older release the built files leave it
+// out, so the run is not red for its name and the other rule still holds.
+func TestTrialARuleTheReleaseLacksIsNotNamed(t *testing.T) {
+	modules, home := locked(t)
+	files := built(t, "later-build")
+	has := os.Getenv("TRIAL_VERSION") != "2.6.7"
+	deletes := "export function f(a: number[]) {\n  delete a[0]\n}\n"
+	for name, c := range map[string]struct {
+		code  string
+		green bool
+		says  string
+	}{
+		"a clean file":              {code: under, green: true},
+		"over the complexity":       {code: over, says: "noExcessiveCognitiveComplexity"},
+		"what the later rule finds": {code: deletes, green: !has, says: map[bool]string{true: "noArrayDelete"}[has]},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := &world{t: t, dir: testkit.TempDir(t), home: home}
+			for file, text := range files {
+				w.write(presets+file, text)
+			}
+			testkit.Link(t, modules, filepath.Join(w.dir, "node_modules"))
+			w.write("package.json", "{}\n")
+			w.write(".gitignore", "node_modules\n")
+			w.write("src/a.ts", c.code)
+			w.ok("git", "init", "-q")
+			w.ok("git", "add", "-A", ".")
+			code, out := w.run("node", presets+"run.mjs", "--config-path", presets+"rules.json")
+			if (code == 0) != c.green || !strings.Contains(out, c.says) {
+				t.Errorf("exit %d, want green %v and %q in:\n%s", code, c.green, c.says, out)
+			}
+			t.Logf("exit %d:\n%s", code, out)
+		})
 	}
 }

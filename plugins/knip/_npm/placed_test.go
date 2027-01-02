@@ -68,7 +68,7 @@ func built(t *testing.T, name string) map[string]string {
 			Files []struct{ Path, Text string }
 		}
 	}
-	if err := json.Unmarshal(read(t, filepath.Join("..", "4.0.0", "testdata", "cases", name, "response.json")), &answer); err != nil {
+	if err := json.Unmarshal(read(t, filepath.Join(trialCases("4.0.0"), name, "response.json")), &answer); err != nil {
 		t.Fatal(err)
 	}
 	out := map[string]string{}
@@ -83,7 +83,7 @@ func built(t *testing.T, name string) map[string]string {
 func TestTheProductionRunReadsAProject(t *testing.T) {
 	install := &world{t: t, dir: testkit.TempDir(t), home: testkit.TempDir(t)}
 	for _, name := range []string{"package.json", "package-lock.json"} {
-		install.write(name, string(read(t, filepath.Join("..", "..", "..", "tools", "knip", name))))
+		install.write(name, string(read(t, filepath.Join(trialLock("knip"), name))))
 	}
 	if code, out := install.run("npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"); code != 0 {
 		t.Fatalf("npm ci exited %d:\n%s", code, out)
@@ -122,6 +122,7 @@ func TestTheProductionRunReadsAProject(t *testing.T) {
 		says   string
 	}{
 		"none of the three":                      {green: true, usual: true},
+		"an export nothing uses, red in both":    {change: []map[string]string{{"src/a.ts": a + "export const planted = 2\n"}}, says: "planted"},
 		"an export only a test uses":             {change: []map[string]string{exportOnly}, usual: true, says: "onlyTests"},
 		"a file only a test uses":                {change: []map[string]string{fileOnly}, usual: true, says: "src/b.ts"},
 		"a product file imports a dev package":   {change: []map[string]string{devImport}, usual: true, says: "picomatch"},
@@ -150,6 +151,10 @@ func TestTheProductionRunReadsAProject(t *testing.T) {
 				w.write(file, text)
 			}
 			code, out := w.run("node", presets+"run.mjs", "--config", presets+"knip.json")
+			t.Logf("exit %d:\n%s", code, out)
+			if strings.HasSuffix(name, "red in both") && !strings.Contains(out, "error: the production run ended") {
+				t.Errorf("want both runs red:\n%s", out)
+			}
 			usual := !strings.Contains(out, "error: the run ended")
 			second := strings.Contains(out, "knip: the production run")
 			if (code == 0) != c.green || usual != c.usual || second == c.plain || !strings.Contains(out, c.says) {
@@ -164,7 +169,7 @@ func TestTheProductionRunReadsAProject(t *testing.T) {
 func TestTheScriptsWePlaceAreNoUnusedFiles(t *testing.T) {
 	install := &world{t: t, dir: testkit.TempDir(t), home: testkit.TempDir(t)}
 	for _, name := range []string{"package.json", "package-lock.json"} {
-		install.write(name, string(read(t, filepath.Join("..", "..", "..", "tools", "knip", name))))
+		install.write(name, string(read(t, filepath.Join(trialLock("knip"), name))))
 	}
 	if code, out := install.run("npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"); code != 0 {
 		t.Fatalf("npm ci exited %d:\n%s", code, out)
@@ -257,4 +262,38 @@ func TestTheScriptTakesItsWordsAlone(t *testing.T) {
 			}
 		})
 	}
+}
+
+// trialCases and trialLock are where the built files and the lock of the release on trial stand.
+func trialCases(bundle string) string {
+	if dir := os.Getenv("TRIAL_CASES"); dir != "" {
+		return dir
+	}
+	return filepath.Join("..", bundle, "testdata", "cases")
+}
+
+func trialLock(tool string) string {
+	if dir := os.Getenv("TRIAL_LOCK"); dir != "" {
+		return dir
+	}
+	return filepath.Join("..", "..", "..", "tools", tool)
+}
+
+// TestTrialInstallsTheReleaseAsked: the lock installs the release the built files were written for.
+func TestTrialInstallsTheReleaseAsked(t *testing.T) {
+	install := &world{t: t, dir: testkit.TempDir(t), home: testkit.TempDir(t)}
+	for _, name := range []string{"package.json", "package-lock.json"} {
+		install.write(name, string(read(t, filepath.Join(trialLock("knip"), name))))
+	}
+	if code, out := install.run("npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"); code != 0 {
+		t.Fatalf("npm ci exited %d:\n%s", code, out)
+	}
+	var installed struct{ Version string }
+	if err := json.Unmarshal(read(t, filepath.Join(install.dir, "node_modules", filepath.FromSlash("knip"), "package.json")), &installed); err != nil {
+		t.Fatal(err)
+	}
+	if installed.Version != os.Getenv("TRIAL_VERSION") {
+		t.Fatalf("installed %q, want %q", installed.Version, os.Getenv("TRIAL_VERSION"))
+	}
+	t.Logf("installed knip %s", installed.Version)
 }
