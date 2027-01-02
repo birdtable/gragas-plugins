@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// write stands for gragas plugin record, which names a step's raw files by round and step alone.
+// write stands for gragas plugin record, which names a step's raw files by round and step, after the case's name.
 func write(t *testing.T, recordings, name, text string) {
 	t.Helper()
 	file := filepath.Join(recordings, "1.2.3", filepath.FromSlash(name))
@@ -38,6 +38,23 @@ func TestEachCallKeepsItsOwnRawFiles(t *testing.T) {
 			if err != nil || string(got) != want {
 				t.Errorf("%s/%s: %q, %v; want %q", folder, name, got, err, want)
 			}
+		}
+	}
+}
+
+// A raw file that carries its case's name is kept by its round and step, as the tests of a bundle read it.
+func TestARawFileNamedByItsCaseIsKept(t *testing.T) {
+	recordings := t.TempDir()
+	for _, name := range []string{"61-findings-0-0.stdout", "61-findings-0-0.files/report.json"} {
+		write(t, recordings, name, "one")
+	}
+	if err := keep(recordings, "call-1-findings", map[string]bool{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"0-0.stdout", "0-0.files/report.json"} {
+		got, err := os.ReadFile(filepath.Join(recordings, "1.2.3", "call-1-findings", filepath.FromSlash(name)))
+		if err != nil || string(got) != "one" {
+			t.Errorf("%s: %q, %v", name, got, err)
 		}
 	}
 }

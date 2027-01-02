@@ -52,6 +52,10 @@ func install(root, bin string, p plan) (string, error) {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return "", err
 		}
+		// record only: Biome's launcher asks /bin/sh for the C library, which the block keeps from starting.
+		if p.Calls.Tool == "biome" {
+			return filepath.Join(dir, "node_modules", "@biomejs", "cli-linux-x64", "biome"), npmInstall(root, dir, p.Calls.Tool)
+		}
 		return filepath.Join(dir, "node_modules", ".bin", p.Calls.Tool), npmInstall(root, dir, p.Calls.Tool)
 	}
 	if !p.Pin.Row {

@@ -9,9 +9,9 @@ import (
 	"regexp"
 )
 
-// rawName is a raw file as gragas plugin record names it, below a tool version's folder: by the round and
-// the step alone, so the next call of a bundle writes the same name.
-var rawName = regexp.MustCompile(`^[0-9]+-[0-9]+\.(stdout|stderr|exit|files)$`)
+// rawName is a raw file as gragas plugin record names it, below a tool version's folder: by the round and the step,
+// after the name of the case it was recorded for. The round, the step and the ending are kept.
+var rawName = regexp.MustCompile(`^(?:[0-9]+-[a-z]+-)?([0-9]+-[0-9]+\.(?:stdout|stderr|exit|files))$`)
 
 // recordCalls records each call in turn and moves what it wrote to a folder of its own,
 // recordings/<tool version>/call-<number in record.json>-<op>, before the next call runs.
@@ -48,12 +48,13 @@ func keep(recordings, name string, written map[string]bool) error {
 			return err
 		}
 		for _, e := range entries {
-			if !rawName.MatchString(e.Name()) {
+			raw := rawName.FindStringSubmatch(e.Name())
+			if raw == nil {
 				continue
 			}
-			to := filepath.Join(version, name, e.Name())
+			to := filepath.Join(version, name, raw[1])
 			if written[to] {
-				return fmt.Errorf("%s/%s/%s would be written twice", v.Name(), name, e.Name())
+				return fmt.Errorf("%s/%s/%s would be written twice", v.Name(), name, raw[1])
 			}
 			written[to] = true
 			if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {

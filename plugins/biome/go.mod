@@ -1,0 +1,15 @@
+module github.com/birdtable/gragas-plugins/plugins/biome
+
+go 1.27.5
+
+require (
+	github.com/birdtable/go-testkit v0.21.0
+	github.com/birdtable/gragas-plugin-sdk v0.17.1-0.20261231192034-3b464163ffcb
+	golang.org/x/mod v0.42.0
+)
+
+require (
+	github.com/birdtable/go-files v0.44.0 // indirect
+	go.yaml.in/yaml/v3 v3.0.6 // indirect
+	golang.org/x/text v0.44.0 // indirect
+)

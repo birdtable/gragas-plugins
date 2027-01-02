@@ -1,0 +1,9 @@
+{
+  "tool": "biome",
+  "version": "2.6.12",
+  "calls": [
+    {"op": "findings", "config": ["rules.json"], "fixtures": ["planted.ts"], "case": 13},
+    {"op": "findings", "config": ["rules.json"], "fixtures": ["control.ts"], "case": 14},
+    {"op": "findings", "config": ["rules.json"], "fixtures": ["broken.ts"], "case": 15}
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "formatter": {
+    "enabled": false
+  },
+  "assist": {
+    "enabled": false
+  },
+  "files": {
+    "includes": [
+      "**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,vue,svelte,astro}",
+      "!.gragas/presets/**",
+      "!!**/biome.json",
+      "!!**/biome.jsonc",
+      "!!**/.biome.json",
+      "!!**/.biome.jsonc"
+    ],
+    "maxSize": 1073741824
+  },
+  "linter": {
+    "rules": {
+      "preset": "none"
+    }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "**"
+      ],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": {
+              "level": "error",
+              "options": {
+                "maxAllowedComplexity": 20
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
