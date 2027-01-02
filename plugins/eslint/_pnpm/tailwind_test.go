@@ -3,6 +3,7 @@ package pnpmcheck
 import (
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -34,11 +35,7 @@ func TestESLintReadsTheStylesheetFromAnyFolder(t *testing.T) {
 	write("styles/app.css", "@import \"tailwindcss\";\n@plugin \"./missing.js\";\n@utility mine { color: red; }\n")
 	write("apps/web/src/a.tsx", "export const a = <div className=\"mine flex\" />;\nexport const b = <div className=\"from-the-plugin\" />;\n")
 	run := func(folder string, args ...string) ([]int, string, error) {
-		cmd := exec.Command(filepath.Join(project, "node_modules", ".bin", "eslint"), append([]string{"--format", "json"}, args...)...)
-		cmd.Dir = filepath.Join(project, filepath.FromSlash(folder))
-		var stderr strings.Builder
-		cmd.Stderr = &stderr
-		stdout, err := cmd.Output()
+		stdout, stderr, err := eslintRun(filepath.Join(project, filepath.FromSlash(folder)), project, args...)
 		var printed []struct {
 			Messages []struct {
 				RuleID string `json:"ruleId"`
@@ -54,7 +51,7 @@ func TestESLintReadsTheStylesheetFromAnyFolder(t *testing.T) {
 			}
 		}
 		slices.Sort(lines)
-		return lines, stderr.String() + string(stdout), err
+		return lines, stderr + string(stdout), err
 	}
 	for folder, arg := range map[string]string{"": "apps/web/src", "apps/web": "src"} {
 		if lines, said, err := run(folder, arg); !slices.Equal(lines, []int{2}) {
@@ -81,6 +78,16 @@ func TestESLintReadsTheStylesheetFromAnyFolder(t *testing.T) {
 	if !slices.ContainsFunc(read.Entries, func(e wire.Entry) bool { return e.Key == entry.Key }) {
 		t.Errorf("the read does not hold the rule: %+v", read.Entries)
 	}
+}
+
+// eslintRun runs the project's ESLint in a folder and gives what it printed on each stream.
+func eslintRun(dir, project string, args ...string) ([]byte, string, error) {
+	cmd := exec.Command(filepath.Join(project, "node_modules", ".bin", "eslint"), append([]string{"--format", "json"}, args...)...)
+	cmd.Dir = dir
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	stdout, err := cmd.Output()
+	return stdout, stderr.String(), err
 }
 
 // tailwindProject is the plugin's program and a project with the matrix's locked packages, with a writer of its files.
@@ -164,11 +171,7 @@ func TestAMissingStylesheetLeavesTheOtherRulesJudging(t *testing.T) {
 	}
 	// run gives the exit code, each file's messages as "rule: words", and all the run printed
 	run := func(args ...string) (int, map[string][]string, string) {
-		cmd := exec.Command(filepath.Join(project, "node_modules", ".bin", "eslint"), append([]string{"--format", "json"}, args...)...)
-		cmd.Dir = project
-		var stderr strings.Builder
-		cmd.Stderr = &stderr
-		stdout, err := cmd.Output()
+		stdout, stderr, err := eslintRun(project, project, args...)
 		code := 0
 		if exit := (*exec.ExitError)(nil); errors.As(err, &exit) {
 			code = exit.ExitCode()
@@ -193,7 +196,7 @@ func TestAMissingStylesheetLeavesTheOtherRulesJudging(t *testing.T) {
 				slices.Sort(got[name])
 			}
 		}
-		return code, got, stderr.String() + string(stdout)
+		return code, got, stderr + string(stdout)
 	}
 	named := func(messages []string) []string {
 		var out []string
@@ -215,7 +218,7 @@ func TestAMissingStylesheetLeavesTheOtherRulesJudging(t *testing.T) {
 	sheet := filepath.Join(project, "styles", "app.css")
 	there := func() { write("styles/app.css", "@import \"tailwindcss\";\n") }
 	gone := func() {
-		if err := os.RemoveAll(sheet); err != nil {
+		if err := os.Remove(sheet); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			t.Fatal(err)
 		}
 	}
@@ -236,8 +239,13 @@ func TestAMissingStylesheetLeavesTheOtherRulesJudging(t *testing.T) {
 
 	// not there, and a folder in its place
 	for name, place := range map[string]func(){
-		"gone":     gone,
-		"a folder": func() { gone(); write("styles/app.css/inside", "") },
+		"gone": gone,
+		"a folder": func() {
+			gone()
+			if err := os.MkdirAll(sheet, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		},
 	} {
 		place()
 		for _, more := range [][]string{nil, {registered}} {
